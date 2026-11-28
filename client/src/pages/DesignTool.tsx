@@ -24219,6 +24219,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           defaultPhone={verifiedPhone}
           roomData={room}
           placedCabinets={placed}
+          kitchenDesignId={currentSavedDesignId}
         />
       )}
 	      {autoDesignAvailable && autoDesignAccess.gateEnabled && (

@@ -414,6 +414,16 @@ function CountertopQuotes() {
                 {q.zip ? ` · ZIP ${q.zip}` : ""}
               </div>
             </div>
+            {/* Cost and sales side by side, so the spread is visible before quoting. */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`countertop-quote-prices-${q.id}`}>
+              <span><span className="text-muted-foreground">Cost / slab:</span> <strong>{q.fabricatorCost ? `$${Number(q.fabricatorCost).toFixed(2)}` : "—"}</strong></span>
+              <span><span className="text-muted-foreground">Sales / slab:</span> <strong>{q.quotedPrice ? `$${Number(q.quotedPrice).toFixed(2)}` : "—"}</strong></span>
+              {q.fabricatorCost && q.quotedPrice && (
+                <span className="text-muted-foreground">
+                  Spread: <strong className="text-foreground">${(Number(q.quotedPrice) - Number(q.fabricatorCost)).toFixed(2)}</strong> / slab
+                </span>
+              )}
+            </div>
             {(() => {
               const date = formatQuoteDateCT(q.createdAt);
               const style = countertopQuoteStyleDetails(q);
@@ -438,9 +448,39 @@ function CountertopQuotes() {
                 <Badge variant="outline" className="text-[10px] font-normal text-amber-700">unverified</Badge>
               )}
             </div>
+            {/* Both plans the fabricator needs: the saved 3D design and the countertop plan. */}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid={`countertop-quote-plans-${q.id}`}>
+              <span>{q.orderRequestNumber ? `Order ${q.orderRequestNumber}` : "Standalone request"}</span>
+              <span>
+                {q.kitchenDesignId ? (
+                  <>
+                    {`3D design #${q.kitchenDesignId}`}
+                    <a
+                      className="underline ml-1"
+                      href={q.designerPlan?.planExportUrl ?? `https://www.cabinetdealz.com/design?load=${q.kitchenDesignId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      open design
+                    </a>
+                  </>
+                ) : (
+                  "No 3D design linked"
+                )}
+              </span>
+              <span>
+                {q.countertopPlan
+                  ? `Countertop plan attached (${(q.countertopPlan.lines ?? []).length} line${(q.countertopPlan.lines ?? []).length === 1 ? "" : "s"})`
+                  : q.roomData
+                    ? "Countertop plan from the saved design"
+                    : "No countertop plan"}
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Input type="number" placeholder={QUOTED_PRICE_IS_PER_SLAB ? "Price per slab" : "Quoted price"} className="w-40" defaultValue={q.quotedPrice ? Number(q.quotedPrice) : undefined} id={`qp-${q.id}`} />
               <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`qp-${q.id}`) as HTMLInputElement | null; const price = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, status: "quoted", quotedPrice: price }); }}>Save Quote</Button>
+              <Input type="number" placeholder="Cost / slab" className="w-40" defaultValue={q.fabricatorCost ? Number(q.fabricatorCost) : undefined} id={`fc-${q.id}`} />
+              <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`fc-${q.id}`) as HTMLInputElement | null; const cost = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, fabricatorCost: cost }); }}>Save Cost</Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "won" })}>Mark Won</Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "lost" })}>Mark Lost</Button>
               {q.canDelete && (
