@@ -67,6 +67,7 @@ const Admin = lazy(() => import("@/pages/Admin"));
 const AdminOrderPage = lazy(() => import("@/pages/AdminOrderPage"));
 const AdminCatalogImport = lazy(() => import("@/pages/AdminCatalogImport"));
 const AdminHelperRequestJoin = lazy(() => import("@/pages/AdminHelperRequestJoin"));
+const AdminDesignView = lazy(() => import("@/pages/AdminDesignView"));
 const Storefront = lazy(() => import("@/pages/Storefront"));
 const StorefrontPreview = lazy(() => import("@/pages/StorefrontPreview"));
 const DistributorPreview = lazy(() => import("@/pages/DistributorPreview"));
@@ -965,7 +966,17 @@ export default function App() {
           )}
         </Route>
 
-        <Route path="/admin/catalog-import">
+        <Route path="/admin/design/:id">
+        {(params) => (
+          <AppLayout>
+            <Suspense fallback={<PageLoader />}>
+              <AdminDesignView />
+            </Suspense>
+          </AppLayout>
+        )}
+      </Route>
+
+      <Route path="/admin/catalog-import">
           <AppLayout>
             <Suspense fallback={<PageLoader />}>
               <AdminCatalogImport />
@@ -1348,3 +1359,4 @@ export default function App() {
     </AffiliateOwnerScopeGuard>
   );
 }
+

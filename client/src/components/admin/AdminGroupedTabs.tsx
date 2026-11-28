@@ -457,7 +457,7 @@ function CountertopQuotes() {
                     {`3D design #${q.kitchenDesignId}`}
                     <a
                       className="underline ml-1"
-                      href={q.designerPlan?.planExportUrl ?? `https://www.cabinetdealz.com/design?load=${q.kitchenDesignId}`}
+                      href={`/admin/design/${q.kitchenDesignId}`}
                       target="_blank"
                       rel="noreferrer"
                     >
