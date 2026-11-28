@@ -404,7 +404,7 @@ function CountertopQuotes() {
           <CardContent className="pt-6 space-y-3">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="font-semibold">{q.contactEmail}</span>
+                <span className="font-semibold">{q.contactEmail ?? "No email yet"}</span>
                 <Badge variant={statusVariant(q.status)} className="capitalize">
                   {q.status}
                 </Badge>
@@ -415,6 +415,20 @@ function CountertopQuotes() {
                 {q.material ? ` · ${q.material}` : ""}
                 {q.zip ? ` · ZIP ${q.zip}` : ""}
               </div>
+            </div>
+
+            {/* Both plans travel with an order-created quote; a standalone form
+                request has no order or saved design until one is linked. */}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span>{q.orderRequestNumber ? `Order ${q.orderRequestNumber}` : "Standalone request"}</span>
+              <span>
+                {q.kitchenDesignId
+                  ? `3D plan #${q.kitchenDesignId}${q.designName ? ` - ${q.designName}` : ""}`
+                  : "No 3D plan linked"}
+              </span>
+              <span className={q.countertopPlan ? undefined : "font-medium text-amber-700"}>
+                {q.countertopPlan ? "Countertop plan attached" : "Countertop plan missing"}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -441,6 +455,23 @@ function CountertopQuotes() {
               </Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "lost" })}>
                 Mark Lost
+              </Button>
+              <Input
+                type="email"
+                placeholder="Fabricator email"
+                className="w-56"
+                defaultValue={q.fabricatorEmail ?? undefined}
+                id={`fe-${q.id}`}
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const el = document.getElementById(`fe-${q.id}`) as HTMLInputElement | null;
+                  update.mutate({ id: q.id, fabricatorEmail: el?.value ?? "" });
+                }}
+              >
+                Save fabricator
               </Button>
               <Button
                 size="sm"
