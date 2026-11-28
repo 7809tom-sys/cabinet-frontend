@@ -422,9 +422,26 @@ function CountertopQuotes() {
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span>{q.orderRequestNumber ? `Order ${q.orderRequestNumber}` : "Standalone request"}</span>
               <span>
-                {q.kitchenDesignId
-                  ? `3D plan #${q.kitchenDesignId}${q.designName ? ` - ${q.designName}` : ""}`
-                  : "No 3D plan linked"}
+                {q.kitchenDesignId ? (
+                  <>
+                    {`3D plan #${q.kitchenDesignId}${q.designName ? ` - ${q.designName}` : ""}`}
+                    {q.designerPlan?.planExportUrl ? (
+                      <>
+                        {" "}
+                        <a
+                          className="underline"
+                          href={q.designerPlan.planExportUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          open
+                        </a>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  "No 3D plan linked"
+                )}
               </span>
               <span className={q.countertopPlan ? undefined : "font-medium text-amber-700"}>
                 {q.countertopPlan ? "Countertop plan attached" : "Countertop plan missing"}
