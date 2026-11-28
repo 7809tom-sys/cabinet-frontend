@@ -10,9 +10,12 @@ import {
   isRangeOrOven,
   isRefrigerator,
   isSinkBaseCabinet,
+  placedFootprint,
   seatCabinetFrontIn,
   wallLength,
   wallPlacementAtUnbounded,
+  wallRunFrame,
+  wallRunJoinAt,
   wallRunOffset,
   wallRunSpan,
   type PlacedCabinet,
@@ -399,6 +402,100 @@ function landingWidth(spans: readonly Span[], edge: number, side: "before" | "af
   return width;
 }
 
+/**
+ * Landing width that keeps walking when the run turns a corner. The old
+ * measurement stopped at the wall boundary, so a sink or range sitting next to
+ * the corner of an L read 0" on that side even though the counter carried on
+ * along the joined run. Only a real join continues the walk: an open end or a
+ * doorway stays 0".
+ */
+function landingWidthAcrossRuns(
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+  span: Span,
+  side: "before" | "after",
+): number {
+  let wall = span.wall;
+  let cursor = side === "before" ? span.start : span.end;
+  let direction = side;
+  let width = 0;
+  const seenItems = new Set<string>([span.item.uid]);
+  const seenWalls = new Set<string>();
+  for (let guard = 0; guard < 12; guard += 1) {
+    const spans = onWall(placed, room, wall);
+    const next = neighbor(spans, cursor, direction);
+    if (next && isLandingBase(next.item) && !seenItems.has(next.item.uid)) {
+      seenItems.add(next.item.uid);
+      width += next.end - next.start;
+      cursor = direction === "before" ? next.start : next.end;
+      continue;
+    }
+    const frame = wallRunFrame(wall, room);
+    if (!frame || seenWalls.has(wall)) break;
+    const atEnd = direction === "after" ? cursor >= frame.length - 1.5 : cursor <= 1.5;
+    if (!atEnd) break;
+    seenWalls.add(wall);
+    const join = wallRunJoinAt(frame, direction === "after" ? "end" : "start", room);
+    if (!join) break;
+    const corner = direction === "after" ? frame.end : frame.start;
+    const startsAtCorner = Math.hypot(join.frame.start.x - corner.x, join.frame.start.y - corner.y) <= 0.02;
+    wall = join.frame.id;
+    cursor = startsAtCorner ? 0 : join.frame.length;
+    direction = startsAtCorner ? "after" : "before";
+  }
+  return width;
+}
+
+/**
+ * A counter or island that is not part of the refrigerator's run but still
+ * serves as its landing: within 48 inches and at least 15 inches wide.
+ */
+function islandLandingIn(
+  fridge: Span,
+  island: { x: number; y: number; width: number; depth: number } | null | undefined,
+): number {
+  if (!island) return 0;
+  const foot = placedFootprint(fridge.item);
+  const gapX = Math.max(island.x - (fridge.item.x + foot.w), fridge.item.x - (island.x + island.width), 0);
+  const gapY = Math.max(island.y - (fridge.item.y + foot.d), fridge.item.y - (island.y + island.depth), 0);
+  const distance = Math.hypot(gapX, gapY);
+  return distance <= 48 && island.width >= kitchenRuleNumber("fridge_landing_in") - 0.05 ? island.width : 0;
+}
+
+/**
+ * An over-the-range microwave owns the space above the range: its bottom is
+ * set by the cooktop clearance, not by the 54 inch countertop rule. A drawer or
+ * under-counter microwave is exempted separately by placement.
+ */
+function isOverTheRangeMicrowave(item: PlacedCabinet, placed: readonly PlacedCabinet[], room: RoomData): boolean {
+  if (item.overRangeMicrowaveBridge === true) return true;
+  if (!/^MW/i.test(item.masterCode ?? "")) return false;
+  const wall = cabinetWall(item, room);
+  if (!wall) return false;
+  const start = wallRunOffset(item, wall, room);
+  const end = start + wallRunSpan(item, wall, room);
+  return placed.some((other) => {
+    if (other.uid === item.uid || other.placement !== "appliance") return false;
+    if (!isRangeOrOven(other.masterCode, other.description)) return false;
+    if (cabinetWall(other, room) !== wall) return false;
+    const otherStart = wallRunOffset(other, wall, room);
+    const otherEnd = otherStart + wallRunSpan(other, wall, room);
+    return Math.min(end, otherEnd) - Math.max(start, otherStart) > 1;
+  });
+}
+
+/** One finding per rule and entity; repeated passes cannot duplicate a warning. */
+function dedupeFindings(findings: readonly AdjacencyFinding[]): AdjacencyFinding[] {
+  const seen = new Set<string>();
+  const out: AdjacencyFinding[] = [];
+  for (const entry of findings) {
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    out.push(entry);
+  }
+  return out;
+}
+
 export function reviewHeavyCookLandings(placed: readonly PlacedCabinet[], room: RoomData): AdjacencyFinding[] {
   const findings: AdjacencyFinding[] = [];
   for (const range of placed) {
@@ -600,9 +697,8 @@ export function reviewKitchenAdjacency(input: {
   const fridges = input.placed.map((item) => spanOf(item, input.room)).filter((span): span is Span => span != null && isRefrigerator(span.item));
 
   for (const sink of sinks) {
-    const spans = onWall(input.placed, input.room, sink.wall);
-    const left = landingWidth(spans, sink.start, "before");
-    const right = landingWidth(spans, sink.end, "after");
+    const left = landingWidthAcrossRuns(input.placed, input.room, sink, "before");
+    const right = landingWidthAcrossRuns(input.placed, input.room, sink, "after");
     const longer = Math.max(left, right);
     const shorter = Math.min(left, right);
     if (longer < kitchenRuleNumber("sink_landing_long_in") - 0.05 || shorter < kitchenRuleNumber("sink_landing_short_in") - 0.05) {
@@ -646,8 +742,8 @@ export function reviewKitchenAdjacency(input: {
       findings.push(finding("range-not-under-window", "attention", "Range sits under a window", "A range does not go under an operable window.", `:${range.item.uid}`));
     }
     if (!cooksALot(usage)) {
-      const leftLanding = landingWidth(spans, range.start, "before");
-      const rightLanding = landingWidth(spans, range.end, "after");
+      const leftLanding = landingWidthAcrossRuns(input.placed, input.room, range, "before");
+      const rightLanding = landingWidthAcrossRuns(input.placed, input.room, range, "after");
       const sides = [leftLanding, rightLanding].sort((a, b) => a - b);
       const shortLanding = kitchenRuleNumber("range_landing_short_in");
       const longLanding = kitchenRuleNumber("range_landing_long_in");
@@ -670,13 +766,15 @@ export function reviewKitchenAdjacency(input: {
     if (leftTouch && rightTouch && isLandingBase(leftTouch.item) && isLandingBase(rightTouch.item)) {
       findings.push(finding("fridge-run-end", "attention", "Refrigerator is in the middle of a run", `${fridge.item.masterCode} has base cabinets on both sides. Put it at the end of the run when the measurement allows.`, `:${fridge.item.uid}`));
     }
-    const handleLanding = Math.max(landingWidth(spans, fridge.start, "before"), landingWidth(spans, fridge.end, "after"));
+    const handleLanding = Math.max(
+      landingWidthAcrossRuns(input.placed, input.room, fridge, "before"),
+      landingWidthAcrossRuns(input.placed, input.room, fridge, "after"),
+    );
     const fridgeLanding = kitchenRuleNumber("fridge_landing_in");
-    // Owner: "plan for at least 15 inches of counter beside the refrigerator".
-    // A cabinet flush against the fridge is landing 0 and used to pass this check
-    // (it required more than half an inch before flagging), which is how a sink
-    // base ended up butted to the refrigerator with nothing reported.
-    if (handleLanding < fridgeLanding - 0.05) {
+    // A refrigerator at the end of a run, or beside a pantry, can still have its
+    // landing on a nearby counter or island: NKBA accepts 15 inches within 48.
+    const nearbyLanding = islandLandingIn(fridge, input.island);
+    if (handleLanding < fridgeLanding - 0.05 && nearbyLanding < fridgeLanding - 0.05) {
       // Tom: "sometimes you have to look at the math and suggest small
       // refrigerator or sink base." The finding names the smaller size that would
       // free the shortfall instead of only reporting the gap.
@@ -690,8 +788,8 @@ export function reviewKitchenAdjacency(input: {
         refrigeratorWidthIn: Number(fridge.item.width),
       });
       const detail = handleLanding <= 0.5
-        ? `${fridge.item.masterCode} has a cabinet flush against it. It needs ${fridgeLanding}" of base between the refrigerator and the next cabinet. ${advice}`
-        : `${fridge.item.masterCode} needs ${fridgeLanding}" of counter on the handle side; this run gives ${Math.round(handleLanding)}". ${advice}`;
+        ? `${fridge.item.masterCode} has a cabinet flush against it. It needs ${fridgeLanding}" of base between the refrigerator and the next cabinet, and no counter or island within 48" offers that. ${advice}`
+        : `${fridge.item.masterCode} needs ${fridgeLanding}" of counter on the handle side; this run gives ${Math.round(handleLanding)}", and no counter or island within 48" offers it either. ${advice}`;
       findings.push(finding("fridge-landing", "attention", `Refrigerator landing is under ${fridgeLanding} inches`, detail, `:${fridge.item.uid}`));
     }
   }
@@ -836,8 +934,9 @@ export function reviewKitchenAdjacency(input: {
   const microwave = input.placed.find((item) => /^MW/i.test(item.masterCode));
   if (!microwave) {
     skipped.push(skip("microwave-location", "No microwave is on the plan, so the 54 inch bottom and 15 inch landing were skipped."));
-  } else if ((microwave.mountBottom ?? 0) > 54.05 && microwave.placement !== "base") {
-    findings.push(finding("microwave-location", "attention", "Microwave bottom is above 54 inches", `${microwave.masterCode} starts at ${microwave.mountBottom}". NKBA wants the bottom at or below 54" unless it is a drawer or under-counter microwave.`));
+  } else if ((microwave.mountBottom ?? 0) > 54.05 && microwave.placement !== "base"
+    && !isOverTheRangeMicrowave(microwave, input.placed, input.room)) {
+    findings.push(finding("microwave-location", "attention", "Microwave bottom is above 54 inches", `${microwave.masterCode} starts at ${microwave.mountBottom}". NKBA wants the bottom at or below 54" unless it is a drawer, under-counter, or over-the-range microwave.`));
   }
 
   if (input.catalog?.length && sinks.length) {
@@ -871,7 +970,7 @@ export function reviewKitchenAdjacency(input: {
   }
 
   const visible = findings.filter((entry) => !accepted.has(entry.id));
-  return { findings: visible, skipped };
+  return { findings: dedupeFindings(visible), skipped };
 }
 
 export type { KitchenUsageProfile, PlacedCabinet, RoomData, WallOpening };
