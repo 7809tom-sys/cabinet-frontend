@@ -24220,6 +24220,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           roomData={room}
           placedCabinets={placed}
           kitchenDesignId={currentSavedDesignId}
+          // Save the fabrication input (sinks, island, edge, backsplash,
+          // selected surfaces) inside the quote's room snapshot so the shop
+          // sheet does not depend on the design being re-read later.
+          fabricationInput={fabricationSheetInput}
         />
       )}
 	      {autoDesignAvailable && autoDesignAccess.gateEnabled && (
