@@ -28,6 +28,8 @@ interface Props {
   // Snapshot of the current design so the team can see what's being quoted.
   roomData?: unknown;
   placedCabinets?: unknown;
+  /** Saved 3D design this quote is drawn from, so the admin card can open it. */
+  kitchenDesignId?: number | null;
   /**
    * Optional: the Designer's full countertop input (island, sinks, pony walls,
    * chosen stone, edge, backsplash). When given, it is saved inside roomData so
@@ -49,7 +51,7 @@ const MATERIAL_KEYS = [
 const MATERIAL_VALUES = ["Quartz", "Granite", "Laminate", "Solid Surface", "Butcher Block", "Marble", "Not sure yet"];
 
 export function CountertopQuoteDialog({
-  open, onOpenChange, squareFeet, linearFeet, hasIsland, defaultEmail, defaultName, defaultPhone, roomData, placedCabinets, fabricationInput,
+  open, onOpenChange, squareFeet, linearFeet, hasIsland, defaultEmail, defaultName, defaultPhone, roomData, placedCabinets, kitchenDesignId, fabricationInput,
 }: Props) {
   const { t } = useLanguage();
   const [name, setName] = useState(defaultName ?? "");
@@ -106,6 +108,7 @@ export function CountertopQuoteDialog({
       hasIsland,
       roomData: quoteRoomSnapshot(roomData, fabricationInput) ?? undefined,
       placedCabinets: placedCabinets ?? undefined,
+      kitchenDesignId: kitchenDesignId ?? undefined,
       notes: notes || undefined,
     });
   }
@@ -212,3 +215,4 @@ export function CountertopQuoteDialog({
     </Dialog>
   );
 }
+
