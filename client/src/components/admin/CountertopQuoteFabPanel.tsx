@@ -53,14 +53,26 @@ function saveBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-type Quote = CountertopQuoteSnapshot & { zip?: string | null };
+type Quote = CountertopQuoteSnapshot & { zip?: string | null; kitchenDesignId?: number | null };
 
 export function CountertopQuoteLineArt({ quote }: { quote: Quote }) {
   const [open, setOpen] = useState(false);
-  const sheet = useMemo(() => (open ? quoteFabricationSheet(quote) : null), [open, quote]);
+  // The quote keeps the design as it was when the request was made. If the
+  // design was corrected afterwards, draw from the current saved design so the
+  // sheet never shows a sink or run that no longer exists.
+  const designId = Number(quote.kitchenDesignId);
+  const liveDesign = trpc.design.adminDesignById.useQuery(
+    { id: designId },
+    { enabled: open && Number.isFinite(designId) && designId > 0, retry: false },
+  );
+  const source: Quote = useMemo(
+    () => (liveDesign.data ? { ...quote, roomData: liveDesign.data.roomData, placedCabinets: liveDesign.data.placedCabinets } : quote),
+    [liveDesign.data, quote],
+  );
+  const sheet = useMemo(() => (open ? quoteFabricationSheet(source) : null), [open, source]);
   const title = `Countertop quote #${quote.id}${quote.zip ? ` · ZIP ${quote.zip}` : ""}`;
   const svg = useMemo(() => (sheet ? buildCountertopLineArtSvg(sheet, { title }) : null), [sheet, title]);
-  const hasRoom = useMemo(() => quoteFabricationInput(quote) != null, [quote]);
+  const hasRoom = useMemo(() => quoteFabricationInput(source) != null, [source]);
   if (!hasRoom) return <p className="text-xs text-muted-foreground">No design was saved with this quote, so there is no line drawing.</p>;
 
   return (
@@ -70,6 +82,9 @@ export function CountertopQuoteLineArt({ quote }: { quote: Quote }) {
         <div className="space-y-2 rounded-md border bg-white p-2">
           <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={`Countertop line drawing for quote ${quote.id}`} className="max-h-[480px] w-full object-contain" />
           {sheet.empty && <p className="text-xs text-muted-foreground">The saved design has no countertop run.</p>}
+          <p className="text-xs text-muted-foreground">
+            {liveDesign.data ? "Drawn from the current saved design." : "Drawn from the design snapshot saved with this quote."}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" onClick={() => saveBlob(new Blob([svg], { type: "image/svg+xml" }), lineArtFileName(quote.id, "svg"))}><Download className="mr-1 h-3.5 w-3.5" /> SVG</Button>
             <Button size="sm" variant="secondary" onClick={async () => {
