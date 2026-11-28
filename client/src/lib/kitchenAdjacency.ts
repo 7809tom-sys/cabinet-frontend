@@ -496,6 +496,90 @@ function dedupeFindings(findings: readonly AdjacencyFinding[]): AdjacencyFinding
   return out;
 }
 
+type PlanRect = { minX: number; minY: number; width: number; depth: number };
+type PlanPoint = { x: number; y: number };
+
+/** Slab test: does the segment cross the padded rectangle? */
+function segmentHitsRect(a: PlanPoint, b: PlanPoint, rect: PlanRect, padding = 0): boolean {
+  const minX = rect.minX - padding;
+  const maxX = rect.minX + rect.width + padding;
+  const minY = rect.minY - padding;
+  const maxY = rect.minY + rect.depth + padding;
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const checks: Array<[number, number]> = [
+    [-dx, a.x - minX],
+    [dx, maxX - a.x],
+    [-dy, a.y - minY],
+    [dy, maxY - a.y],
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+/**
+ * Walk distance between two stations. A straight line through an island,
+ * peninsula, or tall cabinet is not a walk; the leg detours around that
+ * obstacle's padded corner instead of pretending the cabinet is not there.
+ */
+export function measureWorkLegIn(a: PlanPoint, b: PlanPoint, obstacles: readonly PlanRect[], clearanceBufferIn = 6): number {
+  const direct = Math.hypot(b.x - a.x, b.y - a.y);
+  const blocking = obstacles.filter((rect) => segmentHitsRect(a, b, rect, clearanceBufferIn));
+  if (blocking.length === 0) return Number(direct.toFixed(1));
+  let best = Number.POSITIVE_INFINITY;
+  for (const obs of blocking) {
+    const pad = clearanceBufferIn + 2;
+    const corners: PlanPoint[] = [
+      { x: obs.minX - pad, y: obs.minY - pad },
+      { x: obs.minX + obs.width + pad, y: obs.minY - pad },
+      { x: obs.minX + obs.width + pad, y: obs.minY + obs.depth + pad },
+      { x: obs.minX - pad, y: obs.minY + obs.depth + pad },
+    ];
+    for (const corner of corners) {
+      const legs = Math.hypot(corner.x - a.x, corner.y - a.y) + Math.hypot(b.x - corner.x, b.y - corner.y);
+      if (legs < best) best = legs;
+    }
+  }
+  return Number(best.toFixed(1));
+}
+
+/** Obstacles the work triangle may have to walk around: the island and full-height boxes. */
+function workTriangleObstacles(
+  placed: readonly PlacedCabinet[],
+  island: { x: number; y: number; width: number; depth: number } | null | undefined,
+  stations: readonly PlanPoint[],
+): PlanRect[] {
+  const rects: PlanRect[] = [];
+  if (island) rects.push({ minX: island.x, minY: island.y, width: island.width, depth: island.depth });
+  for (const item of placed) {
+    if (item.placement === "appliance") continue;
+    if (item.placement !== "tall" && !isFullHeightCabinet(item)) continue;
+    const foot = placedFootprint(item);
+    rects.push({ minX: item.x, minY: item.y, width: foot.w, depth: foot.d });
+  }
+  // A station inside a box (an island range, a fridge in a tall surround) is not
+  // blocked by that box; only the boxes the walk would actually cross count.
+  return rects.filter((rect) => !stations.some((station) => (
+    station.x >= rect.minX - 0.5 && station.x <= rect.minX + rect.width + 0.5
+    && station.y >= rect.minY - 0.5 && station.y <= rect.minY + rect.depth + 0.5
+  )));
+}
+
 export function reviewHeavyCookLandings(placed: readonly PlacedCabinet[], room: RoomData): AdjacencyFinding[] {
   const findings: AdjacencyFinding[] = [];
   for (const range of placed) {
@@ -795,20 +879,36 @@ export function reviewKitchenAdjacency(input: {
   }
 
   if (sinks.length && ranges.length && fridges.length) {
-    const centers = [sinks[0]!, ranges[0]!, fridges[0]!].map((span) => ({
-      x: (span.item.x ?? 0) + span.item.width / 2,
-      y: (span.item.y ?? 0) + span.item.depth / 2,
+    const stations = [sinks[0]!, ranges[0]!, fridges[0]!].map((span) => ({
+      x: (span.item.x ?? 0) + (Number(span.item.width) || 0) / 2,
+      y: (span.item.y ?? 0) + (Number(span.item.depth) || 0) / 2,
     }));
-    const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
-    const legs = [distance(centers[0]!, centers[1]!), distance(centers[1]!, centers[2]!), distance(centers[2]!, centers[0]!)];
-    const total = legs.reduce((sum, leg) => sum + leg, 0);
-    const bad = legs.some((leg) => leg < 48 - 0.5 || leg > 108 + 0.5) || total > 26 * 12 + 0.5;
-    if (bad) {
+    const obstacles = workTriangleObstacles(input.placed, input.island, stations);
+    const legsIn = [
+      measureWorkLegIn(stations[0]!, stations[1]!, obstacles),
+      measureWorkLegIn(stations[1]!, stations[2]!, obstacles),
+      measureWorkLegIn(stations[2]!, stations[0]!, obstacles),
+    ];
+    const legsFt = legsIn.map((leg) => Math.round((leg / 12) * 10) / 10);
+    const totalFt = Math.round(legsFt.reduce((sum, leg) => sum + leg, 0) * 10) / 10;
+    const maxLegFt = Math.max(...legsFt);
+    const minLegFt = Math.min(...legsFt);
+    const legText = legsFt.map((leg) => `${leg}'`).join(", ");
+    // Only a genuinely long triangle is a warning. A single 10' leg inside a
+    // 21' total is a comfort note, not a broken plan.
+    if (totalFt > 26 || maxLegFt > 12) {
+      findings.push(finding(
+        "work-triangle",
+        "attention",
+        "Work triangle is too long",
+        `The sink, range, and refrigerator legs are ${legText} (${totalFt}' total). The total should be at most 26 feet and no leg over 12 feet.`,
+      ));
+    } else if (maxLegFt > 9 || minLegFt < 4) {
       findings.push(finding(
         "work-triangle",
         "suggestion",
         "Work triangle is outside 4 to 9 feet",
-        `The sink, range, and refrigerator legs are ${legs.map((leg) => `${Math.round(leg / 12)}'`).join(", ")} (${Math.round(total / 12)}' total). Each leg should be 4–9 feet and the total at most 26 feet.`,
+        `The sink, range, and refrigerator legs are ${legText} (${totalFt}' total). Each leg reads best at 4–9 feet; the total is within 26 feet.`,
       ));
     }
   } else {
@@ -824,6 +924,26 @@ export function reviewKitchenAdjacency(input: {
     const aisle = input.room.depth - STD.BASE_DEPTH * 2;
     if (aisle < 42 - 0.05) {
       findings.push(finding("aisles", "attention", "Work aisle is under 42 inches", `The facing runs leave about ${Math.round(aisle)}" . One cook needs 42" and two cooks need 48".`));
+    }
+  }
+  if (input.island) {
+    // Aisle between the island and any run it faces. Open pass-throughs are not
+    // work aisles, so only a run with base cabinets on that side counts.
+    const island = input.island;
+    const gaps: number[] = [];
+    if (wallsWithBases.has("top")) gaps.push(island.y - STD.BASE_DEPTH);
+    if (wallsWithBases.has("bottom")) gaps.push((input.room.depth - STD.BASE_DEPTH) - (island.y + island.depth));
+    if (wallsWithBases.has("left")) gaps.push(island.x - STD.BASE_DEPTH);
+    if (wallsWithBases.has("right")) gaps.push((input.room.width - STD.BASE_DEPTH) - (island.x + island.width));
+    const aisle = Math.min(...gaps);
+    if (Number.isFinite(aisle) && aisle >= -0.05 && aisle < 42 - 0.05) {
+      findings.push(finding(
+        "aisles",
+        "attention",
+        "Aisle beside the island is under 42 inches",
+        `The island leaves about ${Math.round(aisle)}" to the facing run. One cook needs 42" and two cooks need 48".`,
+        ":island",
+      ));
     }
   }
 

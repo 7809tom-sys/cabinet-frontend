@@ -7,6 +7,7 @@ import {
   OPEN_QUESTION_TWENTY_FOUR_INCH_CABINET_BOTTOM_IN,
   SMALL_RANGE_NEIGHBOR_BELOW_IN,
   WALL_RUN_TOP_IN,
+  measureWorkLegIn,
   rangeBridgeSpec,
   reviewAfterShift,
   reviewHeavyCookLandings,
@@ -385,5 +386,39 @@ describe("landing measurements that cross a joined corner", () => {
     });
     const ids = report.findings.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("work triangle and island aisle", () => {
+  const ROOM = { ...DEFAULT_ROOM, width: 144, depth: 120 };
+
+  it("measures a straight leg when nothing blocks it", () => {
+    expect(measureWorkLegIn({ x: 0, y: 0 }, { x: 120, y: 0 }, [])).toBe(120);
+  });
+
+  it("walks around an island instead of through it", () => {
+    const direct = measureWorkLegIn({ x: 0, y: 0 }, { x: 120, y: 0 }, []);
+    const around = measureWorkLegIn({ x: 0, y: 0 }, { x: 120, y: 0 }, [{ minX: 50, minY: -18, width: 20, depth: 36 }]);
+    expect(around).toBeGreaterThan(direct);
+    // The padded corner route, not a straight line: 60 + 6 pad one way, then back.
+    expect(around).toBeGreaterThan(130);
+  });
+
+  it("reports a work aisle under 42 inches beside an island", () => {
+    const top = {
+      uid: "top-base", cabinetId: 1, masterCode: "B24", description: "24 base", category: "Base", subCategory: null,
+      placement: "base", ...wallPlacementAt(30, 24, 24, "top", ROOM), width: 24, depth: 24, height: 34.5, numberOfDoors: 1, numberOfDrawers: 0,
+    } as PlacedCabinet;
+    const bottom = {
+      uid: "bottom-base", cabinetId: 1, masterCode: "B24", description: "24 base", category: "Base", subCategory: null,
+      placement: "base", ...wallPlacementAt(30, 24, 24, "bottom", ROOM), width: 24, depth: 24, height: 34.5, numberOfDoors: 1, numberOfDrawers: 0,
+    } as PlacedCabinet;
+    const report = reviewKitchenAdjacency({
+      placed: [top, bottom], room: ROOM, openings: [],
+      island: { x: 40, y: 30, width: 60, depth: 36 }, usage: { uses: [], skipped: true },
+    });
+    const aisle = report.findings.find((entry) => entry.ruleId === "aisles" && entry.id.endsWith(":island"));
+    expect(aisle).toBeTruthy();
+    expect(aisle!.description).toMatch(/6"/);
   });
 });
