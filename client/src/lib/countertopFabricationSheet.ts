@@ -547,12 +547,17 @@ function rawCutouts(placed: readonly PlacedCabinet[], sinks: readonly SinkFixtur
       kind: "sink",
       label: sinkLabel(sink),
       centre: { x: (finite(sink.x) ?? 0) + planWidth / 2, y: (finite(sink.y) ?? 0) + planDepth / 2 },
-      alongSize: physicalWidth,
-      acrossSize: physicalDepth,
+      // Use the sink's plan footprint, which is already in room axes, instead
+      // of its own width/depth plus a rotation. A sink seated on a side wall is
+      // stored as an 18 x 30 footprint; taking the product's 30 x 18 and a
+      // rotation that defaults to 0 put the 30" side across the 25.5" top and
+      // drew the cutout past the front edge.
+      alongSize: planWidth > 0 ? planWidth : physicalWidth,
+      acrossSize: planDepth > 0 ? planDepth : physicalDepth,
       sizeSource: finite(sink.sourceWidth) != null || finite(sink.sourceDepth) != null
         ? "product-outside-dims"
         : "design-footprint",
-      rotationDeg: finite(sink.planRotation) ?? 0,
+      rotationDeg: 0,
       notes,
     });
   }
