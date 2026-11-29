@@ -302,3 +302,33 @@ describe("collision and the straight-wall baseline", () => {
     }
   });
 });
+
+describe("cabinets seated on a 45 degree wall carry that wall as their wallId", () => {
+  it("records the custom wall id, not a fallback", () => {
+    const room = {
+      width: 144,
+      depth: 166,
+      ceilingHeight: 96,
+      vertices: [
+        { id: "a", x: 0, y: 0 },
+        { id: "b", x: 108, y: 0 },
+        { id: "c", x: 144, y: 36 },
+        { id: "d", x: 144, y: 166 },
+        { id: "e", x: 0, y: 166 },
+      ],
+      customWalls: [
+        { id: "w-top", startVertexId: "a", endVertexId: "b" },
+        { id: "w-cut", startVertexId: "b", endVertexId: "c", lockedAngle: 45 },
+        { id: "w-right", startVertexId: "c", endVertexId: "d" },
+        { id: "w-bottom", startVertexId: "d", endVertexId: "e" },
+        { id: "w-left", startVertexId: "e", endVertexId: "a" },
+      ],
+    } as RoomData;
+    const result = build(room, "l-shape", 40, 80);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const onDiagonal = result.placed.filter((item) => cabinetWall(item, room) === "w-cut" && !isFillerItem(item));
+    expect(onDiagonal.length).toBeGreaterThan(0);
+    for (const item of onDiagonal) expect(item.wallId).toBe("w-cut");
+  });
+});
