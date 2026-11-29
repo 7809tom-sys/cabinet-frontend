@@ -88,6 +88,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { searchCatalogItems } from "@shared/catalogCodeSearch";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import { DLC_FRAME_DETAIL, dlcFaceGrainRepeat, dlcFaceTextureWindow, dlcFrameStrips, dlcPhotoCompensationApplies, dlcPhotoLightCompensation, type DlcFaceCrop } from "@shared/dlcFr26Textures";
+import { dlShakerDoorBox } from "@shared/doorBoxBlueprint";
 import { SHAKER_NOTCH_THICKNESS, shakerNotchMaterial, shakerNotchPieces } from "./shakerNotch";
 import { attachShakerFrameOutline } from "@/lib/shakerFrameOutline";
 import { exposedSideSolidHex } from "@shared/exposedSideFinish";
@@ -7411,9 +7412,27 @@ export function addCabinet(
 	    if (!framedProfile) return;
     // Raised panel doors use the 2.5 in frame, shakers 2.75 in (Tom, Nov 21 2026, 3:51 PM CT).
     const frameKind = raisedProfile ? "raised" as const : "shaker" as const;
-    const rail = threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.railWidth, frameKind);
-    const stile = threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.stileWidth, frameKind);
+    // STRICT DL SHAKER DOOR BOX (Tom, Nov 28 2026): a shaker front takes its rail
+    // and stile width from the admin Door Box Blueprint
+    // (shared/doorBoxBlueprint.ts -> dlShakerDoorBox), so the Designer cannot cut
+    // a frame the blueprint does not describe. Raised panels and glass frames keep
+    // their own geometry, and the blueprint's under-7-inch rule makes a tiny front
+    // a plain slab with no frame at all.
+    const shakerBox = frameKind === "shaker"
+      ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth)
+      : null;
+    if (shakerBox?.smallFrontSlab) return;
+    const rail = shakerBox
+      ? shakerBox.frameIn / 12
+      : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.railWidth, frameKind);
+    const stile = shakerBox
+      ? shakerBox.frameIn / 12
+      : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.stileWidth, frameKind);
     if (!rail || !stile) return;
+    // The frame's own depth: DL finishes stand 20% proud of the standard rail.
+    // The blueprint's rail width is what the frame is cut to; the depth only sets
+    // how far the boards stand off the face, so the finish rule still owns it.
+    const frameDepth = dlcDoorFinish ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth;
     const frameGroup = new THREE.Group();
     const pose = threeDShakerFramePose(x, y, z, rotationY);
     frameGroup.position.set(pose.x, pose.y, pose.z);
@@ -7434,7 +7453,7 @@ export function addCabinet(
     ] as const;
     for (const [pieceWidth, pieceHeight, offsetX, offsetY, piece] of pieces) {
       // DL styles: rails and stiles stand 20% proud, back plane unchanged, so the edge shading is stronger.
-      const railDepth = dlcDoorFinish ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth;
+      const railDepth = frameDepth;
       const railMesh = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, railDepth), frameMaterialFor(piece));
       railMesh.position.set(offsetX, offsetY, dlcDoorFinish ? (railDepth - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0);
 	      railMesh.userData = { selectedStyleFace: forceGlassFrame ? "glass-door-frame" : raisedProfile ? "raised-panel" : "shaker", physicalRail: true, grainPiece: piece, ...(forceGlassFrame ? { glassDoorFrameRail: true, selectedFinishGlassFrame: true } : {}) };
@@ -7447,7 +7466,7 @@ export function addCabinet(
     if (!raisedProfile && !forceGlassFrame) {
       const openingW = Math.max(0, faceWidth - stile * 2);
       const openingH = Math.max(0, faceHeight - rail * 2);
-      const railDepthForNotch = dlcDoorFinish ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth;
+      const railDepthForNotch = frameDepth;
       const railLocalZ = dlcDoorFinish ? (railDepthForNotch - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0;
       const notchZ = railLocalZ + railDepthForNotch / 2 - 0.016 - SHAKER_NOTCH_THICKNESS / 2;
       for (const piece of shakerNotchPieces(openingW, openingH)) {

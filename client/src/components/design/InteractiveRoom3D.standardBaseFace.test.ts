@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { dlShakerDoorBox } from "@shared/doorBoxBlueprint";
 import { addCabinet, resolvedThreeDDrawerRows, threeDCabinetFrontColumnLayout, threeDDrawerZoneHeight } from "./InteractiveRoom3D";
 
 function renderBase(overrides: Partial<Parameters<typeof addCabinet>[1]>) {
@@ -172,5 +173,61 @@ describe("wall cabinets are doors only", () => {
     });
     expect(drawers.length).toBeGreaterThan(0);
     expect(doors.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the DL shaker door box is the 3D shaker front", () => {
+  /** Frame pieces are the rails/stiles; the door plate is the recessed center panel. */
+  function renderFront(overrides: Partial<Parameters<typeof addCabinet>[1]>) {
+    const root = new THREE.Group();
+    addCabinet(root, {
+      distributorSkuId: 1,
+      cabinetId: 1,
+      masterCode: "W-15-30",
+      description: '15" Wall Cabinet',
+      placementType: "wall",
+      width: 15,
+      height: 30,
+      depth: 12,
+      numberOfDoors: 1,
+      numberOfDrawers: 0,
+      drawerLayout: null,
+      ...overrides,
+    }, null, {}, 144, 120, "#d1ba8f", "#ffffff", { doorStyle: "Shaker", doorPanelType: "Shaker" });
+    const rails: THREE.Mesh[] = [];
+    const doors: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      if (node.userData.physicalRail) rails.push(node);
+      else if (node.userData.cabinetFront && !node.userData.cabinetDrawerFront) doors.push(node);
+    });
+    return { rails, doors };
+  }
+
+  it("cuts the five pieces with the blueprint's own rail width", () => {
+    const box = dlShakerDoorBox(15, 30, 2.75);
+    expect(box.kind).toBe("dl-shaker");
+    const { rails, doors } = renderFront({});
+    // Two rails and two stiles, and the door plate as the recessed center panel.
+    expect(rails).toHaveLength(4);
+    expect(doors).toHaveLength(1);
+    const sizes = rails.map((rail) => (rail.geometry as THREE.BoxGeometry).parameters);
+    // The stiles between the rails are the blueprint's own 2.75 in. The outer rails
+    // can still be grown to the cabinet edge on a wood photo front, which is the
+    // door-gap fill, so their span is not asserted here.
+    expect(sizes.filter((size) => Math.abs(size.width - box.frameIn / 12) < 1e-6)).toHaveLength(2);
+    // The center panel is the door plate, set behind the frame the blueprint draws.
+    expect((doors[0]!.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(15 / 12, 2);
+    expect(doors[0]!.position.z).toBeCloseTo(0, 6);
+    expect(rails[0]!.parent!.position.z).toBeGreaterThan(doors[0]!.position.z);
+  });
+
+  it("keeps the blueprint's plain slab for a front under 7 inches", () => {
+    const box = dlShakerDoorBox(6, 30, 2.75);
+    expect(box.smallFrontSlab).toBe(true);
+    const { rails, doors } = renderFront({ masterCode: "W0630", description: '6" Wall Cabinet', width: 6 });
+    expect(rails).toHaveLength(0);
+    expect(doors).toHaveLength(1);
+    expect((doors[0]!.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(6 / 12, 6);
   });
 });
