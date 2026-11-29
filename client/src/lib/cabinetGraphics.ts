@@ -468,6 +468,35 @@ export function resolveDoorDrawerCounts(cab: CabinetLike & { cabinetConfigAuthor
   return correctTwentyFourSingleDoor(cab, resolveDoorDrawerCountsUncorrected(cab));
 }
 
+/** WD18 wall countertop-drawer cabinets really do sell drawers on the face. */
+const WD18_COUNTERTOP_DRAWER_FACE = /^WD18(?:48|54|60)$/i;
+
+/** True for the cabinets that hang on a wall above the counter (uppers). */
+export function isWallCabinetPlacement(placement: string | null | undefined): boolean {
+  return (placement ?? "").trim().toLowerCase() === "wall";
+}
+
+/**
+ * A WALL CABINET IS DOORS ONLY (Tom, Nov 28 2026). A wall box is one door or a
+ * pair of doors from the bottom rail to the top, so a drawer count on the row
+ * must never carve a drawer front out of that face — the elevation, the 3D view
+ * and the catalog drawing all have to agree on it.
+ *
+ * Two faces keep their drawers: the WD18 countertop-drawer wall cabinet (a tall
+ * door over two shallow lower drawers, a real product), and a wall row with no
+ * doors at all (a drawer bank, which has nothing else to show).
+ */
+export function wallCabinetDoorOnlyFace<T extends { doors: number; drawers: number }>(
+  placement: string | null | undefined,
+  masterCode: string | null | undefined,
+  counts: T,
+): T {
+  if (!isWallCabinetPlacement(placement)) return counts;
+  if (counts.drawers <= 0 || counts.doors <= 0) return counts;
+  if (WD18_COUNTERTOP_DRAWER_FACE.test((masterCode ?? "").trim())) return counts;
+  return { ...counts, drawers: 0 };
+}
+
 /**
  * Decide which 2D front drawing best represents this cabinet, based on the
  * real catalog data (category / subCategory / counts / corner flag).

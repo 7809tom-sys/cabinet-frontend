@@ -90,6 +90,14 @@ const PANEL_CONSTRUCTIONS = ["raised", "flat", "slab", "glass"] as const;
 const DRAWER_FRONTS = ["five-piece-raised", "five-piece-flat", "slab"] as const;
 const GRAIN_DIRECTIONS = ["vertical-stiles-horizontal-rails", "vertical", "horizontal", "none"] as const;
 const FINISH_SHEENS = ["satin", "matte", "gloss"] as const;
+/**
+ * Words that name a door face family. A `doorStyle` field that matches none of
+ * these is holding a product or colour name (e.g. "Aurum Vault"), not a profile,
+ * so the shape decision — not the text — has to pick the door the renderer
+ * builds. Without this, `doorProfileKind()` fell through to "flat" and the 3D
+ * designer drew a slab for every cabinet of such a style (Tom, Nov 28 2026).
+ */
+const DOOR_FACE_FAMILY_TEXT = /shaker|recessed|flat[\s-]?panel|frame|raised|bevel|cathedral|\bogee\b|\barch(?:ed)?\b|traditional|slab|euro|modern|contemporary|glass|mdf|paint[\s-]?grade/i;
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -194,6 +202,10 @@ export function resolveDoorProfile(input: DoorStyleAppearanceInput | null | unde
     doorPanelType = doorPanelType ?? "Raised Panel";
   } else if (decision.shape === "recessed-shaker") {
     if (!doorStyle || /\bslab\b|flat[\s-]?panel|\bflat\b/.test(doorStyle.toLowerCase())) doorStyle = "Shaker";
+    // A name in the doorStyle field names no face family at all. The decision
+    // already says this door is a recessed shaker panel, so name it that instead
+    // of leaving a product/colour name for doorProfileKind() to read as a slab.
+    else if (!DOOR_FACE_FAMILY_TEXT.test(doorStyle)) doorStyle = "Shaker";
     if (doorPanelType && /flat[\s-]?panel|\bslab\b/.test(doorPanelType.toLowerCase())) doorPanelType = "Recessed Panel";
   } else if (slab) {
     doorStyle = "Slab";
