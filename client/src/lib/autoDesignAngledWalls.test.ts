@@ -332,3 +332,42 @@ describe("cabinets seated on a 45 degree wall carry that wall as their wallId", 
     for (const item of onDiagonal) expect(item.wallId).toBe("w-cut");
   });
 });
+
+describe("cabinets on the 45 degree wall do not collide within a layer", () => {
+  it("orders base runs and wall runs separately on the wall frame", async () => {
+    const { wallRunOffset, wallRunSpan } = await import("./design");
+    const room = {
+      width: 144,
+      depth: 166,
+      ceilingHeight: 96,
+      vertices: [
+        { id: "a", x: 0, y: 0 },
+        { id: "b", x: 108, y: 0 },
+        { id: "c", x: 144, y: 36 },
+        { id: "d", x: 144, y: 166 },
+        { id: "e", x: 0, y: 166 },
+      ],
+      customWalls: [
+        { id: "w-top", startVertexId: "a", endVertexId: "b" },
+        { id: "w-cut", startVertexId: "b", endVertexId: "c", lockedAngle: 45 },
+        { id: "w-right", startVertexId: "c", endVertexId: "d" },
+        { id: "w-bottom", startVertexId: "d", endVertexId: "e" },
+        { id: "w-left", startVertexId: "e", endVertexId: "a" },
+      ],
+    } as RoomData;
+    const result = build(room, "l-shape", 40, 80);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // A base and an upper legitimately share the same along-wall offsets: they are
+    // stacked. Collision is per layer, exactly like the straight walls.
+    for (const layer of ["base", "wall"] as const) {
+      const rows = result.placed
+        .filter((item) => cabinetWall(item, room) === "w-cut" && item.placement === layer && !isFillerItem(item))
+        .map((item) => ({ start: wallRunOffset(item, "w-cut", room), span: wallRunSpan(item, "w-cut", room) }))
+        .sort((a, b) => a.start - b.start);
+      for (let index = 1; index < rows.length; index += 1) {
+        expect(rows[index]!.start + 0.01).toBeGreaterThanOrEqual(rows[index - 1]!.start + rows[index - 1]!.span - 0.01);
+      }
+    }
+  });
+});
