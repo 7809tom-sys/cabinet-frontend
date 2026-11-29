@@ -260,3 +260,45 @@ describe("Auto-Design gives the 45-degree run a countertop turned to the wall", 
     expect(Math.abs(diagonal[0]!.rotation ?? 0)).toBeCloseTo(45, 3);
   });
 });
+
+describe("collision and the straight-wall baseline", () => {
+  it("never runs base cabinets past the end of the 45 degree wall", () => {
+    const room = {
+      width: 144,
+      depth: 166,
+      ceilingHeight: 96,
+      vertices: [
+        { id: "a", x: 0, y: 0 },
+        { id: "b", x: 108, y: 0 },
+        { id: "c", x: 144, y: 36 },
+        { id: "d", x: 144, y: 166 },
+        { id: "e", x: 0, y: 166 },
+      ],
+      customWalls: [
+        { id: "w-top", startVertexId: "a", endVertexId: "b" },
+        { id: "w-cut", startVertexId: "b", endVertexId: "c", lockedAngle: 45 },
+        { id: "w-right", startVertexId: "c", endVertexId: "d" },
+        { id: "w-bottom", startVertexId: "d", endVertexId: "e" },
+        { id: "w-left", startVertexId: "e", endVertexId: "a" },
+      ],
+    } as RoomData;
+    const result = build(room, "l-shape", 40, 80);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // 36 x 36 corner cut => the diagonal is 36 * sqrt(2) long.
+    const diagonalLength = 36 * Math.SQRT2;
+    expect(coveredBases(result.placed, room, "w-cut")).toBeLessThanOrEqual(diagonalLength + 0.01);
+  });
+
+  it("keeps a plain rectangle on cardinal rotations, exactly as today", () => {
+    const room = { width: 144, depth: 166, ceilingHeight: 96, preserveCardinalWalls: true } as RoomData;
+    const result = build(room, "l-shape", 40, 80);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.placed.length).toBeGreaterThan(0);
+    for (const item of result.placed) {
+      const rotation = Math.abs(Number(item.rotation) || 0) % 180;
+      expect([0, 90, 180].includes(rotation) || rotation === 0).toBe(true);
+    }
+  });
+});
