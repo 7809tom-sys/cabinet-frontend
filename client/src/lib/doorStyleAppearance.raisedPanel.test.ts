@@ -141,3 +141,37 @@ describe("the 3D scene's resolved door profile", () => {
     expect(wizard?.raisedPanelSource).toBe("wizard");
   });
 });
+
+describe("3D door geometry for a style whose name is its own profile text", () => {
+  it("builds a shaker frame instead of a slab when the doorStyle field holds a product name", async () => {
+    const { doorProfileKind, threeDUsesPhysicalShakerRails } = await import("@/components/design/InteractiveRoom3D");
+    const profile = designerCatalogDoorProfile({
+      id: 390009,
+      ourName: "Aurum Vault",
+      doorStyle: "Aurum Vault",
+      doorPanelType: null,
+      panelConstruction: "flat",
+      railWidth: "2.75",
+      stileWidth: "2.75",
+    } as never);
+    expect(profile?.doorStyle).toBe("Shaker");
+    const kind = doorProfileKind(profile?.doorStyle, profile?.doorPanelType);
+    expect(kind).toBe("shaker");
+    expect(threeDUsesPhysicalShakerRails(kind, true)).toBe(true);
+    expect(threeDUsesPhysicalShakerRails(kind, false)).toBe(true);
+  });
+
+  it("keeps a real slab style flat in 3D", async () => {
+    const { doorProfileKind, threeDUsesPhysicalShakerRails } = await import("@/components/design/InteractiveRoom3D");
+    const profile = designerCatalogDoorProfile({
+      id: 390010,
+      ourName: "Alto Euro",
+      doorStyle: "Slab",
+      doorPanelType: "Slab",
+      panelConstruction: "slab",
+    } as never);
+    const kind = doorProfileKind(profile?.doorStyle, profile?.doorPanelType);
+    expect(kind).toBe("flat");
+    expect(threeDUsesPhysicalShakerRails(kind, true)).toBe(false);
+  });
+});
