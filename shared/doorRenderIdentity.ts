@@ -89,16 +89,22 @@ export function resolveDoorShapeDecision(input: DoorIdentityInput | null | undef
     return { shape: explicit as DoorShape, source: "explicit" };
   }
   const description = [input?.doorStyle, input?.doorPanelType, input?.profileDescription, input?.profileNotes].map(text).join(" ");
+  // A phrase that names the shape wins, whichever field it came from.
   const parsed = parseDistributorDoorShape(description);
   if (parsed) return { shape: parsed, source: "distributor" };
-  const stored = text(input?.panelConstruction).toLowerCase();
-  if (stored === "raised" || stored === "slab" || stored === "glass") {
-    return { shape: stored === "slab" ? "slab" : stored === "glass" ? "glass" : "raised", source: "distributor" };
-  }
+  // The Aspen raised family is deliberate: its records say "Shaker" and build a
+  // square raised panel (AW/AC), so it is settled before the shaker text below.
   if (isAspenRaisedDefault(input)) return { shape: "raised", source: "aspen-default" };
-  if (stored === "flat" || /\bshaker\b/.test(description.toLowerCase())) {
-    return { shape: "recessed-shaker", source: "distributor" };
-  }
+  const stored = text(input?.panelConstruction).toLowerCase();
+  // A glass or slab build is never a shaker, whatever the door text says.
+  if (stored === "glass" || stored === "slab") return { shape: stored, source: "distributor" };
+  // A door whose own text says shaker is a shaker: the DL shaker firm rule (Tom,
+  // Nov 21 2026) says every shaker door uses the DL shaker style, so a raised
+  // count left on the row by an older import cannot turn that face into a raised
+  // panel (Tom, Nov 28 2026: "not falling the DL shaker rule").
+  if (/\bshaker\b/.test(description.toLowerCase())) return { shape: "recessed-shaker", source: "distributor" };
+  if (stored === "raised") return { shape: "raised", source: "distributor" };
+  if (stored === "flat") return { shape: "recessed-shaker", source: "distributor" };
   return { shape: "recessed-shaker", source: "guessed" };
 }
 
