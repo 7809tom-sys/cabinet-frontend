@@ -132,3 +132,52 @@ export function planAutoDesignIsland(input: {
     notes,
   };
 }
+
+import { islandFacePlacement } from "./islandScene";
+import type { IslandZone, PlacedCabinet } from "./design";
+
+export type AutoDesignIslandPoolRow = {
+  id: number;
+  masterCode?: string | null;
+  description?: string | null;
+  width?: number | string | null;
+  depth?: number | string | null;
+  height?: number | string | null;
+  placement?: string | null;
+};
+
+/**
+ * Seat the planned run on the island's front face. The Designer owns the island
+ * zone and the placed list; this turns one plan into those exact placements so a
+ * plan cannot drift from what gets drawn.
+ */
+export function seatAutoDesignIslandRun(input: {
+  plan: Extract<AutoDesignIslandPlan, { ok: true }>;
+  pool: readonly AutoDesignIslandPoolRow[];
+  makeUid: () => string;
+}): { zone: IslandZone; cabinets: PlacedCabinet[] } {
+  const zone: IslandZone = { ...input.plan.zone };
+  const cabinets: PlacedCabinet[] = [];
+  let offset = 0;
+  for (const width of input.plan.runWidthsIn) {
+    const row = input.pool.find((item) => Math.abs(Number(item.width) - width) < 0.01 && (item.placement ?? "base") === "base");
+    if (!row) continue;
+    const base = {
+      ...row,
+      uid: input.makeUid(),
+      x: zone.x,
+      y: zone.y,
+      rotation: 0,
+      width,
+      depth: Number(row.depth) || 24,
+      height: Number(row.height) || 34.5,
+      placement: "base",
+      wallId: "top",
+      wallOffset: 0,
+      mountBottom: 0,
+    } as unknown as PlacedCabinet;
+    cabinets.push(islandFacePlacement(base, zone, "front", offset));
+    offset += width;
+  }
+  return { zone, cabinets };
+}

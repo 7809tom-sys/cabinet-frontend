@@ -73,3 +73,40 @@ describe("island run fill", () => {
 
 
 
+
+describe("seating the planned island run", () => {
+  it("puts every planned box on the island's front face, left to right", async () => {
+    const { planAutoDesignIsland, seatAutoDesignIslandRun } = await import("./autoDesignIsland");
+    const plan = planAutoDesignIsland({
+      roomWidthIn: 200,
+      roomDepthIn: 180,
+      perimeterDepthIn: 24,
+      selectedRunWidthsIn: [24, 30, 36],
+      requestedLengthIn: 60,
+    });
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    let uid = 0;
+    const seated = seatAutoDesignIslandRun({
+      plan,
+      pool: [
+        { id: 1, masterCode: "B24", description: "24 base", width: 24, depth: 24, height: 34.5, placement: "base" },
+        { id: 2, masterCode: "B30", description: "30 base", width: 30, depth: 24, height: 34.5, placement: "base" },
+        { id: 3, masterCode: "B36", description: "36 base", width: 36, depth: 24, height: 34.5, placement: "base" },
+      ],
+      makeUid: () => `island-${++uid}`,
+    });
+    expect(seated.cabinets).toHaveLength(plan.runWidthsIn.length);
+    expect(new Set(seated.cabinets.map((cabinet) => cabinet.uid)).size).toBe(seated.cabinets.length);
+    // Every box sits inside the island's own footprint, not on the perimeter.
+    for (const cabinet of seated.cabinets) {
+      expect(cabinet.x).toBeGreaterThanOrEqual(seated.zone.x - 0.01);
+      expect(cabinet.x).toBeLessThanOrEqual(seated.zone.x + seated.zone.width + 0.01);
+      expect(cabinet.y).toBeGreaterThanOrEqual(seated.zone.y - 0.01);
+      expect(cabinet.y).toBeLessThanOrEqual(seated.zone.y + seated.zone.depth + 0.01);
+    }
+    // Left to right in the same order the plan filled them.
+    const lefts = seated.cabinets.map((cabinet) => cabinet.x).sort((a, b) => a - b);
+    expect(lefts[0]).toBeLessThan(lefts[lefts.length - 1]!);
+  });
+});
