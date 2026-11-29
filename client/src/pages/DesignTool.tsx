@@ -5137,6 +5137,23 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           const width = dim(row.width, 0);
           return row.placement === "base" && width > 0 ? [width] : [];
         }),
+        // The room's real wall lines, so the aisle is measured to the 45° wall
+        // itself and not to the room's bounding box.
+        wallSegmentsIn: (() => {
+          const byId = new Map((room.vertices ?? []).map((vertex) => [vertex.id, vertex]));
+          const custom = (room.customWalls ?? []).flatMap((wall) => {
+            const start = byId.get(wall.startVertexId);
+            const end = byId.get(wall.endVertexId);
+            return start && end ? [{ x1: start.x, y1: start.y, x2: end.x, y2: end.y }] : [];
+          });
+          if (custom.length > 0) return custom;
+          return [
+            { x1: 0, y1: 0, x2: room.width, y2: 0 },
+            { x1: room.width, y1: 0, x2: room.width, y2: room.depth },
+            { x1: room.width, y1: room.depth, x2: 0, y2: room.depth },
+            { x1: 0, y1: room.depth, x2: 0, y2: 0 },
+          ];
+        })(),
       });
       if (islandPlan.ok) {
         const islandSeat = seatAutoDesignIslandRun({ plan: islandPlan, pool, makeUid });

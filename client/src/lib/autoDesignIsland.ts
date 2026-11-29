@@ -82,6 +82,11 @@ export function planAutoDesignIsland(input: {
   selectedRunWidthsIn: readonly number[];
   /** Width the customer asked for, when the intake offers one. */
   requestedLengthIn?: number | null;
+  /**
+   * The room's real wall lines. When given, the island must keep the same aisle
+   * to every one of them — a 45° wall is a wall, not a bounding box.
+   */
+  wallSegmentsIn?: readonly AutoDesignIslandSegment[];
 }): AutoDesignIslandPlan {
   const roomWidth = Number(input.roomWidthIn) || 0;
   const roomDepth = Number(input.roomDepthIn) || 0;
@@ -120,6 +125,18 @@ export function planAutoDesignIsland(input: {
   // end of its width, and the perimeter depth plus aisle behind its back.
   const x = (roomWidth - length) / 2;
   const y = perimeterDepth + aisle;
+  // A 45° wall is nearer than the bounding box says. Measure to the real lines
+  // and refuse rather than put a box inside the aisle at the diagonal.
+  const wallSegments = input.wallSegmentsIn ?? [];
+  if (wallSegments.length > 0) {
+    const clearance = islandClearanceToWalls({ x, y, width: length, depth }, wallSegments);
+    if (clearance < aisle) {
+      return {
+        ok: false,
+        reason: `The island would sit ${Math.round(clearance)} in from a wall this room really has (including any 45° wall), and the plan keeps ${aisle} in. Shrink or move the island from the island tool, or remove the wall.`,
+      };
+    }
+  }
   const notes = [
     `Island: a ${Math.round(length)} in × ${Math.round(depth)} in island is centred on the floor with a ${aisle} in aisle to the perimeter counters.`,
     `Island run: ${runWidths.map((width) => `${width}″`).join(" + ")} = ${Math.round(runWidths.reduce((sum, width) => sum + width, 0))} in of base cabinets.`,
@@ -180,4 +197,38 @@ export function seatAutoDesignIslandRun(input: {
     offset += width;
   }
   return { zone, cabinets };
+}
+
+/** One plan wall line, in inches, for the aisle check. */
+export type AutoDesignIslandSegment = { x1: number; y1: number; x2: number; y2: number };
+
+function distanceToRect(px: number, py: number, rect: { x: number; y: number; width: number; depth: number }): number {
+  const dx = Math.max(rect.x - px, 0, px - (rect.x + rect.width));
+  const dy = Math.max(rect.y - py, 0, py - (rect.y + rect.depth));
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * Shortest distance from an island footprint to any perimeter wall line. A 45°
+ * wall is a real edge, so measuring the aisle to the room's bounding box would
+ * put a box right up against the diagonal (Tom, Nov 29 2026).
+ */
+export function islandClearanceToWalls(
+  zone: Pick<AutoDesignIslandZone, "x" | "y" | "width" | "depth">,
+  segments: readonly AutoDesignIslandSegment[],
+  sampleIn = 6,
+): number {
+  if (!segments.length) return Number.POSITIVE_INFINITY;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const segment of segments) {
+    const length = Math.hypot(segment.x2 - segment.x1, segment.y2 - segment.y1);
+    const steps = Math.max(1, Math.ceil(length / Math.max(1, sampleIn)));
+    for (let step = 0; step <= steps; step += 1) {
+      const t = step / steps;
+      const px = segment.x1 + (segment.x2 - segment.x1) * t;
+      const py = segment.y1 + (segment.y2 - segment.y1) * t;
+      nearest = Math.min(nearest, distanceToRect(px, py, zone));
+    }
+  }
+  return nearest;
 }

@@ -3,6 +3,7 @@ import {
   ISLAND_DEPTH_IN,
   ISLAND_MAX_LENGTH_IN,
   ISLAND_MIN_AISLE_IN,
+  islandClearanceToWalls,
   fillIslandRun,
   planAutoDesignIsland,
 } from "./autoDesignIsland";
@@ -110,3 +111,47 @@ describe("seating the planned island run", () => {
     expect(lefts[0]).toBeLessThan(lefts[lefts.length - 1]!);
   });
 });
+
+describe("island aisle measured to a real 45 degree wall", () => {
+  it("measures straight to a diagonal wall, not to the room box", () => {
+    const clearance = islandClearanceToWalls(
+      { x: 0, y: 0, width: 10, depth: 10 },
+      [{ x1: 20, y1: 0, x2: 20, y2: 10 }],
+    );
+    expect(clearance).toBeCloseTo(10, 5);
+    // A 45 degree line running past the corner: nearest point is the corner offset.
+    const diagonal = islandClearanceToWalls(
+      { x: 0, y: 0, width: 10, depth: 10 },
+      [{ x1: 12, y1: 12, x2: 30, y2: 30 }],
+    );
+    expect(diagonal).toBeLessThan(5);
+    expect(diagonal).toBeGreaterThan(0);
+  });
+
+  it("refuses the island when a diagonal wall cuts inside the aisle", () => {
+    const plan = planAutoDesignIsland({
+      roomWidthIn: 144,
+      roomDepthIn: 166,
+      perimeterDepthIn: 24,
+      selectedRunWidthsIn: [24, 30, 36],
+      wallSegmentsIn: [{ x1: 100, y1: 110, x2: 140, y2: 150 }],
+    });
+    expect(plan.ok).toBe(false);
+    if (plan.ok) return;
+    expect(plan.reason).toContain("45");
+    expect(plan.reason).toContain("42 in");
+  });
+
+  it("keeps the island when the 45 degree wall is far enough away", () => {
+    const plan = planAutoDesignIsland({
+      roomWidthIn: 144,
+      roomDepthIn: 166,
+      perimeterDepthIn: 24,
+      selectedRunWidthsIn: [24, 30, 36],
+      wallSegmentsIn: [{ x1: 0, y1: 0, x2: 144, y2: 0 }],
+    });
+    expect(plan.ok).toBe(true);
+  });
+});
+
+
