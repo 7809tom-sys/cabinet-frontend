@@ -333,6 +333,7 @@ import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRang
 import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "@/lib/autoDesignRangeHood";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "@/lib/autoDesignBannedFillerGuard";
 import { mergeAutoDesignRefrigeratorCaps, runAutoDesignLayout, stampAutoDesignSingleFinish, uniformCabinetStyleId } from "@/lib/autoDesignLayout";
+import { planAutoDesignIsland, seatAutoDesignIslandRun } from "@/lib/autoDesignIsland";
 import { designerFillerDeletionSet, isDesignerPlacedFiller, moveDesignerFiller } from "@/lib/designerFillerActions";
 import { autoDesignRunNotice, overRangeDefaultedFinding, type DesignerReviewFinding } from "@/lib/designerReviewFindings";
 import { ensureDrawerBase } from "@/lib/autoDesignDrawerRule";
@@ -5123,6 +5124,29 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       ...current.filter((item) => !isSinkBasePlacement(item) && !run.placed.some((built) => built.uid === item.uid)),
       ...run.placed,
     ]);
+    // ISLAND (Tom, Nov 29 2026): when the questions say Island, build it here with
+    // the same source-priced base rows and the same aisle rule, instead of posting
+    // a finding telling the customer to add one themselves. A room too tight for
+    // the aisle is refused with the real numbers rather than squeezed.
+    if (input.intake?.islandOrPeninsula === "island") {
+      const islandPlan = planAutoDesignIsland({
+        roomWidthIn: room.width,
+        roomDepthIn: room.depth,
+        perimeterDepthIn: STD.BASE_DEPTH,
+        selectedRunWidthsIn: pool.flatMap((row) => {
+          const width = dim(row.width, 0);
+          return row.placement === "base" && width > 0 ? [width] : [];
+        }),
+      });
+      if (islandPlan.ok) {
+        const islandSeat = seatAutoDesignIslandRun({ plan: islandPlan, pool, makeUid });
+        setIsland(islandSeat.zone);
+        placedRef.current = [...placedRef.current, ...islandSeat.cabinets];
+        setPlaced((current) => [...current, ...islandSeat.cabinets]);
+      } else {
+        toast.info(islandPlan.reason, { duration: 12000 });
+      }
+    }
     // A missing over-range answer uses the kitchen-rules default (microwave and
     // bridge) instead of a second end-of-flow question. The report lists that
     // default when it was used, and the shopper can still change it.
