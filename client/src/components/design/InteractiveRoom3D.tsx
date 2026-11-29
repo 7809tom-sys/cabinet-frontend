@@ -7270,6 +7270,13 @@ export function addCabinet(
     { masterCode: sku.masterCode, placement, numberOfDrawers: drawerCount },
     usableHeight / INCH,
   );
+  // A WALL CABINET IS DOORS ONLY (Tom, Nov 28 2026). A wall box is one door or a
+  // pair of doors from the bottom rail to the top; a stray drawer count on the
+  // catalog row must never draw a drawer front above them, and the elevation
+  // already collapses a wall face to doors. The wall families that really do
+  // sell drawers on the face (WD18 countertop drawers, a wall pantry) keep them.
+  const wallFaceKeepsDrawers = Boolean(wd18Layout || pantryLayout);
+  const faceDrawerCount = placement === "wall" && doorCount > 0 && !wallFaceKeepsDrawers ? 0 : drawerCount;
   const configuredDrawerHeight = sku.drawerHeight != null ? numberValue(sku.drawerHeight, 0) * INCH : 0;
   // A drawer-only cabinet's authored rows own its whole usable face. The former
   // generic 35% allowance left an invented blank upper section in 3D even though
@@ -7278,7 +7285,7 @@ export function addCabinet(
     ? wd18Layout.drawerHeights.reduce((sum, heightIn) => sum + heightIn, 0) * INCH
     : threeDDrawerZoneHeight({
       availableHeight: usableHeight,
-      drawerCount,
+      drawerCount: faceDrawerCount,
       doorCount,
       configuredDrawerHeight,
       hasConfiguredOpening,
@@ -8757,7 +8764,7 @@ export function addCabinet(
 			      };
 			      frontGroup.add(filler);
 			    }
-		    const drawerFaceHeight = drawerCount > 0 ? Math.min(faceHeight * 0.24, 6 * INCH) : 0;
+		    const drawerFaceHeight = faceDrawerCount > 0 ? Math.min(faceHeight * 0.24, 6 * INCH) : 0;
 		    const doorFaceHeight = Math.max(0.2, faceHeight - drawerFaceHeight);
 		    const door = new THREE.Mesh(
 		      new THREE.BoxGeometry(Math.max(0.08, layout.doorWidth - 0.06), doorFaceHeight - 0.025, 0.052),
@@ -9074,8 +9081,8 @@ export function addCabinet(
     : resolvedThreeDDrawerRows(
       sku,
       drawerHeight,
-      drawerCount,
-      placement === "base" && doorCount === 0 && drawerCount > 1,
+      faceDrawerCount,
+      placement === "base" && doorCount === 0 && faceDrawerCount > 1,
     );
   const drawersAtBottom = hasConfiguredOpening || Boolean(wd18Layout);
   // Start at the TOP of the pantry's lower bank, retaining source row order.

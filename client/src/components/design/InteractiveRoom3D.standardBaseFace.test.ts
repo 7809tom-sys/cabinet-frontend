@@ -138,3 +138,39 @@ describe("standard door base 3D fronts", () => {
     expect(rows).toHaveLength(3);
   });
 });
+
+describe("wall cabinets are doors only", () => {
+  it("never draws a drawer front above a wall cabinet's doors, whatever the row says", () => {
+    const { doors, drawers } = renderBase({
+      placementType: "wall",
+      masterCode: "W3030",
+      description: '30" Wall Cabinet',
+      width: 30,
+      height: 30,
+      numberOfDoors: 2,
+      numberOfDrawers: 1,
+      drawerLayout: null,
+    });
+    expect(drawers).toHaveLength(0);
+    expect(doors).toHaveLength(2);
+    // The doors own the whole usable face: no six-inch drawer band is carved out.
+    const doorHeight = (doors[0]!.geometry as THREE.BoxGeometry).parameters.height;
+    expect(doorHeight).toBeGreaterThan(27 / 12);
+    expect(doors[0]!.position.y).toBeCloseTo(doors[1]!.position.y, 6);
+  });
+
+  it("keeps the WD18 countertop-drawer wall face, which really sells lower drawers", () => {
+    const { doors, drawers } = renderBase({
+      placementType: "wall",
+      masterCode: "WD1848",
+      description: '48" Wall Countertop Drawer Cabinet',
+      width: 48,
+      height: 24,
+      numberOfDoors: 1,
+      numberOfDrawers: 2,
+      drawerLayout: null,
+    });
+    expect(drawers.length).toBeGreaterThan(0);
+    expect(doors.length).toBeGreaterThan(0);
+  });
+});
