@@ -227,3 +227,36 @@ describe("Auto-Design runs a real layout on the 45-degree wall of a closed room"
     expect(onDiagonal).toBeGreaterThan(0);
   });
 });
+
+describe("Auto-Design gives the 45-degree run a countertop turned to the wall", () => {
+  it("emits a slab on the diagonal wall with that wall's own angle", async () => {
+    const { countertopSurfaces } = await import("./design");
+    const room = {
+      width: 144,
+      depth: 166,
+      ceilingHeight: 96,
+      vertices: [
+        { id: "a", x: 0, y: 0 },
+        { id: "b", x: 108, y: 0 },
+        { id: "c", x: 144, y: 36 },
+        { id: "d", x: 144, y: 166 },
+        { id: "e", x: 0, y: 166 },
+      ],
+      customWalls: [
+        { id: "w-top", startVertexId: "a", endVertexId: "b" },
+        { id: "w-cut", startVertexId: "b", endVertexId: "c", lockedAngle: 45 },
+        { id: "w-right", startVertexId: "c", endVertexId: "d" },
+        { id: "w-bottom", startVertexId: "d", endVertexId: "e" },
+        { id: "w-left", startVertexId: "e", endVertexId: "a" },
+      ],
+    } as RoomData;
+    const result = build(room, "l-shape", 40, 80);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const surfaces = countertopSurfaces(result.placed, room, null);
+    const diagonal = surfaces.filter((surface) => (surface as { customWallId?: string }).customWallId === "w-cut");
+    expect(diagonal.length).toBeGreaterThan(0);
+    // The slab carries the wall's own angle, not a straight-wall 0/90.
+    expect(Math.abs(diagonal[0]!.rotation ?? 0)).toBeCloseTo(45, 3);
+  });
+});

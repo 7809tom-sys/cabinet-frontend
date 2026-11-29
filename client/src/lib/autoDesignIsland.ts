@@ -25,8 +25,8 @@ export const ISLAND_MIN_AISLE_IN = 42;
 export const ISLAND_DEPTH_IN = 36;
 /** Depth of the island's base boxes; the counter overhangs this. */
 export const ISLAND_BASE_DEPTH_IN = 24;
-/** Counter overhang the aisle is measured past, on the working side. */
-export const ISLAND_COUNTER_OVERHANG_IN = 12;
+/** Waist-high counter overhang used for the aisle; the Designer's own 1.5 in default. */
+export const ISLAND_COUNTER_OVERHANG_IN = 1.5;
 /** Longest island Auto-Design will lay out before the person edits it. */
 export const ISLAND_MAX_LENGTH_IN = 96;
 /** An island shorter than this is not worth a run; the plan refuses it. */
