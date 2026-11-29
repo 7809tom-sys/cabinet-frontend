@@ -2333,6 +2333,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     angle: CompassWallAngle;
     direction: PeninsulaDirection;
 	    cabinetSide: PeninsulaCabinetSide;
+	    /** Where new cabinets are placed on this wall: its left end, right end, or both ends. */
+	    placementSide: "left" | "right" | "both";
 	    countertopSeatingOverhang: 0 | 10 | 12 | 15;
 	    countertopPonyWallBarOverhang: 0 | 10 | 12 | 15;
 	    countertopRaisedBar: boolean;
@@ -2540,6 +2542,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       angle: peninsula?.turn === 45 ? (peninsula.direction === "right" ? 45 : -45) : custom?.lockedAngle === 45 ? 45 : custom?.lockedAngle === -45 ? -45 : 90,
       direction: peninsula?.direction ?? "right",
 	      cabinetSide: peninsula?.cabinetSide ?? "left",
+	      // Absent means this wall never chose, so the Designer keeps its normal
+	      // free-spot placement; "both" is only written when Tom picks it here.
+	      placementSide: room.wallCabinetPlacement?.[requestedWallId] ?? "left",
 	      countertopSeatingOverhang: peninsula ? peninsulaCountertopSeatingOverhang(peninsula, room) : 0,
 	      countertopPonyWallBarOverhang: peninsula ? peninsulaCountertopPonyWallBarOverhang(peninsula, room) : 0,
 	      countertopRaisedBar: peninsula ? peninsulaCountertopRaisedBarEnabled(peninsula, room) : false,
@@ -2593,6 +2598,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (mountedCabinetAboveHeight) {
       toast.error(`Raise this wall height or move ${mountedCabinetAboveHeight.masterCode} before saving. The wall cannot become shorter than its mounted cabinet.`);
       return;
+    }
+    // Remember where new cabinets land on this wall (Tom, Nov 29 2026). The
+    // preference only changes where the NEXT cabinet is placed; nothing already
+    // on the wall moves.
+    if (draft.kind !== "peninsula") {
+      setRoom((previous) => {
+        if ((previous.wallCabinetPlacement?.[draft.wallId] ?? "left") === draft.placementSide) return previous;
+        return {
+          ...previous,
+          wallCabinetPlacement: { ...previous.wallCabinetPlacement, [draft.wallId]: draft.placementSide },
+        };
+      });
     }
     if (draft.kind === "peninsula") {
       const current = peninsulaRunById(room, draft.wallId);
@@ -10813,7 +10830,26 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        addCabinet(cabinet, undefined, undefined, forceAccessory, 0, false, undefined, islandFace ?? islandFaceRef.current);
 	        return;
 	      }
-	      if (!dropTarget) { addCabinet(cabinet, undefined, undefined, forceAccessory); return; }
+	      if (!dropTarget) {
+	        // A wall set up with a placement side (Edit wall → Cabinets placed on
+	        // this wall) places the cabinet at that end of the run instead of the
+	        // default free spot. A wall with no choice keeps today's placement.
+	        const preferredPlacementSide = room.wallCabinetPlacement?.[activeWall];
+	        if (!preferredPlacementSide) { addCabinet(cabinet, undefined, undefined, forceAccessory); return; }
+	        const preferredDimensions = resolvedDesignCabinetDimensions(cabinet);
+	        const preferredWidth = forceAccessory ? dim(cabinet.width, 24) : preferredDimensions.width;
+	        const preferredDepth = forceAccessory && isPanelItem(cabinet) ? 0.75 : forceAccessory ? footprintDepth(cabinet) : preferredDimensions.depth;
+	        const preferredSpot = nextFreeSpotOnWall(
+	          preferredWidth,
+	          preferredDepth,
+	          (forceAccessory ? accessoryPlacement(cabinet) : cabinet.placement) as Parameters<typeof nextFreeSpotOnWall>[2],
+	          activeWall,
+	          room,
+	          placedRef.current,
+	        );
+	        addCabinet(cabinet, preferredSpot.x, preferredSpot.y, forceAccessory, preferredSpot.rotation, true);
+	        return;
+	      }
       const dimensions = resolvedDesignCabinetDimensions(cabinet);
       const width = forceAccessory ? dim(cabinet.width, 24) : dimensions.width;
       const depth = forceAccessory && isPanelItem(cabinet) ? 0.75 : forceAccessory ? footprintDepth(cabinet) : dimensions.depth;
@@ -22420,6 +22456,21 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                      <select value={wallSettingsDraft.wallId} onChange={(event) => openWallSettings(event.target.value as WallSide)} className="h-10 rounded-md border border-[#d4a75a] bg-[#fffaf0] px-3 text-sm font-semibold text-[#1a2744]" data-testid="wall-settings-wall-select">
 	                        {room.customWalls?.map((wall) => <option key={wall.id} value={wall.id}>{wall.label ?? wall.id} · {formatEighthInches(wallLength(wall.id as WallSide, room))}</option>)}
 	                      </select>
+	                    </label>
+	                  )}
+	                  {wallSettingsDraft.kind !== "peninsula" && (
+	                    <label className="grid gap-1 text-xs font-semibold text-muted-foreground">Cabinets placed on this wall
+	                      <select
+	                        data-testid="wall-settings-cabinet-placement"
+	                        value={wallSettingsDraft.placementSide}
+	                        onChange={(event) => setWallSettingsDraft((draft) => draft ? { ...draft, placementSide: event.target.value as "left" | "right" | "both" } : draft)}
+	                        className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+	                      >
+	                        <option value="left">Left — runs grow from this wall's left end</option>
+	                        <option value="right">Right — runs grow from this wall's right end</option>
+	                        <option value="both">Both — runs grow in from both ends</option>
+	                      </select>
+	                      <span className="text-[10px] font-normal leading-4 text-muted-foreground">Sets where the next cabinet added to this wall lands. Cabinets already on the wall do not move.</span>
 	                    </label>
 	                  )}
 	                  {wallSettingsDraft.kind === "peninsula" && (
