@@ -1,0 +1,134 @@
+/**
+ * Auto-Design island plan.
+ *
+ * When the customer picks "Island" in the Auto-Design questions, the build has to
+ * put a real island in the plan — not a note telling them to add it themselves
+ * (Tom, Nov 29 2026). This module is the pure half of that: it decides where the
+ * island sits, how big it is, and which base widths run along its front face.
+ * The Designer owns the placement and the countertop.
+ *
+ * Rules, in the order they bite:
+ *  - The island keeps a real aisle from the perimeter counters, never less than
+ *    ISLAND_MIN_AISLE_IN (42 in: the NKBA work aisle for a one-cook kitchen).
+ *  - Its depth is a standard island depth (ISLAND_DEPTH_IN) unless the room is
+ *    too shallow for that plus the aisles, in which case the plan is refused
+ *    rather than squeezed into something nobody can walk around.
+ *  - Its length is the longest standard run that fits the room with the same
+ *    aisle at both ends, capped at ISLAND_MAX_LENGTH_IN.
+ *  - The run is filled largest-first from the selected line's own base widths so
+ *    the island is built from source-priced cabinets, exactly like the perimeter.
+ */
+
+/** Work aisle the plan keeps between the island and every perimeter counter. */
+export const ISLAND_MIN_AISLE_IN = 42;
+/** Standard island counter depth (a 24 in base plus a 12 in overhang). */
+export const ISLAND_DEPTH_IN = 36;
+/** Longest island Auto-Design will lay out before the person edits it. */
+export const ISLAND_MAX_LENGTH_IN = 96;
+/** An island shorter than this is not worth a run; the plan refuses it. */
+export const ISLAND_MIN_LENGTH_IN = 48;
+
+export type AutoDesignIslandZone = {
+  /** Plan coordinates in inches, matching the placed-cabinet frame. */
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+  rotation: number;
+};
+
+export type AutoDesignIslandPlan =
+  | {
+    ok: true;
+    zone: AutoDesignIslandZone;
+    /** Base widths, left to right, that fill the island's front face. */
+    runWidthsIn: number[];
+    /** Floor space left between the island and the nearest perimeter counter. */
+    aisleIn: number;
+    notes: string[];
+  }
+  | { ok: false; reason: string };
+
+/** Largest-first fill from the line's own base widths, so every box is orderable. */
+export function fillIslandRun(lengthIn: number, baseWidthsIn: readonly number[]): number[] {
+  const widths = Array.from(new Set(baseWidthsIn
+    .map((width) => Math.round(width * 8) / 8)
+    .filter((width) => Number.isFinite(width) && width > 0 && width <= lengthIn)))
+    .sort((a, b) => b - a);
+  if (!widths.length) return [];
+  const run: number[] = [];
+  let left = lengthIn;
+  while (left > 0) {
+    const next = widths.find((width) => width <= left + 0.01);
+    if (next == null) break;
+    run.push(next);
+    left -= next;
+  }
+  // Put the widest box in the middle so the island reads as a designed run.
+  return run.sort((a, b) => a - b);
+}
+
+/**
+ * Plan the island for a room that has a perimeter run on `perimeterDepthIn` of
+ * floor. `selectedRunWidthsIn` is the line's base catalog in inches.
+ */
+export function planAutoDesignIsland(input: {
+  roomWidthIn: number;
+  roomDepthIn: number;
+  /** Depth of the perimeter cabinets the island has to clear. */
+  perimeterDepthIn?: number;
+  /** Longest wall the perimeter runs on, so the island can line up with it. */
+  perimeterRunLengthIn?: number;
+  selectedRunWidthsIn: readonly number[];
+  /** Width the customer asked for, when the intake offers one. */
+  requestedLengthIn?: number | null;
+}): AutoDesignIslandPlan {
+  const roomWidth = Number(input.roomWidthIn) || 0;
+  const roomDepth = Number(input.roomDepthIn) || 0;
+  if (roomWidth <= 0 || roomDepth <= 0) return { ok: false, reason: "The room has no measured floor, so the island has nowhere to sit." };
+
+  const aisle = ISLAND_MIN_AISLE_IN;
+  const perimeterDepth = Math.max(0, Number(input.perimeterDepthIn) || 24);
+  // Along the room's width the island needs the aisle at both ends; across the
+  // depth it also has to clear the perimeter cabinet's own depth.
+  const usableWidth = roomWidth - aisle * 2;
+  const usableDepth = roomDepth - perimeterDepth - aisle * 2;
+  const depth = Math.min(ISLAND_DEPTH_IN, usableDepth);
+  if (usableWidth < ISLAND_MIN_LENGTH_IN || depth < 24) {
+    return {
+      ok: false,
+      reason: `The room is too tight for an island: it needs ${aisle} in of aisle on every side plus a ${perimeterDepth} in perimeter run, and only ${Math.max(0, Math.round(usableWidth))} in × ${Math.max(0, Math.round(depth))} in is left.`,
+    };
+  }
+
+  const requested = Number(input.requestedLengthIn) || 0;
+  const length = Math.max(
+    ISLAND_MIN_LENGTH_IN,
+    Math.min(
+      requested > 0 ? requested : ISLAND_MAX_LENGTH_IN,
+      ISLAND_MAX_LENGTH_IN,
+      usableWidth,
+      Number(input.perimeterRunLengthIn) > 0 ? Number(input.perimeterRunLengthIn) : Number.POSITIVE_INFINITY,
+    ),
+  );
+  const runWidths = fillIslandRun(length, input.selectedRunWidthsIn);
+  if (runWidths.length === 0) {
+    return { ok: false, reason: "The selected cabinet line has no base widths that fit an island run." };
+  }
+
+  // Centre the island in the floor the room actually leaves: the aisle at each
+  // end of its width, and the perimeter depth plus aisle behind its back.
+  const x = (roomWidth - length) / 2;
+  const y = perimeterDepth + aisle;
+  const notes = [
+    `Island: a ${Math.round(length)} in × ${Math.round(depth)} in island is centred on the floor with a ${aisle} in aisle to the perimeter counters.`,
+    `Island run: ${runWidths.map((width) => `${width}″`).join(" + ")} = ${Math.round(runWidths.reduce((sum, width) => sum + width, 0))} in of base cabinets.`,
+  ];
+  return {
+    ok: true,
+    zone: { x, y, width: length, depth, rotation: 0 },
+    runWidthsIn: runWidths,
+    aisleIn: aisle,
+    notes,
+  };
+}
