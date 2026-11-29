@@ -371,3 +371,33 @@ describe("cabinets on the 45 degree wall do not collide within a layer", () => {
     }
   });
 });
+
+describe("Full room layout", () => {
+  it("runs cabinets on all four walls of a closed rectangle", () => {
+    const room = { width: 144, depth: 166, ceilingHeight: 96, preserveCardinalWalls: true } as RoomData;
+    const pack = catalog[STYLE]!;
+    let uid = 0;
+    const result = runAutoDesignLayout({
+      input: {
+        layoutType: "full-room", originCorner: "left", runDirection: "right", wallCabinetHeightIn: 30,
+        sink: { wallLabel: "Wall 1", centerOffsetIn: 40 }, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
+        stove: { wallLabel: "Wall 3", centerOffsetIn: 60 },
+        dishwasher: null, skipDishwasher: true,
+        refrigerator: null,
+        kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
+      },
+      room, openings: [],
+      baseCatalog: pack.base, wallCatalog: pack.wall,
+      fillers: [...pack.accessory, ...FILLER_STOCK],
+      appliancePalette: PALETTE,
+      refrigeratorCaps: pack.surround.deepAbove ?? [],
+      refrigeratorEndPanels: pack.surround.endPanels ?? [],
+      styleId: Number(STYLE), makeUid: () => `fullroom-${++uid}`,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const wall of ["top", "right", "bottom", "left"]) {
+      expect(coveredBases(result.placed, room, wall), wall).toBeGreaterThan(0);
+    }
+  });
+});
