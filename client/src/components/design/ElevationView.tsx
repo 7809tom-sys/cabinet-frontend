@@ -33,7 +33,7 @@ import {
   STANDARD_BASE_DRAWER_ROW_PCT,
 } from "@/lib/hardware";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
-import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
+import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
 import { toeKickHeightForElevation } from "@/lib/elevationToeKick";
 import { drawerPanelInsetPx, elevationFrameInsetPx, isShakerElevationStyle, shakerFacePanelGeometry } from "@/lib/elevationFrameGeometry";
@@ -619,7 +619,7 @@ export function ElevationView({
       : isLegacyWdcDiagonal
 	        ? { doors: Math.max(2, configuredDisplayCounts.doors), drawers: 0 }
 	        : configuredDisplayCounts;
-    const displayCounts = correctTwentyFourSingleDoor({
+    const displayCounts = wallCabinetDoorOnlyFace(p.placement, p.masterCode, correctTwentyFourSingleDoor({
       masterCode: p.masterCode,
       description: p.description,
       width: sizeAlong,
@@ -636,7 +636,7 @@ export function ElevationView({
       drawerLayout: p.drawerLayout ?? null,
       doors: rawDisplayCounts.doors,
       drawers: rawDisplayCounts.drawers,
-    }));
+    })));
 	    const isGlassDoor = isGlassDoorCabinet(p);
 	    const visibleGlassShelfCount = glassDoorShelfCount(p);
     // DEBUG: log O-code cabinets to diagnose oven-tall rendering
@@ -2813,8 +2813,11 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
     doors: doors ?? 0,
     drawers: drawers ?? 0,
   });
-  const drawerCount = standardFace.drawers;
-  const doorCount = standardFace.doors;
+  // A wall cabinet is doors only: no drawer front above them, whatever count the
+  // caller passes. WD18 countertop drawers keep their lower drawers.
+  const faceCounts = wallCabinetDoorOnlyFace(placementType ?? (isWall ? "wall" : null), masterCode, standardFace);
+  const drawerCount = faceCounts.drawers;
+  const doorCount = faceCounts.doors;
   const stroke = `${edge}99`;
   const faceWidth = cabinetWidthIn ?? 24;
   const faceHeight = cabinetHeightIn ?? 34.5;

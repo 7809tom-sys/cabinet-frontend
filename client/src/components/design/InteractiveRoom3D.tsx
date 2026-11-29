@@ -70,7 +70,7 @@ import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShell
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
 import { ColorTracePanel } from "./ColorTracePanel";
 import { colorTraceToText } from "@/lib/colorTrace";
-import { cabinetDrawingType, fourDrawerBaseRowHeights, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows } from "@/lib/cabinetGraphics";
+import { cabinetDrawingType, fourDrawerBaseRowHeights, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { sinkBaseFalseFrontColumns, standardBaseFaceReference } from "@/lib/genericCabinetDrawerReference";
 import { designerCabinetName } from "@/lib/designerCabinetNames";
@@ -7271,12 +7271,14 @@ export function addCabinet(
     usableHeight / INCH,
   );
   // A WALL CABINET IS DOORS ONLY (Tom, Nov 28 2026). A wall box is one door or a
-  // pair of doors from the bottom rail to the top; a stray drawer count on the
-  // catalog row must never draw a drawer front above them, and the elevation
-  // already collapses a wall face to doors. The wall families that really do
-  // sell drawers on the face (WD18 countertop drawers, a wall pantry) keep them.
+  // pair of doors from the bottom rail to the top; a drawer count on the catalog
+  // row must never carve a drawer front out of that face. The wall families that
+  // really do sell drawers on the face (WD18 countertop drawers, a wall pantry)
+  // keep them.
   const wallFaceKeepsDrawers = Boolean(wd18Layout || pantryLayout);
-  const faceDrawerCount = placement === "wall" && doorCount > 0 && !wallFaceKeepsDrawers ? 0 : drawerCount;
+  const faceDrawerCount = wallFaceKeepsDrawers
+    ? drawerCount
+    : wallCabinetDoorOnlyFace(placement, sku.masterCode, { doors: doorCount, drawers: drawerCount }).drawers;
   const configuredDrawerHeight = sku.drawerHeight != null ? numberValue(sku.drawerHeight, 0) * INCH : 0;
   // A drawer-only cabinet's authored rows own its whole usable face. The former
   // generic 35% allowance left an invented blank upper section in 3D even though

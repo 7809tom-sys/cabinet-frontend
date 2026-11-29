@@ -891,3 +891,46 @@ describe("non-standard Cabinet Config drawing contract", () => {
     expect(markup).not.toContain("clip-path:polygon(0 0");
   });
 });
+
+describe("wall cabinets are doors only in the elevation", () => {
+  function renderWall(cabinet: Record<string, unknown>) {
+    return renderToStaticMarkup(
+      createElement(LanguageProvider, null, createElement(ElevationView, {
+        room: { width: 144, depth: 120, ceilingHeight: 96 },
+        cabinets: [{
+          uid: "wall-1",
+          cabinetId: 80,
+          masterCode: "W3030",
+          description: '30" Wall Cabinet',
+          placement: "wall",
+          x: 0,
+          y: 0,
+          width: 30,
+          height: 30,
+          depth: 12,
+          rotation: 0,
+          mountBottom: 54,
+          numberOfDoors: 2,
+          numberOfDrawers: 1,
+          ...cabinet,
+        }],
+        selectedUid: null,
+        onSelect: () => undefined,
+        wall: "back",
+      })),
+    );
+  }
+
+  it("draws no drawer front on a wall face, even when the row carries a drawer count", () => {
+    // The stored count (1) is the bug: a wall box is doors only, so the face is
+    // exactly the face it draws with no drawers at all.
+    expect(renderWall({})).toBe(renderWall({ numberOfDrawers: 0 }));
+  });
+
+  it("keeps the WD18 countertop-drawer wall face, which really sells lower drawers", () => {
+    const wd18 = renderWall({ masterCode: "WD1848", description: '48" Wall Countertop Drawer Cabinet', width: 48, height: 24, numberOfDoors: 1, numberOfDrawers: 2 });
+    // The one wall family with real face drawers keeps its lower drawer row.
+    expect(wd18).toContain("data-wd18-bottom-drawer");
+    expect(renderWall({})).not.toContain("data-wd18-bottom-drawer");
+  });
+});
