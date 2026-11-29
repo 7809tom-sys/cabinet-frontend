@@ -8,7 +8,7 @@ import { isSingleDoorTwentyFourRow } from "./singleDoorTwentyFour";
 
 export type AutoDesignSinkBaseKind = "regular" | "farmhouse";
 export type AutoDesignKind = "sink" | "stove" | "dishwasher" | "refrigerator";
-export type AutoDesignLayoutType = "galley" | "l-shape" | "u-shape" | "single-wall";
+export type AutoDesignLayoutType = "galley" | "l-shape" | "u-shape" | "single-wall" | "full-room";
 export type AutoDesignOriginCorner = "left" | "right";
 export type AutoDesignRunDirection = "left" | "right";
 export const AUTO_DESIGN_WALL_LABELS = ["Wall 1", "Wall 2", "Wall 3", "Wall 4", "Wall 5", "Wall 6"] as const;

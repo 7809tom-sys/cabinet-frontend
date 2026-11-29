@@ -1,4 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   ISLAND_BASE_DEPTH_IN,
   ISLAND_DEPTH_IN,
@@ -184,6 +186,25 @@ describe("the Auto-Design island gets a real countertop", () => {
     // The slab covers the island's own run plus its overhang, not the perimeter.
     expect(rects[0]!.width).toBeGreaterThanOrEqual(seated.zone.width);
     expect(rects[0]!.depth).toBeGreaterThanOrEqual(seated.zone.depth - 0.01);
+  });
+});
+
+
+describe("the Designer wires the island into the measured build", () => {
+  it("plans, seats and sets the island zone from buildAutoDesignLayout", () => {
+    // Source-level guard in the same style as the rest of the Auto-Design suite:
+    // if the wiring is removed, the island stops being built and this fails.
+    const source = readFileSync(resolve(process.cwd(), "client/src/pages/DesignTool.tsx"), "utf8");
+    const start = source.indexOf("const buildAutoDesignLayout");
+    const end = source.indexOf("const completeAutoDesignLayout", start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const build = source.slice(start, end);
+    expect(build).toContain("input.intake?.islandOrPeninsula === \"island\"");
+    expect(build).toContain("planAutoDesignIsland({");
+    expect(build).toContain("seatAutoDesignIslandRun({ plan: islandPlan, pool, makeUid })");
+    expect(build).toContain("setIsland(islandSeat.zone)");
+    expect(build).toContain("wallSegmentsIn:");
   });
 });
 
