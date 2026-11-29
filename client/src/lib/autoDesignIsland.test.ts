@@ -1,5 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
 import {
+  ISLAND_BASE_DEPTH_IN,
   ISLAND_DEPTH_IN,
   ISLAND_MAX_LENGTH_IN,
   ISLAND_MIN_AISLE_IN,
@@ -23,7 +24,7 @@ describe("Auto-Design island plan", () => {
     if (!plan.ok) return;
     expect(plan.zone.width).toBe(60);
     expect(plan.zone.width).toBeLessThanOrEqual(ISLAND_MAX_LENGTH_IN);
-    expect(plan.zone.depth).toBe(ISLAND_DEPTH_IN);
+    expect(plan.zone.depth).toBe(ISLAND_BASE_DEPTH_IN);
     expect(plan.zone.x).toBeCloseTo((144 - 60) / 2, 6);
     expect(plan.zone.y).toBeCloseTo(24 + ISLAND_MIN_AISLE_IN, 6);
     expect(plan.aisleIn).toBe(ISLAND_MIN_AISLE_IN);
@@ -154,4 +155,35 @@ describe("island aisle measured to a real 45 degree wall", () => {
   });
 });
 
+
+
+describe("the Auto-Design island gets a real countertop", () => {
+  it("produces one island slab once the planned run is seated", async () => {
+    const { planAutoDesignIsland, seatAutoDesignIslandRun } = await import("./autoDesignIsland");
+    const { islandCountertopRects } = await import("./islandScene");
+    const plan = planAutoDesignIsland({
+      roomWidthIn: 200,
+      roomDepthIn: 180,
+      perimeterDepthIn: 24,
+      selectedRunWidthsIn: [24, 36],
+      requestedLengthIn: 96,
+    });
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    let uid = 0;
+    const seated = seatAutoDesignIslandRun({
+      plan,
+      pool: [
+        { id: 1, masterCode: "B24", description: "24 base", width: 24, depth: 24, height: 34.5, placement: "base" },
+        { id: 2, masterCode: "B36", description: "36 base", width: 36, depth: 24, height: 34.5, placement: "base" },
+      ],
+      makeUid: () => `island-slab-${++uid}`,
+    });
+    const rects = islandCountertopRects(seated.zone, seated.cabinets);
+    expect(rects).toHaveLength(1);
+    // The slab covers the island's own run plus its overhang, not the perimeter.
+    expect(rects[0]!.width).toBeGreaterThanOrEqual(seated.zone.width);
+    expect(rects[0]!.depth).toBeGreaterThanOrEqual(seated.zone.depth - 0.01);
+  });
+});
 

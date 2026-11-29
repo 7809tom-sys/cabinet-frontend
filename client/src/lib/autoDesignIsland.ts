@@ -23,6 +23,10 @@
 export const ISLAND_MIN_AISLE_IN = 42;
 /** Standard island counter depth (a 24 in base plus a 12 in overhang). */
 export const ISLAND_DEPTH_IN = 36;
+/** Depth of the island's base boxes; the counter overhangs this. */
+export const ISLAND_BASE_DEPTH_IN = 24;
+/** Counter overhang the aisle is measured past, on the working side. */
+export const ISLAND_COUNTER_OVERHANG_IN = 12;
 /** Longest island Auto-Design will lay out before the person edits it. */
 export const ISLAND_MAX_LENGTH_IN = 96;
 /** An island shorter than this is not worth a run; the plan refuses it. */
@@ -98,7 +102,7 @@ export function planAutoDesignIsland(input: {
   // depth it also has to clear the perimeter cabinet's own depth.
   const usableWidth = roomWidth - aisle * 2;
   const usableDepth = roomDepth - perimeterDepth - aisle * 2;
-  const depth = Math.min(ISLAND_DEPTH_IN, usableDepth);
+  const depth = Math.min(ISLAND_BASE_DEPTH_IN, usableDepth);
   if (usableWidth < ISLAND_MIN_LENGTH_IN || depth < 24) {
     return {
       ok: false,
@@ -129,7 +133,8 @@ export function planAutoDesignIsland(input: {
   // and refuse rather than put a box inside the aisle at the diagonal.
   const wallSegments = input.wallSegmentsIn ?? [];
   if (wallSegments.length > 0) {
-    const clearance = islandClearanceToWalls({ x, y, width: length, depth }, wallSegments);
+    // Measure to the counter edge: the island's base plus its overhang.
+    const clearance = islandClearanceToWalls({ x, y, width: length, depth: depth + ISLAND_COUNTER_OVERHANG_IN }, wallSegments);
     if (clearance < aisle) {
       return {
         ok: false,
@@ -138,7 +143,7 @@ export function planAutoDesignIsland(input: {
     }
   }
   const notes = [
-    `Island: a ${Math.round(length)} in × ${Math.round(depth)} in island is centred on the floor with a ${aisle} in aisle to the perimeter counters.`,
+    `Island: a ${Math.round(length)} in × ${Math.round(depth + ISLAND_COUNTER_OVERHANG_IN)} in island counter (a ${Math.round(depth)} in base run plus its overhang) is centred on the floor with a ${aisle} in aisle to the perimeter counters.`,
     `Island run: ${runWidths.map((width) => `${width}″`).join(" + ")} = ${Math.round(runWidths.reduce((sum, width) => sum + width, 0))} in of base cabinets.`,
   ];
   return {
