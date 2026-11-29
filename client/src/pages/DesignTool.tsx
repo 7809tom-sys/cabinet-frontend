@@ -10832,21 +10832,23 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      }
 	      if (!dropTarget) {
 	        // A wall set up with a placement side (Edit wall → Cabinets placed on
-	        // this wall) places the cabinet at that end of the run instead of the
-	        // default free spot. A wall with no choice keeps today's placement.
+	        // this wall) places the cabinet at that end of the run. It goes through
+	        // wallPlacementAt so a 45°/custom wall keeps its own angle and
+	        // rotation — a raw x/y march only works on the four straight walls.
 	        const preferredPlacementSide = room.wallCabinetPlacement?.[activeWall];
 	        if (!preferredPlacementSide) { addCabinet(cabinet, undefined, undefined, forceAccessory); return; }
 	        const preferredDimensions = resolvedDesignCabinetDimensions(cabinet);
 	        const preferredWidth = forceAccessory ? dim(cabinet.width, 24) : preferredDimensions.width;
 	        const preferredDepth = forceAccessory && isPanelItem(cabinet) ? 0.75 : forceAccessory ? footprintDepth(cabinet) : preferredDimensions.depth;
-	        const preferredSpot = nextFreeSpotOnWall(
-	          preferredWidth,
-	          preferredDepth,
-	          (forceAccessory ? accessoryPlacement(cabinet) : cabinet.placement) as Parameters<typeof nextFreeSpotOnWall>[2],
-	          activeWall,
-	          room,
-	          placedRef.current,
-	        );
+	        const preferredPlacement = forceAccessory ? accessoryPlacement(cabinet) : cabinet.placement;
+	        const preferredRunLength = wallLength(activeWall, room);
+	        const onThisWall = placedRef.current.filter((item) => cabinetWall(item, room) === activeWall && item.placement === preferredPlacement);
+	        const preferredStart = preferredPlacementSide === "right"
+	          ? Math.max(0, preferredRunLength - preferredWidth)
+	          : preferredPlacementSide === "both"
+	            ? (onThisWall.some((item) => (Number(item.wallOffset) || 0) > preferredRunLength / 2) ? 0 : Math.max(0, preferredRunLength - preferredWidth))
+	            : 0;
+	        const preferredSpot = wallPlacementAt(preferredStart, preferredWidth, preferredDepth, activeWall, room);
 	        addCabinet(cabinet, preferredSpot.x, preferredSpot.y, forceAccessory, preferredSpot.rotation, true);
 	        return;
 	      }

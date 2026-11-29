@@ -8423,26 +8423,6 @@ export function nextFreeSpotOnWall(
   }
 
   const wallLen = horizontal ? room.width : room.depth;
-  // Where this wall wants its cabinets (Tom, Nov 29 2026): from the left end, the
-  // right end, or both ends of the run. A room that never set it keeps the left
-  // march above, so every existing saved design places exactly as before.
-  const wallPreference = room.wallCabinetPlacement?.[side];
-  if (wallPreference === "right" || wallPreference === "both") {
-    let back = wallLen;
-    for (const item of [...onWall].sort((a, b) => b.along - a.along)) {
-      if (item.along + item.span > back - alongSpan) back = item.along;
-    }
-    const rightCursor = Math.max(0, back - alongSpan);
-    if (wallPreference === "right") {
-      cursor = rightCursor;
-    } else {
-      // Both ends: fill the end that is emptier, so a run grows in from each
-      // corner instead of stacking everything against one of them.
-      const leftGap = Math.max(0, wallLen - (cursor + alongSpan));
-      const rightGap = rightCursor;
-      if (rightGap > leftGap) cursor = rightCursor;
-    }
-  }
   // If it runs off the end, just clamp to the wall start (will overlap-flag in UI).
   if (cursor + alongSpan > wallLen) cursor = Math.max(0, wallLen - alongSpan);
 
