@@ -1,11 +1,12 @@
-/**
- * Issue 312: a 45° wall is a real run, and a corner cabinet is only for a true
- * 90° corner. Issue 313: ordinary fillers are not stacked; a run closes with
+﻿/**
+ * Issue 312: a 45Â° wall is a real run, and a corner cabinet is only for a true
+ * 90Â° corner. Issue 313: ordinary fillers are not stacked; a run closes with
  * stock widths and at most one board per end. The angled miter pair stays.
  */
 import { describe, expect, it } from "vitest";
 import catalogFixture from "./__fixtures__/autoDesignMatrixCatalog.json";
 import { runAutoDesignLayout } from "./autoDesignLayout";
+import { autoDesignWallWidthRows } from "./autoDesignAutoBuild";
 import {
   cabinetWall,
   isCornerCabinet,
@@ -40,7 +41,7 @@ const PALETTE = [
   appliance("FRIDGE-36", 36, 30, 70),
 ];
 
-/** Straight run meeting a 45° wall. No 90° corner anywhere in the kitchen. */
+/** Straight run meeting a 45Â° wall. No 90Â° corner anywhere in the kitchen. */
 function angledRoom(): RoomData {
   return {
     width: 220,
@@ -96,7 +97,7 @@ function coveredBases(placed: readonly PlacedCabinet[], room: RoomData, wallId: 
     .reduce((sum, item) => sum + item.width, 0);
 }
 
-describe("Auto-Design on a 45° wall (issues 312 and 313)", () => {
+describe("Auto-Design on a 45Â° wall (issues 312 and 313)", () => {
   it("fills the angled wall with straight cabinets and does not invent a corner cabinet", () => {
     const room = angledRoom();
     const result = build(room, "l-shape", 36, 78);
@@ -146,12 +147,83 @@ describe("Auto-Design on a 45° wall (issues 312 and 313)", () => {
 
   it("still seats a corner cabinet when the walls meet at 90 degrees", () => {
     const room = { width: 144, depth: 120, ceilingHeight: 96 } as RoomData;
-    // Range on the return wall, clear of the corner, so the 90° corner can take a cabinet.
+    // Range on the return wall, clear of the corner, so the 90Â° corner can take a cabinet.
     const result = build(room, "l-shape", 72, 60, "Wall 2");
     expect(result.ok, result.ok ? "" : result.message).toBe(true);
     if (!result.ok) return;
     expect(result.seatedCorners.length).toBeGreaterThan(0);
     expect(result.placed.some(isCornerPiece)).toBe(true);
     expect(result.placed.some((item) => item.fillerTransitionKind === "front-miter-pair")).toBe(false);
+  });
+});
+
+describe("Auto-Design sees every wall of a closed 45-degree room", () => {
+  /** The reported plan: a rectangle with the top-right corner cut at 45 degrees. */
+  function cutCornerRoom(): RoomData {
+    return {
+      width: 144,
+      depth: 166,
+      ceilingHeight: 96,
+      vertices: [
+        { id: "a", x: 0, y: 0 },
+        { id: "b", x: 108, y: 0 },
+        { id: "c", x: 144, y: 36 },
+        { id: "d", x: 144, y: 166 },
+        { id: "e", x: 0, y: 166 },
+      ],
+      customWalls: [
+        { id: "w-top", startVertexId: "a", endVertexId: "b" },
+        { id: "w-cut", startVertexId: "b", endVertexId: "c", lockedAngle: 45 },
+        { id: "w-right", startVertexId: "c", endVertexId: "d" },
+        { id: "w-bottom", startVertexId: "d", endVertexId: "e" },
+        { id: "w-left", startVertexId: "e", endVertexId: "a" },
+      ],
+    } as RoomData;
+  }
+
+  it("lists all five walls, including the 45 degree one, at their measured widths", () => {
+    const rows = autoDesignWallWidthRows(cutCornerRoom(), "left", "right");
+    expect(rows.map((row) => row.label)).toEqual(["Wall 1", "Wall 2", "Wall 3", "Wall 4", "Wall 5"]);
+    expect(rows[0]!.widthIn).toBeCloseTo(108, 3);
+    // The cut is 36 x 36, so the diagonal wall measures 36 * sqrt(2).
+    expect(rows[1]!.widthIn).toBeCloseTo(36 * Math.SQRT2, 3);
+    expect(rows[2]!.widthIn).toBeCloseTo(130, 3);
+  });
+});
+
+
+describe("Auto-Design runs a real layout on the 45-degree wall of a closed room", () => {
+  function cutCornerRoom(): RoomData {
+    return {
+      width: 144,
+      depth: 166,
+      ceilingHeight: 96,
+      vertices: [
+        { id: "a", x: 0, y: 0 },
+        { id: "b", x: 108, y: 0 },
+        { id: "c", x: 144, y: 36 },
+        { id: "d", x: 144, y: 166 },
+        { id: "e", x: 0, y: 166 },
+      ],
+      customWalls: [
+        { id: "w-top", startVertexId: "a", endVertexId: "b" },
+        { id: "w-cut", startVertexId: "b", endVertexId: "c", lockedAngle: 45 },
+        { id: "w-right", startVertexId: "c", endVertexId: "d" },
+        { id: "w-bottom", startVertexId: "d", endVertexId: "e" },
+        { id: "w-left", startVertexId: "e", endVertexId: "a" },
+      ],
+    } as RoomData;
+  }
+
+  it("seats cabinets on the diagonal wall, not only on the straight wall", () => {
+    const room = cutCornerRoom();
+    const result = build(room, "l-shape", 40, 80);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const onDiagonal = coveredBases(result.placed, room, "w-cut");
+    const onStraight = coveredBases(result.placed, room, "w-top");
+    expect(onStraight).toBeGreaterThan(0);
+    // The L leg that turns onto the 45 degree cut must be a real run.
+    expect(onDiagonal).toBeGreaterThan(0);
   });
 });
