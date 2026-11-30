@@ -52,6 +52,8 @@ export type QuoteFabricationExtras = {
   selectedSurfaces?: FabricationSurfacePick[];
   edgeProfileId?: string | null;
   backsplash?: { heightIn?: number | null; fullHeight?: boolean | null } | null;
+  /** Seams / No seams, as the customer chose at the slab layout step. */
+  countertopSeamMode?: "no-seams" | "seams" | null;
   job?: CountertopFabricationInput["job"];
 };
 
@@ -88,6 +90,7 @@ export function quoteFabricationInput(quote: CountertopQuoteSnapshot): Counterto
     selectedSurfaces: Array.isArray(extras.selectedSurfaces) ? extras.selectedSurfaces : [],
     edgeProfileId: text(extras.edgeProfileId),
     backsplash: extras.backsplash ?? null,
+    countertopSeamMode: extras.countertopSeamMode === "seams" || extras.countertopSeamMode === "no-seams" ? extras.countertopSeamMode : null,
     job: {
       ...(extras.job ?? {}),
       projectName: text(extras.job?.projectName) ?? `Countertop quote #${quote.id}`,

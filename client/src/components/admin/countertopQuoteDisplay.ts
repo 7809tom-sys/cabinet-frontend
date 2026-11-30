@@ -1,4 +1,6 @@
 import { COUNTERTOP_MATERIALS, EDGE_PROFILES } from "@/lib/design";
+import { quoteFabricationInput, quoteFabricationSheet, type CountertopQuoteSnapshot } from "@/lib/countertopLineArt";
+import { countertopSlabPlan, slabFitNote, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
 
 /**
  * Display helpers for the admin Countertop Quotes cards (Tom, Nov 25 2026):
@@ -118,4 +120,34 @@ export function countertopQuoteSlabsNeeded(
   if (!Number.isFinite(sheetSqFt) || sheetSqFt <= 0) return null;
   // Tiny tolerance so float noise (e.g. 2.0000000000000004) never adds a slab.
   return Math.ceil(area / sheetSqFt - 1e-9);
+}
+
+export type QuotePieceSlabs = {
+  slabs: number;
+  /** The customer's choice; null when the quote was saved before the seam step existed. */
+  seamMode: CountertopSeamMode | null;
+  note: string;
+};
+
+/**
+ * Slabs for a quote counted the way the cart counts them (Tom, Nov 30 2026):
+ * the quote's saved design is cut into break-to-break pieces and fitted onto
+ * the chosen countertop product's own slab size, with the customer's seam
+ * choice. Null when the quote has no saved design or the product has no slab
+ * size, so the card keeps the square-foot fallback instead of a guess.
+ */
+export function countertopQuotePieceSlabs(quote: CountertopQuoteSnapshot): QuotePieceSlabs | null {
+  const input = quoteFabricationInput(quote);
+  if (!input) return null;
+  const pick = (input.selectedSurfaces ?? []).find((surface) => {
+    const category = String(surface.category ?? "").toLowerCase();
+    return (category.includes("countertop") || category.includes("quartz slab")) && surface.size;
+  });
+  if (!pick) return null;
+  const plan = countertopSlabPlan(quoteFabricationSheet(quote), pick.size, "all");
+  if (!plan) return null;
+  const seamMode = input.countertopSeamMode ?? null;
+  const fit = seamMode === "seams" ? plan.seams : plan.noSeams;
+  if (fit.slabCount <= 0) return null;
+  return { slabs: fit.slabCount, seamMode, note: slabFitNote(fit, plan.slab) };
 }

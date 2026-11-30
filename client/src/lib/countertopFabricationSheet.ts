@@ -177,6 +177,8 @@ export type CountertopFabricationInput = {
   edgeProfileId?: string | null;
   /** Stored backsplash choice, only when the design really carries one. */
   backsplash?: { heightIn?: number | null; fullHeight?: boolean | null } | null;
+  /** The customer's seam choice from the slab layout step (lib/countertopSlabPieces); null = not chosen. */
+  countertopSeamMode?: "no-seams" | "seams" | null;
   job?: Partial<Omit<FabricationJob, "generatedAt">> | null;
   /** Fixed timestamp for reproducible tests and artifacts. */
   now?: Date;

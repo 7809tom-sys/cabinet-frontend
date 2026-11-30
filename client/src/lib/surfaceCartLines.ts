@@ -2,6 +2,8 @@ import type { PricingTier } from "@shared/pricingTier";
 import { flooringCartonFacts } from "@/lib/flooringCartonFacts";
 import { flooringLayoutName, flooringOverageLabel, flooringOverageRate } from "@/lib/flooringLayout";
 import type { FlooringLayoutPattern } from "@/lib/design";
+import type { CountertopFabricationSheet } from "@/lib/countertopFabricationSheet";
+import { countertopSlabPlan, slabFitNote, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
 import { isMosaicBacksplashPick, mosaicBacksplashWasteFactor, mosaicSheetSquareFeet, MOSAIC_BACKSPLASH_WASTE_NOTE, MOSAIC_BACKSPLASH_WASTE_PCT } from "@/lib/mosaicBacksplashWaste";
 import { normalizeFinalMaterialSelections } from "@/lib/surfaceSelection";
 import { isRangeTopSurfacePick } from "@/lib/rangeTopDisplayOnly";
@@ -102,6 +104,14 @@ export type RoomAreas = {
   islandCountertopSqFt?: number;
   /** Customer-chosen plank layout. Herringbone uses a higher waste factor. */
   flooringPattern?: FlooringLayoutPattern | null;
+  /**
+   * The countertop fabrication sheet (its break-to-break pieces). When given,
+   * countertop slabs are counted by fitting those pieces onto the product's
+   * own slab size (lib/countertopSlabPieces), not by dividing square feet.
+   */
+  countertopSlabSheet?: CountertopFabricationSheet | null;
+  /** The customer's seam choice from the slab layout step; no choice counts as no seams. */
+  countertopSeamMode?: CountertopSeamMode | null;
 };
 
 /**
@@ -117,7 +127,10 @@ export type RoomAreas = {
  * A MOSAIC backsplash is the one exception to the tile overage: its factor is 1.05 (5% waste),
  * per the owner's rule in lib/mosaicBacksplashWaste.ts. Field tile keeps 1.15.
  *
- * Countertop products use their authoritative stored whole-slab dimensions:
+ * Countertop products use their authoritative stored whole-slab dimensions.
+ * With the fabrication sheet, each break-to-break piece is fitted onto those
+ * slabs (whole for "No seams", cut at the shown seams for "Seams"; Tom,
+ * Nov 30 2026). Without it, the old fallback applies:
  *   slabs = ceil( exact rendered countertop area / slab square feet )
  *
  * Otherwise quantity defaults to 1 per selected product.
@@ -171,7 +184,14 @@ export function buildSurfaceCartLines(
           ? areas.islandCountertopSqFt ?? areas.countertopSqFt ?? 0
           : areas.countertopSqFt ?? 0;
       const slabSqFt = countertopSlabSquareFeet(s.size);
-      if (rawArea > 0 && slabSqFt) {
+      const scope = s.countertopScope === "perimeter" || s.countertopScope === "island" ? s.countertopScope : "all";
+      const plan = areas.countertopSlabSheet ? countertopSlabPlan(areas.countertopSlabSheet, s.size, scope) : null;
+      const fit = plan ? (areas.countertopSeamMode === "seams" ? plan.seams : plan.noSeams) : null;
+      if (plan && fit && fit.slabCount > 0) {
+        qty = fit.slabCount;
+        const scopeNote = s.countertopScope === "perimeter" ? " (wall runs)" : s.countertopScope === "island" ? " (island)" : "";
+        qtyNote = `${slabFitNote(fit, plan.slab)}${scopeNote}`;
+      } else if (rawArea > 0 && slabSqFt) {
         qty = Math.ceil(rawArea / slabSqFt);
         const scopeNote = s.countertopScope === "perimeter" ? " wall-run" : s.countertopScope === "island" ? " island" : "";
         qtyNote = `${rawArea.toFixed(1)} sq ft${scopeNote} ÷ ${slabSqFt.toFixed(1)} sq ft/slab = ${qty} ${qty === 1 ? "slab" : "slabs"}`;

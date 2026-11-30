@@ -16,6 +16,7 @@ export function quoteRoomSnapshot(roomData: unknown, fabricationInput?: Countert
     selectedSurfaces: fabricationInput.selectedSurfaces ?? [],
     edgeProfileId: fabricationInput.edgeProfileId ?? null,
     backsplash: fabricationInput.backsplash ?? null,
+    countertopSeamMode: fabricationInput.countertopSeamMode ?? null,
     job: fabricationInput.job ?? null,
   };
   return {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildSurfaceCartLines, type SurfacePick } from "./surfaceCartLines";
+import { tomsKitchen } from "./__fixtures__/tomsSlabKitchen";
 
 const faucet: SurfacePick = {
   id: 101,
@@ -226,6 +227,25 @@ describe("buildSurfaceCartLines — box quantity with overage", () => {
     expect(lines.find((line) => line.name === "Island Granite")).toMatchObject({ qty: 2 });
     expect(lines.find((line) => line.name === "Wall Quartz")?.qtyNote).toContain("40.0 sq ft wall-run");
     expect(lines.find((line) => line.name === "Island Granite")?.qtyNote).toContain("60.0 sq ft island");
+  });
+
+  it("counts slabs by fitting the countertop pieces, not by dividing square feet (Tom, Nov 30 2026)", () => {
+    // Tom's cart showed 46.7 sq ft / 55.1 = 1 slab. His two pieces can't share a slab.
+    const tom = { ...areas, countertopSqFt: 46.7, countertopSlabSheet: tomsKitchen() };
+    const [noSeams] = buildSurfaceCartLines([quartzSlab], "homeowner", { ...tom, countertopSeamMode: "no-seams" });
+    expect(noSeams.qty).toBe(2);
+    expect(noSeams.unitPrice).toBe(1200);
+    expect(noSeams.qtyNote).toBe("No seams: 2 pieces (115×50, 118×35.5) on 126×63 slabs = 2 slabs");
+    // No choice yet counts as no seams.
+    expect(buildSurfaceCartLines([quartzSlab], "homeowner", tom)[0]!.qty).toBe(2);
+    // Seams on a standard slab still need 2; on a Super Jumbo they fit on 1.
+    const [seams] = buildSurfaceCartLines([quartzSlab], "homeowner", { ...tom, countertopSeamMode: "seams" });
+    expect(seams.qty).toBe(2);
+    expect(seams.qtyNote).toBe("Seams approved, none needed: 2 pieces (115×50, 118×35.5) on 126×63 slabs = 2 slabs");
+    expect(buildSurfaceCartLines([{ ...quartzSlab, size: '138" x 79"' }], "homeowner", { ...tom, countertopSeamMode: "seams" })[0]!.qtyNote).toMatch(/^Seams approved: 4 pieces .* = 1 slab$/);
+    const jumbo = { ...quartzSlab, size: '138" x 79"' };
+    expect(buildSurfaceCartLines([jumbo], "homeowner", { ...tom, countertopSeamMode: "seams" })[0]!.qty).toBe(1);
+    expect(buildSurfaceCartLines([jumbo], "homeowner", { ...tom, countertopSeamMode: "no-seams" })[0]!.qty).toBe(2);
   });
 
   it("does not invent a countertop quantity when stored slab dimensions are missing", () => {
