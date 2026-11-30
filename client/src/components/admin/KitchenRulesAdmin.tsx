@@ -290,16 +290,16 @@ export default function KitchenRulesAdmin() {
       )}
 
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full min-w-[70rem] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-3 py-2">Rule</th>
-              <th className="px-3 py-2">Category</th>
-              <th className="px-3 py-2">Value</th>
-              <th className="px-3 py-2">Default</th>
-              <th className="px-3 py-2">Kind</th>
-              <th className="px-3 py-2">Last changed</th>
-              <th className="sticky right-0 z-10 bg-muted px-3 py-2 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">Edit</th>
+              <th className="min-w-[9rem] px-3 py-2 md:min-w-[16rem]">Rule</th>
+              <th className="hidden min-w-[7rem] px-3 py-2 md:table-cell">Category</th>
+              <th className="min-w-[4rem] px-3 py-2 md:min-w-[7rem]">Value</th>
+              <th className="hidden min-w-[5rem] px-3 py-2 md:table-cell">Default</th>
+              <th className="hidden min-w-[9rem] px-3 py-2 lg:table-cell">Kind</th>
+              <th className="hidden min-w-[8rem] whitespace-nowrap px-3 py-2 lg:table-cell">Last changed</th>
+              <th className="sticky right-0 z-10 w-px whitespace-nowrap bg-muted px-3 py-2 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">Edit</th>
             </tr>
           </thead>
           <tbody>
@@ -307,7 +307,7 @@ export default function KitchenRulesAdmin() {
               // The setting key is unique and is the identity of the row, so two
               // rules can never share a React key or a stored value.
               <tr key={row.settingKey} className="border-t align-top" data-testid={`${SETTING_PREFIX}${row.settingKey}`}>
-                <td className="px-3 py-3">
+                <td className="min-w-[9rem] px-3 py-3 md:min-w-[16rem]">
                   <div className="flex items-start gap-2">
                     {row.locked && <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Locked rule" />}
                     <div>
@@ -318,23 +318,23 @@ export default function KitchenRulesAdmin() {
                           <span className="ml-2 text-xs font-normal text-muted-foreground">off</span>
                         )}
                       </p>
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">{row.settingKey}</p>
+                      <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{row.settingKey}</p>
                       <p className="mt-1 max-w-xl text-xs leading-relaxed">{row.description}</p>
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-3">{row.category}</td>
-                <td className="px-3 py-3 font-mono text-xs" data-testid={`${SETTING_PREFIX}${row.settingKey}-value`}>
+                <td className="hidden px-3 py-3 md:table-cell">{row.category}</td>
+                <td className="min-w-[4rem] px-3 py-3 font-mono text-xs [overflow-wrap:anywhere] md:min-w-[7rem]" data-testid={`${SETTING_PREFIX}${row.settingKey}-value`}>
                   {kitchenRuleValueLabel(row)}
                   {kitchenRuleDiffers(row) && <Badge variant="secondary" className="ml-2 text-[10px]">changed</Badge>}
                   {row.enabled === false && row.deletedAt == null && (
                     <div className="mt-1 text-[11px] text-muted-foreground">Off — the Designer uses the default.</div>
                   )}
                 </td>
-                <td className="px-3 py-3 font-mono text-xs text-muted-foreground">{row.valueType === "toggle" ? (row.defaultValue === "0" ? "Off" : "On") : row.defaultValue}</td>
-                <td className="px-3 py-3 text-xs">{kitchenRuleKindLabel(row)}</td>
-                <td className="px-3 py-3 text-xs">{kitchenRuleLastChanged(row)}</td>
-                <td className="sticky right-0 z-10 bg-background px-3 py-3 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">
+                <td className="hidden min-w-[5rem] px-3 py-3 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere] md:table-cell">{row.valueType === "toggle" ? (row.defaultValue === "0" ? "Off" : "On") : row.defaultValue}</td>
+                <td className="hidden min-w-[9rem] px-3 py-3 text-xs lg:table-cell">{kitchenRuleKindLabel(row)}</td>
+                <td className="hidden min-w-[8rem] px-3 py-3 text-xs lg:table-cell">{kitchenRuleLastChanged(row)}</td>
+                <td className="sticky right-0 z-10 w-px whitespace-nowrap bg-background px-3 py-3 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">
                   <div className="flex items-center justify-end gap-1">
                     {row.deletedAt != null ? (
                       <Button
