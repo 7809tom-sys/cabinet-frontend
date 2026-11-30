@@ -1,4 +1,4 @@
-import { trpc } from "@/lib/trpc";
+import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -15,29 +15,15 @@ function moneyOrUnavailable(cents: number | null): string {
   return formatOrderMoney(cents);
 }
 
-type MarginSettings = {
-  homeownerMarkupBps: number;
-  contractorMarkupBps: number;
-  wholesaleMarkupBps: number;
-};
-
 /**
  * Today's margins, read live from Pricing & Margins.
  *
- * The client's AppRouter type comes from a type-only import of a server/ folder
- * that is not in this repository, so procedure names are not typed here (esbuild
- * erases the import at build, which is why production works). Hence the narrow
- * cast: the call is real at runtime, and this keeps it honest without inventing
- * a router that does not exist.
- *
  * Deliberately labelled as CURRENT settings: these are today's policy, not the
- * margin this order was sold at.
+ * margin this order was sold at. The procedure is declared in
+ * @/lib/server-contract because this repo has no server/ router to type against.
  */
 function CurrentMarginSettings() {
-  const api = trpc as unknown as {
-    pricing: { adminGetMargins: { useQuery: () => { data?: MarginSettings } } };
-  };
-  const { data } = api.pricing.adminGetMargins.useQuery();
+  const { data } = serverApi.pricing.adminGetMargins.useQuery();
   if (!data) return null;
   const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
   return (
