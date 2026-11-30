@@ -177,18 +177,22 @@ export default function AdminOrderStripeBreakdown({
         </div>
       </dl>
       {(() => {
-        // Product-only arithmetic. Shipping is a pass-through estimate and is
-        // deliberately excluded: folding it in would make an order look more or
-        // less profitable than the merchandise actually is, and freight is not
-        // known until it is signed off.
-        const costCents = breakdown.lines.reduce(
-          (sum, line) => sum + (typeof line.distributorCostCents === "number" ? line.distributorCostCents : 0),
+        // Exact profit: computed per line as (line sell − line cost), and ONLY
+        // over lines that carry a cost. A line with no cost is excluded and
+        // counted, never treated as zero cost, because that would inflate the
+        // profit with money we cannot prove.
+        const costed = breakdown.lines.filter(
+          (line) => typeof line.distributorCostCents === "number" && line.distributorCostCents > 0,
+        );
+        const missingCostCount = breakdown.lines.length - costed.length;
+        const costCents = costed.reduce((sum, line) => sum + (line.distributorCostCents as number), 0);
+        const costedSellCents = costed.reduce(
+          (sum, line) => sum + (typeof line.customerCents === "number" ? line.customerCents : 0),
           0,
         );
-        const sellCents = breakdown.subtotalCents;
-        if (sellCents == null) return null;
-        const profitCents = sellCents - costCents;
-        const marginPct = sellCents > 0 ? (profitCents / sellCents) * 100 : 0;
+        if (costed.length === 0 || costedSellCents <= 0) return null;
+        const profitCents = costedSellCents - costCents;
+        const marginPct = costedSellCents > 0 ? (profitCents / costedSellCents) * 100 : 0;
         return (
           <div className="space-y-1.5 rounded-lg border p-3 text-sm" data-testid="admin-order-product-profit">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Product cost &amp; profit</p>
@@ -202,8 +206,13 @@ export default function AdminOrderStripeBreakdown({
                 {formatOrderMoney(profitCents)} · {marginPct.toFixed(1)}%
               </span>
             </div>
+            {missingCostCount > 0 && (
+              <p role="alert" className="text-xs font-medium text-amber-800" data-testid="admin-order-product-missing-cost">
+                {missingCostCount} line{missingCostCount === 1 ? "" : "s"} excluded: no distributor cost recorded. Profit above covers only the costed lines.
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
-              Cost is the sum of each line&apos;s distributor cost, not an assumed margin. Product only: shipping and tax are excluded, and freight is an estimate until it is signed off.
+              Exact per line: each line&apos;s sell minus its own cost, not an assumed margin. Product only: shipping and tax are excluded, and freight is an estimate until it is signed off.
             </p>
           </div>
         );
