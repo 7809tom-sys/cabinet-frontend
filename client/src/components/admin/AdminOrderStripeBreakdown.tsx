@@ -186,39 +186,24 @@ export default function AdminOrderStripeBreakdown({
           0,
         );
         const sellCents = breakdown.subtotalCents;
-        if (sellCents == null || costCents <= 0) return null;
+        if (sellCents == null) return null;
         const profitCents = sellCents - costCents;
         const marginPct = sellCents > 0 ? (profitCents / sellCents) * 100 : 0;
-        const budgetSellCents = Math.round(costCents * 1.15);
-        const varianceCents = sellCents - budgetSellCents;
         return (
           <div className="space-y-1.5 rounded-lg border p-3 text-sm" data-testid="admin-order-product-profit">
             <p className="text-xs uppercase tracking-wide text-muted-foreground">Product cost &amp; profit</p>
             <div className="flex justify-between gap-3">
-              <span className="text-muted-foreground">Our cost (distributor)</span>
+              <span className="text-muted-foreground">Our cost (sum of item cost)</span>
               <span className="font-medium tabular-nums" data-testid="admin-order-product-cost">{formatOrderMoney(costCents)}</span>
             </div>
-            <div className="flex justify-between gap-3">
+            <div className="flex justify-between gap-3 border-t pt-1.5">
               <span className="text-muted-foreground">Profit on product</span>
-              <span className={`font-medium tabular-nums ${profitCents < 0 ? "text-red-700" : ""}`} data-testid="admin-order-product-profit-amount">
+              <span className={`font-semibold tabular-nums ${profitCents < 0 ? "text-red-700" : ""}`} data-testid="admin-order-product-profit-amount">
                 {formatOrderMoney(profitCents)} · {marginPct.toFixed(1)}%
               </span>
             </div>
-            <div className="flex justify-between gap-3">
-              <span className="text-muted-foreground">15% budget sell</span>
-              <span className="font-medium tabular-nums" data-testid="admin-order-product-budget">{formatOrderMoney(budgetSellCents)}</span>
-            </div>
-            <div className="flex justify-between gap-3 border-t pt-1.5">
-              <span className="text-muted-foreground">vs budget</span>
-              <span
-                className={`font-medium tabular-nums ${varianceCents < 0 ? "text-red-700" : "text-emerald-700"}`}
-                data-testid="admin-order-product-variance"
-              >
-                {varianceCents >= 0 ? "+" : "−"}{formatOrderMoney(Math.abs(varianceCents))}
-              </span>
-            </div>
             <p className="text-xs text-muted-foreground">
-              Product only. Shipping and tax are excluded, and freight is an estimate until it is signed off.
+              Cost is the sum of each line&apos;s distributor cost, not an assumed margin. Product only: shipping and tax are excluded, and freight is an estimate until it is signed off.
             </p>
           </div>
         );
