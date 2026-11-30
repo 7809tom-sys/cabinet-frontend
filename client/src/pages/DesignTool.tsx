@@ -12531,8 +12531,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       fridgeWidth?: number;
       fridgeHeight?: number;
       fridgeDepth?: number;
+      /** The refrigerator to enclose. Defaults to the one the dialog is open for. */
+      fridge?: PlacedCabinet | null;
     }) : boolean => {
-      const fridge = fridgeForDialog;
+      const fridge = opts.fridge ?? fridgeForDialog;
       const surround = fridgeSurround as
         | { deepAbove: DesignCabinet[]; bridgeAbove: DesignCabinet[]; endPanels: DesignCabinet[]; smoothPanels: DesignCabinet[] }
         | undefined;
