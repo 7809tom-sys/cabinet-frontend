@@ -1,0 +1,59 @@
+import { trpc } from "@/lib/trpc";
+
+/**
+ * Explicit contract for the backend procedures this client calls.
+ *
+ * Why this file exists: `client/src/lib/trpc.ts` does
+ * `import type { AppRouter } from "../../../server/routers"`, but this
+ * repository has no `server/` directory (the backend was split out to
+ * cabinet-backend and deployed on Railway). The import is type-only, so it is
+ * erased at build time: production works, while TypeScript has no router to
+ * check against and every procedure name fails with TS2339.
+ *
+ * Rather than copy the backend router in (a second copy drifts the moment
+ * either side changes) or scatter `as any` through components, every untyped
+ * call is declared here once, with the shapes the UI actually uses.
+ *
+ * Rules for this file:
+ *  - Add a procedure only when the backend really exposes it.
+ *  - Describe only the fields the UI reads, so a backend change that matters
+ *    shows up as a type error here rather than as `undefined` on screen.
+ *  - These types are a contract, not a mirror of the server. If a procedure
+ *    changes shape, update it here in the same commit as the caller.
+ */
+export type MarginSettings = {
+  homeownerMarkupBps: number;
+  contractorMarkupBps: number;
+  wholesaleMarkupBps: number;
+};
+
+export type ServerContract = {
+  pricing: {
+    /** Live Pricing & Margins settings, admin-only. */
+    adminGetMargins: {
+      useQuery: () => { data?: MarginSettings };
+    };
+  };
+  orders: {
+    /**
+     * Creates a hosted Stripe Checkout link for an unpaid order and emails it to
+     * the order's customer address when one exists. Admin-only; refuses orders
+     * that are already paid or have no payable total.
+     */
+    adminPaymentLink: {
+      useMutation: (options?: {
+        onSuccess?: (data: { url: string; emailedTo?: string | null }) => void;
+        onError?: (error: { message?: string }) => void;
+      }) => {
+        mutate: (input: { id: number }) => void;
+        isPending: boolean;
+      };
+    };
+  };
+};
+
+/**
+ * The tRPC client, typed by the contract above instead of the missing router.
+ * Use this for procedures absent from the generated client type.
+ */
+export const serverApi = trpc as unknown as ServerContract;
