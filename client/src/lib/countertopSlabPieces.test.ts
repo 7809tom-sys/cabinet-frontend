@@ -1,18 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { rect, run, sheet, tomsKitchen } from "./__fixtures__/tomsSlabKitchen";
+import { MIN_SEAM_PART_IN, SINK_SEAM_CLEARANCE_IN, fitPiecesOnSlabs, type SlabSinkZone } from "@shared/countertopSlabBilling";
+import { rect, run, sheet, tomsKitchen, tomsUKitchen } from "./__fixtures__/tomsSlabKitchen";
+import { slabFitProblems } from "./__fixtures__/slabPackingCheck";
 import { buildCountertopFabricationSheet } from "./countertopFabricationSheet";
 import {
+  countertopSinkBaseZones,
   countertopSlabLayout,
   countertopSlabPieces,
   countertopSlabPlan,
   fitCountertopSlabs,
   parseSlabSize,
   slabFitNote,
+  withSlabSinkZones,
 } from "./countertopSlabPieces";
 import type { PlacedCabinet, RoomData } from "./design";
 
 const STANDARD = '126" x 63"'; // Pelican Solstone standard slab
 const SUPER_JUMBO = '138" x 79"'; // Pelican Solstone Super Jumbo slab
+
+function segToPolyGap(a: { x: number; y: number }, b: { x: number; y: number }, poly: { x: number; y: number }[]): number {
+  // Sampled distance, good to 0.05 in for these tests.
+  let d = Infinity;
+  for (let t = 0; t <= 1; t += 0.002) {
+    const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    const xs = poly.map((q) => q.x);
+    const ys = poly.map((q) => q.y);
+    const inside = p.x >= Math.min(...xs) && p.x <= Math.max(...xs) && p.y >= Math.min(...ys) && p.y <= Math.max(...ys);
+    if (inside) return 0;
+    poly.forEach((q, i) => {
+      const r = poly[(i + 1) % poly.length]!;
+      const dx = r.x - q.x; const dy = r.y - q.y;
+      const k = Math.max(0, Math.min(1, ((p.x - q.x) * dx + (p.y - q.y) * dy) / (dx * dx + dy * dy)));
+      d = Math.min(d, Math.hypot(p.x - (q.x + k * dx), p.y - (q.y + k * dy)));
+    });
+  }
+  return d;
+}
 
 describe("slab size", () => {
   it("reads the product's own size text, long side first", () => {
@@ -22,74 +45,167 @@ describe("slab size", () => {
   });
 });
 
-describe("Tom's 45 degree kitchen (Nov 30 2026)", () => {
-  it("measures two break-to-break pieces: 115 x 50 and 118 x 35.5", () => {
+describe("Tom's 2-run 45 degree kitchen (Nov 30 2026)", () => {
+  it("measures two break-to-break pieces: 115 x 50 and 118 x 35.5, each an L (a straight run plus a 45 degree run)", () => {
     const pieces = countertopSlabPieces(tomsKitchen());
     expect(pieces.map((p) => [p.lengthIn, p.depthIn])).toEqual([[115, 50], [118, 35.5]]);
+    const fit = countertopSlabPlan(tomsKitchen(), STANDARD)!.noSeams;
+    expect(fit.parts.map((p) => p.shape)).toEqual(["L", "L"]);
   });
 
-  it("needs 2 slabs with no seams, on a standard 126 x 63 slab and on a Super Jumbo", () => {
-    expect(countertopSlabPlan(tomsKitchen(), STANDARD)!.noSeams.slabCount).toBe(2);
-    expect(countertopSlabPlan(tomsKitchen(), SUPER_JUMBO)!.noSeams.slabCount).toBe(2);
+  it("standard 126 x 63: no seams 2 slabs; seams 1 slab with one straight cut across piece 1's 45 degree run", () => {
+    const plan = countertopSlabPlan(tomsKitchen(), STANDARD)!;
+    expect(plan.noSeams.slabCount).toBe(2);
+    expect(plan.noSeams.seamsCut).toBe(false);
+    expect(plan.seams.slabCount).toBe(1);
+    expect(plan.seams.cutLines).toHaveLength(1);
+    expect(plan.seams.cutLines[0]).toMatchObject({ pieceId: "piece-1", kind: "seam" });
+    // Straight across the 25.5 in deep run.
+    const c = plan.seams.cutLines[0]!;
+    expect(Math.hypot(c.to.x - c.from.x, c.to.y - c.from.y)).toBeCloseTo(25.5, 0);
+    expect(plan.seams.parts.every((p) => p.lengthIn >= MIN_SEAM_PART_IN)).toBe(true);
+    for (const fit of [plan.noSeams, plan.seams]) expect(slabFitProblems(fit, plan.slab)).toEqual([]);
   });
 
-  it("seams never cut along the depth: every part keeps its piece's depth and is at least 12 in long", () => {
-    for (const size of [STANDARD, SUPER_JUMBO]) {
-      const plan = countertopSlabPlan(tomsKitchen(), size)!;
-      for (const part of plan.seams.parts) {
-        const piece = plan.pieces.find((p) => p.id === part.pieceId)!;
-        expect(part.depthIn).toBe(piece.depthIn);
-        expect(part.lengthIn).toBeGreaterThanOrEqual(12);
-      }
-      for (const piece of plan.pieces) {
-        const total = plan.seams.parts.filter((p) => p.pieceId === piece.id).reduce((sum, p) => sum + p.lengthIn, 0);
-        expect(total).toBeCloseTo(piece.lengthIn, 0);
-      }
-    }
-  });
-
-  it("seams: 2 standard slabs, but 1 Super Jumbo with one straight cut across each piece", () => {
-    const standard = countertopSlabPlan(tomsKitchen(), STANDARD)!;
-    const jumbo = countertopSlabPlan(tomsKitchen(), SUPER_JUMBO)!;
-    expect(standard.seams.slabCount).toBe(2);
-    expect(standard.seams.seamsCut).toBe(false);
-    expect(jumbo.seams.slabCount).toBe(1);
-    expect(jumbo.seams.parts.map((p) => `${p.lengthIn}x${p.depthIn}`)).toEqual(["36x50", "79x50", "30x35.5", "88x35.5"]);
-    expect(jumbo.seams.seamsByPiece).toEqual({ "piece-1": [36], "piece-2": [30] });
-    expect(jumbo.seams.seamLines).toHaveLength(2);
-    // Every placement stays inside the 138 x 79 slab and nothing overlaps.
-    const placed = jumbo.seams.slabs[0]!;
-    for (const a of placed) {
-      expect(a.x + a.w).toBeLessThanOrEqual(138 + 1e-6);
-      expect(a.y + a.h).toBeLessThanOrEqual(79 + 1e-6);
-      for (const b of placed) {
-        if (a === b) continue;
-        const overlap = a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6;
-        expect(overlap).toBe(false);
-      }
-    }
+  it("Super Jumbo 138 x 79: both L pieces nest whole on 1 slab, so no seams is 1 and seams cut nothing", () => {
+    const plan = countertopSlabPlan(tomsKitchen(), SUPER_JUMBO)!;
+    expect(plan.noSeams.slabCount).toBe(1);
+    expect(plan.noSeams.seamLines).toHaveLength(0);
+    expect(plan.seams.slabCount).toBe(1);
+    expect(plan.seams.seamsCut).toBe(false);
+    expect(slabFitProblems(plan.noSeams, plan.slab)).toEqual([]);
   });
 
   it("writes the cart note from the same fit", () => {
     const plan = countertopSlabPlan(tomsKitchen(), STANDARD)!;
-    expect(slabFitNote(plan.noSeams, plan.slab)).toBe("No seams: 2 pieces (115×50, 118×35.5) on 126×63 slabs = 2 slabs");
+    expect(slabFitNote(plan.noSeams, plan.slab)).toBe("No seams: 2 pieces (L 115×50, L 118×35.5) on 126×63 slabs = 2 slabs");
   });
 
-  it("gives the quote the layout the invoice needs: pieces, slab size, seam choice", () => {
-    expect(countertopSlabLayout(tomsKitchen(), STANDARD, "seams")).toEqual({
-      pieces: [{ id: "piece-1", label: "Piece 1", lengthIn: 115, depthIn: 50 }, { id: "piece-2", label: "Piece 2", lengthIn: 118, depthIn: 35.5 }],
-      slabSize: { lengthIn: 126, widthIn: 63 },
-      seamMode: "seams",
-    });
+  it("says when no sink was found", () => {
+    expect(countertopSlabPlan(tomsKitchen(), STANDARD)!.sinkFound).toBe(false);
+  });
+
+  it("gives the quote the layout the invoice needs: pieces with run outlines, slab size, seam choice", () => {
+    const layout = countertopSlabLayout(tomsKitchen(), STANDARD, "seams")!;
+    expect(layout.slabSize).toEqual({ lengthIn: 126, widthIn: 63 });
+    expect(layout.seamMode).toBe("seams");
+    expect(layout.pieces.map((p) => [p.id, p.lengthIn, p.depthIn, p.runs?.length])).toEqual([["piece-1", 115, 50, 2], ["piece-2", 118, 35.5, 2]]);
+    // The shared fitter gets the same answer from the layout alone (what the backend sees).
+    expect(fitPiecesOnSlabs(layout.pieces, layout.slabSize as { lengthIn: number; widthIn: number }, "seams").slabCount).toBe(1);
+  });
+});
+
+describe("Tom's U kitchen (144 x 120, 45 degree corners in both back corners)", () => {
+  const counts = (size: string) => {
+    const plan = countertopSlabPlan(tomsUKitchen(), size)!;
+    return { plan, noSeams: plan.noSeams.slabCount, seams: plan.seams.slabCount };
+  };
+
+  it("is one U piece (144 x 84.5) plus the 25.5 x 12 B312 top", () => {
+    const pieces = countertopSlabPieces(tomsUKitchen());
+    expect(pieces.map((p) => [p.lengthIn, p.depthIn])).toEqual([[144, 84.5], [25.5, 12]]);
+  });
+
+  it("is cut once at a corner (the U is wider than either slab) and fits on 1 slab, standard or Super Jumbo", () => {
+    for (const size of [STANDARD, SUPER_JUMBO]) {
+      const { plan, noSeams, seams } = counts(size);
+      expect(noSeams).toBe(1);
+      expect(seams).toBe(1);
+      expect(plan.noSeams.oversize).toEqual(["Piece 1"]);
+      expect(plan.noSeams.cutLines.map((c) => c.kind)).toEqual(["corner"]);
+      expect(plan.noSeams.parts.map((p) => p.shape).sort()).toEqual(["L", "L", "straight"]);
+      // The forced corner cut is drawn even with No seams.
+      expect(plan.noSeams.seamLines).toHaveLength(1);
+      for (const fit of [plan.noSeams, plan.seams]) expect(slabFitProblems(fit, plan.slab)).toEqual([]);
+    }
+  });
+
+  it("keeps every cut at least 3 in from the sink", () => {
+    const { plan } = counts(SUPER_JUMBO);
+    expect(plan.sinkFound).toBe(true);
+    const sink = plan.pieces[0]!.sinks[0]!;
+    for (const fit of [plan.noSeams, plan.seams]) {
+      expect(fit.sinksChecked).toBeGreaterThan(0);
+      for (const c of fit.cutLines) expect(segToPolyGap(c.from, c.to, sink.outline)).toBeGreaterThanOrEqual(SINK_SEAM_CLEARANCE_IN - 0.05);
+    }
+  });
+});
+
+describe("seams off the sink", () => {
+  it("moves a forced seam off a sink in the middle of a 150 in run", () => {
+    const zone: SlabSinkZone = { label: "Sink", outline: rect(75 - 16.5, 1.5, 33, 22) };
+    const withSink = { ...sheet([run("long", rect(0, 0, 150, 25.5))]), slabSinkZones: [zone] };
+    const plan = countertopSlabPlan(withSink, STANDARD)!;
+    expect(plan.sinkFound).toBe(true);
+    const fit = plan.noSeams;
+    expect(fit.cutLines).toHaveLength(1);
+    const x = fit.cutLines[0]!.from.x;
+    // Not at the even 75: at least 3 in clear of the 58.5-91.5 cutout.
+    expect(x <= 58.5 - 3 + 1e-6 || x >= 91.5 + 3 - 1e-6).toBe(true);
+    expect(slabFitProblems(fit, plan.slab)).toEqual([]);
+    // Without the sink the cut goes in the middle.
+    expect(countertopSlabPlan(sheet([run("long", rect(0, 0, 150, 25.5))]), STANDARD)!.noSeams.cutLines[0]!.from.x).toBeCloseTo(75, 1);
+  });
+
+  it("reads sink cabinets from the design (sink base by description)", () => {
+    const sinkBase = { uid: "s", cabinetId: 1, masterCode: "SB36", description: "Sink Base 36", width: 36, depth: 24, height: 34.5, x: 54, y: 0, rotation: 0, placement: "base" } as unknown as PlacedCabinet;
+    const zones = countertopSinkBaseZones([sinkBase]);
+    expect(zones).toHaveLength(1);
+    const xs = zones[0]!.outline.map((p) => p.x);
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([54, 90]);
+    const sheetWithZones = withSlabSinkZones(sheet([run("back", rect(0, 0, 150, 25.5))]), [sinkBase]);
+    expect(countertopSlabPlan(sheetWithZones, STANDARD)!.sinkFound).toBe(true);
+  });
+});
+
+describe("nothing is placed unless it fits the slab (Kitchen's catch, Nov 30 2026)", () => {
+  it("a part bigger than the slab both ways is split or flagged, never placed", () => {
+    const slab = parseSlabSize(STANDARD)!;
+    // 130 x 130: too deep to split across its length, so it is flagged.
+    const square = fitPiecesOnSlabs([{ id: "big", label: "Big", lengthIn: 130, depthIn: 130 }], slab, "no-seams");
+    expect(square.unplaced).toEqual(["Big"]);
+    expect(square.slabs.flat()).toHaveLength(0);
+    expect(square.slabCount).toBe(0);
+    // 150 x 70: 70 is deeper than 63 but fits along the 126, so it is cut into parts that fit turned.
+    const deep = fitPiecesOnSlabs([{ id: "deep", label: "Deep", lengthIn: 150, depthIn: 70 }], slab, "no-seams");
+    expect(deep.unplaced).toEqual([]);
+    expect(deep.parts.every((p) => p.lengthIn <= 63 + 1e-6 || p.depthIn <= 63 + 1e-6)).toBe(true);
+    expect(slabFitProblems(deep, slab)).toEqual([]);
+    // 84.5 deep parts only ever sit on a 138 x 79 with the 84.5 along the 138.
+    const jumbo = parseSlabSize(SUPER_JUMBO)!;
+    const u = fitPiecesOnSlabs([{ id: "u", label: "U", lengthIn: 144, depthIn: 84.5 }], jumbo, "no-seams");
+    for (const pl of u.slabs.flat()) {
+      expect(pl.w).toBeLessThanOrEqual(138);
+      expect(pl.h).toBeLessThanOrEqual(79);
+    }
+    expect(slabFitProblems(u, jumbo)).toEqual([]);
+  });
+
+  it("flags a drawn top too deep for the slab both ways, instead of placing it", () => {
+    for (const size of [STANDARD, SUPER_JUMBO]) {
+      const plan = countertopSlabPlan(sheet([run("huge", rect(0, 0, 140, 140)), run("small", rect(300, 0, 40, 25.5))]), size)!;
+      for (const fit of [plan.noSeams, plan.seams]) {
+        expect(fit.unplaced).toEqual(["Piece 1"]);
+        expect(fit.slabs.flat().map((p) => p.label)).toEqual(["Piece 2"]);
+        expect(slabFitProblems(fit, plan.slab)).toEqual([]);
+      }
+    }
+  });
+
+  it("an oversize corner top on its own is cut straight across so both parts fit", () => {
+    const big = [{ x: 0, y: 0 }, { x: 90, y: 0 }, { x: 90, y: 25 }, { x: 25, y: 90 }, { x: 0, y: 90 }];
+    const plan = countertopSlabPlan(sheet([run("corner", big)]), STANDARD)!;
+    expect(plan.noSeams.unplaced).toEqual([]);
+    expect(plan.noSeams.cutLines).toHaveLength(1);
+    expect(slabFitProblems(plan.noSeams, plan.slab)).toEqual([]);
   });
 });
 
 describe("seams across the length", () => {
   it("three 100 x 25.5 runs need 2 standard slabs whole (only two 25.5 rows fit in 63)", () => {
     const runs = [run("a", rect(0, 0, 100, 25.5)), run("b", rect(200, 0, 100, 25.5)), run("c", rect(400, 0, 100, 25.5))];
-    const pieces = countertopSlabPieces(sheet(runs));
-    const slab = parseSlabSize(STANDARD)!;
-    expect(fitCountertopSlabs(pieces, slab, "no-seams").slabCount).toBe(2);
+    const fit = fitCountertopSlabs(countertopSlabPieces(sheet(runs)), parseSlabSize(STANDARD)!, "no-seams");
+    expect(fit.slabCount).toBe(2);
   });
 
   it("a piece longer than the slab is split across its length even with no seams, and flagged", () => {
@@ -98,18 +214,15 @@ describe("seams across the length", () => {
     expect(fit.oversize).toEqual(["Piece 1"]);
     expect(fit.parts.map((p) => [p.lengthIn, p.depthIn])).toEqual([[75, 25.5], [75, 25.5]]);
     expect(fit.seamLines).toHaveLength(1);
-    // The seam is straight across the 25.5 in depth.
     const seam = fit.seamLines[0]!;
     expect(Math.hypot(seam.to.x - seam.from.x, seam.to.y - seam.from.y)).toBeCloseTo(25.5, 1);
   });
 
-  it("two 100 x 40 pieces on a 126 x 63 slab: 8,000 sq in is more than one slab, so seams change nothing", () => {
+  it("two 100 x 40 pieces on a 126 x 63 slab: more area than one slab, so seams change nothing", () => {
     const pieces = countertopSlabPieces(sheet([run("a", rect(0, 0, 100, 40)), run("b", rect(200, 0, 100, 40))]));
     const slab = parseSlabSize(STANDARD)!;
-    const noSeams = fitCountertopSlabs(pieces, slab, "no-seams");
+    expect(fitCountertopSlabs(pieces, slab, "no-seams").slabCount).toBe(2);
     const seams = fitCountertopSlabs(pieces, slab, "seams");
-    expect(noSeams.slabCount).toBe(2);
-    // Area 8000 > one slab 7938, so seams can't get it to 1: the count stays 2 with no cut.
     expect(seams.slabCount).toBe(2);
     expect(seams.seamsCut).toBe(false);
   });
@@ -120,17 +233,21 @@ describe("seams across the length", () => {
     expect(fitCountertopSlabs(pieces, slab, "no-seams").slabCount).toBe(2);
     const seams = fitCountertopSlabs(pieces, slab, "seams");
     expect(seams.slabCount).toBe(1);
-    expect(seams.parts.every((p) => p.depthIn === 40 && p.lengthIn >= 12)).toBe(true);
+    // Every part keeps the 40 in depth and is at least 12 in long.
+    expect(seams.parts.every((p) => (p.depthIn === 40 || p.lengthIn === 40) && Math.min(p.lengthIn, p.depthIn) >= 12)).toBe(true);
+    expect(slabFitProblems(seams, slab)).toEqual([]);
   });
 });
 
 describe("fabricator references (Tom's images, Nov 30 2026)", () => {
-  it("keeps separate pieces apart: an L of 56 x 76 at 25 deep and an 83.5 x 25 sink run", () => {
+  it("an L of 56 x 76 at 25 deep and an 83.5 x 25 sink run: separate pieces, and the sink run nests in the L's corner", () => {
     const pieces = countertopSlabPieces(sheet([run("leg-a", rect(0, 0, 56, 25)), run("leg-b", rect(0, 25, 25, 51)), run("sink", rect(150, 0, 83.5, 25))]));
     expect(pieces.map((p) => [p.lengthIn, p.depthIn])).toEqual([[76, 56], [83.5, 25]]);
     const slab = parseSlabSize(STANDARD)!;
-    expect(fitCountertopSlabs(pieces, slab, "no-seams").slabCount).toBe(2);
-    expect(fitCountertopSlabs(pieces, slab, "seams").slabCount).toBeLessThanOrEqual(2);
+    const fit = fitCountertopSlabs(pieces, slab, "no-seams");
+    expect(fit.slabCount).toBe(1);
+    expect(fit.parts.map((p) => p.shape)).toEqual(["L", "straight"]);
+    expect(slabFitProblems(fit, slab)).toEqual([]);
   });
 });
 

@@ -37,3 +37,34 @@ export function tomsKitchen(): CountertopFabricationSheet {
   return sheet([run("run-1", straight1), run("run-2", angled1), run("run-3", angled2), run("run-4", straight2)]);
 }
 
+/**
+ * Tom's U kitchen (Nov 30 2026, 5:31 PM ET), modelled from the text description
+ * of his screenshot. Room 144 wide x 120 deep, back wall at y = 0. Assumptions:
+ * countertop depth 25.5; 45 degree corner bases with 36 in legs in both back
+ * corners; the counter runs unbroken along the back wall, with the sink centred
+ * on it (a 33 x 22 cutout at x = 72); left wall: corner, base 36-54, range
+ * 54-84 (breaks the counter), B312 84-96, tall cabinet 96-120 (ends it); right
+ * wall: corner, 3DB18 36-54, B30FH 54-84, 1/2 in filler to 84.5, then the
+ * fridge bay (ends it).
+ */
+export function tomsUKitchen(options: { sink?: boolean } = {}): CountertopFabricationSheet {
+  const D = 25.5;
+  const W = 144;
+  const leftCorner = [{ x: 0, y: 0 }, { x: 36, y: 0 }, { x: 36, y: D }, { x: D, y: 36 }, { x: 0, y: 36 }];
+  const rightCorner = leftCorner.map((p) => ({ x: W - p.x, y: p.y })).reverse();
+  const back = run("back", rect(36, 0, W - 72, D));
+  if (options.sink !== false) {
+    back.cutouts = [{
+      kind: "sink", label: "Single-bowl sink", alongIn: 33, acrossIn: 22, centerFromStartIn: 36, centerFromFrontIn: 12.75,
+      sizeSource: "design-footprint", notes: [], planCenter: { x: 72, y: 12.75 },
+    }];
+  }
+  return sheet([
+    run("left-corner", leftCorner),
+    back,
+    run("right-corner", rightCorner),
+    run("left-a", rect(0, 36, D, 18)),
+    run("left-b", rect(0, 84, D, 12)),
+    run("right-a", rect(W - D, 36, D, 48.5)),
+  ]);
+}

@@ -1,6 +1,6 @@
 import { COUNTERTOP_MATERIALS, EDGE_PROFILES } from "@/lib/design";
 import { quoteFabricationInput, quoteFabricationSheet, type CountertopQuoteSnapshot } from "@/lib/countertopLineArt";
-import { countertopSlabLayout, countertopSlabPlan, slabFitNote, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import { countertopSlabLayout, countertopSlabPlan, slabFitNote, withSlabSinkZones, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
 import type { CountertopSlabLayout } from "@shared/countertopSlabBilling";
 
 /**
@@ -145,7 +145,7 @@ export function countertopQuotePieceSlabs(quote: CountertopQuoteSnapshot): Quote
     return (category.includes("countertop") || category.includes("quartz slab")) && surface.size;
   });
   if (!pick) return null;
-  const plan = countertopSlabPlan(quoteFabricationSheet(quote), pick.size, "all");
+  const plan = countertopSlabPlan(withSlabSinkZones(quoteFabricationSheet(quote), input.placed), pick.size, "all");
   if (!plan) return null;
   const seamMode = input.countertopSeamMode ?? null;
   const fit = seamMode === "seams" ? plan.seams : plan.noSeams;
@@ -166,5 +166,5 @@ export function countertopQuoteSlabLayout(quote: CountertopQuoteSnapshot): Count
     return (category.includes("countertop") || category.includes("quartz slab")) && surface.size;
   });
   if (!pick) return null;
-  return countertopSlabLayout(quoteFabricationSheet(quote), pick.size, input.countertopSeamMode ?? null);
+  return countertopSlabLayout(withSlabSinkZones(quoteFabricationSheet(quote), input.placed), pick.size, input.countertopSeamMode ?? null);
 }

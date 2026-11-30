@@ -444,7 +444,7 @@ import { DesignHelp } from "@/components/design/DesignHelp";
 import { CountertopQuoteDialog } from "@/components/design/CountertopQuoteDialog";
 import { CountertopFabricationSheetActions } from "@/components/design/CountertopFabricationSheetActions";
 import { buildCountertopFabricationSheet, type CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
-import { isCountertopSeamMode, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import { isCountertopSeamMode, withSlabSinkZones, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
 import { CountertopSeamConfirmDialog } from "@/components/design/CountertopSeamConfirmDialog";
 import { SurfacesPickerDialog, type SelectedSurface } from "@/components/design/SurfacesPickerDialog";
 import { ShowerBuilderWizard } from "@/components/shower/ShowerBuilderWizard";
@@ -7824,7 +7824,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // The Pelican category is shown as the line's label. Unpriced picks are skipped.
   // One fabrication sheet feeds the slab layout drawing, the seam step and the cart count.
   const countertopSlabSheet = useMemo(
-    () => (countertop ? buildCountertopFabricationSheet({ room, placed, island, sinks, ponyWalls }) : null),
+    () => (countertop ? withSlabSinkZones(buildCountertopFabricationSheet({ room, placed, island, sinks, ponyWalls }), placed) : null),
     [countertop, room, placed, island, sinks, ponyWalls],
   );
   const countertopSlabPick = useMemo(

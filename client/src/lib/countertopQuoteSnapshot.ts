@@ -1,5 +1,5 @@
 import { buildCountertopFabricationSheet, type CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
-import { countertopSlabLayout } from "@/lib/countertopSlabPieces";
+import { countertopSlabLayout, withSlabSinkZones } from "@/lib/countertopSlabPieces";
 import type { QuoteFabricationExtras } from "@/lib/countertopLineArt";
 
 /**
@@ -44,7 +44,7 @@ function quoteSlabLayout(input: CountertopFabricationInput) {
   });
   if (!pick) return null;
   try {
-    return countertopSlabLayout(buildCountertopFabricationSheet(input), pick.size, input.countertopSeamMode ?? null);
+    return countertopSlabLayout(withSlabSinkZones(buildCountertopFabricationSheet(input), input.placed), pick.size, input.countertopSeamMode ?? null);
   } catch {
     return null;
   }

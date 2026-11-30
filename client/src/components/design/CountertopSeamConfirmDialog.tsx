@@ -46,8 +46,11 @@ export function CountertopSeamConfirmDialog({
         <>
           <CountertopPiecePlan plan={plan} fit={fit} showSeams={mode === "seams"} testId={`countertop-seam-plan-${mode}`} />
           <CountertopSlabSheets fit={fit} plan={plan} testId={`countertop-seam-slabs-${mode}`} />
-          {fit.oversize.length > 0 && (
-            <p className="text-[11px] text-amber-700">Longer than one slab, so it needs a seam even with No seams: {fit.oversize.join(", ")}.</p>
+          {fit.oversize.filter((label) => !fit.unplaced.includes(label)).length > 0 && (
+            <p className="text-[11px] text-amber-700">Bigger than one slab, so it is cut where shown even with No seams: {fit.oversize.filter((label) => !fit.unplaced.includes(label)).join(", ")}.</p>
+          )}
+          {fit.unplaced.length > 0 && (
+            <p className="text-[11px] text-red-700" data-testid={`countertop-seam-unplaced-${mode}`}>Too big for this slab even when cut, so it is not counted: {fit.unplaced.join(", ")}.</p>
           )}
         </>
       )}
@@ -78,18 +81,25 @@ export function CountertopSeamConfirmDialog({
             plan?.seams ?? null,
             "Seams in these places",
             plan && plan.seams.seamsCut
-              ? "The red dashed lines are straight cuts across a piece. Each part keeps the piece's full depth, and the parts share slabs to use fewer."
-              : "Seams wouldn't save a slab here, so every piece stays whole.",
+              ? "The red dashed lines are the cuts: at a corner, or straight across a run. Every part keeps its true depth, and the parts share slabs to use fewer."
+              : "Seams wouldn't save a slab here, so nothing extra is cut.",
             "Approve these seams",
           )}
           {option(
             "no-seams",
             plan?.noSeams ?? null,
             "No seams",
-            "Every piece is cut whole from a slab. This can take more slabs.",
+            "A piece that fits a slab is cut whole. This can take more slabs.",
             "No seams",
           )}
         </div>
+        {plan && (
+          <p className="text-xs text-muted-foreground" data-testid="countertop-seam-sink-note">
+            {plan.sinkFound
+              ? "No cut falls over the sink or within 3″ of it (the sink is shown in blue)."
+              : "No sink was found in this design, so the cuts were not checked against a sink."}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );

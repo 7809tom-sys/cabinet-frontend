@@ -8,14 +8,18 @@
  * (e.g. the fridge) to its farthest point (e.g. the left back corner of the
  * stove); its depth runs from the wall to its front-most point.
  *
- * Seams (Tom, 5:28 PM ET): a seam is a straight cut ACROSS a piece's length.
- * Every part keeps the piece's full depth; nothing is ever cut along the depth.
+ * Seams (Tom, 5:28 PM ET): a seam is a straight cut ACROSS a run's length.
+ * Every part keeps its true depth; nothing is ever cut along the depth.
+ * Corners (Tom, 5:51 PM ET): L and U pieces are cut at their corners like a
+ * fabricator would, parts are fitted by their real outlines, and no cut falls
+ * over a sink cutout or within 3 in of it.
  *
  * This file turns the fabrication sheet into pieces (geometry, client side).
  * The fitting itself lives in shared/countertopSlabBilling.ts so the cart, the
  * drawing, the admin card and the backend invoice all count slabs the same way.
  */
 import type { CountertopFabricationSheet, FabricationPoint, FabricationRun } from "@/lib/countertopFabricationSheet";
+import { isSinkBaseCabinet, placedFootprint, type PlacedCabinet } from "@/lib/design";
 import {
   fitPiecesOnSlabs,
   isCountertopSeamMode as sharedIsSeamMode,
@@ -25,6 +29,8 @@ import {
   type CountertopSlabLayout,
   type PieceSlabFit,
   type SlabDimensions,
+  type SlabPieceInput,
+  type SlabSinkZone,
 } from "@shared/countertopSlabBilling";
 
 export type CountertopSeamMode = SharedSeamMode;
@@ -50,7 +56,65 @@ export type SlabPiece = {
   /** Where its runs meet. Drawn over so the piece reads as one piece. */
   joints: Segment[];
   frame: PieceFrame;
+  /** Sink cutouts on this piece (plan inches); cuts stay 3 in clear of them. */
+  sinks: SlabSinkZone[];
 };
+
+/** A fabrication sheet plus the sink cabinets found in the design (for cuts). */
+export type SlabSheet = CountertopFabricationSheet & { slabSinkZones?: SlabSinkZone[] | null };
+
+const rectAround = (c: FabricationPoint, along: number, across: number, angle: number): FabricationPoint[] => {
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({
+    x: c.x + (a! * along / 2) * ux - (b! * across / 2) * uy,
+    y: c.y + (a! * along / 2) * uy + (b! * across / 2) * ux,
+  }));
+};
+
+/**
+ * Sink cabinets in the design (a sink base by its description or code). The
+ * cutout size is not known from the cabinet, so the whole cabinet width is
+ * kept clear: conservative, never lets a cut land over the sink.
+ */
+export function countertopSinkBaseZones(placed: readonly PlacedCabinet[] | null | undefined): SlabSinkZone[] {
+  return (placed ?? []).filter((c) => isSinkBaseCabinet(c)).map((c) => {
+    const fp = placedFootprint(c);
+    const center = { x: (Number(c.x) || 0) + fp.w / 2, y: (Number(c.y) || 0) + fp.d / 2 };
+    const width = Number(c.width) || fp.w;
+    const depth = Number(c.depth) || fp.d;
+    return { label: `Sink base ${c.masterCode || ""}`.trim(), outline: rectAround(center, width, depth, ((Number(c.rotation) || 0) * Math.PI) / 180) };
+  });
+}
+
+/** The sheet with the design's sink cabinets attached, for the slab cuts. */
+export function withSlabSinkZones<T extends CountertopFabricationSheet | null>(sheet: T, placed: readonly PlacedCabinet[] | null | undefined): T {
+  if (!sheet) return sheet;
+  return { ...sheet, slabSinkZones: countertopSinkBaseZones(placed) };
+}
+
+/** Sink cutouts the fabrication sheet holds (sink fixtures), as plan outlines. */
+function sheetSinkZones(sheet: SlabSheet): SlabSinkZone[] {
+  const zones: SlabSinkZone[] = [];
+  for (const run of sheet.runs ?? []) {
+    for (const cut of run.cutouts ?? []) {
+      if (cut.kind !== "sink" || !cut.planCenter) continue;
+      const along = cut.alongIn ?? 33;
+      const across = cut.acrossIn ?? 22;
+      const frame = pieceFrame(run.planOutline);
+      const straight = run.planOutline.length === 4 && run.kind !== "corner-piece";
+      zones.push({ label: cut.label, outline: rectAround(cut.planCenter, along, across, frame.angle) });
+      // In a corner top the sink's turn is unknown: keep both square and 45 degree clear.
+      if (!straight) zones.push({ label: cut.label, outline: rectAround(cut.planCenter, along, across, frame.angle + Math.PI / 4) });
+    }
+  }
+  return [...zones, ...(sheet.slabSinkZones ?? [])];
+}
+
+/** True when the design holds a sink (fixture or sink cabinet) the cuts were checked against. */
+export function countertopSinkFound(sheet: SlabSheet | null | undefined): boolean {
+  return Boolean(sheet && !sheet.empty && sheetSinkZones(sheet).length > 0);
+}
 
 export type SlabFit = PieceSlabFit & {
   /** Seam lines in room plan inches, straight across each cut piece. */
@@ -140,8 +204,9 @@ function scopeOf(run: FabricationRun): SlabScope {
  * degree miter, an inside corner) are one piece; a range, fridge or any gap
  * leaves the runs apart, so they are separate pieces.
  */
-export function countertopSlabPieces(sheet: CountertopFabricationSheet | null | undefined): SlabPiece[] {
+export function countertopSlabPieces(sheet: SlabSheet | null | undefined): SlabPiece[] {
   if (!sheet || sheet.empty) return [];
+  const sinkZones = sheetSinkZones(sheet);
   const runs = sheet.runs.filter((run) => run.planOutline.length >= 3);
   const parent = runs.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
@@ -172,8 +237,36 @@ export function countertopSlabPieces(sheet: CountertopFabricationSheet | null | 
       runOutlines: members.map((run) => [...run.planOutline]),
       joints,
       frame: { angle: frame.angle, minU: frame.minU, maxU: frame.maxU, minV: frame.minV, maxV: frame.maxV },
+      sinks: sinkZones.filter((zone) => zone.outline.some((p) => members.some((run) => pointNearPolygon(p, run.planOutline, 3)))
+        || members.some((run) => run.planOutline.some((p) => pointNearPolygon(p, zone.outline, 0)))),
     };
   });
+}
+
+function pointNearPolygon(p: FabricationPoint, poly: readonly FabricationPoint[], margin: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside || (margin > 0 && onOutlineWithin(p, poly, margin));
+}
+
+function onOutlineWithin(p: FabricationPoint, poly: readonly FabricationPoint[], margin: number): boolean {
+  return poly.some((a, i) => distToSegment(p, a, poly[(i + 1) % poly.length]!) <= margin);
+}
+
+/** What the shared fitter needs for a piece: its box, run outlines and sinks. */
+export function slabPieceInput(piece: SlabPiece): SlabPieceInput {
+  return {
+    id: piece.id,
+    label: piece.label,
+    lengthIn: piece.lengthIn,
+    depthIn: piece.depthIn,
+    runs: piece.runOutlines.map((outline, i) => ({ id: piece.runIds[i] ?? `run-${i + 1}`, outline: outline.map((p) => ({ x: p.x, y: p.y })) })),
+    ...(piece.sinks.length ? { sinks: piece.sinks } : {}),
+  };
 }
 
 /** Clip a straight line to a convex polygon (Cyrus-Beck). */
@@ -218,9 +311,9 @@ export function seamLinesForPiece(piece: SlabPiece, offset: number): Segment[] {
 
 /** Fit pieces on slabs with the shared fitter, plus the seam lines for the drawing. */
 export function fitCountertopSlabs(pieces: readonly SlabPiece[], slab: SlabSize, mode: CountertopSeamMode): SlabFit {
-  const fit = fitPiecesOnSlabs(pieces.map((p) => ({ id: p.id, label: p.label, lengthIn: p.lengthIn, depthIn: p.depthIn })), slab, mode);
-  const seamLines = pieces.flatMap((piece) => (fit.seamsByPiece[piece.id] ?? []).flatMap((offset) =>
-    seamLinesForPiece(piece, offset).map((segment) => ({ ...segment, pieceId: piece.id }))));
+  const fit = fitPiecesOnSlabs(pieces.map(slabPieceInput), slab, mode);
+  // Corner cuts and straight seams, in plan inches, straight from the fitter.
+  const seamLines = fit.cutLines.map((line) => ({ from: line.from, to: line.to, pieceId: line.pieceId }));
   return { ...fit, seamLines };
 }
 
@@ -229,11 +322,13 @@ export type CountertopSlabPlan = {
   pieces: SlabPiece[];
   noSeams: SlabFit;
   seams: SlabFit;
+  /** False when no sink was found in the design, so cuts could not be checked against one. */
+  sinkFound: boolean;
 };
 
 /** Both options for one slab size, so the drawing and the cart share one answer. */
 export function countertopSlabPlan(
-  sheet: CountertopFabricationSheet | null | undefined,
+  sheet: SlabSheet | null | undefined,
   slabSizeText: string | null | undefined,
   scope: SlabScope | "all" = "all",
 ): CountertopSlabPlan | null {
@@ -241,7 +336,7 @@ export function countertopSlabPlan(
   if (!slab) return null;
   const pieces = countertopSlabPieces(sheet).filter((piece) => scope === "all" || piece.scope === scope);
   if (pieces.length === 0) return null;
-  return { slab, pieces, noSeams: fitCountertopSlabs(pieces, slab, "no-seams"), seams: fitCountertopSlabs(pieces, slab, "seams") };
+  return { slab, pieces, noSeams: fitCountertopSlabs(pieces, slab, "no-seams"), seams: fitCountertopSlabs(pieces, slab, "seams"), sinkFound: countertopSinkFound(sheet) };
 }
 
 /** Cart note, e.g. "No seams: 2 pieces (115×50, 118×35.5) on 126×63 slabs = 2 slabs". */
@@ -251,7 +346,7 @@ export function slabFitNote(fit: PieceSlabFit, slab: SlabSize): string {
 
 /** The layout a quote or invoice needs: pieces, slab size and seam choice (no geometry). */
 export function countertopSlabLayout(
-  sheet: CountertopFabricationSheet | null | undefined,
+  sheet: SlabSheet | null | undefined,
   slabSizeText: string | null | undefined,
   seamMode: CountertopSeamMode | null | undefined,
 ): CountertopSlabLayout | null {
@@ -259,5 +354,5 @@ export function countertopSlabLayout(
   if (!slab) return null;
   const pieces = countertopSlabPieces(sheet);
   if (pieces.length === 0) return null;
-  return { pieces: pieces.map((p) => ({ id: p.id, label: p.label, lengthIn: p.lengthIn, depthIn: p.depthIn })), slabSize: slab, seamMode: seamMode ?? null };
+  return { pieces: pieces.map(slabPieceInput), slabSize: slab, seamMode: seamMode ?? null };
 }
