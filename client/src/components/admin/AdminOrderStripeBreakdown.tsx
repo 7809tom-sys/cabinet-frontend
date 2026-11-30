@@ -186,7 +186,7 @@ export default function AdminOrderStripeBreakdown({
           0,
         );
         const sellCents = breakdown.subtotalCents;
-        if (sellCents == null || costCents <= 0) return null;
+        if (sellCents == null) return null;
         const profitCents = sellCents - costCents;
         const marginPct = sellCents > 0 ? (profitCents / sellCents) * 100 : 0;
         return (
