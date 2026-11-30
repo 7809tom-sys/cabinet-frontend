@@ -54,6 +54,8 @@ export type QuoteFabricationExtras = {
   backsplash?: { heightIn?: number | null; fullHeight?: boolean | null } | null;
   /** Seams / No seams, as the customer chose at the slab layout step. */
   countertopSeamMode?: "no-seams" | "seams" | null;
+  /** Pieces + slab size + seam choice for the invoice (shared/countertopSlabBilling). */
+  slabLayout?: import("@shared/countertopSlabBilling").CountertopSlabLayout | null;
   job?: CountertopFabricationInput["job"];
 };
 

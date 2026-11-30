@@ -31,7 +31,6 @@ export function CountertopSeamConfirmDialog({
   onChoose: (mode: CountertopSeamMode) => void;
 }) {
   const plan = useMemo(() => (sheet ? countertopSlabPlan(sheet, slabSizeText, "all") : null), [sheet, slabSizeText]);
-  const seamCount = plan ? plan.pieces.reduce((sum, piece) => sum + piece.seams.length, 0) : 0;
 
   const option = (mode: CountertopSeamMode, fit: SlabFit | null, title: string, detail: string, button: string) => (
     <section
@@ -45,10 +44,10 @@ export function CountertopSeamConfirmDialog({
       <p className="text-xs text-muted-foreground">{detail}</p>
       {plan && sheet && fit && (
         <>
-          <CountertopPiecePlan sheet={sheet} plan={plan} showSeams={mode === "seams"} testId={`countertop-seam-plan-${mode}`} />
+          <CountertopPiecePlan plan={plan} fit={fit} showSeams={mode === "seams"} testId={`countertop-seam-plan-${mode}`} />
           <CountertopSlabSheets fit={fit} plan={plan} testId={`countertop-seam-slabs-${mode}`} />
           {fit.oversize.length > 0 && (
-            <p className="text-[11px] text-amber-700">Too big for one slab, so it needs a seam: {fit.oversize.join(", ")}.</p>
+            <p className="text-[11px] text-amber-700">Longer than one slab, so it needs a seam even with No seams: {fit.oversize.join(", ")}.</p>
           )}
         </>
       )}
@@ -78,9 +77,9 @@ export function CountertopSeamConfirmDialog({
             "seams",
             plan?.seams ?? null,
             "Seams in these places",
-            seamCount > 0
-              ? `The red dashed lines are where a piece may be cut and joined, so the parts can share slabs.${plan && !plan.seams.seamsCut ? " Here seams don't save a slab, so the pieces stay whole." : ""}`
-              : "This layout has no place for a seam; every piece goes on whole.",
+            plan && plan.seams.seamsCut
+              ? "The red dashed lines are straight cuts across a piece. Each part keeps the piece's full depth, and the parts share slabs to use fewer."
+              : "Seams wouldn't save a slab here, so every piece stays whole.",
             "Approve these seams",
           )}
           {option(

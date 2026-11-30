@@ -1,6 +1,7 @@
 import { COUNTERTOP_MATERIALS, EDGE_PROFILES } from "@/lib/design";
 import { quoteFabricationInput, quoteFabricationSheet, type CountertopQuoteSnapshot } from "@/lib/countertopLineArt";
-import { countertopSlabPlan, slabFitNote, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import { countertopSlabLayout, countertopSlabPlan, slabFitNote, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import type { CountertopSlabLayout } from "@shared/countertopSlabBilling";
 
 /**
  * Display helpers for the admin Countertop Quotes cards (Tom, Nov 25 2026):
@@ -150,4 +151,20 @@ export function countertopQuotePieceSlabs(quote: CountertopQuoteSnapshot): Quote
   const fit = seamMode === "seams" ? plan.seams : plan.noSeams;
   if (fit.slabCount <= 0) return null;
   return { slabs: fit.slabCount, seamMode, note: slabFitNote(fit, plan.slab) };
+}
+
+/**
+ * The slab layout (pieces, slab size, seam choice) for a quote, computed from
+ * its saved design, so the admin card's invoice line counts slabs per piece.
+ * Null when the quote has no design or the product no slab size.
+ */
+export function countertopQuoteSlabLayout(quote: CountertopQuoteSnapshot): CountertopSlabLayout | null {
+  const input = quoteFabricationInput(quote);
+  if (!input) return null;
+  const pick = (input.selectedSurfaces ?? []).find((surface) => {
+    const category = String(surface.category ?? "").toLowerCase();
+    return (category.includes("countertop") || category.includes("quartz slab")) && surface.size;
+  });
+  if (!pick) return null;
+  return countertopSlabLayout(quoteFabricationSheet(quote), pick.size, input.countertopSeamMode ?? null);
 }

@@ -242,7 +242,7 @@ describe("buildSurfaceCartLines — box quantity with overage", () => {
     const [seams] = buildSurfaceCartLines([quartzSlab], "homeowner", { ...tom, countertopSeamMode: "seams" });
     expect(seams.qty).toBe(2);
     expect(seams.qtyNote).toBe("Seams approved, none needed: 2 pieces (115×50, 118×35.5) on 126×63 slabs = 2 slabs");
-    expect(buildSurfaceCartLines([{ ...quartzSlab, size: '138" x 79"' }], "homeowner", { ...tom, countertopSeamMode: "seams" })[0]!.qtyNote).toMatch(/^Seams approved: 4 pieces .* = 1 slab$/);
+    expect(buildSurfaceCartLines([{ ...quartzSlab, size: '138" x 79"' }], "homeowner", { ...tom, countertopSeamMode: "seams" })[0]!.qtyNote).toBe("Seams approved: 4 pieces (36×50, 79×50, 30×35.5, 88×35.5) on 138×79 slabs = 1 slab");
     const jumbo = { ...quartzSlab, size: '138" x 79"' };
     expect(buildSurfaceCartLines([jumbo], "homeowner", { ...tom, countertopSeamMode: "seams" })[0]!.qty).toBe(1);
     expect(buildSurfaceCartLines([jumbo], "homeowner", { ...tom, countertopSeamMode: "no-seams" })[0]!.qty).toBe(2);

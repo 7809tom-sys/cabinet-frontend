@@ -1,4 +1,5 @@
-import type { CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
+import { buildCountertopFabricationSheet, type CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
+import { countertopSlabLayout } from "@/lib/countertopSlabPieces";
 import type { QuoteFabricationExtras } from "@/lib/countertopLineArt";
 
 /**
@@ -17,6 +18,9 @@ export function quoteRoomSnapshot(roomData: unknown, fabricationInput?: Countert
     edgeProfileId: fabricationInput.edgeProfileId ?? null,
     backsplash: fabricationInput.backsplash ?? null,
     countertopSeamMode: fabricationInput.countertopSeamMode ?? null,
+    // Pieces, slab size and seam choice, so the backend invoice counts slabs
+    // the way the cart does (shared/countertopSlabBilling reads this).
+    slabLayout: quoteSlabLayout(fabricationInput),
     job: fabricationInput.job ?? null,
   };
   return {
@@ -31,4 +35,17 @@ export function quoteRoomSnapshot(roomData: unknown, fabricationInput?: Countert
     },
     quoteFabrication: extras,
   };
+}
+
+function quoteSlabLayout(input: CountertopFabricationInput) {
+  const pick = (input.selectedSurfaces ?? []).find((surface) => {
+    const category = String(surface.category ?? "").toLowerCase();
+    return (category.includes("countertop") || category.includes("quartz slab")) && surface.size;
+  });
+  if (!pick) return null;
+  try {
+    return countertopSlabLayout(buildCountertopFabricationSheet(input), pick.size, input.countertopSeamMode ?? null);
+  } catch {
+    return null;
+  }
 }
