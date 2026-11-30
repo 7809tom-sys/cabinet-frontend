@@ -34,6 +34,22 @@ export type ServerContract = {
       useQuery: () => { data?: MarginSettings };
     };
   };
+  orders: {
+    /**
+     * Creates a hosted Stripe Checkout link for an unpaid order and emails it to
+     * the order's customer address when one exists. Admin-only; refuses orders
+     * that are already paid or have no payable total.
+     */
+    adminPaymentLink: {
+      useMutation: (options?: {
+        onSuccess?: (data: { url: string; emailedTo?: string | null }) => void;
+        onError?: (error: { message?: string }) => void;
+      }) => {
+        mutate: (input: { id: number }) => void;
+        isPending: boolean;
+      };
+    };
+  };
 };
 
 /**
