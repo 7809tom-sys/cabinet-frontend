@@ -334,6 +334,7 @@ import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "@/lib/auto
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "@/lib/autoDesignBannedFillerGuard";
 import { mergeAutoDesignRefrigeratorCaps, runAutoDesignLayout, stampAutoDesignSingleFinish, uniformCabinetStyleId } from "@/lib/autoDesignLayout";
 import { planAutoDesignIsland, seatAutoDesignIslandRun } from "@/lib/autoDesignIsland";
+import { buildMandatoryAutoDesignRefrigeratorBay } from "@/lib/autoDesignRefrigeratorBay";
 import { designerFillerDeletionSet, isDesignerPlacedFiller, moveDesignerFiller } from "@/lib/designerFillerActions";
 import { autoDesignRunNotice, overRangeDefaultedFinding, type DesignerReviewFinding } from "@/lib/designerReviewFindings";
 import { ensureDrawerBase } from "@/lib/autoDesignDrawerRule";
@@ -5162,6 +5163,39 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         setPlaced((current) => [...current, ...islandSeat.cabinets]);
       } else {
         toast.info(islandPlan.reason, { duration: 12000 });
+      }
+    }
+    // ANCHORED REFRIGERATOR (Tom, Nov 29 2026): a refrigerator already on the plan
+    // is measured where it stands and never moved, and the Designer's own bay rule
+    // encloses it around that exact position — cap above, end panel(s), inside
+    // fillers, wall side handled the one way the bay already knows. If the line has
+    // no source-priced cap or panel, the report says so instead of showing a bare
+    // refrigerator.
+    const anchoredFridgeForBay = autoDesignAnchoredRefrigeratorRef.current;
+    if (anchoredFridgeForBay) {
+      const bay = buildMandatoryAutoDesignRefrigeratorBay({
+        refrigerator: anchoredFridgeForBay,
+        room,
+        caps: fridgeParts?.deepAbove ?? [],
+        endPanels: fridgeParts?.endPanels ?? [],
+        styleId: styleIdRef.current ?? null,
+        makeUid,
+        wallCabinetHeightIn: input.wallCabinetHeightIn ?? 30,
+      });
+      if (bay.ok) {
+        placedRef.current = [
+          ...placedRef.current.filter((item) => item.uid !== bay.refrigerator.uid),
+          bay.refrigerator,
+          ...bay.additions,
+        ];
+        setPlaced((current) => [
+          ...current.filter((item) => item.uid !== bay.refrigerator.uid),
+          bay.refrigerator,
+          ...bay.additions,
+        ]);
+        if (bay.notes.length > 0) toast.info(bay.notes.join(" "));
+      } else {
+        toast.info(bay.message, { duration: 12000 });
       }
     }
     // A missing over-range answer uses the kitchen-rules default (microwave and
@@ -12531,8 +12565,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       fridgeWidth?: number;
       fridgeHeight?: number;
       fridgeDepth?: number;
+      /** The refrigerator to enclose. Defaults to the one the dialog is open for. */
+      fridge?: PlacedCabinet | null;
     }) : boolean => {
-      const fridge = fridgeForDialog;
+      const fridge = opts.fridge ?? fridgeForDialog;
       const surround = fridgeSurround as
         | { deepAbove: DesignCabinet[]; bridgeAbove: DesignCabinet[]; endPanels: DesignCabinet[]; smoothPanels: DesignCabinet[] }
         | undefined;
