@@ -211,8 +211,17 @@ export default function AdminOrderStripeBreakdown({
       <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm" data-testid="admin-order-stripe-section">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">Stripe</h4>
-          <StripeReconciliationStatus breakdown={breakdown} />
+          {breakdown.stripeChargeCents == null ? (
+            <Badge variant="destructive" data-testid="admin-order-not-paid">Not paid</Badge>
+          ) : (
+            <StripeReconciliationStatus breakdown={breakdown} />
+          )}
         </div>
+        {breakdown.stripeChargeCents == null && (
+          <p className="text-xs font-medium text-red-700" data-testid="admin-order-not-paid-note">
+            No Stripe charge exists for this order, so it was never paid online. Collect by cash, check or ACH and record it, or send a payment link.
+          </p>
+        )}
         <div className="flex justify-between gap-3">
           <span className="text-muted-foreground">Amount Stripe charged</span>
           <span className="font-medium tabular-nums" data-testid="admin-stripe-charge">{moneyOrUnavailable(breakdown.stripeChargeCents)}</span>
