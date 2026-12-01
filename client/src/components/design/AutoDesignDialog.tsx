@@ -296,6 +296,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
 	                <SelectTrigger aria-label="Layout type"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="single-wall">Single wall</SelectItem>
+                  <SelectItem value="full-room">Full room (all walls)</SelectItem>
                   <SelectItem value="galley">Galley</SelectItem>
                   <SelectItem value="l-shape">L-shape</SelectItem>
                   <SelectItem value="u-shape">U-shape</SelectItem>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ROOM, wallPlacementAt, wallRunOffset, type DesignCabinet, type PlacedCabinet } from "./design";
+import { DEFAULT_ROOM, wallPlacementAt, wallRunFrame, wallRunJoinAt, wallRunOffset, type DesignCabinet, type PlacedCabinet } from "./design";
 import { planAutoDesignBaseSegment } from "./autoDesignSeamFillers";
 import { applyAutoDesignWiggleRoom, type AutoDesignAnchorOrigin } from "./designerLayoutRules";
 import {
@@ -7,6 +7,7 @@ import {
   OPEN_QUESTION_TWENTY_FOUR_INCH_CABINET_BOTTOM_IN,
   SMALL_RANGE_NEIGHBOR_BELOW_IN,
   WALL_RUN_TOP_IN,
+  measureWorkLegIn,
   rangeBridgeSpec,
   reviewAfterShift,
   reviewHeavyCookLandings,
@@ -286,5 +287,138 @@ describe("post-shift checks", () => {
       usage: { uses: [], skipped: true },
     });
     expect(review.findings.some((finding) => finding.ruleId === "sink-on-window" && finding.severity === "suggestion")).toBe(true);
+  });
+});
+
+describe("landing measurements that cross a joined corner", () => {
+  const ROOM = { ...DEFAULT_ROOM, width: 144, depth: 120 };
+  const place = (
+    wall: "top" | "bottom" | "left" | "right",
+    offset: number,
+    partial: Partial<PlacedCabinet> & Pick<PlacedCabinet, "uid" | "masterCode">,
+  ): PlacedCabinet => {
+    const width = Number(partial.width ?? 30);
+    const spot = wallPlacementAt(offset, width, Number(partial.depth ?? 24), wall, ROOM);
+    return {
+      cabinetId: 1,
+      description: partial.masterCode,
+      category: "Base",
+      subCategory: null,
+      placement: "base",
+      width,
+      depth: 24,
+      height: 34.5,
+      numberOfDoors: 1,
+      numberOfDrawers: 0,
+      ...partial,
+      x: spot.x,
+      y: spot.y,
+      rotation: spot.rotation,
+      wallId: spot.wallId,
+      wallOffset: spot.wallOffset,
+    } as PlacedCabinet;
+  };
+  /** The joined run at the end of the bottom wall, and the offset where its cabinets reach the corner. */
+  const cornerAtBottomEnd = () => {
+    const frame = wallRunFrame("bottom", ROOM)!;
+    const join = wallRunJoinAt(frame, "end", ROOM)!;
+    const startsAtCorner = Math.hypot(join.frame.start.x - frame.end.x, join.frame.start.y - frame.end.y) <= 0.02;
+    return { wall: join.frame.id as "top" | "bottom" | "left" | "right", startsAtCorner, length: join.frame.length };
+  };
+
+  it("counts the joined run on the other wall as sink landing instead of reading 0", () => {
+    const corner = cornerAtBottomEnd();
+    const sink = place("bottom", 108, { uid: "sink", masterCode: "SB36", width: 36, description: '36" Sink Base Cabinet' });
+    const left = place("bottom", 84, { uid: "left", masterCode: "B24", width: 24 });
+    const across = place(corner.wall, corner.startsAtCorner ? 0 : corner.length - 18, { uid: "across", masterCode: "B18", width: 18 });
+    const report = reviewKitchenAdjacency({
+      placed: [sink, left, across], room: ROOM, openings: [], island: null, usage: { uses: [], skipped: true },
+    });
+    const gate = report.findings.filter((entry) => entry.ruleId === "sink-landing");
+    expect(gate, gate.map((entry) => entry.description).join(" ")).toEqual([]);
+  });
+
+  it("counts the joined run on the other wall as range landing instead of reading 0", () => {
+    const corner = cornerAtBottomEnd();
+    const range = place("bottom", 114, { uid: "range", masterCode: "RANGE-30", description: '30" Range', width: 30, placement: "appliance" });
+    const left = place("bottom", 99, { uid: "left", masterCode: "B15", width: 15 });
+    const across = place(corner.wall, corner.startsAtCorner ? 0 : corner.length - 15, { uid: "across", masterCode: "B15", width: 15 });
+    const report = reviewKitchenAdjacency({
+      placed: [range, left, across], room: ROOM, openings: [], island: null, usage: { uses: [], skipped: true },
+    });
+    const gate = report.findings.filter((entry) => entry.ruleId === "range-landing");
+    expect(gate, gate.map((entry) => entry.description).join(" ")).toEqual([]);
+  });
+
+  it("accepts a nearby island as refrigerator landing when the run itself gives none", () => {
+    const fridge = place("bottom", 0, {
+      uid: "fridge", masterCode: "FRIDGE-36", description: '36" Refrigerator', width: 36, depth: 30,
+      category: "Appliance", placement: "appliance",
+    });
+    const pantry = place("bottom", 36, { uid: "pantry", masterCode: "UOC3690", description: '36" Oven Pantry', width: 36, height: 90, placement: "tall" });
+    const island = { x: 60, y: 60, width: 60, depth: 36 };
+    const report = reviewKitchenAdjacency({
+      placed: [fridge, pantry], room: ROOM, openings: [], island, usage: { uses: [], skipped: true },
+    });
+    const gate = report.findings.filter((entry) => entry.ruleId === "fridge-landing");
+    expect(gate, gate.map((entry) => entry.description).join(" ")).toEqual([]);
+  });
+
+  it("exempts an over-the-range microwave from the 54 inch check", () => {
+    const range = place("bottom", 60, { uid: "range", masterCode: "RANGE-30", description: '30" Range', width: 30, placement: "appliance" });
+    const otr = place("bottom", 60, { uid: "mw", masterCode: "MW-30", description: '30" Over-Range Microwave', width: 30, depth: 15, height: 17, placement: "appliance", mountBottom: 60 });
+    const report = reviewKitchenAdjacency({
+      placed: [range, otr], room: ROOM, openings: [], island: null, usage: { uses: [], skipped: true },
+    });
+    expect(report.findings.some((entry) => entry.ruleId === "microwave-location")).toBe(false);
+
+    const away = place("bottom", 0, { uid: "mw-away", masterCode: "MW-30", description: '30" Microwave', width: 30, depth: 15, height: 17, placement: "appliance", mountBottom: 60 });
+    const other = reviewKitchenAdjacency({
+      placed: [range, away], room: ROOM, openings: [], island: null, usage: { uses: [], skipped: true },
+    });
+    expect(other.findings.some((entry) => entry.ruleId === "microwave-location")).toBe(true);
+  });
+
+  it("never reports the same finding twice", () => {
+    const sink = place("bottom", 60, { uid: "sink", masterCode: "SB36", width: 36, description: '36" Sink Base Cabinet' });
+    const report = reviewKitchenAdjacency({
+      placed: [sink], room: ROOM, openings: [], island: null, usage: { uses: [], skipped: true },
+    });
+    const ids = report.findings.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("work triangle and island aisle", () => {
+  const ROOM = { ...DEFAULT_ROOM, width: 144, depth: 120 };
+
+  it("measures a straight leg when nothing blocks it", () => {
+    expect(measureWorkLegIn({ x: 0, y: 0 }, { x: 120, y: 0 }, [])).toBe(120);
+  });
+
+  it("walks around an island instead of through it", () => {
+    const direct = measureWorkLegIn({ x: 0, y: 0 }, { x: 120, y: 0 }, []);
+    const around = measureWorkLegIn({ x: 0, y: 0 }, { x: 120, y: 0 }, [{ minX: 50, minY: -18, width: 20, depth: 36 }]);
+    expect(around).toBeGreaterThan(direct);
+    // The padded corner route, not a straight line: 60 + 6 pad one way, then back.
+    expect(around).toBeGreaterThan(130);
+  });
+
+  it("reports a work aisle under 42 inches beside an island", () => {
+    const top = {
+      uid: "top-base", cabinetId: 1, masterCode: "B24", description: "24 base", category: "Base", subCategory: null,
+      placement: "base", ...wallPlacementAt(30, 24, 24, "top", ROOM), width: 24, depth: 24, height: 34.5, numberOfDoors: 1, numberOfDrawers: 0,
+    } as PlacedCabinet;
+    const bottom = {
+      uid: "bottom-base", cabinetId: 1, masterCode: "B24", description: "24 base", category: "Base", subCategory: null,
+      placement: "base", ...wallPlacementAt(30, 24, 24, "bottom", ROOM), width: 24, depth: 24, height: 34.5, numberOfDoors: 1, numberOfDrawers: 0,
+    } as PlacedCabinet;
+    const report = reviewKitchenAdjacency({
+      placed: [top, bottom], room: ROOM, openings: [],
+      island: { x: 40, y: 30, width: 60, depth: 36 }, usage: { uses: [], skipped: true },
+    });
+    const aisle = report.findings.find((entry) => entry.ruleId === "aisles" && entry.id.endsWith(":island"));
+    expect(aisle).toBeTruthy();
+    expect(aisle!.description).toMatch(/6"/);
   });
 });

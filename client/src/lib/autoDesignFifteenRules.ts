@@ -841,7 +841,7 @@ export function fifteenRuleFindings(input: {
       prefFindings.push({
         id: "island" as PreferenceId,
         label: "Island",
-        detail: "Island: Auto Design does not build islands yet; add it from the island tool.",
+        detail: "Island: a measured island is placed on the floor with a 42 in work aisle to the perimeter counters, built from the same source-priced base rows. Adjust its size and countertop from the island tool.",
       });
     }
     for (const pf of prefFindings) {

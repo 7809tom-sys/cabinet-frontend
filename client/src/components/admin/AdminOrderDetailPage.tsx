@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,6 +127,24 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   const markPaid = trpc.orders.adminMarkPaid.useMutation({
     onSuccess: () => { toast.success("Order marked paid. The CRM deal moves to New Sale."); utils.orders.adminListWithPoSkus.invalidate(); },
     onError: (e) => toast.error(e.message),
+  });
+  // Creates a hosted Stripe Checkout for this order and emails it to the
+  // customer, so money can be collected when no Stripe payment exists. The URL is
+  // copied as a fallback for texting. Stripe stamps paidAt via the webhook.
+  const sendPaymentLink = serverApi.orders.adminPaymentLink.useMutation({
+    onSuccess: async ({ url, emailedTo }) => {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* clipboard blocked; the toast still shows the link */
+      }
+      if (emailedTo) {
+        toast.success(`Payment link emailed to ${emailedTo}`, { description: "A copy is on your clipboard." });
+      } else {
+        toast.success("Payment link copied — no customer email on this order", { description: url });
+      }
+    },
+    onError: (e) => toast.error(e.message ?? "Could not create a payment link"),
   });
   // The customer-facing "we received your order" note. It is separate from the
   // verified note: each has its own stamp on the order so one can never stand in
@@ -681,6 +700,16 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
           {!order.paidAt && (
             <Button variant="outline" onClick={() => markPaid.mutate({ id: order.id })} disabled={markPaid.isPending}>
               Mark paid
+            </Button>
+          )}
+          {!order.paidAt && (
+            <Button
+              variant="outline"
+              onClick={() => sendPaymentLink.mutate({ id: order.id })}
+              disabled={sendPaymentLink.isPending}
+              title="Create a Stripe payment link for this order and email it to the customer"
+            >
+              {sendPaymentLink.isPending ? "Creating link…" : "Pay link"}
             </Button>
           )}
           <Button variant="outline" onClick={() => markVerified.mutate({ id: order.id })} disabled={markVerified.isPending}>

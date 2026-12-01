@@ -19,6 +19,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  Trash2,
   ShieldCheck,
   Hammer,
   Layers,
@@ -94,6 +95,8 @@ import PendingReviewAdmin from "@/components/admin/PendingReviewAdmin";
 import PendingDistributorConnectionsAdmin from "@/components/admin/PendingDistributorConnectionsAdmin";
 import GenericCabinetsAdmin from "@/components/admin/GenericCabinetsAdmin";
 import { BulkDimensionsAdmin } from "@/components/admin/BulkDimensionsAdmin";
+import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteDateCT } from "@/components/admin/countertopQuoteDisplay";
+import { buildCountertopSlabInvoiceLine, QUOTED_PRICE_IS_PER_SLAB } from "@shared/countertopSlabBilling";
 import BundleDealsAdmin from "@/components/admin/BundleDealsAdmin";
 import PriceShop10x10 from "@/pages/PriceShop10x10";
 import MediaLibraryAdmin from "@/components/admin/MediaLibraryAdmin";
@@ -116,6 +119,8 @@ import KitchenRulesAdmin from "@/components/admin/KitchenRulesAdmin";
 import ContractorAccessAdmin from "@/components/admin/ContractorAccessAdmin";
 import { AdminHelperRequests } from "@/components/admin/AdminHelperRequests";
 import { AdminTabErrorBoundary } from "@/components/admin/AdminTabErrorBoundary";
+import FabricationShopsAdmin from "@/components/admin/FabricationShopsAdmin";
+import { CountertopQuoteFabShops, CountertopQuoteLineArt, useQuoteFabShops } from "@/components/admin/CountertopQuoteFabPanel";
 
 // ─── Group definitions ────────────────────────────────────────────────────────
 const GROUPS = [
@@ -135,6 +140,7 @@ const GROUPS = [
       { value: "consultations", label: "Consultations" },
       { value: "design-leads", label: "Design Leads" },
       { value: "quotes", label: "Countertop Quotes" },
+      { value: "fab-shops", label: "Fabrication Shops" },
       { value: "payments", label: "Payments" },
       { value: "stripe-invoices", label: "Stripe Invoices" },
     ],
@@ -355,6 +361,16 @@ function VendorApplications() {
   );
 }
 
+/**
+ * Mirrors shared/countertopQuoteJunk.ts in cabinet-backend, which decides junk
+ * server-side. The admin only labels what the server already flagged.
+ */
+const COUNTERTOP_QUOTE_JUNK_LABELS: Record<string, string> = {
+  test_email_domain: "test email domain",
+  test_note: "test note",
+  incomplete_address: "no delivery address",
+};
+
 function CountertopQuotes() {
   const utils = trpc.useUtils();
   const { data: quotes, isLoading, error, refetch } = trpc.design.listCountertopQuotes.useQuery();
@@ -364,6 +380,13 @@ function CountertopQuotes() {
     onSuccess: () => { utils.design.listCountertopQuotes.invalidate(); toast.success("Quote updated"); },
     onError: (e: any) => toast.error(e.message),
   });
+  // Server decides which rows are junk (canDelete/junkReason); the button only reflects it.
+  const deleteQuote = trpc.design.deleteCountertopQuote.useMutation({
+    onSuccess: () => { utils.design.listCountertopQuotes.invalidate(); toast.success("Junk quote deleted"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const quoteIds = useMemo(() => (quotes ?? []).map((q: any) => Number(q.id)).filter((id: number) => Number.isFinite(id)), [quotes]);
+  const fabShops = useQuoteFabShops(quoteIds);
 
   if (isLoading) return <div className="flex justify-center py-12"><Spinner className="h-6 w-6 text-primary" /></div>;
   if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">Couldn't load quotes: {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button></div>;
@@ -378,29 +401,127 @@ function CountertopQuotes() {
               <div className="flex items-center gap-2">
                 <span className="font-semibold">{q.contactEmail}</span>
                 <Badge variant={statusVariant(q.status)} className="capitalize">{q.status}</Badge>
+                {q.canDelete && (
+                  <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                    {COUNTERTOP_QUOTE_JUNK_LABELS[q.junkReason as keyof typeof COUNTERTOP_QUOTE_JUNK_LABELS] ?? "junk"}
+                  </Badge>
+                )}
               </div>
               <div className="text-sm text-muted-foreground">
                 {Number(q.squareFeet).toFixed(1)} sq ft · {Number(q.linearFeet).toFixed(1)} lin ft
+                {" · "}<span data-testid={`countertop-quote-slabs-${q.id}`} title={`Corian sheets are ${CORIAN_SHEET_WIDTH_IN}" x ${CORIAN_SHEET_LENGTH_IN}" (${CORIAN_SHEET_SQ_FT} sq ft), sold whole: sq ft ÷ ${CORIAN_SHEET_SQ_FT}, rounded up`}>Slabs needed: {countertopQuoteSlabsNeeded(q.squareFeet) ?? "—"}</span>
                 {q.hasIsland ? " · island" : ""}
-                {q.material ? ` · ${q.material}` : ""}
                 {q.zip ? ` · ZIP ${q.zip}` : ""}
               </div>
             </div>
+            {/* Cost and sales side by side, so the spread is visible before quoting. */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`countertop-quote-prices-${q.id}`}>
+              <span><span className="text-muted-foreground">Cost / slab:</span> <strong>{q.fabricatorCost ? `$${Number(q.fabricatorCost).toFixed(2)}` : "—"}</strong></span>
+              <span><span className="text-muted-foreground">Sales / slab:</span> <strong>{q.quotedPrice ? `$${Number(q.quotedPrice).toFixed(2)}` : "—"}</strong></span>
+              {q.fabricatorCost && q.quotedPrice && (
+                <span className="text-muted-foreground">
+                  Spread: <strong className="text-foreground">${(Number(q.quotedPrice) - Number(q.fabricatorCost)).toFixed(2)}</strong> / slab
+                </span>
+              )}
+            </div>
+            {(() => {
+              const date = formatQuoteDateCT(q.createdAt);
+              const style = countertopQuoteStyleDetails(q);
+              return (
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid={`countertop-quote-meta-${q.id}`}>
+                  <span><span className="text-muted-foreground">Requested:</span> {date ?? "—"}</span>
+                  {style.length > 0
+                    ? style.map((s) => <span key={s.label}><span className="text-muted-foreground">{s.label}:</span> {s.value}</span>)
+                    : <span><span className="text-muted-foreground">Style of top:</span> not specified</span>}
+                </div>
+              );
+            })()}
+            <div className="flex items-start gap-1.5 text-sm">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Homeowner / job site</span>
+              {q.jobSiteAddress ? (
+                <span>{q.jobSiteAddress}</span>
+              ) : (
+                <span className="italic text-muted-foreground">not collected</span>
+              )}
+              {q.jobSiteAddress && !q.jobSiteAddressVerified && (
+                <Badge variant="outline" className="text-[10px] font-normal text-amber-700">unverified</Badge>
+              )}
+            </div>
+            {/* Both plans the fabricator needs: the saved 3D design and the countertop plan. */}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid={`countertop-quote-plans-${q.id}`}>
+              <span>{q.orderRequestNumber ? `Order ${q.orderRequestNumber}` : "Standalone request"}</span>
+              <span>
+                {q.kitchenDesignId ? (
+                  <>
+                    {`3D design #${q.kitchenDesignId}`}
+                    <a
+                      className="underline ml-1"
+                      href={`/admin/design/${q.kitchenDesignId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      open design
+                    </a>
+                  </>
+                ) : (
+                  "No 3D design linked"
+                )}
+              </span>
+              <span>
+                {q.countertopPlan
+                  ? `Countertop plan attached (${(q.countertopPlan.lines ?? []).length} line${(q.countertopPlan.lines ?? []).length === 1 ? "" : "s"})`
+                  : q.roomData
+                    ? "Countertop plan from the saved design"
+                    : "No countertop plan"}
+              </span>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="number" placeholder="Quoted price" className="w-40" defaultValue={q.quotedPrice ? Number(q.quotedPrice) : undefined} id={`qp-${q.id}`} />
+              <Input type="number" placeholder={QUOTED_PRICE_IS_PER_SLAB ? "Price per slab" : "Quoted price"} className="w-40" defaultValue={q.quotedPrice ? Number(q.quotedPrice) : undefined} id={`qp-${q.id}`} />
               <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`qp-${q.id}`) as HTMLInputElement | null; const price = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, status: "quoted", quotedPrice: price }); }}>Save Quote</Button>
+              <Input type="number" placeholder="Cost / slab" className="w-40" defaultValue={q.fabricatorCost ? Number(q.fabricatorCost) : undefined} id={`fc-${q.id}`} />
+              <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`fc-${q.id}`) as HTMLInputElement | null; const cost = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, fabricatorCost: cost }); }}>Save Cost</Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "won" })}>Mark Won</Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "lost" })}>Mark Lost</Button>
+              {q.canDelete && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  disabled={deleteQuote.isPending}
+                  onClick={() => {
+                    const reason = COUNTERTOP_QUOTE_JUNK_LABELS[q.junkReason as keyof typeof COUNTERTOP_QUOTE_JUNK_LABELS] ?? "junk";
+                    if (window.confirm(`Delete this quote from ${q.contactEmail}?\n\nFlagged as: ${reason}.\n\nThis removes the row permanently. A quote with a real email and a complete address is not deletable here - mark it lost instead.`)) {
+                      deleteQuote.mutate({ id: q.id });
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete junk quote
+                </Button>
+              )}
               <Button size="sm" variant="secondary" className="ml-auto" onClick={() => { setActiveQuoteId(activeQuoteId === q.id ? null : q.id); setMatchZip(q.zip ?? ""); }}>
                 <Search className="h-3.5 w-3.5 mr-1" /> Find Pros
               </Button>
             </div>
-            {q.quotedPrice && (
-              <div className="text-sm rounded-md bg-muted px-3 py-2">
-                Quoted: <strong>${Number(q.quotedPrice).toLocaleString()}</strong> · Est. platform fee (15%): <strong>${(Number(q.quotedPrice) * 0.15).toLocaleString(undefined, { maximumFractionDigits: 2 })}</strong>
-              </div>
-            )}
+            {(q.status === "quoted" || q.status === "won" || q.quotedPrice) && (() => {
+              // Saved or won: the slab invoice line, built exactly as the CRM invoice builds it.
+              const billing = buildCountertopSlabInvoiceLine(q);
+              return billing.ok ? (
+                <div className="text-sm rounded-md bg-muted px-3 py-2 space-y-1" data-testid={`countertop-quote-invoice-line-${q.id}`}>
+                  <div><span className="text-muted-foreground">Invoice line:</span> <strong>{billing.line.description}</strong></div>
+                  <div className="text-xs text-muted-foreground">
+                    {QUOTED_PRICE_IS_PER_SLAB ? "Quoted price is per slab." : "Quoted price is the job total."} Est. platform fee (15%): ${(billing.total * 0.15).toLocaleString(undefined, { maximumFractionDigits: 2 })}. Bill it from the CRM deal's Quick PDF Invoice (shipping address required).
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-testid={`countertop-quote-invoice-blocked-${q.id}`}>
+                  No invoice line: {billing.message}
+                </div>
+              );
+            })()}
             {activeQuoteId === q.id && <ProMatcher zip={matchZip} onZipChange={setMatchZip} />}
+            <CountertopQuoteFabShops quote={q} shops={fabShops.byQuote[q.id] ?? []} ready={fabShops.ready} />
+            <CountertopQuoteLineArt quote={q} />
           </CardContent>
         </Card>
       ))}
@@ -614,6 +735,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="consultations" className="mt-6"><AdminTabErrorBoundary tabName="Consultations"><AdminTabHelp tab="consultations" /><ConsultationsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="design-leads" className="mt-6"><AdminTabErrorBoundary tabName="Design Leads"><AdminTabHelp tab="design-leads" /><DesignLeadsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="quotes" className="mt-6"><AdminTabErrorBoundary tabName="Countertop Quotes"><AdminTabHelp tab="quotes" /><CountertopQuotes /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="fab-shops" className="mt-6"><AdminTabErrorBoundary tabName="Fabrication Shops"><AdminTabHelp tab="fab-shops" /><FabricationShopsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="payments" className="mt-6"><AdminTabErrorBoundary tabName="Payments"><AdminTabHelp tab="payments" /><PaymentsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="stripe-invoices" className="mt-6"><AdminTabErrorBoundary tabName="Stripe Invoices"><AdminTabHelp tab="stripe-invoices" /><StripeInvoicesAdmin /></AdminTabErrorBoundary></TabsContent>
 

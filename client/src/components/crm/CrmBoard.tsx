@@ -38,10 +38,29 @@ import { designOpenPath } from "@/lib/designOwnerScope";
 import { withCrmDealContext } from "@/lib/crmLinkedDesignPath";
 import { MASTER_AFFILIATE_FILTER_ALL, masterAffiliateFilterId } from "@/lib/crmMasterFilter";
 import { filterDealsByHelpType, type CrmHelpFilter } from "@/lib/crmHelpFilter";
+import { filterDistributorProspects } from "@/lib/crmDistributorFilter";
+import {
+  CABINET_SHOP_VIEW_PREFS_KEY,
+  countCabinetShopsByState,
+  filterCabinetShopProspects,
+  filterCabinetShopsByState,
+  parseCabinetShopViewPrefs,
+  resolveCabinetShopState,
+  type CabinetShopLayout,
+} from "@/lib/crmCabinetShopFilter";
 import { crmDealWebsite } from "@/lib/crmDealWebsite";
 import { crmQuickInvoiceTotal, openCrmQuickInvoicePdf, type CrmQuickInvoiceBrand, type CrmQuickInvoiceLine } from "@/lib/crmQuickInvoice";
 import { invoiceEmailButtonDisabled, invoiceEmailSourceLabel, suggestedInvoiceEmail, usableInvoiceEmail, type CrmInvoiceRecipient } from "@/lib/crmInvoiceEmail";
 import { DistributorSiteCompare } from "@/components/crm/DistributorSiteCompare";
+import {
+  countFabricatorsByState,
+  filterFabricatorProspects,
+  filterFabricatorsByState,
+  resolveFabricatorState,
+} from "@/lib/crmFabricatorFilter";
+import { CountertopQuoteInvoicePicker } from "@/components/crm/CountertopQuoteInvoicePicker";
+import { countertopInvoiceErrorMessage, countertopInvoiceGate, type CountertopQuoteInvoiceOption } from "@/lib/countertopInvoiceGate";
+import { CabinetShopUploadDialog } from "@/components/crm/CabinetShopUploadDialog";
 import { CustomerGeneratedImages } from "@/components/imageCustomer/CustomerGeneratedImages";
 import { CustomerLinkedDesigns } from "@/components/crm/CustomerLinkedDesigns";
 import { CrmCustomerLookup } from "@/components/crm/CrmCustomerLookup";
@@ -55,6 +74,7 @@ import { CrmEmailWorkspace, type EmailPrefill } from "@/components/crm/monday/Cr
 import { CrmDealFiles, CrmDueBanner } from "@/components/crm/monday/CrmDealExtras";
 import { CustomerListImportAdminDialog } from "@/components/crm/outreach/CustomerListImportAdminDialog";
 import { OutreachPanel } from "@/components/crm/outreach/OutreachPanel";
+import { OutreachViewButton } from "@/components/crm/outreach/OutreachExplainer";
 import { CustomerActivityLine } from "@/components/crm/CustomerActivityLine";
 
 // Kept as a re-export so existing imports from CrmBoard keep working.
@@ -63,6 +83,13 @@ export { CustomerActivityLine };
 type CustomerSummary = { text: string; href: string; customerKey: string };
 
 type Lang = CrmLanguage;
+
+/** Column header overrides used only while the Distributors view is open. */
+export const DISTRIBUTORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Distributor" };
+/** Column header overrides used only while the Cabinet Shops view is open. */
+export const CABINET_SHOPS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Cabinet shop" };
+/** Column header overrides used only while the Fabricators view is open. */
+export const FABRICATORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Fabricator" };
 const L = (lang: Lang) => ({
   title: lang === "es" ? "CRM de ventas" : "Sales CRM",
   subtitle: lang === "es"
@@ -186,7 +213,22 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
     const requested = Number(new URLSearchParams(window.location.search).get("deal"));
     return Number.isInteger(requested) && requested > 0 ? requested : null;
   });
-  const [crmView, setCrmView] = useState<"board" | "table" | "email" | "outreach">("board");
+  const [crmView, setCrmView] = useState<"board" | "table" | "email" | "outreach" | "distributors" | "cabinetShops" | "fabricators">("board");
+  // Cabinet Shops view: the picked state (null until picked, then FL first) and
+  // list/board layout, remembered on this browser.
+  const [cabinetShopPrefs, setCabinetShopPrefs] = useState<{ state: string | null; layout: CabinetShopLayout }>(() =>
+    parseCabinetShopViewPrefs(typeof window === "undefined" ? null : window.localStorage.getItem(CABINET_SHOP_VIEW_PREFS_KEY)),
+  );
+  const updateCabinetShopPrefs = (patch: Partial<{ state: string; layout: CabinetShopLayout }>) => {
+    setCabinetShopPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try { window.localStorage.setItem(CABINET_SHOP_VIEW_PREFS_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  };
+  // Fabricators view: same idea, one picked state (null until picked, then the first
+  // state that actually has shops). Not persisted - the list is small and per-session.
+  const [fabricatorStatePref, setFabricatorStatePref] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | CrmStage>("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | CrmPriority>("all");
@@ -221,7 +263,43 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
     due: dueFilter,
     affiliate: masterAffiliateFilter === "house" ? "house" : "all",
   }), [search, stageFilter, priorityFilter, dueFilter, masterAffiliateFilter]);
-  const viewDeals = useMemo(() => filterMondayDeals(filteredDeals, mondayFilters), [filteredDeals, mondayFilters]);
+  const mondayDeals = useMemo(() => filterMondayDeals(filteredDeals, mondayFilters), [filteredDeals, mondayFilters]);
+  // Distributors view (master only): same filters, narrowed to distributor prospects.
+  const distributorDeals = useMemo(() => filterDistributorProspects(mondayDeals), [mondayDeals]);
+  const distributorsViewOpen = crmView === "distributors" && (data as any)?.isMasterView === true;
+  // Cabinet Shops view (master only): same filters, narrowed to cabinet shop prospects,
+  // with an optional state filter (FL and GA listed first).
+  const cabinetShopDeals = useMemo(() => filterCabinetShopProspects(mondayDeals), [mondayDeals]);
+  const cabinetShopStates = useMemo(() => countCabinetShopsByState(cabinetShopDeals), [cabinetShopDeals]);
+  const cabinetShopsViewOpen = crmView === "cabinetShops" && (data as any)?.isMasterView === true;
+  const cabinetShopState = resolveCabinetShopState(cabinetShopPrefs.state, cabinetShopStates);
+  const cabinetShopListOpen = cabinetShopsViewOpen && cabinetShopPrefs.layout === "list";
+  const cabinetShopStateDeals = useMemo(() => filterCabinetShopsByState(cabinetShopDeals, cabinetShopState), [cabinetShopDeals, cabinetShopState]);
+  // Fabricators view (master only): fabrication shop prospects behave exactly like
+  // the other two - same board, same stages - with the same kind of state filter.
+  const fabricatorDeals = useMemo(() => filterFabricatorProspects(mondayDeals), [mondayDeals]);
+  const fabricatorStates = useMemo(() => countFabricatorsByState(fabricatorDeals), [fabricatorDeals]);
+  const fabricatorsViewOpen = crmView === "fabricators" && (data as any)?.isMasterView === true;
+  const fabricatorState = resolveFabricatorState(fabricatorStatePref, fabricatorStates);
+  const fabricatorStateDeals = useMemo(
+    () => filterFabricatorsByState(fabricatorDeals, fabricatorState),
+    [fabricatorDeals, fabricatorState],
+  );
+  const viewDeals = distributorsViewOpen
+    ? distributorDeals
+    : cabinetShopsViewOpen
+      ? cabinetShopStateDeals
+      : fabricatorsViewOpen
+        ? fabricatorStateDeals
+        : mondayDeals;
+  // Display-only: in the Distributors view the "new" stage column reads "Distributor"
+  // ("Cabinet shop" and "Fabricator" in their views). The stage value stays "new",
+  // and the main Board keeps "New".
+  const stageLabelOverrides: Partial<Record<CrmStage, string>> | undefined = distributorsViewOpen
+    ? DISTRIBUTORS_VIEW_STAGE_LABELS
+    : cabinetShopsViewOpen
+      ? CABINET_SHOPS_VIEW_STAGE_LABELS
+      : fabricatorsViewOpen ? FABRICATORS_VIEW_STAGE_LABELS : undefined;
   const affiliateNames = (data as any)?.affiliateNames as Record<number, string> | undefined;
   const affiliateBranding = (data as any)?.affiliateBranding as Record<number, CrmAffiliateBrand> | undefined;
   const isMasterView = (data as any)?.isMasterView === true;
@@ -327,22 +405,62 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {(isMasterView ? (["board", "table", "email", "outreach"] as const) : (["board", "table", "email"] as const)).map((view) => (
+        {(isMasterView ? (["board", "table", "email", "outreach", "distributors", "cabinetShops", "fabricators"] as const) : (["board", "table", "email"] as const)).map((view) => view === "outreach" ? (
+          <OutreachViewButton key={view} active={crmView === view} onSelect={() => setCrmView(view)} />
+        ) : (
           <button
             key={view}
             type="button"
             onClick={() => setCrmView(view)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${crmView === view ? "bg-[#1a2b4a] text-white" : "bg-white text-[#1a2b4a] border border-slate-200"}`}
           >
-            {view === "board" ? "Board" : view === "table" ? "Table" : view === "email" ? "Email" : "Outreach"}
+            {view === "board" ? "Board" : view === "table" ? "Table" : view === "email" ? "Email" : view === "cabinetShops" ? `Cabinet Shops (${cabinetShopDeals.length})` : view === "fabricators" ? `Fabricators (${fabricatorDeals.length})` : `Distributors (${distributorDeals.length})`}
           </button>
         ))}
+        {isMasterView && <CabinetShopUploadDialog />}
+        {fabricatorsViewOpen && (
+          <Select value={fabricatorState} onValueChange={(state) => setFabricatorStatePref(state)}>
+            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label="Filter fabricators by state"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All states ({fabricatorDeals.length})</SelectItem>
+              {fabricatorStates.map(({ state, count }) => (
+                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? "State unknown"} ({count})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {cabinetShopsViewOpen && (
+          <Select value={cabinetShopState} onValueChange={(state) => updateCabinetShopPrefs({ state })}>
+            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label="Filter cabinet shops by state"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All states ({cabinetShopDeals.length})</SelectItem>
+              {cabinetShopStates.map(({ state, count }) => (
+                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? "State unknown"} ({count})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {cabinetShopsViewOpen && (
+          <div className="inline-flex overflow-hidden rounded-full border border-slate-200 bg-white text-sm" role="group" aria-label="Cabinet shops layout">
+            {(["list", "board"] as const).map((layout) => (
+              <button
+                key={layout}
+                type="button"
+                aria-pressed={cabinetShopPrefs.layout === layout}
+                onClick={() => updateCabinetShopPrefs({ layout })}
+                className={`px-3 py-1 font-medium ${cabinetShopPrefs.layout === layout ? "bg-[#1a2b4a] text-white" : "text-[#1a2b4a]"}`}
+              >
+                {layout === "list" ? "Follow-up list" : "Board"}
+              </button>
+            ))}
+          </div>
+        )}
         <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={lang === "es" ? "Buscar" : "Search deals"} aria-label="Search deals" className="h-9 max-w-xs bg-white" />
         <Select value={stageFilter} onValueChange={(value) => setStageFilter(value as typeof stageFilter)}>
           <SelectTrigger className="h-9 w-[140px] bg-white" aria-label="Filter by stage"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All stages</SelectItem>
-            {CRM_STAGES.map((stage) => <SelectItem key={stage} value={stage}>{CRM_STAGE_LABELS[stage][lang]}</SelectItem>)}
+            {CRM_STAGES.map((stage) => <SelectItem key={stage} value={stage}>{stageLabelOverrides?.[stage] ?? CRM_STAGE_LABELS[stage][lang]}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={priorityFilter} onValueChange={(value) => setPriorityFilter(value as typeof priorityFilter)}>
@@ -389,6 +507,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
 
       {isMasterView && <CrmPipelineTotals totals={summarizeAffiliatePipelines(deals, affiliateNames ?? {})} />}
 
+      {/* Deal stats follow whichever prospect view is open, because viewDeals is that view's set. */}
       <div className="grid grid-cols-3 gap-3 mb-6 max-w-lg">
         <StatChip icon={<CircleDollarSign className="h-4 w-4" />} label={t.pipelineValue} value={money(String(openValue))} />
         <StatChip icon={<Inbox className="h-4 w-4" />} label={t.openDeals} value={String(openCount)} />
@@ -399,7 +518,9 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
         <div className="grid md:grid-cols-2 xl:grid-cols-5 gap-4">
           {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-64 rounded-lg" />)}
         </div>
-      ) : crmView === "table" ? (
+      ) : crmView === "table" || cabinetShopListOpen ? (
+        // The Table view, and the Cabinet Shops "Follow-up list": status, due date
+        // (next follow-up), priority and value edit inline; a row opens the deal for notes and email.
         <CrmTableView
           deals={viewDeals.map((deal): TableDeal => ({
             ...deal,
@@ -420,6 +541,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
         <CrmStageBoard
           deals={viewDeals}
           lang={lang}
+          stageLabels={stageLabelOverrides}
           onMove={(id, stage) => move.mutate({ id, stage })}
           onQuickAdd={(stage, title) => quickAdd.mutate({ title, stage, affiliateId: affiliateId ?? masterAffiliateId })}
           renderCard={(deal) => (
@@ -1131,6 +1253,12 @@ function QuickInvoiceDialog({
   const suggestedEmail = suggestedInvoiceEmail(deal.contactEmail, invoiceRecipient);
   const [recipient, setRecipient] = useState(suggestedEmail);
   const [recipientEdited, setRecipientEdited] = useState(false);
+  // Countertop quote billed by the slab; gated on shipping info being on file.
+  const [countertopQuoteId, setCountertopQuoteId] = useState<number | null>(null);
+  const countertopOptions = trpc.crm.countertopQuoteInvoiceOptions.useQuery({ dealId }, { enabled: open, retry: false });
+  const countertopQuotes = (countertopOptions.data?.quotes ?? undefined) as CountertopQuoteInvoiceOption[] | undefined;
+  const countertopGate = countertopInvoiceGate({ quoteId: countertopQuoteId, quotes: countertopQuotes, shippingOnFile: countertopOptions.data?.shippingOnFile });
+  const countertopLine: CrmQuickInvoiceLine | null = countertopGate.ok && countertopGate.line ? countertopGate.line : null;
 
   useEffect(() => {
     const nextHasPricedLinkedPlan = Number(linkedDesigns[0]?.catalogSubtotal ?? 0) > 0;
@@ -1141,6 +1269,7 @@ function QuickInvoiceDialog({
     setSelectedDesignId(linkedDesigns[0] ? String(linkedDesigns[0].id) : "none");
     setNotes("");
     setPreviewLines(null);
+    setCountertopQuoteId(null);
     setRecipientEdited(false);
     setRecipient(suggestedInvoiceEmail(deal.contactEmail, invoiceRecipient));
   }, [deal.id, linkedDesigns.length, linkedDesigns[0]?.id, linkedDesigns[0]?.catalogSubtotal, prefill?.cabinetOrderAmount, prefill?.shippingAmount, prefill?.laborAmount]);
@@ -1164,7 +1293,9 @@ function QuickInvoiceDialog({
     },
     onError: (error) => {
       const message = error.message;
-      if (message === "missing_recipient") toast.error(label("Enter the homeowner email to send this invoice.", "Ingrese el correo del propietario para enviar esta factura."));
+      const countertopMessage = countertopInvoiceErrorMessage(message);
+      if (countertopMessage) { toast.error(countertopMessage); void countertopOptions.refetch(); }
+      else if (message === "missing_recipient") toast.error(label("Enter the homeowner email to send this invoice.", "Ingrese el correo del propietario para enviar esta factura."));
       else if (message === "not_configured" || message === "disabled") toast.error(CRM_EMAIL_BLOCK_MESSAGES[message][lang]);
       else toast.error(message || label("Could not send the invoice email.", "No se pudo enviar el correo de la factura."));
     },
@@ -1212,7 +1343,11 @@ function QuickInvoiceDialog({
 
   function openPreview() {
     const lines = collectLines();
-    if (!lines.length) {
+    if (!countertopGate.ok) {
+      toast.error(countertopGate.message);
+      return;
+    }
+    if (!lines.length && !countertopLine) {
       toast.error(label("Select at least one service and enter a valid amount.", "Seleccione al menos un servicio e ingrese un importe válido."));
       return;
     }
@@ -1220,7 +1355,8 @@ function QuickInvoiceDialog({
   }
 
   function createInvoice() {
-    const lines = previewLines ?? collectLines();
+    if (!countertopGate.ok) { toast.error(countertopGate.message); return; }
+    const lines = [...(previewLines ?? collectLines()), ...(countertopLine ? [countertopLine] : [])];
     if (!lines.length) return;
     const now = new Date();
     const opened = openCrmQuickInvoicePdf({
@@ -1249,13 +1385,16 @@ function QuickInvoiceDialog({
   }
 
   function emailInvoice() {
-    if (!previewLines?.length) return;
+    if (!previewLines || (!previewLines.length && !countertopLine)) return;
+    if (!countertopGate.ok) { toast.error(countertopGate.message); return; }
     sendInvoiceEmail.mutate({
       dealId,
       to: recipient.trim(),
       lines: previewLines,
       linkedDesignId: selectedDesign?.id ?? null,
       notes: notes.trim() || null,
+      // The server rebuilds the slab line from the quote and re-checks shipping.
+      countertopQuoteId: countertopLine ? countertopQuoteId : null,
     });
   }
 
@@ -1277,7 +1416,7 @@ function QuickInvoiceDialog({
     </div>
   );
 
-  const invoiceTotal = crmQuickInvoiceTotal(previewLines ?? []);
+  const invoiceTotal = crmQuickInvoiceTotal([...(previewLines ?? []), ...(countertopLine ? [countertopLine] : [])]);
   const formatMoney = (amount: number) => amount.toLocaleString(undefined, { style: "currency", currency: "USD" });
   const deliveryBlocked = emailReadyQuery.isFetched && !emailReadyQuery.isError && !(emailReadiness?.configured && emailReadiness.enabled);
   const sourceLabel = recipientEdited ? null : invoiceEmailSourceLabel(invoiceRecipient?.source ?? (deal.contactEmail ? "deal" : null), lang);
@@ -1304,6 +1443,12 @@ function QuickInvoiceDialog({
                     }} />}
                   </div>
                 ))}
+                {countertopLine && (
+                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3 px-3 py-2.5" data-testid="crm-invoice-countertop-line">
+                    <span className="text-sm font-medium">{countertopLine.description}</span>
+                    <span className="text-right text-sm font-medium">{formatMoney(countertopLine.amount)}</span>
+                  </div>
+                )}
               </div>
               <div className="flex items-center justify-between bg-muted/30 px-3 py-3 text-sm font-bold"><span>{label("Invoice total", "Total de la factura")}</span><span>{formatMoney(invoiceTotal)}</span></div>
             </div>
@@ -1343,6 +1488,17 @@ function QuickInvoiceDialog({
               <ServiceRow id="invoice-shipping" title={label("Shipping", "Envío")} state={shipping} setState={setShipping} source={prefill?.shippingSource} emptyAmountLabel={label("Quote required", "Cotización requerida")} />
               {prefill?.shippingNote && <p className="-mt-1 px-1 text-[11px] text-amber-700">{prefill.shippingNote}</p>}
               <ServiceRow id="invoice-labor" title={label("Labor", "Mano de obra")} state={labor} setState={setLabor} source={prefill?.laborSource} />
+              {countertopQuotes && (
+                <CountertopQuoteInvoicePicker
+                  dealId={dealId}
+                  quotes={countertopQuotes}
+                  shippingMessage={countertopOptions.data?.shippingMessage ?? null}
+                  value={countertopQuoteId}
+                  onChange={setCountertopQuoteId}
+                  gate={countertopGate}
+                  onShippingSaved={() => { void countertopOptions.refetch(); utils.crm.deal.invalidate({ id: dealId }); }}
+                />
+              )}
             </div>
             <Field label={label("Linked design (optional)", "Diseño vinculado (opcional)")}>
               <Select value={selectedDesignId} onValueChange={chooseLinkedDesign}>

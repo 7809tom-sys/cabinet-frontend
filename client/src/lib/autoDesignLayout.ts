@@ -12,6 +12,7 @@ import {
   subtractAnchorRunReservations,
   autoDesignWallNameByEngineId,
   wallLabelToEngineWallId,
+  AUTO_DESIGN_WALL_LABELS,
   type AutoDesignInputs,
   type WallLabel,
 } from "./autoDesignAutoBuild";
@@ -1338,7 +1339,15 @@ export function runAutoDesignLayout(rawArgs: {
       const wall = wallLabelToEngineWallId(label, room, input.originCorner, input.runDirection);
       return wall ? [wall.engineWallId] : [];
     })
-    : selectedWalls;
+    // FULL ROOM (Tom, Nov 29 2026): every wall the room actually has gets a run,
+    // so a closed kitchen is not forced into a single wall or a U that stops one
+    // wall short. Corners, fillers and window clearing stay the same rules.
+    : input.layoutType === "full-room"
+      ? AUTO_DESIGN_WALL_LABELS.flatMap((label) => {
+        const wall = wallLabelToEngineWallId(label, room, input.originCorner, input.runDirection);
+        return wall ? [wall.engineWallId] : [];
+      })
+      : selectedWalls;
   const stage = {
     input,
     anchors: Object.fromEntries(anchorsByKind),

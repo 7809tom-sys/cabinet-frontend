@@ -2008,6 +2008,13 @@ export interface RoomData {
    *  (top/bottom/left/right). A wall absent here uses `ceilingHeight`. Lets a
    *  room have a different (or sloped) ceiling on each wall. */
   wallCeilings?: Partial<Record<WallSide, WallCeiling>>;
+  /**
+   * Where cabinets go when they are added to a wall that is being set up: from
+   * the left end of the run, from the right end, or from both ends (Tom, Nov 29
+   * 2026). Chosen in the Edit wall dialog. Absent keeps the Designer's existing
+   * placement for every room that never set it.
+   */
+  wallCabinetPlacement?: Record<string, "left" | "right" | "both">;
   /** Optional painted finish shared by every physical perimeter/custom room wall. */
   wallAppearance?: RoomWallAppearance;
   /** Saved presentation preferences for the Floor Plan's display-only dimensions. */
@@ -8381,8 +8388,7 @@ export function nextFreeSpotOnWall(
   room: RoomData,
   existing: PlacedCabinet[]
 ): { x: number; y: number; rotation: number } {
-  const horizontal = side === "top" || side === "bottom";
-  // The cabinet is authored as width(along front) × depth(into room) at
+  const horizontal = side === "top" || side === "bottom";  // The cabinet is authored as width(along front) × depth(into room) at
   // rotation 0. On the back/front (horizontal) walls it keeps that orientation.
   // On the left/right (vertical) walls we rotate it 90°, so its ORIGINAL depth
   // now runs along the wall and its ORIGINAL width faces into the room.

@@ -333,6 +333,8 @@ import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRang
 import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "@/lib/autoDesignRangeHood";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "@/lib/autoDesignBannedFillerGuard";
 import { mergeAutoDesignRefrigeratorCaps, runAutoDesignLayout, stampAutoDesignSingleFinish, uniformCabinetStyleId } from "@/lib/autoDesignLayout";
+import { planAutoDesignIsland, seatAutoDesignIslandRun } from "@/lib/autoDesignIsland";
+import { buildMandatoryAutoDesignRefrigeratorBay } from "@/lib/autoDesignRefrigeratorBay";
 import { designerFillerDeletionSet, isDesignerPlacedFiller, moveDesignerFiller } from "@/lib/designerFillerActions";
 import { autoDesignRunNotice, overRangeDefaultedFinding, type DesignerReviewFinding } from "@/lib/designerReviewFindings";
 import { ensureDrawerBase } from "@/lib/autoDesignDrawerRule";
@@ -2333,6 +2335,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     angle: CompassWallAngle;
     direction: PeninsulaDirection;
 	    cabinetSide: PeninsulaCabinetSide;
+	    /** Where new cabinets are placed on this wall: its left end, right end, or both ends. */
+	    placementSide: "left" | "right" | "both";
 	    countertopSeatingOverhang: 0 | 10 | 12 | 15;
 	    countertopPonyWallBarOverhang: 0 | 10 | 12 | 15;
 	    countertopRaisedBar: boolean;
@@ -2540,6 +2544,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       angle: peninsula?.turn === 45 ? (peninsula.direction === "right" ? 45 : -45) : custom?.lockedAngle === 45 ? 45 : custom?.lockedAngle === -45 ? -45 : 90,
       direction: peninsula?.direction ?? "right",
 	      cabinetSide: peninsula?.cabinetSide ?? "left",
+	      // Absent means this wall never chose, so the Designer keeps its normal
+	      // free-spot placement; "both" is only written when Tom picks it here.
+	      placementSide: room.wallCabinetPlacement?.[requestedWallId] ?? "left",
 	      countertopSeatingOverhang: peninsula ? peninsulaCountertopSeatingOverhang(peninsula, room) : 0,
 	      countertopPonyWallBarOverhang: peninsula ? peninsulaCountertopPonyWallBarOverhang(peninsula, room) : 0,
 	      countertopRaisedBar: peninsula ? peninsulaCountertopRaisedBarEnabled(peninsula, room) : false,
@@ -2593,6 +2600,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (mountedCabinetAboveHeight) {
       toast.error(`Raise this wall height or move ${mountedCabinetAboveHeight.masterCode} before saving. The wall cannot become shorter than its mounted cabinet.`);
       return;
+    }
+    // Remember where new cabinets land on this wall (Tom, Nov 29 2026). The
+    // preference only changes where the NEXT cabinet is placed; nothing already
+    // on the wall moves.
+    if (draft.kind !== "peninsula") {
+      setRoom((previous) => {
+        if ((previous.wallCabinetPlacement?.[draft.wallId] ?? "left") === draft.placementSide) return previous;
+        return {
+          ...previous,
+          wallCabinetPlacement: { ...previous.wallCabinetPlacement, [draft.wallId]: draft.placementSide },
+        };
+      });
     }
     if (draft.kind === "peninsula") {
       const current = peninsulaRunById(room, draft.wallId);
@@ -5106,6 +5125,79 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       ...current.filter((item) => !isSinkBasePlacement(item) && !run.placed.some((built) => built.uid === item.uid)),
       ...run.placed,
     ]);
+    // ISLAND (Tom, Nov 29 2026): when the questions say Island, build it here with
+    // the same source-priced base rows and the same aisle rule, instead of posting
+    // a finding telling the customer to add one themselves. A room too tight for
+    // the aisle is refused with the real numbers rather than squeezed.
+    if (input.intake?.islandOrPeninsula === "island") {
+      const islandPlan = planAutoDesignIsland({
+        roomWidthIn: room.width,
+        roomDepthIn: room.depth,
+        perimeterDepthIn: STD.BASE_DEPTH,
+        selectedRunWidthsIn: pool.flatMap((row) => {
+          const width = dim(row.width, 0);
+          return row.placement === "base" && width > 0 ? [width] : [];
+        }),
+        // The room's real wall lines, so the aisle is measured to the 45° wall
+        // itself and not to the room's bounding box.
+        wallSegmentsIn: (() => {
+          const byId = new Map((room.vertices ?? []).map((vertex) => [vertex.id, vertex]));
+          const custom = (room.customWalls ?? []).flatMap((wall) => {
+            const start = byId.get(wall.startVertexId);
+            const end = byId.get(wall.endVertexId);
+            return start && end ? [{ x1: start.x, y1: start.y, x2: end.x, y2: end.y }] : [];
+          });
+          if (custom.length > 0) return custom;
+          return [
+            { x1: 0, y1: 0, x2: room.width, y2: 0 },
+            { x1: room.width, y1: 0, x2: room.width, y2: room.depth },
+            { x1: room.width, y1: room.depth, x2: 0, y2: room.depth },
+            { x1: 0, y1: room.depth, x2: 0, y2: 0 },
+          ];
+        })(),
+      });
+      if (islandPlan.ok) {
+        const islandSeat = seatAutoDesignIslandRun({ plan: islandPlan, pool, makeUid });
+        setIsland(islandSeat.zone);
+        placedRef.current = [...placedRef.current, ...islandSeat.cabinets];
+        setPlaced((current) => [...current, ...islandSeat.cabinets]);
+      } else {
+        toast.info(islandPlan.reason, { duration: 12000 });
+      }
+    }
+    // ANCHORED REFRIGERATOR (Tom, Nov 29 2026): a refrigerator already on the plan
+    // is measured where it stands and never moved, and the Designer's own bay rule
+    // encloses it around that exact position — cap above, end panel(s), inside
+    // fillers, wall side handled the one way the bay already knows. If the line has
+    // no source-priced cap or panel, the report says so instead of showing a bare
+    // refrigerator.
+    const anchoredFridgeForBay = autoDesignAnchoredRefrigeratorRef.current;
+    if (anchoredFridgeForBay) {
+      const bay = buildMandatoryAutoDesignRefrigeratorBay({
+        refrigerator: anchoredFridgeForBay,
+        room,
+        caps: fridgeParts?.deepAbove ?? [],
+        endPanels: fridgeParts?.endPanels ?? [],
+        styleId: styleIdRef.current ?? null,
+        makeUid,
+        wallCabinetHeightIn: input.wallCabinetHeightIn ?? 30,
+      });
+      if (bay.ok) {
+        placedRef.current = [
+          ...placedRef.current.filter((item) => item.uid !== bay.refrigerator.uid),
+          bay.refrigerator,
+          ...bay.additions,
+        ];
+        setPlaced((current) => [
+          ...current.filter((item) => item.uid !== bay.refrigerator.uid),
+          bay.refrigerator,
+          ...bay.additions,
+        ]);
+        if (bay.notes.length > 0) toast.info(bay.notes.join(" "));
+      } else {
+        toast.info(bay.message, { duration: 12000 });
+      }
+    }
     // A missing over-range answer uses the kitchen-rules default (microwave and
     // bridge) instead of a second end-of-flow question. The report lists that
     // default when it was used, and the shopper can still change it.
@@ -10813,7 +10905,28 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        addCabinet(cabinet, undefined, undefined, forceAccessory, 0, false, undefined, islandFace ?? islandFaceRef.current);
 	        return;
 	      }
-	      if (!dropTarget) { addCabinet(cabinet, undefined, undefined, forceAccessory); return; }
+	      if (!dropTarget) {
+	        // A wall set up with a placement side (Edit wall → Cabinets placed on
+	        // this wall) places the cabinet at that end of the run. It goes through
+	        // wallPlacementAt so a 45°/custom wall keeps its own angle and
+	        // rotation — a raw x/y march only works on the four straight walls.
+	        const preferredPlacementSide = room.wallCabinetPlacement?.[activeWall];
+	        if (!preferredPlacementSide) { addCabinet(cabinet, undefined, undefined, forceAccessory); return; }
+	        const preferredDimensions = resolvedDesignCabinetDimensions(cabinet);
+	        const preferredWidth = forceAccessory ? dim(cabinet.width, 24) : preferredDimensions.width;
+	        const preferredDepth = forceAccessory && isPanelItem(cabinet) ? 0.75 : forceAccessory ? footprintDepth(cabinet) : preferredDimensions.depth;
+	        const preferredPlacement = forceAccessory ? accessoryPlacement(cabinet) : cabinet.placement;
+	        const preferredRunLength = wallLength(activeWall, room);
+	        const onThisWall = placedRef.current.filter((item) => cabinetWall(item, room) === activeWall && item.placement === preferredPlacement);
+	        const preferredStart = preferredPlacementSide === "right"
+	          ? Math.max(0, preferredRunLength - preferredWidth)
+	          : preferredPlacementSide === "both"
+	            ? (onThisWall.some((item) => (Number(item.wallOffset) || 0) > preferredRunLength / 2) ? 0 : Math.max(0, preferredRunLength - preferredWidth))
+	            : 0;
+	        const preferredSpot = wallPlacementAt(preferredStart, preferredWidth, preferredDepth, activeWall, room);
+	        addCabinet(cabinet, preferredSpot.x, preferredSpot.y, forceAccessory, preferredSpot.rotation, true);
+	        return;
+	      }
       const dimensions = resolvedDesignCabinetDimensions(cabinet);
       const width = forceAccessory ? dim(cabinet.width, 24) : dimensions.width;
       const depth = forceAccessory && isPanelItem(cabinet) ? 0.75 : forceAccessory ? footprintDepth(cabinet) : dimensions.depth;
@@ -12452,8 +12565,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       fridgeWidth?: number;
       fridgeHeight?: number;
       fridgeDepth?: number;
+      /** The refrigerator to enclose. Defaults to the one the dialog is open for. */
+      fridge?: PlacedCabinet | null;
     }) : boolean => {
-      const fridge = fridgeForDialog;
+      const fridge = opts.fridge ?? fridgeForDialog;
       const surround = fridgeSurround as
         | { deepAbove: DesignCabinet[]; bridgeAbove: DesignCabinet[]; endPanels: DesignCabinet[]; smoothPanels: DesignCabinet[] }
         | undefined;
@@ -18151,6 +18266,28 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           )}
           <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{t("dt_sh_items", { n: placed.length })}</Badge>
         </div>
+        {/* Auto-Design sits at the LEFT of the toolbar (Tom, Nov 26 2026). The
+            room plan and the door style are already chosen by the time this bar
+            is in use, so the measured build is one click away instead of only
+            inside Room layout > Kitchen. It is the first control in the compact
+            (tablet-tier) toolbar, where the title is hidden, and it uses the
+            same shared `autoDesignControl` gate and title as every other
+            surface. Phones keep their own top-actions trigger. */}
+        {autoDesignAvailable && (
+          <button
+            type="button"
+            data-testid="toolbar-auto-design-auto-build"
+            data-auto-design-trigger="true"
+            onClick={openAutoDesign}
+            disabled={!autoDesignControl.enabled}
+            title={autoDesignControl.title}
+            aria-label="Auto-Design"
+            className="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#d4a75a] bg-white px-2.5 text-xs font-semibold text-[#765416] transition-colors hover:bg-[#fff8e8] disabled:opacity-60 lg:inline-flex"
+          >
+            <Ruler className="h-3.5 w-3.5 shrink-0" />
+            <span>Auto-Design</span>
+          </button>
+        )}
         <InventoryDesignStockControl
           simulationActive={inventory.simulationActive}
           forcedOutOfStock={inventory.forcedOutOfStock}
@@ -18659,8 +18796,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           <FileText className="h-3.5 w-3.5" />
         </button>
 	        {/* Mobile: icon-only compact buttons in top bar. The Auto-Design trio comes
-	            first so a phone or tablet gets the same trigger, dishwasher-side
-	            picker, and blocked note the desktop toolbar has at 1024px+. Its row
+	            first so a phone gets the trigger, dishwasher-side picker, and blocked
+	            note beside it; the tablet and desktop toolbar keep the one Auto-Design
+	            button on the left and ask those questions in the dialog. Its row
 	            takes the full basis at 375px and folds back into the icon row at
 	            768px, so the two never overflow sideways. */}
 	        <div data-testid="mobile-designer-top-actions" className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 lg:hidden">
@@ -22399,6 +22537,21 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                      </select>
 	                    </label>
 	                  )}
+	                  {wallSettingsDraft.kind !== "peninsula" && (
+	                    <label className="grid gap-1 text-xs font-semibold text-muted-foreground">Cabinets placed on this wall
+	                      <select
+	                        data-testid="wall-settings-cabinet-placement"
+	                        value={wallSettingsDraft.placementSide}
+	                        onChange={(event) => setWallSettingsDraft((draft) => draft ? { ...draft, placementSide: event.target.value as "left" | "right" | "both" } : draft)}
+	                        className="h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+	                      >
+	                        <option value="left">Left — runs grow from this wall's left end</option>
+	                        <option value="right">Right — runs grow from this wall's right end</option>
+	                        <option value="both">Both — runs grow in from both ends</option>
+	                      </select>
+	                      <span className="text-[10px] font-normal leading-4 text-muted-foreground">Sets where the next cabinet added to this wall lands. Cabinets already on the wall do not move.</span>
+	                    </label>
+	                  )}
 	                  {wallSettingsDraft.kind === "peninsula" && (
 	                    <>
 	                      <div className="grid grid-cols-2 gap-2">
@@ -24196,6 +24349,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           defaultPhone={verifiedPhone}
           roomData={room}
           placedCabinets={placed}
+          kitchenDesignId={currentSavedDesignId}
+          // Save the fabrication input (sinks, island, edge, backsplash,
+          // selected surfaces) inside the quote's room snapshot so the shop
+          // sheet does not depend on the design being re-read later.
+          fabricationInput={fabricationSheetInput}
         />
       )}
 	      {autoDesignAvailable && autoDesignAccess.gateEnabled && (

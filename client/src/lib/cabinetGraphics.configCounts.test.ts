@@ -15,7 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import realCatalog from "./__fixtures__/autoDesignRealCatalog.json";
-import { resolveDoorDrawerCounts } from "./cabinetGraphics";
+import { resolveDoorDrawerCounts, wallCabinetDoorOnlyFace } from "./cabinetGraphics";
 import type { DesignCabinet } from "./design";
 
 type Pack = { base: DesignCabinet[]; wall: DesignCabinet[] };
@@ -115,5 +115,23 @@ describe("the coded contracts are not displaced by a stale count", () => {
   it("never invents a face for an explicitly doorless cabinet", () => {
     expect(resolveDoorDrawerCounts({ masterCode: "SB30", noDoor: true, numberOfDoors: 2, numberOfDrawers: 1 } as never))
       .toEqual({ doors: 0, drawers: 0 });
+  });
+});
+
+describe("a wall cabinet is doors only", () => {
+  it("drops a drawer count from a wall face that has doors", () => {
+    expect(wallCabinetDoorOnlyFace("wall", "W3030", { doors: 2, drawers: 1 })).toEqual({ doors: 2, drawers: 0 });
+    expect(wallCabinetDoorOnlyFace("Wall", "W2430", { doors: 2, drawers: 2 })).toEqual({ doors: 2, drawers: 0 });
+  });
+
+  it("leaves base, tall, and drawers-only wall faces alone", () => {
+    expect(wallCabinetDoorOnlyFace("base", "B30", { doors: 2, drawers: 1 })).toEqual({ doors: 2, drawers: 1 });
+    expect(wallCabinetDoorOnlyFace("tall", "TP2496", { doors: 2, drawers: 2 })).toEqual({ doors: 2, drawers: 2 });
+    // A wall drawer bank has no doors to fall back to, so its drawers stay.
+    expect(wallCabinetDoorOnlyFace("wall", "WDB24", { doors: 0, drawers: 3 })).toEqual({ doors: 0, drawers: 3 });
+  });
+
+  it("keeps the WD18 countertop-drawer wall face", () => {
+    expect(wallCabinetDoorOnlyFace("wall", "WD1848", { doors: 1, drawers: 2 })).toEqual({ doors: 1, drawers: 2 });
   });
 });

@@ -135,4 +135,34 @@ describe("Skyline Aspen door mapping", () => {
     expect(profile.bevelDepth).toBe(RAISED_PANEL_BEVEL_DEPTH_IN);
     expect(ASPEN_CHARCOAL_STAIN).toMatch(/^#[0-9a-f]{6}$/);
   });
+
+  it("names a recessed shaker panel when the doorStyle field holds a product name", () => {
+    // The reported bug: a style whose doorStyle text is its own name ("Aurum
+    // Vault") resolved to profileKind "flat", so the 3D designer built a slab
+    // door for every cabinet on that style.
+    const profile = resolveDoorProfile({
+      ourName: "Aurum Vault",
+      styleCode: "AV",
+      distributorName: "Stone Creek",
+      doorStyle: "Aurum Vault",
+      doorPanelType: null,
+      panelConstruction: "flat",
+      railWidth: "2.75",
+      stileWidth: "2.75",
+    });
+    expect(profile.doorStyle).toBe("Shaker");
+    expect(profile.panelConstruction).toBe("flat");
+    expect(profile.railWidth).toBe(2.75);
+    expect(profile.stileWidth).toBe(2.75);
+  });
+
+  it("leaves a real slab style on its slab profile", () => {
+    const profile = resolveDoorProfile({
+      ourName: "Alto Euro",
+      doorStyle: "Slab",
+      panelConstruction: "slab",
+    });
+    expect(profile.doorStyle).toBe("Slab");
+    expect(profile.panelConstruction).toBe("slab");
+  });
 });

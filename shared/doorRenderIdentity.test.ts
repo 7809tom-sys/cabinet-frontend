@@ -41,6 +41,20 @@ describe("door shape decisions", () => {
     expect(resolveDoorProfile({ ourName: "Mystery", doorStyle: null }).profileSource).toBe("guessed");
   });
 
+  it("keeps a door whose own text says Shaker a shaker, even when the row still says raised", () => {
+    // The DL shaker firm rule: every shaker door is the DL shaker style. A stale
+    // panelConstruction cannot turn that face into a raised panel.
+    expect(resolveDoorShapeDecision({ doorStyle: "Shaker", panelConstruction: "raised" })).toEqual({
+      shape: "recessed-shaker",
+      source: "distributor",
+    });
+    expect(resolveDoorShapeDecision({ doorStyle: "Shaker", doorPanelType: "Recessed Panel", panelConstruction: "raised" }).shape)
+      .toBe("recessed-shaker");
+    // A style that really names a raised panel keeps it.
+    expect(resolveDoorShapeDecision({ doorStyle: "Raised Panel", panelConstruction: "raised" }).shape).toBe("raised");
+    expect(resolveDoorShapeDecision({ doorStyle: "Traditional Shaker", panelConstruction: "flat" }).shape).toBe("raised");
+  });
+
   it("lets renderHex win over the name fallback and a distributor hex", () => {
     expect(resolveRenderHex({ color: "Cherry", renderHex: "#112233" })).toBe("#112233");
     expect(resolveRenderHex({ color: "#445566", ourName: "Cherry" })).toBe("#445566");

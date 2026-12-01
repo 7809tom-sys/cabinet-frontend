@@ -72,6 +72,8 @@ export type FabricationCutout = {
   /** Where the sizes came from, so the shop knows what is measured vs. placed. */
   sizeSource: "product-outside-dims" | "design-footprint";
   notes: string[];
+  /** Opening center in room plan inches (same frame as the run's planOutline); null when not placed on a slab. */
+  planCenter?: FabricationPoint | null;
 };
 
 export type FabricationRun = {
@@ -87,6 +89,8 @@ export type FabricationRun = {
   hasPolygon: boolean;
   /** Slab outline in the run's own frame, starting at the front-left corner. */
   outline: FabricationPoint[];
+  /** The same outline in room plan inches (top-down, origin at the room's top-left), index-aligned with `outline`. */
+  planOutline: FabricationPoint[];
   /** Every outline edge, with the finished edges marked. */
   edges: FabricationEdge[];
   /** Front/back/left/right view of the edges; null for a non-rectangular slab. */
@@ -543,12 +547,17 @@ function rawCutouts(placed: readonly PlacedCabinet[], sinks: readonly SinkFixtur
       kind: "sink",
       label: sinkLabel(sink),
       centre: { x: (finite(sink.x) ?? 0) + planWidth / 2, y: (finite(sink.y) ?? 0) + planDepth / 2 },
-      alongSize: physicalWidth,
-      acrossSize: physicalDepth,
+      // Use the sink's plan footprint, which is already in room axes, instead
+      // of its own width/depth plus a rotation. A sink seated on a side wall is
+      // stored as an 18 x 30 footprint; taking the product's 30 x 18 and a
+      // rotation that defaults to 0 put the 30" side across the 25.5" top and
+      // drew the cutout past the front edge.
+      alongSize: planWidth > 0 ? planWidth : physicalWidth,
+      acrossSize: planDepth > 0 ? planDepth : physicalDepth,
       sizeSource: finite(sink.sourceWidth) != null || finite(sink.sourceDepth) != null
         ? "product-outside-dims"
         : "design-footprint",
-      rotationDeg: finite(sink.planRotation) ?? 0,
+      rotationDeg: 0,
       notes,
     });
   }
@@ -713,6 +722,7 @@ export function buildCountertopFabricationSheet(input: CountertopFabricationInpu
         centerFromFrontIn: round(local.y),
         sizeSource: candidate.sizeSource,
         notes: candidate.notes,
+        planCenter: { x: round(candidate.centre.x, 3), y: round(candidate.centre.y, 3) },
       });
       matched.add(candidate);
     }
@@ -724,6 +734,7 @@ export function buildCountertopFabricationSheet(input: CountertopFabricationInpu
       depthIn: round(piece.measurement.depthIn),
       hasPolygon: piece.measurement.hasPolygon,
       outline: piece.measurement.outline.map((point) => ({ x: round(point.x, 3), y: round(point.y, 3) })),
+      planOutline: piece.measurement.world.map((point) => ({ x: round(point.x, 3), y: round(point.y, 3) })),
       edges,
       edgeSummary: summarizeEdges(piece.measurement, edges),
       finishedEdgeLengthIn: round(edges.filter((edge) => edge.exposed).reduce((sum, edge) => sum + edge.lengthIn, 0)),

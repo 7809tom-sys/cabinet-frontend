@@ -1,3 +1,4 @@
+import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -12,6 +13,25 @@ import {
 
 function moneyOrUnavailable(cents: number | null): string {
   return formatOrderMoney(cents);
+}
+
+/**
+ * Today's margins, read live from Pricing & Margins.
+ *
+ * Deliberately labelled as CURRENT settings: these are today's policy, not the
+ * margin this order was sold at. The procedure is declared in
+ * @/lib/server-contract because this repo has no server/ router to type against.
+ */
+function CurrentMarginSettings() {
+  const { data } = serverApi.pricing.adminGetMargins.useQuery();
+  if (!data) return null;
+  const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="admin-order-current-margins">
+      Current margin settings — Homeowner {pct(data.homeownerMarkupBps)} · Contractor {pct(data.contractorMarkupBps)} · Wholesale {pct(data.wholesaleMarkupBps)}.
+      These are today&apos;s settings, not what this order was priced at.
+    </p>
+  );
 }
 
 function shippingAmountLabel(breakdown: AdminOrderBreakdown): string {
@@ -176,11 +196,53 @@ export default function AdminOrderStripeBreakdown({
           <dd className="font-semibold tabular-nums" data-testid="admin-order-total">{moneyOrUnavailable(breakdown.orderTotalCents)}</dd>
         </div>
       </dl>
+      {(() => {
+        // Exact profit, product only. Every line carries a distributor cost, so
+        // cost is the plain sum and profit is the plain difference; no assumed
+        // margin, and shipping/tax stay out because freight is a pass-through
+        // and is only an estimate until it is signed off.
+        const costCents = breakdown.lines.reduce(
+          (sum, line) => sum + (typeof line.distributorCostCents === "number" ? line.distributorCostCents : 0),
+          0,
+        );
+        const sellCents = breakdown.subtotalCents;
+        if (sellCents == null) return null;
+        const profitCents = sellCents - costCents;
+        const marginPct = sellCents > 0 ? (profitCents / sellCents) * 100 : 0;
+        return (
+          <div className="space-y-1.5 rounded-lg border p-3 text-sm" data-testid="admin-order-product-profit">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Product cost &amp; profit</p>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">Our cost (sum of item cost)</span>
+              <span className="font-medium tabular-nums" data-testid="admin-order-product-cost">{formatOrderMoney(costCents)}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-t pt-1.5">
+              <span className="text-muted-foreground">Profit on product</span>
+              <span className={`font-semibold tabular-nums ${profitCents < 0 ? "text-red-700" : ""}`} data-testid="admin-order-product-profit-amount">
+                {formatOrderMoney(profitCents)} · {marginPct.toFixed(1)}%
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Product only: shipping and tax are excluded, and freight is an estimate until it is signed off.
+            </p>
+            <CurrentMarginSettings />
+          </div>
+        );
+      })()}
       <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm" data-testid="admin-order-stripe-section">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">Stripe</h4>
-          <StripeReconciliationStatus breakdown={breakdown} />
+          {breakdown.stripeChargeCents == null ? (
+            <Badge variant="destructive" data-testid="admin-order-not-paid">Not paid</Badge>
+          ) : (
+            <StripeReconciliationStatus breakdown={breakdown} />
+          )}
         </div>
+        {breakdown.stripeChargeCents == null && (
+          <p className="text-xs font-medium text-red-700" data-testid="admin-order-not-paid-note">
+            No Stripe charge exists for this order, so it was never paid online. Collect by cash, check or ACH and record it, or send a payment link.
+          </p>
+        )}
         <div className="flex justify-between gap-3">
           <span className="text-muted-foreground">Amount Stripe charged</span>
           <span className="font-medium tabular-nums" data-testid="admin-stripe-charge">{moneyOrUnavailable(breakdown.stripeChargeCents)}</span>
