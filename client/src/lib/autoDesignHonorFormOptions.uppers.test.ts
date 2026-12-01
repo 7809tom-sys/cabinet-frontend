@@ -223,3 +223,91 @@ describe("Auto Design uppers follow the base seams (DW, bridge board, corner on 
     });
   });
 });
+
+// Tom, Dec 1 2026, 4:29 PM CT: "why would you put filler on each side of the bridge cabinet and have a w2130 when you
+// just should of followed the rule put a w2430 above the b24". 144x120, 30 in uppers, fridge left, range beside a
+// B15, B24 before the ERB36 corner. The 3/4 in board beside the bridge pushed the next upper 3/4 in off the base seam,
+// so a W2430 became a W2130 with a 2 1/4 in filler.
+describe("Auto Design: the bridge and its board follow the base seams around the range", () => {
+  type Live = { base: DesignCabinet[]; wall: DesignCabinet[]; accessory: DesignCabinet[]; tall: DesignCabinet[]; surround: { deepAbove: DesignCabinet[]; endPanels: DesignCabinet[] } };
+  const LIVE = aeroLive as unknown as Live;
+  const ROOM = { width: 144, depth: 120, ceilingHeight: 96, openWallPath: false } as RoomData;
+  const WINDOW = { uid: "win", kind: "window", label: "Window 36", side: "right", offset: 38, width: 36, height: 48, sill: 36 } as WallOpening;
+
+  function buildRangeWall(rangeCenterIn: number) {
+    let uid = 0;
+    const run = runAutoDesignLayout({
+      input: {
+        layoutType: "l-shape", originCorner: "left", runDirection: "right", wallCabinetHeightIn: 30,
+        sink: { wallLabel: "Wall 2", centerOffsetIn: 56 }, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
+        stove: { wallLabel: "Wall 1", centerOffsetIn: rangeCenterIn }, refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36,
+        dishwasherSide: "right", skipDishwasher: false, tallCabinets: null, overRangeAnswer: "microwave-bridge",
+        kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
+        intake: { ...emptyAutoDesignIntake(), construction: "new", preferences: [], islandOrPeninsula: "none" },
+      } as never,
+      room: ROOM, openings: [WINDOW], baseCatalog: LIVE.base, wallCatalog: LIVE.wall, fillers: LIVE.accessory,
+      appliancePalette: appliancesForRoom("kitchen" as never).map(applianceAsDesignCabinet),
+      refrigeratorCaps: mergeAutoDesignRefrigeratorCaps(LIVE.wall, LIVE.surround.deepAbove ?? []),
+      refrigeratorEndPanels: LIVE.surround.endPanels ?? [], tallCatalog: LIVE.tall, panelCatalog: LIVE.accessory,
+      styleId: 390019, makeUid: () => `rw-${++uid}`,
+    } as never);
+    if (!run.ok) throw new Error(run.message);
+    return run;
+  }
+
+  const span = (item: PlacedCabinet) => {
+    const start = Math.round(wallRunOffset(item, "top", ROOM) * 100) / 100;
+    return { code: item.masterCode, start, end: Math.round((start + wallRunSpan(item, "top", ROOM)) * 100) / 100 };
+  };
+  const topOf = (run: ReturnType<typeof buildRangeWall>, placement: string) => run.placed.filter((item) => item.placement === placement && cabinetWall(item, ROOM) === "top");
+  const isBoard = (item: PlacedCabinet) => /^(WSV|S\d)/.test(item.masterCode);
+
+  it("range at 69 (B15, 1 3/4 in base filler, range, B24): W2430 over the B24, no filler beside the bridge board", () => {
+    const run = buildRangeWall(69);
+    const b24 = topOf(run, "base").find((item) => /^3?DB24$|^B24$/.test(item.masterCode))!;
+    expect(b24, "a 24 in base after the range").toBeTruthy();
+    const base = span(b24);
+    const walls = topOf(run, "wall");
+    const over = walls.filter((item) => !isFillerItem(item) && !isBoard(item)).map(span).filter((entry) => entry.end > base.start + 0.25 && entry.start < base.end - 0.25);
+    expect(over, JSON.stringify(walls.map(span))).toEqual([{ code: "W2430", start: base.start, end: base.end }]);
+    const bridge = walls.find((item) => item.masterCode === "W3012")!;
+    const board = walls.find(isBoard)!;
+    const bridgeSpan = span(bridge); const boardSpan = span(board);
+    // bridge | board | W2430 touch: nothing (no filler) sits between them
+    expect(boardSpan.start).toBeCloseTo(bridgeSpan.end, 1);
+    expect(boardSpan.end).toBeCloseTo(base.start, 1);
+    expect(walls.filter((item) => isFillerItem(item)).map(span).filter((entry) => entry.start >= bridgeSpan.start - 0.1 && entry.end <= base.start + 0.1)).toEqual([]);
+    // the bridge still hangs over the range (within the 3/4 in the board took) and keeps its 30 in width
+    const range = topOf(run, "appliance").find((item) => /RANGE/i.test(item.masterCode))!;
+    const rangeSpan = span(range);
+    expect(bridgeSpan.end - bridgeSpan.start).toBeCloseTo(30, 1);
+    expect(rangeSpan.start - bridgeSpan.start).toBeGreaterThanOrEqual(-0.05);
+    expect(rangeSpan.start - bridgeSpan.start).toBeLessThanOrEqual(0.8);
+    expect(run.notes.some((note) => /moved .* toward the open wall beside it/.test(note))).toBe(true);
+  });
+
+  it("the base layer is untouched and nothing overlaps (no base filler shoved under a neighbour)", () => {
+    const run = buildRangeWall(69);
+    for (const placement of ["base", "wall"]) {
+      const items = topOf(run, placement).filter((item) => !isFillerItem(item) || placement === "base").map(span).sort((a, b) => a.start - b.start);
+      for (let i = 1; i < items.length; i += 1) expect(items[i]!.start - items[i - 1]!.end, `${placement} ${items[i - 1]!.code}/${items[i]!.code}`).toBeGreaterThanOrEqual(-0.05);
+    }
+    expect(topOf(run, "base").filter(isFillerItem).map(span).filter((entry) => entry.start > 50 && entry.end < 60)).toEqual([{ code: expect.any(String), start: 52.25, end: 54 }]);
+  });
+
+  it("every upper beside the range chain matches its base: W2130 over a B21, W1830 over a B18", () => {
+    for (const center of [72, 75]) {
+      const run = buildRangeWall(center);
+      const lastBase = topOf(run, "base").filter((item) => !isFillerItem(item) && !isSinkBaseCabinet(item) && /^3?D?B\d+$/.test(item.masterCode)).map((item) => span(item)).sort((a, b) => b.start - a.start)[0]!;
+      const over = topOf(run, "wall").filter((item) => !isFillerItem(item) && !isBoard(item)).map(span).filter((entry) => entry.end > lastBase.start + 0.25 && entry.start < lastBase.end - 0.25);
+      expect({ center, over }).toEqual({ center, over: [{ code: expect.stringMatching(/^W\d+30$/), start: lastBase.start, end: lastBase.end }] });
+    }
+  });
+
+  it("keeps Tom's heights: 30 in program everywhere except the fridge cap and the bridge; nothing is a 39", () => {
+    const run = buildRangeWall(69);
+    const heights = run.placed.filter((item) => item.placement === "wall" && !isFillerItem(item) && !isBoard(item)).map((item) => `${item.masterCode}:${Number(item.height)}`);
+    expect(heights.filter((entry) => !/:30(\.25)?$/.test(entry) && !/^(W361224|W3012):12$/.test(entry)), heights.join(" ")).toEqual([]);
+    expect(run.placed.some((item) => /39/.test(item.masterCode))).toBe(false);
+  });
+});

@@ -2582,6 +2582,7 @@ export function runAutoDesignLayout(rawArgs: {
     placed: working, room, openings: workingOpenings, wallCatalog: args.wallCatalog,
     heightIn: upperResult.heightUsedIn, styleId: args.styleId, makeUid,
     glass: hasPreference(input.intake, "glass-uppers"), // rule 1b
+    snapBridgeBoard: true,
   });
   working = matchedFinal.placed;
   notes.push(...matchedFinal.notes);

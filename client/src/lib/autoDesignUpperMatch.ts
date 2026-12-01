@@ -106,6 +106,12 @@ export function matchUppersToBases(input: {
   makeUid: () => string;
   /** "Glass cabinets above" is on: every upper this pass places needs the line's own glass stacker (rule 1b). */
   glass?: boolean;
+  /**
+   * Last-word pass only: a bridge and its 3/4 in board may slide toward the open wall beside them so the upper
+   * after the board starts on the base seam. Earlier passes leave the bridge on the range, because the gap and
+   * tighten passes that follow size the base fillers from where the bridge hangs.
+   */
+  snapBridgeBoard?: boolean;
 }): { placed: PlacedCabinet[]; notes: string[]; findings: DesignerReviewFinding[] } {
   const notes: string[] = [];
   const findings: DesignerReviewFinding[] = [];
@@ -166,6 +172,49 @@ export function matchUppersToBases(input: {
         .sort((a, b) => a.start - b.start);
       const chainStart = targets[0]!.start;
       const chainEnd = targets[targets.length - 1]!.end;
+      // Bridge board on the base seam (Tom, Dec 1 2026, 4:29 PM CT: "put a W2430 above the B24"): a 3/4 in
+      // board beside a bridge that sits on this run's first seam pushes the first upper 3/4 in off the base
+      // seam (W2430 over a B24 became a W2130 and a 2 1/4 in filler). The bridge is a loose 30 in box over the
+      // range, and the gap on its far side is already open wall, so the bridge and its board slide that 3/4 in
+      // toward the gap; the board then ends on the base seam and the upper starts there. Only when nothing but
+      // the bridge and its board hangs in that span and the gap is wide enough; otherwise the clip below applies.
+      if (input.snapBridgeBoard === true) {
+        const wallItems = working.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall);
+        const board = wallItems.find((item) => {
+          if (!isThinSpacer(item, wallRunSpan(item, wall, room))) return false;
+          const at = wallRunOffset(item, wall, room);
+          return at >= chainStart - ADJACENT_IN && at < chainStart + THIN_SPACER_MAX_IN && at + wallRunSpan(item, wall, room) > chainStart + COLLISION_EPSILON_IN;
+        });
+        if (board) {
+          const boardStart = wallRunOffset(board, wall, room);
+          const boardEnd = boardStart + wallRunSpan(board, wall, room);
+          const bridge = wallItems.find((item) => item.uid !== board.uid && !isFillerItem(item) && !isPanelItem(item)
+            && Math.abs(wallRunOffset(item, wall, room) + wallRunSpan(item, wall, room) - boardStart) <= ADJACENT_IN
+            && (Number(item.height) || 0) < height - HEIGHT_MATCH_IN);
+          if (bridge) {
+            const bridgeStart = wallRunOffset(bridge, wall, room);
+            const shift = boardEnd - chainStart;
+            const bridgeSpan = boardEnd - bridgeStart;
+            const others = wallItems.filter((item) => item.uid !== board.uid && item.uid !== bridge.uid);
+            const leftEnd = others.reduce((best, item) => {
+              const end = wallRunOffset(item, wall, room) + wallRunSpan(item, wall, room);
+              return end <= bridgeStart + ADJACENT_IN ? Math.max(best, end) : best;
+            }, -Infinity);
+            const crowded = others.some((item) => {
+              const at = wallRunOffset(item, wall, room);
+              return at < boardEnd - COLLISION_EPSILON_IN && at + wallRunSpan(item, wall, room) > bridgeStart + COLLISION_EPSILON_IN;
+            });
+            if (!crowded && Number.isFinite(leftEnd) && bridgeStart - leftEnd >= shift - COLLISION_EPSILON_IN && shift > COLLISION_EPSILON_IN && shift <= THIN_SPACER_MAX_IN) {
+              const move = (item: PlacedCabinet): PlacedCabinet => ({
+                ...item,
+                ...wallPlacementAt(wallRunOffset(item, wall, room) - shift, wallRunSpan(item, wall, room), Number(item.depth) || footprintDepth(item as unknown as DesignCabinet), wall as WallSide, room),
+              });
+              working = working.map((item) => (item.uid === board.uid || item.uid === bridge.uid ? move(item) : item));
+              notes.push(`${bridge.masterCode} and its ${formatInches(boardEnd - boardStart)} board moved ${formatInches(shift)} toward the open wall beside it (${formatInches(bridgeSpan)} together), so the wall cabinet beside the board starts on the base seam at ${formatInches(chainStart)} on ${wall}.`);
+            }
+          }
+        }
+      }
       const aboveAll = working.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall)
         .map(spanOf)
         .filter((entry) => entry.start < chainEnd - COLLISION_EPSILON_IN && entry.end > chainStart + COLLISION_EPSILON_IN);
