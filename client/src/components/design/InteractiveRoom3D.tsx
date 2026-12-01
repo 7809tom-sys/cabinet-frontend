@@ -64,7 +64,7 @@ export { threeDLatticeRackLayout };
 import { islandCountertopRects, islandCountertopVisibleRects, islandRaisedBarRects, islandFaceFitMeasure } from "@/lib/islandScene";
 import { furniturePlanFrame, resolvedFurnitureDimensions } from "@/lib/design";
 import { farmhouseSinkBaseFaceLayout, FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
-import { applyApronFrontCountertopNotches, farmCounterOpening, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
+import { applyApronFrontCountertopNotches, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
 import { angledWallTransitionFootprint } from "@/lib/angledWallFiller";
 import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShellVertices, wallAngle as polygonWallAngle } from "@/lib/polygonRoom";
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
@@ -5625,7 +5625,7 @@ export function addCabinet(
   transform?: { x: number; z: number; rotation: number; bottom?: number },
   doorSampleUrl?: string | null,
   onDoorTextureState?: (state: "loading" | "loaded" | "failed") => void,
-  surfaceTextures?: { countertop?: THREE.Texture | null; suppressCountertop?: boolean; suppressFittedFillerToeKick?: boolean; suppressContinuousBaseToeKick?: boolean; suppressFarmhouseSinkPlaceholder?: boolean; selectedToeKick?: boolean; hardwareStyleId?: HardwareStyleId; hardwareAccent?: string; hardwareFinish?: string | null; drawerSampleUrl?: string | null; faceSourceKind?: FaceSourceKind; faceCrop?: DlcFaceCrop | null; maxAnisotropy?: number },
+  surfaceTextures?: { countertop?: THREE.Texture | null; suppressCountertop?: boolean; suppressFittedFillerToeKick?: boolean; suppressContinuousBaseToeKick?: boolean; suppressFarmhouseSinkPlaceholder?: boolean; farmhouseApronWidthIn?: number; farmhouseApronHeightIn?: number; selectedToeKick?: boolean; hardwareStyleId?: HardwareStyleId; hardwareAccent?: string; hardwareFinish?: string | null; drawerSampleUrl?: string | null; faceSourceKind?: FaceSourceKind; faceCrop?: DlcFaceCrop | null; maxAnisotropy?: number },
 ) {
   // A microwave base with a blank openingType is still an open shelf over a
   // bottom drawer (BMC-27's face). Fill that in so every later layout check
@@ -7249,23 +7249,39 @@ export function addCabinet(
     const farmhouseFrame = specialty.kind === "farmhouse-sink"
       ? farmhouseSinkBaseFaceLayout(widthIn, bodyHeight / INCH)
       : null;
-    const hideTopRail = Boolean(farmhouseFrame) || hideDuplicateFaceFrameRail("top", placement, woodDoorPhotograph);
+    const farmhouseNotch = (() => {
+      if (!farmhouseFrame) return null;
+      const sinkWidth = surfaceTextures?.farmhouseApronWidthIn;
+      const sinkHeight = surfaceTextures?.farmhouseApronHeightIn;
+      const minStileIn = frameWidth / INCH;
+      const apronWidthIn = sinkWidth && sinkWidth > 4 && sinkWidth < widthIn - 0.5
+        ? Math.min(sinkWidth, widthIn - minStileIn * 2)
+        : widthIn - minStileIn * 2;
+      const apronZoneIn = sinkHeight && sinkHeight > 1.5
+        ? Math.min(farmhouseFrame.apronZoneIn, Math.max(4, sinkHeight - STD.COUNTERTOP_THICKNESS))
+        : farmhouseFrame.apronZoneIn;
+      return { ...farmhouseFrame, apronWidthIn, apronZoneIn, sideInsetIn: (widthIn - apronWidthIn) / 2 };
+    })();
+    const hideTopRail = Boolean(farmhouseNotch) || hideDuplicateFaceFrameRail("top", placement, woodDoorPhotograph);
     const hideBottomRail = hideDuplicateFaceFrameRail("bottom", placement, woodDoorPhotograph);
-    const stileTopCut = farmhouseFrame ? farmhouseFrame.apronZoneIn * INCH : (hideTopRail ? 0 : frameWidth);
+    // Farmhouse stiles run the full height so the face is one piece. The opening
+    // between them is the apron notch; the top rail across that opening stays out.
+    const stileTopCut = farmhouseNotch ? 0 : (hideTopRail ? 0 : frameWidth);
+    const farmhouseStileW = farmhouseNotch ? Math.max(frameWidth, farmhouseNotch.sideInsetIn * INCH) : frameWidth;
     const stileBottomCut = hideBottomRail ? 0 : frameWidth;
     const stileHeight = Math.max(0.02, bodyHeight - stileTopCut - stileBottomCut);
     const stileCenterY = (stileBottomCut - stileTopCut) / 2;
     const framePieces = [
       [bodyWidth, frameWidth, 0, bodyHeight / 2 - frameWidth / 2, "top"],
       [bodyWidth, frameWidth, 0, -bodyHeight / 2 + frameWidth / 2, "bottom"],
-      [frameWidth, stileHeight, -bodyWidth / 2 + frameWidth / 2, stileCenterY, "left"],
-      [frameWidth, stileHeight, bodyWidth / 2 - frameWidth / 2, stileCenterY, "right"],
+      [farmhouseStileW, stileHeight, -bodyWidth / 2 + farmhouseStileW / 2, stileCenterY, "left"],
+      [farmhouseStileW, stileHeight, bodyWidth / 2 - farmhouseStileW / 2, stileCenterY, "right"],
     ] as const;
     for (const [pieceWidth, pieceHeight, x, y, edge] of framePieces) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, frameDepth), frameMaterial);
       frame.position.set(x, y, 0);
       const duplicate = hideDuplicateFaceFrameRail(edge, placement, woodDoorPhotograph);
-      const hiddenFarmhouseRail = Boolean(farmhouseFrame) && edge === "top";
+      const hiddenFarmhouseRail = Boolean(farmhouseNotch) && edge === "top";
       frame.visible = !duplicate && !hiddenFarmhouseRail;
       frame.userData = {
         cabinetFaceFrame: true,
@@ -7276,12 +7292,12 @@ export function addCabinet(
       };
       frameGroup.add(frame);
     }
-    if (farmhouseFrame) {
-      // A thin rail sits directly under the apron, above the doors. The rail
-      // at the counter stays hidden so nothing wood shows across the opening.
+    if (farmhouseNotch) {
+      // The bottom of the U. It joins the two full-height stiles at the apron bottom.
       const railH = 0.75 * INCH;
-      const apronBottom = bodyHeight / 2 - farmhouseFrame.apronZoneIn * INCH;
-      const apronRail = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth, railH, frameDepth), frameMaterial);
+      const apronBottom = bodyHeight / 2 - farmhouseNotch.apronZoneIn * INCH;
+      const railWidth = Math.max(0.05, bodyWidth - farmhouseStileW * 2);
+      const apronRail = new THREE.Mesh(new THREE.BoxGeometry(railWidth, railH, frameDepth), frameMaterial);
       apronRail.position.set(0, apronBottom - railH / 2, 0);
       apronRail.userData = {
         cabinetFaceFrame: true,
@@ -8867,8 +8883,12 @@ export function addCabinet(
     // earlier front drew the apron mid-face, a false drawer front above it and
     // doors BESIDE it, which is why this base always looked wrong.
     const farmhouseFace = farmhouseSinkBaseFaceLayout(widthIn, bodyHeight / INCH, doorCount);
+    const sinkApronHeight = surfaceTextures?.farmhouseApronHeightIn;
+    const apronZoneIn = sinkApronHeight && sinkApronHeight > 1.5
+      ? Math.min(farmhouseFace.apronZoneIn, Math.max(4, sinkApronHeight - STD.COUNTERTOP_THICKNESS))
+      : farmhouseFace.apronZoneIn;
     const apronWidth = Math.max(0.3, farmhouseFace.apronWidthIn * INCH);
-    const apronHeight = Math.max(0.22, farmhouseFace.apronZoneIn * INCH);
+    const apronHeight = Math.max(0.22, apronZoneIn * INCH);
     const carcassTopY = bodyHeight / 2;
     const apronBottomY = carcassTopY - apronHeight;
     // An empty FSB needs a neutral built-in placeholder. Once a cabinet-owned,
@@ -8909,12 +8929,13 @@ export function addCabinet(
     const farmhouseDoorBottomY = -bodyHeight / 2 + 0.04;
     const farmhouseDoorHeight = Math.max(0.2, farmhouseDoorTopY - farmhouseDoorBottomY);
     const farmhouseDoorCenterY = farmhouseDoorBottomY + farmhouseDoorHeight / 2;
-    const farmhouseDoorColumns = threeDCabinetFrontColumnLayout(bodyWidth, farmhouseFace.doorCount, { flushOuter: woodDoorPhotograph, flushCenter: false });
+    const farmhouseDoorColumns = threeDCabinetFrontColumnLayout(bodyWidth, farmhouseFace.doorCount, { flushOuter: true, flushCenter: false });
     for (let index = 0; index < farmhouseFace.doorCount; index++) {
       const door = new THREE.Mesh(
         new THREE.BoxGeometry(farmhouseDoorColumns.columnWidth, farmhouseDoorHeight, 0.045),
         faceMaterial,
       );
+      door.rotation.set(0, 0, 0);
       door.position.set(farmhouseDoorColumns.centerX(index), farmhouseDoorCenterY, 0);
       door.userData = {
         specialtyProfile: "farmhouse-sink",
@@ -11550,22 +11571,18 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     // bowl-height fallback (10 in when the fixture has neither).
     const apronHeightIn = sink.exteriorHeight ?? sink.bowlHeight ?? 10;
     const exteriorHeight = Math.max(apronHeightIn * INCH, 0.18);
-    // A one-inch front wall. Its top is the counter line, exposed because the
-    // slab stops at the sides. The plan front is half an inch proud of the counter edge.
+    // A square front wall the full width of the sink, so the counter returns
+    // meet its sides and nothing rounds over the front corners.
     const apronThickness = 1 * INCH;
     const apronFaceTop = farmhouseApronFaceTopY(countertopTop);
     const side = sink.wallSide ?? "top";
-    const apronOpening = farmCounterOpening(sink);
-    const apronLateral = (apronOpening && apronOpening.holeLateralIn > 1 ? apronOpening.holeLateralIn : (side === "left" || side === "right" ? depth : width) / INCH) * INCH;
     const catalogStainless = !fireclayFarm && !isGunmetalBlack && Boolean(sink.pelicanProfileId);
     const apronMaterial = fireclayFarm ? fireclay : steel;
     const apron = new THREE.Mesh(
-      new RoundedBoxGeometry(
-        side === "left" || side === "right" ? apronThickness : apronLateral,
+      new THREE.BoxGeometry(
+        side === "left" || side === "right" ? apronThickness : width,
         exteriorHeight,
-        side === "left" || side === "right" ? apronLateral : apronThickness,
-        5,
-        Math.min(0.25 * INCH, apronThickness * 0.4),
+        side === "left" || side === "right" ? depth : apronThickness,
       ),
       apronMaterial,
     );
@@ -15323,10 +15340,11 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	        const transform = /^HOOD[-_]?/i.test(cabinet.masterCode ?? "")
 	          ? savedRangeHoodTransform(cabinet, renderedPlaced, room)
           : existingCabinetTransform(cabinet, room, renderedPlaced);
-	        const hasExactFarmhouseFixture = sinks.some((sink) => (
+	        const farmhouseFixture = sinks.find((sink) => (
 	          sink.cabinetUid === cabinet.uid
 	          && (sink.type === "farmhouse" || sink.apronFront === true)
 	        ));
+	        const hasExactFarmhouseFixture = Boolean(farmhouseFixture);
 		        // Every saved counter-bearing base is rendered once from
 		        // `countertopSurfaces` below. That shared source preserves complete
 		        // LSB/ERB tops, one uninterrupted slab per touching run, and real
@@ -15342,6 +15360,8 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		          suppressContinuousBaseToeKick: continuousToeKickMemberUids.has(cabinet.uid),
 		          suppressFittedFillerToeKick: fittedFillerToeKickSuppressions.has(cabinet.uid),
 		          suppressFarmhouseSinkPlaceholder: hasExactFarmhouseFixture,
+		          farmhouseApronWidthIn: farmhouseFixture?.width,
+		          farmhouseApronHeightIn: farmhouseFixture?.exteriorHeight ?? farmhouseFixture?.bowlHeight,
 		          hardwareStyleId,
 		          hardwareAccent,
 		          hardwareFinish,

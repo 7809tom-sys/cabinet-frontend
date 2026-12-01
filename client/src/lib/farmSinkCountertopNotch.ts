@@ -112,31 +112,30 @@ export function farmCounterOpening(sink: ApronNotchSink): {
 const NOTCH_PAST_APRON_IN = 2.5;
 
 /**
- * Open-front U cutout. The back faucet strip and the left and right returns
- * stay. Nothing is left across the front. The opening is exactly the apron width.
+ * Open-front U. The inner edges are the sink's side walls, straight from the
+ * back faucet strip through the counter's front edge. No side return turns
+ * inward over the apron.
  */
 export function apronFrontNotchRect(sink: ApronNotchSink): Rect | null {
   if (!isApronFrontSink(sink)) return null;
   if (!(sink.width > EPS) || !(sink.depth > EPS)) return null;
   const opening = farmCounterOpening(sink);
-  if (!opening || !(opening.holeLateralIn > EPS)) return null;
+  if (!opening) return null;
   const past = NOTCH_PAST_APRON_IN;
   const side = sink.wallSide ?? "top";
-  const lateral = side === "left" || side === "right" ? sink.depth : sink.width;
   const intoRoom = side === "left" || side === "right" ? sink.width : sink.depth;
-  const sideInset = (lateral - opening.holeLateralIn) / 2;
-  const back = opening.backOverlapIn;
+  const back = Math.min(opening.backOverlapIn, Math.max(0, intoRoom - 1));
   const openInto = Math.max(0, intoRoom - back) + past;
   switch (side) {
     case "bottom":
-      return { x: sink.x + sideInset, y: sink.y - past, width: opening.holeLateralIn, depth: openInto };
+      return { x: sink.x, y: sink.y - past, width: sink.width, depth: openInto };
     case "left":
-      return { x: sink.x + back, y: sink.y + sideInset, width: openInto, depth: opening.holeLateralIn };
+      return { x: sink.x + back, y: sink.y, width: openInto, depth: sink.depth };
     case "right":
-      return { x: sink.x - past, y: sink.y + sideInset, width: openInto, depth: opening.holeLateralIn };
+      return { x: sink.x - past, y: sink.y, width: openInto, depth: sink.depth };
     case "top":
     default:
-      return { x: sink.x + sideInset, y: sink.y + back, width: opening.holeLateralIn, depth: openInto };
+      return { x: sink.x, y: sink.y + back, width: sink.width, depth: openInto };
   }
 }
 

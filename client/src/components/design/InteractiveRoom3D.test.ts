@@ -7952,8 +7952,7 @@ describe("interactive 3D room scene helpers", () => {
     let apron: THREE.Object3D | null = null;
     root.traverse((node) => { if (node.userData.sinkApronFront) apron = node; });
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(apronBounds.max.z - apronBounds.min.z).toBeLessThan(2);
-    expect(apronBounds.max.z - apronBounds.min.z).toBeGreaterThan(1.5);
+    expect(apronBounds.max.z - apronBounds.min.z).toBeCloseTo(2, 12);
     expect(apron?.position.x).toBeGreaterThan(sinkFixtureTransform({ x: 24, y: 48, width: 18, depth: 24 } as never).x);
   });
 
