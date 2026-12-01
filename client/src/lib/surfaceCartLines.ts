@@ -27,6 +27,8 @@ export type SurfacePick = {
   countertopScope?: "perimeter" | "island" | "all";
   /** Mosaic installed from the floor picker. Category stays Tile & Mosaic. */
   installedAs?: "flooring" | "backsplash" | null;
+  /** Set on a package's bottom grid: the exact sink name it was sold with. */
+  packageCode?: string | null;
 };
 
 /** Minimal cart line shape (subset of CartItem) produced for a surface pick. */
@@ -48,6 +50,10 @@ export type SurfaceCartLine = {
   qty: number;
   /** When qty was auto-calculated from area, this note explains the math. */
   qtyNote?: string;
+  /** Shared by the sink and its bottom grid so Cart shows one package group. */
+  bundleId?: string;
+  bundleLabel?: string;
+  bundleRole?: "sink" | "grid";
 };
 
 /**
@@ -148,6 +154,23 @@ export function buildSurfaceCartLines(
   // Normalize defensively here as well as in the Designer state so stale saved
   // selections cannot leak into cart pricing or checkout.
   const normalized = normalizeFinalMaterialSelections(surfaces);
+  const sinkNames = new Set(normalized.filter((s) => surfaceRole(s) === "sink").map((s) => s.name));
+  /**
+   * A sink + bottom-grid package groups its two REAL member lines, never a
+   * synthetic SKU: each member keeps its own catalog id, price and freight
+   * profile, and the group total is exactly the sum of the members' sell prices.
+   * The grid carries `packageCode` (the sink name) from the add-on; the sink
+   * pairs by finding that marker, so a reloaded design still groups.
+   */
+  const packageCodeFor = (surface: SurfacePick): string | null => {
+    const explicit = surface.packageCode?.trim();
+    if (explicit && sinkNames.has(explicit)) return explicit;
+    if (surfaceRole(surface) === "sink"
+      && normalized.some((other) => other.id !== surface.id && other.packageCode?.trim() === surface.name)) {
+      return surface.name;
+    }
+    return null;
+  };
   const sharedIds = new Set<number>();
   const seenIds = new Set<number>();
   for (const surface of normalized) {
@@ -248,6 +271,14 @@ export function buildSurfaceCartLines(
     }
 
     const floorAndWall = sharedIds.has(s.id) && isFlooring;
+    const packageCode = packageCodeFor(s);
+    const bundleFields = packageCode
+      ? {
+        bundleId: `sink-grid:${packageCode}`,
+        bundleLabel: `${packageCode} sink + bottom grid`,
+        bundleRole: surfaceRole(s) === "sink" ? "sink" as const : "grid" as const,
+      }
+      : {};
     lines.push({
       masterCode: floorAndWall ? `PEL-${s.id}-floor` : `PEL-${s.id}`,
       name: s.name,
@@ -262,6 +293,7 @@ export function buildSurfaceCartLines(
       category: s.category,
       qty,
       ...(qtyNote ? { qtyNote } : {}),
+      ...bundleFields,
     });
   }
   return lines;
