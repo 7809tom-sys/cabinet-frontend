@@ -443,7 +443,9 @@ import { DoorAttributesDialog } from "@/components/design/DoorAttributesDialog";
 import { DesignHelp } from "@/components/design/DesignHelp";
 import { CountertopQuoteDialog } from "@/components/design/CountertopQuoteDialog";
 import { CountertopFabricationSheetActions } from "@/components/design/CountertopFabricationSheetActions";
-import type { CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
+import { buildCountertopFabricationSheet, type CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
+import { isCountertopSeamMode, withSlabSinkZones, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import { CountertopSeamConfirmDialog } from "@/components/design/CountertopSeamConfirmDialog";
 import { SurfacesPickerDialog, type SelectedSurface } from "@/components/design/SurfacesPickerDialog";
 import { ShowerBuilderWizard } from "@/components/shower/ShowerBuilderWizard";
 import { BathroomSetupChecklist } from "@/components/design/BathroomSetupChecklist";
@@ -2255,6 +2257,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setSelectedSurfaces((prev) => prev.filter((surface) => surfaceRole(surface) !== "flooring"));
     setFlooringMaterialId(null);
     setFlooringPattern(null);
+    setCountertopSeamMode(null);
     toast.success("Flooring removed from this design");
   }, []);
   // Re-derive the built-in 2D-render material ids (flooring / backsplash /
@@ -3510,6 +3513,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Flooring layout pattern: how planks are arranged (random stagger, 1/3 offset, diagonal, herringbone).
   // These must be declared before threeDPresentationForSave, which reads them during render.
   const [flooringPattern, setFlooringPattern] = useState<import("@/lib/design").FlooringLayoutPattern | null>(null);
+  // Countertop seams (Tom, Nov 30 2026): the customer's "Seams" / "No seams"
+  // choice from the slab layout step. Null until they choose; nothing with a
+  // countertop goes in the cart before then. Saved with the design.
+  const [countertopSeamMode, setCountertopSeamMode] = useState<CountertopSeamMode | null>(null);
+  const [seamDialogOpen, setSeamDialogOpen] = useState(false);
+  const [cartAfterSeamChoice, setCartAfterSeamChoice] = useState(false);
   const [flooringRotation, setFlooringRotation] = useState<FlooringRotationDegrees>(0);
   const [mosaicFloorPattern, setMosaicFloorPattern] = useState<MosaicFloorPattern | null>(null);
   const [mosaicFloorPrompt, setMosaicFloorPrompt] = useState<SelectedSurface | null>(null);
@@ -3524,7 +3533,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     mosaicFloorPattern: mosaicFloorPatternOrStraight(mosaicFloorPattern),
     ...(flooringPattern ? { flooringPattern } : {}),
     ...(flooringRotation !== 0 ? { flooringRotation } : {}),
-  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation]);
+    ...(countertopSeamMode ? { countertopSeamMode } : {}),
+  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode]);
   // Flooring material: shown as a pattern in the bird's-eye plan view.
   const [flooringMaterialId, setFlooringMaterialId] = useState<string | null>(null);
   // Cabinet lock: when true, placed cabinets cannot be moved, deleted, or have
@@ -7812,6 +7822,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // authoritative whole-slab dimensions use the measured installation area;
   // other products remain one selected unit.
   // The Pelican category is shown as the line's label. Unpriced picks are skipped.
+  // One fabrication sheet feeds the slab layout drawing, the seam step and the cart count.
+  const countertopSlabSheet = useMemo(
+    () => (countertop ? withSlabSinkZones(buildCountertopFabricationSheet({ room, placed, island, sinks, ponyWalls }), placed) : null),
+    [countertop, room, placed, island, sinks, ponyWalls],
+  );
+  const countertopSlabPick = useMemo(
+    () => selectedPlanSurfaces.find((surface) => {
+      const category = String(surface.category ?? "").toLowerCase();
+      return (category.includes("countertop") || category.includes("quartz slab")) && surface.sellPrice != null;
+    }) ?? null,
+    [selectedPlanSurfaces],
+  );
   const surfaceCartLines = useMemo<CartItem[]>(() => {
     // The selected backsplash is priced from the same supported wall segments
     // rendered in 3D—never total room walls or cabinet faces. Full-height and
@@ -7836,9 +7858,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       perimeterCountertopSqFt: countertopMeasurement?.perimeterSquareFeet ?? 0,
       islandCountertopSqFt: countertopMeasurement?.islandSquareFeet ?? 0,
       flooringPattern,
+      // Slabs are counted by fitting the break-to-break pieces from the same
+      // fabrication sheet the slab layout drawing shows (Tom, Nov 30 2026).
+      countertopSlabSheet: countertopSlabSheet,
+      countertopSeamMode,
     };
     return buildSurfaceCartLines(selectedPlanSurfaces, DESIGN_TIER_TO_SHARED[tier], areas, placedFixtureQuantityByProduct) as CartItem[];
-  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, sinks]);
+  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, sinks, countertopSlabSheet, countertopSeamMode]);
 
   // Final cart lines = cabinets + required source panels + roll-out shelves + priced trim + surfaces &
   // fixtures. Trim/surfaces are folded in here (aggregated by masterCode+styleId)
@@ -8024,12 +8050,26 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       toast.info(t("dt_cart_nothing"));
       return;
     }
+    // Tom (Nov 30 2026): the customer approves the seams or picks "No seams"
+    // before a countertop goes in the cart, because it changes the slab count.
+    if (countertop && countertopSlabPick && countertopSeamMode == null) {
+      setCartAfterSeamChoice(true);
+      setSeamDialogOpen(true);
+      return;
+    }
     // A design is an authoritative order composition. Replacing the scoped cart
     // prevents hardware, cabinets, or another design from being carried over.
     replaceWithDesignItems(cartableLines, currentSavedDesignId ?? null);
     showCartSuccessToast(cartableLines.reduce((count, line) => count + line.qty, 0));
     navigate(cartDestination);
-  }, [cartableLines, currentSavedDesignId, replaceWithDesignItems, navigate, cartDestination, showCartSuccessToast, t]);
+  }, [cartableLines, currentSavedDesignId, replaceWithDesignItems, navigate, cartDestination, showCartSuccessToast, t, countertop, countertopSlabPick, countertopSeamMode]);
+
+  // After the seam choice, the cart lines re-count with it; then the add goes through.
+  useEffect(() => {
+    if (!cartAfterSeamChoice || countertopSeamMode == null) return;
+    setCartAfterSeamChoice(false);
+    void addAllToCart();
+  }, [cartAfterSeamChoice, countertopSeamMode, addAllToCart]);
 
   const syncThreeDOrderWithCart = useCallback(() => {
     if (cartableLines.length === 0) {
@@ -8141,6 +8181,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       // tile wall is the tile installer's scope, so it is deliberately not
       // reported as a countertop backsplash here.
       backsplash: countertopBacksplashHeightIn > 0 ? { heightIn: countertopBacksplashHeightIn } : null,
+      countertopSeamMode,
       job: {
         designId: activeSavedDesignId ?? loadDesignId ?? null,
         designName: (savedDesign as { name?: string | null } | undefined)?.name ?? null,
@@ -8153,7 +8194,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       },
     };
   }, [
-    counter, countertop, countertopBacksplashHeightIn,
+    counter, countertop, countertopBacksplashHeightIn, countertopSeamMode,
     edgeProfileId, island, loadDesignId, placed, ponyWalls, room, roomType, savedDesign,
     selectedSurfaces, sinks, activeSavedDesignId, verifiedEmail, verifiedName, verifiedPhone,
   ]);
@@ -16188,6 +16229,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     } else {
       setBacksplashEnabled(true);
     }
+    setCountertopSeamMode(isCountertopSeamMode((savedPresentation as { countertopSeamMode?: unknown } | null)?.countertopSeamMode)
+      ? (savedPresentation as { countertopSeamMode: CountertopSeamMode }).countertopSeamMode
+      : null);
     if (isFlooringLayoutPattern((savedPresentation as { flooringPattern?: unknown } | null)?.flooringPattern)) {
       setFlooringPattern((savedPresentation as { flooringPattern: import("@/lib/design").FlooringLayoutPattern }).flooringPattern);
     }
@@ -16312,6 +16356,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     flooringPattern,
     flooringRotation,
     mosaicFloorPattern,
+    countertopSeamMode,
     selectedSurfaces: normalizeInstalledMaterialSelections(selectedSurfaces),
     cabinetsLocked,
 	    sinks,
@@ -16591,6 +16636,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           if (d.countertopBacksplashHeightIn === 2.5 || d.countertopBacksplashHeightIn === 3) setCountertopBacksplashHeightIn(d.countertopBacksplashHeightIn);
           if (typeof d.flooringMaterialId === "string") setFlooringMaterialId(d.flooringMaterialId);
           if (isFlooringLayoutPattern(d.flooringPattern)) setFlooringPattern(d.flooringPattern);
+          setCountertopSeamMode(isCountertopSeamMode(d.countertopSeamMode) ? d.countertopSeamMode : null);
           if (isFlooringRotation(d.flooringRotation)) setFlooringRotation(d.flooringRotation);
           setMosaicFloorPattern(isMosaicFloorPattern(d.mosaicFloorPattern) ? d.mosaicFloorPattern : null);
           if (typeof d.cabinetsLocked === "boolean") setCabinetsLocked(d.cabinetsLocked);
@@ -16824,7 +16870,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!draftRestoredRef.current) return;
     const t = setTimeout(writeDraft, 400);
     return () => clearTimeout(t);
-  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
+  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
 
   // Immediate save when the tab is hidden/backgrounded or about to unload —
   // this is what catches an incoming phone call or an OS tab eviction.
@@ -19958,7 +20004,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 if (d.threeDPresentation?.countertopBacksplashHeightIn === 2.5 || d.threeDPresentation?.countertopBacksplashHeightIn === 3) {
                   setCountertopBacksplashHeightIn(d.threeDPresentation.countertopBacksplashHeightIn);
                 }
-                const restoredPresentation = d.threeDPresentation as { flooringPattern?: unknown; flooringRotation?: unknown; mosaicFloorPattern?: unknown } | null | undefined;
+                const restoredPresentation = d.threeDPresentation as { flooringPattern?: unknown; flooringRotation?: unknown; mosaicFloorPattern?: unknown; countertopSeamMode?: unknown } | null | undefined;
+                setCountertopSeamMode(isCountertopSeamMode(restoredPresentation?.countertopSeamMode) ? restoredPresentation.countertopSeamMode : null);
                 if (isFlooringLayoutPattern(restoredPresentation?.flooringPattern)) setFlooringPattern(restoredPresentation.flooringPattern);
                 setFlooringRotation(isFlooringRotation(restoredPresentation?.flooringRotation) ? restoredPresentation.flooringRotation : 0);
                 setMosaicFloorPattern(isMosaicFloorPattern(restoredPresentation?.mosaicFloorPattern) ? restoredPresentation.mosaicFloorPattern : null);
@@ -24066,6 +24113,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                         </button>
                       ))}
                     </div>
+                    <div className="space-y-1 border-t pt-2">
+                      <p className="text-xs font-semibold text-foreground">Slab layout &amp; seams</p>
+                      <p className="text-[11px] text-muted-foreground" data-testid="countertop-seam-choice-summary">
+                        {countertopSeamMode === "seams" ? "Seams approved where shown." : countertopSeamMode === "no-seams" ? "No seams: every piece whole." : "Not chosen yet. You'll be asked before the countertop goes in the cart."}
+                      </p>
+                      <Button size="sm" variant="outline" className="w-full" onClick={() => setSeamDialogOpen(true)} data-testid="countertop-seam-open">
+                        See slab layout
+                      </Button>
+                    </div>
                   </PopoverContent>
                 </Popover>
               )}
@@ -24354,6 +24410,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           // selected surfaces) inside the quote's room snapshot so the shop
           // sheet does not depend on the design being re-read later.
           fabricationInput={fabricationSheetInput}
+        />
+      )}
+      {countertop && (
+        <CountertopSeamConfirmDialog
+          open={seamDialogOpen}
+          onOpenChange={(open) => { setSeamDialogOpen(open); if (!open) setCartAfterSeamChoice(false); }}
+          sheet={countertopSlabSheet}
+          slabSizeText={countertopSlabPick?.size ?? null}
+          productName={countertopSlabPick?.name ?? null}
+          value={countertopSeamMode}
+          onChoose={(mode) => { setCountertopSeamMode(mode); setSeamDialogOpen(false); }}
         />
       )}
 	      {autoDesignAvailable && autoDesignAccess.gateEnabled && (

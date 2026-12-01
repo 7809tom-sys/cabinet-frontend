@@ -95,7 +95,7 @@ import PendingReviewAdmin from "@/components/admin/PendingReviewAdmin";
 import PendingDistributorConnectionsAdmin from "@/components/admin/PendingDistributorConnectionsAdmin";
 import GenericCabinetsAdmin from "@/components/admin/GenericCabinetsAdmin";
 import { BulkDimensionsAdmin } from "@/components/admin/BulkDimensionsAdmin";
-import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteDateCT } from "@/components/admin/countertopQuoteDisplay";
+import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuotePieceSlabs, countertopQuoteSlabLayout, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteDateCT } from "@/components/admin/countertopQuoteDisplay";
 import { buildCountertopSlabInvoiceLine, QUOTED_PRICE_IS_PER_SLAB } from "@shared/countertopSlabBilling";
 import BundleDealsAdmin from "@/components/admin/BundleDealsAdmin";
 import PriceShop10x10 from "@/pages/PriceShop10x10";
@@ -409,7 +409,17 @@ function CountertopQuotes() {
               </div>
               <div className="text-sm text-muted-foreground">
                 {Number(q.squareFeet).toFixed(1)} sq ft · {Number(q.linearFeet).toFixed(1)} lin ft
-                {" · "}<span data-testid={`countertop-quote-slabs-${q.id}`} title={`Corian sheets are ${CORIAN_SHEET_WIDTH_IN}" x ${CORIAN_SHEET_LENGTH_IN}" (${CORIAN_SHEET_SQ_FT} sq ft), sold whole: sq ft ÷ ${CORIAN_SHEET_SQ_FT}, rounded up`}>Slabs needed: {countertopQuoteSlabsNeeded(q.squareFeet) ?? "—"}</span>
+                {" · "}{(() => {
+                  // Same count as the cart: pieces fitted on the product's slab, with the customer's seam choice.
+                  const bySlab = countertopQuotePieceSlabs(q);
+                  return bySlab ? (
+                    <span data-testid={`countertop-quote-slabs-${q.id}`} title={bySlab.note}>
+                      Slabs needed: {bySlab.slabs} ({bySlab.seamMode === "seams" ? "seams approved" : bySlab.seamMode === "no-seams" ? "no seams" : "seams not chosen, counted as no seams"})
+                    </span>
+                  ) : (
+                    <span data-testid={`countertop-quote-slabs-${q.id}`} title={`Corian sheets are ${CORIAN_SHEET_WIDTH_IN}" x ${CORIAN_SHEET_LENGTH_IN}" (${CORIAN_SHEET_SQ_FT} sq ft), sold whole: sq ft ÷ ${CORIAN_SHEET_SQ_FT}, rounded up`}>Slabs needed: {countertopQuoteSlabsNeeded(q.squareFeet) ?? "—"}</span>
+                  );
+                })()}
                 {q.hasIsland ? " · island" : ""}
                 {q.zip ? ` · ZIP ${q.zip}` : ""}
               </div>
@@ -503,9 +513,18 @@ function CountertopQuotes() {
                 <Search className="h-3.5 w-3.5 mr-1" /> Find Pros
               </Button>
             </div>
+            {(() => {
+              const bySlab = countertopQuotePieceSlabs(q);
+              return bySlab ? (
+                <p className="text-xs text-muted-foreground" data-testid={`countertop-quote-slab-layout-${q.id}`}>
+                  <span className="font-medium text-foreground">Slab layout:</span> {bySlab.note}
+                </p>
+              ) : null;
+            })()}
             {(q.status === "quoted" || q.status === "won" || q.quotedPrice) && (() => {
               // Saved or won: the slab invoice line, built exactly as the CRM invoice builds it.
-              const billing = buildCountertopSlabInvoiceLine(q);
+              // The per-piece layout from the quote's design, so the line counts slabs the way the cart does.
+              const billing = buildCountertopSlabInvoiceLine({ ...q, slabLayout: countertopQuoteSlabLayout(q) });
               return billing.ok ? (
                 <div className="text-sm rounded-md bg-muted px-3 py-2 space-y-1" data-testid={`countertop-quote-invoice-line-${q.id}`}>
                   <div><span className="text-muted-foreground">Invoice line:</span> <strong>{billing.line.description}</strong></div>
