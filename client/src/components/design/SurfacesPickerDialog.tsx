@@ -280,6 +280,7 @@ export function SurfacesPickerDialog({
     qty: number;
     unitPrice: number | null;
     qtyNote?: string;
+    needsReview?: boolean;
   }>;
   backsplashHeightMode?: "standard" | "full-height";
   onBacksplashHeightModeChange?: (mode: "standard" | "full-height") => void;
@@ -872,8 +873,10 @@ export function SurfacesPickerDialog({
                     {countertopPriceLines.map((line) => (
                       <p key={`${line.name}:${line.qty}:${line.unitPrice ?? "pending"}`}>
                         <span className="font-medium text-foreground">{line.name}</span>
-                        {line.qtyNote ? ` — ${line.qtyNote}` : ` — ${line.qty} ${line.qty === 1 ? "slab" : "slabs"}`}
-                        {line.unitPrice != null ? ` · ${formatPrice(line.unitPrice * line.qty)}` : " · pricing pending"}
+                        {line.needsReview ? (
+                          <span data-testid="countertop-slab-needs-review"> — {line.qtyNote ?? "Needs review: slab count was not calculated."}</span>
+                        ) : line.qtyNote ? ` — ${line.qtyNote}` : ` — ${line.qty} ${line.qty === 1 ? "slab" : "slabs"}`}
+                        {line.needsReview ? "" : line.unitPrice != null ? ` · ${formatPrice(line.unitPrice * line.qty)}` : " · pricing pending"}
                       </p>
                     ))}
                   </div>

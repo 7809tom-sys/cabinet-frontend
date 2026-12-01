@@ -298,6 +298,9 @@ export default function Cart() {
                     {item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping) && (
                       <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">Free shipping</Badge>
                     )}
+                    {item.needsReview && (
+                      <Badge data-testid="cart-slab-needs-review" className="border-amber-300 bg-amber-100 text-[10px] text-amber-950 hover:bg-amber-100">Needs review</Badge>
+                    )}
                   </div>
                   <p className="mt-0.5 text-sm text-foreground leading-snug">{item.name}</p>
                   {item.qtyNote && cartNoteWithoutMosaicWaste(item.qtyNote) && (

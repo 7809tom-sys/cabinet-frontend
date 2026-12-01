@@ -92,7 +92,7 @@ export function CountertopSeamConfirmDialog({
             "no-seams",
             plan?.noSeams ?? null,
             "No seams",
-            "A piece that fits a slab is cut whole. This can take more slabs.",
+            "A piece that fits a slab stays whole. A piece bigger than the slab is still cut so the parts fit. This can take more slabs.",
             "No seams",
           )}
         </div>

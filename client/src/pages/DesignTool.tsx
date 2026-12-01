@@ -19434,7 +19434,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                           <li key={`${line.masterCode}-${line.styleId}-${line.qtyNote ?? "line"}-${index}`} className="flex items-center justify-between gap-2 px-3 py-1.5 text-[11px]">
                             <div className="min-w-0">
                               <div className="flex items-center gap-1 font-medium text-foreground">
-                                <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[9px]">{line.qty}×</span>
+                                {line.needsReview ? (
+                                  <span data-testid="designer-slab-needs-review" className="shrink-0 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-950">Needs review</span>
+                                ) : (
+                                  <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[9px]">{line.qty}×</span>
+                                )}
                                 <span className="truncate">{line.masterCode}</span>
                               </div>
                               {line.styleLabel && (
@@ -19451,7 +19455,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                             </div>
                             {!hidePrices && (
                               <span className="shrink-0 font-medium text-foreground">
-                                {line.unitPrice != null ? `$${(line.unitPrice * line.qty).toFixed(2)}` : "—"}
+                                {line.needsReview ? "Needs review" : line.unitPrice != null ? `$${(line.unitPrice * line.qty).toFixed(2)}` : "—"}
                               </span>
                             )}
                           </li>
@@ -24116,7 +24120,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     <div className="space-y-1 border-t pt-2">
                       <p className="text-xs font-semibold text-foreground">Slab layout &amp; seams</p>
                       <p className="text-[11px] text-muted-foreground" data-testid="countertop-seam-choice-summary">
-                        {countertopSeamMode === "seams" ? "Seams approved where shown." : countertopSeamMode === "no-seams" ? "No seams: every piece whole." : "Not chosen yet. You'll be asked before the countertop goes in the cart."}
+                        {countertopSeamMode === "seams" ? "Seams approved where shown." : countertopSeamMode === "no-seams" ? "No seams: a piece stays whole when it fits. One bigger than the slab is still cut." : "Not chosen yet. You'll be asked before the countertop goes in the cart."}
                       </p>
                       <Button size="sm" variant="outline" className="w-full" onClick={() => setSeamDialogOpen(true)} data-testid="countertop-seam-open">
                         See slab layout
@@ -24574,6 +24578,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	            qty: line.qty,
 	            unitPrice: line.unitPrice,
 	            qtyNote: line.qtyNote,
+	            needsReview: line.needsReview,
 	          }))}
 	        onToggle={(item) => {
 	          const role = surfaceRole(item);
