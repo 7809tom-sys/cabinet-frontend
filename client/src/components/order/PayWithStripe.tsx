@@ -3,6 +3,8 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
+import { PreviewPurchasesDisabledNotice } from "@/components/order/PreviewPurchasesDisabledNotice";
+import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toLocaleString("en-US", {
@@ -48,10 +50,14 @@ export default function PayWithStripe({ orderRequestId, orderNumber }: PayWithSt
         <div className="rounded-md border border-emerald-200/80 bg-background/70 px-3 py-2 text-xs text-muted-foreground dark:border-emerald-900/70">
           Stripe will show the server-calculated merchandise, verified shipping, and sales tax before you pay. Affiliate-only cost fees are never added to a customer checkout. A paid Stripe confirmation completes order <strong className="text-foreground">{orderNumber}</strong>.
         </div>
+        <PreviewPurchasesDisabledNotice />
         <Button
           className="w-full gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
-          onClick={() => checkout.mutate({ orderRequestId })}
-          disabled={checkout.isPending}
+          onClick={() => {
+            if (purchasesDisabled()) return;
+            checkout.mutate({ orderRequestId });
+          }}
+          disabled={purchasesDisabled() || checkout.isPending}
         >
           {checkout.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
           {checkout.isPending ? "Opening secure checkout…" : "Proceed to secure payment"}

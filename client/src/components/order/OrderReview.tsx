@@ -56,6 +56,8 @@ import { getSiteSignInUrl } from "@/const";
 import { isTemporaryOneDollarFreeShippingOrder, isTemporaryOneDollarCheckoutTestItem } from "@shared/temporaryCheckoutTest";
 import { isCatalogFreeShippingFlag } from "@shared/freeShippingItem";
 import { isStagingTestHost } from "@shared/stagingTestMode";
+import { PreviewPurchasesDisabledNotice } from "@/components/order/PreviewPurchasesDisabledNotice";
+import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 import { optionalPositiveFreightId } from "@shared/freight";
 import { createdOrderAccessToken, installationEstimateQueryEnabled, orderAccessTokenInput } from "@/lib/orderCheckoutAuth";
 
@@ -268,6 +270,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   const [submittedRequestNumber, setSubmittedRequestNumber] = useState<string | null>(null);
   const [orderAccessToken, setOrderAccessToken] = useState<string | null>(null);
   const stagingTestMode = typeof window !== "undefined" && isStagingTestHost(window.location.hostname);
+  const previewPurchasesOff = purchasesDisabled();
 	const storeScope = resolveStoreScope({
 	  pathname: typeof window !== "undefined" ? window.location.pathname : "/order/new",
 	  search: typeof window !== "undefined" ? window.location.search : "",
@@ -835,6 +838,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   };
 
   async function requestShippingEstimate() {
+    if (previewPurchasesOff) return;
     if (!emailValid || !shippingAddressReady) {
       toast.error("Enter your email and complete delivery address, then request a shipping estimate.");
       return;
@@ -849,6 +853,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   }
 
   async function requestManualShippingQuote() {
+    if (previewPurchasesOff) return;
     if (!emailValid || !shippingAddressReady) {
       toast.error("Enter your email and complete delivery address, then send the invoice for a manual quote.");
       return;
@@ -863,6 +868,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   }
 
   function handleSubmit() {
+    if (previewPurchasesOff) return;
     if (stagingTestMode) {
       toast.info("Staging test mode: submission is disabled.", {
         description: "Shipping quotes and address validation can be tested, but no order will be created.",
@@ -1725,9 +1731,10 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
             <span><strong>Staging test mode:</strong> order submission is disabled. You can test address validation and shipping quotes safely.</span>
           </div>
         )}
+        <PreviewPurchasesDisabledNotice />
         <Button
           onClick={handleSubmit}
-          disabled={stagingTestMode || createReq.isPending || (deliveryMethod === "ship" && freightEstimate.isFetching)}
+          disabled={previewPurchasesOff || stagingTestMode || createReq.isPending || (deliveryMethod === "ship" && freightEstimate.isFetching)}
           size="lg"
           className="w-full bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]/90 font-semibold"
         >
