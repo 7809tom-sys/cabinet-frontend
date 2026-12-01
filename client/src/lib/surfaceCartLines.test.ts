@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildSurfaceCartLines, type SurfacePick } from "./surfaceCartLines";
-import { tomsKitchen } from "./__fixtures__/tomsSlabKitchen";
+import { rect, run, sheet, tomsKitchen } from "./__fixtures__/tomsSlabKitchen";
 
 const faucet: SurfacePick = {
   id: 101,
@@ -246,6 +246,77 @@ describe("buildSurfaceCartLines — box quantity with overage", () => {
     const jumbo = { ...quartzSlab, size: '138" x 79"' };
     expect(buildSurfaceCartLines([jumbo], "homeowner", { ...tom, countertopSeamMode: "seams" })[0]!.qty).toBe(1);
     expect(buildSurfaceCartLines([jumbo], "homeowner", { ...tom, countertopSeamMode: "no-seams" })[0]!.qty).toBe(1);
+  });
+
+  it("fits the review cases on a 120×55 slab, including a 150×42 island as 2 slabs", () => {
+    const slab = { ...quartzSlab, size: '120" x 55"' };
+    const areaOf = (runs: ReturnType<typeof run>[]) => runs.reduce((sum, piece) => {
+      const xs = piece.planOutline.map((p) => p.x);
+      const ys = piece.planOutline.map((p) => p.y);
+      return sum + ((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))) / 144;
+    }, 0);
+    const bill = (runs: ReturnType<typeof run>[], seamMode: "no-seams" | "seams", scope?: "island") => {
+      const [line] = buildSurfaceCartLines(
+        [{ ...slab, ...(scope ? { countertopScope: scope } : {}) }],
+        "homeowner",
+        {
+          ...areas,
+          countertopSqFt: areaOf(runs),
+          islandCountertopSqFt: scope === "island" ? areaOf(runs) : 0,
+          countertopSlabSheet: sheet(runs),
+          countertopSeamMode: seamMode,
+        },
+      );
+      return line;
+    };
+    const straight = [run("run-a", rect(0, 0, 120, 25))];
+    const ell = [
+      run("leg-a", rect(0, 0, 80, 25)),
+      run("leg-b", [{ x: 80, y: 0 }, { x: 80, y: 60 }, { x: 55, y: 60 }, { x: 55, y: 0 }]),
+    ];
+    const oversize = [run("long", rect(0, 0, 150, 25))];
+    const islandSmall = [run("island", rect(0, 0, 96, 42), "island")];
+    const islandLong = [run("island", rect(0, 0, 150, 42), "island")];
+    const separate = [run("left", rect(0, 0, 80, 25)), run("right", rect(200, 0, 80, 25))];
+
+    for (const mode of ["no-seams", "seams"] as const) {
+      expect(bill(straight, mode).qty, mode).toBe(1);
+      expect(bill(ell, mode).qty, `L ${mode}`).toBe(1);
+      expect(bill(oversize, mode).qty, `150x25 ${mode}`).toBe(1);
+      expect(bill(islandSmall, mode, "island").qty, `96x42 ${mode}`).toBe(1);
+      const island = bill(islandLong, mode, "island");
+      expect(island.qty, `150x42 ${mode}`).toBe(2);
+      expect(island.needsReview).toBeUndefined();
+      expect(island.unitPrice).toBe(1200);
+      expect(separate.length).toBe(2);
+      expect(bill(separate, mode).qty, `two runs ${mode}`).toBe(1);
+    }
+    // No cut layout: square feet still decide. 120×25 is 20.8 sq ft; one 120×55 slab is 45.8.
+    const [fallback] = buildSurfaceCartLines([slab], "homeowner", { ...areas, countertopSqFt: (120 * 25) / 144 });
+    expect(fallback.qty).toBe(1);
+    expect(fallback.qtyNote).toContain("sq ft/slab");
+    expect(fallback.needsReview).toBeUndefined();
+  });
+
+  it("does not guess a slab count from square feet when the cut layout cannot be fitted", () => {
+    // 140×140 cannot sit on the fixture's 126×63 slab even after a cut. Area math
+    // would bill ceil(136.1 / 55.1) = 3 and hide that nothing was placed.
+    const tooBig = sheet([run("huge", rect(0, 0, 140, 140))]);
+    const [line] = buildSurfaceCartLines([quartzSlab], "homeowner", {
+      ...areas,
+      countertopSqFt: (140 * 140) / 144,
+      countertopSlabSheet: tooBig,
+      countertopSeamMode: "no-seams",
+    });
+    expect(line.needsReview).toBe(true);
+    expect(line.qty).toBe(0);
+    expect(line.unitPrice).toBeNull();
+    expect(line.qtyNote).toContain("Needs review");
+    expect(line.qtyNote).toContain("not guessed from square feet");
+    expect(line.qtyNote).not.toContain("sq ft/slab");
+    const areaGuess = Math.ceil(((140 * 140) / 144) / ((126 * 63) / 144));
+    expect(areaGuess).toBeGreaterThan(0);
+    expect(line.qty).not.toBe(areaGuess);
   });
 
   it("does not invent a countertop quantity when stored slab dimensions are missing", () => {
