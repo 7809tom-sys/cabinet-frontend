@@ -9844,17 +9844,37 @@ export function existingCabinetTransform(
 /** Seating-bar edge: a small eased roundover. bevelOffset = -bevelSize keeps the outline at its true plan size. */
 export const RAISED_BAR_EDGE_EASE_IN = 0.25;
 export function threeDPeninsulaCountertopGeometry(surface: CountertopSurface, length: number, depth: number) {
-  if (!surface.polygon || surface.polygon.length < 3) {
+  const holes = surface.holes?.filter((hole) => hole.length >= 3) ?? [];
+  if ((!surface.polygon || surface.polygon.length < 3) && holes.length === 0) {
     return new THREE.BoxGeometry(length * INCH, STD.COUNTERTOP_THICKNESS * INCH, depth * INCH);
   }
+  const outline = surface.polygon && surface.polygon.length >= 3
+    ? surface.polygon
+    : [
+      { x: 0, y: 0 },
+      { x: length, y: 0 },
+      { x: length, y: depth },
+      { x: 0, y: depth },
+    ];
   const shape = new THREE.Shape();
-  surface.polygon.forEach((point, index) => {
+  outline.forEach((point, index) => {
     const x = (point.x - length / 2) * INCH;
     const y = (point.y - depth / 2) * INCH;
     if (index === 0) shape.moveTo(x, y);
     else shape.lineTo(x, y);
   });
   shape.closePath();
+  for (const hole of holes) {
+    const path = new THREE.Path();
+    hole.forEach((point, index) => {
+      const x = (point.x - length / 2) * INCH;
+      const y = (point.y - depth / 2) * INCH;
+      if (index === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    });
+    path.closePath();
+    shape.holes.push(path);
+  }
   const eased = Boolean(surface.raisedBar);
   const ease = RAISED_BAR_EDGE_EASE_IN * INCH;
   const geometry = new THREE.ExtrudeGeometry(shape, eased ? {
@@ -11404,17 +11424,10 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   let cutMinZ = openingMinZ;
   let cutMaxZ = openingMaxZ;
   if (reveal > 0) {
-    if (wallSide === "left" || wallSide === "right") {
-      cutMinZ += reveal;
-      cutMaxZ -= reveal;
-      if (wallSide === "left") cutMinX += reveal;
-      else cutMaxX -= reveal;
-    } else {
-      cutMinX += reveal;
-      cutMaxX -= reveal;
-      if (wallSide === "bottom") cutMaxZ -= reveal;
-      else cutMinZ += reveal;
-    }
+    cutMinX += reveal;
+    cutMaxX -= reveal;
+    cutMinZ += reveal;
+    cutMaxZ -= reveal;
   }
   const openingWidth = Math.max(0.04, cutMaxX - cutMinX);
   const openingDepth = Math.max(0.04, cutMaxZ - cutMinZ);
@@ -11427,8 +11440,8 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   cutoutMaskMaterial.stencilFail = THREE.ReplaceStencilOp;
   cutoutMaskMaterial.stencilZFail = THREE.ReplaceStencilOp;
   cutoutMaskMaterial.stencilZPass = THREE.ReplaceStencilOp;
-  // A farm opening is smaller than the bowl on the left, the right, and the
-  // back, so the slab covers that rim. The front stays open for the apron.
+  // The opening is the bowls only. The rim on every side, including the front,
+  // stays under the slab.
   // An elliptical basin under a rectangular hole shows four slivers of the
   // counter's underside, so a vanity oval keeps the opening the bowl shape.
   const openingIsElliptical = sink.bathroomVanitySink === true && (sink.bowlShape === "oval" || sink.bowlShape === "circle");

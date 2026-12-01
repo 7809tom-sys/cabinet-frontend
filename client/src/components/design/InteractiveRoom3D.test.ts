@@ -6679,6 +6679,14 @@ describe("interactive 3D room scene helpers", () => {
       expect((drains[index].position.z - bowl.position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
     }
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
+    const counterTop = sinkFixtureTransform(sink).countertopTop;
+    const underside = counterTop - STD.COUNTERTOP_THICKNESS / 12;
+    const dividerTop = new THREE.Box3().setFromObject(divider!).max.y;
+    expect(dividerTop).toBeLessThanOrEqual(underside + 1e-4);
+    expect(dividerTop).toBeLessThan(counterTop);
+    for (const bowl of bowls) {
+      expect(new THREE.Box3().setFromObject(bowl).max.y).toBeLessThanOrEqual(underside + 1e-4);
+    }
   });
 
   it("preserves PL-HA128’s source-verified rear-center drains on a left wall", () => {
@@ -8062,29 +8070,22 @@ describe("interactive 3D room scene helpers", () => {
     expect(apron).not.toBeNull();
     const apronBox = new THREE.Box3().setFromObject(apron!);
     const front = apronBox.max.z;
-    let maxAcross = -Infinity;
-    let maxBeside = -Infinity;
-    let counterMeshes = 0;
-    for (const mesh of counters) {
-      const position = mesh.geometry.getAttribute("position");
-      if (!position) continue;
-      counterMeshes += 1;
-      mesh.updateWorldMatrix(true, true);
-      const e = mesh.matrixWorld.elements;
-      for (let index = 0; index < position.count; index += 1) {
-        const x = e[0] * position.getX(index) + e[4] * position.getY(index) + e[8] * position.getZ(index) + e[12];
-        const y = e[1] * position.getX(index) + e[5] * position.getY(index) + e[9] * position.getZ(index) + e[13];
-        const z = e[2] * position.getX(index) + e[6] * position.getY(index) + e[10] * position.getZ(index) + e[14];
-        if (y < apronBox.max.y - 0.04) continue;
-        const across = x > apronBox.min.x + 0.04 && x < apronBox.max.x - 0.04;
-        const beside = x < apronBox.min.x - 0.08;
-        if (across) maxAcross = Math.max(maxAcross, z);
-        if (beside) maxBeside = Math.max(maxBeside, z);
-      }
-    }
-    expect(counterMeshes).toBeGreaterThan(0);
-    expect(maxAcross).toBeLessThan(front - 0.01);
-    expect(maxBeside).toBeGreaterThan(front - 0.02);
+    expect(counters.length).toBeGreaterThan(0);
+    const slab = counters.find((mesh) => mesh.userData.standardRunCountertop);
+    expect(slab).toBeDefined();
+    const slabBox = new THREE.Box3().setFromObject(slab!);
+    // The front edge continues across the run, in front of the apron.
+    expect(slabBox.max.z).toBeGreaterThan(front - 0.02);
+    const counterTop = slabBox.max.y;
+    const underside = counterTop - 1.5 / 12;
+    expect(apronBox.max.y).toBeLessThanOrEqual(underside + 1e-3);
+    expect(apronBox.max.y).toBeCloseTo(underside, 2);
+    let above = 0;
+    root.traverse((node) => {
+      if (!node.userData.sinkApronFront && !node.userData.sinkRim && !node.userData.sinkBowl && !node.userData.sinkBowlDivider) return;
+      if (new THREE.Box3().setFromObject(node).max.y > counterTop + 1e-4) above += 1;
+    });
+    expect(above).toBe(0);
   });
 
   it("seats a farmhouse apron at the counter underside and does not draw a front rim past the sink", () => {

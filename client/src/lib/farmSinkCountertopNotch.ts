@@ -1,13 +1,12 @@
 /**
- * Apron-front (farm) sink countertop notch.
+ * Apron-front (farm) sink countertop opening.
  *
- * The counter runs along the sides and the back of a farm sink and stops at
- * the bowl. The front of the slab is notched for the sink's width, from the
- * bowl's front edge out through the finished counter front, so the apron can
- * rise flush with the counter and form the front of the sink. The side and
- * back rims stay covered. Undermount, drop-in, and vanity sinks are not notched.
+ * The counter stays continuous over the sink's rim: sides, back, and the front
+ * edge. The only cut is the bowl opening, so the rim sits under the 1.5 inch
+ * slab and you look down into the bowls. The slab is not notched around the
+ * sink's footprint and does not stop in front of the apron. Undermount,
+ * drop-in, and vanity sinks are not cut here.
  */
-import { farmhouseSinkApronPastCarcassIn } from "@/lib/farmhouseSinkBaseFace";
 
 export type ApronNotchPoint = { x: number; y: number };
 
@@ -23,6 +22,9 @@ export type ApronNotchSink = {
   bowlWidth?: number | null;
   /** Bowl size along the sink's depth, before a left/right plan swap. */
   bowlDepth?: number | null;
+  bowlDepths?: readonly number[] | null;
+  bowlCount?: number | null;
+  bowlWidths?: readonly number[] | null;
   /** Sink width before a left/right plan swap. */
   sourceWidth?: number | null;
   /** Sink depth before a left/right plan swap. The into-the-room span. */
@@ -41,6 +43,8 @@ export type ApronNotchSurface = {
   raisedBar?: boolean;
   kind?: string;
   peninsulaRunId?: string;
+  /** Bowl openings, in the same local inches as `polygon`. The outer outline stays. */
+  holes?: ApronNotchPoint[][];
 };
 
 type Rect = { x: number; y: number; width: number; depth: number };
@@ -48,15 +52,6 @@ type Rect = { x: number; y: number; width: number; depth: number };
 const EPS = 1e-4;
 /** How far the counter crosses the bowl edge on the left, right, and back. */
 export const FARM_COUNTER_REVEAL_IN = 0.75;
-/** A standard base counter overhangs the 24" box by 1.5". */
-const STANDARD_FRONT_OVERHANG_IN = 1.5;
-/**
- * How far the bite continues past the sink's front face. The first part meets
- * the counter that hangs past the apron. The extra inch only crosses the slab
- * edge so the outline opens; it does not move the edge that meets the bowl.
- */
-const NOTCH_OPENS_THROUGH_FRONT_IN = 1;
-
 export function isApronFrontSink(sink: ApronNotchSink): boolean {
   return sink.apronFront === true || sink.type === "farmhouse";
 }
@@ -72,14 +67,16 @@ export function apronFrontRimDepthIn(sink: ApronNotchSink): number {
 }
 
 /**
- * The hole cut in the slab over an apron sink. It is smaller than the sink on
- * the left, the right, and the back. The front is the apron notch, not a lip.
+ * The bowl opening cut in the slab. It is smaller than the sink on every side,
+ * including the front, so the rim stays under the counter. It does not reach
+ * the sink's outside face and it does not cut the slab's front edge.
  */
 export function farmCounterOpening(sink: ApronNotchSink): {
   holeLateralIn: number;
   holeIntoRoomIn: number;
   sideOverlapIn: number;
   backOverlapIn: number;
+  frontOverlapIn: number;
 } | null {
   if (!isApronFrontSink(sink)) return null;
   const side = sink.wallSide ?? "top";
@@ -87,46 +84,51 @@ export function farmCounterOpening(sink: ApronNotchSink): {
   const intoRoom = side === "left" || side === "right" ? sink.width : sink.depth;
   const sourceLateral = sink.sourceWidth ?? lateral;
   const sourceInto = sink.sourceDepth ?? intoRoom;
-  const bowlLateral = Math.min(lateral, Math.max(0, sink.bowlWidth ?? sourceLateral - 3));
-  const bowlInto = Math.min(intoRoom, Math.max(0, sink.bowlDepth ?? sourceInto - 3));
+  const oneBowl = Math.min(lateral, Math.max(0, sink.bowlWidth ?? sourceLateral - 3));
+  const listed = sink.bowlWidths?.filter((width) => width > 0) ?? [];
+  const combined = listed.length >= 2
+    ? listed.reduce((sum, width) => sum + width, 0)
+    : (sink.bowlCount ?? 1) >= 2
+      ? oneBowl * 2
+      : oneBowl;
+  const bowlLateral = Math.min(lateral, Math.max(0, combined));
+  const listedDepths = sink.bowlDepths?.filter((depth) => depth > 0) ?? [];
+  const bowlInto = Math.min(intoRoom, Math.max(0, listedDepths.length ? Math.max(...listedDepths) : (sink.bowlDepth ?? sourceInto - 3)));
   const reveal = FARM_COUNTER_REVEAL_IN;
+  const sideOverlapIn = (lateral - bowlLateral) / 2 + reveal;
+  const backOverlapIn = (intoRoom - bowlInto) / 2 + reveal;
+  const frontOverlapIn = (intoRoom - bowlInto) / 2 + reveal;
   return {
-    holeLateralIn: Math.max(0, bowlLateral - reveal * 2),
-    holeIntoRoomIn: Math.max(0, bowlInto - reveal),
-    sideOverlapIn: (lateral - bowlLateral) / 2 + reveal,
-    backOverlapIn: (intoRoom - bowlInto) / 2 + reveal,
+    holeLateralIn: Math.max(0, lateral - sideOverlapIn * 2),
+    holeIntoRoomIn: Math.max(0, intoRoom - backOverlapIn - frontOverlapIn),
+    sideOverlapIn,
+    backOverlapIn,
+    frontOverlapIn,
   };
 }
 
-function notchPastFrontIn(): number {
-  // The finished counter hangs 1.5" past the carcass, and the apron stands proud
-  // of that box. The bite has to clear both, plus a margin, or a thin front lip
-  // stays in front of the apron. The edge that meets the bowl does not move.
-  return STANDARD_FRONT_OVERHANG_IN + farmhouseSinkApronPastCarcassIn() + NOTCH_OPENS_THROUGH_FRONT_IN;
-}
-
 /**
- * World rectangle removed from the counter: exactly the sink's width, from the
- * bowl's front edge out through the finished counter front. Nothing behind the
- * bowl is removed.
+ * World rectangle removed from the counter: the bowl opening only. The rim on
+ * every side, and the counter in front of the apron, stay in place.
  */
 export function apronFrontNotchRect(sink: ApronNotchSink): Rect | null {
   if (!isApronFrontSink(sink)) return null;
   if (!(sink.width > EPS) || !(sink.depth > EPS)) return null;
-  const rim = apronFrontRimDepthIn(sink);
-  const pastFront = notchPastFrontIn();
-  if (!(rim + pastFront > EPS)) return null;
-  switch (sink.wallSide) {
+  const opening = farmCounterOpening(sink);
+  if (!opening || !(opening.holeLateralIn > EPS) || !(opening.holeIntoRoomIn > EPS)) return null;
+  const side = sink.wallSide ?? "top";
+  const lateral = side === "left" || side === "right" ? sink.depth : sink.width;
+  const sideInset = (lateral - opening.holeLateralIn) / 2;
+  switch (side) {
     case "bottom":
-      return { x: sink.x, y: sink.y - pastFront, width: sink.width, depth: rim + pastFront };
+      return { x: sink.x + sideInset, y: sink.y + opening.frontOverlapIn, width: opening.holeLateralIn, depth: opening.holeIntoRoomIn };
     case "left":
-      return { x: sink.x + sink.width - rim, y: sink.y, width: rim + pastFront, depth: sink.depth };
+      return { x: sink.x + opening.backOverlapIn, y: sink.y + sideInset, width: opening.holeIntoRoomIn, depth: opening.holeLateralIn };
     case "right":
-      return { x: sink.x - pastFront, y: sink.y, width: rim + pastFront, depth: sink.depth };
+      return { x: sink.x + opening.frontOverlapIn, y: sink.y + sideInset, width: opening.holeIntoRoomIn, depth: opening.holeLateralIn };
     case "top":
-      return { x: sink.x, y: sink.y + sink.depth - rim, width: sink.width, depth: rim + pastFront };
     default:
-      return null;
+      return { x: sink.x + sideInset, y: sink.y + opening.backOverlapIn, width: opening.holeLateralIn, depth: opening.holeIntoRoomIn };
   }
 }
 
@@ -353,23 +355,31 @@ export function subtractRectFromPolygon(polygon: ApronNotchPoint[], rect: Rect):
   return cleaned.length >= 3 ? cleaned : polygon;
 }
 
-function cutShapedSlab<T extends ApronNotchSurface>(surface: T, notches: Rect[]): T[] {
-  let world = surfaceWorldPolygon(surface);
-  const before = polygonArea(world);
-  for (const notch of notches) world = subtractRectFromPolygon(world, notch);
-  const after = polygonArea(world);
-  if (after <= EPS) return [];
-  if (Math.abs(before - after) <= 0.05) return [surface];
-  return [{
-    ...surface,
-    polygon: world.map((point) => worldToLocal(surface, point)),
-    areaInches: after,
-  }];
+function rectInsideSurface(surface: ApronNotchSurface, rect: Rect): boolean {
+  const outline = surfaceWorldPolygon(surface);
+  const samples = [
+    { x: rect.x + rect.width / 2, y: rect.y + rect.depth / 2 },
+    { x: rect.x + Math.min(0.2, rect.width / 4), y: rect.y + Math.min(0.2, rect.depth / 4) },
+    { x: rect.x + rect.width - Math.min(0.2, rect.width / 4), y: rect.y + rect.depth - Math.min(0.2, rect.depth / 4) },
+  ];
+  return samples.every((sample) => pointInPolygon(sample, outline));
+}
+
+function rectLocalHole(surface: ApronNotchSurface, rect: Rect): ApronNotchPoint[] {
+  const world = [
+    { x: rect.x, y: rect.y },
+    { x: rect.x + rect.width, y: rect.y },
+    { x: rect.x + rect.width, y: rect.y + rect.depth },
+    { x: rect.x, y: rect.y + rect.depth },
+  ];
+  // Opposite winding from the outer slab so the extrusion treats this as a hole.
+  return world.map((point) => worldToLocal(surface, point)).reverse();
 }
 
 /**
- * Cut every apron-front sink out of the finished counter slabs.
- * Surfaces that do not meet a farm sink are returned unchanged.
+ * Open the bowls in each finished counter slab. The outer outline is unchanged,
+ * so the front edge and the rim stay covered. Surfaces that do not cover a
+ * farm sink are returned unchanged.
  */
 export function applyApronFrontCountertopNotches<T extends ApronNotchSurface>(
   surfaces: readonly T[],
@@ -377,10 +387,19 @@ export function applyApronFrontCountertopNotches<T extends ApronNotchSurface>(
 ): T[] {
   const notches = sinks.map(apronFrontNotchRect).filter((notch): notch is Rect => notch != null);
   if (notches.length === 0) return [...surfaces];
-  return surfaces.flatMap((surface) => {
-    if (surface.raisedBar) return [surface];
-    if (!(surface.width > EPS) || !(surface.depth > EPS)) return [surface];
-    return cutShapedSlab(surface, notches);
+  return surfaces.map((surface) => {
+    if (surface.raisedBar) return surface;
+    if (!(surface.width > EPS) || !(surface.depth > EPS)) return surface;
+    const inside = notches.filter((notch) => rectInsideSurface(surface, notch));
+    if (inside.length === 0) return surface;
+    const holes = inside.map((notch) => rectLocalHole(surface, notch));
+    const removed = inside.reduce((sum, notch) => sum + notch.width * notch.depth, 0);
+    const before = surface.areaInches ?? surface.width * surface.depth;
+    return {
+      ...surface,
+      holes: [...(surface.holes ?? []), ...holes],
+      areaInches: Math.max(0, before - removed),
+    };
   });
 }
 
