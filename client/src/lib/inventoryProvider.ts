@@ -11,6 +11,8 @@
  * reports `unknown`.
  */
 
+import { SheetInventoryProvider, readSheetInventoryRequest, sheetInventoryTestEnabled } from "./sheetInventoryProvider";
+
 export const INVENTORY_STOCK_STATUSES = ["in_stock", "low", "out_of_stock", "unknown"] as const;
 
 export type InventoryStockStatus = (typeof INVENTORY_STOCK_STATUSES)[number];
@@ -233,6 +235,9 @@ export function resolveDesignerInventoryProvider(input: {
   storedFlag: string | null;
 }): InventoryProvider {
   if (!canViewerSeeStockStatus(input.isAdmin)) return new UnknownInventoryProvider();
+  // TEST ONLY: Google Sheet feed for one line, local dev builds only.
+  const sheet = readSheetInventoryRequest(input.search);
+  if (sheet && sheetInventoryTestEnabled()) return sheetProviderFor(sheet.url, sheet.lineStyleId, sheet.pollMs);
   const request = readInventorySimulation(input.search, input.storedFlag);
   if (!request.enabled) return new UnknownInventoryProvider();
   return new StubInventoryProvider({
@@ -240,4 +245,17 @@ export function resolveDesignerInventoryProvider(input: {
     asOf: INVENTORY_SIM_AS_OF,
     vendor: "simulation",
   });
+}
+
+const sheetProviders = new Map<string, SheetInventoryProvider>();
+
+/** One provider (and one cache) per sheet URL + line, so re-renders don't refetch. */
+function sheetProviderFor(url: string, lineStyleId: number, pollMs: number): SheetInventoryProvider {
+  const key = `${lineStyleId}|${pollMs}|${url}`;
+  let provider = sheetProviders.get(key);
+  if (!provider) {
+    provider = new SheetInventoryProvider(url, lineStyleId, pollMs);
+    sheetProviders.set(key, provider);
+  }
+  return provider;
 }

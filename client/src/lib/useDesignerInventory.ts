@@ -125,22 +125,36 @@ export function useDesignerInventory(input: {
     [input.placed, catalog, input.designStyleId],
   );
   const lookupKey = lookupSkus.join("\n");
+  // TEST ONLY: a polled feed (the Google Sheet test provider) re-reads stock on
+  // its own interval. Other providers have no pollMs and never re-poll.
+  const pollMs = (provider as { pollMs?: number }).pollMs ?? 0;
+  const [pollTick, setPollTick] = useState(0);
+  useEffect(() => {
+    if (!pollMs || typeof window === "undefined") return;
+    const timer = window.setInterval(() => setPollTick((tick) => tick + 1), pollMs);
+    return () => window.clearInterval(timer);
+  }, [pollMs]);
   const stockResult = useMemo(() => {
     if (provider.id === "unknown") return [] as const;
     return provider.getStockStatus(lookupKey ? lookupKey.split("\n") : []);
-  }, [provider, lookupKey]);
+  }, [provider, lookupKey, pollTick]);
   const [promisedStock, setPromisedStock] = useState<readonly StockStatusResult[] | null>(null);
+  const stockQueryKeyRef = useRef("");
   useEffect(() => {
     if (!(stockResult instanceof Promise)) return;
     let cancelled = false;
-    setPromisedStock(null);
+    // Keep the last answer while a poll of the same SKUs is in flight, so
+    // badges do not blink off every few seconds.
+    const queryKey = `${provider.id}|${lookupKey}`;
+    if (stockQueryKeyRef.current !== queryKey) setPromisedStock(null);
+    stockQueryKeyRef.current = queryKey;
     void stockResult.then((rows) => {
       if (!cancelled) setPromisedStock(rows);
     });
     return () => {
       cancelled = true;
     };
-  }, [stockResult]);
+  }, [stockResult, provider.id, lookupKey]);
   const stock = stockResult instanceof Promise ? promisedStock : stockResult;
 
   const evaluation = useMemo(() => {
