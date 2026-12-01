@@ -77,6 +77,7 @@ import ApprovedVendorsAdmin from "@/components/admin/ApprovedVendorsAdmin";
 import VendorReferralsAdmin from "@/components/admin/VendorReferralsAdmin";
 import VendorSupportAdmin from "@/components/admin/VendorSupportAdmin";
 import PelicanCatalogAdmin from "@/components/admin/PelicanCatalogAdmin";
+import PelicanSinkPackagesAdmin from "@/components/admin/PelicanSinkPackagesAdmin";
 import { AnalyticsAdmin } from "@/components/admin/AnalyticsAdmin";
 import FullDatabaseExport from "@/components/admin/FullDatabaseExport";
 
@@ -814,6 +815,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="categories" className="mt-6"><AdminTabErrorBoundary tabName="Categories"><CategoriesAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="package-data" className="mt-6"><AdminTabErrorBoundary tabName="📦 Package Data & Parcel"><BulkDimensionsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="pelican-catalog" className="mt-6"><AdminTabErrorBoundary tabName="Pelican Catalog"><PelicanCatalogAdmin /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="pelican-sink-packages" className="mt-6"><AdminTabErrorBoundary tabName="Pelican Sink Packages"><PelicanSinkPackagesAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="bundle-deals" className="mt-6"><AdminTabErrorBoundary tabName="📦 Kitchen Packages"><BundleDealsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="price-shop-10x10" className="mt-6"><AdminTabErrorBoundary tabName="10×10 Price Shop"><PriceShop10x10 /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="catalog-quality" className="mt-4">

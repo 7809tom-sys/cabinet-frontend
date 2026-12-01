@@ -518,6 +518,7 @@ import { DoorDrawerDiagram } from "@/components/design/DoorDrawerDiagram";
 // PhotorealPreview removed — replaced by deterministic preview modes
 import type { PhotorealSceneInput } from "@/components/design/PhotorealPreview";
 import { PelicanCountertopPicker, PelicanFaucetPicker, PelicanSinkPicker, type RecItem } from "@/components/design/PelicanProductPickers";
+import { SinkGridPackageOffer } from "@/components/design/SinkGridPackageOffer";
 import { PelicanConfigurationCard } from "@/components/design/PelicanConfigurationCard";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
 /** The sink-base chooser records one sink at a time, so no card starts out as already selected. */
@@ -1910,6 +1911,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setSelectedSurfaces((prev) => prev.some((surface) => surface.id === item.id) ? prev : [...prev, item]);
     toast.success(`${item.name} added as an optional flooring accessory`);
   }, []);
+  /**
+   * Opt-in add-on: add the grid the server paired with this exact sink. The
+   * grid is a real catalog surface marked with `packageCode` (the sink name), so
+   * the cart groups the two member lines under one package heading and each
+   * member keeps its own SKU, sell price and freight profile.
+   */
+  const addSinkGridSurface = useCallback((grid: SelectedSurface) => {
+    setSelectedSurfaces((prev) => prev.some((surface) => surface.id === grid.id) ? prev : [...prev, grid]);
+    toast.success(`${grid.name} bottom grid added to the ${grid.packageCode ?? "sink"} package`);
+  }, []);
+  const removeSurfaceById = useCallback((surfaceId: number) => {
+    setSelectedSurfaces((prev) => prev.filter((surface) => surface.id !== surfaceId));
+  }, []);
   const selectedFlooringAccessoryIds = useMemo(
     () => new Set(selectedSurfaces
       .filter((surface) => surface.category === "Flooring" && isFlooringMouldingsAndTrim(surface.subCategory))
@@ -1945,7 +1959,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         if (activeBacksplash?.id === item.id) return prev.filter((surface) => surfaceRole(surface) !== "backsplash");
         return [...prev.filter((surface) => surfaceRole(surface) !== "backsplash"), { ...item, threeDActive: true }];
       }
-      if (prev.some((surface) => surface.id === item.id)) return prev.filter((surface) => surface.id !== item.id);
+      if (prev.some((surface) => surface.id === item.id)) {
+        const removing = prev.find((surface) => surface.id === item.id);
+        // Removing a sink also removes the bottom grid that was sold with it;
+        // an orphan grid would otherwise keep its own cart line.
+        const packageCode = removing && surfaceRole(removing) === "sink" ? removing.name : null;
+        return prev.filter((surface) => surface.id !== item.id
+          && !(packageCode && surface.packageCode === packageCode));
+      }
       return [...prev, item];
     });
   const setActiveBacksplashSurface = useCallback((item: SelectedSurface) => {
@@ -2063,9 +2084,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 .map((sink) => sink.pelicanProductId)
                 .filter((id): id is number => id != null),
             );
-            setSelectedSurfaces((previous) => previous.filter(
-              (surface) => !replacedBasinIds.includes(surface.id) || stillPlacedElsewhere.has(surface.id),
-            ));
+            setSelectedSurfaces((previous) => {
+              const removedNames = new Set(
+                previous
+                  .filter((surface) => replacedBasinIds.includes(surface.id) && !stillPlacedElsewhere.has(surface.id) && surfaceRole(surface) === "sink")
+                  .map((surface) => surface.name),
+              );
+              return previous.filter((surface) => {
+                if (replacedBasinIds.includes(surface.id) && !stillPlacedElsewhere.has(surface.id)) return false;
+                return !(surface.packageCode && removedNames.has(surface.packageCode));
+              });
+            });
           }
           setSelectedSinkUid(fixture.uid);
           setCountertop(true);
@@ -13467,9 +13496,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   }, [cabinetsLocked, liveMasterCabinets, sinks, room, setPlaced, t]);
 
   const deleteSink = useCallback((uid: string) => {
+    const removed = sinks.find((sink) => sink.uid === uid);
     setSinks((prev) => prev.filter((s) => s.uid !== uid));
     setSelectedSinkUid((cur) => (cur === uid ? null : cur));
-  }, []);
+    // A package grid is only sold with its sink; deleting the sink removes it.
+    if (removed?.pelicanProductName) {
+      setSelectedSurfaces((surfaces) => surfaces.filter((surface) => surface.packageCode !== removed.pelicanProductName));
+    }
+  }, [sinks]);
 
   // A sink base and a bathroom vanity both carry their basin and faucet as
   // child fixtures rather than as separate plan objects. Removing the cabinet
@@ -13490,7 +13524,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         remainingSinks: remaining,
         selectedSurfaceIds: previous.map((surface) => surface.id),
       }));
-      return drop.size === 0 ? previous : previous.filter((surface) => !drop.has(surface.id));
+      const removedNames = new Set(
+        removal.sinks
+          .filter((sink) => {
+            const id = sink.pelicanProductId;
+            return typeof id === "number"
+              && !remaining.some((other) => other.pelicanProductId === id)
+              && Boolean(sink.pelicanProductName);
+          })
+          .map((sink) => sink.pelicanProductName as string),
+      );
+      if (drop.size === 0 && removedNames.size === 0) return previous;
+      return previous.filter((surface) => !drop.has(surface.id)
+        && !(surface.packageCode && removedNames.has(surface.packageCode)));
     });
   }, []);
 
@@ -24184,32 +24230,42 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 {sinks.length > 0 && (
                   <div className="mt-3 space-y-1.5">
                     {sinks.map((s) => (
-                      <div key={s.uid} className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[11px] ${s.uid === selectedSinkUid ? "border-[#1a2744] bg-muted/40" : "border-border"}`}>
-                        <button className="flex-1 text-left truncate" onClick={() => setSelectedSinkUid(s.uid)}>
-                          {s.pelicanProductName || SINK_PRESETS[s.type].name} ({s.width}″)
-                        </button>
-                        <label className="flex items-center gap-1 text-muted-foreground cursor-pointer">
-                          <input type="checkbox" checked={s.faucet} onChange={() => toggleSinkFaucet(s.uid)} className="h-3 w-3" />
-                          {t("dt_bs_faucet")}
-                        </label>
-                        {s.autoDesignFaucet && (
-                          <button type="button" className="text-[#1a2744] underline" data-testid={`auto-design-faucet-reopen-${s.uid}`} onClick={() => openAutoDesignFaucetPicker(s.uid)}>
-                            Choose
+                      <div key={s.uid} className="space-y-1">
+                        <div className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[11px] ${s.uid === selectedSinkUid ? "border-[#1a2744] bg-muted/40" : "border-border"}`}>
+                          <button className="flex-1 text-left truncate" onClick={() => setSelectedSinkUid(s.uid)}>
+                            {s.pelicanProductName || SINK_PRESETS[s.type].name} ({s.width}″)
                           </button>
-                        )}
-                        {autoDesignAvailable && (
-                          <button
-                            type="button"
-                            className="text-[#1a2744] underline"
-                            data-testid={`auto-design-sink-reopen-${s.uid}`}
-                            onClick={() => openAutoDesignSinkPicker("replace", s.uid)}
-                          >
-                            Sink
+                          <label className="flex items-center gap-1 text-muted-foreground cursor-pointer">
+                            <input type="checkbox" checked={s.faucet} onChange={() => toggleSinkFaucet(s.uid)} className="h-3 w-3" />
+                            {t("dt_bs_faucet")}
+                          </label>
+                          {s.autoDesignFaucet && (
+                            <button type="button" className="text-[#1a2744] underline" data-testid={`auto-design-faucet-reopen-${s.uid}`} onClick={() => openAutoDesignFaucetPicker(s.uid)}>
+                              Choose
+                            </button>
+                          )}
+                          {autoDesignAvailable && (
+                            <button
+                              type="button"
+                              className="text-[#1a2744] underline"
+                              data-testid={`auto-design-sink-reopen-${s.uid}`}
+                              onClick={() => openAutoDesignSinkPicker("replace", s.uid)}
+                            >
+                              Sink
+                            </button>
+                          )}
+                          <button className="text-destructive" title={t("dt_bs_remove")} onClick={() => deleteSink(s.uid)}>
+                            <X className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        <button className="text-destructive" title={t("dt_bs_remove")} onClick={() => deleteSink(s.uid)}>
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                        </div>
+                        {s.pelicanProductId ? (
+                          <SinkGridPackageOffer
+                            sinkProductId={s.pelicanProductId}
+                            selected={selectedSurfaces}
+                            onAdd={addSinkGridSurface}
+                            onRemove={removeSurfaceById}
+                          />
+                        ) : null}
                       </div>
                     ))}
                   </div>

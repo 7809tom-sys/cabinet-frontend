@@ -32,6 +32,7 @@ import {
   surfaceRole,
   type PelicanCategory,
 } from "@/lib/pelican";
+import { SinkGridPackageOffer } from "./SinkGridPackageOffer";
 import {
   BATHROOM_FIXTURE_RECOMMENDED_SECTIONS,
   BATHROOM_SURFACE_RECOMMENDED_SECTIONS,
@@ -113,6 +114,12 @@ export type SelectedSurface = {
   installedAs?: "flooring" | "backsplash" | null;
   /** Vendor flag. Absent until the backend column is deployed; missing means backsplash only. */
   usableAsFloor?: boolean | null;
+  /**
+   * Set only on a bottom grid added by a sink's package add-on: the exact sink
+   * name the grid was sold with. The cart groups the two member lines under one
+   * package heading from this marker; it is never a price.
+   */
+  packageCode?: string | null;
 };
 
 // The server applies the verified-only readiness gate before pagination. Keep
@@ -474,6 +481,12 @@ export function SurfacesPickerDialog({
   );
 
   const selectedIds = useMemo(() => new Set(selected.map((s) => s.id)), [selected]);
+  // The most recent kitchen sink: the package add-on is offered for the sink the
+  // shopper just chose. A grid is never offered in the palette itself.
+  const selectedSink = useMemo(
+    () => [...selected].reverse().find((item) => surfaceRole(item) === "sink") ?? null,
+    [selected],
+  );
   const preferredIds = useMemo(
     () => preferredProducts.map((product) => product.id).filter(Number.isInteger),
     [preferredProducts],
@@ -1110,6 +1123,20 @@ export function SurfacesPickerDialog({
             </>)}
           </div>
         </ScrollArea>
+
+        {selectedSink && (
+          <div className="px-6 pt-3">
+            <SinkGridPackageOffer
+              sinkProductId={selectedSink.id}
+              selected={selected}
+              onAdd={(grid) => onToggle(grid)}
+              onRemove={(gridId) => {
+                const grid = selected.find((surface) => surface.id === gridId);
+                if (grid) onToggle(grid);
+              }}
+            />
+          </div>
+        )}
 
         {/* Footer summary */}
         <div className="flex items-center justify-between border-t border-border px-6 py-3">
