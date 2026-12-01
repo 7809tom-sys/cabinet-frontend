@@ -6398,7 +6398,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(apron?.userData.sinkApronMaterial).toBe("stainless-steel");
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(32.5, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(18.375, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.25, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.125, 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
@@ -6444,7 +6444,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(apron?.userData.sinkApronMaterial).toBe("gunmetal-black");
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(32.5, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(18.375, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.25, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.125, 5);
     const countertopTop = sinkFixtureTransform(sink).countertopTop;
     const underside = countertopTop - STD.COUNTERTOP_THICKNESS / 12;
@@ -6475,7 +6475,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(apron).not.toBeNull();
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(29.125, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16.75, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16.125, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.25, 5);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
@@ -6531,7 +6531,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(drains).toHaveLength(1);
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(31, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.625, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.75, 5);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
@@ -6584,7 +6584,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(drains).toHaveLength(1);
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(34, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.625, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.75, 5);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
@@ -6671,7 +6671,7 @@ describe("interactive 3D room scene helpers", () => {
     for (const [index, bowl] of bowls.entries()) {
       const bounds = new THREE.Box3().setFromObject(bowl);
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(14.5, 6);
-      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(17.625, 6);
+      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 6);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 6);
       expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
       expect(drains[index].userData.documentedDrainInset).toBe(true);
@@ -6728,7 +6728,7 @@ describe("interactive 3D room scene helpers", () => {
     for (const [index, expectedWidth] of [17, 12].entries()) {
       const bounds = new THREE.Box3().setFromObject(bowls[index]);
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(expectedWidth, 5);
-      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(17.625, 5);
+      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
       expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     }
@@ -6785,7 +6785,7 @@ describe("interactive 3D room scene helpers", () => {
     for (const [index, expectedWidth] of [12, 17].entries()) {
       const bounds = new THREE.Box3().setFromObject(bowls[index]);
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(expectedWidth, 5);
-      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(17.625, 5);
+      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
       expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     }
@@ -6842,7 +6842,7 @@ describe("interactive 3D room scene helpers", () => {
     for (const [index, expectedWidth] of [19, 13].entries()) {
       const bounds = new THREE.Box3().setFromObject(bowls[index]);
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(expectedWidth, 5);
-      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(17.5, 5);
+      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
       expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
       expect(drains[index]?.userData.documentedDrainInset).toBe(true);
@@ -7375,7 +7375,7 @@ describe("interactive 3D room scene helpers", () => {
     for (const [index, bowl] of bowls.entries()) {
       const bounds = new THREE.Box3().setFromObject(bowl);
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(16, 5);
-      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(17.625, 5);
+      expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
       expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
       expect(drains[index]?.userData.documentedDrainInset).toBe(true);
@@ -7429,7 +7429,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(drain).not.toBeNull();
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(30, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.5, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(10, 5);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
@@ -7479,7 +7479,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(drain).not.toBeNull();
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(27, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.625, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(10, 5);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
@@ -7529,7 +7529,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(drain).not.toBeNull();
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(33, 5);
-    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.5, 5);
+    expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(10, 5);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
@@ -7969,16 +7969,15 @@ describe("interactive 3D room scene helpers", () => {
     expect(root.children.some((node) => node.userData.sinkApronDeck)).toBe(false);
     const wallIn = Math.min(apronBounds.max.z - apronBounds.min.z, apronBounds.max.x - apronBounds.min.x) * 12;
     expect(wallIn).toBeGreaterThanOrEqual(0.75);
-    expect(wallIn).toBeLessThanOrEqual(1);
-    const basin = root.children.find((node) => node.userData.sinkApronBasin);
-    expect(basin).toBeDefined();
-    const basinBounds = new THREE.Box3().setFromObject(basin!);
-    expect(basinBounds.max.z).toBeGreaterThan(apronBounds.min.z);
-    expect((basinBounds.max.x - basinBounds.min.x) * 12).toBeGreaterThan(35);
+    expect(wallIn).toBeLessThanOrEqual(1.05);
+    expect((apronBounds.max.y - apronBounds.min.y) * 12).toBeCloseTo(10, 5);
+    expect(apron?.userData.sinkApronMaterial).toBe("fireclay");
+    expect(root.children.some((node) => node.userData.sinkApronBasin)).toBe(false);
     let bowl: THREE.Object3D | null = null;
     root.traverse((node) => { if (node.userData.sinkBowl) bowl = node; });
+    expect(bowl?.userData.sinkMaterial).toBe("fireclay");
     const bowlFront = new THREE.Box3().setFromObject(bowl!).max.z;
-    expect(bowlFront).toBeGreaterThan(apronBounds.min.z - 0.02);
+    expect(bowlFront).toBeLessThan(apronBounds.max.z);
     expect((apronBounds.max.x - apronBounds.min.x) * 12).toBeLessThanOrEqual(36.05);
     expect(farmhouseManufacturerSeatY(countertopTop, true)).toBeCloseTo(farmhouseApronTopY(countertopTop), 8);
     expect(farmhouseManufacturerSeatY(countertopTop, true)).toBeLessThan(countertopTop);
@@ -8004,9 +8003,8 @@ describe("interactive 3D room scene helpers", () => {
       if (normal.getZ(index) > 0.85) forward += 1;
     }
     expect(upward).toBe(0);
-    expect(forward).toBe(0);
-    expect(shell!.userData.farmhouseOpenFront).toBe(true);
-    expect(shell!.userData.farmhouseApronZoneClear).toBe(true);
+    expect(forward).toBeGreaterThan(0);
+    expect(shell!.userData.farmhouseOpenTop).toBe(true);
     const rails: THREE.Object3D[] = [];
     const edgeLines: THREE.Object3D[] = [];
     root.traverse((node) => {
@@ -8019,6 +8017,9 @@ describe("interactive 3D room scene helpers", () => {
     const topRail = rails.find((node) => node.userData.faceFrameEdge === "top");
     expect(topRail?.visible).toBe(false);
     expect(topRail?.userData.farmhouseTopRailHidden).toBe(true);
+    const apronRail = rails.find((node) => node.userData.farmhouseApronRail);
+    expect(apronRail).toBeDefined();
+    expect(apronRail?.visible).not.toBe(false);
     const stile = rails.find((node) => node.userData.faceFrameEdge === "left");
     expect(stile).toBeDefined();
     const shellTop = new THREE.Box3().setFromObject(shell!).max.y;
@@ -8028,7 +8029,7 @@ describe("interactive 3D room scene helpers", () => {
     root.traverse((node) => { if (node.userData.farmhouseBaseDoor === 1) door = node; });
     expect(door).not.toBeNull();
     const doorTop = new THREE.Box3().setFromObject(door!).max.y;
-    expect(shellTop).toBeLessThan(doorTop + 0.2);
+    expect(shellTop).toBeGreaterThan(doorTop);
   });
 
   it("keeps countertop meshes behind the farm apron and returns them at the apron's sides", () => {

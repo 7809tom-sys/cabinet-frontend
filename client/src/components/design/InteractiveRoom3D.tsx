@@ -64,7 +64,7 @@ export { threeDLatticeRackLayout };
 import { islandCountertopRects, islandCountertopVisibleRects, islandRaisedBarRects, islandFaceFitMeasure } from "@/lib/islandScene";
 import { furniturePlanFrame, resolvedFurnitureDimensions } from "@/lib/design";
 import { farmhouseSinkBaseFaceLayout, FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
-import { applyApronFrontCountertopNotches, apronFrontRimDepthIn, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
+import { applyApronFrontCountertopNotches, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
 import { angledWallTransitionFootprint } from "@/lib/angledWallFiller";
 import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShellVertices, wallAngle as polygonWallAngle } from "@/lib/polygonRoom";
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
@@ -6596,21 +6596,13 @@ export function addCabinet(
     cabinet.add(body);
     bodyMeshes.push(body);
     if (specialty.kind === "farmhouse-sink") {
-      // The apron owns everything above its bottom edge. A full-height side or
-      // back panel leaves its top edge showing as a wood line between the apron
-      // and the bowl, so the carcass stops where the apron starts.
-      const apronZoneFt = farmhouseSinkBaseFaceLayout(widthIn, bodyHeight / INCH).apronZoneIn * INCH;
-      const lowerHeight = Math.max(0.2, bodyHeight - apronZoneFt);
-      // Pull the box back from the apron. Anything left at the front shows as a
-      // wood band between the apron wall and the bowl.
-      const frontCut = 4 * INCH;
-      const shortened = new THREE.BoxGeometry(bodyWidth, lowerHeight, Math.max(0.2, fillerBodyDepth - frontCut));
+      // Open the top only. The sides stay full height and on the toe kick, so a
+      // panel cannot drop out of the run or float off the floor. The apron
+      // covers the front of the opening.
+      const openTop = withoutFaces(body.geometry.toNonIndexed(), (normal) => normal.y > 0.85);
       body.geometry.dispose();
-      body.geometry = withoutFaces(shortened.toNonIndexed(), (normal) => normal.y > 0.85 || normal.z > 0.85);
-      shortened.dispose();
-      body.position.y -= apronZoneFt / 2;
-      body.position.z -= frontCut / 2;
-      body.userData = { ...body.userData, farmhouseOpenTop: true, farmhouseOpenFront: true, farmhouseApronZoneClear: true };
+      body.geometry = openTop;
+      body.userData = { ...body.userData, farmhouseOpenTop: true };
     }
   }
 
@@ -7283,6 +7275,21 @@ export function addCabinet(
         ...(hiddenFarmhouseRail ? { farmhouseTopRailHidden: true } : {}),
       };
       frameGroup.add(frame);
+    }
+    if (farmhouseFrame) {
+      // A thin rail sits directly under the apron, above the doors. The rail
+      // at the counter stays hidden so nothing wood shows across the opening.
+      const railH = 0.75 * INCH;
+      const apronBottom = bodyHeight / 2 - farmhouseFrame.apronZoneIn * INCH;
+      const apronRail = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth, railH, frameDepth), frameMaterial);
+      apronRail.position.set(0, apronBottom - railH / 2, 0);
+      apronRail.userData = {
+        cabinetFaceFrame: true,
+        constructedCarcassDetail: true,
+        faceFrameEdge: "apron-rail",
+        farmhouseApronRail: true,
+      };
+      frameGroup.add(apronRail);
     }
     cabinet.add(frameGroup);
   }
@@ -9325,7 +9332,7 @@ export function addCabinet(
     // carcass relies on its own shaded panel faces instead.
     if (isWallOpenShelf || isCurvedOpenShelf) continue;
     // The open farmhouse shell's remaining edges are the tan line behind the apron.
-    if (bodyMesh.userData?.farmhouseApronZoneClear) continue;
+    if (bodyMesh.userData?.farmhouseOpenTop) continue;
     const edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(bodyMesh.geometry),
       new THREE.LineBasicMaterial({ color: "#332d25", transparent: true, opacity: 0.34 }),
@@ -11286,7 +11293,13 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   const gunmetalBasinInterior = sinkInteriorStencilMaterial(new THREE.MeshPhysicalMaterial({ color: "#202427", metalness: 0.66, roughness: 0.36, clearcoat: 0.16, clearcoatRoughness: 0.38, side: THREE.DoubleSide }), sinkStencilRef);
   const steel = isVitreousChina ? vitreousChina : isGunmetalBlack ? gunmetalSteel : stainlessSteel;
   const brushedSteel = isGunmetalBlack ? brushedGunmetalSteel : brushedStainlessSteel;
-  const basinInterior = isVitreousChina ? vitreousChinaInterior : isGunmetalBlack ? gunmetalBasinInterior : stainlessBasinInterior;
+  // An unpicked farm sink, and any fireclay apron SKU, is white fireclay.
+  // A catalog stainless or gunmetal SKU keeps its own metal.
+  const fireclayFarm = isApronFrontSink(sink) && !isGunmetalBlack && !isVitreousChina
+    && (!sink.pelicanProfileId || /fireclay/i.test(sink.pelicanProfileId));
+  const fireclay = new THREE.MeshPhysicalMaterial({ color: "#f7f6f2", metalness: 0.02, roughness: 0.2, clearcoat: 0.42, clearcoatRoughness: 0.16 });
+  const fireclayInterior = sinkInteriorStencilMaterial(new THREE.MeshPhysicalMaterial({ color: "#f4f2ec", metalness: 0.02, roughness: 0.18, clearcoat: 0.35, clearcoatRoughness: 0.18, side: THREE.DoubleSide }), sinkStencilRef);
+  const basinInterior = fireclayFarm ? fireclayInterior : isVitreousChina ? vitreousChinaInterior : isGunmetalBlack ? gunmetalBasinInterior : stainlessBasinInterior;
   const sourceBowlWidth = sink.bowlWidth ?? Math.max(0, sink.sourceWidth ?? sink.width) - 3;
   const sourceBowlDepth = sink.bowlDepth ?? Math.max(0, sink.sourceDepth ?? sink.depth) - 3;
   const measuredDoubleBowl = sink.bowlCount === 2;
@@ -11360,7 +11373,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     if (segment.width <= 0.004 || segment.depth <= 0.004) return;
     const rimSegment = new THREE.Mesh(
       new RoundedBoxGeometry(segment.width, rimHeight, segment.depth, 3, Math.min(0.028, segment.width * 0.18, segment.depth * 0.18)),
-      steel,
+      fireclayFarm ? fireclay : steel,
     );
     const roomFacingRimSide = sink.wallSide === "bottom"
       ? "back"
@@ -11381,7 +11394,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       centerZ + segment.z,
     );
     rimSegment.renderOrder = 24;
-    rimSegment.userData = { sinkRim: true, sinkRimFrameSegment: true, sinkRimSide: segment.side, undermountedFarmhouseRim: farmSink, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", openSinkCutout: true, fixtureDetail: true };
+    rimSegment.userData = { sinkRim: true, sinkRimFrameSegment: true, sinkRimSide: segment.side, undermountedFarmhouseRim: farmSink, sinkMaterial: fireclayFarm ? "fireclay" : isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", openSinkCutout: true, fixtureDetail: true };
     addFixtureNode(rimSegment);
   });
   const reveal = farmSink ? FARM_COUNTER_REVEAL_IN * INCH : 0;
@@ -11447,23 +11460,6 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       default: return { x: bowlX + rightOffset, z: bowlZ - backOffset };
     }
   };
-  // A farm apron is a thin front wall. The bowl starts at the back of that wall
-  // so the top is only the wall thickness, not a flat ledge in front of the basin.
-  const farmApronWall = (7 / 8) * INCH;
-  const farmFrontRim = farmSink
-    ? apronFrontRimDepthIn({
-      type: sink.type,
-      apronFront: sink.apronFront,
-      x: sink.x,
-      y: sink.y,
-      width: sink.width,
-      depth: sink.depth,
-      wallSide: sink.wallSide,
-      bowlDepth: sink.bowlDepth,
-      sourceDepth: sink.sourceDepth,
-    }) * INCH
-    : 0;
-  const farmBowlReach = Math.max(0, farmFrontRim - farmApronWall);
   bowlOffsets.forEach((lateralOffset, bowlIndex) => {
     const bowlX = centerX + (lateralIsX ? lateralOffset : 0);
     const bowlZ = centerZ + (lateralIsX ? 0 : lateralOffset);
@@ -11473,20 +11469,10 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     const bowlHeightForIndex = bowlHeights[bowlIndex] ?? bowlHeight;
     const bowlInnerWidth = bowlDimensionsForIndex.width;
     const bowlInnerDepth = bowlDimensionsForIndex.depth;
-    let basinWidth = bowlInnerWidth;
-    let basinDepth = bowlInnerDepth;
-    let basinX = bowlX;
-    let basinZ = bowlZ;
-    if (farmBowlReach > 0.001) {
-      const halfReach = farmBowlReach / 2;
-      if (wallSide === "left" || wallSide === "right") {
-        basinWidth += farmBowlReach;
-        basinX += (wallSide === "left" ? 1 : -1) * halfReach;
-      } else {
-        basinDepth += farmBowlReach;
-        basinZ += (wallSide === "bottom" ? -1 : 1) * halfReach;
-      }
-    }
+    const basinWidth = bowlInnerWidth;
+    const basinDepth = bowlInnerDepth;
+    const basinX = bowlX;
+    const basinZ = bowlZ;
     const bowlRadius = Math.min(0.12, basinWidth * 0.09, basinDepth * 0.09);
     // A vanity basin is drawn in the shape its specification sheet publishes.
     // Without this every basin was a rounded rectangle, which is why the round
@@ -11499,7 +11485,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     const bowl = new THREE.Mesh(bowlGeometry, basinInterior);
     bowl.position.set(basinX, sinkBodyTopY, basinZ);
     bowl.renderOrder = 20;
-    bowl.userData = { sinkBowl: true, recessedSinkBowl: true, openSinkBowl: true, visibleInteriorDepth: true, bowlDepthIn: bowlHeightForIndex / INCH, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
+    bowl.userData = { sinkBowl: true, recessedSinkBowl: true, openSinkBowl: true, visibleInteriorDepth: true, bowlDepthIn: bowlHeightForIndex / INCH, sinkMaterial: fireclayFarm ? "fireclay" : isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
     addFixtureNode(bowl);
     const floorInset = bowlGeometry.userData as { bottomWidth: number; bottomDepth: number };
     const bowlFloorMaterial = isVitreousChina
@@ -11511,7 +11497,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     );
     bowlFloor.position.set(basinX, sinkBodyTopY - bowlHeightForIndex + 0.014, basinZ);
     bowlFloor.renderOrder = 21;
-    bowlFloor.userData = { sinkBowlFloor: true, visibleSinkBowlBottom: true, recessedDepthIn: bowlHeightForIndex / INCH, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
+    bowlFloor.userData = { sinkBowlFloor: true, visibleSinkBowlBottom: true, recessedDepthIn: bowlHeightForIndex / INCH, sinkMaterial: fireclayFarm ? "fireclay" : isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
     addFixtureNode(bowlFloor);
     const drainRadius = Math.min(1.75 * INCH, bowlInnerWidth * 0.12, bowlInnerDepth * 0.12);
     const drainMaterial = sinkInteriorStencilMaterial(steel.clone(), sinkStencilRef);
@@ -11542,24 +11528,23 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     });
   });
   if (isApronFrontSink(sink)) {
-    const exteriorHeight = Math.max((sink.exteriorHeight ?? (sink.bowlHeight ?? 10)) * INCH, bowlHeight + 0.025, 0.18);
-    // A thin front wall with a small rounded top. The basin begins at its back
-    // face, so there is no flat ledge between the apron and the bowl.
-    const apronThickness = farmApronWall;
+    // Each SKU's own exterior height. An unmeasured sink keeps the existing
+    // bowl-height fallback (10 in when the fixture has neither).
+    const apronHeightIn = sink.exteriorHeight ?? sink.bowlHeight ?? 10;
+    const exteriorHeight = Math.max(apronHeightIn * INCH, 0.18);
+    // About an inch thick, with slightly rounded corners, so the face reads
+    // as an apron and not a flat block. The front stays 0.5 in proud of the doors.
+    const apronThickness = 1 * INCH;
     const side = sink.wallSide ?? "top";
-    const isSourceMeasuredStainlessApron = sink.pelicanProfileId === "pelican-pl-ha135-r0-retrofit-stainless-farmhouse";
-    const apronMaterial = isGunmetalBlack
-      ? steel
-      : isSourceMeasuredStainlessApron
-        ? steel
-        : new THREE.MeshStandardMaterial({ color: "#f4f3ef", roughness: 0.2, metalness: 0.02 });
+    const catalogStainless = !fireclayFarm && !isGunmetalBlack && Boolean(sink.pelicanProfileId);
+    const apronMaterial = fireclayFarm ? fireclay : steel;
     const apron = new THREE.Mesh(
       new RoundedBoxGeometry(
         side === "left" || side === "right" ? apronThickness : width,
         exteriorHeight,
         side === "left" || side === "right" ? depth : apronThickness,
-        4,
-        Math.min((1 / 8) * INCH, apronThickness * 0.3),
+        5,
+        Math.min(0.25 * INCH, apronThickness * 0.4),
       ),
       apronMaterial,
     );
@@ -11578,42 +11563,14 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       farmhouseApronTopY(countertopTop) - exteriorHeight / 2,
       centerZ + direction * edgeInset,
     );
-    apron.userData = { sinkApronFront: true, sinkApronMaterial: isGunmetalBlack ? "gunmetal-black" : isSourceMeasuredStainlessApron ? "stainless-steel" : "fireclay", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId };
+    apron.userData = {
+      sinkApronFront: true,
+      sinkApronMaterial: isGunmetalBlack ? "gunmetal-black" : catalogStainless ? "stainless-steel" : "fireclay",
+      sinkApronHeightIn: apronHeightIn,
+      fixtureDetail: true,
+      pelicanProfileId: sink.pelicanProfileId,
+    };
     addFixtureNode(apron);
-    // Full-width basin wall welded to the inside of the apron. Its top is the
-    // bowl color, not a counter, and it closes the cabinet that otherwise shows
-    // between the thin wall and the bowl.
-    const lateral = side === "left" || side === "right" ? depth : width;
-    const shellDepth = Math.max(farmBowlReach + 0.06, 0.08);
-    const shellHeight = Math.max(0.2, bowlHeight + (1 / 16) * INCH);
-    const shellBox = new THREE.BoxGeometry(
-      side === "left" || side === "right" ? shellDepth : lateral,
-      shellHeight,
-      side === "left" || side === "right" ? lateral : shellDepth,
-    );
-    const shellMaterial = new THREE.MeshPhysicalMaterial({
-      color: basinInterior.color.clone(),
-      metalness: basinInterior.metalness,
-      roughness: basinInterior.roughness,
-      side: THREE.DoubleSide,
-    });
-    const shell = new THREE.Mesh(withoutFaces(shellBox.toNonIndexed(), (normal) => {
-      if (side === "left") return normal.x < -0.5;
-      if (side === "right") return normal.x > 0.5;
-      if (side === "bottom") return normal.z > 0.5;
-      return normal.z < -0.5;
-    }), shellMaterial);
-    shellBox.dispose();
-    shell.geometry.computeVertexNormals();
-    const overlap = 0.02;
-    shell.position.set(
-      apron.position.x - sidewaysDirection * (apronThickness / 2 - overlap + shellDepth / 2),
-      farmhouseApronTopY(countertopTop) - shellHeight / 2,
-      apron.position.z - direction * (apronThickness / 2 - overlap + shellDepth / 2),
-    );
-    shell.renderOrder = 19;
-    shell.userData = { sinkApronBasin: true, fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId };
-    addFixtureNode(shell);
   }
   if (sink.type === "double" || measuredDoubleBowl) {
     const dividerMaterial = sinkInteriorStencilMaterial(steel.clone(), sinkStencilRef);
