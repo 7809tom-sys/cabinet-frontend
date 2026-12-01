@@ -34,6 +34,8 @@ import { formatEighthInches } from "@/lib/design";
 import { isTemporaryOneDollarFreeShippingOrder } from "@shared/temporaryCheckoutTest";
 import { isCatalogFreeShippingFlag } from "@shared/freeShippingItem";
 import { ShippingQuoteBox, ShippingQuoteResults } from "@/components/shipping/ShippingQuoteBox";
+import { PreviewPurchasesDisabledNotice } from "@/components/order/PreviewPurchasesDisabledNotice";
+import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 import { cartItemsToShippingQuote, quotesForCartIndexes, type PublicVendorQuote } from "@/components/shipping/cartShippingQuote";
 
 export { CART_PREFILL_KEY, cartPrefillStorageKey };
@@ -163,6 +165,7 @@ export default function Cart() {
 
   const requestOrder = (event?: { preventDefault?: () => void }) => {
     event?.preventDefault?.();
+    if (purchasesDisabled()) return;
     if (items.length === 0) return;
     // Live prices and the quote ZIP are written to both stores. Checkout also
     // rebuilds from the localStorage cart, so a blocked sessionStorage or a
@@ -195,6 +198,7 @@ export default function Cart() {
         <p className="text-muted-foreground mb-8">
           {t("crt_empty_sub")}
         </p>
+        <PreviewPurchasesDisabledNotice className="mx-auto mb-8 max-w-md text-left" />
         <div className="flex flex-wrap justify-center gap-3">
           <Button asChild>
             <Link href={currentAffiliateSlug ? `/store/${currentAffiliateSlug}` : "/catalog"}>{t("crt_browse_catalog")}</Link>
@@ -297,6 +301,9 @@ export default function Cart() {
                     ) : null}
                     {item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping) && (
                       <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">Free shipping</Badge>
+                    )}
+                    {item.needsReview && (
+                      <Badge data-testid="cart-slab-needs-review" className="border-amber-300 bg-amber-100 text-[10px] text-amber-950 hover:bg-amber-100">Needs review</Badge>
                     )}
                   </div>
                   <p className="mt-0.5 text-sm text-foreground leading-snug">{item.name}</p>
@@ -520,6 +527,7 @@ export default function Cart() {
               />
             </div>
           ) : null}
+          <PreviewPurchasesDisabledNotice className="mb-3" />
           <p className="mb-2 text-center text-xs text-muted-foreground">
             Review delivery and the final Stripe payment total before placing your order.
           </p>
@@ -527,6 +535,7 @@ export default function Cart() {
             type="button"
             className="w-full"
             size="lg"
+            disabled={purchasesDisabled()}
             onClick={requestOrder}
           >
             <><Lock className="mr-1.5 h-4 w-4" /> Continue to secure checkout</>

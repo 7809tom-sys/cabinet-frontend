@@ -36,6 +36,11 @@ export type CartItem = {
   bundleRole?: "top" | "bottom" | "sink" | "grid";
   /** Explanation of box-quantity calculation (e.g. "30 sq ft × 15% → 4 boxes") */
   qtyNote?: string;
+  /**
+   * Countertop pieces were given as a cut layout but could not be fitted.
+   * Quantity is 0 and the price is empty so checkout does not bill a guessed slab count.
+   */
+  needsReview?: boolean;
   /** Product image URL (for pelican products, surfaces, etc.) */
   imageUrl?: string | null;
   /** Catalog image URL for cabinet products (from catalogImageUrl field) */

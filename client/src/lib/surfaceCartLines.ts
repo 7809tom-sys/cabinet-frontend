@@ -50,6 +50,11 @@ export type SurfaceCartLine = {
   qty: number;
   /** When qty was auto-calculated from area, this note explains the math. */
   qtyNote?: string;
+  /**
+   * A cut layout was given, but the pieces could not be fitted onto the slab.
+   * The line is kept visible and is not given a guessed slab count or price.
+   */
+  needsReview?: true;
   /** Shared by the sink and its bottom grid so Cart shows one package group. */
   bundleId?: string;
   bundleLabel?: string;
@@ -134,10 +139,14 @@ export type RoomAreas = {
  * per the owner's rule in lib/mosaicBacksplashWaste.ts. Field tile keeps 1.15.
  *
  * Countertop products use their authoritative stored whole-slab dimensions.
- * With the fabrication sheet, each break-to-break piece is fitted onto those
- * slabs (whole for "No seams", cut at the shown seams for "Seams"; Tom,
- * Nov 30 2026). Without it, the old fallback applies:
+ * With a fabrication cut layout, each break-to-break piece is fitted onto those
+ * slabs (Tom, Nov 30 2026). "No seams" keeps a piece whole only when it fits on
+ * one slab; a piece bigger than the slab is still cut so the parts can be
+ * billed. "Seams" may add the cuts that use fewer slabs. No seam choice counts
+ * as "No seams". Without a cut layout, the old fallback applies:
  *   slabs = ceil( exact rendered countertop area / slab square feet )
+ * A cut layout that cannot be fitted is not replaced with that guess. The line
+ * is flagged for review and left unpriced.
  *
  * Otherwise quantity defaults to 1 per selected product.
  * Unpriced (quote-only) picks are skipped.
@@ -186,6 +195,7 @@ export function buildSurfaceCartLines(
     const label = s.size ? `${s.category} · ${s.size}` : s.category;
     let qty = 1;
     let qtyNote: string | undefined;
+    let needsReview = false;
     if (fixtureQuantities?.has(s.id)) {
       qty = Math.max(0, Math.floor(fixtureQuantities.get(s.id) ?? 0));
       if (qty === 0) continue;
@@ -208,12 +218,29 @@ export function buildSurfaceCartLines(
           : areas.countertopSqFt ?? 0;
       const slabSqFt = countertopSlabSquareFeet(s.size);
       const scope = s.countertopScope === "perimeter" || s.countertopScope === "island" ? s.countertopScope : "all";
-      const plan = areas.countertopSlabSheet ? countertopSlabPlan(areas.countertopSlabSheet, s.size, scope) : null;
+      // An empty sheet is not a cut layout. Area math stays available until the
+      // fabrication sheet actually has pieces to fit.
+      const cutLayout = areas.countertopSlabSheet
+        && !areas.countertopSlabSheet.empty
+        && areas.countertopSlabSheet.runs.some((run) => run.planOutline.length >= 3);
+      const plan = cutLayout ? countertopSlabPlan(areas.countertopSlabSheet, s.size, scope) : null;
       const fit = plan ? (areas.countertopSeamMode === "seams" ? plan.seams : plan.noSeams) : null;
-      if (plan && fit && fit.slabCount > 0) {
+      const fitted = plan != null && fit != null && fit.slabCount > 0 && fit.unplaced.length === 0;
+      if (fitted && plan && fit) {
         qty = fit.slabCount;
         const scopeNote = s.countertopScope === "perimeter" ? " (wall runs)" : s.countertopScope === "island" ? " (island)" : "";
         qtyNote = `${slabFitNote(fit, plan.slab)}${scopeNote}`;
+      } else if (cutLayout) {
+        // A provided layout that places nothing, or leaves a piece off the slab,
+        // must not fall back to square feet. That guess underbills (a 150×42
+        // island is two slabs, and area math would say one).
+        needsReview = true;
+        qty = 0;
+        const scopeNote = s.countertopScope === "perimeter" ? " for the wall runs" : s.countertopScope === "island" ? " for the island" : "";
+        const why = fit && fit.unplaced.length > 0
+          ? `${fit.unplaced.join(", ")} ${fit.unplaced.length === 1 ? "does" : "do"} not fit this slab even when cut`
+          : "the cut layout could not be fitted on this slab";
+        qtyNote = `Needs review: ${why}${scopeNote}. A slab count was not guessed from square feet.`;
       } else if (rawArea > 0 && slabSqFt) {
         qty = Math.ceil(rawArea / slabSqFt);
         const scopeNote = s.countertopScope === "perimeter" ? " wall-run" : s.countertopScope === "island" ? " island" : "";
@@ -286,12 +313,13 @@ export function buildSurfaceCartLines(
       styleLabel: label,
       distributorId: null,
       tier,
-      unitPrice: s.sellPrice,
+      unitPrice: needsReview ? null : s.sellPrice,
       priceLocked: true,
       productKind: "surface",
       pelicanProductId: s.id,
       category: s.category,
       qty,
+      ...(needsReview ? { needsReview: true as const } : {}),
       ...(qtyNote ? { qtyNote } : {}),
       ...bundleFields,
     });

@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { CreditCard, Lock, CheckCircle2, Truck, Loader2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { orderAccessTokenInput } from "@/lib/orderCheckoutAuth";
+import { PreviewPurchasesDisabledNotice } from "@/components/order/PreviewPurchasesDisabledNotice";
+import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 
 // Minimal typing for the Accept.js global injected by the gateway script.
 type AcceptResponse = {
@@ -97,6 +99,7 @@ export default function PayWithCard({
   const freightOk = presetFreightCents != null;
 
   const handlePay = useCallback(() => {
+    if (purchasesDisabled()) return;
     if (!config?.enabled) return;
     if (!freightOk) {
       toast.error(t("pay_enter_shipping_err"));
@@ -245,7 +248,8 @@ export default function PayWithCard({
           </div>
         </fieldset>
 
-        <Button onClick={handlePay} disabled={processing || !freightOk || !scriptReady} className="w-full gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">
+        <PreviewPurchasesDisabledNotice />
+        <Button onClick={handlePay} disabled={purchasesDisabled() || processing || !freightOk || !scriptReady} className="w-full gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">
           {processing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
           {processing ? t("pay_processing") : freightOk ? t("pay_pay_now") : t("pay_enter_shipping_cta")}
         </Button>
