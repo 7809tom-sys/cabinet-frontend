@@ -64,7 +64,7 @@ export { threeDLatticeRackLayout };
 import { islandCountertopRects, islandCountertopVisibleRects, islandRaisedBarRects, islandFaceFitMeasure } from "@/lib/islandScene";
 import { furniturePlanFrame, resolvedFurnitureDimensions } from "@/lib/design";
 import { farmhouseSinkBaseFaceLayout, FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
-import { applyApronFrontCountertopNotches, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
+import { applyApronFrontCountertopNotches, farmCounterOpening, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
 import { angledWallTransitionFootprint } from "@/lib/angledWallFiller";
 import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShellVertices, wallAngle as polygonWallAngle } from "@/lib/polygonRoom";
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
@@ -11249,9 +11249,14 @@ export function farmhouseUndermountTopY(countertopTop: number): number {
   return countertopTop - STD.COUNTERTOP_THICKNESS * INCH - (1 / 16) * INCH;
 }
 
-/** Top of the apron: the underside of the 1.5" counter, not the counter surface. */
+/** Top of the side and back rims: the underside of the 1.5" counter. */
 export function farmhouseApronTopY(countertopTop: number): number {
   return countertopTop - STD.COUNTERTOP_THICKNESS * INCH;
+}
+
+/** Exposed top of the apron front wall: the same line as the counter top. */
+export function farmhouseApronFaceTopY(countertopTop: number): number {
+  return countertopTop;
 }
 
 /**
@@ -11545,17 +11550,20 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     // bowl-height fallback (10 in when the fixture has neither).
     const apronHeightIn = sink.exteriorHeight ?? sink.bowlHeight ?? 10;
     const exteriorHeight = Math.max(apronHeightIn * INCH, 0.18);
-    // About an inch thick, with slightly rounded corners, so the face reads
-    // as an apron and not a flat block. The front stays 0.5 in proud of the doors.
+    // A one-inch front wall. Its top is the counter line, exposed because the
+    // slab stops at the sides. The plan front is half an inch proud of the counter edge.
     const apronThickness = 1 * INCH;
+    const apronFaceTop = farmhouseApronFaceTopY(countertopTop);
     const side = sink.wallSide ?? "top";
+    const apronOpening = farmCounterOpening(sink);
+    const apronLateral = (apronOpening && apronOpening.holeLateralIn > 1 ? apronOpening.holeLateralIn : (side === "left" || side === "right" ? depth : width) / INCH) * INCH;
     const catalogStainless = !fireclayFarm && !isGunmetalBlack && Boolean(sink.pelicanProfileId);
     const apronMaterial = fireclayFarm ? fireclay : steel;
     const apron = new THREE.Mesh(
       new RoundedBoxGeometry(
-        side === "left" || side === "right" ? apronThickness : width,
+        side === "left" || side === "right" ? apronThickness : apronLateral,
         exteriorHeight,
-        side === "left" || side === "right" ? depth : apronThickness,
+        side === "left" || side === "right" ? apronLateral : apronThickness,
         5,
         Math.min(0.25 * INCH, apronThickness * 0.4),
       ),
@@ -11573,7 +11581,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     const sidewaysDirection = side === "left" ? 1 : side === "right" ? -1 : 0;
     apron.position.set(
       centerX + sidewaysDirection * edgeInset,
-      farmhouseApronTopY(countertopTop) - exteriorHeight / 2,
+      apronFaceTop - exteriorHeight / 2,
       centerZ + direction * edgeInset,
     );
     apron.userData = {

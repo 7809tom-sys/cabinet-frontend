@@ -6451,7 +6451,7 @@ describe("interactive 3D room scene helpers", () => {
     expect(bowlBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(countertopTop), 5);
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(apronBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
+    expect(apronBounds.max.y).toBeCloseTo(countertopTop, 4);
     expectFarmOpeningUnderTheSlab(root, sink);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
@@ -7952,7 +7952,8 @@ describe("interactive 3D room scene helpers", () => {
     let apron: THREE.Object3D | null = null;
     root.traverse((node) => { if (node.userData.sinkApronFront) apron = node; });
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(apronBounds.max.z - apronBounds.min.z).toBeCloseTo(2, 12);
+    expect(apronBounds.max.z - apronBounds.min.z).toBeLessThan(2);
+    expect(apronBounds.max.z - apronBounds.min.z).toBeGreaterThan(1.5);
     expect(apron?.position.x).toBeGreaterThan(sinkFixtureTransform({ x: 24, y: 48, width: 18, depth: 24 } as never).x);
   });
 
@@ -7967,8 +7968,8 @@ describe("interactive 3D room scene helpers", () => {
     const countertopTop = sinkFixtureTransform(sink).countertopTop;
     expect(apron).not.toBeNull();
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronTopY(countertopTop), 5);
-    expect(apronBounds.max.y).toBeLessThanOrEqual(countertopTop - STD.COUNTERTOP_THICKNESS / 12 + 1e-4);
+    expect(apronBounds.max.y).toBeCloseTo(countertopTop, 4);
+    expect(apronBounds.max.y).toBeLessThanOrEqual(countertopTop + 1e-4);
     expectFarmOpeningUnderTheSlab(root, sink);
     let bowlTop = -Infinity;
     root.traverse((node) => { if (node.userData.sinkBowl) bowlTop = Math.max(bowlTop, new THREE.Box3().setFromObject(node).max.y); });
@@ -8074,12 +8075,11 @@ describe("interactive 3D room scene helpers", () => {
     const slab = counters.find((mesh) => mesh.userData.standardRunCountertop);
     expect(slab).toBeDefined();
     const slabBox = new THREE.Box3().setFromObject(slab!);
-    // The front edge continues across the run, in front of the apron.
-    expect(slabBox.max.z).toBeGreaterThan(front - 0.02);
+    // The apron face is proud of the counter. The slab does not cross in front of it.
+    expect(front).toBeGreaterThan(slabBox.max.z - 0.01);
     const counterTop = slabBox.max.y;
-    const underside = counterTop - 1.5 / 12;
-    expect(apronBox.max.y).toBeLessThanOrEqual(underside + 1e-3);
-    expect(apronBox.max.y).toBeCloseTo(underside, 2);
+    expect(apronBox.max.y).toBeLessThanOrEqual(counterTop + 1e-4);
+    expect(apronBox.max.y).toBeGreaterThan(counterTop - 1.5 / 12);
     let above = 0;
     root.traverse((node) => {
       if (!node.userData.sinkApronFront && !node.userData.sinkRim && !node.userData.sinkBowl && !node.userData.sinkBowlDivider) return;
@@ -8104,10 +8104,7 @@ describe("interactive 3D room scene helpers", () => {
     const apronBounds = new THREE.Box3().setFromObject(apron!);
     const underside = countertopTop - STD.COUNTERTOP_THICKNESS / 12;
     expect(bowlBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
-    expect(apronBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
-    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronTopY(countertopTop), 5);
-    expect(apronBounds.max.y).toBeCloseTo(countertopTop - STD.COUNTERTOP_THICKNESS / 12, 5);
-    expect(apronBounds.max.y).toBeLessThan(countertopTop - 1 / 12);
+    expect(apronBounds.max.y).toBeCloseTo(countertopTop, 4);
     expect(root.children.find((node) => node.userData.sinkRimSide === "front")).toBeUndefined();
     const backRim = root.children.find((node) => node.userData.sinkRimSide === "back");
     const backTop = new THREE.Box3().setFromObject(backRim!).max.y;

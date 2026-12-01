@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { farmhouseSinkApronPastCarcassIn } from "./farmhouseSinkBaseFace";
 import { findSmallGapFillerOpportunity } from "./smallGapFiller";
 import {
 	  isCornerCabinet, isAngledWallCabinet, isProtectedCornerCabinet, requiresRoomCornerPlacement, cornerClipPath, centerDistance, formatInches,
@@ -4261,7 +4262,7 @@ describe("sink base + sink fixture handling (Design Tool fixes)", () => {
 	    const base = cab({ masterCode: "FSB-36", description: '36" Farmhouse Sink Base', x: 24, y: 0, width: 36, depth: 24, rotation: 0, placement: "base" });
 	    const sink = makeSinkForCabinet("farmhouse", base, ROOM_12x10, { width: 32.625, depth: 18 });
 	    expect(sink.x).toBeCloseTo(25.6875, 8);
-	    expect(sink.y + sink.depth).toBeCloseTo(24 + 1.13, 5);
+	    expect(sink.y + sink.depth).toBeCloseTo(24 + farmhouseSinkApronPastCarcassIn(), 5);
 	  });
 
   it("does NOT mistake look-alike non-sink families for sink bases", () => {

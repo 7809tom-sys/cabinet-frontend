@@ -16,8 +16,14 @@
 /** The apron hangs 10" below the counter top; 8.5" of that covers the cabinet face
  *  (the counter slab itself covers the top 1.5"). */
 export const FARMHOUSE_SINK_APRON_DROP_IN = 8.5;
-/** The installed apron projects at most about 1" past the door face. */
+/** Placeholder apron on an empty farm base, measured past the door face. */
 export const FARMHOUSE_SINK_APRON_PROUD_IN = 0.5;
+/** A standard base counter overhangs the carcass by 1.5". */
+export const FARM_COUNTER_FRONT_OVERHANG_IN = 1.5;
+/** The installed apron stands this far proud of the cabinet doors. */
+export const FARM_APRON_PROUD_OF_DOORS_IN = 1.25;
+/** Thickness of the exposed apron front wall. */
+export const FARMHOUSE_SINK_APRON_WALL_IN = 1;
 /**
  * How far the 3D door face sits past the carcass box.
  * The front group is seated at carcassFront + 0.052/2 + 0.004 ft, and the
@@ -26,9 +32,12 @@ export const FARMHOUSE_SINK_APRON_PROUD_IN = 0.5;
  */
 export const FARMHOUSE_SINK_DOOR_FACE_PAST_CARCASS_IN = 0.63;
 
-/** Apron front face, measured past the sink-base carcass (box) front. */
+/**
+ * Apron front face, measured past the sink-base carcass. 1.25 inches proud of
+ * the door face, which is inside the 1 to 1.5 inch range.
+ */
 export function farmhouseSinkApronPastCarcassIn(): number {
-  return FARMHOUSE_SINK_DOOR_FACE_PAST_CARCASS_IN + FARMHOUSE_SINK_APRON_PROUD_IN;
+  return FARMHOUSE_SINK_DOOR_FACE_PAST_CARCASS_IN + FARM_APRON_PROUD_OF_DOORS_IN;
 }
 /** Doors are only used from this width up as a pair; narrower bases get one door. */
 export const FARMHOUSE_SINK_TWO_DOOR_MIN_WIDTH_IN = 27;
