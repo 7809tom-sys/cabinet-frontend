@@ -2298,6 +2298,11 @@ export function runAutoDesignLayout(rawArgs: {
     });
     working = matchedAfterRepack.placed;
     notes.push(...matchedAfterRepack.notes);
+    // Keep what this pass says about a run it re-tiled around a window or a bridge board: the final
+    // pass finds that run already matched and says nothing, so dropping it lost the only report. Its
+    // "kept" findings are not carried over: later passes can still fix those runs, and the final pass
+    // reports whichever are still true.
+    reviewFindings.push(...matchedAfterRepack.findings.filter((finding) => finding.code.startsWith("upper-narrowed-for-")));
     // The openings and dead corners named before this pass were re-planned; keep only what is still true.
     const stale = new Set(["leftover-real-cabinets-first", "real-cabinets-before-filler"]);
     for (let i = reviewFindings.length - 1; i >= 0; i--) {
@@ -2580,7 +2585,8 @@ export function runAutoDesignLayout(rawArgs: {
   });
   working = matchedFinal.placed;
   notes.push(...matchedFinal.notes);
-  reviewFindings.push(...matchedFinal.findings);
+  reviewFindings.push(...matchedFinal.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
+    && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
   // Lazy Susan corner uppers (Tom, Nov 18 2026; see autoDesignLazySusanCornerUppers).
   // Runs after the last upper re-tile so nothing later replaces or merges these pieces.
   const lazySusanUppers = applyLazySusanCornerUppers({
