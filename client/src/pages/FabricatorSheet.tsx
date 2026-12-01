@@ -12,6 +12,9 @@ import {
 } from "@/lib/design";
 import { islandCountertopVisibleRects } from "@/lib/islandScene";
 import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
+import { fabricatorSlabPlan, wallRunSeams, type FabricatorDraft } from "@/lib/fabricatorSheetSeams";
+import { slabFitNote } from "@/lib/countertopSlabPieces";
+import { CountertopPiecePlan, CountertopSlabSheets } from "@/components/design/CountertopSlabLayoutDrawing";
 
 /**
  * Fabricator Countertop Sheet — a dimensioned top-down drawing showing:
@@ -19,13 +22,13 @@ import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
  * 2. Sink cutout locations and sizes
  * 3. Edge profile specification per exposed edge
  * 4. Material, thickness, and backsplash height
- * 5. Seam locations for slabs > 120" (industry standard max slab length)
+ * 5. Seam locations: the same cuts the cart counts (shared per-piece fitter),
+ *    on the chosen slab's size with the customer's seam choice; never over a
+ *    dishwasher, 4 in off the sink unless a cut on its center line saves a slab.
  *
  * Reads design from localStorage (same draft as DesignTool).
  * Print-optimized with @media print CSS.
  */
-
-const MAX_SLAB_LENGTH_IN = 120; // industry standard max before seam
 
 function getDraftKey(): string {
   try {
@@ -44,6 +47,9 @@ interface DraftSnapshot {
   countertopMaterialId?: string | null;
   edgeProfileId?: string | null;
   backsplashMaterialId?: string | null;
+  ponyWalls?: FabricatorDraft["ponyWalls"];
+  selectedSurfaces?: FabricatorDraft["selectedSurfaces"];
+  countertopSeamMode?: unknown;
 }
 
 // Merge adjacent countertop surfaces on the same wall into continuous runs
@@ -204,6 +210,8 @@ export default function FabricatorSheet() {
     return { width: draft.island.width, depth: draft.island.depth };
   }, [draft]);
 
+  // The cuts, from the same fitter as the cart and the seam step.
+  const slabPlan = useMemo(() => fabricatorSlabPlan(draft), [draft]);
   const material = useMemo(() => countertopMaterial(draft?.countertopMaterialId), [draft]);
   const ep = useMemo(() => edgeProfile(draft?.edgeProfileId), [draft]);
   const area = useMemo(() => {
@@ -316,8 +324,7 @@ export default function FabricatorSheet() {
           const svgH = run.depth * PPI + 80;
           const ox = 30; // origin offset x
           const oy = 15; // origin offset y
-          const needsSeam = run.length > MAX_SLAB_LENGTH_IN;
-          const seamPos = needsSeam ? Math.round(run.length / 2) : 0;
+          const seams = slabPlan ? wallRunSeams(slabPlan.fit, draft.room, run.wall, run) : [];
 
           return (
             <div key={idx} className="break-inside-avoid">
@@ -398,22 +405,22 @@ export default function FabricatorSheet() {
                   </g>
                 ))}
 
-                {/* Seam line */}
-                {needsSeam && (
-                  <g>
+                {/* Seam lines: the fitter's cuts across this run (orange = needs a look). */}
+                {seams.map((seam) => (
+                  <g key={`seam-${seam.offsetIn}`} data-testid="fabricator-seam" data-seam-offset={seam.offsetIn} data-seam-flagged={seam.flagged ? "true" : "false"}>
                     <line
-                      x1={ox + seamPos * PPI} y1={oy - 2}
-                      x2={ox + seamPos * PPI} y2={oy + run.depth * PPI + 2}
-                      stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="6,3"
+                      x1={ox + seam.offsetIn * PPI} y1={oy - 2}
+                      x2={ox + seam.offsetIn * PPI} y2={oy + run.depth * PPI + 2}
+                      stroke={seam.flagged ? "#f97316" : "#dc2626"} strokeWidth={1.5} strokeDasharray="6,3"
                     />
                     <text
-                      x={ox + seamPos * PPI} y={oy + run.depth * PPI + 24}
-                      textAnchor="middle" fontSize="7" fill="#f59e0b" fontWeight="600"
+                      x={ox + seam.offsetIn * PPI} y={oy + run.depth * PPI + 24}
+                      textAnchor="middle" fontSize="7" fill={seam.flagged ? "#f97316" : "#dc2626"} fontWeight="600"
                     >
-                      SEAM ({formatDim(seamPos)} from left)
+                      SEAM ({formatDim(seam.offsetIn)} from left)
                     </text>
                   </g>
-                )}
+                ))}
 
                 {/* Dimension: length (bottom) */}
                 <DimLine
@@ -432,6 +439,31 @@ export default function FabricatorSheet() {
             </div>
           );
         })}
+
+        {/* Slab cuts: the same pieces, cuts and slab count as the cart. */}
+        {slabPlan && (
+          <div className="break-inside-avoid space-y-2" data-testid="fabricator-slab-cuts">
+            <h3 className="text-sm font-bold text-gray-700">
+              Slab cuts — {slabPlan.mode === "seams" ? "Seams approved" : "No seams"} on {slabPlan.plan.slab.lengthIn}″ × {slabPlan.plan.slab.widthIn}″ slabs = {slabPlan.fit.slabCount} {slabPlan.fit.slabCount === 1 ? "slab" : "slabs"}
+            </h3>
+            <p className="text-xs text-gray-600" data-testid="fabricator-slab-note">{slabFitNote(slabPlan.fit, slabPlan.plan.slab)}.</p>
+            {!slabPlan.slabFromProduct && (
+              <p className="text-xs font-medium text-amber-700">No countertop slab with a size is picked, so a Pelican standard {slabPlan.slabSizeText} slab is assumed.</p>
+            )}
+            {!slabPlan.modeChosen && (
+              <p className="text-xs font-medium text-amber-700">The customer has not chosen Seams / No seams yet; No seams is shown.</p>
+            )}
+            {(slabPlan.fit.flagged ?? []).map((flag, i) => (
+              <p key={i} className="text-xs font-medium text-orange-600" data-testid="fabricator-seam-flag">{flag.label}: {flag.note}.</p>
+            ))}
+            <div className="max-w-[700px]">
+              <CountertopPiecePlan plan={slabPlan.plan} fit={slabPlan.fit} showSeams testId="fabricator-piece-plan" />
+            </div>
+            <div className="max-w-[700px]">
+              <CountertopSlabSheets plan={slabPlan.plan} fit={slabPlan.fit} testId="fabricator-slab-sheets" />
+            </div>
+          </div>
+        )}
 
         {/* Island */}
         {islandRun && (
@@ -541,10 +573,10 @@ export default function FabricatorSheet() {
           ))}
           <li>Standard overhang: 1.5" past cabinet face. Verify with installer.</li>
           <li>Sink cutouts are centered on the sink base cabinet. Confirm exact template with plumber.</li>
-          {runs.some((r) => r.length > MAX_SLAB_LENGTH_IN) && (
+          {slabPlan && slabPlan.fit.cutLines.length > 0 && (
             <li className="text-amber-700 font-medium">
-              Seam required: one or more runs exceed {MAX_SLAB_LENGTH_IN}" ({formatDim(MAX_SLAB_LENGTH_IN)}).
-              Seam location shown is approximate — adjust for aesthetics and structural integrity.
+              Seams are placed by slab size ({slabPlan.plan.slab.lengthIn}″ × {slabPlan.plan.slab.widthIn}″): never over a dishwasher, 4″ or more off a sink or cooktop cutout,
+              and through a sink's center line only when that saves a slab. Islands get one seam centered on their length when they don't fit one slab.
             </li>
           )}
           <li>Edge profile: {ep.name} on all exposed (front-facing) edges. Back edges against wall remain raw/polished flat.</li>

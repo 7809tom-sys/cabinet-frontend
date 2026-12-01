@@ -27,7 +27,7 @@ describe("countertop seam confirmation", () => {
     render(<CountertopSeamConfirmDialog open onOpenChange={() => {}} sheet={tomsUKitchen()} slabSizeText={'138" x 79"'} productName="Super Jumbo" value={null} onChoose={() => {}} />);
     expect(screen.getByTestId("countertop-seam-plan-no-seams").querySelectorAll('[data-seam="shown"]')).toHaveLength(1);
     expect(screen.getByTestId("countertop-seam-plan-no-seams").querySelectorAll('[data-sink="shown"]')).toHaveLength(1);
-    expect(screen.getByTestId("countertop-seam-sink-note").textContent).toContain("within 3″");
+    expect(screen.getByTestId("countertop-seam-sink-note").textContent).toContain("4″ or more off the sink");
   });
 
   it("still asks when the product has no slab size, without inventing a count", () => {

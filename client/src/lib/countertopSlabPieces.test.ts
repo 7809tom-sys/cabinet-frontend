@@ -120,13 +120,14 @@ describe("Tom's U kitchen (144 x 120, 45 degree corners in both back corners)", 
     }
   });
 
-  it("keeps every cut at least 3 in from the sink", () => {
+  it("keeps every cut at least 4 in from the sink (no sink-center cut: it saves nothing here)", () => {
     const { plan } = counts(SUPER_JUMBO);
     expect(plan.sinkFound).toBe(true);
     const sink = plan.pieces[0]!.sinks[0]!;
     for (const fit of [plan.noSeams, plan.seams]) {
       expect(fit.sinksChecked).toBeGreaterThan(0);
       for (const c of fit.cutLines) expect(segToPolyGap(c.from, c.to, sink.outline)).toBeGreaterThanOrEqual(SINK_SEAM_CLEARANCE_IN - 0.05);
+      expect(fit.sinkCenterCuts).toBe(0);
     }
   });
 });
@@ -140,8 +141,10 @@ describe("seams off the sink", () => {
     const fit = plan.noSeams;
     expect(fit.cutLines).toHaveLength(1);
     const x = fit.cutLines[0]!.from.x;
-    // Not at the even 75: at least 3 in clear of the 58.5-91.5 cutout.
-    expect(x <= 58.5 - 3 + 1e-6 || x >= 91.5 + 3 - 1e-6).toBe(true);
+    // Not at the sink's center (75 saves no slab here): at least 4 in clear of the 58.5-91.5 cutout.
+    expect(SINK_SEAM_CLEARANCE_IN).toBe(4);
+    expect(x <= 58.5 - 4 + 1e-6 || x >= 91.5 + 4 - 1e-6).toBe(true);
+    expect(fit.sinkCenterCuts).toBe(0);
     expect(slabFitProblems(fit, plan.slab)).toEqual([]);
     // Without the sink the cut goes in the middle.
     expect(countertopSlabPlan(sheet([run("long", rect(0, 0, 150, 25.5))]), STANDARD)!.noSeams.cutLines[0]!.from.x).toBeCloseTo(75, 1);
@@ -152,9 +155,37 @@ describe("seams off the sink", () => {
     const zones = countertopSinkBaseZones([sinkBase]);
     expect(zones).toHaveLength(1);
     const xs = zones[0]!.outline.map((p) => p.x);
-    expect([Math.min(...xs), Math.max(...xs)]).toEqual([54, 90]);
+    // The cutout is taken 1.5 in in from each side wall: 33 in, centered on the cabinet.
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([55.5, 88.5]);
     const sheetWithZones = withSlabSinkZones(sheet([run("back", rect(0, 0, 150, 25.5))]), [sinkBase]);
     expect(countertopSlabPlan(sheetWithZones, STANDARD)!.sinkFound).toBe(true);
+  });
+});
+
+describe("dishwashers and islands (Tom, 6:37 and 6:44 PM ET)", () => {
+  it("reads dishwashers from the design and never cuts over one", () => {
+    const dw = { uid: "d", cabinetId: 2, masterCode: "DW24", description: "Dishwasher 24", category: "Appliances", width: 24, depth: 24, height: 34.5, x: 63, y: 0, rotation: 0, placement: "appliance" } as unknown as PlacedCabinet;
+    const withDw = withSlabSinkZones(sheet([run("back", rect(0, 0, 150, 25.5))]), [dw]);
+    const plan = countertopSlabPlan(withDw, STANDARD)!;
+    expect(plan.pieces[0]!.dishwashers).toHaveLength(1);
+    for (const fit of [plan.noSeams, plan.seams]) {
+      expect(fit.dishwashersChecked).toBe(1);
+      for (const c of fit.cutLines) expect(c.from.x <= 62 + 1e-6 || c.from.x >= 88 - 1e-6).toBe(true);
+    }
+  });
+
+  it("an island stays whole when it fits, else gets one centered seam", () => {
+    const small = countertopSlabPlan(sheet([run("isl", rect(0, 0, 96, 42), "island")]), STANDARD)!;
+    expect(small.pieces[0]!.scope).toBe("island");
+    expect(small.noSeams.cutLines).toHaveLength(0);
+    expect(small.seams.cutLines).toHaveLength(0);
+    const long = countertopSlabPlan(sheet([run("isl", rect(0, 0, 150, 42), "island")]), STANDARD)!;
+    for (const fit of [long.noSeams, long.seams]) {
+      expect(fit.cutLines.map((c) => c.from.x)).toEqual([75]);
+      expect(fit.flagged).toEqual([]);
+      expect(slabFitProblems(fit, long.slab)).toEqual([]);
+    }
+    expect(countertopSlabLayout(sheet([run("isl", rect(0, 0, 150, 42), "island")]), STANDARD, "no-seams")!.pieces[0]!.island).toBe(true);
   });
 });
 

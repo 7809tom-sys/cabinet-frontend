@@ -44,14 +44,25 @@ export function CountertopPiecePlan({ plan, fit, showSeams, testId }: { plan: Co
       {plan.pieces.flatMap((piece) => piece.joints.map((joint, i) => (
         <line key={`${piece.id}-joint-${i}`} x1={joint.from.x} y1={joint.from.y} x2={joint.to.x} y2={joint.to.y} stroke={fill} strokeWidth={unit * 0.34} />
       )))}
-      {/* Sink cutouts: no cut falls over one or within 3 in of it. */}
+      {/* Sink cutouts: cuts stay 4 in off one; on its center line only when that saves a slab. */}
       {plan.pieces.flatMap((piece) => piece.sinks.map((sink, i) => (
         <path key={`${piece.id}-sink-${i}`} data-sink="shown" d={path(sink.outline)} fill="#dbeafe" fillOpacity={0.7} stroke="#2563eb" strokeWidth={unit * 0.12} strokeDasharray={`${unit * 0.4} ${unit * 0.3}`} />
       )))}
-      {(showSeams || fit.oversize.length > 0) && fit.seamLines.map((seam, i) => (
-        <line key={`seam-${i}`} data-seam="shown" x1={seam.from.x} y1={seam.from.y} x2={seam.to.x} y2={seam.to.y}
-          stroke="#dc2626" strokeWidth={unit * 0.3} strokeDasharray={`${unit * 0.6} ${unit * 0.4}`} />
-      ))}
+      {/* Dishwashers (no cut over one) and cooktop cutouts (4 in clear). */}
+      {plan.pieces.flatMap((piece) => (piece.dishwashers ?? []).map((zone, i) => (
+        <path key={`${piece.id}-dw-${i}`} data-dishwasher="shown" d={path(zone.outline)} fill="none" stroke="#64748b" strokeWidth={unit * 0.1} strokeDasharray={`${unit * 0.25} ${unit * 0.25}`} />
+      )))}
+      {plan.pieces.flatMap((piece) => (piece.cooktops ?? []).map((zone, i) => (
+        <path key={`${piece.id}-ck-${i}`} data-cooktop="shown" d={path(zone.outline)} fill="#fee2e2" fillOpacity={0.6} stroke="#b91c1c" strokeWidth={unit * 0.1} strokeDasharray={`${unit * 0.4} ${unit * 0.3}`} />
+      )))}
+      {(showSeams || fit.oversize.length > 0) && fit.seamLines.map((seam, i) => {
+        // A cut that breaks a rule (e.g. an island's centered seam over a cooktop) is orange.
+        const flagged = (fit.flagged ?? []).some((f) => f.pieceId === seam.pieceId);
+        return (
+          <line key={`seam-${i}`} data-seam={flagged ? "flagged" : "shown"} x1={seam.from.x} y1={seam.from.y} x2={seam.to.x} y2={seam.to.y}
+            stroke={flagged ? "#f97316" : "#dc2626"} strokeWidth={unit * 0.3} strokeDasharray={`${unit * 0.6} ${unit * 0.4}`} />
+        );
+      })}
       {plan.pieces.map((piece) => {
         const pb = bounds(piece.runOutlines.flat());
         return (

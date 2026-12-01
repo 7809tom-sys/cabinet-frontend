@@ -49,6 +49,9 @@ export function CountertopSeamConfirmDialog({
           {fit.oversize.filter((label) => !fit.unplaced.includes(label)).length > 0 && (
             <p className="text-[11px] text-amber-700">Bigger than one slab, so it is cut where shown even with No seams: {fit.oversize.filter((label) => !fit.unplaced.includes(label)).join(", ")}.</p>
           )}
+          {(fit.flagged ?? []).map((flag, i) => (
+            <p key={`flag-${i}`} className="text-[11px] font-medium text-orange-600" data-testid={`countertop-seam-flag-${mode}`}>{flag.label}: {flag.note}.</p>
+          ))}
           {fit.unplaced.length > 0 && (
             <p className="text-[11px] text-red-700" data-testid={`countertop-seam-unplaced-${mode}`}>Too big for this slab even when cut, so it is not counted: {fit.unplaced.join(", ")}.</p>
           )}
@@ -96,7 +99,7 @@ export function CountertopSeamConfirmDialog({
         {plan && (
           <p className="text-xs text-muted-foreground" data-testid="countertop-seam-sink-note">
             {plan.sinkFound
-              ? "No cut falls over the sink or within 3″ of it (the sink is shown in blue)."
+              ? "Cuts stay 4″ or more off the sink (shown in blue); one goes through the sink's center only when that saves a slab. No cut is ever over a dishwasher."
               : "No sink was found in this design, so the cuts were not checked against a sink."}
           </p>
         )}

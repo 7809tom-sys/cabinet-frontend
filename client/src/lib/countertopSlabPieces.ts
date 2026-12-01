@@ -13,6 +13,10 @@
  * Corners (Tom, 5:51 PM ET): L and U pieces are cut at their corners like a
  * fabricator would, parts are fitted by their real outlines, and no cut falls
  * over a sink cutout or within 3 in of it.
+ * Sinks (6:37 PM ET): cuts stay 4 in off a sink cutout; one on the sink's
+ * center line only when it saves a slab. Never over a dishwasher (1 in clear)
+ * and 4 in off a cooktop. Islands (6:44 PM ET): whole when one slab holds them,
+ * else one seam centered on the length (flagged in orange when that breaks a rule).
  *
  * This file turns the fabrication sheet into pieces (geometry, client side).
  * The fitting itself lives in shared/countertopSlabBilling.ts so the cart, the
@@ -20,6 +24,7 @@
  */
 import type { CountertopFabricationSheet, FabricationPoint, FabricationRun } from "@/lib/countertopFabricationSheet";
 import { isSinkBaseCabinet, placedFootprint, type PlacedCabinet } from "@/lib/design";
+import { isDishwasherItem } from "@/lib/dishwasherPanelRule";
 import {
   fitPiecesOnSlabs,
   isCountertopSeamMode as sharedIsSeamMode,
@@ -56,12 +61,16 @@ export type SlabPiece = {
   /** Where its runs meet. Drawn over so the piece reads as one piece. */
   joints: Segment[];
   frame: PieceFrame;
-  /** Sink cutouts on this piece (plan inches); cuts stay 3 in clear of them. */
+  /** Sink cutouts on this piece (plan inches); cuts stay 4 in clear (center line only when it saves a slab). */
   sinks: SlabSinkZone[];
+  /** Dishwashers under this piece: never a cut over one. */
+  dishwashers: SlabSinkZone[];
+  /** Cooktop cutouts on this piece: cuts stay 4 in clear. */
+  cooktops: SlabSinkZone[];
 };
 
 /** A fabrication sheet plus the sink cabinets found in the design (for cuts). */
-export type SlabSheet = CountertopFabricationSheet & { slabSinkZones?: SlabSinkZone[] | null };
+export type SlabSheet = CountertopFabricationSheet & { slabSinkZones?: SlabSinkZone[] | null; slabDishwasherZones?: SlabSinkZone[] | null };
 
 const rectAround = (c: FabricationPoint, along: number, across: number, angle: number): FabricationPoint[] => {
   const ux = Math.cos(angle);
@@ -74,8 +83,9 @@ const rectAround = (c: FabricationPoint, along: number, across: number, angle: n
 
 /**
  * Sink cabinets in the design (a sink base by its description or code). The
- * cutout size is not known from the cabinet, so the whole cabinet width is
- * kept clear: conservative, never lets a cut land over the sink.
+ * cutout is taken as the cabinet's inside: 1.5 in in from each side wall
+ * (a 36 in base holds a 33 in sink), centered on the cabinet, so the sink's
+ * center line is the cabinet's and a cut 4 in off the cutout sits by the wall.
  */
 export function countertopSinkBaseZones(placed: readonly PlacedCabinet[] | null | undefined): SlabSinkZone[] {
   return (placed ?? []).filter((c) => isSinkBaseCabinet(c)).map((c) => {
@@ -83,14 +93,39 @@ export function countertopSinkBaseZones(placed: readonly PlacedCabinet[] | null 
     const center = { x: (Number(c.x) || 0) + fp.w / 2, y: (Number(c.y) || 0) + fp.d / 2 };
     const width = Number(c.width) || fp.w;
     const depth = Number(c.depth) || fp.d;
-    return { label: `Sink base ${c.masterCode || ""}`.trim(), outline: rectAround(center, width, depth, ((Number(c.rotation) || 0) * Math.PI) / 180) };
+    const along = width > 12 ? width - 3 : width;
+    const across = Math.min(depth, 22);
+    return { label: `Sink base ${c.masterCode || ""}`.trim(), outline: rectAround(center, along, across, ((Number(c.rotation) || 0) * Math.PI) / 180) };
   });
 }
 
-/** The sheet with the design's sink cabinets attached, for the slab cuts. */
+/** Dishwashers in the design, by their full footprint (no cut over one). */
+export function countertopDishwasherZones(placed: readonly PlacedCabinet[] | null | undefined): SlabSinkZone[] {
+  return (placed ?? []).filter((c) => isDishwasherItem(c)).map((c) => {
+    const fp = placedFootprint(c);
+    const center = { x: (Number(c.x) || 0) + fp.w / 2, y: (Number(c.y) || 0) + fp.d / 2 };
+    const width = Number(c.width) || fp.w;
+    const depth = Number(c.depth) || fp.d;
+    return { label: `Dishwasher ${c.masterCode || ""}`.trim(), outline: rectAround(center, width, depth, ((Number(c.rotation) || 0) * Math.PI) / 180) };
+  });
+}
+
+/** The sheet with the design's sink cabinets and dishwashers attached, for the slab cuts. */
 export function withSlabSinkZones<T extends CountertopFabricationSheet | null>(sheet: T, placed: readonly PlacedCabinet[] | null | undefined): T {
   if (!sheet) return sheet;
-  return { ...sheet, slabSinkZones: countertopSinkBaseZones(placed) };
+  return { ...sheet, slabSinkZones: countertopSinkBaseZones(placed), slabDishwasherZones: countertopDishwasherZones(placed) };
+}
+
+/** Cooktop cutouts the fabrication sheet holds, as plan outlines. */
+function sheetCooktopZones(sheet: SlabSheet): SlabSinkZone[] {
+  const zones: SlabSinkZone[] = [];
+  for (const run of sheet.runs ?? []) {
+    for (const cut of run.cutouts ?? []) {
+      if (cut.kind !== "cooktop" || !cut.planCenter) continue;
+      zones.push({ label: cut.label, outline: rectAround(cut.planCenter, cut.alongIn ?? 30, cut.acrossIn ?? 21, pieceFrame(run.planOutline).angle) });
+    }
+  }
+  return zones;
 }
 
 /** Sink cutouts the fabrication sheet holds (sink fixtures), as plan outlines. */
@@ -207,6 +242,8 @@ function scopeOf(run: FabricationRun): SlabScope {
 export function countertopSlabPieces(sheet: SlabSheet | null | undefined): SlabPiece[] {
   if (!sheet || sheet.empty) return [];
   const sinkZones = sheetSinkZones(sheet);
+  const cooktopZones = sheetCooktopZones(sheet);
+  const dishwasherZones = sheet.slabDishwasherZones ?? [];
   const runs = sheet.runs.filter((run) => run.planOutline.length >= 3);
   const parent = runs.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
@@ -219,6 +256,8 @@ export function countertopSlabPieces(sheet: SlabSheet | null | undefined): SlabP
   const groups = new Map<number, FabricationRun[]>();
   runs.forEach((run, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), run]));
   return Array.from(groups.values()).map((members, index) => {
+    const onPiece = (zone: SlabSinkZone) => zone.outline.some((p) => members.some((run) => pointNearPolygon(p, run.planOutline, 3)))
+      || members.some((run) => run.planOutline.some((p) => pointNearPolygon(p, zone.outline, 0)));
     const frame = pieceFrame(members.flatMap((run) => run.planOutline));
     const joints: Segment[] = [];
     for (let i = 0; i < members.length; i += 1) {
@@ -237,8 +276,9 @@ export function countertopSlabPieces(sheet: SlabSheet | null | undefined): SlabP
       runOutlines: members.map((run) => [...run.planOutline]),
       joints,
       frame: { angle: frame.angle, minU: frame.minU, maxU: frame.maxU, minV: frame.minV, maxV: frame.maxV },
-      sinks: sinkZones.filter((zone) => zone.outline.some((p) => members.some((run) => pointNearPolygon(p, run.planOutline, 3)))
-        || members.some((run) => run.planOutline.some((p) => pointNearPolygon(p, zone.outline, 0)))),
+      sinks: sinkZones.filter(onPiece),
+      dishwashers: dishwasherZones.filter(onPiece),
+      cooktops: cooktopZones.filter(onPiece),
     };
   });
 }
@@ -266,6 +306,9 @@ export function slabPieceInput(piece: SlabPiece): SlabPieceInput {
     depthIn: piece.depthIn,
     runs: piece.runOutlines.map((outline, i) => ({ id: piece.runIds[i] ?? `run-${i + 1}`, outline: outline.map((p) => ({ x: p.x, y: p.y })) })),
     ...(piece.sinks.length ? { sinks: piece.sinks } : {}),
+    ...(piece.dishwashers?.length ? { dishwashers: piece.dishwashers } : {}),
+    ...(piece.cooktops?.length ? { cooktops: piece.cooktops } : {}),
+    ...(piece.scope === "island" ? { island: true } : {}),
   };
 }
 
