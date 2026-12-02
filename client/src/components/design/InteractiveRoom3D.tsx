@@ -5665,6 +5665,23 @@ function placeAuditFront(
   const userData = { ...source.userData, auditBuilderFront: true, auditBuilderSource: front.source };
   const make = (texture: THREE.Texture | null) => {
     const group = build(texture);
+    // A wood photo face gets the same light handling the Designer's own photo faces and
+    // side panels get (tone mapping off, WOOD_PHOTO_LIGHT_GAIN), so a door and its sides
+    // match. A solid painted face has no map and is left alone.
+    if (texture) {
+      const seen = new Set<THREE.Material>();
+      group.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          const standard = material as THREE.MeshStandardMaterial;
+          if (standard.map && !seen.has(standard)) {
+            seen.add(standard);
+            applyWoodDoorPhotoFidelity(standard);
+          }
+        }
+      });
+    }
     pose(group);
     group.userData = { ...group.userData, ...userData };
     group.traverse((node) => {
