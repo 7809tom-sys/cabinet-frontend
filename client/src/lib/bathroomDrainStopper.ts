@@ -149,7 +149,7 @@ export function drainFinishForFaucetFinish(finish: string | null | undefined): D
 
 /** True when the sink carries a bathroom vanity faucet the shopper chose (so it is billed). */
 export function sinkHasChosenBathroomFaucet(sink: DrainSink): boolean {
-  if (!sink.faucet || sink.pelicanFaucetProductId == null || isAutoFilledFaucet(sink)) return false;
+  if (!sink.faucet || sink.pelicanFaucetProductId == null || isAutoFilledFaucet(sink as SinkFixture)) return false;
   const onVanity = sink.bathroomVanitySink === true || pelicanVanitySinkProfile(sink.pelicanCode) != null;
   if (!onVanity) return false;
   // A kitchen faucet never goes on a vanity (issue 291); it never gets a vanity drain either.
