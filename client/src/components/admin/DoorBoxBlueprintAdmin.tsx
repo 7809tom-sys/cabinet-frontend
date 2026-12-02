@@ -102,14 +102,14 @@ export function DoorBoxBlueprintSvg({ box, testId }: { box: DoorBoxBlueprint; te
         <text x={sideX + sideW / 2} y={oy + box.heightIn + font * 1.4}>{fmt(box.depthIn)} D</text>
         {box.kind === "dl-shaker" && (
           <>
-            <text x={ox + box.widthIn / 2} y={yTop(box.heightIn - box.frameIn, box.frameIn) + box.frameIn / 2 + font / 3}>top rail {fmt(box.frameIn)}</text>
-            <text x={ox + box.widthIn / 2} y={yTop(0, box.frameIn) + box.frameIn / 2 + font / 3}>bottom rail {fmt(box.frameIn)}</text>
+            <text x={ox + box.widthIn / 2} y={yTop(box.heightIn - box.railIn, box.railIn) + box.railIn / 2 + font / 3}>top rail {fmt(box.railIn)}</text>
+            <text x={ox + box.widthIn / 2} y={yTop(0, box.railIn) + box.railIn / 2 + font / 3}>bottom rail {fmt(box.railIn)}</text>
             <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>center panel</text>
             <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2 + font * 1.3}>
-              {fmt(box.widthIn - box.frameIn * 2)} × {fmt(box.heightIn - box.frameIn * 2)}
+              {fmt(box.widthIn - box.stileIn * 2)} × {fmt(box.heightIn - box.railIn * 2)}
             </text>
-            <text x={ox + box.frameIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.frameIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.frameIn)}</text>
-            <text x={ox + box.widthIn - box.frameIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.widthIn - box.frameIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.frameIn)}</text>
+            <text x={ox + box.stileIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.stileIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.stileIn)}</text>
+            <text x={ox + box.widthIn - box.stileIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.widthIn - box.stileIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.stileIn)}</text>
           </>
         )}
         {(box.kind === "slim-shaker" || box.kind === "raised-panel") && (
@@ -300,7 +300,7 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
         <CardHeader><CardTitle>DL shaker door box</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {shaker.smallFrontSlab && (
-            <p className="text-sm text-amber-800">This size is under {DL_SHAKER_SLAB_BELOW_IN}" tall or wide, so the Designer renders it as a plain slab (small front rule).</p>
+            <p className="text-sm text-amber-800">This door is under {DL_SHAKER_SLAB_BELOW_IN}" tall or wide, so the Designer renders it as a plain slab. A shaker drawer front stays five-piece, with 2 in top and bottom rails and 2.75 in stiles.</p>
           )}
           <DoorBoxBlueprintSvg box={shaker} testId="door-box-dl-shaker-svg" />
           {show3D && <DoorBox3DPreview box={shaker} testId="door-box-dl-shaker-3d" />}

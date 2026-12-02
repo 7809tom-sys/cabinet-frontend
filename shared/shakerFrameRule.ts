@@ -19,6 +19,12 @@
  * admin Door Box Blueprint (shared/doorBoxBlueprint.ts) share exactly one rule.
  */
 export const REGULAR_SHAKER_FRAME_IN = 2.75;
+/**
+ * Shaker drawer top and bottom rails (Tom, Dec 1 2026, 11:41 PM CT). Hardcoded.
+ * Not a user or admin setting, and a style's stored rail width does not replace it.
+ * Drawer stiles stay at REGULAR_SHAKER_FRAME_IN.
+ */
+export const SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN = 2;
 /** Raised panel doors: a 2.5 inch rail and stile frame (Tom, voice, Nov 21 2026, 3:51 PM CT). */
 export const RAISED_PANEL_FRAME_IN = 2.5;
 export type FramedDoorKind = "shaker" | "raised";
@@ -28,6 +34,21 @@ export const SKINNY_SHAKER_FACE_BELOW_IN = 12;
 export const SKINNY_SHAKER_FRAME_MAX_FACE_SHARE = 0.25;
 
 const FACE_MARGIN_IN = 0.12; // 0.01 ft
+
+/** Shrink one rail or stile so two of them cannot close the opening. */
+function clampOpeningMember(memberIn: number, faceIn: number): number {
+  return Math.max(0, Math.min(memberIn, faceIn / 2 - FACE_MARGIN_IN));
+}
+
+/** Drawer top and bottom rail height, inches. 2 in, unless the front is too short to keep an opening. */
+export function shakerDrawerTopBottomRailIn(faceHeightIn: number): number {
+  return clampOpeningMember(SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN, faceHeightIn);
+}
+
+/** Drawer stile width, inches. The regular 2.75 in frame, unless the front is too narrow to keep an opening. */
+export function shakerDrawerStileIn(faceWidthIn: number): number {
+  return clampOpeningMember(REGULAR_SHAKER_FRAME_IN, faceWidthIn);
+}
 
 /** True for a stored width that is the standard shaker rail (2.75 or 3 in). */
 function isStandardShakerWidth(inches: number): boolean {
