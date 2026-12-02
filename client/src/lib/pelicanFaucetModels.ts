@@ -31,6 +31,16 @@ export const PELICAN_FAUCET_MODELS: readonly PelicanFaucetModel[] = [
     // confirm, and the spout reach is approximate.
     spoutAxis: "-x",
   },
+  {
+    sku: "PL-8237",
+    glbUrl: "/models/pelican/pl-8237.glb",
+    unit: "m",
+    // Authored in meters, Y-up, origin at the deck-mount center, spray toward +Z.
+    // Quadric-decimated from 96,702 triangles to 15,000. The source mesh is an
+    // AI reconstruction of Pelican's product photo. Usage rights are still Tom's
+    // to confirm. Official height is 12 13/16 in; spout reach is approximate.
+    spoutAxis: "+z",
+  },
 ];
 
 const MODELS = [...PELICAN_FAUCET_MODELS].sort((a, b) => b.sku.length - a.sku.length);

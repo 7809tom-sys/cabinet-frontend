@@ -173,7 +173,7 @@ describe("PL-8203 mesh placement", () => {
     const added: THREE.Object3D[] = [];
     const model = attachPelicanFaucetMesh(
       {
-        pelicanFaucetCode: "PL-8237 BN",
+        pelicanFaucetCode: "PL-8207 BN",
         x: 1, y: 3, z: 2, forwardX: 0, forwardZ: 1,
       },
       nickel(),
@@ -378,7 +378,7 @@ describe("designer fallback", () => {
   it("still draws a procedural faucet for a model that has no mesh", () => {
     const root = new THREE.Group();
     addSinkFixture(root, {
-      uid: "pelican-pl-8237",
+      uid: "pelican-pl-8207",
       type: "single",
       x: 24,
       y: 48,
@@ -386,22 +386,164 @@ describe("designer fallback", () => {
       depth: 18,
       faucet: true,
       wallSide: "top",
-      pelicanFaucetProfileId: "pelican-pl-8237-fountain-standard-arc-brushed-nickel",
-      pelicanFaucetProductName: "PL-8237 BN",
-      faucetOverallHeight: 12.8125,
-      faucetSpoutLength: 7.0625,
-      faucetSpoutHeight: 8.375,
+      pelicanFaucetProfileId: "pelican-pl-8207-fountain-pull-down-brushed-nickel",
+      pelicanFaucetProductName: "PL-8207 BN",
+      faucetOverallHeight: 26.125,
+      faucetSpoutLength: 7.6875,
+      faucetSpoutHeight: 6.5,
       faucetFinish: "brushed-nickel",
-      faucetForm: "standard-arc",
+      faucetForm: "pull-down",
     } as never);
     let spout: THREE.Object3D | null = null;
     let holder = false;
     root.traverse((node) => {
       if (node.name === "pelican-faucet-mesh") holder = true;
-      if (node.userData.sinkFaucetSpout === true && node.userData.faucetForm === "standard-arc") spout = node;
+      if (node.userData.sinkFaucetSpout === true && node.userData.faucetForm === "pull-down") spout = node;
     });
     expect(spout).not.toBeNull();
     expect((spout as THREE.Object3D | null)?.visible).toBe(true);
     expect(holder).toBe(false);
+  });
+});
+
+const PL_8237 = path.resolve("client/public/models/pelican/pl-8237.glb");
+const PL_8237_HEIGHT_IN = 12.8125;
+const FINISH_MATERIALS: Record<string, { finish: string; color: string; metalness: number; roughness: number }> = {
+  BG: { finish: "brushed-gold", color: "#b28a42", metalness: 0.88, roughness: 0.24 },
+  BN: { finish: "brushed-nickel", color: "#c8d0d4", metalness: 0.88, roughness: 0.14 },
+  CHR: { finish: "chrome", color: "#d8dde0", metalness: 0.88, roughness: 0.14 },
+  MB: { finish: "matte-black", color: "#24272a", metalness: 0.7, roughness: 0.32 },
+};
+
+async function loadShippedPl8237(): Promise<THREE.Object3D> {
+  const buffer = fs.readFileSync(PL_8237);
+  const data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+  const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+    new GLTFLoader().parse(data, "", resolve as never, reject);
+  });
+  const root = new THREE.Group();
+  root.add(gltf.scene);
+  orientPelicanFaucetMesh(root);
+  return root;
+}
+
+describe("shipped PL-8237 file", () => {
+  it("is the 15,000-triangle mesh, 12 13/16 in tall, base on the origin, spray toward +Z", async () => {
+    expect(fs.existsSync(PL_8237)).toBe(true);
+    const buffer = fs.readFileSync(PL_8237);
+    expect(buffer.byteLength).toBeGreaterThan(100_000);
+    expect(buffer.byteLength).toBeLessThan(400_000);
+    const data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      new GLTFLoader().parse(data, "", resolve as never, reject);
+    });
+    let triangles = 0;
+    gltf.scene.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const position = mesh.geometry.getAttribute("position");
+      const index = mesh.geometry.getIndex();
+      triangles += (index ? index.count : position.count) / 3;
+    });
+    expect(triangles).toBe(15_000);
+
+    const root = new THREE.Group();
+    root.add(gltf.scene);
+    orientPelicanFaucetMesh(root);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    expect(size.y * 12).toBeCloseTo(PL_8237_HEIGHT_IN, 3);
+    expect(bounds.min.y * 12).toBeCloseTo(0, 3);
+    // Spout reach is approximate (photo-generated). Official spout length is 7 1/16 in.
+    expect(bounds.max.z * 12).toBeGreaterThan(6.5);
+    expect(bounds.max.z * 12).toBeLessThan(8);
+    expect(size.x * 12).toBeGreaterThan(3);
+
+    const placed = placePelicanFaucet(root, 0, 1, "+z");
+    placed.updateMatrixWorld(true);
+    const turned = new THREE.Box3().setFromObject(placed);
+    expect(turned.max.z * 12).toBeGreaterThan(6.5);
+    expect(turned.min.y * 12).toBeCloseTo(0, 3);
+  });
+
+  it("paints every finish with the designer faucet material", async () => {
+    const template = await loadShippedPl8237();
+    for (const [suffix, slot] of Object.entries(FINISH_MATERIALS)) {
+      const holder = new THREE.Group();
+      new THREE.Group().add(holder);
+      const material = new THREE.MeshStandardMaterial({
+        color: slot.color,
+        metalness: slot.metalness,
+        roughness: slot.roughness,
+      });
+      expect(mountPelicanFaucetMesh(holder, template, [], {
+        forwardX: 0,
+        forwardZ: 1,
+        spoutAxis: "+z",
+        material,
+      }), suffix).toBe(true);
+      let painted: THREE.MeshStandardMaterial | null = null;
+      holder.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (mesh.isMesh && mesh.material) painted = mesh.material as THREE.MeshStandardMaterial;
+      });
+      expect(painted, suffix).not.toBeNull();
+      expect(painted!.color.getHexString(), suffix).toBe(slot.color.replace("#", ""));
+      expect(painted!.metalness, suffix).toBe(slot.metalness);
+      expect(painted!.roughness, suffix).toBe(slot.roughness);
+      holder.clear();
+    }
+  });
+
+  it("keeps the official height and deck lift after a design save and reload", async () => {
+    // The design stores the faucet profile, not the mesh. A JSON round-trip is
+    // the same path a saved design takes through persistedEntities.sinks.
+    const sink = {
+      uid: "sink-pl-8237",
+      type: "single",
+      x: 24,
+      y: 3,
+      width: 30,
+      depth: 18,
+      faucet: true,
+      wallSide: "top" as const,
+      pelicanFaucetProfileId: "pelican-pl-8237-fountain-standard-arc-brushed-nickel",
+      pelicanFaucetProductName: "PL-8237 Fountain Series Kitchen Faucet — Brushed Nickel",
+      faucetOverallHeight: 12.8125,
+      faucetSpoutLength: 7.0625,
+      faucetSpoutHeight: 8.375,
+      faucetFinish: "brushed-nickel" as const,
+      faucetForm: "standard-arc" as const,
+    };
+    const reloaded = JSON.parse(JSON.stringify({ sinks: [sink] })).sinks[0] as typeof sink;
+    expect(reloaded.faucetOverallHeight).toBe(PL_8237_HEIGHT_IN);
+    expect(reloaded.faucetFinish).toBe("brushed-nickel");
+    expect(reloaded.pelicanFaucetProfileId).toBe(sink.pelicanFaucetProfileId);
+
+    const { designerPelicanFaucetModel } = await import("./pelicanFaucetModels");
+    const { sinkFaucetTransform } = await import("@/components/design/InteractiveRoom3D");
+    const model = designerPelicanFaucetModel({
+      pelicanFaucetProfileId: reloaded.pelicanFaucetProfileId,
+      pelicanFaucetProductName: reloaded.pelicanFaucetProductName,
+    });
+    expect(model).toMatchObject({ sku: "PL-8237", unit: "m", spoutAxis: "+z" });
+
+    const template = await loadShippedPl8237();
+    const faucet = sinkFaucetTransform(reloaded);
+    const scene = new THREE.Group();
+    const holder = new THREE.Group();
+    holder.position.set(faucet.x, faucet.countertopTop + PELICAN_FAUCET_DECK_LIFT_FT, faucet.z);
+    scene.add(holder);
+    expect(mountPelicanFaucetMesh(holder, template, [], {
+      forwardX: 0,
+      forwardZ: 1,
+      spoutAxis: model!.spoutAxis,
+      material: nickel(),
+    })).toBe(true);
+    holder.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(holder);
+    expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(PL_8237_HEIGHT_IN, 3);
+    expect((bounds.min.y - faucet.countertopTop) * 12).toBeCloseTo(PELICAN_FAUCET_DECK_LIFT_FT * 12, 3);
+    expect(bounds.min.y).toBeGreaterThan(faucet.countertopTop);
   });
 });
