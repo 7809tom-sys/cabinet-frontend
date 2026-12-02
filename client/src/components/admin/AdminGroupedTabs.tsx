@@ -96,7 +96,7 @@ import PendingReviewAdmin from "@/components/admin/PendingReviewAdmin";
 import PendingDistributorConnectionsAdmin from "@/components/admin/PendingDistributorConnectionsAdmin";
 import GenericCabinetsAdmin from "@/components/admin/GenericCabinetsAdmin";
 import { BulkDimensionsAdmin } from "@/components/admin/BulkDimensionsAdmin";
-import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuotePieceSlabs, countertopQuoteSlabLayout, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteDateCT } from "@/components/admin/countertopQuoteDisplay";
+import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuotePieceSlabs, countertopQuoteSlabLayout, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteCountertopCard, formatQuoteDateCT, quoteCountertopCards } from "@/components/admin/countertopQuoteDisplay";
 import { buildCountertopSlabInvoiceLine, QUOTED_PRICE_IS_PER_SLAB } from "@shared/countertopSlabBilling";
 import BundleDealsAdmin from "@/components/admin/BundleDealsAdmin";
 import PriceShop10x10 from "@/pages/PriceShop10x10";
@@ -445,6 +445,17 @@ function CountertopQuotes() {
                     ? style.map((s) => <span key={s.label}><span className="text-muted-foreground">{s.label}:</span> {s.value}</span>)
                     : <span><span className="text-muted-foreground">Style of top:</span> not specified</span>}
                 </div>
+              );
+            })()}
+            {(() => {
+              const cards = quoteCountertopCards(q);
+              if (cards.length === 0) return null;
+              return (
+                <ul className="space-y-1 text-sm" data-testid={`countertop-quote-specs-${q.id}`}>
+                  {cards.map((card) => (
+                    <li key={card.id}><span className="text-muted-foreground">Countertop:</span> {formatQuoteCountertopCard(card)}</li>
+                  ))}
+                </ul>
               );
             })()}
             <div className="flex items-start gap-1.5 text-sm">
