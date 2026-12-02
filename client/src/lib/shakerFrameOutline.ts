@@ -31,6 +31,18 @@ export type ShakerOutlinePolicy = {
 };
 
 const POLICY_STORAGE_KEY = "shakerEdges.v1";
+/** Written only by the pill. Distinct from the old bare "on", which was the default copied in. */
+const EXPLICIT_ON = "explicit:on";
+const EXPLICIT_OFF = "explicit:off";
+
+/**
+ * New drawings start with door edges off. Saved designs do not store this toggle.
+ * The browser key is written only when the user turns the pill on or off.
+ * A missing key stays off. The old default was on, and a quality-tier refresh
+ * copied that bare "on" into storage without a click. That copy is not a choice,
+ * so a new drawing ignores it. A bare "off" is kept off. The next pill click
+ * stores `explicit:on` or `explicit:off`, and that choice is kept.
+ */
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -45,9 +57,10 @@ function defaultTier(): ShakerOutlineTier {
 
 function readStoredEnabled(): boolean {
   try {
-    return typeof localStorage === "undefined" || localStorage.getItem(POLICY_STORAGE_KEY) !== "off";
+    if (typeof localStorage === "undefined") return false;
+    return localStorage.getItem(POLICY_STORAGE_KEY) === EXPLICIT_ON;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -68,10 +81,14 @@ export function setShakerOutlinePolicy(next: Partial<ShakerOutlinePolicy>): void
   const merged = { ...policy, ...next };
   if (merged.enabled === policy.enabled && merged.tier === policy.tier) return;
   policy = merged;
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(POLICY_STORAGE_KEY, policy.enabled ? "on" : "off");
-  } catch {
-    // Private mode: the toggle still works for this page.
+  // A tier-only update must not copy the current on/off into storage. The pill
+  // passes `enabled`; that is the user's choice and the only thing we remember.
+  if (Object.prototype.hasOwnProperty.call(next, "enabled")) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(POLICY_STORAGE_KEY, policy.enabled ? EXPLICIT_ON : EXPLICIT_OFF);
+    } catch {
+      // Private mode: the toggle still works for this page.
+    }
   }
   live.forEach((lines) => {
     lines.visible = policy.enabled;
