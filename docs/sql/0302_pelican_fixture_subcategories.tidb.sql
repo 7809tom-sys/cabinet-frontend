@@ -1,5 +1,5 @@
 -- Pelican fixture subcategories. UN-RUN. Do not execute this file against production from the app.
--- Numbered 0293. Paste each statement on its own in the TiDB SQL editor.
+-- Numbered 0302. Paste each statement on its own in the TiDB SQL editor.
 --
 -- WHAT CHANGES: pelican_products.subCategory only.
 -- WHAT DOES NOT CHANGE: category (the markup key), listPrice, yourCost, retailPrice,
@@ -12,7 +12,7 @@
 -- A row with no verified profile is listed in docs/pelican-category-audit.csv as
 -- needs review and is not updated here.
 --
--- Moves: 225. Needs review (not updated): 231.
+-- Moves: 229. Needs review (not updated): 227.
 
 -- Bathroom Faucets
 UPDATE cabinet_dealz.pelican_products SET subCategory = 'Bathroom Faucets' WHERE pelicanCode = 'PL-8104 BN' AND subCategory <> 'Bathroom Faucets';
@@ -175,6 +175,10 @@ UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE 
 UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8257 BN' AND subCategory <> 'Kitchen Faucets';
 UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8257 CHR' AND subCategory <> 'Kitchen Faucets';
 UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8257 MB' AND subCategory <> 'Kitchen Faucets';
+UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8369 BG' AND subCategory <> 'Kitchen Faucets';
+UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8369 BN' AND subCategory <> 'Kitchen Faucets';
+UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8369 CHR' AND subCategory <> 'Kitchen Faucets';
+UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8369 MB' AND subCategory <> 'Kitchen Faucets';
 UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8410 BN' AND subCategory <> 'Kitchen Faucets';
 UPDATE cabinet_dealz.pelican_products SET subCategory = 'Kitchen Faucets' WHERE pelicanCode = 'PL-8410 MB' AND subCategory <> 'Kitchen Faucets';
 -- Kitchen Sinks

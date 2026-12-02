@@ -44,6 +44,7 @@ export const PELICAN_ADMIN_CATALOG_TABS: readonly { id: PelicanAdminCatalogTabId
 ];
 
 export type PelicanCatalogCategoryRow = {
+  pelicanCode?: string | null;
   category?: string | null;
   subCategory?: string | null;
 };
@@ -75,6 +76,11 @@ export function pelicanAdminCatalogTab(row: PelicanCatalogCategoryRow): Exclude<
     subCategory === PELICAN_SUBCATEGORY.bathtubs
     && (category === SINK_FAUCET_CATEGORY || category === SHOWER_BATH_CATEGORY)
   ) return "bathtubs";
+  // The four verified kitchen pot fillers are a kitchen-program faucet even
+  // while the stored subcategory is still the shared "Faucets" bucket.
+  if (category === SINK_FAUCET_CATEGORY && verifiedPelicanPotFillerProfile(trimmed(row.pelicanCode))) {
+    return "kitchen-faucets";
+  }
   return "other";
 }
 
@@ -199,6 +205,13 @@ export function exactPelicanFixtureSubcategory(row: { pelicanCode?: string | nul
       reason: `Verified kitchen sink profile ${sink.pelicanCode}.`,
     };
   }
+  if (verifiedPelicanPotFillerProfile(code)) {
+    return {
+      subCategory: PELICAN_SUBCATEGORY.kitchenFaucets,
+      pricingCategory: SINK_FAUCET_CATEGORY,
+      reason: "Verified kitchen pot filler. These four SKUs belong to the kitchen faucet program.",
+    };
+  }
   return null;
 }
 
@@ -256,15 +269,6 @@ export function pelicanCategoryAuditRow(row: PelicanCategoryAuditInput): Pelican
       currentCategory,
       correctCategory: proposed.subCategory,
       reason: proposed.reason,
-    };
-  }
-  if (sku && verifiedPelicanPotFillerProfile(sku)) {
-    return {
-      sku,
-      name,
-      currentCategory,
-      correctCategory: "needs review",
-      reason: "Verified kitchen pot filler. It is not a sink, a bathtub, or a bathroom faucet, and it was not filed as a Kitchen Faucet.",
     };
   }
   if (SHARED_FIXTURE_SUBCATEGORIES.has(subCategory)) {

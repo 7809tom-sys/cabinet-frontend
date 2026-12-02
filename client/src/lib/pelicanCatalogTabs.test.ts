@@ -164,6 +164,22 @@ describe("Pelican admin catalog tabs", () => {
     });
   });
 
+  it("files the four kitchen pot fillers on Kitchen Faucets", () => {
+    for (const code of ["PL-8369 BG", "PL-8369 BN", "PL-8369 CHR", "PL-8369 MB"]) {
+      const row = {
+        pelicanCode: code,
+        name: `${code} Fountain Series Kitchen Pot Filler`,
+        category: "Sinks & Faucets",
+        subCategory: "Faucets",
+      };
+      expect(exactPelicanFixtureSubcategory(row)?.subCategory).toBe("Kitchen Faucets");
+      expect(pelicanAdminCatalogTab(row)).toBe("kitchen-faucets");
+      expect(productMatchesAdminCatalogTab(row, "other")).toBe(false);
+      expect(productMatchesAdminCatalogTab(row, "bathroom-faucets")).toBe(false);
+      expect(pelicanCategoryAuditRow(row)?.correctCategory).toBe("Kitchen Faucets");
+    }
+  });
+
   it("lists an unverified shared-bucket row as needs review instead of assigning it", () => {
     const review = pelicanCategoryAuditRow({
       pelicanCode: "PL-UNKNOWN",

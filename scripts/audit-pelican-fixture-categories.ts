@@ -39,7 +39,7 @@ const csv = [
 const moves = audited.filter((row) => row.correctCategory !== "needs review");
 const sqlLines = [
   "-- Pelican fixture subcategories. UN-RUN. Do not execute this file against production from the app.",
-  "-- Numbered 0293. Paste each statement on its own in the TiDB SQL editor.",
+  "-- Numbered 0302. Paste each statement on its own in the TiDB SQL editor.",
   "--",
   "-- WHAT CHANGES: pelican_products.subCategory only.",
   "-- WHAT DOES NOT CHANGE: category (the markup key), listPrice, yourCost, retailPrice,",
@@ -72,7 +72,7 @@ sqlLines.push("");
 
 const root = resolve(import.meta.dirname, "..");
 writeFileSync(resolve(root, "docs/pelican-category-audit.csv"), csv);
-writeFileSync(resolve(root, "docs/sql/0293_pelican_fixture_subcategories.tidb.sql"), sqlLines.join("\n"));
+writeFileSync(resolve(root, "docs/sql/0302_pelican_fixture_subcategories.tidb.sql"), sqlLines.join("\n"));
 
 const byCorrect = new Map<string, number>();
 for (const row of audited) byCorrect.set(row.correctCategory, (byCorrect.get(row.correctCategory) ?? 0) + 1);
