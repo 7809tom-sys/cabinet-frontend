@@ -20,6 +20,7 @@ import {
   type PelicanVanitySinkMount,
   type PelicanVanitySinkShape,
 } from "@shared/pelicanBathroomFixtures";
+import { applyPelicanSinkMeasurementOverride, type PelicanSinkMeasurementInput } from "./pelicanSinkMeasurements";
 
 export type VerifiedPelicanSinkProfile = {
   id: string;
@@ -707,7 +708,7 @@ export function verifiedPelicanKitchenSinkProfiles(): VerifiedPelicanSinkProfile
  * cabinet-width check all keep working for a vanity fixture without a second code
  * path — but `vanityMount` is the flag every kitchen-only rule tests.
  */
-export function verifiedPelicanSinkProfile(code: string | null | undefined): VerifiedPelicanSinkProfile | null {
+function publishedPelicanSinkProfile(code: string | null | undefined): VerifiedPelicanSinkProfile | null {
   const vanity = pelicanVanitySinkProfile(code);
   if (vanity) return vanitySinkAsVerifiedProfile(vanity, code!);
   const profile = VERIFIED_PELICAN_SINKS[normalizedPelicanCode(code)] ?? null;
@@ -721,6 +722,26 @@ export function verifiedPelicanSinkProfile(code: string | null | undefined): Ver
         ? "vitreous-china-bone" as const
         : "vitreous-china" as const;
   return { ...profile, surfaceFinish };
+}
+
+/**
+ * Published profile, with a saved measurement row merged over it.
+ * Pass the catalog row as `stored` so a sink that had no bowl size becomes drawable.
+ */
+export function verifiedPelicanSinkProfile(
+  code: string | null | undefined,
+  stored?: PelicanSinkMeasurementInput | null,
+  name?: string | null,
+): VerifiedPelicanSinkProfile | null {
+  return applyPelicanSinkMeasurementOverride(publishedPelicanSinkProfile(code), code, name, stored);
+}
+
+/** Profile for a catalog row, including staff-saved measurements on that row. */
+export function verifiedPelicanSinkProfileForProduct(
+  product: { pelicanCode?: string | null; name?: string | null } | null | undefined,
+): VerifiedPelicanSinkProfile | null {
+  if (!product) return null;
+  return verifiedPelicanSinkProfile(product.pelicanCode, product, product.name);
 }
 
 /**

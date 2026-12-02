@@ -88,6 +88,7 @@ const Account = lazy(() => import("@/pages/Account"));
 const StoreAccount = lazy(() => import("@/pages/StoreAccount"));
 const CustomerFeaturePreview = lazy(() => import("@/pages/CustomerFeaturePreview"));
 const PelicanCadPreview = lazy(() => import("@/pages/PelicanCadPreview"));
+const PelicanCatalogRowPreview = lazy(() => import("@/pages/PelicanCatalogRowPreview"));
 const PlanSheet = lazy(() => import("@/pages/PlanSheet"));
 const FeeSystemDoc = lazy(() => import("@/pages/FeeSystemDoc"));
 const Surfaces = lazy(() => import("@/pages/Surfaces"));
@@ -499,6 +500,13 @@ export default function App() {
           <Route path="/dev/pelican-cad">
             <Suspense fallback={<PageLoader />}>
               <PelicanCadPreview />
+            </Suspense>
+          </Route>
+        )}
+        {import.meta.env.DEV && (
+          <Route path="/dev/pelican-catalog-row">
+            <Suspense fallback={<PageLoader />}>
+              <PelicanCatalogRowPreview />
             </Suspense>
           </Route>
         )}

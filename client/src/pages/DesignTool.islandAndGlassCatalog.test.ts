@@ -259,7 +259,7 @@ describe("DesignTool island scene and glass catalog wiring", () => {
     // What fits this base is decided by the base, in one place, so a farmhouse
     // base in a bathroom still sees its apron-front sinks.
     expect(source).toContain(".filter((product) => sinkRowFitsBase(product, sinkBaseCabinet, roomType))");
-    expect(source).toContain("verifiedPelicanSinkProfile(right.pelicanCode)");
+    expect(source).toContain("verifiedPelicanSinkProfileForProduct(right)");
   });
 
 	  it("exposes real PG wall cabinets and base-plus-PGWDC corner glass choices without inventing combined SKUs", () => {

@@ -84,6 +84,10 @@ import {
 } from "@shared/styleOriginInheritance";
 import { AddCatalogItemDialog } from "@/components/vendor/AddCatalogItemDialog";
 import { VendorCatalogPhotoFields } from "@/components/vendor/VendorCatalogPhotoFields";
+import { PelicanAdminMarkupNote } from "@/components/admin/PelicanAdminMarkupNote";
+import { PelicanSinkMeasurementEditor } from "@/components/pelican/PelicanSinkMeasurementEditor";
+import { isPelicanSinkCatalogRow } from "@/lib/pelicanSinkReference";
+import { pelicanSinkMeasurementPayload } from "@/lib/pelicanSinkMeasurements";
 import { VendorOtherProducts } from "@/components/vendor/VendorOtherProducts";
 import {
   buildCreatePelicanProductInput,
@@ -216,6 +220,7 @@ function PelicanVendorCatalogPage({
   category: string;
   onCategoryChange: (category: string) => void;
 }) {
+  const { user } = useAuth();
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const openedEditId = useRef<number | null>(null);
@@ -286,6 +291,9 @@ function PelicanVendorCatalogPage({
     onError: (e) => toast.error(e.message || "Failed to save Pelican item"),
   });
   const uploadCatalogPhoto = useUploadPelicanProductImage();
+  const saveCatalogRow = (trpc as unknown as {
+    pelican: { saveAdminCatalogRow: { useMutation: () => { mutate: (input: { id: number; [key: string]: unknown }, opts?: { onSuccess?: () => void; onError?: (error: { message?: string }) => void }) => void; isPending: boolean } } };
+  }).pelican.saveAdminCatalogRow.useMutation();
   const uploadDesignerPhoto = useUploadPelicanProductImage();
   const uploadRoomScenePhoto = useUploadPelicanProductImage();
   const refreshPhotoQueries = () => {
@@ -764,7 +772,26 @@ function PelicanVendorCatalogPage({
             <div className="grid gap-2">
               <Label htmlFor="pelican-edit-description">Description</Label>
               <Textarea id="pelican-edit-description" rows={5} value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} />
+              {user?.role === "admin" && editingProduct && <PelicanAdminMarkupNote product={editingProduct} />}
             </div>
+            {user?.role === "admin" && editingProduct && isPelicanSinkCatalogRow(editingProduct) && (
+              <PelicanSinkMeasurementEditor
+                product={editingProduct}
+                saving={saveCatalogRow.isPending}
+                onSave={(value) => {
+                  saveCatalogRow.mutate({ id: editingProduct.id, ...pelicanSinkMeasurementPayload(value) }, {
+                    onSuccess: () => {
+                      toast.success("Sink measurements saved.");
+                      void utils.pelican.adminList.invalidate();
+                      void utils.pelican.designerReadinessAudit.invalidate();
+                    },
+                    onError: (error: { message?: string }) => toast.error(error.message || "The measurements could not be saved."),
+                  });
+                }}
+                onReplacePhoto={(file) => void uploadPelicanPhoto(file, "catalog")}
+                photoReplacing={uploadCatalogPhoto.isPending}
+              />
+            )}
             <div className="grid gap-2">
               <Label>Vendor cost</Label>
               <p className="text-sm" data-testid="pelican-vendor-cost">{pelicanVendorCostLabel(editingProduct?.vendorWholesale)}</p>

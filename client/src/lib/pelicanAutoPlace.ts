@@ -30,6 +30,7 @@ import {
   type WallSide,
 } from "./design";
 import { isPelicanVanitySinkSku } from "@shared/pelicanBathroomFixtures";
+import type { PelicanSinkMeasurementInput } from "./pelicanSinkMeasurements";
 import { nextIslandFacePlacement } from "./islandScene";
 import { pickAutoDesignSinkBase, type AutoBuildCatalogCandidate } from "./autoDesignAutoBuild";
 import {
@@ -40,6 +41,7 @@ import {
   verifiedPelicanPotFillerProfile,
   verifiedPelicanSinkFitsCabinet,
   verifiedPelicanSinkProfile,
+  verifiedPelicanSinkProfileForProduct,
 } from "./pelicanFixtureProfiles";
 
 export const AUTO_DESIGN_SINK_BASE_WIDTHS = [21, 24, 27, 30, 33, 36, 39, 42, 45, 48] as const;
@@ -64,7 +66,7 @@ export type PelicanPlacedProduct = {
   imageUrl?: string | null;
   size?: string | null;
   description?: string | null;
-};
+} & PelicanSinkMeasurementInput;
 
 type SearchInput = {
   width: number;
@@ -292,7 +294,7 @@ export function openPelicanSinkHost(
 ): PlacedCabinet | null {
   const vanity = isVerifiedPelicanVanitySink(item.pelicanCode);
   const kind = pelicanSinkBaseKind(item);
-  const profile = verifiedPelicanSinkProfile(item.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(item);
   const hosts = placed.filter((cabinet) => {
     if (!isSinkBaseCabinet(cabinet) || requiresRoomCornerPlacement(cabinet)) return false;
     if (vanity) return isVanitySinkBase(cabinet);
@@ -312,7 +314,7 @@ export function buildPelicanSinkOnCabinet(
   /** Front setback from the finished countertop front; 2"–2½" is the approved band. */
   options?: { frontSetbackIn?: number },
 ): SinkFixture {
-  const profile = verifiedPelicanSinkProfile(item.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(item);
   const parsed = parsePelicanPlanSize(item.size);
   const width = profile?.exteriorWidthIn ?? parsed?.width ?? 30;
   const depth = profile?.exteriorDepthIn ?? parsed?.depth ?? 18;

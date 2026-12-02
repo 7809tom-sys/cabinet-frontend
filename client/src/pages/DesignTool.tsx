@@ -93,7 +93,8 @@ import {
   firstRestorableDraft,
   planGuestDraftAdoption,
 } from "@/lib/designDraftOwnership";
-import { sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkProfile } from "@/lib/pelicanFixtureProfiles";
+import { sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
+import { pelicanSinkMeasurementFields } from "@/lib/pelicanSinkMeasurements";
 import {
   buildPelicanSinkOnCabinet,
   chooseSmallestPelicanSinkBase,
@@ -2003,7 +2004,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         name: item.name,
         imageUrl: item.imageUrl,
         size: item.size,
-        description: null,
+        description: item.description ?? null,
+        ...pelicanSinkMeasurementFields(item),
       };
       const already = selectedSurfaces.some((surface) => surface.id === item.id);
       if (already) {
@@ -2039,7 +2041,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         // design's materials list. Only a sink with a published spec sheet has
         // measured bowls, so only that one is placed as 3D geometry. A photo and
         // a price alone never become an invented basin.
-        if (!verifiedPelicanSinkProfile(item.pelicanCode)) {
+        if (!verifiedPelicanSinkProfileForProduct(product)) {
           toggleSurface(item);
           if (!selectedSurfaces.some((surface) => surface.id === item.id)) {
             toast.info(`${item.name} is on the materials list. Pelican publishes no measured bowl for this model, so it is not drawn in 3D.`);
@@ -2055,7 +2057,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             toast.error(`${item.name} is a vanity basin. Add a vanity base first — it is not dropped in as a kitchen sink.`);
             return;
           }
-        } else if (verifiedPelicanSinkProfile(item.pelicanCode)?.sinkType === "farmhouse") {
+        } else if (verifiedPelicanSinkProfileForProduct(product)?.sinkType === "farmhouse") {
           // An apron-front sink belongs on a sink base, not on a vanity. In a
           // bathroom that base is the farmhouse / apron-front (FSB) base.
           const farmHost = placedRef.current.find((cabinet) => (
@@ -2106,7 +2108,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           toast.error(`${item.name} needs a vanity sink base that does not already have a Pelican basin.`);
           return;
         }
-        const profile = verifiedPelicanSinkProfile(item.pelicanCode);
+        const profile = verifiedPelicanSinkProfileForProduct(product);
         const catalogBase = chooseSmallestPelicanSinkBase(
           (liveMasterCabinets ?? []) as DesignCabinet[],
           product,
@@ -25069,7 +25071,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         // rule for every other base, so this step and the side panel cannot differ.
         const filteredSinks = allRecommendedSinks
           .filter((product) => sinkRowFitsBase(product, sinkBaseCabinet, roomType))
-          .sort((left, right) => Number(Boolean(verifiedPelicanSinkProfile(right.pelicanCode))) - Number(Boolean(verifiedPelicanSinkProfile(left.pelicanCode))));
+          .sort((left, right) => Number(Boolean(verifiedPelicanSinkProfileForProduct(right))) - Number(Boolean(verifiedPelicanSinkProfileForProduct(left))));
         const applyRangeTop = (
           type: "gas" | "electric" | "induction" | "smooth-top",
           product?: typeof filteredRangeTops[0],
