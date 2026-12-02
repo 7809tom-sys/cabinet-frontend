@@ -154,9 +154,12 @@ function StyleCard({ style, seriesName, familyHref }: { style: DoorStyle; series
 
           <div className="p-4">
             <div className="flex items-start justify-between gap-2 mb-2">
-              <p className="font-semibold text-sm text-foreground leading-snug">
-                {displayName(style)}
-              </p>
+              <div className="min-w-0">
+                <p className="font-semibold text-sm text-foreground leading-snug">
+                  {displayName(style)}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] tracking-wide text-muted-foreground" data-testid="door-style-order-code">{style.styleCode}</p>
+              </div>
               {style.doorStyle && (
                 <Badge variant="outline" className="text-xs shrink-0">{style.doorStyle}</Badge>
               )}
@@ -187,6 +190,7 @@ function StyleCard({ style, seriesName, familyHref }: { style: DoorStyle; series
           <DialogHeader className="flex-1 min-w-0">
             <DialogTitle className="flex items-center gap-2 flex-wrap">
               {displayName(style)}
+              <span className="font-mono text-xs font-normal tracking-wide text-muted-foreground" data-testid="door-style-order-code">{style.styleCode}</span>
               {style.doorStyle && (
                 <Badge variant="outline" className="text-xs">{style.doorStyle}</Badge>
               )}
