@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CATEGORY_GRADIENT, formatPrice, pelicanDisplayName, pelicanProductType } from "@/lib/pelican";
+import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 import { useCart } from "@/contexts/CartContext";
 import { ShoppingCart, Star } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ export type PelicanCardProduct = {
   msrp?: string | null;
   listPrice?: string | null;
   description?: string | null;
+  usableAsFloor?: boolean | number | string | null;
   coverageSqFt?: number | string | null;
   piecesPerBox?: number | string | null;
 };
@@ -120,8 +122,11 @@ export function PelicanProductCard({ product, affiliateSlug }: { product: Pelica
           )}
         </div>
         <div className="space-y-1 p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {productType}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              {productType}
+            </div>
+            <MosaicApplicationBadge product={product} />
           </div>
           <div className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug">
             {displayName}
