@@ -98,6 +98,7 @@ import { searchCatalogItems } from "@shared/catalogCodeSearch";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import { DLC_FRAME_DETAIL, dlcFaceGrainRepeat, dlcFaceTextureWindow, dlcFrameStrips, dlcPhotoCompensationApplies, dlcPhotoLightCompensation, type DlcFaceCrop } from "@shared/dlcFr26Textures";
 import { dlShakerDoorBox } from "@shared/doorBoxBlueprint";
+import { shakerDoorFamily } from "@shared/shakerDoorBlueprint";
 import { SHAKER_NOTCH_THICKNESS, shakerNotchMaterial, shakerNotchPieces } from "./shakerNotch";
 import { attachShakerFrameOutline } from "@/lib/shakerFrameOutline";
 import { exposedSideSolidHex } from "@shared/exposedSideFinish";
@@ -7434,17 +7435,21 @@ export function addCabinet(
     // and stile width from the admin Door Box Blueprint
     // (shared/doorBoxBlueprint.ts -> dlShakerDoorBox), so the Designer cannot cut
     // a frame the blueprint does not describe. Raised panels and glass frames keep
-    // their own geometry, and the blueprint's under-7-inch rule makes a tiny front
-    // a plain slab with no frame at all.
+    // their own geometry. A door under 7 inches is a plain slab. A shaker drawer
+    // front stays five-piece (Tom, Dec 1 2026): 2 in top and bottom rails, 2.75 in stiles.
+    const drawerRails = faceRole === "drawer"
+      && !forceGlassFrame
+      && shakerDoorFamily(doorProfile?.doorStyle) !== "slim-shaker"
+      && doorProfile?.drawerFrontType !== "slab";
     const shakerBox = frameKind === "shaker"
-      ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth)
+      ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth, drawerRails ? "drawer" : "door")
       : null;
     if (shakerBox?.smallFrontSlab) return;
     const rail = shakerBox
-      ? shakerBox.frameIn / 12
+      ? shakerBox.railIn / 12
       : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.railWidth, frameKind);
     const stile = shakerBox
-      ? shakerBox.frameIn / 12
+      ? shakerBox.stileIn / 12
       : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.stileWidth, frameKind);
     if (!rail || !stile) return;
     // The frame's own depth: DL finishes stand 20% proud of the standard rail.

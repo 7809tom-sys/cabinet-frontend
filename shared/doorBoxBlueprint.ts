@@ -10,8 +10,10 @@
  *    a fixed 2.75 inches on a regular shaker door, and min(2.75, 25% of the face width)
  *    on a skinny door (face under 12 in wide), from shared/shakerFrameRule.ts, exactly
  *    like `threeDShakerRailThickness` in client/src/lib/shakerRail.ts.
- *    Rail depth is `DLC_FRAME_DETAIL.railDepth` (shared/dlcFr26Textures.ts). A front
- *    under 7 inches tall or wide is a plain slab (Tom, Nov 1 2026).
+ *    Rail depth is `DLC_FRAME_DETAIL.railDepth` (shared/dlcFr26Textures.ts). A door
+ *    under 7 inches tall or wide is a plain slab (Tom, Nov 1 2026). A shaker drawer
+ *    front stays five-piece (Tom, Dec 1 2026): top and bottom rails are
+ *    SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN, stiles stay 2.75 in.
  *
  * 2. Canonical slab door reference. A slab front has NO library entry:
  *    `libraryEntriesForStyle` in shared/doorLibraryProfiles.ts returns [] for any style
@@ -29,7 +31,7 @@
  */
 import { DLC_FRAME_DETAIL } from "./dlcFr26Textures";
 import { DL_SHAKER_FIRM_RULE, DL_SHAKER_GEOMETRY } from "./shakerDoorBlueprint";
-import { shakerFrameWidthIn } from "./shakerFrameRule";
+import { shakerDrawerStileIn, shakerDrawerTopBottomRailIn, shakerFrameWidthIn } from "./shakerFrameRule";
 import { RAISED_PANEL_BLUEPRINT, raisedPanelFrameGeometry } from "./raisedPanelDoorBlueprint";
 
 export { DL_SHAKER_FIRM_RULE };
@@ -37,7 +39,7 @@ export { DL_SHAKER_FIRM_RULE };
 /** Scene units are feet; one inch is 1/12. */
 const FT_TO_IN = 12;
 
-/** A shaker front shorter or narrower than this renders as a plain slab (Tom, Nov 1 2026). */
+/** A shaker door shorter or narrower than this renders as a plain slab (Tom, Nov 1 2026). Drawer fronts do not use it. */
 export const DL_SHAKER_SLAB_BELOW_IN = 7;
 
 /** Thickness of the Designer's flat door slab front, in feet (InteractiveRoom3D.tsx). */
@@ -84,8 +86,12 @@ export type DoorBoxBlueprint = {
   heightIn: number;
   /** Thickest piece, front to back, inches. */
   depthIn: number;
-  /** Frame (rail and stile) width actually used, inches. 0 for a slab. */
+  /** Frame width actually used, inches. Rails and stiles share it, except a shaker drawer, whose stile width this is. 0 for a slab. */
   frameIn: number;
+  /** Top and bottom rail height, inches. Equals frameIn when rails and stiles match. 0 for a slab. */
+  railIn: number;
+  /** Stile width, inches. Equals frameIn when rails and stiles match. 0 for a slab. */
+  stileIn: number;
   /** True when a requested shaker was too small and fell to the plain slab rule. */
   smallFrontSlab: boolean;
   pieces: DoorBoxPiece[];
@@ -120,6 +126,8 @@ export function slabDoorBox(widthIn: number, heightIn: number, notes: string[] =
     heightIn,
     depthIn,
     frameIn: 0,
+    railIn: 0,
+    stileIn: 0,
     smallFrontSlab: false,
     pieces: [{ id: "slab", label: "Slab", xIn: 0, yIn: 0, widthIn, heightIn, depthIn }],
     corners: "square",
@@ -132,46 +140,70 @@ export function slabDoorBox(widthIn: number, heightIn: number, notes: string[] =
   };
 }
 
+export type DlShakerBoxFace = "door" | "drawer";
+
 /**
- * DL shaker door box for a face of `widthIn` × `heightIn`. `railIn` is the style's
- * own rail width (2.75 or 3); omitted means the 3 inch Designer default.
+ * Five-piece shaker box. Rails are full width; stiles sit between them.
+ * `railIn` is the top and bottom rail height. `stileIn` is the stile width.
  */
-export function dlShakerDoorBox(widthIn: number, heightIn: number, railIn?: number | null): DoorBoxBlueprint {
-  if (heightIn < DL_SHAKER_SLAB_BELOW_IN || widthIn < DL_SHAKER_SLAB_BELOW_IN) {
+function shakerFramePieces(widthIn: number, heightIn: number, railIn: number, stileIn: number, railDepthIn: number, panelDepthIn: number): DoorBoxPiece[] {
+  const innerHeight = round(heightIn - railIn * 2);
+  const innerWidth = round(widthIn - stileIn * 2);
+  return [
+    { id: "top-rail", label: "Top rail", xIn: 0, yIn: round(heightIn - railIn), widthIn, heightIn: railIn, depthIn: railDepthIn },
+    { id: "bottom-rail", label: "Bottom rail", xIn: 0, yIn: 0, widthIn, heightIn: railIn, depthIn: railDepthIn },
+    { id: "left-stile", label: "Left stile", xIn: 0, yIn: railIn, widthIn: stileIn, heightIn: innerHeight, depthIn: railDepthIn },
+    { id: "right-stile", label: "Right stile", xIn: round(widthIn - stileIn), yIn: railIn, widthIn: stileIn, heightIn: innerHeight, depthIn: railDepthIn },
+    { id: "center-panel", label: "Center panel (flat slab)", xIn: stileIn, yIn: railIn, widthIn: innerWidth, heightIn: innerHeight, depthIn: panelDepthIn },
+  ];
+}
+
+/**
+ * DL shaker door box for a face of `widthIn` × `heightIn`. `requestedRailIn` is the
+ * style's own rail width (2.75 or 3); omitted means the 3 inch Designer default.
+ * `face` "drawer" (Tom, Dec 1 2026): top and bottom rails are the hardcoded 2 in,
+ * stiles stay 2.75 in, a stored rail width is ignored, and the under-7-inch slab
+ * rule does not apply. Doors under 7 inches stay a plain slab.
+ */
+export function dlShakerDoorBox(widthIn: number, heightIn: number, requestedRailIn?: number | null, face: DlShakerBoxFace = "door"): DoorBoxBlueprint {
+  if (face !== "drawer" && (heightIn < DL_SHAKER_SLAB_BELOW_IN || widthIn < DL_SHAKER_SLAB_BELOW_IN)) {
     const slab = slabDoorBox(widthIn, heightIn, [
-      `Under ${DL_SHAKER_SLAB_BELOW_IN} in tall or wide: a small front renders as a plain slab, not a shaker frame.`,
+      `Under ${DL_SHAKER_SLAB_BELOW_IN} in tall or wide: a small door renders as a plain slab, not a shaker frame.`,
     ]);
     return { ...slab, smallFrontSlab: true };
   }
-  const frameIn = round(dlShakerFrameIn(widthIn, heightIn, railIn));
+  const frameIn = face === "drawer" ? round(shakerDrawerStileIn(widthIn)) : round(dlShakerFrameIn(widthIn, heightIn, requestedRailIn));
+  const railIn = face === "drawer" ? round(shakerDrawerTopBottomRailIn(heightIn)) : frameIn;
+  const stileIn = frameIn;
   const railDepthIn = round(DLC_FRAME_DETAIL.railDepth * FT_TO_IN);
   // Center slab sits behind the rails, 0.012 ft thick like the Designer's DL center.
   const panelDepthIn = round(0.012 * FT_TO_IN);
-  const innerHeight = round(heightIn - frameIn * 2);
-  const innerWidth = round(widthIn - frameIn * 2);
-  const pieces: DoorBoxPiece[] = [
-    { id: "top-rail", label: "Top rail", xIn: 0, yIn: round(heightIn - frameIn), widthIn, heightIn: frameIn, depthIn: railDepthIn },
-    { id: "bottom-rail", label: "Bottom rail", xIn: 0, yIn: 0, widthIn, heightIn: frameIn, depthIn: railDepthIn },
-    { id: "left-stile", label: "Left stile", xIn: 0, yIn: frameIn, widthIn: frameIn, heightIn: innerHeight, depthIn: railDepthIn },
-    { id: "right-stile", label: "Right stile", xIn: round(widthIn - frameIn), yIn: frameIn, widthIn: frameIn, heightIn: innerHeight, depthIn: railDepthIn },
-    { id: "center-panel", label: "Center panel (flat slab)", xIn: frameIn, yIn: frameIn, widthIn: innerWidth, heightIn: innerHeight, depthIn: panelDepthIn },
-  ];
+  const pieces = shakerFramePieces(widthIn, heightIn, railIn, stileIn, railDepthIn, panelDepthIn);
   return {
     kind: "dl-shaker",
     widthIn,
     heightIn,
     depthIn: railDepthIn,
     frameIn,
+    railIn,
+    stileIn,
     smallFrontSlab: false,
     pieces,
     corners: DL_SHAKER_GEOMETRY.corners,
     center: DL_SHAKER_GEOMETRY.center,
-    notes: [
-      DL_SHAKER_FIRM_RULE,
-      "Five pieces: full-width top and bottom rails, stiles between them, flat recessed center slab.",
-      `Rail/stile width ${frameIn} in; rail depth ${railDepthIn} in (DLC_FRAME_DETAIL.railDepth).`,
-      "Square corners and the shared four-sided shaker notch. Only color/texture varies per style.",
-    ],
+    notes: face === "drawer"
+      ? [
+          DL_SHAKER_FIRM_RULE,
+          "Five pieces: full-width top and bottom rails, stiles between them, flat recessed center slab.",
+          `Drawer top and bottom rails ${railIn} in (hardcoded; a stored rail width does not change them); stiles ${stileIn} in. Rail depth ${railDepthIn} in (DLC_FRAME_DETAIL.railDepth).`,
+          "A shaker drawer front stays five-piece under 7 in. A door under 7 in is still a plain slab.",
+        ]
+      : [
+          DL_SHAKER_FIRM_RULE,
+          "Five pieces: full-width top and bottom rails, stiles between them, flat recessed center slab.",
+          `Rail/stile width ${frameIn} in; rail depth ${railDepthIn} in (DLC_FRAME_DETAIL.railDepth).`,
+          "Square corners and the shared four-sided shaker notch. Only color/texture varies per style.",
+        ],
   };
 }
 
@@ -253,6 +285,8 @@ export function slimShakerDoorBox(widthIn: number, heightIn: number): DoorBoxBlu
     heightIn,
     depthIn: railDepthIn,
     frameIn,
+    railIn: frameIn,
+    stileIn: frameIn,
     smallFrontSlab: false,
     pieces,
     corners: "square",
@@ -318,6 +352,8 @@ export function raisedPanelDoorBox(widthIn: number, heightIn: number): DoorBoxBl
     heightIn,
     depthIn: railDepthIn,
     frameIn,
+    railIn: frameIn,
+    stileIn,
     smallFrontSlab: false,
     pieces,
     corners: "square",

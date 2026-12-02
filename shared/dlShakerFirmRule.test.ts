@@ -80,12 +80,45 @@ describe("door box blueprint (admin screen geometry)", () => {
     expect(dlShakerDoorBox(15, 30, 2.75).frameIn).toBe(2.75);
   });
 
-  it("renders a small front under 7 inches as a plain slab", () => {
+  it("keeps a shaker drawer front five-piece, with 2 in rails and 2.75 in stiles (Tom, Dec 1 2026)", () => {
     expect(DL_SHAKER_SLAB_BELOW_IN).toBe(7);
-    const drawer = dlShakerDoorBox(15, 6);
-    expect(drawer.kind).toBe("slab");
-    expect(drawer.smallFrontSlab).toBe(true);
-    expect(drawer.pieces).toHaveLength(1);
+    const drawer = dlShakerDoorBox(15, 6, 3, "drawer");
+    expect(drawer.kind).toBe("dl-shaker");
+    expect(drawer.smallFrontSlab).toBe(false);
+    expect(drawer.pieces).toHaveLength(5);
+    expect(drawer.railIn).toBe(2);
+    expect(drawer.stileIn).toBe(2.75);
+    expect(drawer.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(2);
+    expect(drawer.pieces.find((piece) => piece.id === "bottom-rail")!.heightIn).toBe(2);
+    expect(drawer.pieces.find((piece) => piece.id === "left-stile")!.widthIn).toBe(2.75);
+    expect(drawer.pieces.find((piece) => piece.id === "right-stile")!.widthIn).toBe(2.75);
+    // A stored rail width does not replace the hardcoded drawer rails or the 2.75 stiles.
+    expect(dlShakerDoorBox(15, 6, 1, "drawer").railIn).toBe(2);
+    expect(dlShakerDoorBox(15, 6, 2.25, "drawer").stileIn).toBe(2.75);
+
+    const wide = dlShakerDoorBox(30, 7, 3, "drawer");
+    expect(wide.kind).toBe("dl-shaker");
+    expect(wide.smallFrontSlab).toBe(false);
+    expect(wide.railIn).toBe(2);
+    expect(wide.stileIn).toBe(2.75);
+    expect(wide.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(2);
+    expect(wide.pieces.find((piece) => piece.id === "left-stile")!.widthIn).toBe(2.75);
+
+    const door = dlShakerDoorBox(15, 30, 3);
+    expect(door.railIn).toBe(2.75);
+    expect(door.stileIn).toBe(2.75);
+    expect(door.frameIn).toBe(2.75);
+    expect(door.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(2.75);
+    expect(door.pieces.find((piece) => piece.id === "left-stile")!.widthIn).toBe(2.75);
+
+    const narrowDoor = dlShakerDoorBox(6, 30);
+    expect(narrowDoor.kind).toBe("slab");
+    expect(narrowDoor.smallFrontSlab).toBe(true);
+    expect(narrowDoor.pieces).toHaveLength(1);
+    // A short door stays a slab. Only the drawer face of that size is five-piece.
+    expect(dlShakerDoorBox(15, 6).kind).toBe("slab");
+    // A very short drawer still shrinks the rails so the opening does not close.
+    expect(dlShakerDoorBox(15, 3, null, "drawer").railIn).toBeCloseTo(1.38, 2);
   });
 
   it("matches the Designer rail clamp and closet slab threshold", async () => {
