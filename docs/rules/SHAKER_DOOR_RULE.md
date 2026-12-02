@@ -100,9 +100,9 @@ One rule in `shared/shakerFrameRule.ts` (`shakerFrameWidthIn`) sets the rail and
 - 25% is a Designer proportion, not a published DL number. DL publishes no rail width.
 - Doors under 7 in are plain slabs in the admin blueprint. A shaker drawer front is not.
 
-## Shaker drawer fronts (Tom, Dec 1 2026, 11:41 PM CT)
+## Shaker drawer fronts (Tom, Dec 2 2026, 3:47 AM CT; standing rule 3:48 AM CT)
 
-Every shaker drawer front in the kitchen 3D Designer stays five-piece. Top and bottom rails are a hardcoded 2 in (`SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN` in `shared/shakerFrameRule.ts`). That number is not a user or admin setting, and a style's stored rail width does not replace it. Drawer stiles stay 2.75 in. The under-7-inch slab fallback applies to doors only. A very short drawer may still shrink those rails by the existing clamp (half the face minus 0.12 in) so the opening never closes.
+A door record with `drawerFrontType` `five-piece-flat` automatically gets 1.6 in top and bottom drawer rails (`SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN` in `shared/shakerFrameRule.ts`), matching the measured sample photo. That number is not a user or admin setting, and a style's stored `railWidth` must not replace it. There is no per-door override. Drawer stiles stay 2.75 in. Door rails and stiles stay 2.75 in. A `slab` drawer type is a plain slab with no rails. The under-7-inch slab fallback applies to doors only. A very short drawer may still shrink those 1.6 in rails by the existing clamp (half the face minus 0.12 in) so the opening never closes; that clamp kicks in under 3.44 in tall.
 
 `dlShakerDoorBox` reports the rail height and the stile width separately. `addShakerFrame` reads them when the face role is `"drawer"`.
 
