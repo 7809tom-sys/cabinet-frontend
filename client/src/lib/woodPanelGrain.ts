@@ -1,25 +1,44 @@
 /**
- * Flat center of a photographed shaker door. The stiles, rails and bevel sit
- * outside this window. Image coordinates, origin at the top-left.
- * About 40% of the width and 70% of the height.
+ * Flat center of a photographed door, used on the door front itself.
+ * Image coordinates, origin at the top-left. About 40% of the width and 70%
+ * of the height. Door fronts keep this window (the #532 look).
  */
 export const WOOD_PANEL_WINDOW = { x: 0.3, y: 0.15, width: 0.4, height: 0.7 } as const;
 
-/** Three.js UV origin is the bottom of the image when flipY is on. */
-export function woodPanelPreviewUv() {
+/**
+ * Frame-free center for every face that is not the door front: sides, end
+ * skins, toe kicks, face-frame stiles and rails, and cropped drawer fronts.
+ * About y 0.24–0.76 and x 0.35–0.65, inside the flat panel so the photo's
+ * rails, bevel and stile highlights are not sampled.
+ */
+export const WOOD_LARGE_FACE_WINDOW = { x: 0.35, y: 0.24, width: 0.3, height: 0.52 } as const;
+
+export type WoodSampleWindow = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+
+function previewUv(win: WoodSampleWindow) {
   return {
-    offsetX: WOOD_PANEL_WINDOW.x,
-    offsetY: 1 - WOOD_PANEL_WINDOW.y - WOOD_PANEL_WINDOW.height,
-    repeatX: WOOD_PANEL_WINDOW.width,
-    repeatY: WOOD_PANEL_WINDOW.height,
+    offsetX: win.x,
+    offsetY: 1 - win.y - win.height,
+    repeatX: win.width,
+    repeatY: win.height,
   };
 }
 
-export function woodPanelSourceRect(imageWidth: number, imageHeight: number) {
-  const width = Math.max(1, Math.round(imageWidth * WOOD_PANEL_WINDOW.width));
-  const height = Math.max(1, Math.round(imageHeight * WOOD_PANEL_WINDOW.height));
-  const x = Math.min(Math.round(imageWidth * WOOD_PANEL_WINDOW.x), Math.max(0, imageWidth - width));
-  const y = Math.min(Math.round(imageHeight * WOOD_PANEL_WINDOW.y), Math.max(0, imageHeight - height));
+/** Three.js UV origin is the bottom of the image when flipY is on. Door fronts. */
+export function woodPanelPreviewUv() {
+  return previewUv(WOOD_PANEL_WINDOW);
+}
+
+/** Same UV mapping for the tighter large-face window. */
+export function largeFacePreviewUv() {
+  return previewUv(WOOD_LARGE_FACE_WINDOW);
+}
+
+export function woodPanelSourceRect(imageWidth: number, imageHeight: number, win: WoodSampleWindow = WOOD_PANEL_WINDOW) {
+  const width = Math.max(1, Math.round(imageWidth * win.width));
+  const height = Math.max(1, Math.round(imageHeight * win.height));
+  const x = Math.min(Math.round(imageWidth * win.x), Math.max(0, imageWidth - width));
+  const y = Math.min(Math.round(imageHeight * win.y), Math.max(0, imageHeight - height));
   return { x, y, width, height };
 }
 
@@ -40,8 +59,8 @@ export function woodPanelPieceCrop(
   heightIn: number,
   grain: "vertical" | "horizontal",
   salt = 0,
+  win: WoodSampleWindow = WOOD_PANEL_WINDOW,
 ) {
-  const win = WOOD_PANEL_WINDOW;
   const pieceW = Math.max(widthIn, 0.5);
   const pieceH = Math.max(heightIn, 0.5);
   // A rail turns the crop a quarter turn, so the crop itself is tall when the
@@ -81,8 +100,9 @@ export function woodPanelPieceUv(
   heightIn: number,
   grain: "vertical" | "horizontal",
   salt = 0,
+  win: WoodSampleWindow = WOOD_PANEL_WINDOW,
 ) {
-  const crop = woodPanelPieceCrop(widthIn, heightIn, grain, salt);
+  const crop = woodPanelPieceCrop(widthIn, heightIn, grain, salt, win);
   return {
     offsetX: crop.x,
     offsetY: 1 - crop.y - crop.height,
@@ -106,9 +126,10 @@ export function centerPanelGrainCanvas(image: CanvasImageSource & { width: numbe
 
 /**
  * The photograph is one door. Fifteen inches across the picture is the nominal
- * real width; the height follows the photo's own aspect. The center window is
- * that fraction of the door, so one tile is the same wood the door shows, not
- * a stretched slice. Door and drawer pieces do not use this scale.
+ * real width; the height follows the photo's own aspect. A large-face tile is
+ * the tighter frame-free window at that same inch scale, so the grain stays
+ * the size it is on the door and is never stretched to fill the board.
+ * Door fronts do not use this scale.
  */
 export const WOOD_PHOTO_DOOR_WIDTH_IN = 15;
 
@@ -118,8 +139,8 @@ export function woodPanelSampleInches(imageWidth: number, imageHeight: number) {
   const doorWidth = WOOD_PHOTO_DOOR_WIDTH_IN;
   const doorHeight = doorWidth * (imageHeight / Math.max(1, imageWidth));
   return {
-    width: doorWidth * WOOD_PANEL_WINDOW.width,
-    height: doorHeight * WOOD_PANEL_WINDOW.height,
+    width: doorWidth * WOOD_LARGE_FACE_WINDOW.width,
+    height: doorHeight * WOOD_LARGE_FACE_WINDOW.height,
   };
 }
 
@@ -198,14 +219,18 @@ function projectSpan(points: Vec3[], axis: Vec3) {
 }
 
 /**
- * Large wood faces only: carcass sides, end panels, tops, bottoms, fillers, toe kicks.
- * Door, drawer, rail, stile, and face-frame pieces stay on the clamped crop.
+ * Large wood faces: carcass sides, end panels, tops, bottoms, fillers, toe kicks,
+ * and the constructed face frame. Door fronts, door rails and drawer fronts stay
+ * on a clamped crop (drawers use the tighter window; door fronts keep #532).
  */
 export function largeWoodFaceGrain(userData: Record<string, unknown> | null | undefined): LargeFaceGrain | null {
   if (!userData) return null;
+  if (userData.cabinetFaceFrame) {
+    const edge = userData.faceFrameEdge;
+    return edge === "top" || edge === "bottom" ? "along-length" : "vertical";
+  }
   if (
-    userData.cabinetFaceFrame
-    || userData.cabinetFront
+    userData.cabinetFront
     || userData.physicalRail
     || userData.grainPiece
     || userData.cabinetDrawerFront
@@ -257,10 +282,10 @@ function axesForFace(normal: Vec3, grain: LargeFaceGrain, points: Vec3[]) {
 /**
  * UVs for one non-indexed triangle list, in inches.
  *
- * Along the grain, one tile is `sample.height` inches (the center of the door
- * photo). The returned V covers a mirrored pair, so a full 0–1 cycle is two
- * tiles and a repeat meets itself. Across the grain, V stays inside 0–1: a
- * face wider than the tile uses the whole crop once and is never mirrored.
+ * The canvas is the frame-free crop mirrored on both axes, so one 0–1 cycle is
+ * two tiles and a repeat meets the same pixels on every edge. Both axes stay
+ * at that real inch scale. A face wider than the tile repeats; it is never
+ * stretched, and the mirror join is the same row of pixels.
  */
 export function largeFacePositionUvs(
   pointsInches: Vec3[],
@@ -292,21 +317,14 @@ export function largeFacePositionUvs(
     const faceSalt = fractionOf(salt + normalise(normal).x * 0.17 + normalise(normal).y * 0.41 + normalise(normal).z * 0.73 + 0.05);
     const tile = Math.max(sample.height, 0.5);
     const acrossTile = Math.max(sample.width, 0.5);
-    const useFullCrop = acrossSpan.span > acrossTile + 1e-6;
-    const acrossUsed = useFullCrop ? 1 : Math.min(1, acrossSpan.span / acrossTile);
-    const acrossOffset = useFullCrop ? 0 : (1 - acrossUsed) * fractionOf(faceSalt * 0.618033 + 0.17);
+    const acrossPhase = fractionOf(faceSalt * 0.618033 + 0.17);
     for (const index of indices) {
       const point = pointsInches[index]!;
       const alongIn = dot(point, along) - alongSpan.min;
       const acrossIn = dot(point, across) - acrossSpan.min;
-      const u = useFullCrop
-        ? (acrossSpan.span > 1e-6 ? acrossIn / acrossSpan.span : 0)
-        : acrossOffset + acrossIn / acrossTile;
-      // The texture is the crop plus its mirror, so one V unit is two tiles.
-      const v = alongIn / (tile * 2) + faceSalt;
       uvs[index] = {
-        u: Math.min(1, Math.max(0, u)),
-        v,
+        u: acrossIn / (acrossTile * 2) + acrossPhase,
+        v: alongIn / (tile * 2) + faceSalt,
       };
     }
   }
@@ -314,24 +332,29 @@ export function largeFacePositionUvs(
 }
 
 /**
- * Full-resolution center of the door photo, then the same crop flipped along
- * the grain. The join is the same row of pixels on both sides, so repeating
- * it does not draw a seam. Nothing here is mirrored across the grain.
+ * Frame-free center of the door photo, mirrored on both axes. Each edge of the
+ * canvas is the same row of pixels as the edge it meets when the texture
+ * repeats, so the tile has no seam and the grain is never stretched.
  */
 export function largeFaceGrainCanvas(image: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement | null {
   if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
-  const rect = woodPanelSourceRect(image.width, image.height);
+  const rect = woodPanelSourceRect(image.width, image.height, WOOD_LARGE_FACE_WINDOW);
   const canvas = document.createElement("canvas");
-  canvas.width = rect.width;
+  canvas.width = rect.width * 2;
   canvas.height = rect.height * 2;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
-  context.save();
-  context.translate(0, canvas.height);
-  context.scale(1, -1);
-  context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
-  context.restore();
+  const paint = (flipX: boolean, flipY: boolean, destX: number, destY: number) => {
+    context.save();
+    context.translate(destX + (flipX ? rect.width : 0), destY + (flipY ? rect.height : 0));
+    context.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+    context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+    context.restore();
+  };
+  paint(false, false, 0, 0);
+  paint(true, false, rect.width, 0);
+  paint(false, true, 0, rect.height);
+  paint(true, true, rect.width, rect.height);
   return canvas;
 }
 
@@ -342,9 +365,10 @@ export function pieceGrainCanvas(
   heightIn: number,
   grain: "vertical" | "horizontal",
   salt = 0,
+  win: WoodSampleWindow = WOOD_PANEL_WINDOW,
 ): HTMLCanvasElement | null {
   if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
-  const crop = woodPanelPieceCrop(widthIn, heightIn, grain, salt);
+  const crop = woodPanelPieceCrop(widthIn, heightIn, grain, salt, win);
   const sx = Math.round(image.width * crop.x);
   const sy = Math.round(image.height * crop.y);
   const sw = Math.max(1, Math.round(image.width * crop.width));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WOOD_PANEL_WINDOW, largeFacePositionUvs, largeWoodFaceGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
   it("keeps the full-height center strip inside the frame", () => {
@@ -10,6 +10,13 @@ describe("wood panel grain", () => {
     expect(rect.y + rect.height).toBeLessThanOrEqual(Math.ceil(715 * (WOOD_PANEL_WINDOW.y + WOOD_PANEL_WINDOW.height)));
     expect(WOOD_PANEL_WINDOW.width).toBeCloseTo(0.4);
     expect(WOOD_PANEL_WINDOW.height).toBeCloseTo(0.7);
+    const large = woodPanelSourceRect(454, 715, WOOD_LARGE_FACE_WINDOW);
+    expect(large.y).toBeGreaterThanOrEqual(Math.floor(715 * 0.24));
+    expect(large.y + large.height).toBeLessThanOrEqual(Math.ceil(715 * 0.76));
+    expect(large.x).toBeGreaterThanOrEqual(Math.floor(454 * 0.35));
+    expect(large.x + large.width).toBeLessThanOrEqual(Math.ceil(454 * 0.65));
+    expect(WOOD_LARGE_FACE_WINDOW.height).toBeCloseTo(0.52);
+    expect(WOOD_LARGE_FACE_WINDOW.width).toBeCloseTo(0.3);
   });
 
   it("previews that window as one clamped copy", () => {
@@ -36,10 +43,10 @@ describe("wood panel grain", () => {
     expect(rail.y + rail.height).toBeLessThanOrEqual(WOOD_PANEL_WINDOW.y + WOOD_PANEL_WINDOW.height + 0.001);
   });
 
-  it("keeps one real-inch scale on large faces and does not mirror across the grain", () => {
+  it("keeps one real-inch scale on large faces and does not stretch a wide face", () => {
     const sample = woodPanelSampleInches(1017, 1928);
-    expect(sample.width).toBeCloseTo(6);
-    expect(sample.height).toBeCloseTo(15 * (1928 / 1017) * 0.7, 2);
+    expect(sample.width).toBeCloseTo(15 * WOOD_LARGE_FACE_WINDOW.width, 2);
+    expect(sample.height).toBeCloseTo(15 * (1928 / 1017) * WOOD_LARGE_FACE_WINDOW.height, 2);
     // A side face: X is the normal, Y is height, Z is depth.
     const side = (height: number, depth: number) => largeFacePositionUvs([
       { x: 0, y: 0, z: 0 }, { x: 0, y: height, z: 0 }, { x: 0, y: height, z: depth },
@@ -51,20 +58,19 @@ describe("wood panel grain", () => {
     };
     const door = side(30, 12);
     const tall = side(96, 24);
-    // One V cycle is the crop plus its mirror, so the unmirrored tile is twice the V span.
+    // One UV cycle is the crop plus its mirror, so the real tile is twice the span.
     expect(30 / (span(door, "v") * 2)).toBeCloseTo(sample.height, 2);
     expect(96 / (span(tall, "v") * 2)).toBeCloseTo(sample.height, 2);
     expect(96 / span(tall, "v")).toBeCloseTo(30 / span(door, "v"), 2);
-    for (const uv of tall) {
-      expect(uv.u).toBeGreaterThanOrEqual(0);
-      expect(uv.u).toBeLessThanOrEqual(1);
-    }
-    // 24 inches across is wider than the 6 inch crop, so the face uses the whole crop once.
-    expect(span(tall, "u")).toBeCloseTo(1, 2);
-    // Narrower than the crop: a fixed-scale window, still not mirrored.
+    // 24 inches across repeats at the tile's real width. It is not stretched to 1.
+    expect(span(tall, "u")).toBeCloseTo(24 / (sample.width * 2), 2);
+    expect(span(tall, "u")).toBeGreaterThan(1);
     const narrow = side(40, 4);
-    expect(span(narrow, "u")).toBeCloseTo(4 / sample.width, 2);
+    expect(span(narrow, "u")).toBeCloseTo(4 / (sample.width * 2), 2);
     expect(span(narrow, "u")).toBeLessThan(1);
+    const preview = largeFacePreviewUv();
+    expect(preview.repeatY).toBeCloseTo(WOOD_LARGE_FACE_WINDOW.height);
+    expect(preview.offsetY).toBeGreaterThan(woodPanelPreviewUv().offsetY);
   });
 
   it("runs top grain along the width and toe-kick grain along the length", () => {
@@ -83,7 +89,8 @@ describe("wood panel grain", () => {
     expect(Math.max(...kickV) - Math.min(...kickV)).toBeCloseTo(36 / (sample.height * 2), 2);
     expect(largeWoodFaceGrain({ cabinetFront: true, grainPiece: "rail" })).toBeNull();
     expect(largeWoodFaceGrain({ cabinetDrawerFront: true })).toBeNull();
-    expect(largeWoodFaceGrain({ cabinetFaceFrame: true })).toBeNull();
+    expect(largeWoodFaceGrain({ cabinetFaceFrame: true, faceFrameEdge: "left" })).toBe("vertical");
+    expect(largeWoodFaceGrain({ cabinetFaceFrame: true, faceFrameEdge: "top" })).toBe("along-length");
     expect(largeWoodFaceGrain({ decorativeEndPanel: true })).toBe("vertical");
     expect(largeWoodFaceGrain({ baseToeKick: true })).toBe("along-length");
     expect(largeWoodFaceGrain({ baseFillerFace: true })).toBe("along-length");

@@ -98,7 +98,7 @@ import { combinedSwatchTextureWindow, type FaceSourceKind, type FaceTextureWindo
 import { RAISED_PANEL_BEVEL_DEPTH_IN, RAISED_PANEL_BEVEL_WIDTH_IN, resolveDoorProfile } from "@shared/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
-import { largeFaceGrainCanvas, largeFacePositionUvs, largeWoodFaceGrain, pieceGrainCanvas, WOOD_LARGE_FACE_ANISOTROPY, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches } from "@/lib/woodPanelGrain";
+import { largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -430,6 +430,20 @@ export function woodDoorPhotoMaterialColor(): string {
  */
 export const WOOD_PHOTO_LIGHT_GAIN = 0.74;
 
+/**
+ * Outline color for a photographed wood door. Painted styles do not use this.
+ * A dark stain used to inherit a tan edge (#9b7e5e), and anything under the
+ * outline's 0.12 luminance cutoff is pulled toward white. Both read as a
+ * bright edge on espresso. Stay on the stain, and only lift a near-black
+ * stain toward a dark brown so the step is still visible.
+ */
+export function woodPhotoEdgeColor(hex: string): string {
+  const paint = new THREE.Color(hex);
+  const lum = 0.2126 * paint.r + 0.7152 * paint.g + 0.0722 * paint.b;
+  if (lum >= 0.12) return `#${paint.getHexString()}`;
+  return `#${paint.clone().lerp(new THREE.Color("#6b5344"), 0.55).getHexString()}`;
+}
+
 export function applyWoodDoorPhotoFidelity(material: THREE.MeshStandardMaterial): void {
   // Lit, not a flat unlit photo. The gain puts a front face back near the
   // photograph. Paint with no photo never calls this.
@@ -746,8 +760,9 @@ export function pieceGrainTexture(
   heightIn: number,
   grain: "vertical" | "horizontal",
   salt = 0,
+  win?: WoodSampleWindow,
 ): THREE.Texture {
-  const uv = woodPanelPieceUv(widthIn, heightIn, grain, salt);
+  const uv = woodPanelPieceUv(widthIn, heightIn, grain, salt, win);
   const map = source.clone();
   map.wrapS = THREE.ClampToEdgeWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
@@ -761,9 +776,9 @@ export function pieceGrainTexture(
 
 function configureLargeFaceGrainMap(map: THREE.Texture): THREE.Texture {
   map.colorSpace = THREE.SRGBColorSpace;
-  // Across the grain is one crop. Along the grain the canvas is already a
-  // mirrored pair, so a repeat meets the same pixels and does not draw a line.
-  map.wrapS = THREE.ClampToEdgeWrapping;
+  // The canvas is the crop mirrored on both axes, so a repeat on either axis
+  // meets the same pixels and does not draw a seam.
+  map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -859,13 +874,16 @@ export function applyLoadedWoodPanelGrain(
     }
     const horizontal = mesh.userData?.grainPiece === "rail";
     const grain = horizontal ? "horizontal" : "vertical";
+    // Drawer fronts are cropped from the frame-free window. Door fronts and
+    // the door's own rails keep the #532 window.
+    const pieceWindow = drawer ? WOOD_LARGE_FACE_WINDOW : undefined;
     const salt = (index * 0.37 + widthIn * 0.013 + heightIn * 0.021) % 1;
     index += 1;
-    const board = pieceGrainCanvas(image, widthIn || 12, heightIn || 12, grain, salt);
+    const board = pieceGrainCanvas(image, widthIn || 12, heightIn || 12, grain, salt, pieceWindow);
     const map = board
       ? new THREE.CanvasTexture(board)
       : material.map
-        ? pieceGrainTexture(material.map, widthIn || 12, heightIn || 12, grain, salt)
+        ? pieceGrainTexture(material.map, widthIn || 12, heightIn || 12, grain, salt, pieceWindow)
         : null;
     if (!map) return;
     if (board) {
@@ -6832,10 +6850,22 @@ export function addCabinet(
       // The drawer's own picture, cropped to its center panel, or the door's
       // center grain when there is no drawer picture.
       if (woodDoorPhotograph) {
-        // Keep the door's center-panel grain. The drawer photograph is another
-        // framed front; putting it on this short rectangle is the stacked stripe,
-        // and its panel crop is a pale sideways patch.
-        material.map = source.map;
+        // Keep one frame-free crop of the door's center grain. The drawer
+        // photograph is another framed front; putting it on this short
+        // rectangle is the stacked stripe. Clone the map so the tighter
+        // window does not move the door front off its own crop.
+        const uv = largeFacePreviewUv();
+        const map = source.map ? source.map.clone() : null;
+        if (map) {
+          map.wrapS = THREE.ClampToEdgeWrapping;
+          map.wrapT = THREE.ClampToEdgeWrapping;
+          map.repeat.set(uv.repeatX, uv.repeatY);
+          map.offset.set(uv.offsetX, uv.offsetY);
+          map.rotation = 0;
+          map.center.set(0, 0);
+          map.needsUpdate = true;
+        }
+        material.map = map;
         material.userData = { ...source.userData, centerPanelGrain: true };
         matchWoodPhotoBrightness(material);
         mesh.material = material;
@@ -6926,9 +6956,17 @@ export function addCabinet(
   // A catalog wood photo is not a DL studio crop. Cancel the room lights without
   // the pale-paint cut and without multiplying by the catalog hex, or oak renders
   // as dark walnut. Painted faces never reach this: they have no photo map.
+  // A DLC finish, a pre-tinted grain tile, or a framed DLC door file owns its
+  // own side grain. Those must not take the photographed-door path: that path
+  // crops the picture's rails onto the carcass. A plain door photograph (no
+  // grain tile behind the crop) still does.
+  const grainTileOwnsFinish = Boolean(surfaceTextures?.faceCrop?.grainUrl)
+    || (doorSampleUrl ?? "").trim().toLowerCase().startsWith("blob:")
+    || /\/dlc-fr26\/(?:door|drawer)\//i.test(doorSampleUrl ?? "");
   woodDoorPhotograph = !paintedFinish
     && !usesCuratedCabinetGrain
     && !isFrameFreeGrainTexture(doorSampleUrl)
+    && !grainTileOwnsFinish
     && surfaceTextures?.faceCrop?.grainSubstituted !== true;
   // The full door photograph includes stiles, rails and a bevel. The 3D frame
   // is already those boards, so the face texture is only the flat center panel.
@@ -6989,10 +7027,11 @@ export function addCabinet(
     applyDlcGrain();
     for (const material of [...structuralFinishMaterials, ...flatExposedFinishMaterials]) {
       matchWoodPhotoBrightness(material);
-      // The 0.42 crop can still include the door's bevel. Wood photos use the
-      // flat center panel, the same window as the fronts.
-      if (woodDoorPhotograph && material.map) {
-        const uv = woodPanelPreviewUv();
+      // Sides, end skins, toe kicks and the face frame sample the tighter
+      // frame-free window. Door fronts keep the wider #532 window. A DLC side
+      // grain tile is left on its own repeat.
+      if (woodDoorPhotograph && material.map && !material.userData?.dlcSideGrain) {
+        const uv = largeFacePreviewUv();
         material.map.wrapS = THREE.ClampToEdgeWrapping;
         material.map.wrapT = THREE.ClampToEdgeWrapping;
         material.map.repeat.set(uv.repeatX, uv.repeatY);
@@ -7527,7 +7566,7 @@ export function addCabinet(
       }
     }
     // Shaker generic image edges on every painted or solid-color shaker front (Tom, Nov 18 2026). One merged line object.
-    if (!raisedProfile && !forceGlassFrame && (dlcDoorFinish || paintedFinish || woodDoorPhotograph)) attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail, stile, color: woodDoorPhotograph ? "#9b7e5e" : (dlcDoorFinish ?? color), proud: Boolean(dlcDoorFinish) });
+    if (!raisedProfile && !forceGlassFrame && (dlcDoorFinish || paintedFinish || woodDoorPhotograph)) attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail, stile, color: woodDoorPhotograph ? woodPhotoEdgeColor(color) : (dlcDoorFinish ?? color), proud: Boolean(dlcDoorFinish) });
     frontGroup.add(frameGroup);
   };
   const addDrawerReveal = (faceWidth: number, faceHeight: number, x: number, y: number, z = THREE_D_DRAWER_REVEAL_DEPTH) => {
