@@ -101,16 +101,6 @@ import { dlShakerDoorBox } from "@shared/doorBoxBlueprint";
 import { shakerDoorFamily } from "@shared/shakerDoorBlueprint";
 import { SHAKER_NOTCH_THICKNESS, shakerNotchMaterial, shakerNotchPieces } from "./shakerNotch";
 import { attachShakerFrameOutline } from "@/lib/shakerFrameOutline";
-import {
-  applyDriftwoodPanelThickness,
-  attachDriftwoodEasedOpening,
-  driftwoodShakerFrameOrigin,
-  driftwoodShakerFramePieces,
-  findFrontPanelMesh,
-  isDlDriftwoodShaker,
-  legacyShakerFramePieces,
-  DRIFTWOOD_SHAKER_THICKNESS_FT,
-} from "./driftwoodShakerFrame";
 import { exposedSideSolidHex } from "@shared/exposedSideFinish";
 import { rememberDoorPanelHex } from "@/lib/doorPanelColor";
 import { DARK_STAIN_DOOR_LIGHTS, RESTORED_DOOR_LIGHTS, isVeryDarkCabinetStain, relativeLuminance } from "@shared/doorRenderLights";
@@ -7428,9 +7418,7 @@ export function addCabinet(
     ? requestedProfileStile
     : 3;
 	  // 2.75 and 3 inch shakers are built only by standardShakerDlFacePlan (shared/shakerDoorBlueprint.ts).
-	  // Do not give those styles a different frame, corner, slab, or notch — except
-	  // DL Driftwood (600008 / DL-DW), which has a dedicated stiles-through frame,
-	  // eased opening, 3/4 in thickness and 1/4 in recess. The gate is style id/code only.
+	  // Do not give those styles a different frame, corner, slab, or notch.
 	  const addShakerFrame = (faceWidth: number, faceHeight: number, x: number, y: number, z = 0.036, rotationY = 0, forceGlassFrame = false, faceRole: "door" | "drawer" = "door") => {
 	    const raisedProfile = threeDFaceUsesRaisedPanelBevel({
 	      profileKind,
@@ -7441,7 +7429,6 @@ export function addCabinet(
 	    }) && isRaisedPanelFrontSurface(faceRole);
 	    const framedProfile = forceGlassFrame || raisedProfile || threeDUsesPhysicalShakerRails(profileKind, Boolean(doorTexture));
 	    if (!framedProfile) return;
-	    const driftwoodShaker = isDlDriftwoodShaker(doorProfile) && !raisedProfile && !forceGlassFrame;
     // Raised panel doors use the 2.5 in frame, shakers 2.75 in (Tom, Nov 21 2026, 3:51 PM CT).
     const frameKind = raisedProfile ? "raised" as const : "shaker" as const;
     // STRICT DL SHAKER DOOR BOX (Tom, Nov 28 2026): a shaker front takes its rail
@@ -7468,22 +7455,9 @@ export function addCabinet(
     // The frame's own depth: DL finishes stand 20% proud of the standard rail.
     // The blueprint's rail width is what the frame is cut to; the depth only sets
     // how far the boards stand off the face, so the finish rule still owns it.
-    const frameDepth = driftwoodShaker
-      ? DRIFTWOOD_SHAKER_THICKNESS_FT
-      : (dlcDoorFinish ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth);
+    const frameDepth = dlcDoorFinish ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth;
     const frameGroup = new THREE.Group();
-    let poseX = x;
-    let poseY = y;
-    let poseZ = z;
-    if (driftwoodShaker) {
-      const panel = findFrontPanelMesh(frontGroup, x, y, faceWidth, faceHeight);
-      if (panel) applyDriftwoodPanelThickness(panel);
-      const origin = driftwoodShakerFrameOrigin({ x, y, z, rotationY }, panel, frameDepth);
-      poseX = origin.x;
-      poseY = origin.y;
-      poseZ = origin.z;
-    }
-    const pose = threeDShakerFramePose(poseX, poseY, poseZ, rotationY);
+    const pose = threeDShakerFramePose(x, y, z, rotationY);
     frameGroup.position.set(pose.x, pose.y, pose.z);
     frameGroup.rotation.y = pose.rotationY;
 	    frameGroup.userData = {
@@ -7491,19 +7465,20 @@ export function addCabinet(
 	      physicalRails: true,
 	      faceRole,
 	      panelConstruction: raisedProfile ? "raised" : doorProfile?.panelConstruction ?? "flat",
-	      insideEdgeProfile: driftwoodShaker ? "eased" : (doorProfile?.insideEdgeProfile ?? "square"),
-	      ...(driftwoodShaker ? { driftwoodShaker: true } : {}),
+	      insideEdgeProfile: doorProfile?.insideEdgeProfile ?? "square",
 	      ...(forceGlassFrame ? { glassDoorFrame: true, selectedFinishGlassFrame: true } : {}),
 	    };
-    const pieces = driftwoodShaker
-      ? driftwoodShakerFramePieces(faceWidth, faceHeight, rail, stile)
-      : legacyShakerFramePieces(faceWidth, faceHeight, rail, stile);
-    for (const { width: pieceWidth, height: pieceHeight, offsetX, offsetY, piece } of pieces) {
+    const pieces = [
+      [faceWidth, rail, 0, faceHeight / 2 - rail / 2, "rail" as const],
+      [faceWidth, rail, 0, -faceHeight / 2 + rail / 2, "rail" as const],
+      [stile, Math.max(0.02, faceHeight - rail * 2), -faceWidth / 2 + stile / 2, 0, "stile" as const],
+      [stile, Math.max(0.02, faceHeight - rail * 2), faceWidth / 2 - stile / 2, 0, "stile" as const],
+    ] as const;
+    for (const [pieceWidth, pieceHeight, offsetX, offsetY, piece] of pieces) {
       // DL styles: rails and stiles stand 20% proud, back plane unchanged, so the edge shading is stronger.
-      // Driftwood does not use the proud offset — the 3/4 in frame is the overall thickness.
       const railDepth = frameDepth;
       const railMesh = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, railDepth), frameMaterialFor(piece));
-      railMesh.position.set(offsetX, offsetY, driftwoodShaker ? 0 : (dlcDoorFinish ? (railDepth - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0));
+      railMesh.position.set(offsetX, offsetY, dlcDoorFinish ? (railDepth - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0);
 	      railMesh.userData = { selectedStyleFace: forceGlassFrame ? "glass-door-frame" : raisedProfile ? "raised-panel" : "shaker", physicalRail: true, grainPiece: piece, ...(forceGlassFrame ? { glassDoorFrameRail: true, selectedFinishGlassFrame: true } : {}) };
       frameGroup.add(railMesh);
     }
@@ -7511,7 +7486,7 @@ export function addCabinet(
     // edge-on. On a pale door only the top and left inner edges catch a shadow, so
     // the recess reads as half a notch. A closed shoulder on all four sides keeps
     // the step visible. Driftwood's separate shadow strips stay finish-gated below.
-    if (!raisedProfile && !forceGlassFrame && !driftwoodShaker) {
+    if (!raisedProfile && !forceGlassFrame) {
       const openingW = Math.max(0, faceWidth - stile * 2);
       const openingH = Math.max(0, faceHeight - rail * 2);
       const railDepthForNotch = frameDepth;
@@ -7525,14 +7500,6 @@ export function addCabinet(
         mesh.userData = { shakerNotch: true, shakerNotchSide: piece.side, shakerNotchBand: piece.band, dimensionalCabinetDetail: true };
         frameGroup.add(mesh);
       }
-    }
-    if (driftwoodShaker) {
-      attachDriftwoodEasedOpening(frameGroup, {
-        openingWidth: Math.max(0, faceWidth - stile * 2),
-        openingHeight: Math.max(0, faceHeight - rail * 2),
-        frameDepthFt: frameDepth,
-        material: frameMaterialFor("rail"),
-      });
     }
 	    if (raisedProfile) {
 	      const requestedBevelWidth = Number(doorProfile?.bevelWidth);
@@ -7562,7 +7529,7 @@ export function addCabinet(
 	    }
     // DL shaker frames: soft shadow just inside the opening (top/left) and a thin highlight on the opposite
     // edges. Semi-transparent strips on the panel, so the finish colour is not darkened.
-    if (dlcDoorFinish && !raisedProfile && !forceGlassFrame && !driftwoodShaker) {
+    if (dlcDoorFinish && !raisedProfile && !forceGlassFrame) {
       for (const strip of dlcFrameStrips(faceWidth - stile * 2, faceHeight - rail * 2, relativeLuminance(dlcDoorFinish), surfaceTextures?.faceCrop?.slug ?? null)) {
         const mesh = new THREE.Mesh(
           new THREE.BoxGeometry(strip.w, strip.h, DLC_FRAME_DETAIL.stripDepth),
@@ -7583,7 +7550,7 @@ export function addCabinet(
       }
     }
     // Shaker generic image edges on every painted or solid-color shaker front (Tom, Nov 18 2026). One merged line object.
-    if (!raisedProfile && !forceGlassFrame && !driftwoodShaker && (dlcDoorFinish || paintedFinish || woodDoorPhotograph)) attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail, stile, color: woodDoorPhotograph ? "#9b7e5e" : (dlcDoorFinish ?? color), proud: Boolean(dlcDoorFinish) });
+    if (!raisedProfile && !forceGlassFrame && (dlcDoorFinish || paintedFinish || woodDoorPhotograph)) attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail, stile, color: woodDoorPhotograph ? "#9b7e5e" : (dlcDoorFinish ?? color), proud: Boolean(dlcDoorFinish) });
     frontGroup.add(frameGroup);
   };
   const addDrawerReveal = (faceWidth: number, faceHeight: number, x: number, y: number, z = THREE_D_DRAWER_REVEAL_DEPTH) => {
