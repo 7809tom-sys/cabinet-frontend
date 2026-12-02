@@ -98,7 +98,7 @@ import { combinedSwatchTextureWindow, type FaceSourceKind, type FaceTextureWindo
 import { RAISED_PANEL_BEVEL_DEPTH_IN, RAISED_PANEL_BEVEL_WIDTH_IN, resolveDoorProfile } from "@shared/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
-import { largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -774,6 +774,39 @@ export function pieceGrainTexture(
   return map;
 }
 
+function configureFlatGrainMap(map: THREE.Texture): THREE.Texture {
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = Math.max(map.anisotropy || 1, WOOD_LARGE_FACE_ANISOTROPY);
+  map.repeat.set(1, 1);
+  map.offset.set(0, 0);
+  map.rotation = 0;
+  map.center.set(0, 0);
+  map.needsUpdate = true;
+  return map;
+}
+
+function applyFlatWoodUv(geometry: THREE.BufferGeometry, grain: PlainWoodGrain, salt = 0): THREE.BufferGeometry {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const position = source.getAttribute("position");
+  if (!position) return source;
+  const points: Array<{ x: number; y: number; z: number }> = [];
+  for (let index = 0; index < position.count; index += 1) {
+    points.push({ x: position.getX(index) * 12, y: position.getY(index) * 12, z: position.getZ(index) * 12 });
+  }
+  const mapped = flatGrainPositionUvs(points, grain, FLAT_GRAIN_SAMPLE_IN, salt);
+  const uv = new THREE.Float32BufferAttribute(mapped.length * 2, 2);
+  mapped.forEach((point, index) => uv.setXY(index, point.u, point.v));
+  source.setAttribute("uv", uv);
+  uv.needsUpdate = true;
+  source.userData = { ...source.userData, plainWoodGrainUv: true, plainWoodGrain: grain };
+  return source;
+}
+
 function configureLargeFaceGrainMap(map: THREE.Texture): THREE.Texture {
   map.colorSpace = THREE.SRGBColorSpace;
   // The canvas is the crop mirrored on both axes, so a repeat on either axis
@@ -830,14 +863,53 @@ export function applyLoadedWoodPanelGrain(
   const sample = woodPanelSampleInches(image.width, image.height);
   const largeBoard = largeFaceGrainCanvas(image);
   const largeMap = largeBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(largeBoard)) : null;
+  const flatBoards = {
+    vertical: flatStainGrainCanvas(image, "vertical"),
+    horizontal: flatStainGrainCanvas(image, "horizontal"),
+  };
+  const flatMaps: Partial<Record<PlainWoodGrain, THREE.Texture>> = {};
   let applied = false;
   let index = 0;
+  const flatMapFor = (grain: PlainWoodGrain) => {
+    const existing = flatMaps[grain];
+    if (existing) return existing;
+    const board = flatBoards[grain];
+    if (!board) return null;
+    const map = configureFlatGrainMap(new THREE.CanvasTexture(board));
+    flatMaps[grain] = map;
+    return map;
+  };
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const material = mesh.material as THREE.MeshStandardMaterial;
     if (!material?.userData?.centerPanelGrain || typeof material.clone !== "function") return;
-    const largeGrain = largeWoodFaceGrain(mesh.userData as Record<string, unknown>);
+    const userData = mesh.userData as Record<string, unknown>;
+    if (options?.drawersOnly && userData.plainDoorGrain) return;
+    const plain = plainWoodMemberGrain(userData);
+    if (plain) {
+      const map = flatMapFor(plain);
+      if (!map) return;
+      const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9) % 1;
+      index += 1;
+      const previousGeometry = mesh.geometry;
+      mesh.geometry = applyFlatWoodUv(previousGeometry, plain, salt);
+      if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
+      const next = material.clone();
+      next.map = map;
+      next.userData = {
+        ...material.userData,
+        centerPanelGrain: true,
+        plainWoodGrain: plain,
+        plainDoorGrain: !options?.drawersOnly,
+      };
+      applyWoodDoorPhotoFidelity(next);
+      mesh.material = next;
+      if (!options?.drawersOnly) mesh.userData = { ...mesh.userData, plainDoorGrain: true };
+      applied = true;
+      return;
+    }
+    const largeGrain = largeWoodFaceGrain(userData);
     if (largeGrain && largeMap && !options?.drawersOnly) {
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9 + mesh.position.z * 1.3) % 1;
       index += 1;
@@ -874,8 +946,8 @@ export function applyLoadedWoodPanelGrain(
     }
     const horizontal = mesh.userData?.grainPiece === "rail";
     const grain = horizontal ? "horizontal" : "vertical";
-    // Drawer fronts are cropped from the frame-free window. Door fronts and
-    // the door's own rails keep the #532 window.
+    // Door centers keep the #532 window. Stiles, rails, fillers and drawers
+    // never reach this crop.
     const pieceWindow = drawer ? WOOD_LARGE_FACE_WINDOW : undefined;
     const salt = (index * 0.37 + widthIn * 0.013 + heightIn * 0.021) % 1;
     index += 1;
@@ -7542,6 +7614,12 @@ export function addCabinet(
 	        centerMaterial: faceMaterial,
 	        faceRole,
 	      });
+	      if (faceRole === "drawer") {
+	        frameGroup.traverse((child) => {
+	          if (!child.userData?.raisedCenterPanel) return;
+	          child.userData = { ...child.userData, drawerRaisedCenter: true };
+	        });
+	      }
 	    }
     // DL shaker frames: soft shadow just inside the opening (top/left) and a thin highlight on the opposite
     // edges. Semi-transparent strips on the panel, so the finish colour is not darkened.

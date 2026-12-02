@@ -219,16 +219,14 @@ function projectSpan(points: Vec3[], axis: Vec3) {
 }
 
 /**
- * Large wood faces: carcass sides, end panels, tops, bottoms, fillers, toe kicks,
- * and the constructed face frame. Door fronts, door rails and drawer fronts stay
- * on a clamped crop (drawers use the tighter window; door fronts keep #532).
+ * Large wood faces that keep the photographed center tile: carcass sides, end
+ * panels, tops, bottoms, and toe kicks. Face frames, fillers, stiles, rails,
+ * and drawer fronts do not. They use plain straight grain instead, because a
+ * narrow piece of the door photo still shows bevel chips.
  */
 export function largeWoodFaceGrain(userData: Record<string, unknown> | null | undefined): LargeFaceGrain | null {
   if (!userData) return null;
-  if (userData.cabinetFaceFrame) {
-    const edge = userData.faceFrameEdge;
-    return edge === "top" || edge === "bottom" ? "along-length" : "vertical";
-  }
+  if (plainWoodMemberGrain(userData)) return null;
   if (
     userData.cabinetFront
     || userData.physicalRail
@@ -249,12 +247,6 @@ export function largeWoodFaceGrain(userData: Record<string, unknown> | null | un
     userData.baseToeKick
     || userData.floorStandingToeKick
     || userData.selectedToeKickFinishSkin
-    || userData.baseFillerFace
-    || userData.installedFillerFrontAligned
-    || userData.ovenTowerFiller
-    || userData.fullOwnerEnvelopeFiller
-    || userData.angledWallMiteredFiller
-    || userData.angledWallTransitionFiller
   ) return "along-length";
   if (
     userData.selectedStyleSideSkin
@@ -355,6 +347,155 @@ export function largeFaceGrainCanvas(image: CanvasImageSource & { width: number;
   paint(true, false, rect.width, 0);
   paint(false, true, 0, rect.height);
   paint(true, true, rect.width, rect.height);
+  return canvas;
+}
+
+/**
+ * Straight grain for pieces that must not show the door photo: face-frame
+ * stiles and rails, fillers, door and drawer stiles and rails, and drawer
+ * slabs. Vertical on stiles, horizontal on rails. The door's raised center
+ * is not one of these.
+ */
+export type PlainWoodGrain = "vertical" | "horizontal";
+
+export function plainWoodMemberGrain(userData: Record<string, unknown> | null | undefined): PlainWoodGrain | null {
+  if (!userData) return null;
+  if (userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter) return "vertical";
+  if (userData.grainPiece === "rail") return "horizontal";
+  if (userData.grainPiece === "stile") return "vertical";
+  if (userData.cabinetFaceFrame) {
+    const edge = userData.faceFrameEdge;
+    return edge === "top" || edge === "bottom" ? "horizontal" : "vertical";
+  }
+  if (
+    userData.baseFillerFace
+    || userData.installedFillerFrontAligned
+    || userData.ovenTowerFiller
+    || userData.fullOwnerEnvelopeFiller
+    || userData.angledWallMiteredFiller
+    || userData.angledWallTransitionFiller
+  ) return "vertical";
+  return null;
+}
+
+/**
+ * A few percent at the dead center of the flat panel. Small enough that a
+ * raised-panel bevel cannot fall inside it.
+ */
+export const WOOD_FLAT_CENTER = { x: 0.46, y: 0.44, width: 0.08, height: 0.12 } as const;
+
+/** One straight-grain tile, in inches. Lines run the long way and stay fine. */
+export const FLAT_GRAIN_SAMPLE_IN = { across: 1.5, along: 8 } as const;
+
+/**
+ * UVs for plain straight grain. One 0–1 cycle is `sample` inches. The lines
+ * are constant along the grain, so repeating them cannot reprint a rail.
+ */
+export function flatGrainPositionUvs(
+  pointsInches: Vec3[],
+  grain: PlainWoodGrain,
+  sample: { across: number; along: number } = FLAT_GRAIN_SAMPLE_IN,
+  salt = 0,
+): Array<{ u: number; v: number }> {
+  const uvs = pointsInches.map(() => ({ u: 0, v: 0 }));
+  const groups = new Map<string, number[]>();
+  for (let index = 0; index + 2 < pointsInches.length; index += 3) {
+    const normal = faceNormal(pointsInches[index]!, pointsInches[index + 1]!, pointsInches[index + 2]!);
+    if (lengthOf(normal) < 1e-8) continue;
+    const unit = normalise(normal);
+    const key = `${Math.round(unit.x * 10)},${Math.round(unit.y * 10)},${Math.round(unit.z * 10)}`;
+    const list = groups.get(key) ?? [];
+    list.push(index, index + 1, index + 2);
+    groups.set(key, list);
+  }
+  for (const indices of groups.values()) {
+    const normal = faceNormal(
+      pointsInches[indices[0]!]!,
+      pointsInches[indices[1]!]!,
+      pointsInches[indices[2]!]!,
+    );
+    const points = indices.map((index) => pointsInches[index]!);
+    const { along, across } = axesForFace(normal, grain === "horizontal" ? "along-length" : "vertical", points);
+    const alongSpan = projectSpan(points, along);
+    const acrossSpan = projectSpan(points, across);
+    const faceSalt = fractionOf(salt + normalise(normal).x * 0.17 + normalise(normal).z * 0.73 + 0.05);
+    const alongTile = Math.max(sample.along, 0.5);
+    const acrossTile = Math.max(sample.across, 0.25);
+    for (const index of indices) {
+      const point = pointsInches[index]!;
+      uvs[index] = {
+        u: (dot(point, across) - acrossSpan.min) / acrossTile + faceSalt * 0.37,
+        v: (dot(point, along) - alongSpan.min) / alongTile + faceSalt,
+      };
+    }
+  }
+  return uvs;
+}
+
+function channel(value: number) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+/**
+ * Fine straight grain in the colour of the photo's flat center. The tile is
+ * painted from the average colour and a small capped variation. No pixels from
+ * the door's bevel or rails are copied, so a narrow stile cannot show chips.
+ */
+export function flatStainGrainCanvas(
+  image: CanvasImageSource & { width: number; height: number },
+  grain: PlainWoodGrain,
+): HTMLCanvasElement | null {
+  if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
+  const rect = woodPanelSourceRect(image.width, image.height, WOOD_FLAT_CENTER);
+  const probe = document.createElement("canvas");
+  probe.width = Math.max(4, Math.min(24, rect.width));
+  probe.height = Math.max(4, Math.min(24, rect.height));
+  const probeContext = probe.getContext("2d", { willReadFrequently: true });
+  if (!probeContext) return null;
+  probeContext.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, probe.width, probe.height);
+  const pixels = probeContext.getImageData(0, 0, probe.width, probe.height).data;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  let count = 0;
+  const lums: number[] = [];
+  for (let index = 0; index < pixels.length; index += 4) {
+    const r = pixels[index] ?? 0;
+    const g = pixels[index + 1] ?? 0;
+    const b = pixels[index + 2] ?? 0;
+    red += r;
+    green += g;
+    blue += b;
+    lums.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    count += 1;
+  }
+  if (!count) return null;
+  red /= count;
+  green /= count;
+  blue /= count;
+  const meanLum = lums.reduce((sum, value) => sum + value, 0) / count;
+  const variance = lums.reduce((sum, value) => sum + (value - meanLum) ** 2, 0) / count;
+  const spread = Math.min(14, Math.max(5, Math.sqrt(variance) * 0.45));
+  const across = 32;
+  const along = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = grain === "horizontal" ? along * 2 : across * 2;
+  canvas.height = grain === "horizontal" ? across * 2 : along * 2;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const half = grain === "horizontal" ? canvas.height / 2 : canvas.width / 2;
+  for (let line = 0; line < half; line += 1) {
+    const wave = Math.sin(line * 1.31 + 0.4) * 0.62 + Math.sin(line * 0.47 + 1.7) * 0.38;
+    const shift = wave * spread;
+    context.fillStyle = `rgb(${channel(red + shift)}, ${channel(green + shift * 0.92)}, ${channel(blue + shift * 0.8)})`;
+    if (grain === "horizontal") {
+      context.fillRect(0, line, canvas.width, 1);
+      context.fillRect(0, canvas.height - 1 - line, canvas.width, 1);
+    } else {
+      context.fillRect(line, 0, 1, canvas.height);
+      context.fillRect(canvas.width - 1 - line, 0, 1, canvas.height);
+    }
+  }
   return canvas;
 }
 

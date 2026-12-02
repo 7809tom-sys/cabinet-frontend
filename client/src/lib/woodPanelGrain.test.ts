@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
   it("keeps the full-height center strip inside the frame", () => {
@@ -89,12 +89,32 @@ describe("wood panel grain", () => {
     expect(Math.max(...kickV) - Math.min(...kickV)).toBeCloseTo(36 / (sample.height * 2), 2);
     expect(largeWoodFaceGrain({ cabinetFront: true, grainPiece: "rail" })).toBeNull();
     expect(largeWoodFaceGrain({ cabinetDrawerFront: true })).toBeNull();
-    expect(largeWoodFaceGrain({ cabinetFaceFrame: true, faceFrameEdge: "left" })).toBe("vertical");
-    expect(largeWoodFaceGrain({ cabinetFaceFrame: true, faceFrameEdge: "top" })).toBe("along-length");
+    expect(largeWoodFaceGrain({ cabinetFaceFrame: true, faceFrameEdge: "left" })).toBeNull();
+    expect(largeWoodFaceGrain({ baseFillerFace: true })).toBeNull();
     expect(largeWoodFaceGrain({ decorativeEndPanel: true })).toBe("vertical");
     expect(largeWoodFaceGrain({ baseToeKick: true })).toBe("along-length");
-    expect(largeWoodFaceGrain({ baseFillerFace: true })).toBe("along-length");
     expect(largeWoodFaceGrain({ carcassShell: true, selectedStyleSideSkin: true })).toBe("vertical");
+    expect(plainWoodMemberGrain({ cabinetFaceFrame: true, faceFrameEdge: "left" })).toBe("vertical");
+    expect(plainWoodMemberGrain({ cabinetFaceFrame: true, faceFrameEdge: "top" })).toBe("horizontal");
+    expect(plainWoodMemberGrain({ grainPiece: "stile" })).toBe("vertical");
+    expect(plainWoodMemberGrain({ grainPiece: "rail" })).toBe("horizontal");
+    expect(plainWoodMemberGrain({ cabinetDrawerFront: true })).toBe("vertical");
+    expect(plainWoodMemberGrain({ drawerRaisedCenter: true })).toBe("vertical");
+    expect(plainWoodMemberGrain({ baseFillerFace: true, carcassShell: true })).toBe("vertical");
+    expect(plainWoodMemberGrain({ cabinetFront: true })).toBeNull();
+    expect(plainWoodMemberGrain({ raisedCenterPanel: true })).toBeNull();
+    const flatRect = woodPanelSourceRect(454, 715, WOOD_FLAT_CENTER);
+    expect(flatRect.x).toBeGreaterThanOrEqual(Math.floor(454 * WOOD_LARGE_FACE_WINDOW.x));
+    expect(flatRect.y).toBeGreaterThanOrEqual(Math.floor(715 * WOOD_LARGE_FACE_WINDOW.y));
+    expect(flatRect.width).toBeLessThan(Math.round(454 * WOOD_LARGE_FACE_WINDOW.width));
+    const stile = flatGrainPositionUvs([
+      { x: 0, y: 0, z: 0 }, { x: 0, y: 30, z: 0 }, { x: 1.5, y: 30, z: 0 },
+      { x: 0, y: 0, z: 0 }, { x: 1.5, y: 30, z: 0 }, { x: 1.5, y: 0, z: 0 },
+    ], "vertical");
+    const stileV = stile.map((uv) => uv.v);
+    const stileU = stile.map((uv) => uv.u);
+    expect(Math.max(...stileV) - Math.min(...stileV)).toBeCloseTo(30 / FLAT_GRAIN_SAMPLE_IN.along, 2);
+    expect(Math.max(...stileU) - Math.min(...stileU)).toBeCloseTo(1.5 / FLAT_GRAIN_SAMPLE_IN.across, 2);
   });
 
   it("shifts neighboring pieces onto different patches", () => {
