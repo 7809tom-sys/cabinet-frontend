@@ -366,6 +366,9 @@ export function ColorSlotButton({
               </div>
               <span className={`w-full text-[10px] leading-tight ${isSelected ? "font-semibold text-[#1a2744]" : "text-muted-foreground"}`}>
                 <span className="block truncate">{sName}</span>
+                {s.styleCode ? (
+                  <span className="block truncate font-mono text-[9px] tracking-wide text-muted-foreground/80" data-testid="door-style-order-code">{s.styleCode}</span>
+                ) : null}
                 {seriesName && (
                   <span className="block truncate text-[9px] text-muted-foreground/70">({seriesName})</span>
                 )}
@@ -581,6 +584,9 @@ export function ColorSlotButton({
           <span className="block truncate text-[12px] font-semibold text-foreground">
             {name ?? t("dt_cs_set_style")}
           </span>
+          {hasStyle && style?.styleCode ? (
+            <span className="block truncate font-mono text-[9px] tracking-wide text-muted-foreground" data-testid="door-style-order-code">{style.styleCode}</span>
+          ) : null}
           <span className="block text-[10px] text-muted-foreground">
             {active
               ? t("dt_cs_active")
