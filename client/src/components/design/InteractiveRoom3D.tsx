@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { attachPelicanManufacturerSink } from "@/lib/pelicanCadSinkMesh";
+import { attachPelicanFaucetMesh } from "@/lib/pelicanFaucetMesh";
 import { deckPlateForPlacedSink } from "@/lib/faucetDeckPlate";
 import {
   bottomGridRodCount,
@@ -11848,6 +11849,24 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   handle.rotation.x = side.z * 0.32;
   handle.userData = { sinkFaucetHandle: true, fixtureDetail: true };
   addFixtureNode(handle);
+  // A registered faucet mesh replaces this measured assembly once it loads.
+  // The tube, base, and handle stay up while the file is in flight, and they
+  // stay for good if this faucet has no mesh or the file fails.
+  attachPelicanFaucetMesh(
+    {
+      pelicanFaucetProfileId: sink.pelicanFaucetProfileId,
+      pelicanFaucetProductName: sink.pelicanFaucetProductName,
+      x: faucet.x,
+      y: countertopTop,
+      z: faucet.z,
+      forwardX: forward.x,
+      forwardZ: forward.z,
+      parentYaw: rotatesFixture ? rotation : 0,
+    },
+    faucetMaterial,
+    addFixtureNode,
+    ownedFixtureNodes,
+  );
 }
 
 /**
