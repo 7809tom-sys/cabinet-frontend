@@ -108,6 +108,11 @@ describe("bathroom drain stopper: SKU and finish", () => {
     expect(drainStopperForSink(vanitySink({ pelicanCode: "PL-R3122W" })).status).toBe("on");
   });
 
+  it("works with the live catalog faucet name, which carries no SKU", () => {
+    const live = vanitySink({ pelicanFaucetProductName: "StoneCreek Harbor Single Hole Bathroom Faucet — Brushed Nickel" });
+    expect(drainStopperForSink(live)).toMatchObject({ status: "on", model: "PL-44", finish: "BN" });
+  });
+
   it("never attaches to a kitchen sink, a kitchen faucet, or a filled-in faucet", () => {
     expect(drainStopperForSink(vanitySink({ bathroomVanitySink: undefined, pelicanCode: "PL-SU3018S" })).status).toBe("not-eligible");
     expect(drainStopperForSink(vanitySink({ pelicanFaucetProfileId: "pelican-pl-8237-pull-down-brushed-nickel", pelicanFaucetProductName: "PL-8237 BN Kitchen Faucet" })).status).toBe("not-eligible");
