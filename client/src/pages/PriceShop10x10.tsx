@@ -11,6 +11,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { Save, Trash2, BookOpen, ChevronDown, ChevronUp, DollarSign, TrendingUp } from "lucide-react";
+import {
+  AddPriceShopKitchenButton,
+  PriceShopAlternativeBadge,
+  PriceShopAlternativeNote,
+  PriceShopMoney,
+} from "@/components/priceShop/PriceShopKitchen";
+import { lineIsDimmed, styleOffersAlternative } from "@/lib/priceShopKitchen";
 
 type StyleResult = {
   styleId: number;
@@ -255,11 +262,22 @@ export default function PriceShop10x10() {
                         <p className="text-sm text-muted-foreground">Partial availability</p>
                       )}
                     </div>
-                    {style.completeness < 1 && (
-                      <Badge variant="outline" className="mt-2 text-xs text-orange-500 border-orange-300">
-                        {Math.round(style.completeness * 100)}% complete
-                      </Badge>
+                    {(style.completeness < 1 || styleOffersAlternative(style)) && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {style.completeness < 1 && (
+                          <Badge variant="outline" className="text-xs text-orange-500 border-orange-300">
+                            {Math.round(style.completeness * 100)}% complete
+                          </Badge>
+                        )}
+                        <PriceShopAlternativeBadge style={style} />
+                      </div>
                     )}
+                    <AddPriceShopKitchenButton
+                      layout="10x10"
+                      styleId={style.styleId}
+                      styleLabel={style.name || style.styleCode || "this style"}
+                      className="mt-3"
+                    />
                   </CardContent>
                 </Card>
               );
@@ -331,18 +349,19 @@ export default function PriceShop10x10() {
                 </TableHeader>
                 <TableBody>
                   {selectedStyle.breakdown.map((item, i) => (
-                    <TableRow key={i} className={!item.available ? "opacity-40" : ""}>
+                    <TableRow key={i} className={lineIsDimmed(item) ? "opacity-40" : ""}>
                       <TableCell>
                         <div className="font-medium text-sm">{item.label}</div>
                         <div className="text-xs text-muted-foreground">{item.masterCode}</div>
+                        <PriceShopAlternativeNote line={item} />
                       </TableCell>
                       <TableCell className="text-right">{item.qty}</TableCell>
-	                      <TableCell className={`text-right ${item.available ? "" : "text-rose-700 font-medium"}`}>
-	                        {item.unitPrice ? `$${Number(item.unitPrice).toFixed(2)}` : "Unavailable"}
-	                      </TableCell>
-	                      <TableCell className={`text-right font-medium ${item.available ? "" : "text-rose-700"}`}>
-	                        {item.lineTotal ? `$${Number(item.lineTotal).toFixed(2)}` : "Unavailable"}
-	                      </TableCell>
+                      <TableCell className="text-right">
+                        <PriceShopMoney line={item} field="unitPrice" format="fixed" />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <PriceShopMoney line={item} field="lineTotal" format="fixed" emphasize />
+                      </TableCell>
                       {isAdmin && (
                         <TableCell className="text-right text-emerald-600 text-sm">
                           {item.unitCost ? `$${Number(item.unitCost).toFixed(2)}` : "—"}
@@ -357,6 +376,11 @@ export default function PriceShop10x10() {
                   ))}
                 </TableBody>
               </Table>
+              <AddPriceShopKitchenButton
+                layout="10x10"
+                styleId={selectedStyle.styleId}
+                styleLabel={selectedStyle.name || selectedStyle.styleCode || "this style"}
+              />
             </div>
           </DialogContent>
         </Dialog>
