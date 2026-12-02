@@ -97,6 +97,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { searchCatalogItems } from "@shared/catalogCodeSearch";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import { DLC_FRAME_DETAIL, dlcFaceGrainRepeat, dlcFaceTextureWindow, dlcFrameStrips, dlcPhotoCompensationApplies, dlcPhotoLightCompensation, type DlcFaceCrop } from "@shared/dlcFr26Textures";
+import { isDlStyle } from "@shared/dlcFr26Mapping";
 import { dlShakerDoorBox } from "@shared/doorBoxBlueprint";
 import { shakerDoorFamily } from "@shared/shakerDoorBlueprint";
 import { SHAKER_NOTCH_THICKNESS, shakerNotchMaterial, shakerNotchPieces } from "./shakerNotch";
@@ -7429,6 +7430,16 @@ export function addCabinet(
 	    }) && isRaisedPanelFrontSurface(faceRole);
 	    const framedProfile = forceGlassFrame || raisedProfile || threeDUsesPhysicalShakerRails(profileKind, Boolean(doorTexture));
 	    if (!framedProfile) return;
+	    // Native DL Cabinetry shakers (distributor 450001 or DL- style code) follow
+	    // the door-audit master (buildAuditDoor with outline left off): standard
+	    // rail depth, no proud offset, no notch bands, no dashed outline, a thin
+	    // light inner edge, and five-piece drawer fronts. Non-DL shakers, including
+	    // those that adopted a blueprint crop (dlcDoorFinish), stay unchanged.
+	    const nativeDlShaker = isDlStyle({
+	      styleCode: doorProfile?.styleCode,
+	      distributorId: doorProfile?.distributorId,
+	    }) && !raisedProfile && !forceGlassFrame;
+	    const applyDlcProudFrame = Boolean(dlcDoorFinish) && !nativeDlShaker;
     // Raised panel doors use the 2.5 in frame, shakers 2.75 in (Tom, Nov 21 2026, 3:51 PM CT).
     const frameKind = raisedProfile ? "raised" as const : "shaker" as const;
     // STRICT DL SHAKER DOOR BOX (Tom, Nov 28 2026): a shaker front takes its rail
@@ -7440,7 +7451,7 @@ export function addCabinet(
     const drawerRails = faceRole === "drawer"
       && !forceGlassFrame
       && shakerDoorFamily(doorProfile?.doorStyle) !== "slim-shaker"
-      && doorProfile?.drawerFrontType !== "slab";
+      && (nativeDlShaker || doorProfile?.drawerFrontType !== "slab");
     const shakerBox = frameKind === "shaker"
       ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth, drawerRails ? "drawer" : "door")
       : null;
@@ -7455,7 +7466,7 @@ export function addCabinet(
     // The frame's own depth: DL finishes stand 20% proud of the standard rail.
     // The blueprint's rail width is what the frame is cut to; the depth only sets
     // how far the boards stand off the face, so the finish rule still owns it.
-    const frameDepth = dlcDoorFinish ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth;
+    const frameDepth = applyDlcProudFrame ? DLC_FRAME_DETAIL.railDepth : DLC_FRAME_DETAIL.standardRailDepth;
     const frameGroup = new THREE.Group();
     const pose = threeDShakerFramePose(x, y, z, rotationY);
     frameGroup.position.set(pose.x, pose.y, pose.z);
@@ -7478,7 +7489,7 @@ export function addCabinet(
       // DL styles: rails and stiles stand 20% proud, back plane unchanged, so the edge shading is stronger.
       const railDepth = frameDepth;
       const railMesh = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, railDepth), frameMaterialFor(piece));
-      railMesh.position.set(offsetX, offsetY, dlcDoorFinish ? (railDepth - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0);
+      railMesh.position.set(offsetX, offsetY, applyDlcProudFrame ? (railDepth - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0);
 	      railMesh.userData = { selectedStyleFace: forceGlassFrame ? "glass-door-frame" : raisedProfile ? "raised-panel" : "shaker", physicalRail: true, grainPiece: piece, ...(forceGlassFrame ? { glassDoorFrameRail: true, selectedFinishGlassFrame: true } : {}) };
       frameGroup.add(railMesh);
     }
@@ -7486,11 +7497,11 @@ export function addCabinet(
     // edge-on. On a pale door only the top and left inner edges catch a shadow, so
     // the recess reads as half a notch. A closed shoulder on all four sides keeps
     // the step visible. Driftwood's separate shadow strips stay finish-gated below.
-    if (!raisedProfile && !forceGlassFrame) {
+    if (!raisedProfile && !forceGlassFrame && !nativeDlShaker) {
       const openingW = Math.max(0, faceWidth - stile * 2);
       const openingH = Math.max(0, faceHeight - rail * 2);
       const railDepthForNotch = frameDepth;
-      const railLocalZ = dlcDoorFinish ? (railDepthForNotch - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0;
+      const railLocalZ = applyDlcProudFrame ? (railDepthForNotch - DLC_FRAME_DETAIL.standardRailDepth) / 2 : 0;
       const notchZ = railLocalZ + railDepthForNotch / 2 - 0.016 - SHAKER_NOTCH_THICKNESS / 2;
       for (const piece of shakerNotchPieces(openingW, openingH)) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(piece.w, piece.h, SHAKER_NOTCH_THICKNESS), shakerNotchMaterial(color, piece.band));
@@ -7550,7 +7561,38 @@ export function addCabinet(
       }
     }
     // Shaker generic image edges on every painted or solid-color shaker front (Tom, Nov 18 2026). One merged line object.
-    if (!raisedProfile && !forceGlassFrame && (dlcDoorFinish || paintedFinish || woodDoorPhotograph)) attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail, stile, color: woodDoorPhotograph ? "#9b7e5e" : (dlcDoorFinish ?? color), proud: Boolean(dlcDoorFinish) });
+    if (nativeDlShaker) {
+      const openingW = Math.max(0, faceWidth - stile * 2);
+      const openingH = Math.max(0, faceHeight - rail * 2);
+      const line = Math.min(DLC_FRAME_DETAIL.highlight.width, openingW / 3, openingH / 3);
+      if (line > 0 && openingW > line * 2 && openingH > line * 2) {
+        const z = frameDepth / 2 - DLC_FRAME_DETAIL.stripDepth / 2;
+        const light = new THREE.MeshBasicMaterial({
+          color: "#f3efe8",
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const strips: Array<[number, number, number, number]> = [
+          [openingW, line, 0, openingH / 2 - line / 2],
+          [openingW, line, 0, -openingH / 2 + line / 2],
+          [line, openingH, -openingW / 2 + line / 2, 0],
+          [line, openingH, openingW / 2 - line / 2, 0],
+        ];
+        for (const [w, h, x, y] of strips) {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, DLC_FRAME_DETAIL.stripDepth), light);
+          mesh.position.set(x, y, z);
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+          mesh.userData = { dlShakerInnerEdge: true, dimensionalCabinetDetail: true };
+          frameGroup.add(mesh);
+        }
+      }
+    }
+    // Dashed generic-image outline stays on non-DL shakers only. The audit master
+    // (buildAuditDoor, outline left off) has no outline and no notch on DL doors.
+    if (!raisedProfile && !forceGlassFrame && !nativeDlShaker && (applyDlcProudFrame || paintedFinish || woodDoorPhotograph)) attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail, stile, color: woodDoorPhotograph ? "#9b7e5e" : (dlcDoorFinish ?? color), proud: applyDlcProudFrame });
     frontGroup.add(frameGroup);
   };
   const addDrawerReveal = (faceWidth: number, faceHeight: number, x: number, y: number, z = THREE_D_DRAWER_REVEAL_DEPTH) => {
