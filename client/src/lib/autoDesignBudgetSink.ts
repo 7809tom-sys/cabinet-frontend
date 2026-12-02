@@ -22,7 +22,7 @@
 import { dim, isFarmerSinkBase, type DesignCabinet, type PlacedCabinet } from "./design";
 import { isAutoBuildStraightSinkBaseCandidate, pickAutoDesignSinkBase } from "./autoDesignAutoBuild";
 import { parsePelicanPlanSize } from "./pelicanAutoPlace";
-import { verifiedPelicanKitchenSinkProfiles, verifiedPelicanSinkProfile, type VerifiedPelicanSinkProfile } from "./pelicanFixtureProfiles";
+import { verifiedPelicanKitchenSinkProfiles, verifiedPelicanSinkProfileForProduct, type VerifiedPelicanSinkProfile } from "./pelicanFixtureProfiles";
 import { catalogSinkInstallation, isAutoDesignSinkProduct, sinkBasePairing, type AutoDesignSinkProduct } from "./autoDesignSink";
 
 export const BUDGET_SINK_SIDE_CLEARANCE_IN = 3;
@@ -86,7 +86,7 @@ function choose(candidates: Candidate[], baseWidthIn: number, farm: boolean): { 
 
 function fromProduct(product: AutoDesignSinkProduct): Candidate | null {
   if (!isAutoDesignSinkProduct(product)) return null;
-  const profile = verifiedPelicanSinkProfile(product.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(product);
   const parsed = parsePelicanPlanSize(product.size ?? null);
   const widthIn = profile?.exteriorWidthIn ?? parsed?.width ?? 0;
   if (!(widthIn > 0)) return null;

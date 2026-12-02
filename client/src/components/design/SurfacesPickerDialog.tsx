@@ -76,6 +76,9 @@ import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
 import type { CatalogHardwareSelection } from "@/lib/hardware";
 import { STONE_CREEK_HARDWARE_LABEL, StoneCreekHardwareGrid } from "./StoneCreekHardwareGrid";
 
+import type { PelicanSinkMeasurementInput } from "@/lib/pelicanSinkMeasurements";
+import { pelicanSinkMeasurementFields } from "@/lib/pelicanSinkMeasurements";
+
 export type SelectedSurface = {
   id: number;
   /** Authoritative Pelican item code; retained for verified fixture-profile matching. */
@@ -121,7 +124,7 @@ export type SelectedSurface = {
    * package heading from this marker; it is never a price.
    */
   packageCode?: string | null;
-};
+} & PelicanSinkMeasurementInput;
 
 // The server applies the verified-only readiness gate before pagination. Keep
 // the full palette at the server's safe maximum so verified sink/faucet choices
@@ -529,6 +532,7 @@ export function SurfacesPickerDialog({
       coverageSqFt: flooringCartonFacts(product)?.sqFtPerBox ?? null,
       piecesPerBox: flooringCartonFacts(product)?.piecesPerBox ?? null,
       unsupportedOverhangLimitIn: product.unsupportedOverhangLimitIn ?? null,
+      ...pelicanSinkMeasurementFields(product),
     })), [catalogPreferredProducts, verifiedPreferredProducts]);
   const categoryItems = useMemo(
     () => concatCatalogPages<SelectedSurface>([
@@ -969,6 +973,7 @@ export function SurfacesPickerDialog({
                     piecesPerBox: flooringCartonFacts(p)?.piecesPerBox ?? null,
                     unsupportedOverhangLimitIn: p.unsupportedOverhangLimitIn == null ? null : Number(p.unsupportedOverhangLimitIn),
                     ...(floorMosaic ? { installedAs: "flooring" as const } : {}),
+                    ...pelicanSinkMeasurementFields(p),
                   };
                   const isSel = floorMosaic
                     ? selected.some((surface) => surface.id === p.id && surfaceRole(surface) === "flooring")

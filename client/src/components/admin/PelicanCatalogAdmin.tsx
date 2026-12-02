@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,14 +22,15 @@ import {
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Search, ShieldCheck, Star, Waves } from "lucide-react";
-import { authorizedSurfacePriceBasis } from "../../../../shared/surfacePricing";
+import { AlertTriangle, CheckCircle2, Search, ShieldCheck, Waves } from "lucide-react";
+import { PelicanCatalogTableRow, type PelicanCatalogRowItem } from "@/components/admin/PelicanCatalogTableRow";
+import { readPelicanProductImageBase64, useUploadPelicanProductImage, validatePelicanProductImageFile } from "@/lib/pelicanProductImageUpload";
+import { catalogRowSaveBody } from "@/lib/pelicanCatalogRowSave";
 import { ALL_CATEGORIES, catalogCategoryOptions, selectedCatalogCategory } from "@/lib/vendorCatalogFilter";
 import {
   countAdminCatalogTabs,
@@ -41,9 +42,6 @@ import {
 import { usePelicanAdminCatalogPages } from "@/lib/usePelicanAdminCatalogPages";
 
 const ADMIN_PAGE_SIZE = 100;
-
-const money = (n: number | null | undefined) =>
-  n == null ? "—" : `$${Number(n).toFixed(2)}`;
 
 export default function PelicanCatalogAdmin() {
   const utils = trpc.useUtils();
@@ -92,19 +90,78 @@ export default function PelicanCatalogAdmin() {
     },
     onError: (e) => toast.error(e.message || "Failed to update"),
   });
-  const setPricing = trpc.pelican.setPricing.useMutation({
-    onSuccess: (result) => {
+  const uploadCatalogPhoto = useUploadPelicanProductImage();
+  const saveCatalogRow = (trpc as unknown as {
+    pelican: {
+      saveAdminCatalogRow: {
+        useMutation: () => {
+          mutateAsync: (input: ReturnType<typeof catalogRowSaveBody>) => Promise<{ unpublished?: boolean }>;
+          isPending: boolean;
+        };
+      };
+    };
+  }).pelican.saveAdminCatalogRow.useMutation();
+  const dirtyIds = useRef(new Set<number>());
+  const [dirtyCount, setDirtyCount] = useState(0);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const markDirty = useCallback((id: number, dirty: boolean) => {
+    const ids = dirtyIds.current;
+    if (dirty) ids.add(id);
+    else ids.delete(id);
+    setDirtyCount(ids.size);
+  }, []);
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (dirtyIds.current.size === 0) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, []);
+  const confirmLeave = () => {
+    if (dirtyIds.current.size === 0) return true;
+    return window.confirm("This page has unsaved Pelican catalog edits. Leave without saving?");
+  };
+  const saveRow = async (body: ReturnType<typeof catalogRowSaveBody>, photoFile: File | null) => {
+    setSavingId(body.id);
+    try {
+      if (photoFile) {
+        const validation = validatePelicanProductImageFile(photoFile);
+        if (!validation.ok) {
+          toast.error(validation.message);
+          return;
+        }
+        const dataBase64 = await readPelicanProductImageBase64(photoFile);
+        await uploadCatalogPhoto.mutateAsync({
+          id: body.id,
+          dataBase64,
+          contentType: validation.contentType,
+          target: "catalog",
+          useAsDesignerPhoto: false,
+          alsoSetCatalogImage: true,
+        });
+      }
+      const priceOrMeasurements = Object.keys(body).some((key) => key !== "id");
+      if (priceOrMeasurements) {
+        const result = await saveCatalogRow.mutateAsync(body);
+        if (result?.unpublished) {
+          toast.warning("No positive verified source price remains. This item is now unavailable and unpublished.");
+        } else {
+          toast.success("Pelican row saved.");
+        }
+      } else if (photoFile) {
+        toast.success("Catalog photo saved.");
+      }
       void utils.pelican.adminList.invalidate();
       void utils.pelican.categories.invalidate();
       void utils.pelican.designerReadinessAudit.invalidate();
-      if (result.unpublished) {
-        toast.warning("No positive verified source price remains. This item is now unavailable and unpublished.");
-      } else {
-        toast.success("Verified source price saved.");
-      }
-    },
-    onError: (e) => toast.error(e.message || "The source price could not be saved."),
-  });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The row could not be saved.");
+    } finally {
+      setSavingId(null);
+    }
+  };
   const setPopular = trpc.pelican.setPopular.useMutation({
     onSuccess: () => { void utils.pelican.adminList.invalidate(); void utils.pelican.categories.invalidate(); },
     onError: (e) => toast.error(e.message || "Failed to update"),
@@ -215,7 +272,7 @@ export default function PelicanCatalogAdmin() {
               data-testid={`pelican-catalog-tab-${tab.id}`}
               variant={catalogTab === tab.id ? "default" : "outline"}
               className="h-8"
-              onClick={() => setCatalogTab(tab.id)}
+              onClick={() => { if (confirmLeave()) setCatalogTab(tab.id); }}
             >
               {tab.label}
               <span className="ml-1.5 rounded bg-background/70 px-1.5 text-[10px] font-semibold text-foreground">{isLoading ? "…" : tabCounts[tab.id]}</span>
@@ -226,7 +283,10 @@ export default function PelicanCatalogAdmin() {
           <p className="text-xs text-amber-700">Tab counts cover the first 4,000 matching rows.</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Select value={categoryFilter ?? ALL_CATEGORIES} onValueChange={setCategory}>
+          {dirtyCount > 0 && (
+            <p data-testid="pelican-catalog-unsaved" className="text-sm font-medium text-amber-800">Unsaved edits on {dirtyCount} row{dirtyCount === 1 ? "" : "s"}. Save each row before leaving.</p>
+          )}
+          <Select value={categoryFilter ?? ALL_CATEGORIES} onValueChange={(value) => { if (confirmLeave()) setCategory(value); }}>
             <SelectTrigger className="w-[240px]" aria-label="Pelican category">
               <SelectValue placeholder="All categories" />
             </SelectTrigger>
@@ -243,7 +303,7 @@ export default function PelicanCatalogAdmin() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { if (e.target.value === search || confirmLeave()) setSearch(e.target.value); }}
               placeholder="Search name, code, description…"
               className="pl-9"
             />
@@ -294,223 +354,25 @@ export default function PelicanCatalogAdmin() {
                   <TableHead className="text-right">Sq ft/Box</TableHead>
                   <TableHead className="min-w-[160px] text-right">Unsupported overhang (in.)</TableHead>
                   <TableHead className="min-w-[220px]">3D Material Swatch</TableHead>
+                  <TableHead className="min-w-[280px]">Measurements and save</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((it: any) => {
-                  const readiness = readinessById.get(it.id);
-                  const sourceBasis = authorizedSurfacePriceBasis(it);
-                  const hasQuoteReference = Number(it.msrp) > 0;
-                  return (
-                  <TableRow key={it.id}>
-                    <TableCell>
-                      <div className="font-medium">{it.name}</div>
-                      <div className="text-xs text-muted-foreground">{it.pelicanCode}</div>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      <div>{it.category}</div>
-                      {it.subCategory ? <div className="text-xs">{it.subCategory}</div> : null}
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
-                      {!sourceBasis && (
-                        <div
-                          data-testid={`pelican-price-required-${it.id}`}
-                          className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-left text-[10px] leading-snug text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
-                        >
-                          <div className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-3 w-3 shrink-0" />Needs authorized price</div>
-                          <div className="mt-0.5">
-                            {hasQuoteReference
-                              ? "Public reference only — enter a verified cost or supplier list. This item remains quote-only and outside the Designer."
-                              : "Enter a verified cost or supplier list before this item can be sold or placed in the Designer."}
-                          </div>
-                        </div>
-                      )}
-                      <div>{money(sourceBasis?.amount)}</div>
-                      {sourceBasis && (
-                        <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          {sourceBasis.kind === "landed_cost" ? "Verified cost" : "Supplier list"}
-                        </div>
-                      )}
-                      <div className="mt-2 grid grid-cols-2 gap-1.5 text-left">
-                        <label className="text-[10px] font-medium text-muted-foreground">
-                          Cost
-                          <input
-                            aria-label={`Verified cost for ${it.name}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="mt-0.5 h-7 w-full rounded border border-border bg-transparent px-1.5 text-right text-xs text-foreground"
-                            defaultValue={it.yourCost == null ? "" : Number(it.yourCost)}
-                            placeholder="—"
-                            onBlur={(event) => {
-                              const raw = event.target.value.trim();
-                              if (raw === "") return;
-                              const next = Number(raw);
-                              if (!Number.isFinite(next) || next < 0) {
-                                toast.error("Enter a non-negative verified source cost.");
-                                event.target.value = it.yourCost == null ? "" : String(it.yourCost);
-                                return;
-                              }
-                              if (next !== Number(it.yourCost ?? 0)) {
-                                setPricing.mutate({ id: it.id, yourCost: next });
-                              }
-                            }}
-                          />
-                        </label>
-                        <label className="text-[10px] font-medium text-muted-foreground">
-                          List
-                          <input
-                            aria-label={`Supplier list price for ${it.name}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="mt-0.5 h-7 w-full rounded border border-border bg-transparent px-1.5 text-right text-xs text-foreground"
-                            defaultValue={it.listPrice == null ? "" : Number(it.listPrice)}
-                            placeholder="—"
-                            onBlur={(event) => {
-                              const raw = event.target.value.trim();
-                              if (raw === "") return;
-                              const next = Number(raw);
-                              if (!Number.isFinite(next) || next < 0) {
-                                toast.error("Enter a non-negative supplier list price.");
-                                event.target.value = it.listPrice == null ? "" : String(it.listPrice);
-                                return;
-                              }
-                              if (next !== Number(it.listPrice ?? 0)) {
-                                setPricing.mutate({ id: it.id, listPrice: next });
-                              }
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">Blank keeps the existing source value. Saving both fields as 0 makes the item unavailable.</p>
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      {money(it.sellPrice)}
-                      {typeof it.markupBps === "number" && (
-                        <Badge variant="outline" className="ml-1 text-[10px]">
-                          {(it.markupBps / 100).toFixed(0)}%
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!it.isActive}
-                        onCheckedChange={(v) =>
-                          setVisibility.mutate({ id: it.id, isActive: v })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!it.showInCatalog}
-                        onCheckedChange={(v) =>
-                          setVisibility.mutate({ id: it.id, showInCatalog: v })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!it.showInDesigner}
-                        onCheckedChange={(v) =>
-                          setVisibility.mutate({ id: it.id, showInDesigner: v })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {readiness ? (
-                        <div className="space-y-0.5">
-                          <Badge variant={readiness.evidenceComplete ? "default" : "outline"} className={`text-[10px] ${readiness.evidenceComplete ? "bg-emerald-600 hover:bg-emerald-600" : "border-amber-300 text-amber-800 dark:text-amber-300"}`}>
-                            {readiness.evidenceComplete ? "Evidence complete" : "Evidence needed"}
-                          </Badge>
-                          <div className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
-                            {readiness.evidenceComplete ? `${readiness.role} · verified` : readiness.blockers[0] ?? "Review source evidence"}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Not configured</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Button
-                        size="sm"
-                        variant={it.isPopular ? "default" : "outline"}
-                        className="h-8 w-8 p-0"
-                        onClick={() =>
-                          setPopular.mutate({
-                            id: it.id,
-                            isPopular: !it.isPopular,
-                            popularRank: it.popularRank ?? 0,
-                          })
-                        }
-                        title={it.isPopular ? "Unfeature" : "Feature"}
-                      >
-                        <Star
-                          className={`h-4 w-4 ${it.isPopular ? "fill-current" : ""}`}
-                        />
-                      </Button>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        className="w-16 rounded border border-border bg-transparent px-1.5 py-0.5 text-right text-xs"
-                        defaultValue={it.coverageSqFt ? parseFloat(String(it.coverageSqFt)) : ""}
-                        placeholder="—"
-                        onBlur={(e) => {
-                          const val = e.target.value.trim();
-                          const num = val ? parseFloat(val) : null;
-                          if (num !== (it.coverageSqFt ? parseFloat(String(it.coverageSqFt)) : null)) {
-                            setCoverage.mutate({ id: it.id, coverageSqFt: num && num > 0 ? num : null });
-                          }
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {it.category === "Quartz Slabs (Countertops)" ? (
-                        <input
-                          aria-label={`Verified unsupported overhang for ${it.name}`}
-                          type="number"
-                          step="0.125"
-                          min="0"
-                          max="36"
-                          className="w-20 rounded border border-border bg-transparent px-1.5 py-0.5 text-right text-xs"
-                          defaultValue={it.unsupportedOverhangLimitIn == null ? "" : Number(it.unsupportedOverhangLimitIn)}
-                          placeholder="Unverified"
-                          onBlur={(event) => {
-                            const value = event.target.value.trim();
-                            const next = value === "" ? null : Number(value);
-                            const current = it.unsupportedOverhangLimitIn == null ? null : Number(it.unsupportedOverhangLimitIn);
-                            if (next !== current) {
-                              setUnsupportedOverhangLimit.mutate({
-                                id: it.id,
-                                unsupportedOverhangLimitIn: next != null && Number.isFinite(next) ? next : null,
-                              });
-                            }
-                          }}
-                        />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        className="h-8 min-w-[210px] text-xs"
-                        type="url"
-                        defaultValue={it.materialImageUrl ?? ""}
-                        placeholder="Approved repeatable material image URL"
-                        onBlur={(event) => {
-                          const nextValue = event.target.value.trim() || null;
-                          if (nextValue !== (it.materialImageUrl ?? null)) {
-                            setMaterialImage.mutate({ id: it.id, materialImageUrl: nextValue });
-                          }
-                        }}
-                      />
-                    </TableCell>
-                  </TableRow>
-                  );
-                })}
+                {items.map((it) => (
+                  <PelicanCatalogTableRow
+                    key={it.id}
+                    item={it as PelicanCatalogRowItem}
+                    readiness={readinessById.get(it.id) ?? null}
+                    saving={savingId === it.id}
+                    onSave={saveRow}
+                    onDirtyChange={markDirty}
+                    onVisibility={(patch) => setVisibility.mutate({ id: it.id, ...patch })}
+                    onPopular={() => setPopular.mutate({ id: it.id, isPopular: !it.isPopular, popularRank: it.popularRank ?? 0 })}
+                    onCoverage={(coverageSqFt) => setCoverage.mutate({ id: it.id, coverageSqFt })}
+                    onOverhang={(unsupportedOverhangLimitIn) => setUnsupportedOverhangLimit.mutate({ id: it.id, unsupportedOverhangLimitIn })}
+                    onMaterialImage={(materialImageUrl) => setMaterialImage.mutate({ id: it.id, materialImageUrl })}
+                  />
+                ))}
               </TableBody>
             </Table>
           </div>
@@ -519,8 +381,8 @@ export default function PelicanCatalogAdmin() {
           <div className="flex items-center justify-between gap-3 text-sm">
             <span className="text-muted-foreground">Page {catalogPage + 1} of {Math.max(1, Math.ceil(visibleTotal / ADMIN_PAGE_SIZE))}</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" aria-label="Previous page" disabled={catalogPage === 0 || isLoading} onClick={() => setCatalogPage((current) => Math.max(0, current - 1))}>Previous page</Button>
-              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= visibleTotal || isLoading} onClick={() => setCatalogPage((current) => current + 1)}>Next page</Button>
+              <Button variant="outline" size="sm" aria-label="Previous page" disabled={catalogPage === 0 || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => Math.max(0, current - 1)); }}>Previous page</Button>
+              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= visibleTotal || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => current + 1); }}>Next page</Button>
             </div>
           </div>
         )}
