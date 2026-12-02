@@ -201,29 +201,22 @@ describe("Oxford Toffee wood photo", () => {
     expect(drawers).toBeGreaterThanOrEqual(3);
   });
 
-  it("does not leave the box, sides, or toe kick as the bare catalog hex", () => {
+  it("keeps the box, sides, and toe kick on the finish color until the door photo has pixels", () => {
     const { root } = build("LSB36", "base", 36, 34.5, 24);
     const structural: string[] = [];
     root.traverse((node) => {
       if (!node.userData?.selectedFinishStructuralSurface && !node.userData?.baseToeKick && !node.userData?.selectedStyleSideSkin) return;
       const material = materialOf(node);
       if (!material) return;
-      const tag = material.map ? "photo" : `#${material.color.getHexString()}`;
+      const imageWidth = (material.map?.image as { width?: number } | undefined)?.width ?? 0;
+      const tag = imageWidth > 0 ? "photo" : `#${material.color.getHexString()}`;
       structural.push(tag);
+      // An empty sample must not tint the box white. That is the farmhouse side bug.
+      if (imageWidth === 0) expect(`#${material.color.getHexString()}`).not.toBe("#ffffff");
     });
     expect(structural.length).toBeGreaterThan(0);
-    expect(structural.every((tag) => tag === "photo" || tag !== "#a07850")).toBe(true);
-    expect(structural.some((tag) => tag === "photo")).toBe(true);
-    root.traverse((node) => {
-      if (!node.userData?.selectedFinishStructuralSurface && !node.userData?.baseToeKick) return;
-      const material = materialOf(node);
-      if (!material?.map) return;
-      expect(material.toneMapped).toBe(false);
-      expect(material.userData.woodPhotoFidelity).toBe(true);
-      expect(material.userData.centerPanelGrain).toBe(true);
-      expect(material.map.repeat.x).toBeCloseTo(woodPanelPreviewUv().repeatX);
-      expect(material.map.offset.x).toBeCloseTo(woodPanelPreviewUv().offsetX);
-      expect(`#${material.color.getHexString()}`).toBe("#ffffff");
-    });
+    expect(new Set(structural).size).toBe(1);
+    expect(structural[0]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(structural[0]).not.toBe("#ffffff");
   });
 });

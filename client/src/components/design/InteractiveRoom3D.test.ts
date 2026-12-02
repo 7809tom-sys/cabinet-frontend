@@ -8000,18 +8000,20 @@ describe("interactive 3D room scene helpers", () => {
     } as never, null, {}, 144, 120, "#c4a574", "#f8f8f6");
     let shell: THREE.Mesh | null = null;
     root.traverse((node) => {
-      if (node.userData.carcassShell && node.userData.farmhouseOpenTop) shell = node as THREE.Mesh;
+      if (node.userData.farmhouseShellPanel === "left") shell = node as THREE.Mesh;
     });
     expect(shell).not.toBeNull();
     const normal = shell!.geometry.getAttribute("normal");
     let upward = 0;
-    let forward = 0;
+    let sideways = 0;
     for (let index = 0; index < normal.count; index += 1) {
       if (normal.getY(index) > 0.85) upward += 1;
-      if (normal.getZ(index) > 0.85) forward += 1;
+      if (Math.abs(normal.getX(index)) > 0.85) sideways += 1;
     }
     expect(upward).toBe(0);
-    expect(forward).toBeGreaterThan(0);
+    expect(sideways).toBeGreaterThan(0);
+    const sideMaterial = shell!.material as THREE.MeshStandardMaterial;
+    expect(`#${sideMaterial.color.getHexString()} map=${Boolean(sideMaterial.map)}`).toBe("#c4a574 map=false");
     expect(shell!.userData.farmhouseOpenTop).toBe(true);
     const rails: THREE.Object3D[] = [];
     const edgeLines: THREE.Object3D[] = [];
