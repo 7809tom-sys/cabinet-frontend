@@ -7,7 +7,7 @@ import { DLC_FR26_CATALOG } from "./dlcFr26Catalog.generated";
 import { findDlcFinishForStyle, normalizeFinishName } from "./dlcFr26Mapping";
 import { resolveDoorFinishHex } from "../client/src/lib/doorStyleAppearance";
 import { RESTORED_DOOR_LIGHTS, DARK_STAIN_DOOR_LIGHTS } from "./doorRenderLights";
-import { DLC_FRAME_DETAIL, dlcFrameStrips, dlcFrameShadowScale, DLC_FRAME_MAX_OPACITY, dlcFaceGrainRepeat, dlcPhotoLightCompensation, dlcPaleBrightnessCut, dlcFaceProportions, dlcFaceTextureWindow } from "./dlcFr26Textures";
+import { DLC_FRAME_DETAIL, dlcFrameStrips, dlcFrameShadowScale, dlcFaceGrainRepeat, dlcPhotoLightCompensation, dlcPaleBrightnessCut, dlcFaceProportions, dlcFaceTextureWindow } from "./dlcFr26Textures";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dl = (ourName: string, styleCode: string | null = null, extra: Record<string, unknown> = {}) => ({
@@ -220,15 +220,12 @@ describe("sides carry the door's grain, and photo materials are not over-lit", (
     expect(plan.dlcCrop?.solidColor).toBe("#6a4631");
     expect(plan.dlcCrop?.tintHex).toBe(e.faceTint);
   });
-  it("pale finishes get stronger frame-edge shadows; mid and dark finishes keep the standard ones", () => {
-    const shadow = (y?: number | null) => dlcFrameStrips(1, 2, y, "driftwood").filter((x) => x.kind === "shadow").map((x) => x.opacity);
-    expect(shadow(0.1)).toEqual(shadow());
-    expect(shadow(0.4)).toEqual(shadow());
-    const pale = shadow(0.88);
-    expect(pale[0]).toBeGreaterThan(shadow()[0]!);
-    expect(Math.max(...pale)).toBeLessThanOrEqual(DLC_FRAME_MAX_OPACITY);
+  it("no finish draws frame-edge strips, Driftwood included; the pale shadow scale stays defined", () => {
+    expect(dlcFrameStrips(1, 2, 0.1, "driftwood")).toEqual([]);
+    expect(dlcFrameStrips(1, 2, 0.4, "driftwood")).toEqual([]);
+    expect(dlcFrameStrips(1, 2, 0.88, "driftwood")).toEqual([]);
+    expect(dlcFrameStrips(1, 2, undefined, "driftwood")).toEqual([]);
     expect(dlcFrameShadowScale(0.88)).toBeCloseTo(1.8, 5);
-    expect(dlcFrameStrips(1, 2, 0.88, "driftwood").filter((x) => x.kind === "highlight")).toEqual(dlcFrameStrips(1, 2, undefined, "driftwood").filter((x) => x.kind === "highlight"));
     expect(src()).toMatch(/dlcFrameStrips\(faceWidth - stile \* 2, faceHeight - rail \* 2, relativeLuminance\(dlcDoorFinish\), surfaceTextures\?\.faceCrop\?\.slug \?\? null\)/);
   });
   it("Slim Shaker Alabaster is warm off-white (Tom, Oct 31): warm tint and extra cut baked in, only this finish", () => {
@@ -360,20 +357,9 @@ describe("Driftwood polish: softer grain, more defined frames", () => {
     expect(pale).toEqual(["arctic-white", "dove-gray", "glacier-white", "ivory-white", "pearl-white", "slim-shaker-alabaster", "white-shaker"]);
     expect(DLC_FR26_CATALOG.find((e) => e.slug === "dove-gray")!.solidColor).toBe("#c9c9cb"); // catalog grey, no blue
   });
-  it("frame strips: shadows on the top and left of the opening, highlights on the bottom and right, all inside it", () => {
-    const strips = dlcFrameStrips(1.0, 2.0, null, "driftwood");
-    const shadows = strips.filter((t) => t.kind === "shadow");
-    const highs = strips.filter((t) => t.kind === "highlight");
-    expect(shadows).toHaveLength(DLC_FRAME_DETAIL.shadow.length * 2);
-    expect(highs).toHaveLength(2);
-    for (const t of shadows) expect(t.y > 0 || t.x < 0).toBe(true); // top (y>0) or left (x<0)
-    for (const t of highs) expect(t.y < 0 || t.x > 0).toBe(true); // bottom or right
-    for (const t of strips) {
-      expect(Math.abs(t.x) + t.w / 2).toBeLessThanOrEqual(0.5 + 1e-9 + (t.w === 1 ? 0 : 0));
-      expect(Math.abs(t.y) + t.h / 2).toBeLessThanOrEqual(1.0 + 1e-9);
-      expect(t.opacity).toBeGreaterThan(0);
-      expect(t.opacity).toBeLessThan(0.3); // translucent: the finish is not darkened
-    }
+  it("frame strips: Driftwood draws none (Tom, Dec 1 2026)", () => {
+    expect(dlcFrameStrips(1.0, 2.0, null, "driftwood")).toEqual([]);
+    expect(dlcFrameStrips(1.0, 2.0, 0.88, "driftwood")).toEqual([]);
   });
   it("tiny openings get no strips; rails stand 20% proud", () => {
     expect(dlcFrameStrips(0.03, 1, null, "driftwood")).toEqual([]);
@@ -388,18 +374,14 @@ describe("Driftwood polish: softer grain, more defined frames", () => {
     expect(s).toMatch(/normal\.offset\.copy\(doorTexture\.offset\)/);
   });
 
-  it("frame strips render on Driftwood only (Tom, Nov 1): every other finish gets none, by finish id, not by paleness", () => {
-    expect(dlcFrameStrips(1, 2, 0.3, "driftwood").length).toBeGreaterThan(0);
+  it("frame strips render on no finish (Tom, Dec 1 2026): Driftwood included, by finish id, not by paleness", () => {
+    expect(dlcFrameStrips(1, 2, 0.3, "driftwood")).toEqual([]);
     for (const entry of DLC_FR26_CATALOG) {
-      if (entry.slug === "driftwood") continue;
-      expect(dlcFrameStrips(1, 2, 0.95, entry.slug)).toEqual([]);
-      expect(dlcFrameStrips(1, 2, 0.1, entry.slug)).toEqual([]);
+      expect(dlcFrameStrips(1, 2, 0.95, entry.slug), entry.slug).toEqual([]);
+      expect(dlcFrameStrips(1, 2, 0.1, entry.slug), entry.slug).toEqual([]);
     }
     expect(dlcFrameStrips(1, 2, 0.5)).toEqual([]);
-    // Driftwood keeps exactly the strips it had: same count, depths and opacities.
-    const d = dlcFrameStrips(1, 2, 0.4, "driftwood");
-    expect(d.filter((x) => x.kind === "shadow")).toHaveLength(DLC_FRAME_DETAIL.shadow.length * 2);
-    expect(d.filter((x) => x.kind === "highlight")).toHaveLength(2);
+    expect(dlcFrameStrips(1, 2, 0.4, "driftwood")).toEqual([]);
   });
   it("the 3D cabinet face crop carries the finish slug so the gate can read it", () => {
     const plan = resolveCabinetFaceImages(dl("Driftwood", "DL-DW"), "base");

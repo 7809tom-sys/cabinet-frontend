@@ -76,6 +76,7 @@ This overrides two earlier decisions: the Nov 1 rule that soft inner-frame edges
 
 - Every painted or solid-color shaker front in the 3D Designer (door and drawer front, any distributor, any picked Sherwin-Williams or hex color) gets one merged edge outline: the outer rectangle plus the opening rectangle of the frame. Raised panels, glass frames and photo faces are unchanged.
 - Driftwood keeps its own soft shadow and highlight strips as well.
+- Tom, Dec 1 2026: the Driftwood shadow and highlight strips were removed. No finish draws them, Driftwood included. This supersedes the Nov 1 Driftwood-only strip rule and the Nov 18 sentence above that Driftwood keeps its own soft shadow and highlight strips.
 - The outline is `attachShakerFrameOutline` in `client/src/lib/shakerFrameOutline.ts`, called from one line in `addShakerFrame` (`InteractiveRoom3D.tsx`). It is a single `LineSegments` per frame (one draw call), drawn as its own paint-derived color (darker than the paint, lighter on a very dark paint) with the tone map off. It owns its geometry and material, so the Designer's `disposeObject` frees it on every rebuild; nothing is cached or shared.
 - Phones (`threeDRenderQualityProfile` tier `mobile`) draw the opening edge only and fainter. The Designer has a "Door edges" on/off toggle (remembered in the browser) that hides or shows built outlines without a rebuild.
 - The door audit and the four-source cabinet preview use `outlineEdges` from the same module.
