@@ -25,6 +25,7 @@ import { ShippingQuoteBox } from "@/components/shipping/ShippingQuoteBox";
 import { FlooringCartonFacts } from "@/components/design/FlooringCartonFacts";
 import { pelicanSinkCatalogDescription, pelicanSinkCatalogFactLine, pelicanSinkCatalogName } from "@/lib/pelicanSinkCatalogDescriptions";
 import { PelicanCadDownloads } from "@/components/pelican/PelicanCadDownloads";
+import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 
 export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string; affiliateSlug?: string }) {
   const [, navigate] = useLocation();
@@ -165,8 +166,11 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
 
         {/* Details */}
         <div>
-          <div className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            {productType}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+              {productType}
+            </div>
+            <MosaicApplicationBadge product={data} />
           </div>
           <h1 className="mt-1 font-serif text-3xl font-bold">{displayName}</h1>
 

@@ -75,6 +75,9 @@ describe("Pelican vendor catalog editor", () => {
     expect(catalogSource).toContain("isMosaicCatalogItem(editingProduct)");
     expect(catalogSource).toContain("readUsableAsFloor(item)");
     expect(catalogSource).toContain("usableAsFloor");
+    expect(catalogSource).toContain("Floor use");
+    expect(catalogSource).toContain("setUsableAsFloor");
+    expect(catalogSource).toContain("usableAsFloorSavePatch");
     expect(catalogSource).not.toContain("gemini");
     expect(catalogSource).not.toContain("banana");
     expect(catalogSource).not.toContain("createObjectURL");

@@ -1,11 +1,13 @@
 /**
- * Mosaic sheets are wall backsplash unless a vendor checks "Use as floor tile".
+ * Mosaic sheets are wall backsplash unless they are also rated for the floor.
  *
- * The flag lives on the Pelican product (`usableAsFloor`). Until
- * docs/sql/0244_pelican_floor_tile.tidb.sql and the paired backend patch are
- * deployed, list payloads omit the field. Missing means unchecked.
+ * The flag lives on the Pelican product (`usableAsFloor`). An explicit
+ * true/false wins. Null or a missing field falls back to the application
+ * phrase already stored in the description ("Use on Wall & Floor"), the same
+ * text Pelican prints on the sheet. "Use on Wall" and "Use on Wall Without
+ * Water" stay wall-only. Category and subCategory do not change.
  *
- * A checked mosaic stays a backsplash and may also be chosen as the room floor.
+ * A floor-rated mosaic stays a backsplash and may also be chosen as the room floor.
  * The floor pattern is saved with the design, not on the product. Straight (90°)
  * keeps the sheet grid square to the walls. Diagonal (45°) rotates that same
  * seamless sheet. Offset/brick is not offered: a half-sheet row shift moves an
@@ -33,6 +35,7 @@ export type MosaicFloorProduct = {
   category?: string | null;
   subCategory?: string | null;
   name?: string | null;
+  description?: string | null;
   usableAsFloor?: unknown;
   isActive?: boolean | null;
   showInDesigner?: boolean | null;
@@ -40,11 +43,74 @@ export type MosaicFloorProduct = {
   installedAs?: "flooring" | "backsplash" | null;
 };
 
-/** True only for an explicit on value. Absent, false, and junk stay off. */
+/** Pelican's own floor-rated application line, kept inside the description. */
+export const MOSAIC_WALL_AND_FLOOR_PHRASE = /use\s+on\s+wall\s*&\s*floor/i;
+
+export type MosaicApplicationUse = "wall" | "wall-and-floor";
+
+export function mosaicDescriptionText(record: object | null | undefined): string {
+  if (!record || typeof record !== "object") return "";
+  const description = (record as { description?: unknown }).description;
+  return typeof description === "string" ? description : "";
+}
+
+/** True when the stored description carries Pelican's wall-and-floor line. */
+export function descriptionMarksUsableAsFloor(record: object | null | undefined): boolean {
+  return MOSAIC_WALL_AND_FLOOR_PHRASE.test(mosaicDescriptionText(record));
+}
+
+/** True when the catalog row itself stored 0/1, not when the field is absent. */
+export function hasExplicitUsableAsFloor(record: object | null | undefined): boolean {
+  if (!record || typeof record !== "object") return false;
+  const value = (record as { usableAsFloor?: unknown }).usableAsFloor;
+  return value === true || value === false
+    || value === 1 || value === 0
+    || value === "1" || value === "0"
+    || value === "true" || value === "false";
+}
+
+/**
+ * Explicit usableAsFloor wins. Null and a missing field use the description
+ * phrase, so floor-rated mosaics still qualify before the column exists.
+ */
 export function readUsableAsFloor(record: object | null | undefined): boolean {
   if (!record || typeof record !== "object") return false;
   const value = (record as { usableAsFloor?: unknown }).usableAsFloor;
-  return value === true || value === 1 || value === "1" || value === "true";
+  if (value === true || value === 1 || value === "1" || value === "true") return true;
+  if (value === false || value === 0 || value === "0" || value === "false") return false;
+  return descriptionMarksUsableAsFloor(record);
+}
+
+/**
+ * Include the flag on a catalog save only when it records a real choice.
+ * A mosaic whose checkbox still matches the description, and whose row has
+ * no stored flag yet, omits the field so the save does not require the column.
+ */
+export function usableAsFloorSavePatch(
+  record: { category?: string | null; subCategory?: string | null; description?: string | null; usableAsFloor?: unknown } | null | undefined,
+  next: boolean,
+): { usableAsFloor: boolean } | Record<string, never> {
+  if (!isMosaicCatalogItem(record)) return {};
+  if (!hasExplicitUsableAsFloor(record) && next === readUsableAsFloor(record)) return {};
+  return { usableAsFloor: next };
+}
+
+/** Wall / floor application for a mosaic card. Other categories have none. */
+export function mosaicApplicationUse(record: {
+  category?: string | null;
+  subCategory?: string | null;
+  description?: string | null;
+  usableAsFloor?: unknown;
+} | null | undefined): MosaicApplicationUse | null {
+  if (!isMosaicCatalogItem(record)) return null;
+  return readUsableAsFloor(record) ? "wall-and-floor" : "wall";
+}
+
+/** Shopper-facing chip. Reuses the short "Use for" wording of the application line. */
+export function mosaicApplicationBadgeLabel(use: MosaicApplicationUse | null | undefined): string | null {
+  if (use === "wall-and-floor") return "Use for: Wall / Floor";
+  if (use === "wall") return "Use for: Wall";
+  return null;
 }
 
 export function isMosaicCatalogItem(item: {
@@ -78,8 +144,24 @@ export function isSelectableDesignerFloorMosaic(item: DesignerPaletteRow & { usa
   return hasPositiveSellPrice(item.sellPrice);
 }
 
-export function floorCapableMosaics<T extends DesignerPaletteRow & { usableAsFloor?: unknown }>(rows: readonly T[]): T[] {
+export function floorCapableMosaics<T extends DesignerPaletteRow & { usableAsFloor?: unknown; description?: string | null }>(rows: readonly T[]): T[] {
   return rows.filter((row) => isSelectableDesignerFloorMosaic(row));
+}
+
+/**
+ * Shop Flooring keeps its Flooring rows and adds floor-capable mosaics beside
+ * them. The mosaic category stays Tile & Mosaic. Trim and underlayment pages
+ * pass includeMosaics false.
+ */
+export function shopFlooringWithFloorMosaics<T extends DesignerPaletteRow & { id?: number; usableAsFloor?: unknown; description?: string | null }>(
+  flooringRows: readonly T[],
+  mosaicRows: readonly T[],
+  includeMosaics = true,
+): T[] {
+  if (!includeMosaics) return [...flooringRows];
+  const seen = new Set(flooringRows.map((row) => row.id));
+  const extras = floorCapableMosaics(mosaicRows).filter((row) => !seen.has(row.id));
+  return [...flooringRows, ...extras];
 }
 
 export function isMosaicFloorPattern(value: unknown): value is MosaicFloorPattern {

@@ -71,6 +71,7 @@ import {
   type DesignerPaletteRow,
 } from "@/lib/designerTileMosaicCatalog";
 import { floorCapableMosaics, isMosaicCatalogItem } from "@/lib/mosaicFloorTile";
+import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 import type { CountertopScope } from "@/lib/surfaceSelection";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
 import type { CatalogHardwareSelection } from "@/lib/hardware";
@@ -1035,6 +1036,7 @@ export function SurfacesPickerDialog({
                         <div className="line-clamp-2 min-h-[2.25rem] text-xs font-semibold leading-snug">
                           {configuration.label}
                         </div>
+                        <MosaicApplicationBadge product={p} />
                         {hasVariants && (
                           <PelicanVariantSelect
                             configuration={configuration}
