@@ -98,7 +98,7 @@ import { combinedSwatchTextureWindow, type FaceSourceKind, type FaceTextureWindo
 import { RAISED_PANEL_BEVEL_DEPTH_IN, RAISED_PANEL_BEVEL_WIDTH_IN, resolveDoorProfile } from "@shared/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
-import { flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -883,10 +883,35 @@ export function applyLoadedWoodPanelGrain(
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
     const material = mesh.material as THREE.MeshStandardMaterial;
-    if (!material?.userData?.centerPanelGrain || typeof material.clone !== "function") return;
+    if (!material || typeof material.clone !== "function") return;
     const userData = mesh.userData as Record<string, unknown>;
     if (options?.drawersOnly && userData.plainDoorGrain) return;
-    const plain = plainWoodMemberGrain(userData);
+    const doorCenter = Boolean(userData.raisedCenterPanel) && !userData.drawerRaisedCenter && userData.faceRole !== "drawer";
+    const plain = doorCenter ? null : plainWoodMemberGrain(userData);
+    if (!plain && !doorCenter && !material.userData?.centerPanelGrain) return;
+    if (doorCenter && !options?.drawersOnly) {
+      const rect = woodPanelSourceRect(image.width, image.height, WOOD_LARGE_FACE_WINDOW);
+      const board = document.createElement("canvas");
+      board.width = rect.width;
+      board.height = rect.height;
+      const context = board.getContext("2d");
+      index += 1;
+      if (context) {
+        context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+        const map = new THREE.CanvasTexture(board);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.wrapS = THREE.ClampToEdgeWrapping;
+        map.wrapT = THREE.ClampToEdgeWrapping;
+        map.needsUpdate = true;
+        const next = material.clone();
+        next.map = map;
+        next.userData = { ...material.userData, centerPanelGrain: true, doorCenterPhoto: true };
+        applyWoodDoorPhotoFidelity(next);
+        mesh.material = next;
+        applied = true;
+        return;
+      }
+    }
     if (plain) {
       const map = flatMapFor(plain);
       if (!map) return;
@@ -946,9 +971,10 @@ export function applyLoadedWoodPanelGrain(
     }
     const horizontal = mesh.userData?.grainPiece === "rail";
     const grain = horizontal ? "horizontal" : "vertical";
-    // Door centers keep the #532 window. Stiles, rails, fillers and drawers
-    // never reach this crop.
-    const pieceWindow = drawer ? WOOD_LARGE_FACE_WINDOW : undefined;
+    // The raised center is the only piece that keeps a door-photo crop, and
+    // that crop stays inside the frame-free window so a tall panel cannot
+    // pick up the photo's rails.
+    const pieceWindow = mesh.userData?.raisedCenterPanel ? WOOD_LARGE_FACE_WINDOW : undefined;
     const salt = (index * 0.37 + widthIn * 0.013 + heightIn * 0.021) % 1;
     index += 1;
     const board = pieceGrainCanvas(image, widthIn || 12, heightIn || 12, grain, salt, pieceWindow);
@@ -6719,7 +6745,12 @@ export function addCabinet(
       // The full door photo includes its own frame. Once the pixels are here,
       // every framed piece switches to grain from the flat center panel.
       if (loaded.image) {
-        setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }), 0);
+        const woodImage = loaded.image as CanvasImageSource & { width: number; height: number };
+        // Once now, and again after addCabinet finishes. A cached image can
+        // fire this callback before the face frame and the doors exist.
+        const applyWood = () => applyLoadedWoodPanelGrain(cabinet, woodImage);
+        applyWood();
+        setTimeout(applyWood, 0);
       }
       onDoorTextureState?.("loaded");
     }, undefined, () => {
@@ -7540,6 +7571,18 @@ export function addCabinet(
       ? shakerBox.frameIn / 12
       : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.stileWidth, frameKind);
     if (!rail || !stile) return;
+    // A photographed wood drawer is one flat front plus a single outline.
+    // The five-piece raised frame reprints the door's rails on a short front.
+    if (woodDoorPhotograph && faceRole === "drawer") {
+      const frameGroup = new THREE.Group();
+      const pose = threeDShakerFramePose(x, y, z, rotationY);
+      frameGroup.position.set(pose.x, pose.y, pose.z);
+      frameGroup.rotation.y = pose.rotationY;
+      frameGroup.userData = { selectedStyleFace: "drawer-outline", physicalRails: false, faceRole: "drawer", plainDrawerOutline: true };
+      attachShakerFrameOutline(frameGroup, { faceWidth, faceHeight, rail: Math.min(rail, 0.04), stile: Math.min(stile, 0.04), color: woodPhotoEdgeColor(color), proud: false });
+      frontGroup.add(frameGroup);
+      return;
+    }
     // The frame's own depth: DL finishes stand 20% proud of the standard rail.
     // The blueprint's rail width is what the frame is cut to; the depth only sets
     // how far the boards stand off the face, so the finish rule still owns it.
@@ -7618,6 +7661,13 @@ export function addCabinet(
 	        frameGroup.traverse((child) => {
 	          if (!child.userData?.raisedCenterPanel) return;
 	          child.userData = { ...child.userData, drawerRaisedCenter: true };
+	        });
+	      }
+	      if (faceRole === "door") {
+	        frontGroup.children.forEach((child) => {
+	          if (!child.userData?.cabinetFront || child.userData?.cabinetDrawerFront) return;
+	          if (Math.abs(child.position.x - x) > 0.08 || Math.abs(child.position.y - y) > 0.08) return;
+	          child.userData = { ...child.userData, raisedDoorBacking: true };
 	        });
 	      }
 	    }

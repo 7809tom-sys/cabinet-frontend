@@ -102,6 +102,7 @@ describe("wood panel grain", () => {
     expect(plainWoodMemberGrain({ drawerRaisedCenter: true })).toBe("vertical");
     expect(plainWoodMemberGrain({ baseFillerFace: true, carcassShell: true })).toBe("vertical");
     expect(plainWoodMemberGrain({ cabinetFront: true })).toBeNull();
+    expect(plainWoodMemberGrain({ cabinetFront: true, raisedDoorBacking: true })).toBe("vertical");
     expect(plainWoodMemberGrain({ raisedCenterPanel: true })).toBeNull();
     const flatRect = woodPanelSourceRect(454, 715, WOOD_FLAT_CENTER);
     expect(flatRect.x).toBeGreaterThanOrEqual(Math.floor(454 * WOOD_LARGE_FACE_WINDOW.x));

@@ -360,7 +360,7 @@ export type PlainWoodGrain = "vertical" | "horizontal";
 
 export function plainWoodMemberGrain(userData: Record<string, unknown> | null | undefined): PlainWoodGrain | null {
   if (!userData) return null;
-  if (userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter) return "vertical";
+  if (userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter || userData.raisedDoorBacking) return "vertical";
   if (userData.grainPiece === "rail") return "horizontal";
   if (userData.grainPiece === "stile") return "vertical";
   if (userData.cabinetFaceFrame) {
