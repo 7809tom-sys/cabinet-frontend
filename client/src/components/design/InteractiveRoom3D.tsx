@@ -107,6 +107,9 @@ import { rememberDoorPanelHex } from "@/lib/doorPanelColor";
 import { DARK_STAIN_DOOR_LIGHTS, RESTORED_DOOR_LIGHTS, isVeryDarkCabinetStain, relativeLuminance } from "@shared/doorRenderLights";
 import { combinedSwatchTextureWindow, type FaceSourceKind, type FaceTextureWindow } from "@shared/doorFaceRecognition";
 import { RAISED_PANEL_BEVEL_DEPTH_IN, RAISED_PANEL_BEVEL_WIDTH_IN, resolveDoorProfile } from "@shared/doorStyleAppearance";
+import { auditBuilderFrontFor, type AuditBuilderFront, type AuditBuilderStyle } from "@/lib/doorAuditSnapshot";
+import { buildAuditFront, cachedAuditSampleTexture, type AuditDoorRole } from "@/lib/doorAuditDoorRender";
+import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
 import { largeFaceGrainCanvas, largeFacePositionUvs, largeWoodFaceGrain, pieceGrainCanvas, WOOD_LARGE_FACE_ANISOTROPY, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches } from "@/lib/woodPanelGrain";
@@ -1089,6 +1092,14 @@ export type ThreeDDoorProfile = {
    * wins and the library entry is not applied.
    */
   raisedPanelSource?: "wizard" | "library" | "none";
+  /**
+   * Set only for a door whose approved render scored 10 (usesAuditBuilder). Every
+   * front, drawer front and finished end panel of such a door is drawn by the
+   * Door Rendering Audit builder from this, and the Designer's own face layers
+   * (face frame, reveal, shadow gap, rails) are not drawn. Absent for every other
+   * door, which keeps the existing Designer code unchanged.
+   */
+  auditBuilder?: AuditBuilderFront;
 };
 
 /**
@@ -1123,16 +1134,26 @@ export function photoFaceSkipsToneMapping(style: {
 
 /** Copies catalog id, style code, and distributor onto the 3D door profile the renderer matches. */
 export function withCatalogDoorStyleIdentity<T extends object>(
-  style: { id: number; styleCode?: string | null; distributorId?: number | null } | null | undefined,
+  style: ({ id: number; styleCode?: string | null; distributorId?: number | null } & AuditBuilderStyle) | null | undefined,
   profile: T | null,
-): T | (T & { styleId: number; styleCode: string | null; distributorId: number | null }) | null {
+): T | (T & { styleId: number; styleCode: string | null; distributorId: number | null; auditBuilder?: AuditBuilderFront }) | null {
   if (!profile) return null;
   if (!style) return profile;
+  // Score 10 AND approved, this door only (never its line-mates). Every other
+  // door gets exactly the object it got before.
+  const auditBuilder = auditBuilderFrontFor(style, () => {
+    const appearance = resolveDoorStyleAppearance({
+      ...(style as object),
+      ...(style.renderHex ? { color: style.renderHex } : {}),
+    } as never);
+    return { finishHex: appearance.finishHex, stainedWood: appearance.stainedWood, profile: appearance.profile };
+  });
   return {
     ...profile,
     styleId: style.id,
     styleCode: style.styleCode ?? null,
     distributorId: style.distributorId ?? null,
+    ...(auditBuilder ? { auditBuilder } : {}),
   };
 }
 
@@ -5625,6 +5646,109 @@ export function addMasterTracConceptStorage(root: THREE.Group, anchor: PlacedCab
   root.add(group);
 }
 
+const AUDIT_FRONT_EXCLUDED = ["plateRackFaceFrame", "farmhouseApronFront", "selectionOnly", "rangeHoodFrontLowerFascia", "decorativeEndPanel"] as const;
+
+/**
+ * Put an audit-builder front where a Designer front box was: same size, same
+ * pose, the audit slab's front face on the Designer slab's front face, so pulls
+ * and the carcass stay where they are. The audit sample texture arrives later;
+ * the front is then rebuilt with it.
+ */
+function placeAuditFront(
+  parent: THREE.Object3D,
+  source: THREE.Mesh,
+  build: (texture: THREE.Texture | null) => THREE.Group,
+  pose: (group: THREE.Group) => void,
+  front: AuditBuilderFront,
+  onTexture: () => void,
+) {
+  const userData = { ...source.userData, auditBuilderFront: true, auditBuilderSource: front.source };
+  const make = (texture: THREE.Texture | null) => {
+    const group = build(texture);
+    pose(group);
+    group.userData = { ...group.userData, ...userData };
+    group.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (mesh.isMesh) { mesh.castShadow = false; mesh.receiveShadow = false; }
+    });
+    return group;
+  };
+  let current = make(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
+    if (!current.parent) return;
+    const next = make(texture);
+    current.parent.add(next);
+    current.parent.remove(current);
+    current = next;
+    onTexture();
+  }));
+  const index = parent.children.indexOf(source);
+  parent.remove(source);
+  parent.add(current);
+  // Keep child order stable so pulls and fronts keep their draw order.
+  if (index >= 0) {
+    parent.children.splice(parent.children.indexOf(current), 1);
+    parent.children.splice(index, 0, current);
+  }
+  source.geometry.dispose();
+}
+
+/** Every door and drawer front box of a score-10 door becomes the audit builder's front. */
+export function replaceFrontsWithAuditBuilder(frontGroup: THREE.Group, front: AuditBuilderFront, glassSku: boolean, onTexture: () => void) {
+  const sources = frontGroup.children.filter((node): node is THREE.Mesh => {
+    const mesh = node as THREE.Mesh;
+    return Boolean(mesh.isMesh && mesh.userData?.cabinetFront && mesh.geometry?.type === "BoxGeometry"
+      && !AUDIT_FRONT_EXCLUDED.some((key) => mesh.userData?.[key]));
+  });
+  for (const mesh of sources) {
+    const box = (mesh.geometry as THREE.BoxGeometry).parameters;
+    const widthFt = box.width * Math.abs(mesh.scale.x);
+    const heightFt = box.height * Math.abs(mesh.scale.y);
+    const depthFt = box.depth * Math.abs(mesh.scale.z);
+    const role: AuditDoorRole = mesh.userData?.cabinetDrawerFront ? "drawer" : "door";
+    const glass = role === "door" && (glassSku || mesh.userData?.glassCabinetDoor === true);
+    placeAuditFront(frontGroup, mesh, (texture) => buildAuditFront(front, texture, {
+      widthIn: widthFt * 12,
+      heightIn: heightFt * 12,
+      role,
+      glass,
+    }), (group) => {
+      const thicknessFt = 0.75 / 12;
+      const offset = new THREE.Vector3(0, 0, depthFt / 2 - thicknessFt / 2).applyQuaternion(mesh.quaternion);
+      group.position.copy(mesh.position).add(offset);
+      group.quaternion.copy(mesh.quaternion);
+    }, front, onTexture);
+  }
+}
+
+/**
+ * A finished end panel of a score-10 door: the audit builder at the panel's own
+ * size, turned to face out of the cabinet side, its slab's outer face on the
+ * Designer board's outer face. A rotated board keeps the Designer skin.
+ */
+export function auditBuilderEndPanel(frontGroup: THREE.Group, panel: THREE.Mesh, side: -1 | 1, front: AuditBuilderFront, onTexture: () => void) {
+  if (Math.abs(panel.rotation.y) > 1e-9 || panel.geometry?.type !== "BoxGeometry") return;
+  const box = (panel.geometry as THREE.BoxGeometry).parameters;
+  const facesSide = box.width <= box.depth;
+  const widthFt = facesSide ? box.depth : box.width;
+  const thinFt = facesSide ? box.width : box.depth;
+  const normal = facesSide ? side : (panel.position.z >= 0 ? 1 : -1);
+  const thicknessFt = 0.75 / 12;
+  placeAuditFront(frontGroup, panel, (texture) => buildAuditFront(front, texture, {
+    widthIn: widthFt * 12,
+    heightIn: box.height * 12,
+    role: "panel",
+  }), (group) => {
+    group.position.copy(panel.position);
+    if (facesSide) {
+      group.rotation.y = normal * Math.PI / 2;
+      group.position.x += normal * (thinFt / 2 - thicknessFt / 2);
+    } else {
+      group.rotation.y = normal === 1 ? 0 : Math.PI;
+      group.position.z += normal * (thinFt / 2 - thicknessFt / 2);
+    }
+  }, front, onTexture);
+}
+
 export function addCabinet(
   root: THREE.Group,
   sku: SceneSku,
@@ -5651,6 +5775,9 @@ export function addCabinet(
   // Depot frameless lines get separate skins, and they do not go through this path.
   const dlcDoorFinish = surfaceTextures?.faceCrop?.solidColor ?? null;
   if (dlcDoorFinish) color = dlcDoorFinish;
+  // A door whose approved render scored 10: every front is the audit builder's
+  // (see replaceFrontsWithAuditBuilder below). Null for every other door.
+  const auditFront = doorProfile?.auditBuilder ?? null;
   // Painted / HDF / MDF finishes render solid in the resolved door color: no door
   // photo, no grain tile, and no per-piece wood grain. Stained wood keeps its grain.
   // The flag comes from the door style (`shared/paintedFinish.ts`); the renderer
@@ -7237,7 +7364,8 @@ export function addCabinet(
   // Standard catalog cabinets need a visible constructed face frame behind their
   // door/drawer fronts. This keeps slab, raised-panel, and shaker selections
   // equally dimensional instead of relying on the Shaker rail overlay alone.
-  const usesConstructedFaceFrame = placement !== "appliance"
+  const usesConstructedFaceFrame = !auditFront
+    && placement !== "appliance"
     && !isRefrigeratorEndPanel
     && !isWallOpenShelf
     && !isCurvedOpenShelf
@@ -7392,6 +7520,7 @@ export function addCabinet(
       ...(decorativeEndIsDoor ? { cabinetFront: true } : { selectedFinishSideSkin: true }),
     };
     frontGroup.add(endPanel);
+    if (auditFront) auditBuilderEndPanel(frontGroup, endPanel, side, auditFront, () => onDoorTextureState?.("loaded"));
     if (boards.stub) {
       const lower = new THREE.Mesh(
         new THREE.BoxGeometry(boards.stub.sizeX, boards.stub.sizeY, boards.stub.sizeZ),
@@ -7421,6 +7550,8 @@ export function addCabinet(
 	  // 2.75 and 3 inch shakers are built only by standardShakerDlFacePlan (shared/shakerDoorBlueprint.ts).
 	  // Do not give those styles a different frame, corner, slab, or notch.
 	  const addShakerFrame = (faceWidth: number, faceHeight: number, x: number, y: number, z = 0.036, rotationY = 0, forceGlassFrame = false, faceRole: "door" | "drawer" = "door") => {
+    // A score-10 door's rails, stiles and panel come from the audit builder.
+    if (auditFront) return;
 	    const raisedProfile = threeDFaceUsesRaisedPanelBevel({
 	      profileKind,
 	      panelConstruction: doorProfile?.panelConstruction,
@@ -7596,6 +7727,7 @@ export function addCabinet(
     frontGroup.add(frameGroup);
   };
   const addDrawerReveal = (faceWidth: number, faceHeight: number, x: number, y: number, z = THREE_D_DRAWER_REVEAL_DEPTH) => {
+    if (auditFront) return;
     // Render one recessed backing plane behind the drawer front rather than an
     // EdgesGeometry outline. The old outline sat forward of some physical front
     // layers and produced the ghosted lines visible on painted door/drawer faces.
@@ -7608,6 +7740,7 @@ export function addCabinet(
     frontGroup.add(reveal);
   };
   const addFaceShadow = (faceWidth: number, faceHeight: number, x: number, y: number, z = 0.008) => {
+    if (auditFront) return;
     // Keep this backing behind the opaque physical face. Enlarging it beyond
     // the face exposed a 0.144-inch near-black band around every white door
     // and drawer; genuine drawer/door seams remain separately modeled.
@@ -9322,10 +9455,11 @@ export function addCabinet(
     wallSolidFace: isWall && !doorSampleUrl,
     grainRotation: 0,
   };
-  if (woodDoorPhotograph) {
+  if (woodDoorPhotograph && !auditFront) {
     extendWoodFrontsToCabinetEdges(frontGroup, bodyHeight, isWall);
     extendWoodDoorSeams(frontGroup, bodyHeight, isWall);
   }
+  if (auditFront) replaceFrontsWithAuditBuilder(frontGroup, auditFront, Boolean(sku.glassDoor), () => onDoorTextureState?.("loaded"));
   if (woodDoorPhotograph && isTall && !pantryLayout && /pantry/i.test(`${sku.masterCode ?? ""} ${sku.description ?? ""}`)) {
     const shell = bodyMeshes.find((mesh) => mesh.userData?.carcassShell);
     if (shell) extendPantryShellToDoorFront(shell, pantryDoorFrontZ(frontGroup, faceDepth + 0.08));

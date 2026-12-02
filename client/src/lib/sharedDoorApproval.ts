@@ -64,7 +64,7 @@ export function normalizeSharedApprovals(raw: unknown): Map<number, SharedDoorAp
 }
 
 export type ApproveDoorRequest =
-  | { styleId: number; source: "designer"; imageBase64: string; contentType?: "image/png"; renderHex?: string | null; note?: string | null }
+  | { styleId: number; source: "designer"; imageBase64: string; contentType?: "image/png"; renderHex?: string | null; note?: string | null; renderConstruction?: unknown }
   | { styleId: number; source: "featured"; doorImageUrl: string; drawerImageUrl?: string | null; note?: string | null };
 
 /** Builds the exact approveDoor request. Empty optional fields are left out. */
@@ -79,6 +79,7 @@ export function approveDoorInput(input: ApproveDoorRequest): Record<string, unkn
       contentType: "image/png",
       ...(hex && /^#?[0-9a-fA-F]{6}$/.test(hex) ? { renderHex: hex } : {}),
       ...(note ? { note } : {}),
+      ...(input.renderConstruction ? { renderConstruction: input.renderConstruction } : {}),
     };
   }
   const drawer = input.drawerImageUrl?.trim();
