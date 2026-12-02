@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyApronFrontCountertopNotches,
   apronFrontNotchRect,
+  FARM_SINK_RIM_OVERHANG_IN,
   apronFrontRemovedArea,
   apronFrontRimDepthIn,
   farmCounterOpening,
@@ -79,15 +80,15 @@ describe("apron-front countertop notch", () => {
     expect(opening!.frontOverlapIn).toBeGreaterThanOrEqual(0.5);
     expect(opening!.backOverlapIn).toBeGreaterThanOrEqual(0.5);
     const notch = apronFrontNotchRect(seeded);
-    expect(notch!.width).toBeCloseTo(seeded.width, 5);
-    expect(notch!.x).toBeCloseTo(seeded.x, 5);
+    expect(notch!.width).toBeCloseTo(seeded.width - FARM_SINK_RIM_OVERHANG_IN * 2, 5);
+    expect(notch!.x).toBeCloseTo(seeded.x + FARM_SINK_RIM_OVERHANG_IN, 5);
     expect(notch!.y).toBeGreaterThan(seeded.y);
     expect(notch!.y + notch!.depth).toBeGreaterThan(seeded.y + seeded.depth);
     expect(isApronFrontSink({ type: "single", apronFront: false, x: 0, y: 0, width: 30, depth: 18 })).toBe(false);
     expect(rim).toBeCloseTo((21 - 18) / 2, 5);
     const farmNotch = apronFrontNotchRect(farm);
-    expect(farmNotch!.x).toBeCloseTo(farm.x, 5);
-    expect(farmNotch!.width).toBeCloseTo(farm.width, 5);
+    expect(farmNotch!.x).toBeCloseTo(farm.x + FARM_SINK_RIM_OVERHANG_IN, 5);
+    expect(farmNotch!.width).toBeCloseTo(farm.width - FARM_SINK_RIM_OVERHANG_IN * 2, 5);
     expect(farmNotch!.y + farmNotch!.depth).toBeGreaterThan(farm.y + farm.depth);
     expect(apronFrontNotchRect({ type: "single", apronFront: false, x: 1, y: 2, width: 30, depth: 18, wallSide: "top" })).toBeNull();
     expect(apronFrontNotchRect({ type: "double", apronFront: false, x: 1, y: 2, width: 33, depth: 20, wallSide: "top", bathroomVanity: true } as never)).toBeNull();
@@ -113,12 +114,16 @@ describe("apron-front countertop notch", () => {
     const [notched] = applyApronFrontCountertopNotches([frontSlab], [sink]);
     const outline = worldOutline(notched!);
     expect(pointInside(outline, { x: sink.x + 18, y: 25.2 })).toBe(false);
-    expect(pointInside(outline, { x: sink.x + 0.4, y: 25.2 })).toBe(false);
-    expect(pointInside(outline, { x: sink.x + 35.6, y: 25.2 })).toBe(false);
+    // The side returns sit on the rims. The middle of the U stays open.
+    expect(pointInside(outline, { x: sink.x + 0.2, y: 25.2 })).toBe(true);
+    expect(pointInside(outline, { x: sink.x + FARM_SINK_RIM_OVERHANG_IN + 0.4, y: 25.2 })).toBe(false);
+    expect(pointInside(outline, { x: sink.x + 35.6, y: 25.2 })).toBe(true);
     expect(pointInside(outline, { x: sink.x - 1, y: 25.2 })).toBe(true);
     expect(pointInside(outline, { x: sink.x + sink.width + 1, y: 25.2 })).toBe(true);
+    const innerLeft = sink.x + FARM_SINK_RIM_OVERHANG_IN;
+    const innerRight = sink.x + sink.width - FARM_SINK_RIM_OVERHANG_IN;
     const hooked = outline.filter((point) => point.y > notch!.y + 0.5 && point.y < 26
-      && point.x > sink.x + 0.2 && point.x < sink.x + sink.width - 0.2);
+      && point.x > innerLeft + 0.05 && point.x < innerRight - 0.05);
     expect(hooked).toEqual([]);
     expect(pointInside(outline, { x: 8, y: 25.2 })).toBe(true);
     expect(pointInside(outline, { x: 110, y: 25.2 })).toBe(true);
@@ -133,7 +138,8 @@ describe("apron-front countertop notch", () => {
     expect(pointInside(outline, { x: centerX, y: 25.4 })).toBe(false);
     expect(pointInside(outline, { x: centerX, y: notch.y + 0.2 })).toBe(false);
     expect(pointInside(outline, { x: centerX, y: farm.y + rim / 2 })).toBe(true);
-    expect(pointInside(outline, { x: farm.x + 0.4, y: farm.y + farm.depth / 2 })).toBe(false);
+    expect(pointInside(outline, { x: farm.x + 0.2, y: farm.y + farm.depth / 2 })).toBe(true);
+    expect(pointInside(outline, { x: farm.x + FARM_SINK_RIM_OVERHANG_IN + 0.4, y: farm.y + farm.depth / 2 })).toBe(false);
     expect(pointInside(outline, { x: farm.x - 1, y: 25 })).toBe(true);
     expect(pointInside(outline, { x: farm.x + farm.width + 1, y: 25 })).toBe(true);
     const removed = apronFrontRemovedArea([slab], [farm]).straight;
@@ -185,7 +191,8 @@ describe("apron-front countertop notch", () => {
     expect(surfaces.some((surface) => (surface.polygon?.length ?? 0) >= 6)).toBe(true);
     expect(covered({ x: centerX, y: 25.4 })).toBe(false);
     expect(covered({ x: centerX, y: 1 })).toBe(true);
-    expect(covered({ x: farm.x + 0.4, y: (farm.y + bowlFront) / 2 })).toBe(false);
+    expect(covered({ x: farm.x + 0.2, y: (farm.y + bowlFront) / 2 })).toBe(true);
+    expect(covered({ x: farm.x + FARM_SINK_RIM_OVERHANG_IN + 0.4, y: (farm.y + bowlFront) / 2 })).toBe(false);
     expect(covered({ x: farm.x - 1, y: (farm.y + bowlFront) / 2 })).toBe(true);
   });
 

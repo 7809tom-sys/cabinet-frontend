@@ -110,6 +110,8 @@ export function farmCounterOpening(sink: ApronNotchSink): {
 
 /** How far the U continues past the sink face so it clears the 1.5" counter edge. */
 const NOTCH_PAST_APRON_IN = 2.5;
+/** The side returns sit this far onto each side rim. The front stays open. */
+export const FARM_SINK_RIM_OVERHANG_IN = 0.5;
 
 /**
  * Open-front U. The inner edges are the sink's side walls, straight from the
@@ -123,19 +125,21 @@ export function apronFrontNotchRect(sink: ApronNotchSink): Rect | null {
   if (!opening) return null;
   const past = NOTCH_PAST_APRON_IN;
   const side = sink.wallSide ?? "top";
+  const lateral = side === "left" || side === "right" ? sink.depth : sink.width;
   const intoRoom = side === "left" || side === "right" ? sink.width : sink.depth;
   const back = Math.min(opening.backOverlapIn, Math.max(0, intoRoom - 1));
   const openInto = Math.max(0, intoRoom - back) + past;
+  const overhang = Math.min(FARM_SINK_RIM_OVERHANG_IN, Math.max(0, lateral / 4));
   switch (side) {
     case "bottom":
-      return { x: sink.x, y: sink.y - past, width: sink.width, depth: openInto };
+      return { x: sink.x + overhang, y: sink.y - past, width: Math.max(1, sink.width - overhang * 2), depth: openInto };
     case "left":
-      return { x: sink.x + back, y: sink.y, width: openInto, depth: sink.depth };
+      return { x: sink.x + back, y: sink.y + overhang, width: openInto, depth: Math.max(1, sink.depth - overhang * 2) };
     case "right":
-      return { x: sink.x - past, y: sink.y, width: openInto, depth: sink.depth };
+      return { x: sink.x - past, y: sink.y + overhang, width: openInto, depth: Math.max(1, sink.depth - overhang * 2) };
     case "top":
     default:
-      return { x: sink.x, y: sink.y + back, width: sink.width, depth: openInto };
+      return { x: sink.x + overhang, y: sink.y + back, width: Math.max(1, sink.width - overhang * 2), depth: openInto };
   }
 }
 

@@ -7,7 +7,7 @@ import { SHOWER_PANEL_THICKNESS_IN } from "./showerFixtureGeometry";
 import { baseAngleEndPlan } from "@/lib/baseAngleEndLayout";
 import { wallAngleEndPlan } from "@/lib/wallAngleEndLayout";
 import { canSyncThreeDOrderToCart, constrainedThreeDWallHeight, exactFittedFillerInches, filteredThreeDCatalogItems, hybridPlanUnderlayModel, resolvedPlacedCabinetDoorProfile, resolvedPlacedCabinetDoorSampleUrl, resolvedPlacedCabinetFinish, resolvedThreeDWallHeights, shouldShowThreeDCatalog, THREE_D_EMBEDDED_TOOLBAR_CLASS, THREE_D_WORKSPACE_ACTIONS, threeDCabinetHitFromObject, threeDDecorativeEndSides, threeDDrawerZoneHeight, threeDFillerMeasurementNoticeEntries, threeDFittedFillerWidthText, threeDFrontDatumSnapIndicators, threeDHasVerifiedDoorLayout, threeDOrderLineForSelectedCabinet, threeDPointerSelectsCabinet, threeDPreviewFadeAllowed, threeDSelectedCabinetDescription, threeDSelectedCabinetDockClass, threeDSelectionFromPlaced, threeDStructuralFinish, threeDTallPantryDoorsPerRow, threeDTemporaryPreviewCounterText, threeDTouchTapOpensWindow, threeDUpperCabinetWallMinimums, threeDUsesAuthoritativePlanScene, threeDUsesCatalogFrontVisual, threeDWallClearanceText, threeDWallFitGuideText, threeDWallSideForEdge, threeDWallSideForPolygonEdge, updatedThreeDWallHeights } from "./InteractiveRoom3D";
-import { addCabinet, addPotFillerFixture, addSinkFixture, farmhouseApronTopY, farmhouseManufacturerSeatY, farmhouseUndermountTopY, addThreeDPeninsulaCountertops, addWallOpening, describedOvenSpecification, diagonalCornerFootprintVertices, diagonalCornerFrontWidth, dimensions, doorProfileKind, existingCabinetTransform, existingCabinetSku, curvedOpenEndShelfBoardGeometry, freestandingRangeHeightProfile, hasPersistedTwoDScene, isEnclosedWallMicrowaveCabinet, isEqualHeightTwoDrawerBase, lCornerCarcassParts, openingTransform, photoFaceSkipsToneMapping, potFillerWallMountTransform, quoteMaterialDetails, rangeCooktopLayout, rangeHoodFrontGeometry, rangeHoodGeometry, rangeHoodSceneStatus, rangeOvenFrontLayout, resolvedCatalogFinish, resolvedPlacedCabinetFrontVisual, resolvedThreeDCountertopFinish, resolvedThreeDDoorProfile, resolvedThreeDDoorSampleUrl, resolvedThreeDDrawerRows, resolvedThreeDFaceLayout, resolvedThreeDOvenLayout, resolvedThreeDSpecialtyProfile, savedRangeHoodTransform, sceneCabinetColor, shouldRenderCountertopOverSceneItem, shouldRenderPlacedDesign, shouldRenderSavedSceneCabinet, sinkFaucetTransform, sinkFixtureTransform, singleOvenTowerAssembly, threeDApplianceFrontVisualUrl, threeDBlindCornerFrontLayout, threeDCabinetFrontVisualUrl, threeDCameraDistanceLimits, threeDCountertopDepthIn, threeDDoorMaterialFallback, threeDFaceMaterialColor, threeDMaterialStatusText, threeDPhotoRenderDoorReferenceStatus, threeDPeninsulaCountertopGeometry, threeDPlacedWall, threeDPlanSyncText, threeDRoomFacingRotation, threeDSceneInputDiagnostics, threeDSceneRevisionKey, threeDSceneVisibilityContract, threeDShakerFramePose, threeDShakerRailThickness, threeDUsesDoorSampleTexture, threeDUsesExactDoorSampleMaterial, threeDUsesPhysicalShakerRails, threeDVisibleMaterialMode, triangleCornerFootprintVertices, triangleCornerFrontPose, triangleCornerFrontWidth, THREE_D_DRAWER_REVEAL_DEPTH, THREE_D_EXPORT_SIZE, THREE_D_ROOM_CONTEXT_DEFAULT, THREE_D_WALL_DEPTH_WRITE, THREE_D_WALL_OPACITY, withCatalogDoorStyleIdentity, type InteractiveRoomScene } from "./InteractiveRoom3D";
+import { addCabinet, addPotFillerFixture, addSinkFixture, farmhouseApronFaceTopY, farmhouseApronTopY, farmhouseManufacturerSeatY, farmhouseUndermountTopY, addThreeDPeninsulaCountertops, addWallOpening, describedOvenSpecification, diagonalCornerFootprintVertices, diagonalCornerFrontWidth, dimensions, doorProfileKind, existingCabinetTransform, existingCabinetSku, curvedOpenEndShelfBoardGeometry, freestandingRangeHeightProfile, hasPersistedTwoDScene, isEnclosedWallMicrowaveCabinet, isEqualHeightTwoDrawerBase, lCornerCarcassParts, openingTransform, photoFaceSkipsToneMapping, potFillerWallMountTransform, quoteMaterialDetails, rangeCooktopLayout, rangeHoodFrontGeometry, rangeHoodGeometry, rangeHoodSceneStatus, rangeOvenFrontLayout, resolvedCatalogFinish, resolvedPlacedCabinetFrontVisual, resolvedThreeDCountertopFinish, resolvedThreeDDoorProfile, resolvedThreeDDoorSampleUrl, resolvedThreeDDrawerRows, resolvedThreeDFaceLayout, resolvedThreeDOvenLayout, resolvedThreeDSpecialtyProfile, savedRangeHoodTransform, sceneCabinetColor, shouldRenderCountertopOverSceneItem, shouldRenderPlacedDesign, shouldRenderSavedSceneCabinet, sinkFaucetTransform, sinkFixtureTransform, singleOvenTowerAssembly, threeDApplianceFrontVisualUrl, threeDBlindCornerFrontLayout, threeDCabinetFrontVisualUrl, threeDCameraDistanceLimits, threeDCountertopDepthIn, threeDDoorMaterialFallback, threeDFaceMaterialColor, threeDMaterialStatusText, threeDPhotoRenderDoorReferenceStatus, threeDPeninsulaCountertopGeometry, threeDPlacedWall, threeDPlanSyncText, threeDRoomFacingRotation, threeDSceneInputDiagnostics, threeDSceneRevisionKey, threeDSceneVisibilityContract, threeDShakerFramePose, threeDShakerRailThickness, threeDUsesDoorSampleTexture, threeDUsesExactDoorSampleMaterial, threeDUsesPhysicalShakerRails, threeDVisibleMaterialMode, triangleCornerFootprintVertices, triangleCornerFrontPose, triangleCornerFrontWidth, THREE_D_DRAWER_REVEAL_DEPTH, THREE_D_EXPORT_SIZE, THREE_D_ROOM_CONTEXT_DEFAULT, THREE_D_WALL_DEPTH_WRITE, THREE_D_WALL_OPACITY, withCatalogDoorStyleIdentity, type InteractiveRoomScene } from "./InteractiveRoom3D";
 import { addFurniture, addIslandZone, furnitureTransform, islandZoneTransform, ponyWallTransform } from "./InteractiveRoom3D";
 import { threeDFurnitureHitFromIntersections, threeDFurnitureHitFromObject } from "./InteractiveRoom3D";
 import { threeDDesignParitySnapshot, threeDExactPlanGeometryLock } from "./InteractiveRoom3D";
@@ -6451,7 +6451,8 @@ describe("interactive 3D room scene helpers", () => {
     expect(bowlBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
     expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(countertopTop), 5);
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(apronBounds.max.y).toBeCloseTo(countertopTop, 4);
+    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronFaceTopY(countertopTop), 4);
+    expect(apronBounds.max.y).toBeLessThan(underside);
     expectFarmOpeningUnderTheSlab(root, sink);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
@@ -7967,8 +7968,8 @@ describe("interactive 3D room scene helpers", () => {
     const countertopTop = sinkFixtureTransform(sink).countertopTop;
     expect(apron).not.toBeNull();
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(apronBounds.max.y).toBeCloseTo(countertopTop, 4);
-    expect(apronBounds.max.y).toBeLessThanOrEqual(countertopTop + 1e-4);
+    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronFaceTopY(countertopTop), 4);
+    expect(apronBounds.max.y).toBeLessThan(countertopTop - STD.COUNTERTOP_THICKNESS / 12);
     expectFarmOpeningUnderTheSlab(root, sink);
     let bowlTop = -Infinity;
     root.traverse((node) => { if (node.userData.sinkBowl) bowlTop = Math.max(bowlTop, new THREE.Box3().setFromObject(node).max.y); });
@@ -8004,14 +8005,14 @@ describe("interactive 3D room scene helpers", () => {
     });
     expect(shell).not.toBeNull();
     const normal = shell!.geometry.getAttribute("normal");
-    let upward = 0;
     let sideways = 0;
     for (let index = 0; index < normal.count; index += 1) {
-      if (normal.getY(index) > 0.85) upward += 1;
       if (Math.abs(normal.getX(index)) > 0.85) sideways += 1;
     }
-    expect(upward).toBe(0);
     expect(sideways).toBeGreaterThan(0);
+    let lid = false;
+    root.traverse((node) => { if (node.userData?.farmhouseShellPanel === "top") lid = true; });
+    expect(lid).toBe(false);
     const sideMaterial = shell!.material as THREE.MeshStandardMaterial;
     expect(`#${sideMaterial.color.getHexString()} map=${Boolean(sideMaterial.map)}`).toBe("#c4a574 map=false");
     expect(shell!.userData.farmhouseOpenTop).toBe(true);
@@ -8079,8 +8080,8 @@ describe("interactive 3D room scene helpers", () => {
     // The apron face is proud of the counter. The slab does not cross in front of it.
     expect(front).toBeGreaterThan(slabBox.max.z - 0.01);
     const counterTop = slabBox.max.y;
-    expect(apronBox.max.y).toBeLessThanOrEqual(counterTop + 1e-4);
-    expect(apronBox.max.y).toBeGreaterThan(counterTop - 1.5 / 12);
+    expect(apronBox.max.y).toBeLessThan(counterTop - 1.5 / 12);
+    expect(apronBox.max.y).toBeCloseTo(farmhouseApronFaceTopY(counterTop), 4);
     let above = 0;
     root.traverse((node) => {
       if (!node.userData.sinkApronFront && !node.userData.sinkRim && !node.userData.sinkBowl && !node.userData.sinkBowlDivider) return;
@@ -8105,7 +8106,8 @@ describe("interactive 3D room scene helpers", () => {
     const apronBounds = new THREE.Box3().setFromObject(apron!);
     const underside = countertopTop - STD.COUNTERTOP_THICKNESS / 12;
     expect(bowlBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
-    expect(apronBounds.max.y).toBeCloseTo(countertopTop, 4);
+    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronFaceTopY(countertopTop), 4);
+    expect(apronBounds.max.y).toBeLessThan(underside);
     expect(root.children.find((node) => node.userData.sinkRimSide === "front")).toBeUndefined();
     const backRim = root.children.find((node) => node.userData.sinkRimSide === "back");
     const backTop = new THREE.Box3().setFromObject(backRim!).max.y;

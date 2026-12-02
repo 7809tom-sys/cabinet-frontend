@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /**
- * A farmhouse apron stands 1/2" proud of the door faces. It must not sit back
- * inside the face frame, and it must not jump out by half the sink width
- * (the old 6" bug).
+ * A farmhouse apron stands 1.5" proud of the door front face. It must not sit
+ * back on the box, and it must not jump out by half the sink width.
  */
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -112,8 +111,8 @@ describe("farmhouse apron stands proud of the cabinet doors", () => {
       if (node.userData.sinkApronFront) apron = node;
     });
     const proud = worldFront(apron!) - worldFront(door!);
-    expect(proud).toBeGreaterThanOrEqual(1);
-    expect(proud).toBeLessThanOrEqual(1.5);
+    expect(proud).toBeGreaterThanOrEqual(1.25);
+    expect(proud).toBeLessThanOrEqual(1.51);
   });
 
   it("keeps a 30, 33, and 36 inch apron the same small distance past the cabinet box", () => {

@@ -63,7 +63,7 @@ import {
 export { threeDLatticeRackLayout };
 import { islandCountertopRects, islandCountertopVisibleRects, islandRaisedBarRects, islandFaceFitMeasure } from "@/lib/islandScene";
 import { furniturePlanFrame, resolvedFurnitureDimensions } from "@/lib/design";
-import { farmhouseSinkBaseFaceLayout, farmhouseSinkApronPastCarcassIn, FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
+import { farmhouseSinkBaseFaceLayout, FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
 import { applyApronFrontCountertopNotches, FARM_COUNTER_REVEAL_IN, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
 import { angledWallTransitionFootprint } from "@/lib/angledWallFiller";
 import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShellVertices, wallAngle as polygonWallAngle } from "@/lib/polygonRoom";
@@ -782,6 +782,72 @@ function configureLargeFaceGrainMap(map: THREE.Texture): THREE.Texture {
   return map;
 }
 
+/**
+ * A quiet patch from the middle of the door photo. The framed stiles and
+ * rails stay out of it, and the contrast is pulled toward the average so a
+ * side does not turn into beadboard.
+ */
+export function softCenterWoodTexture(image: CanvasImageSource & { width: number; height: number }): THREE.CanvasTexture | null {
+  if (typeof document === "undefined" || image.width < 8 || image.height < 8) return null;
+  const canvas = document.createElement("canvas");
+  const size = 48;
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const sx = Math.round(image.width * 0.42);
+  const sy = Math.round(image.height * 0.38);
+  const sw = Math.max(2, Math.round(image.width * 0.16));
+  const sh = Math.max(2, Math.round(image.height * 0.24));
+  context.drawImage(image, sx, sy, sw, sh, 0, 0, size, size);
+  const pixels = context.getImageData(0, 0, size, size);
+  const { data } = pixels;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  const count = size * size;
+  for (let index = 0; index < data.length; index += 4) {
+    red += data[index] ?? 0;
+    green += data[index + 1] ?? 0;
+    blue += data[index + 2] ?? 0;
+  }
+  red /= count;
+  green /= count;
+  blue /= count;
+  for (let index = 0; index < data.length; index += 4) {
+    data[index] = (data[index] ?? 0) * 0.32 + red * 0.68;
+    data[index + 1] = (data[index + 1] ?? 0) * 0.32 + green * 0.68;
+    data[index + 2] = (data[index + 2] ?? 0) * 0.32 + blue * 0.68;
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Subtle grain on the farmhouse box only. Rails and the toe kick stay a solid finish. */
+export function applyFarmhouseSideGrain(root: THREE.Object3D, image: CanvasImageSource & { width: number; height: number }): void {
+  const texture = softCenterWoodTexture(image);
+  if (!texture) return;
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.userData?.farmhouseShellPanel || Array.isArray(mesh.material)) return;
+    const source = mesh.material as THREE.MeshStandardMaterial;
+    if (!source || typeof source.clone !== "function") return;
+    const next = source.clone();
+    next.map = texture;
+    next.color.set("#ffffff");
+    next.metalness = 0;
+    next.roughness = 0.62;
+    next.toneMapped = true;
+    next.userData = { ...source.userData, subtleSideGrain: true, usesDoorImage: false };
+    mesh.material = next;
+  });
+}
+
 /** Real-inch UVs for one large face. Door pieces never call this. */
 export function applyLargeFaceWoodUv(
   geometry: THREE.BufferGeometry,
@@ -825,6 +891,9 @@ export function applyLoadedWoodPanelGrain(
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    // Face rails, the farmhouse box, and the toe kick stay a solid finish.
+    // The framed door photo on those pieces reads as chips, stile stripes, or silver blocks.
+    if (mesh.userData?.faceFrameEdge || mesh.userData?.farmhouseShellPanel || mesh.userData?.baseToeKick || mesh.userData?.cabinetSideToFloor || mesh.userData?.farmhouseSideFinish) return;
     const material = mesh.material as THREE.MeshStandardMaterial;
     if (!material?.userData?.centerPanelGrain || typeof material.clone !== "function") return;
     const largeGrain = largeWoodFaceGrain(mesh.userData as Record<string, unknown>);
@@ -5915,7 +5984,9 @@ export function addCabinet(
       roughness: toeKickUsesCabinetFinish ? 0.48 : 0.82,
       metalness: 0.01,
     });
-    if (toeKickUsesCabinetFinish) structuralFinishMaterials.push(toeKickMaterial);
+    // A farmhouse kick uses the door color, but not the door photograph.
+    // The photo's light frame was reading as silver blocks at the run ends.
+    if (hasSelectedToeKickFinish) structuralFinishMaterials.push(toeKickMaterial);
     if (hasFurnitureBaseMolding) {
       const baseMolding = new THREE.Mesh(
         new THREE.BoxGeometry(bodyWidth + 0.02, toeKickHeight, Math.max(0.12, bodyDepth - 0.04)),
@@ -6066,7 +6137,7 @@ export function addCabinet(
       };
       cabinet.add(toeKick);
       bodyMeshes.push(toeKick);
-      addThreeDSidePanelsToFloor(cabinet, bodyMaterial, bodyMeshes, {
+      addThreeDSidePanelsToFloor(cabinet, specialty.kind === "farmhouse-sink" ? toeKickMaterial : bodyMaterial, bodyMeshes, {
         bodyWidth,
         bodyDepth,
         bodyHeight,
@@ -6097,7 +6168,7 @@ export function addCabinet(
         bodyMeshes.push(finishSkin);
       }
     } else if (!suppressInstalledFillerToeKick && surfaceTextures?.suppressContinuousBaseToeKick) {
-      addThreeDSidePanelsToFloor(cabinet, bodyMaterial, bodyMeshes, {
+      addThreeDSidePanelsToFloor(cabinet, specialty.kind === "farmhouse-sink" ? toeKickMaterial : bodyMaterial, bodyMeshes, {
         bodyWidth,
         bodyDepth,
         bodyHeight,
@@ -6599,6 +6670,8 @@ export function addCabinet(
       // material, so the sides take the same door finish as every other base.
       body.geometry.dispose();
       const panelT = Math.min(0.75 * INCH, bodyWidth / 6, bodyDepth / 6);
+      const farmhouseSideMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0 });
+      farmhouseSideMaterial.userData = { selectedFinishSideSkin: true, farmhouseSideFinish: true };
       const panels = [
         ["left", panelT, bodyHeight, bodyDepth, -bodyWidth / 2 + panelT / 2, 0, 0],
         ["right", panelT, bodyHeight, bodyDepth, bodyWidth / 2 - panelT / 2, 0, 0],
@@ -6606,10 +6679,7 @@ export function addCabinet(
         ["bottom", Math.max(panelT, bodyWidth - panelT * 2), panelT, Math.max(panelT, bodyDepth - panelT), 0, -bodyHeight / 2 + panelT / 2, 0],
       ] as const;
       for (const [side, panelWidth, panelHeight, panelDepth, px, py, pz] of panels) {
-        const box = new THREE.BoxGeometry(panelWidth, panelHeight, panelDepth);
-        const geometry = side === "bottom" ? box : withoutFaces(box.toNonIndexed(), (normal) => normal.y > 0.85);
-        if (geometry !== box) box.dispose();
-        const panel = new THREE.Mesh(geometry, bodyMaterial);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(panelWidth, panelHeight, panelDepth), farmhouseSideMaterial);
         panel.position.set(px, py, pz);
         panel.userData = {
           ...body.userData,
@@ -6664,7 +6734,11 @@ export function addCabinet(
       // The full door photo includes its own frame. Once the pixels are here,
       // every framed piece switches to grain from the flat center panel.
       if (loaded.image) {
-        setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }), 0);
+        const image = loaded.image as CanvasImageSource & { width: number; height: number };
+        setTimeout(() => {
+          applyLoadedWoodPanelGrain(cabinet, image);
+          applyFarmhouseSideGrain(cabinet, image);
+        }, 0);
       }
       onDoorTextureState?.("loaded");
     }, undefined, () => {
@@ -7268,11 +7342,10 @@ export function addCabinet(
     && !isCurvedOpenShelf
     && !["diagonal-corner", "triangle-corner", "l-corner", "corner-drawer", "end-return", "base-angle-end", "wall-angle-end", "blind-corner", "range-hood-front", "curved-open-shelf"].includes(specialty.kind);
   if (usesConstructedFaceFrame) {
-    const frameMaterial = new THREE.MeshStandardMaterial({ color: plainStructuralColor, roughness: 0.46, metalness: 0.01 });
-    structuralFinishMaterials.push(frameMaterial);
-    // The frame is built after the first finish pass. Run that same path again
-    // so the stiles and the notch rail get the door finish, not a plain white.
-    applyPlainStructuralFinish?.(color, doorTexture);
+    // One solid finish. The door photograph on these thin rails was tiling into
+    // a row of light and dark chips under the apron and under the counter.
+    const frameMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0 });
+    frameMaterial.userData = { cabinetFaceFinish: true, selectedFinishStructuralSurface: true };
     const frameDepth = 0.028;
     const frameWidth = Math.min(0.095, Math.max(0.055, Math.min(bodyWidth, bodyHeight) * 0.075));
     const frameGroup = new THREE.Group();
@@ -7311,16 +7384,11 @@ export function addCabinet(
       [farmhouseStileW, stileHeight, -bodyWidth / 2 + farmhouseStileW / 2, stileCenterY, "left"],
       [farmhouseStileW, stileHeight, bodyWidth / 2 - farmhouseStileW / 2, stileCenterY, "right"],
     ] as const;
-    const farmhouseStileReach = farmhouseNotch
-      ? Math.max(0, bodyDepth / 2 + farmhouseSinkApronPastCarcassIn() * INCH - (frameGroup.position.z - frameDepth / 2))
-      : frameDepth;
     for (const [pieceWidth, pieceHeight, x, y, edge] of framePieces) {
-      const stileToApron = Boolean(farmhouseNotch) && (edge === "left" || edge === "right");
-      const pieceDepth = stileToApron ? farmhouseStileReach : frameDepth;
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, pieceDepth), frameMaterial);
-      // Left and right stiles run forward to the apron face, so the finished
-      // stile, the apron, and the next cabinet meet with no open side.
-      frame.position.set(x, y, stileToApron ? (pieceDepth - frameDepth) / 2 : 0);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, frameDepth), frameMaterial);
+      // Stiles stay on the door plane and butt the apron sides. The apron
+      // face is the piece that stands proud of the doors.
+      frame.position.set(x, y, 0);
       const duplicate = hideDuplicateFaceFrameRail(edge, placement, woodDoorPhotograph);
       const hiddenFarmhouseRail = Boolean(farmhouseNotch) && edge === "top";
       frame.visible = !duplicate && !hiddenFarmhouseRail;
@@ -7335,7 +7403,7 @@ export function addCabinet(
     }
     if (farmhouseNotch) {
       // The bottom of the U. It joins the two full-height stiles at the apron bottom.
-      const railH = 0.75 * INCH;
+      const railH = 0.5 * INCH;
       const apronBottom = bodyHeight / 2 - farmhouseNotch.apronZoneIn * INCH;
       const railWidth = Math.max(0.05, bodyWidth - farmhouseStileW * 2);
       const apronRail = new THREE.Mesh(new THREE.BoxGeometry(railWidth, railH, frameDepth), frameMaterial);
@@ -8966,7 +9034,7 @@ export function addCabinet(
     }
     // Two doors (one on a very narrow base) below the apron, down to the toe
     // kick, separated from the apron by the standard 1/8" reveal.
-    const farmhouseDoorTopY = apronBottomY - THREE_D_CABINET_FRONT_CENTER_GAP_IN * INCH;
+    const farmhouseDoorTopY = apronBottomY - 0.5 * INCH - THREE_D_CABINET_FRONT_CENTER_GAP_IN * INCH;
     const farmhouseDoorBottomY = -bodyHeight / 2 + 0.04;
     const farmhouseDoorHeight = Math.max(0.2, farmhouseDoorTopY - farmhouseDoorBottomY);
     const farmhouseDoorCenterY = farmhouseDoorBottomY + farmhouseDoorHeight / 2;
@@ -10315,7 +10383,6 @@ export function addThreeDStandardCountertops(
     const material = new THREE.MeshPhysicalMaterial({
       color: mappedTexture ? "#ffffff" : counterColor,
       map: mappedTexture,
-      flatShading: (surface.polygon?.length ?? 0) > 4,
       ...threeDPhysicalSurfaceProfile("countertop", Boolean(mappedTexture)),
     });
     material.userData = {
@@ -11317,9 +11384,13 @@ export function farmhouseApronTopY(countertopTop: number): number {
   return countertopTop - STD.COUNTERTOP_THICKNESS * INCH;
 }
 
-/** Exposed top of the apron front wall: the same line as the counter top. */
+/**
+ * Exposed top of the apron front wall. It sits a hair under the slab
+ * underside (about 34.5 in on a 36 in counter) so the stone rests on the
+ * sink instead of the apron reading flush with the counter surface.
+ */
 export function farmhouseApronFaceTopY(countertopTop: number): number {
-  return countertopTop;
+  return farmhouseUndermountTopY(countertopTop);
 }
 
 /**
@@ -11329,6 +11400,34 @@ export function farmhouseApronFaceTopY(countertopTop: number): number {
  */
 export function farmhouseManufacturerSeatY(countertopTop: number, apronFront: boolean): number {
   return apronFront ? farmhouseApronTopY(countertopTop) : countertopTop;
+}
+
+/** Fine horizontal brush marks so a metal apron does not read as a flat block. */
+function brushedSinkTexture(rgb: [number, number, number]): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 16;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+  context.fillRect(0, 0, 16, 128);
+  for (let y = 0; y < 128; y += 1) {
+    const shift = Math.round(Math.sin(y * 0.85) * 10 + ((y % 4) - 1.5) * 6);
+    context.fillStyle = `rgba(255,255,255,${y % 2 === 0 ? 0.28 : 0.08})`;
+    context.fillRect(0, y, 16, 1);
+    if (shift > 4) {
+      context.fillStyle = "rgba(30,38,42,0.28)";
+      context.fillRect(0, y, 16, 1);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 6);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlacement?: DeckFaucetPlacement) {
@@ -11619,7 +11718,17 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     const apronFaceTop = farmhouseApronFaceTopY(countertopTop);
     const side = sink.wallSide ?? "top";
     const catalogStainless = !fireclayFarm && !isGunmetalBlack && Boolean(sink.pelicanProfileId);
-    const apronMaterial = fireclayFarm ? fireclay : steel;
+    const brushedMap = brushedSinkTexture(fireclayFarm ? [236, 234, 228] : [198, 206, 210]);
+    const apronMaterial = fireclayFarm
+      ? fireclay
+      : new THREE.MeshPhysicalMaterial({
+        color: "#ffffff",
+        map: brushedMap,
+        metalness: 0.74,
+        roughness: 0.38,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.28,
+      });
     const apron = new THREE.Mesh(
       new THREE.BoxGeometry(
         side === "left" || side === "right" ? apronThickness : width,
@@ -11651,6 +11760,30 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       pelicanProfileId: sink.pelicanProfileId,
     };
     addFixtureNode(apron);
+    const rimHeight = 0.045;
+    const rimDepth = 0.012;
+    const lateral = side === "left" || side === "right" ? depth : width;
+    const rim = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        side === "left" || side === "right" ? rimDepth : lateral,
+        rimHeight,
+        side === "left" || side === "right" ? lateral : rimDepth,
+      ),
+      new THREE.MeshPhysicalMaterial({
+        color: fireclayFarm ? "#ffffff" : "#f4f7f8",
+        metalness: 0.15,
+        roughness: 0.22,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.12,
+      }),
+    );
+    rim.position.set(
+      apron.position.x + sidewaysDirection * (apronThickness / 2 + rimDepth / 2),
+      apronFaceTop - rimHeight / 2 - 0.012,
+      apron.position.z + direction * (apronThickness / 2 + rimDepth / 2),
+    );
+    rim.userData = { sinkApronRim: true, fixtureDetail: true };
+    addFixtureNode(rim);
   }
   if (sink.type === "double" || measuredDoubleBowl) {
     const dividerMaterial = sinkInteriorStencilMaterial(steel.clone(), sinkStencilRef);
