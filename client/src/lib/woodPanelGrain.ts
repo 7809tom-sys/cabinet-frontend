@@ -360,7 +360,7 @@ export type PlainWoodGrain = "vertical" | "horizontal";
 
 export function plainWoodMemberGrain(userData: Record<string, unknown> | null | undefined): PlainWoodGrain | null {
   if (!userData) return null;
-  if (userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter || userData.raisedDoorBacking) return "vertical";
+  if (userData.raisedDoorBacking) return "vertical";
   if (userData.grainPiece === "rail") return "horizontal";
   if (userData.grainPiece === "stile") return "vertical";
   if (userData.cabinetFaceFrame) {
@@ -496,6 +496,140 @@ export function flatStainGrainCanvas(
       context.fillRect(canvas.width - 1 - line, 0, 1, canvas.height);
     }
   }
+  return canvas;
+}
+
+/**
+ * Drawer fronts: the photo's vertical grain turned so it runs across the
+ * drawer. One UV cycle is the mirrored pair, so the repeat stays at the
+ * door photo's real inch size and does not reprint a rail.
+ */
+export function drawerGrainPositionUvs(
+  pointsInches: Vec3[],
+  sample: { width: number; height: number },
+  salt = 0,
+): Array<{ u: number; v: number }> {
+  const uvs = pointsInches.map(() => ({ u: 0, v: 0 }));
+  const groups = new Map<string, number[]>();
+  for (let index = 0; index + 2 < pointsInches.length; index += 3) {
+    const normal = faceNormal(pointsInches[index]!, pointsInches[index + 1]!, pointsInches[index + 2]!);
+    if (lengthOf(normal) < 1e-8) continue;
+    const unit = normalise(normal);
+    const key = `${Math.round(unit.x * 10)},${Math.round(unit.y * 10)},${Math.round(unit.z * 10)}`;
+    const list = groups.get(key) ?? [];
+    list.push(index, index + 1, index + 2);
+    groups.set(key, list);
+  }
+  for (const indices of groups.values()) {
+    const normal = faceNormal(
+      pointsInches[indices[0]!]!,
+      pointsInches[indices[1]!]!,
+      pointsInches[indices[2]!]!,
+    );
+    const points = indices.map((index) => pointsInches[index]!);
+    const { along, across } = woodGrainAxes(normal, "horizontal");
+    const alongSpan = projectSpan(points, along);
+    const acrossSpan = projectSpan(points, across);
+    const faceSalt = fractionOf(salt + normalise(normal).x * 0.17 + normalise(normal).y * 0.41 + 0.05);
+    const alongTile = Math.max(sample.height, 0.5) * 2;
+    const acrossTile = Math.max(sample.width, 0.5) * 2;
+    for (const index of indices) {
+      const point = pointsInches[index]!;
+      uvs[index] = {
+        u: (dot(point, across) - acrossSpan.min) / acrossTile + faceSalt * 0.37,
+        v: (dot(point, along) - alongSpan.min) / alongTile + faceSalt,
+      };
+    }
+  }
+  return uvs;
+}
+
+/**
+ * Lift the photograph's lighting off a flat panel sample. A slow row or
+ * column shift (the light top band, the gray haze) is removed. What remains
+ * is the wood's own fine grain, held on the darker wood colour so highlights
+ * cannot wash out to gray.
+ */
+export function evenStainPixels(data: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+  const count = width * height;
+  const lums = new Float32Array(count);
+  for (let index = 0; index < count; index += 1) {
+    const offset = index * 4;
+    lums[index] = 0.2126 * (data[offset] ?? 0) + 0.7152 * (data[offset + 1] ?? 0) + 0.0722 * (data[offset + 2] ?? 0);
+  }
+  const rowMean = new Float32Array(height);
+  for (let y = 0; y < height; y += 1) {
+    let sum = 0;
+    for (let x = 0; x < width; x += 1) sum += lums[y * width + x] ?? 0;
+    rowMean[y] = sum / width;
+  }
+  const sorted = Array.from(lums).sort((a, b) => a - b);
+  const median = sorted[Math.floor(count / 2)] ?? 1;
+  let baseR = 0;
+  let baseG = 0;
+  let baseB = 0;
+  let baseCount = 0;
+  for (let index = 0; index < count; index += 1) {
+    if ((lums[index] ?? 0) > median) continue;
+    const offset = index * 4;
+    baseR += data[offset] ?? 0;
+    baseG += data[offset + 1] ?? 0;
+    baseB += data[offset + 2] ?? 0;
+    baseCount += 1;
+  }
+  baseR /= baseCount || 1;
+  baseG /= baseCount || 1;
+  baseB /= baseCount || 1;
+  const out = new Uint8ClampedArray(count * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = y * width + x;
+      const detail = Math.max(-12, Math.min(12, (lums[index] ?? median) - (rowMean[y] ?? median)));
+      const scale = 1 + detail / Math.max(28, median);
+      const offset = index * 4;
+      out[offset] = Math.max(0, Math.min(255, Math.round(baseR * scale)));
+      out[offset + 1] = Math.max(0, Math.min(255, Math.round(baseG * scale)));
+      out[offset + 2] = Math.max(0, Math.min(255, Math.round(baseB * scale)));
+      out[offset + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/** The flat panel with its lighting removed, safe to put on a door center. */
+export function evenStainGrainCanvas(image: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement | null {
+  if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
+  const rect = woodPanelSourceRect(image.width, image.height, WOOD_LARGE_FACE_WINDOW);
+  const probe = document.createElement("canvas");
+  probe.width = rect.width;
+  probe.height = rect.height;
+  const probeContext = probe.getContext("2d", { willReadFrequently: true });
+  if (!probeContext) return null;
+  probeContext.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+  const source = probeContext.getImageData(0, 0, rect.width, rect.height);
+  const even = evenStainPixels(source.data, rect.width, rect.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = rect.width * 2;
+  canvas.height = rect.height * 2;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const tile = document.createElement("canvas");
+  tile.width = rect.width;
+  tile.height = rect.height;
+  const tileContext = tile.getContext("2d");
+  if (!tileContext) return null;
+  tileContext.putImageData(new ImageData(even, rect.width, rect.height), 0, 0);
+  const paint = (flipX: boolean, flipY: boolean, destX: number, destY: number) => {
+    context.save();
+    context.translate(destX + (flipX ? rect.width : 0), destY + (flipY ? rect.height : 0));
+    context.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+    context.drawImage(tile, 0, 0);
+    context.restore();
+  };
+  paint(false, false, 0, 0);
+  paint(true, false, rect.width, 0);
+  paint(false, true, 0, rect.height);
+  paint(true, true, rect.width, rect.height);
   return canvas;
 }
 

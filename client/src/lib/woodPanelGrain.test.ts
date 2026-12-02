@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, drawerGrainPositionUvs, evenStainPixels, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
   it("keeps the full-height center strip inside the frame", () => {
@@ -98,8 +98,18 @@ describe("wood panel grain", () => {
     expect(plainWoodMemberGrain({ cabinetFaceFrame: true, faceFrameEdge: "top" })).toBe("horizontal");
     expect(plainWoodMemberGrain({ grainPiece: "stile" })).toBe("vertical");
     expect(plainWoodMemberGrain({ grainPiece: "rail" })).toBe("horizontal");
-    expect(plainWoodMemberGrain({ cabinetDrawerFront: true })).toBe("vertical");
-    expect(plainWoodMemberGrain({ drawerRaisedCenter: true })).toBe("vertical");
+    expect(plainWoodMemberGrain({ cabinetDrawerFront: true })).toBeNull();
+    expect(plainWoodMemberGrain({ drawerRaisedCenter: true })).toBeNull();
+    const drawer = drawerGrainPositionUvs([
+      { x: 0, y: 0, z: 0 }, { x: 30, y: 0, z: 0 }, { x: 30, y: 6, z: 0 },
+      { x: 0, y: 0, z: 0 }, { x: 30, y: 6, z: 0 }, { x: 0, y: 6, z: 0 },
+    ], { width: 4.5, height: 12 }, 0);
+    const drawerU = drawer.map((uv) => uv.u);
+    const drawerV = drawer.map((uv) => uv.v);
+    const span = (values: number[]) => Math.max(...values) - Math.min(...values);
+    // Grain runs the 30 inch width. One cycle is the crop plus its mirror.
+    expect(span(drawerV)).toBeCloseTo(30 / 24, 2);
+    expect(span(drawerU)).toBeCloseTo(6 / 9, 2);
     expect(plainWoodMemberGrain({ baseFillerFace: true, carcassShell: true })).toBe("vertical");
     expect(plainWoodMemberGrain({ cabinetFront: true })).toBeNull();
     expect(plainWoodMemberGrain({ cabinetFront: true, raisedDoorBacking: true })).toBe("vertical");
@@ -116,6 +126,35 @@ describe("wood panel grain", () => {
     const stileU = stile.map((uv) => uv.u);
     expect(Math.max(...stileV) - Math.min(...stileV)).toBeCloseTo(30 / FLAT_GRAIN_SAMPLE_IN.along, 2);
     expect(Math.max(...stileU) - Math.min(...stileU)).toBeCloseTo(1.5 / FLAT_GRAIN_SAMPLE_IN.across, 2);
+  });
+
+  it("removes a light band from a door center without turning the wood gray", () => {
+    const width = 8;
+    const height = 12;
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const offset = (y * width + x) * 4;
+        const band = y < 3 ? 90 : 0;
+        const grain = (x % 2) * 14;
+        data[offset] = 48 + band + grain;
+        data[offset + 1] = 28 + Math.round(band * 0.55);
+        data[offset + 2] = 18;
+        data[offset + 3] = 255;
+      }
+    }
+    const out = evenStainPixels(data, width, height);
+    const row = (y: number) => {
+      let sum = 0;
+      for (let x = 0; x < width; x += 1) {
+        const offset = (y * width + x) * 4;
+        sum += 0.2126 * (out[offset] ?? 0) + 0.7152 * (out[offset + 1] ?? 0) + 0.0722 * (out[offset + 2] ?? 0);
+      }
+      return sum / width;
+    };
+    expect(Math.abs(row(0) - row(8))).toBeLessThan(6);
+    const mid = (8 * width + 3) * 4;
+    expect((out[mid] ?? 0)).toBeGreaterThan((out[mid + 2] ?? 0) + 8);
   });
 
   it("shifts neighboring pieces onto different patches", () => {

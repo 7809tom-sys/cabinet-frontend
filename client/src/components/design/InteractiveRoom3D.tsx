@@ -98,7 +98,7 @@ import { combinedSwatchTextureWindow, type FaceSourceKind, type FaceTextureWindo
 import { RAISED_PANEL_BEVEL_DEPTH_IN, RAISED_PANEL_BEVEL_WIDTH_IN, resolveDoorProfile } from "@shared/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
-import { flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { drawerGrainPositionUvs, evenStainGrainCanvas, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -442,6 +442,34 @@ export function woodPhotoEdgeColor(hex: string): string {
   const lum = 0.2126 * paint.r + 0.7152 * paint.g + 0.0722 * paint.b;
   if (lum >= 0.12) return `#${paint.getHexString()}`;
   return `#${paint.clone().lerp(new THREE.Color("#6b5344"), 0.55).getHexString()}`;
+}
+
+/**
+ * Door centers and drawer fronts. Diffuse only, so the room lights cannot
+ * lay a gray sheen over the stain. The bevel is a different material and
+ * keeps its shadow.
+ */
+export function applyCleanWoodSurface(material: THREE.MeshStandardMaterial): void {
+  material.color.set("#ffffff");
+  material.toneMapped = false;
+  material.envMapIntensity = 0;
+  material.roughness = 0.96;
+  material.metalness = 0;
+  if ("clearcoat" in material) {
+    const physical = material as THREE.MeshPhysicalMaterial;
+    physical.clearcoat = 0;
+    physical.clearcoatRoughness = 1;
+    physical.sheen = 0;
+  }
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "gl_FragColor = vec4( (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * 0.620, diffuseColor.a );",
+    );
+  };
+  material.customProgramCacheKey = () => "clean-wood-surface";
+  material.userData = { ...material.userData, woodPhotoFidelity: true, cleanWoodSurface: true };
+  material.needsUpdate = true;
 }
 
 export function applyWoodDoorPhotoFidelity(material: THREE.MeshStandardMaterial): void {
@@ -807,6 +835,27 @@ function applyFlatWoodUv(geometry: THREE.BufferGeometry, grain: PlainWoodGrain, 
   return source;
 }
 
+function applyDrawerWoodUv(
+  geometry: THREE.BufferGeometry,
+  sample: { width: number; height: number },
+  salt = 0,
+): THREE.BufferGeometry {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const position = source.getAttribute("position");
+  if (!position) return source;
+  const points: Array<{ x: number; y: number; z: number }> = [];
+  for (let index = 0; index < position.count; index += 1) {
+    points.push({ x: position.getX(index) * 12, y: position.getY(index) * 12, z: position.getZ(index) * 12 });
+  }
+  const mapped = drawerGrainPositionUvs(points, sample, salt);
+  const uv = new THREE.Float32BufferAttribute(mapped.length * 2, 2);
+  mapped.forEach((point, index) => uv.setXY(index, point.u, point.v));
+  source.setAttribute("uv", uv);
+  uv.needsUpdate = true;
+  source.userData = { ...source.userData, drawerWoodUv: true };
+  return source;
+}
+
 function configureLargeFaceGrainMap(map: THREE.Texture): THREE.Texture {
   map.colorSpace = THREE.SRGBColorSpace;
   // The canvas is the crop mirrored on both axes, so a repeat on either axis
@@ -863,6 +912,8 @@ export function applyLoadedWoodPanelGrain(
   const sample = woodPanelSampleInches(image.width, image.height);
   const largeBoard = largeFaceGrainCanvas(image);
   const largeMap = largeBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(largeBoard)) : null;
+  const evenBoard = evenStainGrainCanvas(image);
+  const evenMap = evenBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(evenBoard)) : null;
   const flatBoards = {
     vertical: flatStainGrainCanvas(image, "vertical"),
     horizontal: flatStainGrainCanvas(image, "horizontal"),
@@ -887,30 +938,41 @@ export function applyLoadedWoodPanelGrain(
     const userData = mesh.userData as Record<string, unknown>;
     if (options?.drawersOnly && userData.plainDoorGrain) return;
     const doorCenter = Boolean(userData.raisedCenterPanel) && !userData.drawerRaisedCenter && userData.faceRole !== "drawer";
-    const plain = doorCenter ? null : plainWoodMemberGrain(userData);
-    if (!plain && !doorCenter && !material.userData?.centerPanelGrain) return;
-    if (doorCenter && !options?.drawersOnly) {
-      const rect = woodPanelSourceRect(image.width, image.height, WOOD_LARGE_FACE_WINDOW);
-      const board = document.createElement("canvas");
-      board.width = rect.width;
-      board.height = rect.height;
-      const context = board.getContext("2d");
+    const slabFront = Boolean(userData.cabinetFront) && !userData.cabinetDrawerFront && !userData.raisedDoorBacking && !userData.raisedCenterPanel && !userData.grainPiece;
+    const drawerFace = Boolean(userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter);
+    const plain = doorCenter || drawerFace || slabFront ? null : plainWoodMemberGrain(userData);
+    if (!plain && !doorCenter && !drawerFace && !slabFront && !material.userData?.centerPanelGrain) return;
+    if (drawerFace && evenMap) {
+      const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9) % 1;
       index += 1;
-      if (context) {
-        context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
-        const map = new THREE.CanvasTexture(board);
-        map.colorSpace = THREE.SRGBColorSpace;
-        map.wrapS = THREE.ClampToEdgeWrapping;
-        map.wrapT = THREE.ClampToEdgeWrapping;
-        map.needsUpdate = true;
-        const next = material.clone();
-        next.map = map;
-        next.userData = { ...material.userData, centerPanelGrain: true, doorCenterPhoto: true };
-        applyWoodDoorPhotoFidelity(next);
-        mesh.material = next;
-        applied = true;
-        return;
-      }
+      const previousGeometry = mesh.geometry;
+      mesh.geometry = applyDrawerWoodUv(previousGeometry, sample, salt);
+      if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
+      const next = material.clone();
+      next.map = evenMap;
+      next.userData = { ...material.userData, centerPanelGrain: true, plainWoodGrain: "horizontal", drawerWoodGrain: true };
+      applyCleanWoodSurface(next);
+      mesh.material = next;
+      if (!options?.drawersOnly) mesh.userData = { ...mesh.userData, plainDoorGrain: true };
+      applied = true;
+      return;
+    }
+    if ((doorCenter || slabFront) && evenBoard && !options?.drawersOnly) {
+      index += 1;
+      const map = new THREE.CanvasTexture(evenBoard);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = THREE.ClampToEdgeWrapping;
+      map.wrapT = THREE.ClampToEdgeWrapping;
+      map.repeat.set(0.5, 0.5);
+      map.offset.set(0, 0);
+      map.needsUpdate = true;
+      const next = material.clone();
+      next.map = map;
+      next.userData = { ...material.userData, centerPanelGrain: true, doorCenterPhoto: true, cleanWoodSurface: true };
+      applyCleanWoodSurface(next);
+      mesh.material = next;
+      applied = true;
+      return;
     }
     if (plain) {
       const map = flatMapFor(plain);
