@@ -5665,6 +5665,23 @@ function placeAuditFront(
   const userData = { ...source.userData, auditBuilderFront: true, auditBuilderSource: front.source };
   const make = (texture: THREE.Texture | null) => {
     const group = build(texture);
+    // A wood photo face gets the same light handling the Designer's own photo faces and
+    // side panels get (tone mapping off, WOOD_PHOTO_LIGHT_GAIN), so a door and its sides
+    // match. A solid painted face has no map and is left alone.
+    if (texture) {
+      const seen = new Set<THREE.Material>();
+      group.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          const standard = material as THREE.MeshStandardMaterial;
+          if (standard.map && !seen.has(standard)) {
+            seen.add(standard);
+            applyWoodDoorPhotoFidelity(standard);
+          }
+        }
+      });
+    }
     pose(group);
     group.userData = { ...group.userData, ...userData };
     group.traverse((node) => {
@@ -5673,14 +5690,26 @@ function placeAuditFront(
     });
     return group;
   };
-  let current = make(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
+  // The audit sample is a small tile that each piece samples a window of; plain repeat
+  // shows a hard seam wherever a window crosses the tile edge. Mirrored repeat is
+  // continuous across it, so no streak or block edge appears inside a piece.
+  const mirrored = (texture: THREE.Texture | null) => {
+    if (texture && texture.wrapS === THREE.RepeatWrapping && texture.wrapT === THREE.RepeatWrapping) {
+      texture.wrapS = THREE.MirroredRepeatWrapping;
+      texture.wrapT = THREE.MirroredRepeatWrapping;
+      texture.needsUpdate = true;
+    }
+    return texture;
+  };
+  let current = make(mirrored(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
     if (!current.parent) return;
+    mirrored(texture);
     const next = make(texture);
     current.parent.add(next);
     current.parent.remove(current);
     current = next;
     onTexture();
-  }));
+  })));
   const index = parent.children.indexOf(source);
   parent.remove(source);
   parent.add(current);
@@ -5733,7 +5762,10 @@ export function auditBuilderEndPanel(frontGroup: THREE.Group, panel: THREE.Mesh,
   const thinFt = facesSide ? box.width : box.depth;
   const normal = facesSide ? side : (panel.position.z >= 0 ? 1 : -1);
   const thicknessFt = 0.75 / 12;
-  placeAuditFront(frontGroup, panel, (texture) => buildAuditFront(front, texture, {
+  // A finished end is one clean flat slab in the door's finish: no rail and stile boxes
+  // standing proud of it, which read as ledges and stray lines from the side.
+  const flatEnd: AuditBuilderFront = { ...front, kindOverride: "flat" };
+  placeAuditFront(frontGroup, panel, (texture) => buildAuditFront(flatEnd, texture, {
     widthIn: widthFt * 12,
     heightIn: box.height * 12,
     role: "panel",
@@ -5792,6 +5824,13 @@ export function addCabinet(
   const woodGrainTile = renderSolidFace ? null : woodGrainTileForFront(doorProfile?.styleId ?? null, sku.placementUid ?? `${sku.masterCode}@${transform?.x ?? 0},${transform?.z ?? 0}`, undefined, { horizontal: doorProfile?.grainDirection === "horizontal" });
   if (woodGrainTile) doorSampleUrl = woodGrainTile.url;
   if (renderSolidFace) doorSampleUrl = null;
+  // A score-10 door whose Featured color choice is a confirmed hex is one solid color
+  // (auditBuilderFrontFor gave it no photo). Its case sides, toe kick, skins and finished
+  // ends take that same solid instead of the old dark door photo.
+  if (auditFront && !auditFront.samplePhotoUrl) {
+    doorSampleUrl = null;
+    color = auditFront.finishHex;
+  }
   const placement = (sku.placementType ?? "base").toLowerCase();
   const isKneeDrawer = isKneeDrawerItem(sku);
   const isWall = placement === "wall";
@@ -7504,14 +7543,20 @@ export function addCabinet(
       toeKickHeight: THREE_D_TOE_KICK * INCH,
       toeKickRecess: THREE_D_TOE_KICK_RECESS_IN * INCH,
     });
+    // A score-10 door's end runs straight down to its floor strip: the stock board stops
+    // DECORATIVE_END_INSET/2 short of the carcass bottom, which left a gap (a light seam) at
+    // the strip. Grow it to meet the strip's top edge exactly; no overlap, no gap.
+    const endBoard = auditFront && boards.stub
+      ? { ...boards.panel, y: boards.panel.y - DECORATIVE_END_INSET / 4, sizeY: boards.panel.sizeY + DECORATIVE_END_INSET / 2 }
+      : boards.panel;
     const endPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(boards.panel.sizeX, boards.panel.sizeY, boards.panel.sizeZ),
+      new THREE.BoxGeometry(endBoard.sizeX, endBoard.sizeY, endBoard.sizeZ),
       decorativeEndIsDoor ? faceMaterial : decorativeEndSkin,
     );
     // The pose is cabinet-local. A rectangular front group sits on the face
     // plane, so the child position subtracts that shift and stays on the side.
-    endPanel.position.set(boards.panel.x, boards.panel.y, boards.panel.z - frontGroup.position.z);
-    endPanel.rotation.y = boards.panel.rotationY;
+    endPanel.position.set(endBoard.x, endBoard.y, endBoard.z - frontGroup.position.z);
+    endPanel.rotation.y = endBoard.rotationY;
     endPanel.userData = {
       decorativeEndPanel: true,
       decorativeEndSide: side === -1 ? "left" : "right",
@@ -7522,11 +7567,16 @@ export function addCabinet(
     frontGroup.add(endPanel);
     if (auditFront) auditBuilderEndPanel(frontGroup, endPanel, side, auditFront, () => onDoorTextureState?.("loaded"));
     if (boards.stub) {
+      // A score-10 door's floor strip runs out to the toe-kick's front face (the kick's
+      // finish skin: 0.035 thick plus 0.002 offset, in front of its recess line) instead of stopping 0.02 ft short.
+      const stubReach = auditFront && boards.stub.sizeX === DECORATIVE_END_THICKNESS
+        ? DECORATIVE_END_INSET / 2 + 0.037
+        : 0;
       const lower = new THREE.Mesh(
-        new THREE.BoxGeometry(boards.stub.sizeX, boards.stub.sizeY, boards.stub.sizeZ),
+        new THREE.BoxGeometry(boards.stub.sizeX, boards.stub.sizeY, boards.stub.sizeZ + stubReach),
         decorativeEndIsDoor ? faceMaterial : decorativeEndSkin,
       );
-      lower.position.set(boards.stub.x, boards.stub.y, boards.stub.z - frontGroup.position.z);
+      lower.position.set(boards.stub.x, boards.stub.y, boards.stub.z + stubReach / 2 - frontGroup.position.z);
       lower.rotation.y = boards.stub.rotationY;
       lower.userData = {
         decorativeEndToFloor: true,
@@ -7536,6 +7586,8 @@ export function addCabinet(
         ...(decorativeEndIsDoor ? {} : { selectedFinishSideSkin: true }),
       };
       frontGroup.add(lower);
+      // The end's floor stub is the same flat slab, so the side is one finish to the floor.
+      if (auditFront) auditBuilderEndPanel(frontGroup, lower, side, auditFront, () => onDoorTextureState?.("loaded"));
     }
   }
   const profileKind = doorProfileKind(doorProfile?.doorStyle, doorProfile?.doorPanelType);

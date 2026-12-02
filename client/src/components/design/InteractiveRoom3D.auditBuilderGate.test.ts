@@ -99,7 +99,8 @@ describe("a score-10 approved door renders through the audit builder", () => {
     const doors = fronts.filter((f) => f.userData.auditFrontRole === "door");
     const drawers = fronts.filter((f) => f.userData.auditFrontRole === "drawer");
     const panels = fronts.filter((f) => f.userData.auditFrontRole === "panel");
-    expect([doors.length, drawers.length, panels.length]).toEqual([2, 1, 2]);
+    // Two finished ends, each with its floor stub: four flat slabs.
+    expect([doors.length, drawers.length, panels.length]).toEqual([2, 1, 4]);
     expect(legacyLayers(root)).toEqual([]);
     expect(designerFrontBoxes(root)).toEqual([]);
     // Versa's record says slab drawer: no rails.
@@ -120,8 +121,29 @@ describe("a score-10 approved door renders through the audit builder", () => {
     }
     for (const panel of panels) {
       expect(Math.abs(panel.rotation.y)).toBeCloseTo(Math.PI / 2, 9);
-      expect(pieces(panel, "rail")).toHaveLength(2);
+      // A finished end is one clean flat slab: no rail and stile boxes standing proud of it.
+      expect(panel.userData.auditDoorKind).toBe("flat");
+      expect(frameOf(panel)).toBeNull();
+      expect(pieces(panel, "rail")).toHaveLength(0);
     }
+    // Each end board meets its floor strip edge to edge: no gap (light seam), no overlap.
+    const boxes = panels.map((panel) => new THREE.Box3().setFromObject(panel));
+    const tall = boxes.filter((box) => box.max.y - box.min.y > 1);
+    const strips = boxes.filter((box) => box.max.y - box.min.y <= 1);
+    expect(tall).toHaveLength(2);
+    expect(strips).toHaveLength(2);
+    for (const end of tall) {
+      const strip = strips.find((candidate) => Math.abs(candidate.min.x - end.min.x) < 0.5 && Math.sign(candidate.min.x) === Math.sign(end.min.x));
+      expect(strip).toBeTruthy();
+      expect(end.min.y).toBeCloseTo(strip!.max.y, 6);
+    }
+    // The strips stop flush with the toe kick's front face, not short of it.
+    let kickFront = -Infinity;
+    root.traverse((node) => {
+      if (node.userData?.visibleToeKickFrontPlane) kickFront = Math.max(kickFront, new THREE.Box3().setFromObject(node).max.z);
+    });
+    expect(Number.isFinite(kickFront)).toBe(true);
+    for (const strip of strips) expect(strip.max.z).toBeCloseTo(kickFront, 6);
     // Versa's approved color.
     expect(((slabOf(doors[0]!)!.material as THREE.MeshPhysicalMaterial).color.getHexString())).toBeTruthy();
     expect(doors[0]!.userData.finishHex).toBe("#e9d3ab");

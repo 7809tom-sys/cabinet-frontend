@@ -24,6 +24,7 @@ import {
   parseDoorDescriptionSpec,
   type DoorDescriptionSpec,
 } from "@shared/doorDescriptionSpec";
+import { aiTilePicture, selectedDoorHex, selectionForStyle } from "@shared/doorColorSourceSelection";
 
 export const AUDIT_RENDER_SNAPSHOT_VERSION = 1 as const;
 
@@ -267,6 +268,33 @@ export type AuditBuilderStyle = AuditBuilderDoor & {
   doorSampleImageUrl?: string | null;
 };
 
+/** The style fields the confirmed door color source reads (a subset of doorStyles.list). */
+type FeaturedChoiceStyle = AuditBuilderStyle & {
+  approvedReferenceImageUrl?: string | null;
+  aiProfileImageUrl?: string | null;
+  thumbnailImageUrl?: string | null;
+  doorColorSource?: string | null;
+  doorColorSourceValue?: unknown;
+  doorColorSourceUpdatedAt?: string | Date | null;
+  doorColorSourceSelection?: unknown;
+};
+
+/**
+ * The door's confirmed color source (Featured Door Styles), or null when nothing
+ * was chosen. `hex` is set for a confirmed Hex / Sherwin-Williams / paint-brand
+ * choice (painted solid, no photo). `photoUrl` is the photo for Approved AI image
+ * (the approved picture, else the door sample) and Original image (the door sample).
+ */
+export function featuredColorChoice(style: FeaturedChoiceStyle): { hex: string | null; photoUrl: string | null } | null {
+  const selection = selectionForStyle(style as never);
+  if (!selection) return null;
+  const hex = selectedDoorHex(selection);
+  if (hex) return { hex: hex.toLowerCase(), photoUrl: null };
+  const sample = str(style.doorSampleImageUrl) ?? str(style.thumbnailImageUrl);
+  if (selection.source === "approved-ai-image") return { hex: null, photoUrl: str(aiTilePicture(style).url) ?? sample };
+  return { hex: null, photoUrl: sample };
+}
+
 export function auditBuilderFrontFor(
   style: AuditBuilderStyle | null | undefined,
   recordAppearance: () => { finishHex: string; stainedWood: boolean; profile: Partial<Record<keyof AuditSnapshotProfile, unknown>> },
@@ -296,17 +324,22 @@ export function auditBuilderFrontFor(
   }
   const appearance = recordAppearance();
   const spec = parseDoorDescriptionSpec(style.profileDescription);
+  // Tom, Dec 2 2026: the Featured Door Styles choice is the color. A confirmed hex
+  // (or Sherwin-Williams / paint-brand) is painted as a solid with no photo, like the
+  // Designer's own face plan; Approved AI image / Original image is the photo. The
+  // record's raw renderHex and the name estimator never stand in where a choice exists.
+  const choice = featuredColorChoice(style);
   const resolved = applyDescriptionPrecedence({
     profile: auditSnapshotProfile(appearance.profile),
     spec,
-    recordRenderHex: style.renderHex ?? null,
+    recordRenderHex: choice ? choice.hex : style.renderHex ?? null,
     fallbackHex: appearance.finishHex,
   });
   return {
     styleId: style.id ?? null,
     finishHex: resolved.finishHex,
-    stainedWood: appearance.stainedWood,
-    samplePhotoUrl: str(style.doorSampleImageUrl),
+    stainedWood: choice?.hex ? false : appearance.stainedWood,
+    samplePhotoUrl: choice?.hex ? null : choice?.photoUrl ?? str(style.doorSampleImageUrl),
     profile: resolved.profile,
     kindOverride: resolved.kindOverride,
     spec,
