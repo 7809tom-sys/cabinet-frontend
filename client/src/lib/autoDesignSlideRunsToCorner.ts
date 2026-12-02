@@ -77,7 +77,7 @@ export function isInsideCornerEnd(
   return false;
 }
 
-function spanOnWall(p: PlacedCabinet, wallId: string, room: RoomData): { start: number; end: number } | null {
+export function spanOnWall(p: PlacedCabinet, wallId: string, room: RoomData): { start: number; end: number } | null {
   const own = cabinetWall(p, room);
   if (own === wallId) {
     const start = wallRunOffset(p, wallId, room);
@@ -135,7 +135,7 @@ function isRangeOrOverIt(p: PlacedCabinet, rangeUids: ReadonlySet<string>): bool
   return rangeUids.has(p.uid);
 }
 
-function rangeGroupUids(placed: readonly PlacedCabinet[], room: RoomData, wallId: string): Set<string> {
+export function rangeGroupUids(placed: readonly PlacedCabinet[], room: RoomData, wallId: string): Set<string> {
   const uids = new Set<string>();
   for (const range of placed) {
     if (range.placement !== "appliance" || isUpperLevel(range) || !isRangeOrOven(range.masterCode, range.description)) continue;

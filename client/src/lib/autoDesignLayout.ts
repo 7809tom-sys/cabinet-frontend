@@ -85,6 +85,7 @@ import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRange
 import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
+import { moveRangeSliversToCorner } from "./autoDesignRangeSliverToCorner";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
@@ -2845,6 +2846,25 @@ export function runAutoDesignLayout(rawArgs: {
   notes.push(...matchedLast.notes.filter((note) => !notes.includes(note)));
   reviewFindings.push(...matchedLast.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
     && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
+  // Tom, Dec 2 2026, 12:02 AM CT (t1166u, U kitchen): an open gap sat between the range and the
+  // base run to its corner. The range-first landing slide used up the range's wiggle, and the
+  // corner slide packed the far run against the corner, so the sliver landed beside the range.
+  // It moves to the inside corner instead (never a filler beside the range; soft 3 in cap). It runs
+  // after the last upper match; the uppers over the moved bases slide with them (the 3/4 in bridge
+  // board can hold them up to 3/4 in off the seam: AD-38 question 2 is Tom's call).
+  // Budget mode keeps its economic-corner rules and is left alone.
+  if (!budgetFriendly) {
+    const rangeLocked = Boolean(input.intake) && lockedAnchorKinds(input.intake).includes("stove");
+    const sliver = moveRangeSliversToCorner({
+      placed: working, room, wallIds: gapWallIds, openings: workingOpenings, fillerCatalog: catalogFillers, styleId: args.styleId, makeUid,
+      rangeShiftMaxIn: (range) => (rangeLocked || fixedAnchorUids.includes(range.uid) ? 0 : 3),
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+    });
+    working = sliver.placed;
+    notes.push(...sliver.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...sliver.findings);
+    fifteenRepackMoves.push(...sliver.moves);
+  }
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];
   if (economyCorners.length > 0) {
