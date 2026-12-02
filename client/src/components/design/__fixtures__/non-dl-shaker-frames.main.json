@@ -1,0 +1,558 @@
+{
+  "plain-non-dl": [
+    {
+      "faceRole": "door",
+      "frameZ": 0.036,
+      "outlineCount": 1,
+      "rails": [
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.5,
+          "height": 0.268167,
+          "depth": 0.026,
+          "x": 0,
+          "y": -1.114917,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.5,
+          "height": 0.268167,
+          "depth": 0.026,
+          "x": 0,
+          "y": 1.114917,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 2.039667,
+          "depth": 0.026,
+          "x": -0.635417,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 2.039667,
+          "depth": 0.026,
+          "x": 0.635417,
+          "y": 0,
+          "z": 0
+        }
+      ],
+      "notches": [
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "inner",
+          "width": 1.021667,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.966667,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "outer",
+          "width": 1.041667,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.975833,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": -0.506667,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": -0.515833,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": 0.506667,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": 0.515833,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "inner",
+          "width": 1.021667,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.966667,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "outer",
+          "width": 1.041667,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.975833,
+          "z": -0.007
+        }
+      ]
+    }
+  ],
+  "adopted-crop-non-dl": [
+    {
+      "faceRole": "door",
+      "frameZ": 0.036,
+      "outlineCount": 1,
+      "rails": [
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.489583,
+          "height": 0.229167,
+          "depth": 0.031,
+          "x": 0,
+          "y": -1.095417,
+          "z": 0.0025
+        },
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.489583,
+          "height": 0.229167,
+          "depth": 0.031,
+          "x": 0,
+          "y": 1.095417,
+          "z": 0.0025
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 1.961667,
+          "depth": 0.031,
+          "x": -0.630208,
+          "y": 0,
+          "z": 0.0025
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 1.961667,
+          "depth": 0.031,
+          "x": 0.630208,
+          "y": 0,
+          "z": 0.0025
+        }
+      ],
+      "notches": [
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "inner",
+          "width": 1.01125,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.966667,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "outer",
+          "width": 1.03125,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.975833,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": -0.501458,
+          "y": 0,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": -0.510625,
+          "y": 0,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": 0.501458,
+          "y": 0,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": 0.510625,
+          "y": 0,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "inner",
+          "width": 1.01125,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.966667,
+          "z": -0.002
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "outer",
+          "width": 1.03125,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.975833,
+          "z": -0.002
+        }
+      ]
+    }
+  ],
+  "painted-non-dl": [
+    {
+      "faceRole": "door",
+      "frameZ": 0.036,
+      "outlineCount": 1,
+      "rails": [
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.489583,
+          "height": 0.229167,
+          "depth": 0.026,
+          "x": 0,
+          "y": -1.095417,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.489583,
+          "height": 0.229167,
+          "depth": 0.026,
+          "x": 0,
+          "y": 1.095417,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 1.961667,
+          "depth": 0.026,
+          "x": -0.630208,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 1.961667,
+          "depth": 0.026,
+          "x": 0.630208,
+          "y": 0,
+          "z": 0
+        }
+      ],
+      "notches": [
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "inner",
+          "width": 1.01125,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.966667,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "outer",
+          "width": 1.03125,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.975833,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": -0.501458,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": -0.510625,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": 0.501458,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": 0.510625,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "inner",
+          "width": 1.01125,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.966667,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "outer",
+          "width": 1.03125,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.975833,
+          "z": -0.007
+        }
+      ]
+    }
+  ],
+  "wood-photo-non-dl": [
+    {
+      "faceRole": "door",
+      "frameZ": 0.036,
+      "outlineCount": 1,
+      "rails": [
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.5,
+          "height": 0.268167,
+          "depth": 0.026,
+          "x": 0,
+          "y": -1.114917,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "rail",
+          "width": 1.5,
+          "height": 0.268167,
+          "depth": 0.026,
+          "x": 0,
+          "y": 1.114917,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 2.039667,
+          "depth": 0.026,
+          "x": -0.635417,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "kind": "rail",
+          "piece": "stile",
+          "width": 0.229167,
+          "height": 2.039667,
+          "depth": 0.026,
+          "x": 0.635417,
+          "y": 0,
+          "z": 0
+        }
+      ],
+      "notches": [
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "inner",
+          "width": 1.021667,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.966667,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "bottom",
+          "band": "outer",
+          "width": 1.041667,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": -0.975833,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": -0.506667,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "left",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": -0.515833,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "inner",
+          "width": 0.008333,
+          "height": 1.941667,
+          "depth": 0.008,
+          "x": 0.506667,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "right",
+          "band": "outer",
+          "width": 0.01,
+          "height": 1.961667,
+          "depth": 0.008,
+          "x": 0.515833,
+          "y": 0,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "inner",
+          "width": 1.021667,
+          "height": 0.008333,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.966667,
+          "z": -0.007
+        },
+        {
+          "kind": "notch",
+          "side": "top",
+          "band": "outer",
+          "width": 1.041667,
+          "height": 0.01,
+          "depth": 0.008,
+          "x": 0,
+          "y": 0.975833,
+          "z": -0.007
+        }
+      ]
+    }
+  ]
+}
