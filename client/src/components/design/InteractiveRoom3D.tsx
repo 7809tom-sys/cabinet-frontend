@@ -5690,14 +5690,26 @@ function placeAuditFront(
     });
     return group;
   };
-  let current = make(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
+  // The audit sample is a small tile that each piece samples a window of; plain repeat
+  // shows a hard seam wherever a window crosses the tile edge. Mirrored repeat is
+  // continuous across it, so no streak or block edge appears inside a piece.
+  const mirrored = (texture: THREE.Texture | null) => {
+    if (texture && texture.wrapS === THREE.RepeatWrapping && texture.wrapT === THREE.RepeatWrapping) {
+      texture.wrapS = THREE.MirroredRepeatWrapping;
+      texture.wrapT = THREE.MirroredRepeatWrapping;
+      texture.needsUpdate = true;
+    }
+    return texture;
+  };
+  let current = make(mirrored(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
     if (!current.parent) return;
+    mirrored(texture);
     const next = make(texture);
     current.parent.add(next);
     current.parent.remove(current);
     current = next;
     onTexture();
-  }));
+  })));
   const index = parent.children.indexOf(source);
   parent.remove(source);
   parent.add(current);
@@ -7531,14 +7543,20 @@ export function addCabinet(
       toeKickHeight: THREE_D_TOE_KICK * INCH,
       toeKickRecess: THREE_D_TOE_KICK_RECESS_IN * INCH,
     });
+    // A score-10 door's end runs straight down to its floor strip: the stock board stops
+    // DECORATIVE_END_INSET/2 short of the carcass bottom, which left a gap (a light seam) at
+    // the strip. Grow it to meet the strip's top edge exactly; no overlap, no gap.
+    const endBoard = auditFront && boards.stub
+      ? { ...boards.panel, y: boards.panel.y - DECORATIVE_END_INSET / 4, sizeY: boards.panel.sizeY + DECORATIVE_END_INSET / 2 }
+      : boards.panel;
     const endPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(boards.panel.sizeX, boards.panel.sizeY, boards.panel.sizeZ),
+      new THREE.BoxGeometry(endBoard.sizeX, endBoard.sizeY, endBoard.sizeZ),
       decorativeEndIsDoor ? faceMaterial : decorativeEndSkin,
     );
     // The pose is cabinet-local. A rectangular front group sits on the face
     // plane, so the child position subtracts that shift and stays on the side.
-    endPanel.position.set(boards.panel.x, boards.panel.y, boards.panel.z - frontGroup.position.z);
-    endPanel.rotation.y = boards.panel.rotationY;
+    endPanel.position.set(endBoard.x, endBoard.y, endBoard.z - frontGroup.position.z);
+    endPanel.rotation.y = endBoard.rotationY;
     endPanel.userData = {
       decorativeEndPanel: true,
       decorativeEndSide: side === -1 ? "left" : "right",
@@ -7549,11 +7567,16 @@ export function addCabinet(
     frontGroup.add(endPanel);
     if (auditFront) auditBuilderEndPanel(frontGroup, endPanel, side, auditFront, () => onDoorTextureState?.("loaded"));
     if (boards.stub) {
+      // A score-10 door's floor strip runs out to the toe-kick's front face (the kick's
+      // finish skin: 0.035 thick plus 0.002 offset, in front of its recess line) instead of stopping 0.02 ft short.
+      const stubReach = auditFront && boards.stub.sizeX === DECORATIVE_END_THICKNESS
+        ? DECORATIVE_END_INSET / 2 + 0.037
+        : 0;
       const lower = new THREE.Mesh(
-        new THREE.BoxGeometry(boards.stub.sizeX, boards.stub.sizeY, boards.stub.sizeZ),
+        new THREE.BoxGeometry(boards.stub.sizeX, boards.stub.sizeY, boards.stub.sizeZ + stubReach),
         decorativeEndIsDoor ? faceMaterial : decorativeEndSkin,
       );
-      lower.position.set(boards.stub.x, boards.stub.y, boards.stub.z - frontGroup.position.z);
+      lower.position.set(boards.stub.x, boards.stub.y, boards.stub.z + stubReach / 2 - frontGroup.position.z);
       lower.rotation.y = boards.stub.rotationY;
       lower.userData = {
         decorativeEndToFloor: true,
