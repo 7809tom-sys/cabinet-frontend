@@ -30,11 +30,12 @@ describe("Designer white-page guards", () => {
     expect(pattern).toBeLessThan(memo);
     expect(rotation).toBeLessThan(memo);
 
-    const memoEnd = scoped.indexOf("flooringPattern, flooringRotation]);", memo);
+    const memoEnd = scoped.indexOf("flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms]);", memo);
     expect(memoEnd).toBeGreaterThan(memo);
     const memoSource = scoped.slice(memo, memoEnd);
     expect(memoSource).toContain("flooringPattern");
     expect(memoSource).toContain("flooringRotation");
+    expect(memoSource).toContain("additionalFlooringRooms");
   });
 
   it("wraps both Designer routes in ErrorBoundary", () => {

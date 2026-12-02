@@ -1,4 +1,5 @@
 import type { PricingTier } from "@shared/pricingTier";
+import { flooringAreaWithExtraRooms, flooringRoomBreakdownNote, normalizeAdditionalFlooringRooms, type AdditionalFlooringRoom } from "@/lib/additionalFlooringRooms";
 import { flooringCartonFacts } from "@/lib/flooringCartonFacts";
 import { flooringLayoutName, flooringOverageLabel, flooringOverageRate } from "@/lib/flooringLayout";
 import type { FlooringLayoutPattern } from "@/lib/design";
@@ -105,8 +106,13 @@ export function countertopSlabSquareFeet(size: string | null | undefined): numbe
 export type RoomAreas = {
   /** Total backsplash area (sq ft) — all exposed wall between counter and uppers. */
   backsplashSqFt: number;
-  /** Total flooring area (sq ft) — room footprint. */
+  /** Kitchen footprint (sq ft). Opt-in other rooms are not included here. */
   flooringSqFt: number;
+  /**
+   * Rooms that share this floor. Added to the kitchen footprint for the one
+   * flooring line. Empty or omitted keeps the kitchen only.
+   */
+  additionalFlooringRooms?: readonly AdditionalFlooringRoom[] | null;
   /** Exact rendered countertop area (sq ft), including the configured island overhang. */
   countertopSqFt?: number;
   /** Exact rendered wall-run countertop area when materials are split by scope. */
@@ -133,7 +139,9 @@ export type RoomAreas = {
  * can never collide with a cabinet masterCode.
  *
  * Tile, backsplash, and flooring products with `coverageSqFt` use:
- *   boxes = ceil( area × overageFactor / coverageSqFt )
+ *   boxes = ceil( (kitchen footprint + other rooms) × overageFactor / coverageSqFt )
+ *
+ * Other rooms are opt-in. With none saved, the kitchen footprint is the whole area.
  *
  * A MOSAIC backsplash is the one exception to the tile overage: its factor is 1.05 (5% waste),
  * per the owner's rule in lib/mosaicBacksplashWaste.ts. Field tile keeps 1.15.
@@ -253,7 +261,13 @@ export function buildSurfaceCartLines(
       const coverageSqFt = isFlooring
         ? carton?.sqFtPerBox ?? null
         : (s.coverageSqFt && s.coverageSqFt > 0 ? s.coverageSqFt : null);
-      const rawArea = isBacksplash ? areas.backsplashSqFt : isFlooring ? areas.flooringSqFt : 0;
+      const kitchenSqFt = isFlooring ? areas.flooringSqFt : 0;
+      const extraRooms = isFlooring ? normalizeAdditionalFlooringRooms(areas.additionalFlooringRooms) : [];
+      const rawArea = isBacksplash
+        ? areas.backsplashSqFt
+        : isFlooring
+          ? flooringAreaWithExtraRooms(kitchenSqFt, extraRooms)
+          : 0;
       // Owner rule (Tom): mosaic backsplash carries 5% waste, not the 15% tile overage.
       const mosaicBacksplash = isBacksplash && isMosaicBacksplashPick(s);
       // A mosaic is sold by the sheet. Its catalog row has the published sheet size but no
@@ -280,16 +294,20 @@ export function buildSurfaceCartLines(
           : "";
         const piecesNote = carton?.piecesPerBox ? `${carton.piecesPerBox} pieces/box · ` : "";
         const unitSuffix = qty === 1 ? unitLabel : unitLabel === "box" ? "boxes" : "sheets";
-        qtyNote = `${layoutNote}${piecesNote}${rawArea.toFixed(1)} sq ft${overageNote} ÷ ${unitSqFt} sq ft/${unitLabel} = ${qty} ${unitSuffix}`;
+        const roomBreakdown = isFlooring && extraRooms.length > 0
+          ? `${flooringRoomBreakdownNote(kitchenSqFt, extraRooms)}. `
+          : "";
+        qtyNote = `${layoutNote}${piecesNote}${roomBreakdown}${rawArea.toFixed(1)} sq ft${overageNote} ÷ ${unitSqFt} sq ft/${unitLabel} = ${qty} ${unitSuffix}`;
         if (mosaicBacksplash) qtyNote += ` (${MOSAIC_BACKSPLASH_WASTE_NOTE})`;
         if (isFlooring && areas.flooringPattern === "herringbone") {
           qtyNote += ` (herringbone waste ${flooringOverageLabel(areas.flooringPattern)}, other layouts ${flooringOverageLabel(null)})`;
         }
       } else if (isFlooring && rawArea > 0) {
         const layout = flooringLayoutName(areas.flooringPattern);
+        const roomBreakdown = extraRooms.length > 0 ? ` ${flooringRoomBreakdownNote(kitchenSqFt, extraRooms)}.` : "";
         qtyNote = layout
-          ? `Layout: ${layout}. Sq ft per box was not on this product, so box count was not calculated.`
-          : "Layout not chosen. Sq ft per box was not on this product, so box count was not calculated.";
+          ? `Layout: ${layout}.${roomBreakdown} Sq ft per box was not on this product, so box count was not calculated.`
+          : `Layout not chosen.${roomBreakdown} Sq ft per box was not on this product, so box count was not calculated.`;
       } else if (mosaicBacksplash && rawArea > 0) {
         // Neither a box coverage nor a published sheet size, so there is nothing to convert the
         // 5% waste into. Say so instead of claiming waste the quantity does not carry.
