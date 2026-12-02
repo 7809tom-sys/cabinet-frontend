@@ -525,6 +525,8 @@ import { DoorDrawerDiagram } from "@/components/design/DoorDrawerDiagram";
 import type { PhotorealSceneInput } from "@/components/design/PhotorealPreview";
 import { PelicanCountertopPicker, PelicanFaucetPicker, PelicanSinkPicker, type RecItem } from "@/components/design/PelicanProductPickers";
 import { SinkGridPackageOffer } from "@/components/design/SinkGridPackageOffer";
+import { BathroomDrainStopperOffer } from "@/components/design/BathroomDrainStopperOffer";
+import { drainStopperForSink, isBathroomDrainStopperRow, reconcileDrainStopperSurfaces } from "@/lib/bathroomDrainStopper";
 import { PelicanConfigurationCard } from "@/components/design/PelicanConfigurationCard";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
 /** The sink-base chooser records one sink at a time, so no card starts out as already selected. */
@@ -12060,6 +12062,51 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     () => bottomGridsForSink(pendingSinkProduct?.pelicanCode, bottomGridCatalog.data?.items ?? []) as SinkDialogProduct[],
     [pendingSinkProduct?.pelicanCode, bottomGridCatalog.data?.items],
   );
+  // Pelican pop-up drain add-on for a bathroom sink (Tom, Dec 2 2026). The eight
+  // drain rows are catalog-visible but not Designer palette items
+  // (showInDesigner is false), so they are read from the catalog scope and kept
+  // only when their exact SKU is on the add-on's allow-list. Prices are the
+  // catalog rows' own sell prices, read with the storefront scope like the
+  // bottom grid above.
+  const bathroomDrainStopperWanted = useMemo(
+    () => roomType === "bathroom" || sinks.some((sink) => drainStopperForSink(sink).status !== "not-eligible"),
+    [roomType, sinks],
+  );
+  const bathroomDrainStopperCatalog = trpc.pelican.byCategory.useQuery(
+    { category: "Sinks & Faucets", scope: "catalog" as const, subCategory: "Sink & Faucet Accessories", search: "Pop Up Drain", limit: 50, offset: 0, affiliateSlug: affiliateSlug ?? undefined },
+    { enabled: bathroomDrainStopperWanted },
+  );
+  const bathroomDrainStopperRows = useMemo<SelectedSurface[]>(
+    () => ((bathroomDrainStopperCatalog.data?.items ?? []) as Array<SelectedSurface & { sellPrice?: number | null }>)
+      .filter((item) => isBathroomDrainStopperRow(item) && typeof item.sellPrice === "number" && item.sellPrice > 0)
+      .map((item) => ({
+        id: item.id,
+        pelicanCode: item.pelicanCode,
+        slug: item.slug,
+        name: item.name,
+        category: item.category,
+        subCategory: item.subCategory,
+        size: item.size ?? null,
+        imageUrl: item.imageUrl ?? null,
+        sellPrice: item.sellPrice ?? null,
+      })),
+    [bathroomDrainStopperCatalog.data?.items],
+  );
+  const bathroomDrainStopperCatalogLoaded = bathroomDrainStopperCatalog.isSuccess;
+  // Keep the selection in step with the sinks: a drain that is on gets its own
+  // cart line, a removed one loses it. Billing itself is counted from the sinks
+  // (designCartReconciliation), so a stale row can never charge.
+  useEffect(() => {
+    if (!bathroomDrainStopperCatalogLoaded) return;
+    setSelectedSurfaces((current) => reconcileDrainStopperSurfaces(current, sinks, bathroomDrainStopperRows));
+  }, [bathroomDrainStopperCatalogLoaded, bathroomDrainStopperRows, sinks]);
+  /** One-click remove / add back of the drain stopper on one bathroom sink. */
+  const setSinkDrainStopper = useCallback((sinkUid: string, on: boolean) => {
+    setSinks((current) => current.map((sink) => (sink.uid === sinkUid
+      ? { ...sink, drainStopperRemoved: on ? undefined : true }
+      : sink)));
+    toast.success(on ? "Drain stopper added back" : "Drain stopper removed");
+  }, []);
   // Auto-Design faucet picker. Same catalog the Products page and the Designer
   // surfaces picker already use: pelican.byCategory (Sinks & Faucets / Faucets)
   // plus surfaces.recommended role "faucet". No local product list.
@@ -24351,6 +24398,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                             onRemove={removeSurfaceById}
                           />
                         ) : null}
+                        <BathroomDrainStopperOffer
+                          sink={s}
+                          catalogRows={bathroomDrainStopperRows}
+                          catalogLoaded={bathroomDrainStopperCatalogLoaded}
+                          onToggle={setSinkDrainStopper}
+                        />
                       </div>
                     ))}
                   </div>
