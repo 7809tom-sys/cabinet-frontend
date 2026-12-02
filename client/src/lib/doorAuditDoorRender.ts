@@ -34,6 +34,14 @@ import { hexFromCanvas } from "@/lib/doorColorProbe";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { applyThreeDCabinetPieceGrain } from "@/lib/woodGrainVariation";
 import { outlineEdges } from "@/lib/shakerFrameOutline";
+import { shakerDrawerStileIn, shakerDrawerTopBottomRailIn } from "@shared/shakerFrameRule";
+import { parseDoorDescriptionSpec } from "@shared/doorDescriptionSpec";
+import {
+  AUDIT_RENDER_SNAPSHOT_VERSION,
+  auditSnapshotProfile,
+  type AuditBuilderFront,
+  type AuditRenderSnapshot,
+} from "@/lib/doorAuditSnapshot";
 
 const INCH = 1 / 12;
 
@@ -50,7 +58,25 @@ export type BuildAuditDoorOptions = {
    * audit capture leaves this off, so its renders do not change.
    */
   outline?: boolean;
+  /**
+   * Which front this is. "door" (the default) is the audit door. "drawer" follows
+   * the record's drawerFrontType: slab draws no rails; five-piece-flat draws top and
+   * bottom rails of SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN (shakerDrawerTopBottomRailIn) and
+   * 2.75 in stiles, never a stored railWidth. "panel" is a finished end panel drawn
+   * like a door of its size. Used by the 3D Designer for doors that scored 10.
+   */
+  role?: AuditDoorRole;
+  /** Force a kind (a glass SKU, or a frame/panel the door description states). */
+  kind?: AuditDoorKind;
+  /**
+   * Door rail / stile widths in inches that the door's description states. Drawn as
+   * stated (only clamped so the opening stays open), ahead of the record and the
+   * standard-width rule. Never applied to drawer top and bottom rails.
+   */
+  frameIn?: { rail?: number | null; stile?: number | null };
 };
+
+export type AuditDoorRole = "door" | "drawer" | "panel";
 
 export type AuditDoorConstruction = {
   kind: AuditDoorKind;
@@ -93,16 +119,31 @@ export function auditDoorKind(profile: DoorAuditDoorProfile | ThreeDDoorProfile 
 export function auditDoorConstruction(
   profile: DoorAuditDoorProfile | ThreeDDoorProfile | null | undefined,
   size?: AuditDoorSize,
+  front: { role?: AuditDoorRole; kind?: AuditDoorKind; frameIn?: BuildAuditDoorOptions["frameIn"] } = {},
 ): AuditDoorConstruction {
   const door = toProfile(profile);
-  const kind = auditDoorKind(door);
+  const role = front.role ?? "door";
+  const slabDrawer = role === "drawer" && door.drawerFrontType === "slab";
+  const kind = slabDrawer ? "flat" : front.kind ?? auditDoorKind(door);
   const doorWidthIn = size?.widthIn ?? DOOR_AUDIT_CAPTURE.doorWidthIn;
   const doorHeightIn = size?.heightIn ?? DOOR_AUDIT_CAPTURE.doorHeightIn;
   const widthFt = doorWidthIn * INCH;
   const heightFt = doorHeightIn * INCH;
   const wantsFrame = kind !== "flat";
-  const railFt = wantsFrame ? threeDShakerRailThickness(widthFt, heightFt, door.railWidth) : 0;
-  const stileFt = wantsFrame ? threeDShakerRailThickness(widthFt, heightFt, door.stileWidth) : 0;
+  // A five-piece-flat shaker drawer: Tom's standing rule, 1.6 in top and bottom
+  // rails (the constant) and 2.75 in stiles. No stored width or description overrides it.
+  const shakerDrawer = role === "drawer" && kind === "shaker";
+  const stated = (value: number | null | undefined) => (value != null && Number.isFinite(value) && value > 0
+    ? Math.max(0, Math.min(value, doorWidthIn / 2 - 0.12, doorHeightIn / 2 - 0.12)) * INCH
+    : null);
+  const statedRail = role === "drawer" ? null : stated(front.frameIn?.rail);
+  const statedStile = role === "drawer" ? null : stated(front.frameIn?.stile);
+  const railFt = !wantsFrame ? 0 : shakerDrawer
+    ? shakerDrawerTopBottomRailIn(doorHeightIn) * INCH
+    : statedRail ?? threeDShakerRailThickness(widthFt, heightFt, door.railWidth);
+  const stileFt = !wantsFrame ? 0 : shakerDrawer
+    ? shakerDrawerStileIn(doorWidthIn) * INCH
+    : statedStile ?? threeDShakerRailThickness(widthFt, heightFt, door.stileWidth);
   const framed = wantsFrame && railFt > 0 && stileFt > 0;
   let bevelWidthIn: number | null = null;
   let bevelDepthIn: number | null = null;
@@ -226,9 +267,9 @@ export function stainedWoodGrainTexture(hex: string): THREE.Texture | null {
 function faceMaterial(
   color: string,
   texture: THREE.Texture | null,
-  sheen: DoorAuditDoorProfile["finishSheen"],
+  sheen: DoorAuditDoorProfile["finishSheen"] | undefined,
   piece: "rail" | "stile" | "panel" | "slab",
-  grain: DoorAuditDoorProfile["grainDirection"],
+  grain: DoorAuditDoorProfile["grainDirection"] | undefined,
 ) {
   let map = texture;
   if (texture && grain === "vertical-stiles-horizontal-rails" && piece === "rail") {
@@ -292,9 +333,37 @@ export function buildAuditDoor(
     throw new Error(`${label} is missing its door profile, so it cannot be rendered.`);
   }
   const appearance = resolveDoorStyleAppearance(input);
-  const profile = appearance.profile;
-  const plan = auditDoorConstruction(profile, options.size);
-  const color = appearance.finishHex;
+  return buildAuditDoorFromAppearance({
+    finishHex: appearance.finishHex,
+    stainedWood: appearance.stainedWood,
+    profile: appearance.profile,
+    styleId: input.styleId ?? null,
+    samplePhotoUrl: input.samplePhotoUrl ?? null,
+  }, texture, options);
+}
+
+/** The appearance buildAuditDoor resolves from a style, ready to draw. */
+export type AuditDoorAppearance = {
+  finishHex: string;
+  stainedWood: boolean;
+  profile: DoorAuditDoorProfile | ThreeDDoorProfile;
+  styleId: number | null;
+  samplePhotoUrl: string | null;
+};
+
+/**
+ * The audit door builder after the style is resolved. buildAuditDoor calls it, and
+ * the 3D Designer calls it for every front of a door that scored 10 and is approved.
+ */
+export function buildAuditDoorFromAppearance(
+  input: AuditDoorAppearance,
+  texture: THREE.Texture | null,
+  options: BuildAuditDoorOptions = {},
+): THREE.Group {
+  const profile = toProfile(input.profile);
+  const plan = auditDoorConstruction(profile, options.size, { role: options.role, kind: options.kind, frameIn: options.frameIn });
+  const color = input.finishHex;
+  const appearance = { stainedWood: input.stainedWood };
   const stainedGrain = !texture && appearance.stainedWood ? stainedWoodGrainTexture(color) : null;
   const faceTexture = texture ?? stainedGrain;
   const width = plan.widthIn * INCH;
@@ -308,6 +377,7 @@ export function buildAuditDoor(
     auditHardware: false,
     finishHex: color,
     stainedWood: appearance.stainedWood,
+    ...(options.role ? { auditFrontRole: options.role } : {}),
   };
   const slabMaterial = faceMaterial(color, faceTexture, profile.finishSheen, "slab", profile.grainDirection);
 
@@ -544,7 +614,13 @@ export function plainColorFromPhotoTexture(texture: THREE.Texture): string {
 }
 
 export type DoorAuditCapture = {
-  capture: (input: DoorAuditRenderInput) => Promise<{ base64: string; width: number; height: number }>;
+  capture: (input: DoorAuditRenderInput) => Promise<{
+    base64: string;
+    width: number;
+    height: number;
+    /** What this render drew, saved with the run and copied onto the door on Approve. */
+    renderConstruction: AuditRenderSnapshot;
+  }>;
   dispose: () => void;
 };
 
@@ -644,7 +720,9 @@ export function createDoorAuditCapture(): DoorAuditCapture {
       const gate = input.bestEffortColor ? await runBestEffortColorGate(gateInput) : await runColorGate(gateInput);
       if (gate.status !== "pass" && !input.bestEffortColor) throw new ColorGateBlock(gate);
       const texture = input.samplePhotoUrl && !input.needsDoorOnlyPhoto ? await loadSampleTexture(input.samplePhotoUrl) : null;
-      const door = buildAuditDoor({ ...input, renderHex: gate.hex, color: gate.hex }, texture);
+      const drawnInput = { ...input, renderHex: gate.hex, color: gate.hex };
+      const door = buildAuditDoor(drawnInput, texture);
+      const renderConstruction = auditRenderSnapshot(drawnInput, Boolean(texture));
       scene.add(door);
       current = door;
       renderer.render(scene, camera);
@@ -658,6 +736,7 @@ export function createDoorAuditCapture(): DoorAuditCapture {
         base64,
         width: DOOR_AUDIT_CAPTURE.widthPx,
         height: DOOR_AUDIT_CAPTURE.heightPx,
+        renderConstruction,
       };
     },
     dispose() {
@@ -673,4 +752,78 @@ export function createDoorAuditCapture(): DoorAuditCapture {
       renderer.forceContextLoss();
     },
   };
+}
+
+/**
+ * The snapshot of one audit render: the resolved color, profile and construction
+ * buildAuditDoor drew, the photo it textured with, and the parsed description.
+ * Pure: the same input always gives the same snapshot.
+ */
+export function auditRenderSnapshot(
+  input: Parameters<typeof buildAuditDoor>[0] & { profileDescription?: string | null },
+  texturedWithPhoto: boolean,
+): AuditRenderSnapshot {
+  if (!input?.doorProfile) throw new Error("A door without a profile has no render snapshot.");
+  const appearance = resolveDoorStyleAppearance(input);
+  const plan = auditDoorConstruction(appearance.profile);
+  const description = (input.profileDescription ?? "").trim();
+  return {
+    version: AUDIT_RENDER_SNAPSHOT_VERSION,
+    styleId: input.styleId != null && Number.isFinite(Number(input.styleId)) ? Number(input.styleId) : null,
+    finishHex: appearance.finishHex.toLowerCase(),
+    stainedWood: appearance.stainedWood,
+    samplePhotoUrl: texturedWithPhoto ? input.samplePhotoUrl ?? null : null,
+    profile: auditSnapshotProfile(appearance.profile),
+    construction: { ...plan },
+    descriptionSpec: description ? parseDoorDescriptionSpec(description) : null,
+  };
+}
+
+/** Draws one front of a qualifying Designer door with the audit builder. */
+export function buildAuditFront(
+  front: AuditBuilderFront,
+  texture: THREE.Texture | null,
+  options: { widthIn: number; heightIn: number; role: AuditDoorRole; glass?: boolean },
+): THREE.Group {
+  return buildAuditDoorFromAppearance({
+    finishHex: front.finishHex,
+    stainedWood: front.stainedWood,
+    profile: front.profile,
+    styleId: front.styleId,
+    samplePhotoUrl: front.samplePhotoUrl,
+  }, texture, {
+    size: { widthIn: options.widthIn, heightIn: options.heightIn },
+    role: options.role,
+    kind: options.glass ? "glass" : front.kindOverride ?? undefined,
+    frameIn: { rail: front.spec?.railWidthIn ?? null, stile: front.spec?.stileWidthIn ?? null },
+  });
+}
+
+const auditSampleTextures = new Map<string, { texture: THREE.Texture | null; waiting: Array<(texture: THREE.Texture) => void>; failed: boolean }>();
+
+/**
+ * The audit's own sample texture (loadSampleTexture: center crop of the panel
+ * grain), shared by every Designer front of one door. Returns it when loaded;
+ * otherwise starts the load, returns null, and calls `onReady` once it arrives.
+ */
+export function cachedAuditSampleTexture(url: string | null, onReady?: (texture: THREE.Texture) => void): THREE.Texture | null {
+  if (!url || typeof window === "undefined" || typeof document === "undefined") return null;
+  let entry = auditSampleTextures.get(url);
+  if (entry?.texture) return entry.texture;
+  if (entry?.failed) return null;
+  if (!entry) {
+    const created = { texture: null as THREE.Texture | null, waiting: [] as Array<(texture: THREE.Texture) => void>, failed: false };
+    auditSampleTextures.set(url, created);
+    loadSampleTexture(url).then((texture) => {
+      created.texture = texture;
+      const waiting = created.waiting.splice(0);
+      for (const callback of waiting) callback(texture);
+    }).catch(() => {
+      created.failed = true;
+      created.waiting.length = 0;
+    });
+    entry = created;
+  }
+  if (onReady) entry.waiting.push(onReady);
+  return null;
 }
