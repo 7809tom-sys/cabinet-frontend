@@ -297,10 +297,9 @@ export interface DlcFrameStrip {
 
 /** Strip layout for the opening inside a frame. Pure so it can be tested; the renderer only draws it. */
 /**
- * Tom's rule (Nov 1): the inner-frame shadow and highlight strips render on Driftwood only. Every other
- * finish gets none, so its rails and stiles read straight with no step. Gated on the finish id, never on paleness.
+ * Tom, Dec 1 2026: no shadow or highlight strips on any finish, Driftwood included.
  */
-export const DLC_FRAME_STRIP_FINISHES: readonly string[] = ["driftwood"];
+export const DLC_FRAME_STRIP_FINISHES: readonly string[] = [];
 
 export function dlcFrameStrips(openingW: number, openingH: number, finishLuminance?: number | null, finishSlug?: string | null): DlcFrameStrip[] {
   if (!finishSlug || !DLC_FRAME_STRIP_FINISHES.includes(finishSlug)) return [];

@@ -80,11 +80,11 @@ describe("shaker notch across catalog styles and door sizes", () => {
     }
   });
 
-  it("does not borrow Driftwood shadow strips for any other finish", () => {
+  it("does not draw Driftwood shadow strips, and no other finish borrows them", () => {
     for (const slug of ["aura-cream", "nimbus-gray", "terra-shaker", "onyx-shadow", "sterling-pulse", "slim-shaker-alabaster", null]) {
       expect(dlcFrameStrips(1, 2, 0.9, slug)).toEqual([]);
     }
-    expect(dlcFrameStrips(1, 2, 0.4, "driftwood").length).toBeGreaterThan(0);
+    expect(dlcFrameStrips(1, 2, 0.4, "driftwood")).toEqual([]);
   });
 });
 
@@ -184,7 +184,7 @@ describe("shaker notch meshes on built cabinets", () => {
     expect(frameless.strips).toHaveLength(0);
   });
 
-  it("keeps Driftwood shadow strips and still draws the notch; other DL finishes get the notch only", () => {
+  it("draws the notch on Driftwood with no shadow strips; other DL finishes get the notch only", () => {
     const crop = { doorSize: [100, 200] as [number, number], drawerSize: null, drawerSolidColor: null, grainUrl: null };
     const driftwood = build(
       { uid: "dw", cabinetId: 7, masterCode: "W1830", description: "driftwood wall", placement: "wall", x: 0, y: 0, width: 18, height: 30, mountBottom: 54 },
@@ -193,7 +193,7 @@ describe("shaker notch meshes on built cabinets", () => {
     );
     expect(driftwood.frames).toHaveLength(1);
     expectFullRing(driftwood.frames[0]!);
-    expect(driftwood.strips.length).toBeGreaterThan(0);
+    expect(driftwood.strips).toHaveLength(0);
 
     const nimbus = build(
       { uid: "ng", cabinetId: 8, masterCode: "W1830", description: "nimbus wall", placement: "wall", x: 0, y: 0, width: 18, height: 30, mountBottom: 54 },
