@@ -9,6 +9,7 @@
  *
  * Use this everywhere a door style name is shown to customers or in the designer.
  * Admin panels may show ourName directly for clarity.
+ * Order, cart, and invoice SKUs use the style code, not this name.
  */
 export function styleDisplayName(style: {
   aliasName?: string | null;

@@ -86,6 +86,7 @@ import { makePelicanTubFillerGroup } from "@/lib/pelicanTubFillerMesh";
 import { makePelicanToiletGroup, pelicanChinaMaterial } from "@/lib/pelicanToiletMesh";
 import { doorOpeningAppearance, roomDoorSwing } from "@/lib/doorOpeningAppearance";
 import { catalogHardwareFinishSurface, doorHardwareOffsetFromFaceCenterIn, doorPullCenterOffsetFromFaceCenterIn, hardwareStyle, normalizeDoorHardwareFramePosition, type DoorPullVerticalAnchor, type HardwareStyleId } from "@/lib/hardware";
+import { catalogPullIsBlocked } from "@/lib/pullLengthRule";
 import { ovenOpeningGeometry } from "@/lib/ovenOpening";
 import { trpc } from "@/lib/trpc";
 import { buildMosaicUnitImage } from "@/lib/mosaicUnitImage";
@@ -1677,6 +1678,8 @@ interface Props {
   hardwareAccent?: string;
   /** Published finish name. Drives the 3D metal response; the accent is only the color. */
   hardwareFinish?: string | null;
+  /** Measured catalog pull length. Oversized pulls are not drawn on cabinets they do not fit. */
+  hardwarePullLengthIn?: number | null;
   /** Regular Designer-owned saved choice. Absent in read-only/other-tool viewers. */
   /** Human-readable catalog selections used in PDF and account-email output. */
   catalogFinishName?: string | null;
@@ -5632,7 +5635,7 @@ export function addCabinet(
   transform?: { x: number; z: number; rotation: number; bottom?: number },
   doorSampleUrl?: string | null,
   onDoorTextureState?: (state: "loading" | "loaded" | "failed") => void,
-  surfaceTextures?: { countertop?: THREE.Texture | null; suppressCountertop?: boolean; suppressFittedFillerToeKick?: boolean; suppressContinuousBaseToeKick?: boolean; suppressFarmhouseSinkPlaceholder?: boolean; selectedToeKick?: boolean; hardwareStyleId?: HardwareStyleId; hardwareAccent?: string; hardwareFinish?: string | null; drawerSampleUrl?: string | null; faceSourceKind?: FaceSourceKind; faceCrop?: DlcFaceCrop | null; maxAnisotropy?: number },
+  surfaceTextures?: { countertop?: THREE.Texture | null; suppressCountertop?: boolean; suppressFittedFillerToeKick?: boolean; suppressContinuousBaseToeKick?: boolean; suppressFarmhouseSinkPlaceholder?: boolean; selectedToeKick?: boolean; hardwareStyleId?: HardwareStyleId; hardwareAccent?: string; hardwareFinish?: string | null; pullBlocked?: boolean; drawerSampleUrl?: string | null; faceSourceKind?: FaceSourceKind; faceCrop?: DlcFaceCrop | null; maxAnisotropy?: number },
 ) {
   // A microwave base with a blank openingType is still an open shelf over a
   // bottom drawer (BMC-27's face). Fill that in so every later layout check
@@ -7158,6 +7161,8 @@ export function addCabinet(
 	    clearcoat: hardwareSurface.clearcoat,
 	    clearcoatRoughness: hardwareSurface.clearcoatRoughness,
 	  });
+	  const oversizedCatalogPull = (piece: string | null | undefined) =>
+	    surfaceTextures?.pullBlocked === true && (piece === "pull" || piece === "cup");
 	  const glassDoorMaterial = new THREE.MeshPhysicalMaterial({
 	    color: "#b8d4dc",
 	    ...threeDPhysicalSurfaceProfile("glass"),
@@ -7569,6 +7574,8 @@ export function addCabinet(
     // A design configured as touch-latch/push-to-open must not acquire a default
     // bar pull merely because a cabinet renderer was invoked.
     if (piece === "none") return;
+    // A catalog pull longer than this cabinet's bracket is not placed. Knobs stay.
+    if (surfaceTextures?.pullBlocked === true && (piece === "pull" || piece === "cup")) return;
     // A stacked tall pantry has two independent door openings. Its pulls meet
     // at the opening: the upper doors use their lower rails, while lower doors
     // use their upper rails. Do not let the generic tall-cabinet raised-rail
@@ -8291,6 +8298,7 @@ export function addCabinet(
       face.rotationY,
       Boolean(sku.glassDoor),
     );
+    if (!oversizedCatalogPull(hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece)) {
     const pullLength = Math.min(Math.max(0.12, doorHeight * 0.28), 0.86);
     const localX = { x: Math.cos(face.rotationY), z: -Math.sin(face.rotationY) };
     const pullAlong = face.openSign * Math.max(0.04, doorWidth / 2 - 1.25 * INCH);
@@ -8313,6 +8321,7 @@ export function addCabinet(
       wallAngleEndHand: hand,
     };
     frontGroup.add(pull);
+    }
     if (sku.glassDoor) {
       const shelfCount = Math.max(0, Math.min(4, Math.round(sku.adjustableShelfCount ?? 0)));
       const shelfDepth = Math.max(0.08, bodyDepth * 0.28);
@@ -8381,7 +8390,7 @@ export function addCabinet(
         door.rotation.y,
 	      Boolean(sku.glassDoor),
       );
-      if (diagonalDoorCount === 1) {
+      if (diagonalDoorCount === 1 && !oversizedCatalogPull(hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece)) {
         const pullLength = Math.min(Math.max(0.12, diagonalDoorHeight * 0.28), 0.86);
         const normalX = Math.sin(door.rotation.y);
         const normalZ = Math.cos(door.rotation.y);
@@ -8415,7 +8424,7 @@ export function addCabinet(
           stem.userData = { cabinetHardwareMount: true, diagonalDoorPullMount: true };
           frontGroup.add(stem);
         }
-      } else if (hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece !== "none") {
+      } else if (hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece !== "none" && !oversizedCatalogPull(hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece)) {
         // Paired diagonal doors carry a vertical pull on each inner stile.
         const pullLength = Math.min(Math.max(0.12, diagonalDoorHeight * 0.28), 0.86);
         const normalX = Math.sin(door.rotation.y);
@@ -8537,7 +8546,7 @@ export function addCabinet(
 	    // bypassed the selected "None" setting, leaving one stray handle while
 	    // every other cabinet correctly stayed push-to-open.
 	    const cornerDoorPiece = hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece;
-	    if (hingeSelectableCorner && cornerDoorPiece !== "none") {
+	    if (hingeSelectableCorner && cornerDoorPiece !== "none" && !oversizedCatalogPull(cornerDoorPiece)) {
       const hingeSide = sku.swing === "right" ? "right" as const : "left" as const;
       const hardwarePosition = normalizeDoorHardwareFramePosition(sku.hardwarePosition ?? sku.handleSide ?? "auto");
       const pullLength = Math.min(Math.max(0.12, faceHeight * 0.28), 0.86);
@@ -8634,7 +8643,7 @@ export function addCabinet(
         false,
         "drawer",
       );
-      if (drawerPiece === "none") continue;
+      if (drawerPiece === "none" || oversizedCatalogPull(drawerPiece)) continue;
       const pullLength = Math.min(Math.max(0.12, panel.width * 0.48), 0.62);
       const outward = panel.thickness / 2 + 0.036;
       const mount = new THREE.Group();
@@ -8740,6 +8749,7 @@ export function addCabinet(
         doorCenter.z + face.outward.z * 0.02,
         face.rotationY,
       );
+      if (!oversizedCatalogPull(hardwareStyle(surfaceTextures?.hardwareStyleId).doorPiece)) {
       const pullLength = Math.min(0.55, doorHeight * 0.28);
       const pull = new THREE.Mesh(new THREE.BoxGeometry(0.02, pullLength, 0.026), hardwareMaterial);
       const pullAlong = face.meetingSign * (face.doorWidthIn * INCH / 2 - 1.25 * INCH);
@@ -8756,6 +8766,7 @@ export function addCabinet(
       pull.rotation.y = face.rotationY;
       pull.userData = { cabinetHardware: true, cabinetPull: "door", baseAngleEndPull: face.id };
       frontGroup.add(pull);
+      }
     }
 			  } else if (specialty.kind === "blind-corner") {
 				    const wallBlind = isWallBlindCornerCabinet(sku);
@@ -14340,7 +14351,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -15375,6 +15386,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		          hardwareStyleId,
 		          hardwareAccent,
 		          hardwareFinish,
+		          pullBlocked: catalogPullIsBlocked(hardwarePullLengthIn, cabinet),
 		          drawerSampleUrl: cabinet.placement === "wall" ? null : cabinetDrawerSampleUrls?.[cabinet.uid] ?? null,
 		          faceSourceKind: cabinetFaceSourceKinds?.[cabinet.uid],
 		          faceCrop: cabinetFaceCrops?.[cabinet.uid] ?? null,
@@ -15399,7 +15411,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	    } else {
       for (const suggestion of validSuggestions) {
         if (!suggestion.sku) continue;
-	        addCabinet(catalogRoot, suggestion.sku, suggestion.zone.wallKey, cursor, room.width, room.depth, finish, materialDefaults.countertop, resolvedDoorProfile ?? undefined, undefined, activeDoorTexture, updateDoorTextureState, { countertop: countertopTexture, selectedToeKick: toeKick, hardwareStyleId, hardwareAccent, hardwareFinish, drawerSampleUrl: suggestion.sku.placementType === "wall" ? null : activeDrawerTexture, faceSourceKind: activeFaceSourceKind, faceCrop: catalogFaceCrop ?? null, maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
+	        addCabinet(catalogRoot, suggestion.sku, suggestion.zone.wallKey, cursor, room.width, room.depth, finish, materialDefaults.countertop, resolvedDoorProfile ?? undefined, undefined, activeDoorTexture, updateDoorTextureState, { countertop: countertopTexture, selectedToeKick: toeKick, hardwareStyleId, hardwareAccent, hardwareFinish, pullBlocked: catalogPullIsBlocked(hardwarePullLengthIn, { width: Number(suggestion.sku.width) || null, height: Number(suggestion.sku.height) || null }), drawerSampleUrl: suggestion.sku.placementType === "wall" ? null : activeDrawerTexture, faceSourceKind: activeFaceSourceKind, faceCrop: catalogFaceCrop ?? null, maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
 	      }
 	    }
 	    if (countertopUpstandSegments.length > 0) {
@@ -15517,7 +15529,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       if (controlsRef.current === controls) controlsRef.current = null;
       if (catalogRootRef.current === catalogRoot) catalogRootRef.current = null;
     };
-  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
+  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
 
   // A catalog filler has already passed geometry/collision validation before this
 	  // cue runs. Animate only its visual group, so the final coordinates and the

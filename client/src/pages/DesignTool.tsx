@@ -306,8 +306,10 @@ import {
   hardwareSchedule,
   hardwarePlacementNote,
   normalizeCatalogHardwareSelection,
+  pullLengthConflictsForPlaced,
   type CatalogHardwareSelection,
 } from "@/lib/hardware";
+import { parsePullLengthIn } from "@/lib/pullLengthRule";
 import { HardwareCatalogPicker } from "@/components/design/HardwareCatalogPicker";
 import { repairVanitySinkFinishes } from "@/lib/bathroomSinkFinish";
 import { CanvasActionRail } from "@/components/design/CanvasActionRail";
@@ -3540,6 +3542,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setCatalogHardwareSelection(normalized);
     setHardwareStyleId(proxy);
   }, []);
+  const catalogPullLengthIn = useMemo(
+    () => parsePullLengthIn(catalogHardwareSelection?.configurationLabel),
+    [catalogHardwareSelection],
+  );
+  const pullLengthWarnings = useMemo(
+    () => pullLengthConflictsForPlaced(placed, catalogPullLengthIn),
+    [placed, catalogPullLengthIn],
+  );
   const selectedPlanSurfaces = useMemo(
     () => backsplashEnabled
       ? selectedSurfaces
@@ -7554,8 +7564,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
   // Decorative hardware schedule (knobs / pulls) for the chosen spec.
   const hwSchedule = useMemo(
-    () => hardwareSchedule(placed, hardwareStyleId),
-    [placed, hardwareStyleId]
+    () => hardwareSchedule(placed, hardwareStyleId, { pullLengthIn: catalogPullLengthIn }),
+    [placed, hardwareStyleId, catalogPullLengthIn]
   );
   // Exact catalog selections retain product identity but never a cached dollar
   // value. Re-read the current public retail price for this Designer/storefront
@@ -7939,6 +7949,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             hwSchedule.knobs > 0 ? `${hwSchedule.knobs} knobs` : null,
             hwSchedule.barPulls > 0 ? `${hwSchedule.barPulls} bar pulls` : null,
             hwSchedule.cupPulls > 0 ? `${hwSchedule.cupPulls} cup pulls` : null,
+            hwSchedule.pullLengthExcludedCabinets > 0
+              ? `Not placed on ${hwSchedule.pullLengthExcludedCabinets} cabinet${hwSchedule.pullLengthExcludedCabinets === 1 ? "" : "s"}: pull is too long for the cabinet width`
+              : null,
           ].filter(Boolean).join(" · "),
         }]
       : [];
@@ -9058,6 +9071,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         ...(trim.craftsmanshipStick ? { notes: TRIM_CRAFTSMANSHIP_STICK_NOTE } : {}),
       });
     }
+    if (pullLengthWarnings.length > 0) {
+      out.push({
+        code: "PULL-FIT",
+        description: pullLengthWarnings[0]!.reason,
+        category: "Installer note",
+        qty: pullLengthWarnings.length,
+        unitPrice: 0,
+        notes: `This pull is not placed on ${pullLengthWarnings.length} cabinet${pullLengthWarnings.length === 1 ? "" : "s"}. ${pullLengthWarnings.map((warning) => warning.masterCode ?? warning.uid).filter(Boolean).join(", ")}`,
+      });
+    }
     for (const opening of openings) {
       if (!opening.faucetClearanceNote) continue;
       out.push({
@@ -9071,7 +9094,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
 
     return out;
-  }, [designStyleName, activeTrims, cartableLines, distributorNameById, lockedDistributorId, openings, trimPriceByCode]);
+  }, [designStyleName, activeTrims, cartableLines, distributorNameById, lockedDistributorId, openings, pullLengthWarnings, trimPriceByCode]);
 
   const materialsListRows = useMemo(() => buildMaterialsListRows({
     buildRows,
@@ -18163,6 +18186,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      cabinetFinishOverrides={threeDCabinetFinishOverrides}
       cabinetDoorProfiles={threeDCabinetDoorProfiles}
 	      hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                   hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                   hardwareFinish={catalogHardwareSelection?.finish}
 	      cabinetDoorSampleUrls={threeDCabinetDoorSamples}
@@ -18486,6 +18510,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           onSelect={selectCatalogHardware}
           onClear={() => setCatalogHardwareSelection(null)}
           affiliateSlug={affiliateSlug}
+          cabinets={placed}
           compact={isTabletWorkspace}
           triggerClassName="lg:hidden"
           openSignal={hardwarePickerSignal}
@@ -19595,6 +19620,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     onSelect={(selection) => { selectCatalogHardware(selection); setHardwareSheetOpen(false); }}
                     onClear={() => setCatalogHardwareSelection(null)}
                     affiliateSlug={affiliateSlug}
+                    cabinets={placed}
                     compact
                   />
                 </div>
@@ -21860,6 +21886,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              <button type="button" onClick={conflictNotice.dismiss} className="shrink-0 rounded p-0.5 text-red-800 hover:bg-red-100" aria-label="Dismiss placement attention">Close</button>
 	            </div>
 	          )}
+	          {pullLengthWarnings.length > 0 && (
+	            <div className="absolute top-3 left-3 z-40 max-w-sm" data-testid="pull-length-design-warning">
+	              <div role="status" className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950 shadow-md">
+	                {pullLengthWarnings[0]!.reason} Not placed on {pullLengthWarnings.length} cabinet{pullLengthWarnings.length === 1 ? "" : "s"}.
+	              </div>
+	            </div>
+	          )}
 	          {layoutNotice.visible && (autoDesignLayoutNotes.length > 0 || openings.some((opening) => opening.faucetClearanceNote)) && (
 	            <div className="absolute bottom-3 left-3 z-40 max-w-md" data-testid="designer-layout-notice">
 	              <div role="status" className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950 shadow-md">
@@ -22336,6 +22369,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               lightRail={lightRail}
               panelKind={designPanelKind}
               hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
               hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
               finishFor={finishForCab}
               panelKindFor={panelKindForCab}
@@ -22376,6 +22410,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 lightRail={lightRail}
                 panelKind={designPanelKind}
                 hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                 hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                 finishFor={finishForCab}
                 panelKindFor={panelKindForCab}
@@ -22404,6 +22439,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               lightRail={lightRail}
               panelKind={designPanelKind}
               hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
               hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
               finishFor={finishForCab}
               panelKindFor={panelKindForCab}
@@ -22547,6 +22583,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   lightRail={lightRail}
                   panelKind={designPanelKind}
                   hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                   hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                   finishFor={finishForCab}
                   panelKindFor={panelKindForCab}
@@ -24676,6 +24713,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         onCountertopBacksplashHeightChange={setCountertopBacksplashHeightIn}
         hardwareSelection={catalogHardwareSelection}
         onSelectHardware={selectCatalogHardware}
+        hardwareCabinets={placed}
       />
       <MosaicFloorPatternDialog
         floor={mosaicFloorPrompt}
@@ -24898,6 +24936,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         onSetNoDoor={setNoDoorFor}
         onSetHandleSide={setHandleSideFor}
         onApplyHandleSideToAll={setHandleSideForAll}
+        pullLengthWarning={attrUid ? pullLengthWarnings.find((warning) => warning.uid === attrUid)?.reason ?? null : null}
         hardwareApplyCount={attrUid ? (() => {
           const selected = placed.find((cabinet) => cabinet.uid === attrUid);
           const side = selected ? resolveCabinetHardwarePosition(selected) : "auto";
@@ -27018,6 +27057,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                cabinetFinishOverrides={threeDCabinetFinishOverrides}
 	                cabinetDoorProfiles={threeDCabinetDoorProfiles}
 	                hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                   hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                   hardwareFinish={catalogHardwareSelection?.finish}
 	                cabinetDoorSampleUrls={threeDCabinetDoorSamples}

@@ -31,6 +31,14 @@ import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Search, ShieldCheck, Star, Waves } from "lucide-react";
 import { authorizedSurfacePriceBasis } from "../../../../shared/surfacePricing";
 import { ALL_CATEGORIES, catalogCategoryOptions, selectedCatalogCategory } from "@/lib/vendorCatalogFilter";
+import {
+  countAdminCatalogTabs,
+  PELICAN_ADMIN_CATALOG_TABS,
+  productMatchesAdminCatalogTab,
+  scopeDesignerAudit,
+  type PelicanAdminCatalogTabId,
+} from "@/lib/pelicanCatalogTabs";
+import { usePelicanAdminCatalogPages } from "@/lib/usePelicanAdminCatalogPages";
 
 const ADMIN_PAGE_SIZE = 100;
 
@@ -44,6 +52,7 @@ export default function PelicanCatalogAdmin() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [unpricedOnly, setUnpricedOnly] = useState(false);
+  const [catalogTab, setCatalogTab] = useState<PelicanAdminCatalogTabId>("all");
 
   // simple debounce
   useMemo(() => {
@@ -54,15 +63,22 @@ export default function PelicanCatalogAdmin() {
   const categoryOptions = trpc.pelican.categories.useQuery({ scope: "admin" });
   const categories = catalogCategoryOptions(categoryOptions.data);
   const categoryFilter = selectedCatalogCategory(category);
-  useEffect(() => { setCatalogPage(0); }, [categoryFilter, debounced, unpricedOnly]);
-  const { data, isLoading, error } = trpc.pelican.adminList.useQuery({
-    ...(categoryFilter ? { category: categoryFilter } : {}),
+  useEffect(() => { setCatalogPage(0); }, [categoryFilter, debounced, unpricedOnly, catalogTab]);
+  const { items: catalogItems, isLoading, error, truncated } = usePelicanAdminCatalogPages({
+    category: categoryFilter,
     search: debounced || undefined,
     unpricedOnly,
-    limit: ADMIN_PAGE_SIZE,
-    offset: catalogPage * ADMIN_PAGE_SIZE,
   });
   const { data: readinessAudit, isLoading: readinessAuditLoading } = trpc.pelican.designerReadinessAudit.useQuery();
+  const tabCounts = useMemo(() => countAdminCatalogTabs(catalogItems), [catalogItems]);
+  const tabItems = useMemo(
+    () => catalogItems.filter((item) => productMatchesAdminCatalogTab(item, catalogTab)),
+    [catalogItems, catalogTab],
+  );
+  const scopedAudit = useMemo(
+    () => readinessAudit ? scopeDesignerAudit(readinessAudit, catalogTab) : null,
+    [catalogTab, readinessAudit],
+  );
   const readinessById = useMemo(
     () => new Map((readinessAudit?.rows ?? []).map((row) => [row.id, row])),
     [readinessAudit],
@@ -120,7 +136,8 @@ export default function PelicanCatalogAdmin() {
     onError: (e) => toast.error(e.message || "The material swatch could not be updated."),
   });
 
-  const items = data?.items ?? [];
+  const items = tabItems.slice(catalogPage * ADMIN_PAGE_SIZE, (catalogPage + 1) * ADMIN_PAGE_SIZE);
+  const visibleTotal = tabItems.length;
 
   return (
     <Card>
@@ -137,7 +154,7 @@ export default function PelicanCatalogAdmin() {
       <CardContent className="space-y-4">
         {readinessAuditLoading ? (
           <div className="h-24 animate-pulse rounded-lg border bg-muted/30" />
-        ) : readinessAudit && (
+        ) : scopedAudit && (
           <section data-testid="pelican-designer-readiness-audit" className="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 dark:border-sky-900 dark:bg-sky-950/20">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -148,29 +165,29 @@ export default function PelicanCatalogAdmin() {
                   Every row marked for Designer is checked against its source price, category role, approved material or measured fixture profile, and the required order/placement evidence. This report does not invent missing dimensions, coverage, or overhang limits.
                 </p>
               </div>
-              <Badge variant={readinessAudit.totals.evidenceComplete === readinessAudit.totals.configured ? "default" : "outline"} className="whitespace-nowrap">
-                {readinessAudit.totals.evidenceComplete}/{readinessAudit.totals.configured} evidence-complete
+              <Badge variant={scopedAudit.totals.evidenceComplete === scopedAudit.totals.configured ? "default" : "outline"} className="whitespace-nowrap">
+                {scopedAudit.totals.evidenceComplete}/{scopedAudit.totals.configured} evidence-complete
               </Badge>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <div className="rounded-md border bg-background/70 p-2.5">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Configured rows</div>
-                <div className="mt-0.5 text-xl font-semibold">{readinessAudit.totals.configured}</div>
+                <div className="mt-0.5 text-xl font-semibold">{scopedAudit.totals.configured}</div>
               </div>
               <div className="rounded-md border border-emerald-200 bg-emerald-50/80 p-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Exact palette role ready</div>
-                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{readinessAudit.totals.paletteReady}</div>
+                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{scopedAudit.totals.paletteReady}</div>
               </div>
               <div className="rounded-md border border-amber-200 bg-amber-50/80 p-2.5 dark:border-amber-900 dark:bg-amber-950/30">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:text-amber-300">Evidence needs review</div>
-                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4" />{readinessAudit.totals.configured - readinessAudit.totals.evidenceComplete}</div>
+                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4" />{scopedAudit.totals.configured - scopedAudit.totals.evidenceComplete}</div>
               </div>
             </div>
             <div className="mt-3 grid gap-3 lg:grid-cols-[1.2fr_1fr]">
               <div>
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Role coverage</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {readinessAudit.roles.map((role) => (
+                  {scopedAudit.roles.map((role) => (
                     <Badge key={role.role} variant="secondary" className="gap-1 text-[10px]">
                       {role.role}: <strong>{role.paletteReady}/{role.configured}</strong>
                     </Badge>
@@ -180,12 +197,33 @@ export default function PelicanCatalogAdmin() {
               <div>
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Top evidence blockers</div>
                 <div className="space-y-0.5 text-xs text-muted-foreground">
-                  {readinessAudit.blockers.slice(0, 3).map((blocker) => <div key={blocker.reason}>{blocker.count} · {blocker.reason}</div>)}
-                  {readinessAudit.blockers.length === 0 && <div>All configured rows have their required evidence.</div>}
+                  {scopedAudit.blockers.slice(0, 3).map((blocker) => <div key={blocker.reason}>{blocker.count} · {blocker.reason}</div>)}
+                  {scopedAudit.blockers.length === 0 && <div>All configured rows have their required evidence.</div>}
                 </div>
               </div>
             </div>
           </section>
+        )}
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Pelican catalog groups">
+          {PELICAN_ADMIN_CATALOG_TABS.map((tab) => (
+            <Button
+              key={tab.id}
+              type="button"
+              size="sm"
+              role="tab"
+              aria-selected={catalogTab === tab.id}
+              data-testid={`pelican-catalog-tab-${tab.id}`}
+              variant={catalogTab === tab.id ? "default" : "outline"}
+              className="h-8"
+              onClick={() => setCatalogTab(tab.id)}
+            >
+              {tab.label}
+              <span className="ml-1.5 rounded bg-background/70 px-1.5 text-[10px] font-semibold text-foreground">{isLoading ? "…" : tabCounts[tab.id]}</span>
+            </Button>
+          ))}
+        </div>
+        {truncated && (
+          <p className="text-xs text-amber-700">Tab counts cover the first 4,000 matching rows.</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <Select value={categoryFilter ?? ALL_CATEGORIES} onValueChange={setCategory}>
@@ -218,9 +256,9 @@ export default function PelicanCatalogAdmin() {
             />
             Needs source price
           </label>
-          {data && (
+          {!isLoading && !error && (
             <span className="text-sm text-muted-foreground">
-              {data.total} item{data.total === 1 ? "" : "s"}
+              {visibleTotal} item{visibleTotal === 1 ? "" : "s"}
             </span>
           )}
         </div>
@@ -270,7 +308,8 @@ export default function PelicanCatalogAdmin() {
                       <div className="text-xs text-muted-foreground">{it.pelicanCode}</div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {it.category}
+                      <div>{it.category}</div>
+                      {it.subCategory ? <div className="text-xs">{it.subCategory}</div> : null}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
                       {!sourceBasis && (
@@ -476,12 +515,12 @@ export default function PelicanCatalogAdmin() {
             </Table>
           </div>
         )}
-        {data && data.total > ADMIN_PAGE_SIZE && (
+        {visibleTotal > ADMIN_PAGE_SIZE && (
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">Page {catalogPage + 1} of {Math.max(1, Math.ceil(data.total / ADMIN_PAGE_SIZE))}</span>
+            <span className="text-muted-foreground">Page {catalogPage + 1} of {Math.max(1, Math.ceil(visibleTotal / ADMIN_PAGE_SIZE))}</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" aria-label="Previous page" disabled={catalogPage === 0 || isLoading} onClick={() => setCatalogPage((current) => Math.max(0, current - 1))}>Previous page</Button>
-              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= data.total || isLoading} onClick={() => setCatalogPage((current) => current + 1)}>Next page</Button>
+              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= visibleTotal || isLoading} onClick={() => setCatalogPage((current) => current + 1)}>Next page</Button>
             </div>
           </div>
         )}
