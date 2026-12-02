@@ -5750,7 +5750,10 @@ export function auditBuilderEndPanel(frontGroup: THREE.Group, panel: THREE.Mesh,
   const thinFt = facesSide ? box.width : box.depth;
   const normal = facesSide ? side : (panel.position.z >= 0 ? 1 : -1);
   const thicknessFt = 0.75 / 12;
-  placeAuditFront(frontGroup, panel, (texture) => buildAuditFront(front, texture, {
+  // A finished end is one clean flat slab in the door's finish: no rail and stile boxes
+  // standing proud of it, which read as ledges and stray lines from the side.
+  const flatEnd: AuditBuilderFront = { ...front, kindOverride: "flat" };
+  placeAuditFront(frontGroup, panel, (texture) => buildAuditFront(flatEnd, texture, {
     widthIn: widthFt * 12,
     heightIn: box.height * 12,
     role: "panel",
@@ -5809,6 +5812,13 @@ export function addCabinet(
   const woodGrainTile = renderSolidFace ? null : woodGrainTileForFront(doorProfile?.styleId ?? null, sku.placementUid ?? `${sku.masterCode}@${transform?.x ?? 0},${transform?.z ?? 0}`, undefined, { horizontal: doorProfile?.grainDirection === "horizontal" });
   if (woodGrainTile) doorSampleUrl = woodGrainTile.url;
   if (renderSolidFace) doorSampleUrl = null;
+  // A score-10 door whose Featured color choice is a confirmed hex is one solid color
+  // (auditBuilderFrontFor gave it no photo). Its case sides, toe kick, skins and finished
+  // ends take that same solid instead of the old dark door photo.
+  if (auditFront && !auditFront.samplePhotoUrl) {
+    doorSampleUrl = null;
+    color = auditFront.finishHex;
+  }
   const placement = (sku.placementType ?? "base").toLowerCase();
   const isKneeDrawer = isKneeDrawerItem(sku);
   const isWall = placement === "wall";
@@ -7553,6 +7563,8 @@ export function addCabinet(
         ...(decorativeEndIsDoor ? {} : { selectedFinishSideSkin: true }),
       };
       frontGroup.add(lower);
+      // The end's floor stub is the same flat slab, so the side is one finish to the floor.
+      if (auditFront) auditBuilderEndPanel(frontGroup, lower, side, auditFront, () => onDoorTextureState?.("loaded"));
     }
   }
   const profileKind = doorProfileKind(doorProfile?.doorStyle, doorProfile?.doorPanelType);

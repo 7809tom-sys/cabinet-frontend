@@ -99,7 +99,8 @@ describe("a score-10 approved door renders through the audit builder", () => {
     const doors = fronts.filter((f) => f.userData.auditFrontRole === "door");
     const drawers = fronts.filter((f) => f.userData.auditFrontRole === "drawer");
     const panels = fronts.filter((f) => f.userData.auditFrontRole === "panel");
-    expect([doors.length, drawers.length, panels.length]).toEqual([2, 1, 2]);
+    // Two finished ends, each with its floor stub: four flat slabs.
+    expect([doors.length, drawers.length, panels.length]).toEqual([2, 1, 4]);
     expect(legacyLayers(root)).toEqual([]);
     expect(designerFrontBoxes(root)).toEqual([]);
     // Versa's record says slab drawer: no rails.
@@ -120,7 +121,10 @@ describe("a score-10 approved door renders through the audit builder", () => {
     }
     for (const panel of panels) {
       expect(Math.abs(panel.rotation.y)).toBeCloseTo(Math.PI / 2, 9);
-      expect(pieces(panel, "rail")).toHaveLength(2);
+      // A finished end is one clean flat slab: no rail and stile boxes standing proud of it.
+      expect(panel.userData.auditDoorKind).toBe("flat");
+      expect(frameOf(panel)).toBeNull();
+      expect(pieces(panel, "rail")).toHaveLength(0);
     }
     // Versa's approved color.
     expect(((slabOf(doors[0]!)!.material as THREE.MeshPhysicalMaterial).color.getHexString())).toBeTruthy();
