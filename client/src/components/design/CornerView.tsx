@@ -42,6 +42,7 @@ interface Props {
   lightRail?: boolean;
   panelKind?: DoorPanelKind;
   hardwareStyleId?: HardwareStyleId | null;
+  hardwarePullLengthIn?: number | null;
   hardwareAccent?: string;
   finishFor?: (cab: PlacedCabinet) => FinishColors;
   panelKindFor?: (cab: PlacedCabinet) => DoorPanelKind;
@@ -53,7 +54,7 @@ export function CornerView({
   room, cabinets, selectedUid, attributesTargetUid = null, onSelect, corner, onCornerChange,
   countertopMaterialId = null, openings = [],
   finish = DEFAULT_FINISH_COLORS, crown = false, toeKick = false, batten = false, lightRail = false,
-  panelKind = "shaker", hardwareStyleId = null, hardwareAccent,
+  panelKind = "shaker", hardwareStyleId = null, hardwarePullLengthIn = null, hardwareAccent,
   finishFor, panelKindFor, doorSampleUrlFor, drawerSampleUrlFor,
 }: Props) {
   const { t } = useLanguage();
@@ -83,7 +84,7 @@ export function CornerView({
 
   const sharedProps = {
     room, cabinets, selectedUid, attributesTargetUid, onSelect,
-    countertopMaterialId, openings, finish, crown, toeKick, batten, lightRail, panelKind, hardwareStyleId, hardwareAccent,
+    countertopMaterialId, openings, finish, crown, toeKick, batten, lightRail, panelKind, hardwareStyleId, hardwarePullLengthIn, hardwareAccent,
     finishFor, panelKindFor, doorSampleUrlFor, drawerSampleUrlFor,
   };
 
