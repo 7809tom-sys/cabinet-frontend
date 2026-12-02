@@ -10,6 +10,7 @@ import { useSeo } from "@/hooks/useSeo";
 import { toast } from "sonner";
 import { formatPrice, type PelicanCategory } from "@/lib/pelican";
 import { flooringCartonFacts } from "@/lib/flooringCartonFacts";
+import { extraFlooringSqFt, normalizeAdditionalFlooringRooms, type AdditionalFlooringRoom } from "@/lib/additionalFlooringRooms";
 import { StepProductGrid } from "@/components/surfaces/StepProductGrid";
 import { AreaCalculator } from "@/components/surfaces/AreaCalculator";
 import {
@@ -56,7 +57,7 @@ const STEPS: StepDef[] = [
     category: "Flooring",
     title: "Flooring",
     blurb:
-      "Pick your floor first — it sets the tone for the whole room. Enter the square footage and we'll work out how many boxes you need.",
+      "Pick your floor first — it sets the tone for the kitchen. Enter the kitchen square footage, and add any other rooms that should use the same floor.",
     needsArea: true,
   },
   {
@@ -111,6 +112,8 @@ export default function SurfacesWizard() {
   });
   const [layout] = useState<SurfaceSelection["layout"]>("l-shape");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [additionalFlooringRooms, setAdditionalFlooringRooms] = useState<AdditionalFlooringRoom[]>([]);
+  const [additionalFlooringRoomsEpoch, setAdditionalFlooringRoomsEpoch] = useState(0);
 
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
@@ -152,7 +155,9 @@ export default function SurfacesWizard() {
       if (!pick) continue;
       if (s.needsArea) {
         const a = areas[s.role];
-        const boxes = computeBoxes(a?.areaSqft, a?.sqftPerBox, a?.wastePct) ?? 0;
+        const extra = s.role === "flooring" ? extraFlooringSqFt(additionalFlooringRooms) : 0;
+        const covered = (a?.areaSqft ?? 0) + extra;
+        const boxes = computeBoxes(covered > 0 ? covered : null, a?.sqftPerBox, a?.wastePct) ?? 0;
         rows.push({
           role: s.role,
           label: s.title,
@@ -173,7 +178,7 @@ export default function SurfacesWizard() {
       }
     }
     return rows;
-  }, [picks, areas]);
+  }, [picks, areas, additionalFlooringRooms]);
 
   const runningTotal = lineItems.reduce((sum, r) => sum + (r.lineTotal ?? 0), 0);
 
@@ -220,12 +225,17 @@ export default function SurfacesWizard() {
     savedAt: Date.now(),
     layout,
     previewUrl: previewUrl ?? null,
+    ...(additionalFlooringRooms.length > 0
+      ? { additionalFlooringRooms: normalizeAdditionalFlooringRooms(additionalFlooringRooms) }
+      : {}),
     picks: Object.fromEntries(
       STEPS.map((s) => {
         const pick = picks[s.role];
         if (!pick) return [s.role, undefined];
         const a = s.needsArea ? areas[s.role] : undefined;
-        const boxes = s.needsArea ? computeBoxes(a?.areaSqft, a?.sqftPerBox, a?.wastePct) : null;
+        const extra = s.role === "flooring" ? extraFlooringSqFt(additionalFlooringRooms) : 0;
+        const covered = (a?.areaSqft ?? 0) + extra;
+        const boxes = s.needsArea ? computeBoxes(covered > 0 ? covered : null, a?.sqftPerBox, a?.wastePct) : null;
         return [
           s.role,
           {
@@ -299,6 +309,8 @@ export default function SurfacesWizard() {
       flooring: { areaSqft: null, sqftPerBox: null, wastePct: DEFAULT_WASTE_PCT },
       tile: { areaSqft: null, sqftPerBox: DEFAULT_SQFT_PER_BOX.tile, wastePct: DEFAULT_WASTE_PCT },
     });
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsEpoch((epoch) => epoch + 1);
   };
 
   // ─── Restore a saved profile back into the wizard on return (signed-in only) ──
@@ -317,7 +329,7 @@ export default function SurfacesWizard() {
       return;
     }
     // Only restore if the user hasn't already started picking in this session.
-    if (hasAnyPick) {
+    if (hasAnyPick || additionalFlooringRooms.length > 0) {
       setProfileRestored(true);
       return;
     }
@@ -342,6 +354,8 @@ export default function SurfacesWizard() {
     });
     setPicks(restoredPicks);
     setAreas((prev) => ({ ...prev, ...restoredAreas }));
+    setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(sel.additionalFlooringRooms));
+    setAdditionalFlooringRoomsEpoch((epoch) => epoch + 1);
     if (sel.previewUrl) setPreviewUrl(sel.previewUrl);
     setProfileRestored(true);
     toast.info("Restored your saved selections. Continue where you left off, or reset to start fresh.");
@@ -442,6 +456,9 @@ export default function SurfacesWizard() {
                     wastePct={areas[step.role]?.wastePct ?? DEFAULT_WASTE_PCT}
                     pricePerBox={picks[step.role]?.sellPrice ?? null}
                     onChange={(next) => setArea(step.role, next)}
+                    additionalRooms={step.role === "flooring" ? additionalFlooringRooms : undefined}
+                    onAdditionalRoomsChange={step.role === "flooring" ? setAdditionalFlooringRooms : undefined}
+                    roomsResetKey={step.role === "flooring" ? additionalFlooringRoomsEpoch : 0}
                   />
                 </div>
               )}

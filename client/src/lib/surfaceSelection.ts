@@ -1,3 +1,4 @@
+import type { AdditionalFlooringRoom } from "@/lib/additionalFlooringRooms";
 import { flooringCartonFacts } from "@/lib/flooringCartonFacts";
 import { surfaceRole } from "@/lib/pelican";
 
@@ -289,6 +290,12 @@ export interface SurfaceSelection {
   layout: "l-shape" | "u-shape" | "galley" | "island" | "straight";
   /** Optional last generated preview image URL. */
   previewUrl?: string | null;
+  /**
+   * Rooms besides the kitchen that should get the same floor. The Design Tool
+   * adds these to the drawn kitchen footprint instead of dropping a larger
+   * entered area.
+   */
+  additionalFlooringRooms?: AdditionalFlooringRoom[];
 }
 
 // A distinct localStorage key used ONLY as the explicit hand-off signal to the

@@ -149,6 +149,79 @@ describe("buildSurfaceCartLines — box quantity with overage", () => {
     expect(line.qtyNote).toContain("10%");
     expect(line.qtyNote).toContain("9 boxes");
     expect(line.qtyNote).toContain("Layout not chosen");
+    expect(line.qtyNote).not.toContain("Great room");
+  });
+
+  it("adds opted-in rooms to the one flooring line and lists them in the note", () => {
+    // (120 + 80 + 40) * 1.10 = 264 / 16 = 16.5 → 17 boxes. Still one SKU.
+    const lines = buildSurfaceCartLines([floorTile], "contractor", {
+      ...areas,
+      additionalFlooringRooms: [
+        { roomLabel: "Great room", areaSqft: 80 },
+        { roomLabel: "Bathroom", areaSqft: 40 },
+        { roomLabel: "Kitchen", areaSqft: 500 },
+        { roomLabel: "Hallway", areaSqft: 0 },
+      ],
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.pelicanProductId).toBe(floorTile.id);
+    expect(lines[0]!.qty).toBe(17);
+    expect(lines[0]!.qtyNote).toContain("Kitchen 120.0 sq ft");
+    expect(lines[0]!.qtyNote).toContain("Great room 80.0 sq ft");
+    expect(lines[0]!.qtyNote).toContain("Bathroom 40.0 sq ft");
+    expect(lines[0]!.qtyNote).toContain("240.0 sq ft");
+    expect(lines[0]!.qtyNote).toContain("10%");
+    expect(lines[0]!.qtyNote).not.toContain("Kitchen 500");
+    expect(lines[0]!.qtyNote).not.toContain("Hallway");
+  });
+
+  it("applies herringbone waste to the kitchen plus other rooms", () => {
+    const described: SurfacePick = {
+      id: 407,
+      name: "Aviles 20mil Dryback",
+      category: "Flooring",
+      subCategory: "Planks & Flooring",
+      sellPrice: 95.7,
+      coverageSqFt: null,
+      description: "Aviles 20mil Dryback - 17pc/box 41.99sqft/box",
+    };
+    const [line] = buildSurfaceCartLines([described], "homeowner", {
+      ...areas,
+      flooringSqFt: 120,
+      flooringPattern: "herringbone",
+      additionalFlooringRooms: [{ roomLabel: "Great room", areaSqft: 80 }],
+    });
+    expect(line.qty).toBe(Math.ceil((200 * 1.2) / 41.99));
+    expect(line.qtyNote).toContain("Great room 80.0 sq ft");
+    expect(line.qtyNote).toContain("20%");
+  });
+
+  it("names the extra rooms when the product has no sq ft per box", () => {
+    const bare: SurfacePick = {
+      id: 408,
+      name: "Unspecified plank",
+      category: "Flooring",
+      subCategory: "Planks & Flooring",
+      sellPrice: 50,
+      coverageSqFt: null,
+      description: "Color sample only",
+    };
+    const [line] = buildSurfaceCartLines([bare], "homeowner", {
+      ...areas,
+      additionalFlooringRooms: [{ roomLabel: "Laundry", areaSqft: 25 }],
+    });
+    expect(line.qty).toBe(1);
+    expect(line.qtyNote).toContain("Laundry 25.0 sq ft");
+    expect(line.qtyNote).toContain("Sq ft per box was not on this product");
+  });
+
+  it("does not add other-room flooring area to the backsplash", () => {
+    const [line] = buildSurfaceCartLines([backsplashTile], "contractor", {
+      ...areas,
+      additionalFlooringRooms: [{ roomLabel: "Great room", areaSqft: 400 }],
+    });
+    expect(line.qty).toBe(4);
+    expect(line.qtyNote).not.toContain("Great room");
   });
 
   it("uses the description carton size instead of a 20 sq ft default, and 20% waste for herringbone", () => {

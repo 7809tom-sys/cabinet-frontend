@@ -469,7 +469,9 @@ import { applyShowerMove, isShowerPart, showerGroupMembers } from "@/lib/showerG
 import type { ShowerStepId, ShowerWall } from "@/lib/showerBuilder";
 import { FlooringCartonFacts } from "@/components/design/FlooringCartonFacts";
 import { FlooringLayoutPicker } from "@/components/design/FlooringLayoutPicker";
+import { AdditionalFlooringRoomsDialog } from "@/components/design/AdditionalFlooringRoomsDialog";
 import { FlooringAccessorySuggestionsDialog } from "@/components/design/FlooringAccessorySuggestionsDialog";
+import { normalizeAdditionalFlooringRooms, type AdditionalFlooringRoom } from "@/lib/additionalFlooringRooms";
 import { MosaicFloorPatternDialog, MosaicFloorPatternControl } from "@/components/design/MosaicFloorPatternDialog";
 import { mosaicFloorFieldPitch, type MosaicFloorFieldInput } from "@/components/design/MosaicFloorField";
 import { RecommendedSurfaces, type RecommendedRole } from "@/components/design/RecommendedSurfaces";
@@ -1830,6 +1832,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Optional exact-source flooring trim suggestions are ephemeral: only an
   // explicit Add action persists a selected trim line in the saved design.
   const [flooringAccessoryPromptFloor, setFlooringAccessoryPromptFloor] = useState<SelectedSurface | null>(null);
+  const [additionalFlooringRooms, setAdditionalFlooringRooms] = useState<AdditionalFlooringRoom[]>([]);
+  const [additionalFlooringRoomsPromptOpen, setAdditionalFlooringRoomsPromptOpen] = useState(false);
   const [bathroomCatalogMode, setBathroomCatalogMode] = useState<"surfaces" | "fixtures">("fixtures");
   const [bathroomBrowseRole, setBathroomBrowseRole] = useState<RecommendedRole>("toilet-bidet");
   const [sinkOptionsOpen, setSinkOptionsOpen] = useState(false);
@@ -2298,6 +2302,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setFlooringMaterialId(null);
     setFlooringPattern(null);
     setCountertopSeamMode(null);
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsPromptOpen(false);
     toast.success("Flooring removed from this design");
   }, []);
   // Re-derive the built-in 2D-render material ids (flooring / backsplash /
@@ -3582,7 +3588,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     ...(flooringPattern ? { flooringPattern } : {}),
     ...(flooringRotation !== 0 ? { flooringRotation } : {}),
     ...(countertopSeamMode ? { countertopSeamMode } : {}),
-  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode]);
+    ...(additionalFlooringRooms.length > 0 ? { additionalFlooringRooms } : {}),
+  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms]);
   // Flooring material: shown as a pattern in the bird's-eye plan view.
   const [flooringMaterialId, setFlooringMaterialId] = useState<string | null>(null);
   // Cabinet lock: when true, placed cabinets cannot be moved, deleted, or have
@@ -7895,6 +7902,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       backsplashHeightMode,
       countertopBacksplashHeightIn,
     ));
+    // Kitchen footprint only. Opt-in other rooms are added in buildSurfaceCartLines
+    // so a larger entered area is not replaced by width × depth.
     const flooringSqFt = Math.round(((room.width * room.depth) / 144) * 10) / 10;
     const countertopMeasurement = countertop
 	      ? countertopArea(placed, island, island ? [...islandCountertopVisibleRects(island, placed), ...islandRaisedBarRects(island, placed)] : null, room, sinks)
@@ -7902,6 +7911,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     const areas = {
       backsplashSqFt,
       flooringSqFt,
+      additionalFlooringRooms,
       countertopSqFt: countertopMeasurement?.squareFeet ?? 0,
       perimeterCountertopSqFt: countertopMeasurement?.perimeterSquareFeet ?? 0,
       islandCountertopSqFt: countertopMeasurement?.islandSquareFeet ?? 0,
@@ -7912,7 +7922,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       countertopSeamMode,
     };
     return buildSurfaceCartLines(selectedPlanSurfaces, DESIGN_TIER_TO_SHARED[tier], areas, placedFixtureQuantityByProduct) as CartItem[];
-  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, sinks, countertopSlabSheet, countertopSeamMode]);
+  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, additionalFlooringRooms, sinks, countertopSlabSheet, countertopSeamMode]);
 
   // Final cart lines = cabinets + required source panels + roll-out shelves + priced trim + surfaces &
   // fixtures. Trim/surfaces are folded in here (aggregated by masterCode+styleId)
@@ -16316,6 +16326,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setMosaicFloorPattern(isMosaicFloorPattern((savedPresentation as { mosaicFloorPattern?: unknown } | null)?.mosaicFloorPattern)
       ? (savedPresentation as { mosaicFloorPattern: MosaicFloorPattern }).mosaicFloorPattern
       : null);
+    setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms((savedPresentation as { additionalFlooringRooms?: unknown } | null)?.additionalFlooringRooms));
     setFlooringRotation(isFlooringRotation((savedPresentation as { flooringRotation?: unknown } | null)?.flooringRotation)
       ? (savedPresentation as { flooringRotation: FlooringRotationDegrees }).flooringRotation
       : 0);
@@ -16435,6 +16446,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     flooringRotation,
     mosaicFloorPattern,
     countertopSeamMode,
+    additionalFlooringRooms,
     selectedSurfaces: normalizeInstalledMaterialSelections(selectedSurfaces),
     cabinetsLocked,
 	    sinks,
@@ -16717,6 +16729,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           setCountertopSeamMode(isCountertopSeamMode(d.countertopSeamMode) ? d.countertopSeamMode : null);
           if (isFlooringRotation(d.flooringRotation)) setFlooringRotation(d.flooringRotation);
           setMosaicFloorPattern(isMosaicFloorPattern(d.mosaicFloorPattern) ? d.mosaicFloorPattern : null);
+          setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(d.additionalFlooringRooms));
           if (typeof d.cabinetsLocked === "boolean") setCabinetsLocked(d.cabinetsLocked);
           // Restore the exact final Pelican surface & fixture picks so the cart,
           // 3D View gate and plan/elevation fill cannot retain replaced materials.
@@ -16898,12 +16911,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     try {
       const surfaces: SelectedSurface[] = [];
       let applied = 0;
+      let appliedFloor = false;
       (Object.keys(sel.picks) as SurfaceRole[]).forEach((role) => {
         const pick = sel.picks[role];
         if (!pick) return;
         if (role === "flooring") {
           const id = guessFlooringMaterialId(pick);
           if (id) setFlooringMaterialId(id);
+          appliedFloor = true;
           applied++;
         } else if (role === "tile") {
           const id = guessBacksplashMaterialId(pick);
@@ -16934,6 +16949,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           return normalizeInstalledMaterialSelections([...prev, ...surfaces.filter((s) => !seen.has(s.id))]);
         });
       }
+      if (appliedFloor) {
+        // Keep wizard rooms. The drawn kitchen is added in the cart; it does not replace them.
+        setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(sel.additionalFlooringRooms));
+        setAdditionalFlooringRoomsPromptOpen(true);
+      }
       if (applied > 0 || surfaces.length > 0) {
         toast.success("Loaded your Surfaces & Fixtures selections into the design.");
       }
@@ -16948,7 +16968,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!draftRestoredRef.current) return;
     const t = setTimeout(writeDraft, 400);
     return () => clearTimeout(t);
-  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
+  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
 
   // Immediate save when the tab is hidden/backgrounded or about to unload —
   // this is what catches an incoming phone call or an OS tab eviction.
@@ -17109,6 +17129,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setFlooringMaterialId(null);
     setFlooringPattern(null);
     setMosaicFloorPattern(null);
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsPromptOpen(false);
     setSelectedSurfaces([]);
     setCabinetsLocked(false);
     setConsultMessages([]);
@@ -17623,6 +17645,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setFlooringMaterialId(null);
     setFlooringPattern(null);
     setMosaicFloorPattern(null);
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsPromptOpen(false);
     setSelectedSurfaces([]);
     setCabinetsLocked(false);
     setLayoutLocked(false);
@@ -20095,6 +20119,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 if (isFlooringLayoutPattern(restoredPresentation?.flooringPattern)) setFlooringPattern(restoredPresentation.flooringPattern);
                 setFlooringRotation(isFlooringRotation(restoredPresentation?.flooringRotation) ? restoredPresentation.flooringRotation : 0);
                 setMosaicFloorPattern(isMosaicFloorPattern(restoredPresentation?.mosaicFloorPattern) ? restoredPresentation.mosaicFloorPattern : null);
+                setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms((restoredPresentation as { additionalFlooringRooms?: unknown } | null | undefined)?.additionalFlooringRooms));
               }
             }
           />
@@ -21464,6 +21489,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                    <p className="truncate text-xs font-semibold text-[#1a2744]">{activeFlooringSurface?.name ?? flooringMaterial(flooringMaterialId!).name}</p>
 	                    <p className="text-[10px] text-muted-foreground">Applied flooring{mosaicFloorView ? ` · ${mosaicFloorPatternLabel(mosaicFloorView.pattern)}` : flooringLayoutName(flooringPattern) ? ` · ${flooringLayoutName(flooringPattern)}` : " · layout not chosen"}</p>
 	                    {activeFlooringSurface && <FlooringCartonFacts product={activeFlooringSurface} testId="applied-flooring-carton-facts" className="mt-1" />}
+	                    {additionalFlooringRooms.length > 0 && (
+	                      <p className="mt-1 text-[10px] text-muted-foreground" data-testid="additional-flooring-rooms-summary">
+	                        Also: {additionalFlooringRooms.map((room) => `${room.roomLabel} ${room.areaSqft} sq ft`).join(", ")}
+	                      </p>
+	                    )}
+	                    <button
+	                      type="button"
+	                      data-testid="edit-additional-flooring-rooms"
+	                      className="mt-1 text-left text-[10px] font-semibold text-[#8a6824] underline"
+	                      onClick={() => setAdditionalFlooringRoomsPromptOpen(true)}
+	                    >
+	                      {additionalFlooringRooms.length > 0 ? "Edit other rooms" : "Need this floor in other rooms?"}
+	                    </button>
 	                  </div>
 	                  <Button type="button" variant="outline" size="sm" onClick={removeFlooring} className="h-7 shrink-0 border-rose-300 px-2 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 hover:text-rose-800">
 	                    <X className="mr-1 h-3.5 w-3.5" /> Remove flooring
@@ -24721,7 +24759,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         floor={mosaicFloorPrompt}
         pattern={mosaicFloorPattern}
         onChange={setMosaicFloorPattern}
-        onOpenChange={(open) => { if (!open) setMosaicFloorPrompt(null); }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMosaicFloorPrompt(null);
+            setAdditionalFlooringRoomsPromptOpen(true);
+          }
+        }}
       />
       <FlooringAccessorySuggestionsDialog
         floor={flooringAccessoryPromptFloor}
@@ -24729,7 +24772,26 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         isLoading={matchingFlooringAccessoriesLoading}
         selectedAccessoryIds={selectedFlooringAccessoryIds}
         onAddAccessory={addFlooringAccessory}
-        onOpenChange={(open) => { if (!open) setFlooringAccessoryPromptFloor(null); }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setFlooringAccessoryPromptFloor(null);
+            setAdditionalFlooringRoomsPromptOpen(true);
+          }
+        }}
+      />
+      <AdditionalFlooringRoomsDialog
+        open={additionalFlooringRoomsPromptOpen}
+        floorName={activeFlooringSurface?.name ?? null}
+        rooms={additionalFlooringRooms}
+        onOpenChange={(open) => { if (!open) setAdditionalFlooringRoomsPromptOpen(false); }}
+        onSkip={() => {
+          setAdditionalFlooringRooms([]);
+          setAdditionalFlooringRoomsPromptOpen(false);
+        }}
+        onSave={(rooms) => {
+          setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(rooms));
+          setAdditionalFlooringRoomsPromptOpen(false);
+        }}
       />
       <ProDesignerDialog
 	        open={proDesignerOpen}

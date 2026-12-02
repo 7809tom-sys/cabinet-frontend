@@ -384,6 +384,16 @@ describe("surface selection persistence", () => {
     },
   };
 
+  it("round-trips other flooring rooms with the wizard selection", () => {
+    saveSurfaceSelection({
+      ...sample,
+      additionalFlooringRooms: [{ roomLabel: "Great room", areaSqft: 180 }],
+    });
+    expect(loadSurfaceSelection()?.additionalFlooringRooms).toEqual([
+      { roomLabel: "Great room", areaSqft: 180 },
+    ]);
+  });
+
   it("round-trips through localStorage", () => {
     saveSurfaceSelection(sample);
     const raw = localStorage.getItem(SURFACE_SELECTION_KEY);
