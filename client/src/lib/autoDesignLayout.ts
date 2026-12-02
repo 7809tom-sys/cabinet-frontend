@@ -397,6 +397,7 @@ function reSeatSinkFixtures(
       faucetSpoutHeight: sink.faucetSpoutHeight,
       faucetFinish: sink.faucetFinish,
       faucetForm: sink.faucetForm,
+      drainStopperRemoved: sink.drainStopperRemoved,
     };
   });
   return { sinks: changed ? next : [...sinks], changed, notes };
