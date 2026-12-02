@@ -17,6 +17,7 @@ import { AffiliatePublishedFeature } from "@/components/affiliate/AffiliatePubli
 import { useDesignerCanvasOnly } from "@/hooks/useDesignerCanvasOnly";
 import Home from "@/pages/Home";
 import NotFound from "@/pages/NotFound";
+import AffiliateEntry, { AffiliateSignupRedirect } from "@/pages/AffiliateEntry";
 import FaqPage from "@/pages/FaqPage";
 import InvoicePage from "@/pages/InvoicePage";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -73,7 +74,6 @@ const StorefrontPreview = lazy(() => import("@/pages/StorefrontPreview"));
 const DistributorPreview = lazy(() => import("@/pages/DistributorPreview"));
 import { demoDesignerCatalogFilter } from "@/lib/demoDesignerCatalog";
 const DistributorDesignerShell = lazy(() => import("@/pages/DistributorPreview").then((m) => ({ default: m.DistributorDesignerShell })));
-const AffiliateDashboard = lazy(() => import("@/pages/AffiliateDashboard"));
 const ContractorDashboard = lazy(() => import("@/pages/ContractorDashboard"));
 const Cart = lazy(() => import("@/pages/Cart"));
 const VendorPortal = lazy(() => import("@/pages/VendorPortal"));
@@ -1036,10 +1036,13 @@ export default function App() {
           </AppLayout>
         </Route>
 
+        {/* Marketing copy is in the first paint. The signed-in dashboard loads later. */}
         <Route path="/affiliate">
-          <Suspense fallback={<PageLoader />}>
-            <AffiliateDashboard />
-          </Suspense>
+          <AffiliateEntry />
+        </Route>
+
+        <Route path="/affiliate-signup">
+          <AffiliateSignupRedirect />
         </Route>
 
         <Route path="/plans">

@@ -27,6 +27,9 @@ vi.mock("@/lib/trpc", () => ({
       testAccountsEnabled: { useQuery: () => ({ data: { enabled: false } }) },
       testLogin: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
     },
+    affiliates: {
+      bySlug: { useQuery: () => ({ data: undefined }) },
+    },
   },
 }));
 

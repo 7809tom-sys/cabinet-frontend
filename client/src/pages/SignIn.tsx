@@ -7,8 +7,23 @@ import { isSafeSiteReturnPath } from "@/const";
 import { clearTabSessionHints } from "@/lib/tabSession";
 import { decideSignInNavigation, loadSignInRedirectHistory, saveSignInRedirectHistory } from "@/lib/signInRedirect";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import AffiliateAgreementPanel from "@/components/affiliate/AffiliateAgreementPanel";
+import { useMembershipProgramProcedures } from "@/lib/membershipProgramProcedures";
+import {
+  AFFILIATE_AGREEMENT_VERSION,
+  affiliateAgreementVersionLabel,
+} from "@shared/affiliateAgreement";
+import {
+  SIGNUP_EMAIL_COOLDOWN_SECONDS,
+  signupFieldErrors,
+  signupHasFieldErrors,
+  signupRateLimitMessage,
+  signupRateLimitSeconds,
+  type SignupFieldErrors,
+} from "@/lib/affiliateSignup";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSeo } from "@/hooks/useSeo";
 import {
@@ -33,6 +48,43 @@ import { signInStayHref } from "@/lib/storeCornerMenu";
 // or the browser restores this page from bfcache. Release the spinner if this
 // document is still here.
 const GOOGLE_OAUTH_PENDING_TIMEOUT_MS = 15_000;
+
+function AffiliateSignupAgreement({
+  accepted,
+  onAccepted,
+  onVersion,
+  error,
+}: {
+  accepted: boolean;
+  onAccepted: (value: boolean) => void;
+  onVersion: (version: string) => void;
+  error?: string;
+}) {
+  const api = useMembershipProgramProcedures();
+  const published = api.legalPages.published.useQuery({ slug: "affiliate-agreement" }, { retry: false });
+  const version = published.data?.versionLabel ?? affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION);
+  const body = published.data?.render === "text" ? published.data.bodyText : null;
+  useEffect(() => {
+    onVersion(version);
+  }, [onVersion, version]);
+  const errorId = "signup-agreement-error";
+  return (
+    <div className="space-y-3">
+      <AffiliateAgreementPanel version={version} body={body} />
+      <div className="flex items-start gap-3 text-sm">
+        <Checkbox
+          id="signup-agreement"
+          checked={accepted}
+          onCheckedChange={(value) => onAccepted(value === true)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+        />
+        <Label htmlFor="signup-agreement">I have read and agree to the Affiliate Agreement ({version}).</Label>
+      </div>
+      {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p> : null}
+    </div>
+  );
+}
 
 function errMessage(error: unknown, fallback: string): string {
   if (error instanceof TRPCClientError) return error.message || fallback;
@@ -77,6 +129,16 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showSignupPw, setShowSignupPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [agreementVersion, setAgreementVersion] = useState(() => affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION));
+  const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const rememberAgreementVersion = useCallback((version: string) => {
+    setAgreementVersion(version);
+  }, []);
 
   const [pending, setPending] = useState<"login" | "signup" | "reset" | "google" | null>(null);
   const [redirectStopped, setRedirectStopped] = useState(false);
@@ -207,6 +269,13 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
     };
   }, [releaseGooglePending]);
 
+  useEffect(() => {
+    if (cooldownUntil == null) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+  const cooldownSeconds = cooldownUntil == null ? 0 : Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+
   // Supabase emails and OAuth come back to this same page (and same origin,
   // so affiliate subdomains keep their own session), preserving returnTo.
   const authRedirectUrl = () => {
@@ -258,32 +327,53 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
     setPending(null);
   };
 
+  const beginEmailCooldown = (seconds: number) => {
+    setCooldownUntil(Date.now() + seconds * 1000);
+  };
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signupEmail || !signupPassword) {
-      toast.error("Email and password are required.");
-      return;
-    }
-    if (signupPassword.length < 8) {
-      toast.error("Password must be at least 8 characters.");
-      return;
-    }
-    if (signupPassword !== confirmPassword) {
-      toast.error("Passwords do not match.");
-      return;
-    }
+    const affiliate = portal === "affiliate";
+    const errors = signupFieldErrors({
+      requireName: affiliate,
+      requireAgreement: affiliate,
+      name,
+      email: signupEmail,
+      password: signupPassword,
+      confirmPassword,
+      agreementAccepted,
+    });
+    setFieldErrors(errors);
+    if (signupHasFieldErrors(errors)) return;
+    if (confirmEmail || cooldownSeconds > 0) return;
     setPending("signup");
+    setRateLimited(false);
     const { data, error } = await supabase.auth.signUp({
       email: signupEmail.trim(),
       password: signupPassword,
       options: {
         emailRedirectTo: authRedirectUrl(),
-        // Read by the server when it creates the users row.
-        data: { name: name.trim() || undefined, companyName: companyName.trim() || undefined, storeScope: signupStoreScope() },
+        // Read by the server when it creates the users row. Agreement fields
+        // travel in the same metadata. Persisting them is a cabinet-backend change.
+        data: {
+          name: name.trim() || undefined,
+          companyName: companyName.trim() || undefined,
+          storeScope: signupStoreScope(),
+          ...(affiliate ? {
+            agreementVersion,
+            agreementAcceptedAt: new Date().toISOString(),
+          } : {}),
+        },
       },
     });
     if (error) {
       setPending(null);
+      const wait = signupRateLimitSeconds(error);
+      if (wait != null) {
+        setRateLimited(true);
+        beginEmailCooldown(wait);
+        return;
+      }
       toast.error(errMessage(error, "Unable to create account."));
       return;
     }
@@ -296,11 +386,35 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
     if (!data.session) {
       // Email confirmation is on: the account becomes usable from the link.
       setPending(null);
-      toast.success("Check your email to confirm your account, then sign in.");
+      setConfirmEmail(signupEmail.trim());
+      beginEmailCooldown(SIGNUP_EMAIL_COOLDOWN_SECONDS);
       return;
     }
     await afterAuth("submit");
     setPending(null);
+  };
+
+  const resendConfirmation = async () => {
+    if (!confirmEmail || pending !== null || cooldownSeconds > 0) return;
+    setPending("signup");
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: confirmEmail,
+      options: { emailRedirectTo: authRedirectUrl() },
+    });
+    setPending(null);
+    if (error) {
+      const wait = signupRateLimitSeconds(error);
+      if (wait != null) {
+        setRateLimited(true);
+        beginEmailCooldown(wait);
+        return;
+      }
+      toast.error(errMessage(error, "Unable to resend the confirmation email."));
+      return;
+    }
+    setRateLimited(false);
+    beginEmailCooldown(SIGNUP_EMAIL_COOLDOWN_SECONDS);
   };
 
   const handleResetRequest = async (e: React.FormEvent) => {
@@ -451,7 +565,25 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
             </TabsContent>
 
             <TabsContent value="signup" className="mt-6">
-              <form onSubmit={handleSignup} className="space-y-4">
+              {confirmEmail ? (
+                <div role="status" data-testid="signup-confirmation" className="space-y-3 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-4 text-sm text-emerald-950">
+                  <p className="font-semibold">Check your email to confirm your account</p>
+                  <p>We sent a confirmation link to <span className="font-medium">{confirmEmail}</span>.</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full bg-background"
+                    onClick={() => { void resendConfirmation(); }}
+                    disabled={pending !== null || cooldownSeconds > 0}
+                  >
+                    {pending === "signup" ? "Sending…" : cooldownSeconds > 0 ? `Resend in ${cooldownSeconds}s` : "Resend confirmation email"}
+                  </Button>
+                  {rateLimited && cooldownSeconds > 0 ? (
+                    <p role="alert">{signupRateLimitMessage(cooldownSeconds)}</p>
+                  ) : null}
+                </div>
+              ) : (
+              <form onSubmit={handleSignup} noValidate className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="signup-name">Name</Label>
                   <Input
@@ -459,9 +591,16 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                     type="text"
                     autoComplete="name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (fieldErrors.name) setFieldErrors((current) => ({ ...current, name: undefined }));
+                    }}
                     placeholder="Your name"
+                    aria-invalid={fieldErrors.name ? true : undefined}
+                    aria-describedby={fieldErrors.name ? "signup-name-error" : undefined}
+                    aria-required={portal === "affiliate" ? true : undefined}
                   />
+                  {fieldErrors.name ? <p id="signup-name-error" role="alert" className="text-sm text-destructive">{fieldErrors.name}</p> : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-company">
@@ -483,9 +622,15 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                     type="email"
                     autoComplete="email"
                     value={signupEmail}
-                    onChange={(e) => setSignupEmail(e.target.value)}
+                    onChange={(e) => {
+                      setSignupEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors((current) => ({ ...current, email: undefined }));
+                    }}
                     placeholder="you@example.com"
+                    aria-invalid={fieldErrors.email ? true : undefined}
+                    aria-describedby={fieldErrors.email ? "signup-email-error" : undefined}
                   />
+                  {fieldErrors.email ? <p id="signup-email-error" role="alert" className="text-sm text-destructive">{fieldErrors.email}</p> : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-password">Password</Label>
@@ -495,9 +640,14 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                       type={showSignupPw ? "text" : "password"}
                       autoComplete="new-password"
                       value={signupPassword}
-                      onChange={(e) => setSignupPassword(e.target.value)}
+                      onChange={(e) => {
+                        setSignupPassword(e.target.value);
+                        if (fieldErrors.password) setFieldErrors((current) => ({ ...current, password: undefined }));
+                      }}
                       placeholder="At least 8 characters"
                       className="pr-10"
+                      aria-invalid={fieldErrors.password ? true : undefined}
+                      aria-describedby={fieldErrors.password ? "signup-password-error" : undefined}
                     />
                     <button
                       type="button"
@@ -508,6 +658,7 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                       {showSignupPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  {fieldErrors.password ? <p id="signup-password-error" role="alert" className="text-sm text-destructive">{fieldErrors.password}</p> : null}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-confirm">Confirm password</Label>
@@ -517,9 +668,14 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                       type={showConfirmPw ? "text" : "password"}
                       autoComplete="new-password"
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        if (fieldErrors.confirm) setFieldErrors((current) => ({ ...current, confirm: undefined }));
+                      }}
                       placeholder="Re-enter password"
                       className="pr-10"
+                      aria-invalid={fieldErrors.confirm ? true : undefined}
+                      aria-describedby={fieldErrors.confirm ? "signup-confirm-error" : undefined}
                     />
                     <button
                       type="button"
@@ -530,7 +686,19 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                       {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  {fieldErrors.confirm ? <p id="signup-confirm-error" role="alert" className="text-sm text-destructive">{fieldErrors.confirm}</p> : null}
                 </div>
+                {portal === "affiliate" ? (
+                  <AffiliateSignupAgreement
+                    accepted={agreementAccepted}
+                    onAccepted={(value) => {
+                      setAgreementAccepted(value);
+                      if (fieldErrors.agreement) setFieldErrors((current) => ({ ...current, agreement: undefined }));
+                    }}
+                    onVersion={rememberAgreementVersion}
+                    error={fieldErrors.agreement}
+                  />
+                ) : null}
                 {existingAccount ? (
                   <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-950">
                     <p>{ACCOUNT_ALREADY_EXISTS_MESSAGE}</p>
@@ -550,10 +718,13 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                     </p>
                   </div>
                 ) : null}
+                {rateLimited && cooldownSeconds > 0 ? (
+                  <p role="alert" className="text-sm text-destructive">{signupRateLimitMessage(cooldownSeconds)}</p>
+                ) : null}
                 <Button
                   type="submit"
                   className="w-full"
-                  disabled={pending !== null}
+                  disabled={pending !== null || cooldownSeconds > 0}
                 >
                   {pending === "signup" ? (
                     <Spinner className="h-4 w-4" />
@@ -562,6 +733,7 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
                   )}
                 </Button>
               </form>
+              )}
             </TabsContent>
           </Tabs>
 
@@ -576,7 +748,7 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
             variant="outline"
             className="w-full bg-background gap-2 font-medium"
             onClick={handleGoogle}
-            disabled={pending !== null}
+            disabled={pending !== null || confirmEmail !== null}
           >
             {pending === "google" ? <Spinner className="h-4 w-4" /> : <GoogleGlyph />}
             Continue with Google
