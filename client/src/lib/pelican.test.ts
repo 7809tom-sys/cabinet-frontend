@@ -152,11 +152,34 @@ describe("surfaceRole (real Pelican storefront categories)", () => {
     ).toBe("faucet");
   });
 
-  it("falls back to the product name when subCategory is missing on the combined line", () => {
-    expect(surfaceRole({ category: "Sinks & Faucets", name: "Kitchen Faucet Pull-Down" })).toBe(
-      "faucet"
-    );
-    expect(surfaceRole({ category: "Sinks & Faucets", name: "Farmhouse Sink 33in" })).toBe("sink");
+  it("does not guess a sink or faucet from the product name", () => {
+    expect(surfaceRole({ category: "Sinks & Faucets", name: "Kitchen Faucet Pull-Down" })).toBe("other");
+    expect(surfaceRole({ category: "Sinks & Faucets", name: "Farmhouse Sink 33in" })).toBe("other");
+    expect(surfaceRole({
+      category: "Sinks & Faucets",
+      subCategory: "Bathtubs",
+      name: "Soaking Tub Faucet Sink",
+    })).toBe("other");
+    expect(surfaceRole({
+      category: "Sinks & Faucets",
+      subCategory: "Sink & Faucet Accessories",
+      name: "67\" Free Standing Acrylic Soaking Tub",
+    })).toBe("other");
+    expect(surfaceRole({
+      category: "Sinks & Faucets",
+      subCategory: "Bathroom Faucets",
+      name: "Vanity Faucet",
+    })).toBe("other");
+    expect(surfaceRole({
+      category: "Sinks & Faucets",
+      subCategory: "Kitchen Faucets",
+      name: "Pull-down kitchen faucet",
+    })).toBe("faucet");
+    expect(surfaceRole({
+      category: "Sinks & Faucets",
+      subCategory: "Kitchen Sinks",
+      name: "Undermount sink",
+    })).toBe("sink");
   });
 
   it("treats accessories/disposals in the combined line as neither sink nor faucet", () => {

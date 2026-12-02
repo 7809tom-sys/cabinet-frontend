@@ -154,13 +154,13 @@ export const PELICAN_DEPARTMENTS: PelicanDepartment[] = [
         title: "Sinks",
         description: "Browse the available sink collection by type, size, and installation details.",
         category: "Sinks & Faucets",
-        subCategory: "Sinks",
+        subCategory: "Kitchen Sinks",
       },
       {
         title: "Faucets",
         description: "Browse faucets and compare finish, fit, and configuration details.",
         category: "Sinks & Faucets",
-        subCategory: "Faucets",
+        subCategory: "Kitchen Faucets",
       },
       {
         title: "Disposals & Sink Accessories",
@@ -179,13 +179,19 @@ export const PELICAN_DEPARTMENTS: PelicanDepartment[] = [
         title: "Sinks",
         description: "Browse the sink collection by type, dimensions, and installation details.",
         category: "Sinks & Faucets",
-        subCategory: "Sinks",
+        subCategory: "Bathroom Sinks",
       },
       {
         title: "Faucets",
         description: "Browse faucet options and compare configurations and finishes.",
         category: "Sinks & Faucets",
-        subCategory: "Faucets",
+        subCategory: "Bathroom Faucets",
+      },
+      {
+        title: "Bathtubs",
+        description: "Freestanding and alcove soaking tubs, kept out of the sink and faucet lists.",
+        category: "Sinks & Faucets",
+        subCategory: "Bathtubs",
       },
       {
         title: "Toilets & Bidets",
@@ -260,12 +266,16 @@ export function pelicanProductType(input: PelicanProductPresentationInput): stri
     case "Tile & Mosaic":
       return subCategory === "Mosaic" ? "Mosaic Tile" : "Wall & Floor Tile";
     case "Sinks & Faucets":
-      if (subCategory === "Sinks") return "Sink";
-      if (subCategory === "Faucets") return "Faucet";
+      if (subCategory === "Sinks" || subCategory === "Kitchen Sinks") return "Sink";
+      if (subCategory === "Faucets" || subCategory === "Kitchen Faucets") return "Faucet";
+      if (subCategory === "Bathroom Sinks") return "Bathroom Sink";
+      if (subCategory === "Bathroom Faucets") return "Bathroom Faucet";
+      if (subCategory === "Bathtubs") return "Bathtub";
       if (subCategory === "Disposals & Accessories") return "Disposal & Sink Accessory";
       if (subCategory === "Sink & Faucet Accessories") return "Sink & Faucet Accessory";
       return "Kitchen & Bath Fixture";
     case "Shower & Bath":
+      if (subCategory === "Bathtubs") return "Bathtub";
       if (subCategory === "Shower & Tub Doors") return "Shower or Tub Door";
       if (subCategory === "Shower Surrounds") return "Shower Surround";
       if (subCategory === "Shower Valves & Systems") return "Shower Valve & System";
@@ -375,7 +385,6 @@ export function surfaceRole(input: {
   if (input.installedAs === "flooring" || input.installedAs === "backsplash") return input.installedAs;
   const cat = (input.category || "").trim();
   const sub = (input.subCategory || "").trim().toLowerCase();
-  const name = (input.name || "").toLowerCase();
 
   switch (cat) {
     case "Flooring":
@@ -390,15 +399,11 @@ export function surfaceRole(input: {
     case "Tile & Mosaic":
       return "backsplash";
     case "Sinks & Faucets": {
-      // Split the combined line into sink vs faucet. Accessories and disposals
-      // are neither — check those FIRST because their subCategory label
-      // ("Sink & Faucet Accessories") contains both words. Then prefer the
-      // subCategory, falling back to the product name.
-      if (sub.includes("accessor") || sub.includes("disposal")) return "other";
-      if (sub.includes("faucet")) return "faucet";
-      if (sub.includes("sink")) return "sink";
-      if (/faucet|tap|filler/.test(name)) return "faucet";
-      if (/\bsink\b/.test(name)) return "sink";
+      // Exact subcategory only. "Sink & Faucet Accessories" contains both words
+      // and must not become a faucet or a sink. Bathroom fixtures and tubs are
+      // not kitchen surfaces. A missing subcategory is not guessed from the name.
+      if (sub === "faucets" || sub === "kitchen faucets") return "faucet";
+      if (sub === "sinks" || sub === "kitchen sinks") return "sink";
       return "other";
     }
     default:

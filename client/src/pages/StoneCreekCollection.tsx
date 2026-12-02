@@ -71,24 +71,26 @@ export default function StoneCreekCollection() {
       "Discover the StoneCreek collection of premium kitchen and bathroom faucets. Solid brass construction, ceramic cartridges, lifetime warranty. Available in 5 finishes.",
   });
 
-  // Query faucets from the Sinks & Faucets category, subCategory = Faucets
+  // Exact subcategory per room. A shared "Faucets" or "Sinks" value is not used,
+  // so a bathtub or a bathroom faucet cannot satisfy the kitchen query.
+  const faucetSubCategory = tab === "bathroom" ? "Bathroom Faucets" : "Kitchen Faucets";
   const { data, isLoading } = trpc.pelican.byCategory.useQuery(
     {
       category: "Sinks & Faucets" as any,
       scope: "catalog",
-      subCategory: "Faucets",
+      subCategory: faucetSubCategory,
       limit: 200,
       offset: 0,
     },
     { staleTime: 60_000 }
   );
 
-  // Query sinks
+  // Query sinks by their exact room subcategory.
   const { data: sinksData, isLoading: sinksLoading } = trpc.pelican.byCategory.useQuery(
     {
       category: "Sinks & Faucets" as any,
       scope: "catalog",
-      subCategory: "Sinks",
+      subCategory: "Kitchen Sinks",
       limit: 200,
       offset: 0,
     },
@@ -101,11 +103,21 @@ export default function StoneCreekCollection() {
     {
       category: "Sinks & Faucets" as any,
       scope: "catalog",
-      subCategory: "Sinks",
+      subCategory: "Kitchen Sinks",
       limit: 200,
       offset: 200,
     },
     { enabled: sinksPage2Enabled, staleTime: 60_000 },
+  );
+  const { data: bathroomSinksData, isLoading: bathroomSinksLoading } = trpc.pelican.byCategory.useQuery(
+    {
+      category: "Sinks & Faucets" as any,
+      scope: "catalog",
+      subCategory: "Bathroom Sinks",
+      limit: 200,
+      offset: 0,
+    },
+    { staleTime: 60_000 },
   );
 
   const allFaucets = useMemo(() => {
@@ -118,13 +130,14 @@ export default function StoneCreekCollection() {
     const rows = [
       ...(sinksData?.items ?? []),
       ...(sinksDataPage2?.items ?? []),
+      ...(bathroomSinksData?.items ?? []),
     ] as any[];
     const byId = new Map<number, any>();
     for (const row of rows) {
       if (!byId.has(row.id)) byId.set(row.id, withPelicanSinkCatalogCopy(row));
     }
     return Array.from(byId.values()).filter((p) => p.name?.startsWith("StoneCreek"));
-  }, [sinksData, sinksDataPage2]);
+  }, [bathroomSinksData, sinksData, sinksDataPage2]);
 
   const filtered = useMemo(() => {
     if (tab === "sinks") {
@@ -132,14 +145,6 @@ export default function StoneCreekCollection() {
       return allSinks;
     }
     let items = allFaucets;
-    // Filter by tab (kitchen vs bathroom)
-    if (tab === "kitchen") {
-      items = items.filter((p: any) => p.name?.includes("Kitchen"));
-    } else {
-      items = items.filter(
-        (p: any) => p.name?.includes("Vanity") || p.name?.includes("Vessel") || p.name?.includes("Widespread") || p.name?.includes("Bathroom")
-      );
-    }
     // Filter by finish
     if (finish !== "All") {
       items = items.filter((p: any) => p.name?.includes(finish));
@@ -271,7 +276,7 @@ export default function StoneCreekCollection() {
       {/* Product Grid */}
       <section className="py-12">
         <div className="container">
-          {(isLoading || sinksLoading || (sinksPage2Enabled && sinksPage2Loading)) ? (
+          {(isLoading || sinksLoading || bathroomSinksLoading || (sinksPage2Enabled && sinksPage2Loading)) ? (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <Skeleton key={i} className="aspect-[3/4] rounded-xl" />
