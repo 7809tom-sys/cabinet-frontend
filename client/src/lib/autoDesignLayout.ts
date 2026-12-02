@@ -17,7 +17,7 @@ import {
   type WallLabel,
 } from "./autoDesignAutoBuild";
 import { seatAutoDesignCornerFromCatalog } from "./autoDesignCornerPlacement";
-import { matchUppersToBases } from "./autoDesignUpperMatch";
+import { isThinSpacer, matchUppersToBases, slideRangeForBridgeBoard } from "./autoDesignUpperMatch";
 import { applyLazySusanCornerUppers } from "./autoDesignLazySusanCornerUppers";
 import { applyGlassUpperPreference, autoDesignGlassOffered } from "./autoDesignFormOptions";
 import { autoDesignGlassWidths, onlyGlassCapableUppers, onlyWidthsIn } from "./autoDesignGlassWidths";
@@ -2770,6 +2770,41 @@ export function runAutoDesignLayout(rawArgs: {
       refrigeratorBayWarnings.push(`Bridge area: the ${gap.side} side of ${gap.masterCode} leaves a ${Math.round(gap.gapIn * 8) / 8}″ gap against the wall, over the 3″ filler. No second filler was added; this needs Tom's answer.`);
     }
   }
+  // Last word on the uppers (Tom, Dec 1 2026, 4:29 / 4:42 PM CT: "put a W2430 above the B24", "use wiggle room"). The
+  // passes above can still move the bases after the match pass (slide toward the corner, minimum filler), so the
+  // uppers are matched once more on the finished base layer. In standard mode the range slides into the filler
+  // beside it, inside the range's own 3 in wiggle, so the bridge, its 3/4 in board and the next upper all land on
+  // the base seams; where it cannot, the bridge board slides 3/4 in instead (see autoDesignUpperMatch).
+  if (!budgetFriendly) {
+    const rangeWiggleLocked = Boolean(input.intake) && lockedAnchorKinds(input.intake).includes("stove");
+    const rangeSlide = slideRangeForBridgeBoard({
+      placed: working, room, heightIn: upperResult.heightUsedIn,
+      rangeRoomIn: (range) => {
+        if (rangeWiggleLocked || fixedAnchorUids.includes(range.uid)) return { left: 0, right: 0 };
+        const used = fifteenRepackMoves.filter((move) => move.uid === range.uid).reduce((sum, move) => sum + move.deltaAlongIn, 0)
+          + wiggle.moves.filter((move) => move.uid === range.uid).reduce((sum, move) => sum + move.deltaAlongIn, 0);
+        return { left: Math.max(0, 3 + used), right: Math.max(0, 3 - used) };
+      },
+    });
+    working = rangeSlide.placed;
+    notes.push(...rangeSlide.notes);
+    fifteenRepackMoves.push(...rangeSlide.moves);
+  }
+  // Only where a bridge board is in play; every other wall keeps the result of the earlier match.
+  const hasBridgeBoard = !budgetFriendly && working.some((item) => {
+    const wall = cabinetWall(item, room);
+    return Boolean(wall) && isThinSpacer(item, wallRunSpan(item, wall!, room));
+  });
+  const matchedLast = !hasBridgeBoard ? { placed: working, notes: [] as string[], findings: [] as typeof reviewFindings } : matchUppersToBases({
+    placed: working, room, openings: workingOpenings, wallCatalog: args.wallCatalog,
+    heightIn: upperResult.heightUsedIn, styleId: args.styleId, makeUid,
+    glass: hasPreference(input.intake, "glass-uppers"),
+    snapBridgeBoard: !budgetFriendly,
+  });
+  working = matchedLast.placed;
+  notes.push(...matchedLast.notes.filter((note) => !notes.includes(note)));
+  reviewFindings.push(...matchedLast.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
+    && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];
   if (economyCorners.length > 0) {
