@@ -63,6 +63,7 @@ import { autoDesignRangeNeedsVentilation } from "./autoDesignRangeHood";
 import { budgetSlideRefrigeratorToWallEnd, buildMandatoryAutoDesignRefrigeratorBay, holdRefrigeratorPanelsOnWall } from "./autoDesignRefrigeratorBay";
 import { clampRefrigeratorAssemblyToPanels } from "./refrigeratorPanelClamp";
 import { autoDesignSinkWindow, windowOverlapsReservation } from "./autoDesignSinkWindow";
+import { SINK_UNDER_WINDOW_CORNER_CLEAR_IN, centerSinkUnderWallWindow } from "./autoDesignSinkUnderWindow";
 import { resolveAutoDesignSinkBase, type AutoDesignSinkProduct } from "./autoDesignSink";
 import { pickBudgetDefaultSink, pickBudgetSinkBase } from "./autoDesignBudgetSink";
 import { applyDishwasherRunEndRule } from "./autoDesignDishwasherRunEnd";
@@ -83,7 +84,7 @@ import { buildAutoDesignWallCabinets, catalogMatchingWallDesignHeight, enforceFo
 import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRangeFill";
 import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
-import { tightenRunOpenings } from "./autoDesignTightenOpenings";
+import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
@@ -843,6 +844,8 @@ function inches(value: number): string {
 
 /** The refrigerator opening the bridge boards create (Tom, Nov 20 2026: to = 37 inches). */
 export const FRIDGE_OPENING_TARGET_IN = 37;
+/** How far Auto Design may slide a measured range away from the refrigerator to open its landing base. */
+export const AUTO_DESIGN_RANGE_LANDING_MAX_SHIFT_IN = 12;
 
 export function runAutoDesignLayout(rawArgs: {
   input: AutoDesignInputs;
@@ -1297,6 +1300,8 @@ export function runAutoDesignLayout(rawArgs: {
     }
   }
   let sinkWindow: WallOpening | null = null;
+  // A sink base centered under a window keeps that spot: the 2 in wiggle slid it back off center.
+  const sinkUnderWindowUids: string[] = [];
   if (input.sinkWindowCenter && sinkBase) {
     const sinkWall = cabinetWall(sinkBase, room);
     const existingWindow = openings.find((opening) => opening.kind === "window" && opening.side === sinkWall) ?? null;
@@ -1312,6 +1317,7 @@ export function runAutoDesignLayout(rawArgs: {
         working = working.map((item) => item.uid === sinkBase.uid ? { ...item, ...spot } : item);
         sinks = sinks.map((sink) => ({ ...sink, x: sink.x + dx, y: sink.y + dy }));
         notes.push(`The sink base was centered under the existing window on ${sinkWall}.`);
+        sinkUnderWindowUids.push(sinkBase.uid);
       }
     } else {
       const proposedWindow = autoDesignSinkWindow({ sink: sinkBase, room, uid: makeUid() });
@@ -1324,6 +1330,32 @@ export function runAutoDesignLayout(rawArgs: {
         notes.push("The sink window was not created because it would overlap an existing door or window on that wall.");
       } else sinkWindow = proposedWindow;
     }
+  } else if (sinkBase && !budgetFriendly && !lockedAnchorKinds(input.intake).includes("sink")) {
+    // Tom, Dec 1 2026 (t1156u/t1157u): a window drawn on the sink wall was ignored
+    // unless the sink-window check mark was on, so the sink sat off to one side of
+    // the window. The sink centers under a window on its wall whenever the slide is
+    // clear; the dishwasher beside the sink base travels with it. Budget builds keep
+    // their economic-corner sink slide (keep-clear), so they are left alone here.
+    const centered = centerSinkUnderWallWindow({
+      placed: working, room, openings, sinkBase,
+      reserved: [
+        // The corner square plus the 3 in corner filler stays clear (the same 27 in the economic corner keeps).
+        ...autoDesignInsideCornerReservations(room, selectedWalls, SINK_UNDER_WINDOW_CORNER_CLEAR_IN),
+        ...(refrigeratorReservation ? [{ wallId: refrigeratorReservation.wall, start: refrigeratorReservation.start, end: refrigeratorReservation.end }] : []),
+      ],
+      wallLabel: (wallId) => autoDesignWallNameByEngineId(room, input.originCorner, input.runDirection)[wallId] ?? wallId,
+    });
+    if (centered.moved) {
+      working = centered.placed;
+      sinkUnderWindowUids.push(sinkBase.uid);
+      sinks = sinks.map((sink) => ({ ...sink, x: sink.x + centered.dx, y: sink.y + centered.dy }));
+      for (const [uid, delta] of Array.from(centered.alongDeltas)) {
+        const index = anchorOrigins.findIndex((origin) => origin.uid === uid);
+        if (index >= 0) anchorOrigins[index] = { ...anchorOrigins[index]!, originalStart: anchorOrigins[index]!.originalStart + delta };
+      }
+    }
+    if (centered.note) notes.push(centered.note);
+    if (centered.finding) reviewFindings.push(centered.finding);
   }
 
   let workingOpenings = sinkWindow ? [...openings, sinkWindow] : openings;
@@ -1606,7 +1638,7 @@ export function runAutoDesignLayout(rawArgs: {
     openings: stageOpenings,
     catalog: stage.straightBaseCatalog,
     origins: stage.anchorOrigins,
-    lockedUids: [],
+    lockedUids: sinkUnderWindowUids,
     fixedUids: fixedAnchorUids,
   });
   working = wiggle.placed;
@@ -1619,6 +1651,14 @@ export function runAutoDesignLayout(rawArgs: {
     // this stage either. It only protected a pre-existing refrigerator before, so a
     // "No" on the range hookup was still overruled here.
     fixedUids: fixedAnchorUids,
+    // Tom, Dec 1 2026 (t1156u/t1157u): the range was left tight against the
+    // refrigerator panel with only a sliver. The range (never the refrigerator)
+    // slides away until a real 15 in landing base fits (Rich via Tom, Nov 26 2026:
+    // shift the range to open the landing), up to 12 in from its measured spot.
+    rangeFirst: {
+      maxShiftIn: AUTO_DESIGN_RANGE_LANDING_MAX_SHIFT_IN,
+      keepClearSpans: [...economyClaims, ...autoDesignInsideCornerReservations(room, runWalls)],
+    },
   });
   working = separated.placed;
   let reservation = stage.refrigeratorReservation;
@@ -2892,6 +2932,7 @@ export function runAutoDesignLayout(rawArgs: {
     }
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));
+  reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   return {
     ok: true,
     // The plan the build returns is the whole plan, including any fixed anchor

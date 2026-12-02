@@ -26,6 +26,8 @@ import {
   type PlacedCabinet,
   type RoomData,
   type WallOpening,
+  WALL_OPENING_CLEARANCE_IN,
+  windowVerticallyOverlapsCabinet,
 } from "./design";
 import { fortyFiveCornerSeat } from "./autoDesignFortyFiveCornerSeat";
 import { isProtectedCornerFiller } from "./autoDesignFillerConsolidation";
@@ -289,6 +291,25 @@ export function slideRunsTowardInsideCorners(input: {
         .filter((opening) => opening.side === wallId)
         .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }));
 
+      const blockingOpeningZone = (item: PlacedCabinet, start: number, end: number): { start: number; end: number } | null => {
+        let found: { start: number; end: number } | null = null;
+        for (const opening of input.openings ?? []) {
+          if (opening.side !== wallId) continue;
+          let zone: { start: number; end: number } | null = null;
+          if (opening.kind === "window") {
+            if (!windowVerticallyOverlapsCabinet(item, opening, room)) continue;
+            const clearance = layer === "wall" ? WALL_OPENING_CLEARANCE_IN : 0;
+            zone = { start: opening.offset - clearance, end: opening.offset + opening.width + clearance };
+          } else {
+            zone = { start: opening.offset, end: opening.offset + opening.width };
+          }
+          if (!(start < zone.end - EPS && end > zone.start + EPS)) continue;
+          // The zone closest to the corner is the one the piece meets first.
+          if (!found || (at === "end" ? zone.end > found.end : zone.start < found.start)) found = zone;
+        }
+        return found;
+      };
+
       type Piece = { item: PlacedCabinet; start: number; end: number };
       const onLayer = (p: PlacedCabinet) => {
         const layerKind = layerOf(p);
@@ -405,7 +426,20 @@ export function slideRunsTowardInsideCorners(input: {
           cursor = at === "end" ? nextStart : nextStart + width;
           continue;
         }
-        const desiredStart = at === "end" ? cursor - width : cursor;
+        let desiredStart = at === "end" ? cursor - width : cursor;
+        // Tom, Dec 1 2026 (t1156u): uppers never run across a window. A window
+        // (plus the 3 in casing clearance on the upper row) or a door is a wall
+        // the run packs against, never through: a W2130 beyond the window was
+        // slid 51 in across it to close against the sink bridge.
+        for (let guard = 0; guard < 8; guard += 1) {
+          const zone = blockingOpeningZone(piece.item, desiredStart, desiredStart + width);
+          if (!zone) break;
+          cursor = at === "end" ? Math.min(cursor, zone.start) : Math.max(cursor, zone.end);
+          desiredStart = at === "end" ? cursor - width : cursor;
+        }
+        // Packing against a window never pushes a cabinet away from the corner.
+        const rawApplied = desiredStart - piece.start;
+        if (at === "end" ? rawApplied < -EPS : rawApplied > EPS) desiredStart = piece.start;
         const applied = desiredStart - piece.start;
         if (Math.abs(applied) > 0.01) deltas.set(piece.item.uid, applied);
         cursor = at === "end" ? desiredStart : desiredStart + width;
