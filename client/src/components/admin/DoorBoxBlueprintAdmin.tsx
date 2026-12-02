@@ -27,6 +27,7 @@ import {
   type DoorBoxBlueprint,
 } from "@shared/doorBoxBlueprint";
 import { PLATFORM_APPROVED_DOOR_STYLES, PLATFORM_DEFAULT_DOOR_STYLE } from "@shared/platformDoorDefaults";
+import { REGULAR_SHAKER_FRAME_IN, SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN } from "@shared/shakerFrameRule";
 
 const FINISH_HEX = "#e9e5dc";
 
@@ -300,7 +301,7 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
         <CardHeader><CardTitle>DL shaker door box</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {shaker.smallFrontSlab && (
-            <p className="text-sm text-amber-800">This door is under {DL_SHAKER_SLAB_BELOW_IN}" tall or wide, so the Designer renders it as a plain slab. A shaker drawer front stays five-piece, with 2 in top and bottom rails and 2.75 in stiles.</p>
+            <p className="text-sm text-amber-800">This door is under {DL_SHAKER_SLAB_BELOW_IN}" tall or wide, so the Designer renders it as a plain slab. A five-piece-flat shaker drawer front uses {SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN} in top and bottom rails and {REGULAR_SHAKER_FRAME_IN} in stiles.</p>
           )}
           <DoorBoxBlueprintSvg box={shaker} testId="door-box-dl-shaker-svg" />
           {show3D && <DoorBox3DPreview box={shaker} testId="door-box-dl-shaker-3d" />}

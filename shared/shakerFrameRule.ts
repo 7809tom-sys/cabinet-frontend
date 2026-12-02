@@ -20,11 +20,13 @@
  */
 export const REGULAR_SHAKER_FRAME_IN = 2.75;
 /**
- * Shaker drawer top and bottom rails (Tom, Dec 1 2026, 11:41 PM CT). Hardcoded.
- * Not a user or admin setting, and a style's stored rail width does not replace it.
- * Drawer stiles stay at REGULAR_SHAKER_FRAME_IN.
+ * Five-piece-flat shaker drawer top and bottom rails: 1.6 in, matching the
+ * measured sample photo, Tom, Dec 2 2026, 3:47 AM CT (standing rule 3:48 AM CT).
+ * Hardcoded. Not a user or admin setting, and a style's stored railWidth must
+ * not replace it. No per-door override. Drawer stiles stay at
+ * REGULAR_SHAKER_FRAME_IN (2.75 in). A slab drawer front has no rails.
  */
-export const SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN = 2;
+export const SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN = 1.6;
 /** Raised panel doors: a 2.5 inch rail and stile frame (Tom, voice, Nov 21 2026, 3:51 PM CT). */
 export const RAISED_PANEL_FRAME_IN = 2.5;
 export type FramedDoorKind = "shaker" | "raised";
@@ -40,7 +42,7 @@ function clampOpeningMember(memberIn: number, faceIn: number): number {
   return Math.max(0, Math.min(memberIn, faceIn / 2 - FACE_MARGIN_IN));
 }
 
-/** Drawer top and bottom rail height, inches. 2 in, unless the front is too short to keep an opening. */
+/** Drawer top and bottom rail height, inches. 1.6 in, unless the front is too short to keep an opening (under 3.44 in). */
 export function shakerDrawerTopBottomRailIn(faceHeightIn: number): number {
   return clampOpeningMember(SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN, faceHeightIn);
 }

@@ -80,28 +80,28 @@ describe("door box blueprint (admin screen geometry)", () => {
     expect(dlShakerDoorBox(15, 30, 2.75).frameIn).toBe(2.75);
   });
 
-  it("keeps a shaker drawer front five-piece, with 2 in rails and 2.75 in stiles (Tom, Dec 1 2026)", () => {
+  it("keeps a shaker drawer front five-piece, with 1.6 in rails and 2.75 in stiles (Tom, Dec 2 2026)", () => {
     expect(DL_SHAKER_SLAB_BELOW_IN).toBe(7);
     const drawer = dlShakerDoorBox(15, 6, 3, "drawer");
     expect(drawer.kind).toBe("dl-shaker");
     expect(drawer.smallFrontSlab).toBe(false);
     expect(drawer.pieces).toHaveLength(5);
-    expect(drawer.railIn).toBe(2);
+    expect(drawer.railIn).toBe(1.6);
     expect(drawer.stileIn).toBe(2.75);
-    expect(drawer.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(2);
-    expect(drawer.pieces.find((piece) => piece.id === "bottom-rail")!.heightIn).toBe(2);
+    expect(drawer.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(1.6);
+    expect(drawer.pieces.find((piece) => piece.id === "bottom-rail")!.heightIn).toBe(1.6);
     expect(drawer.pieces.find((piece) => piece.id === "left-stile")!.widthIn).toBe(2.75);
     expect(drawer.pieces.find((piece) => piece.id === "right-stile")!.widthIn).toBe(2.75);
     // A stored rail width does not replace the hardcoded drawer rails or the 2.75 stiles.
-    expect(dlShakerDoorBox(15, 6, 1, "drawer").railIn).toBe(2);
+    expect(dlShakerDoorBox(15, 6, 1, "drawer").railIn).toBe(1.6);
     expect(dlShakerDoorBox(15, 6, 2.25, "drawer").stileIn).toBe(2.75);
 
     const wide = dlShakerDoorBox(30, 7, 3, "drawer");
     expect(wide.kind).toBe("dl-shaker");
     expect(wide.smallFrontSlab).toBe(false);
-    expect(wide.railIn).toBe(2);
+    expect(wide.railIn).toBe(1.6);
     expect(wide.stileIn).toBe(2.75);
-    expect(wide.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(2);
+    expect(wide.pieces.find((piece) => piece.id === "top-rail")!.heightIn).toBe(1.6);
     expect(wide.pieces.find((piece) => piece.id === "left-stile")!.widthIn).toBe(2.75);
 
     const door = dlShakerDoorBox(15, 30, 3);

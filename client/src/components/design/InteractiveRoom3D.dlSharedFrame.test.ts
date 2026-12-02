@@ -354,6 +354,6 @@ describe("DL shakers use the shared non-proud frame; non-DL shakers stay put", (
     expect(rails.length).toBe(2);
     expect(stiles.length).toBe(2);
     const railH = Math.min(...rails.map((mesh) => (mesh as THREE.Mesh).geometry as THREE.BoxGeometry).map((geo) => geo.parameters.height));
-    expect(railH * 12).toBeCloseTo(2, 5);
+    expect(railH * 12).toBeCloseTo(1.6, 5);
   });
 });

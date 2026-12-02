@@ -11,9 +11,9 @@
  *    on a skinny door (face under 12 in wide), from shared/shakerFrameRule.ts, exactly
  *    like `threeDShakerRailThickness` in client/src/lib/shakerRail.ts.
  *    Rail depth is `DLC_FRAME_DETAIL.railDepth` (shared/dlcFr26Textures.ts). A door
- *    under 7 inches tall or wide is a plain slab (Tom, Nov 1 2026). A shaker drawer
- *    front stays five-piece (Tom, Dec 1 2026): top and bottom rails are
- *    SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN, stiles stay 2.75 in.
+ *    under 7 inches tall or wide is a plain slab (Tom, Nov 1 2026). A five-piece-flat
+ *    shaker drawer front (Tom, Dec 2 2026, 3:47 AM CT) uses
+ *    SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN (1.6 in) for top and bottom rails; stiles stay 2.75 in.
  *
  * 2. Canonical slab door reference. A slab front has NO library entry:
  *    `libraryEntriesForStyle` in shared/doorLibraryProfiles.ts returns [] for any style
@@ -161,9 +161,10 @@ function shakerFramePieces(widthIn: number, heightIn: number, railIn: number, st
 /**
  * DL shaker door box for a face of `widthIn` × `heightIn`. `requestedRailIn` is the
  * style's own rail width (2.75 or 3); omitted means the 3 inch Designer default.
- * `face` "drawer" (Tom, Dec 1 2026): top and bottom rails are the hardcoded 2 in,
- * stiles stay 2.75 in, a stored rail width is ignored, and the under-7-inch slab
- * rule does not apply. Doors under 7 inches stay a plain slab.
+ * `face` "drawer" (Tom, Dec 2 2026, 3:47 AM CT): top and bottom rails are the
+ * hardcoded 1.6 in (SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN), stiles stay 2.75 in, a
+ * stored railWidth is ignored, and the under-7-inch slab rule does not apply.
+ * Doors under 7 inches stay a plain slab.
  */
 export function dlShakerDoorBox(widthIn: number, heightIn: number, requestedRailIn?: number | null, face: DlShakerBoxFace = "door"): DoorBoxBlueprint {
   if (face !== "drawer" && (heightIn < DL_SHAKER_SLAB_BELOW_IN || widthIn < DL_SHAKER_SLAB_BELOW_IN)) {

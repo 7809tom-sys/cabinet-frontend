@@ -7446,8 +7446,8 @@ export function addCabinet(
     // and stile width from the admin Door Box Blueprint
     // (shared/doorBoxBlueprint.ts -> dlShakerDoorBox), so the Designer cannot cut
     // a frame the blueprint does not describe. Raised panels and glass frames keep
-    // their own geometry. A door under 7 inches is a plain slab. A shaker drawer
-    // front stays five-piece (Tom, Dec 1 2026): 2 in top and bottom rails, 2.75 in stiles.
+    // their own geometry. A door under 7 inches is a plain slab. A five-piece-flat
+    // shaker drawer front (Tom, Dec 2 2026) uses 1.6 in top and bottom rails and 2.75 in stiles.
     const drawerRails = faceRole === "drawer"
       && !forceGlassFrame
       && shakerDoorFamily(doorProfile?.doorStyle) !== "slim-shaker"
