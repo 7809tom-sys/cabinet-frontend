@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { contractorSignInHref } from "../lib/portalSignIn";
 
 const source = readFileSync(
-  new URL("./AffiliateDashboard.tsx", import.meta.url),
+  new URL("./AffiliateLanding.tsx", import.meta.url),
   "utf8",
 );
 const layout = readFileSync(
@@ -16,10 +16,7 @@ const layout = readFileSync(
 
 describe("affiliate page contractor sign-in link", () => {
   it("shows Contractor sign in beside affiliate sign-in at the top of the public page", () => {
-    const landing = source.slice(
-      source.indexOf("function AffiliateLanding"),
-      source.indexOf("function AffiliateStoreUnlinked"),
-    );
+    const landing = source.slice(source.indexOf("function AffiliateLanding"));
     const top = landing.slice(0, landing.indexOf("{/* Hero */}"));
     expect(top).toContain(">Affiliate sign in</Link>");
     expect(top).toContain(">Contractor sign in</Link>");
@@ -29,6 +26,9 @@ describe("affiliate page contractor sign-in link", () => {
     expect(landing).toContain(
       "const contractorHref = contractorSignInHref({ pathname, search, storedRef });",
     );
+    expect(landing).toContain("const applyHref = affiliateSignupHref({ pathname, search, storedRef });");
+    expect(landing).toContain("href={applyHref}");
+    expect(landing).not.toContain('href="/pro-network"');
 
     const chooserAt = landing.indexOf("<PortalSignInChooser />");
     expect(chooserAt).toBeGreaterThan(landing.indexOf("{/* Hero */}"));
@@ -82,11 +82,19 @@ describe("affiliate page contractor sign-in link", () => {
     );
   });
 
+  it("sends /affiliate-signup to the Create Account entry", () => {
+    const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+    expect(app).toContain('path="/affiliate-signup"');
+    expect(app).toContain("<AffiliateSignupRedirect />");
+  });
+
   it("leaves the signed-in affiliate dashboard free of a contractor sign-in link", () => {
-    const dashboard = source.slice(
-      source.indexOf("export default function AffiliateDashboard"),
+    const dashboard = readFileSync(
+      new URL("./AffiliateDashboard.tsx", import.meta.url),
+      "utf8",
     );
-    expect(dashboard).not.toContain("Contractor sign in");
+    const signedIn = dashboard.slice(dashboard.indexOf("export default function AffiliateDashboard"));
+    expect(signedIn).not.toContain("Contractor sign in");
     expect(layout).not.toContain("Contractor sign in");
   });
 });
