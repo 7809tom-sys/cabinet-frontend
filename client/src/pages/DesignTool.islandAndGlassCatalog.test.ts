@@ -215,7 +215,7 @@ describe("DesignTool island scene and glass catalog wiring", () => {
 
 	it("keeps a verified normal wall opening and redirects a shallow island wall cabinet only when Back needs depth", () => {
 	  expect(source).toContain('requestedIslandFace === "back" && island.depth + COLLISION_EPSILON_IN < minimumOpposingIslandDepth');
-	  expect(source).toContain('!requestedIslandFace && !strictDropTarget && !peninsulaRunById(room, finalCab.wallId)) finalCab = snapCabinetSeamOverlap');
+	  expect(source).toContain('!requestedIslandFace && !strictDropTarget && !openSinkSpot && !peninsulaRunById(room, finalCab.wallId)) finalCab = snapCabinetSeamOverlap');
 	  expect(source).toContain('const dropWall = strictPointerPlacement ? (dropTarget.wall ?? activeWall) : activeWall');
 	});
 

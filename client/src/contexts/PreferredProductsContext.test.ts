@@ -11,7 +11,11 @@ describe("PreferredProductsContext catalog classification", () => {
     expect(preferredCategoryForCatalogProduct({ category: "Quartz Slabs (Countertops)", subCategory: null })).toBe("countertop");
     expect(preferredCategoryForCatalogProduct({ category: "Tile & Mosaic", subCategory: "Wall Tile" })).toBe("backsplash");
     expect(preferredCategoryForCatalogProduct({ category: "Sinks & Faucets", subCategory: "Faucets" })).toBe("faucet");
+    expect(preferredCategoryForCatalogProduct({ category: "Sinks & Faucets", subCategory: "Kitchen Faucets" })).toBe("faucet");
     expect(preferredCategoryForCatalogProduct({ category: "Sinks & Faucets", subCategory: "Kitchen Sinks" })).toBe("sink");
+    expect(preferredCategoryForCatalogProduct({ category: "Sinks & Faucets", subCategory: "Sink & Faucet Accessories" })).toBeNull();
+    expect(preferredCategoryForCatalogProduct({ category: "Sinks & Faucets", subCategory: "Bathtubs" })).toBeNull();
+    expect(preferredCategoryForCatalogProduct({ category: "Sinks & Faucets", subCategory: "Bathroom Faucets" })).toBeNull();
     expect(preferredCategoryForCatalogProduct({ category: "Shower & Bath", subCategory: "Showers" })).toBeNull();
   });
 

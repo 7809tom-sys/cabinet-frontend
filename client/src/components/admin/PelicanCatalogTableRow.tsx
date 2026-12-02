@@ -174,7 +174,10 @@ export function PelicanCatalogTableRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className="align-top text-sm text-muted-foreground">{item.category}</TableCell>
+      <TableCell className="align-top text-sm text-muted-foreground">
+        <div>{item.category}</div>
+        {item.subCategory ? <div className="text-xs">{item.subCategory}</div> : null}
+      </TableCell>
       <TableCell className="align-top text-right text-muted-foreground">
         {!sourceBasis && (
           <div data-testid={`pelican-price-required-${item.id}`} className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-left text-[10px] leading-snug text-amber-900">

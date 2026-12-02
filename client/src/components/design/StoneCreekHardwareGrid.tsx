@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  cabinetReceivesDecorativeHardware,
   catalogHardwareStyleId,
   isCatalogCabinetHardwareType,
   type CatalogHardwareSelection,
 } from "@/lib/hardware";
+import { pullOfferDecision } from "@/lib/pullLengthRule";
+import type { PlacedCabinet } from "@/lib/design";
 import { formatPrice } from "@/lib/pelican";
 import { trpc } from "@/lib/trpc";
 
@@ -38,6 +41,7 @@ export function StoneCreekHardwareGrid({
   value,
   onSelect,
   hidePrices,
+  cabinets = [],
 }: {
   open: boolean;
   search: string;
@@ -45,6 +49,8 @@ export function StoneCreekHardwareGrid({
   value: CatalogHardwareSelection | null;
   onSelect: (selection: CatalogHardwareSelection) => void;
   hidePrices: boolean;
+  /** Cabinets this pull would be placed on. Oversized pulls are disabled. */
+  cabinets?: readonly PlacedCabinet[];
 }) {
   const [selectedVariantIds, setSelectedVariantIds] = useState<Record<string, number>>({});
   const { data, isLoading, error } = trpc.hardware.listConfigurations.useQuery(
@@ -57,6 +63,10 @@ export function StoneCreekHardwareGrid({
     { enabled: open },
   );
   const items = ((data?.items ?? []) as HardwareConfiguration[]).filter((item) => isCatalogCabinetHardwareType(item.productType));
+  const receivingCabinets = useMemo(
+    () => cabinets.filter((cabinet) => cabinetReceivesDecorativeHardware(cabinet)),
+    [cabinets],
+  );
 
   if (error) {
     return <div className="py-14 text-center text-sm text-destructive">Could not load {STONE_CREEK_HARDWARE_LABEL}. Please try again.</div>;
@@ -81,8 +91,9 @@ export function StoneCreekHardwareGrid({
         if (!variant) return null;
         const isSelected = value?.vendorProductId === variant.id;
         const title = `${stoneCreekHardwareText(item.collection)} ${item.productType}`.trim();
+        const offer = pullOfferDecision({ productType: item.productType, label: item.label, cabinets: receivingCabinets });
         const choose = () => {
-          if (!catalogHardwareStyleId(item.productType)) return;
+          if (!catalogHardwareStyleId(item.productType) || offer.disabled) return;
           onSelect({
             vendorProductId: variant.id,
             sku: variant.sku,
@@ -98,6 +109,7 @@ export function StoneCreekHardwareGrid({
           <div
             key={item.configurationKey}
             data-testid={`stone-creek-hardware-card-${variant.id}`}
+            data-pull-length-blocked={offer.disabled ? "true" : "false"}
             className={`flex flex-col overflow-hidden rounded-lg border bg-white transition ${isSelected ? "border-[var(--color-gold)] ring-2 ring-[var(--color-gold)]/40" : "border-border"}`}
           >
             <div className="aspect-square bg-muted/30 p-3">
@@ -128,6 +140,7 @@ export function StoneCreekHardwareGrid({
               ) : (
                 <p className="text-[11px] text-muted-foreground">{variant.finish} · {variant.sku}</p>
               )}
+              {offer.disabled && offer.reason && <p data-testid={`pull-length-reason-${variant.id}`} className="text-[11px] font-medium leading-4 text-amber-900">{offer.reason}</p>}
               {!hidePrices && (
                 <p className="text-sm font-bold text-[var(--color-navy)]">
                   {variant.unitPriceCents != null ? formatPrice(variant.unitPriceCents / 100) : "Price unavailable"}
@@ -139,9 +152,11 @@ export function StoneCreekHardwareGrid({
                 variant={isSelected ? "default" : "outline"}
                 className="mt-auto h-8 gap-1 text-xs"
                 data-testid={`stone-creek-hardware-select-${variant.id}`}
+                disabled={offer.disabled}
+                title={offer.reason ?? undefined}
                 onClick={choose}
               >
-                {isSelected ? <><Check className="h-3.5 w-3.5" /> Selected</> : "Use this finish"}
+                {offer.disabled ? "Too long for this cabinet" : isSelected ? <><Check className="h-3.5 w-3.5" /> Selected</> : "Use this finish"}
               </Button>
             </div>
           </div>

@@ -25,6 +25,7 @@ import {
 } from "@/lib/bathroomFixtureCatalog";
 import { filterRowsForBathroomTab } from "@/lib/bathroomTabClassification";
 import { trpc } from "@/lib/trpc";
+import type { PlacedCabinet } from "@/lib/design";
 import {
   PELICAN_STOREFRONT_CATEGORIES,
   CATEGORY_GRADIENT,
@@ -271,6 +272,7 @@ export function SurfacesPickerDialog({
   injectedBathroomRows,
   hardwareSelection = null,
   onSelectHardware,
+  hardwareCabinets = [],
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -323,6 +325,8 @@ export function SurfacesPickerDialog({
   hardwareSelection?: CatalogHardwareSelection | null;
   /** Applies a Hardware tab pick to the design. The Hardware tab shows only when this is passed. */
   onSelectHardware?: (selection: CatalogHardwareSelection) => void;
+  /** Cabinets a hardware pick would be placed on. Oversized pulls are disabled. */
+  hardwareCabinets?: readonly PlacedCabinet[];
 }) {
   const hidePrices = useDesignerPricesHidden();
   const isBathroom = roomType === "bathroom";
@@ -816,6 +820,7 @@ export function SurfacesPickerDialog({
                 value={hardwareSelection}
                 onSelect={onSelectHardware}
                 hidePrices={hidePrices}
+                cabinets={hardwareCabinets}
               />
             ) : (<>
             {/* Tall explanatory panels live inside the scroll area so a short window keeps
