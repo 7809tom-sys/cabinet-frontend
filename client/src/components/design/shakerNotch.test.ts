@@ -184,6 +184,9 @@ describe("shaker notch meshes on built cabinets", () => {
     expect(frameless.strips).toHaveLength(0);
   });
 
+  // A finish crop slug of "driftwood" is not door style 600008 / DL-DW, so this
+  // still uses the generic shaker notch. The style-gated path is covered in
+  // InteractiveRoom3D.driftwoodShaker.test.ts.
   it("draws the notch on Driftwood with no shadow strips; other DL finishes get the notch only", () => {
     const crop = { doorSize: [100, 200] as [number, number], drawerSize: null, drawerSolidColor: null, grainUrl: null };
     const driftwood = build(
