@@ -7,6 +7,13 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { attachPelicanManufacturerSink } from "@/lib/pelicanCadSinkMesh";
+import { deckPlateForPlacedSink } from "@/lib/faucetDeckPlate";
+import {
+  bottomGridRodCount,
+  bottomGridsForPlacedSink,
+  fitBottomGridToOpening,
+  type BottomGridLayout,
+} from "@/lib/sinkBottomGridGeometry";
 import { THREE_D_BLOCKED_MESSAGE, THREE_D_RECONNECTING_MESSAGE, THREE_D_STARTING_MESSAGE, THREE_D_UNAVAILABLE_MESSAGE, ThreeDRendererHost, sizeThreeDRenderer } from "./threeDRendererHost";
 import { useThreeDRendererRecovery } from "./useThreeDRendererRecovery";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
@@ -1596,6 +1603,11 @@ interface Props {
   openings?: WallOpening[];
   /** Countertop sink fixtures from the current 2D plan. */
   sinks?: SinkFixture[];
+  /**
+   * Bottom-grid accessory labels already on this design. A matching placed
+   * Pelican sink draws the grid in its bowl. The grid is not a placed fixture.
+   */
+  bottomGridSurfaceNames?: readonly string[];
   /** Source-measured wall pot-fillers attached to valid range/cooktop walls. */
   potFillers?: PotFillerFixture[];
   /** Island zone, movable furniture, and half walls from the current 2D plan. */
@@ -11186,7 +11198,115 @@ export function farmhouseApronEdgeInsetIn(input: {
 
 const apronEdgeInset = farmhouseApronEdgeInsetIn;
 
-export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlacement?: DeckFaucetPlacement) {
+/**
+ * One oblong deck plate, flat on the counter, with a center hole the faucet
+ * passes through. Width and thickness are the unpublished stand-ins.
+ */
+function deckPlateGeometry(lengthIn: number, widthIn: number, thicknessIn: number, holeDiameterIn: number) {
+  const length = lengthIn * INCH;
+  const breadth = widthIn * INCH;
+  const thickness = thicknessIn * INCH;
+  const x = length / 2;
+  const y = breadth / 2;
+  const radius = Math.min(0.35 * INCH, x * 0.45, y * 0.45);
+  const shape = new THREE.Shape();
+  shape.moveTo(-x + radius, -y);
+  shape.lineTo(x - radius, -y);
+  shape.absarc(x - radius, -y + radius, radius, -Math.PI / 2, 0, false);
+  shape.lineTo(x, y - radius);
+  shape.absarc(x - radius, y - radius, radius, 0, Math.PI / 2, false);
+  shape.lineTo(-x + radius, y);
+  shape.absarc(-x + radius, y - radius, radius, Math.PI / 2, Math.PI, false);
+  shape.lineTo(-x, -y + radius);
+  shape.absarc(-x + radius, -y + radius, radius, Math.PI, Math.PI * 1.5, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, (holeDiameterIn * INCH) / 2, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 12 });
+  geometry.rotateX(-Math.PI / 2);
+  return geometry;
+}
+
+/** Stainless wire grid with a perimeter frame and four rubber feet, sitting on the bowl floor. */
+function addProceduralSinkBottomGrid(
+  addFixtureNode: (node: THREE.Object3D) => void,
+  layout: BottomGridLayout,
+  origin: { x: number; y: number; z: number },
+  stencilRef: number,
+  pelicanProfileId: string | undefined,
+  bowlIndex: number,
+) {
+  const width = layout.widthIn * INCH;
+  const depth = layout.depthIn * INCH;
+  const rodRadius = (layout.rodDiameterIn * INCH) / 2;
+  const frameRadius = (layout.frameDiameterIn * INCH) / 2;
+  const footRadius = (layout.footDiameterIn * INCH) / 2;
+  const footHeight = layout.footHeightIn * INCH;
+  const wireY = footHeight + frameRadius;
+  const group = new THREE.Group();
+  group.position.set(origin.x, origin.y, origin.z);
+  group.renderOrder = 24;
+  group.userData = {
+    sinkBottomGrid: true,
+    fixtureDetail: true,
+    pelicanProfileId,
+    sinkBowlIndex: bowlIndex + 1,
+    gridWidthIn: layout.widthIn,
+    gridDepthIn: layout.depthIn,
+    gridInsetIn: layout.insetIn,
+  };
+  const wireMaterial = sinkInteriorStencilMaterial(new THREE.MeshPhysicalMaterial({
+    color: "#e7eef1",
+    metalness: 0.92,
+    roughness: 0.22,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.25,
+  }), stencilRef);
+  const footMaterial = sinkInteriorStencilMaterial(new THREE.MeshStandardMaterial({
+    color: "#2b2b2b",
+    metalness: 0.05,
+    roughness: 0.85,
+  }), stencilRef);
+  const addWire = (mesh: THREE.Mesh, role: "frame" | "rod") => {
+    mesh.renderOrder = 24;
+    mesh.userData = { sinkBottomGrid: true, sinkBottomGridPart: role, fixtureDetail: true, sinkBowlIndex: bowlIndex + 1 };
+    group.add(mesh);
+  };
+  const bar = (length: number, radius: number, x: number, z: number, axis: "x" | "z", role: "frame" | "rod") => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(length, radius * 2), 8), wireMaterial);
+    if (axis === "x") mesh.rotation.z = Math.PI / 2;
+    else mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(x, wireY, z);
+    addWire(mesh, role);
+  };
+  bar(width, frameRadius, 0, -depth / 2, "x", "frame");
+  bar(width, frameRadius, 0, depth / 2, "x", "frame");
+  bar(depth, frameRadius, -width / 2, 0, "z", "frame");
+  bar(depth, frameRadius, width / 2, 0, "z", "frame");
+  const rodCount = bottomGridRodCount(layout.widthIn);
+  const span = Math.max(0, width - frameRadius * 4);
+  if (rodCount > 0 && span > 0) {
+    const step = span / (rodCount + 1);
+    const rodLength = Math.max(rodRadius * 2, depth - frameRadius * 4);
+    for (let index = 1; index <= rodCount; index += 1) {
+      bar(rodLength, rodRadius, -span / 2 + step * index, 0, "z", "rod");
+    }
+  }
+  const footInsetX = Math.max(0, width / 2 - frameRadius * 3);
+  const footInsetZ = Math.max(0, depth / 2 - frameRadius * 3);
+  for (const x of [-footInsetX, footInsetX]) {
+    for (const z of [-footInsetZ, footInsetZ]) {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(footRadius, footRadius, footHeight, 10), footMaterial);
+      foot.position.set(x, footHeight / 2, z);
+      foot.renderOrder = 24;
+      foot.userData = { sinkBottomGrid: true, sinkBottomGridPart: "foot", fixtureDetail: true, sinkBowlIndex: bowlIndex + 1 };
+      group.add(foot);
+    }
+  }
+  addFixtureNode(group);
+}
+
+export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlacement?: DeckFaucetPlacement, options?: { bottomGridSurfaceNames?: readonly string[] }) {
   const width = sink.width * INCH;
   const depth = sink.depth * INCH;
   const { x: centerX, z: centerZ, countertopTop, rotation } = sinkFixtureTransform(sink);
@@ -11356,6 +11476,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       default: return { x: bowlX + rightOffset, z: bowlZ - backOffset };
     }
   };
+  const bottomGridLayouts = bottomGridsForPlacedSink(sink, options?.bottomGridSurfaceNames ?? []);
   bowlOffsets.forEach((lateralOffset, bowlIndex) => {
     const bowlX = centerX + (lateralIsX ? lateralOffset : 0);
     const bowlZ = centerZ + (lateralIsX ? 0 : lateralOffset);
@@ -11391,6 +11512,25 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     bowlFloor.renderOrder = 21;
     bowlFloor.userData = { sinkBowlFloor: true, visibleSinkBowlBottom: true, recessedDepthIn: bowlHeightForIndex / INCH, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
     addFixtureNode(bowlFloor);
+    const gridLayout = bottomGridLayouts.find((entry) => entry.bowlIndex === bowlIndex);
+    if (gridLayout) {
+      // Left and right walls swap the plan axes. The grid's width stays the
+      // bowl's left-to-right span in the rendered floor.
+      const rendered = lateralIsX
+        ? gridLayout
+        : { ...gridLayout, widthIn: gridLayout.depthIn, depthIn: gridLayout.widthIn };
+      const fitted = fitBottomGridToOpening(rendered, floorInset.bottomWidth / INCH, floorInset.bottomDepth / INCH);
+      if (fitted) {
+        addProceduralSinkBottomGrid(
+          addFixtureNode,
+          fitted,
+          { x: bowlX, y: countertopTop - bowlHeightForIndex + 0.014 + 0.0125, z: bowlZ },
+          sinkStencilRef,
+          sink.pelicanProfileId,
+          bowlIndex,
+        );
+      }
+    }
     const drainRadius = Math.min(1.75 * INCH, bowlInnerWidth * 0.12, bowlInnerDepth * 0.12);
     const drainMaterial = sinkInteriorStencilMaterial(steel.clone(), sinkStencilRef);
     drainMaterial.color.set(isGunmetalBlack ? "#0d1012" : "#556168");
@@ -11585,6 +11725,30 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   const backLength = Math.hypot(faucet.back.x, faucet.back.z) || 1;
   const forward = { x: -faucet.back.x / backLength, z: -faucet.back.z / backLength };
   const side = { x: -forward.z, z: forward.x };
+  const deckPlate = deckPlateForPlacedSink(sink);
+  if (deckPlate) {
+    const plate = new THREE.Mesh(
+      deckPlateGeometry(deckPlate.lengthIn, deckPlate.widthIn, deckPlate.thicknessIn, deckPlate.centerHoleDiameterIn),
+      faucetMaterial.clone(),
+    );
+    plate.position.set(faucet.x, countertopTop, faucet.z);
+    const yaw = Math.atan2(-side.z, side.x);
+    plate.rotation.y = rotatesFixture ? yaw - rotation : yaw;
+    plate.renderOrder = 25;
+    plate.userData = {
+      sinkDeckPlate: true,
+      fixtureDetail: true,
+      deckPlateLengthIn: deckPlate.lengthIn,
+      deckPlateWidthIn: deckPlate.widthIn,
+      deckPlateThicknessIn: deckPlate.thicknessIn,
+      deckPlateFamily: deckPlate.family,
+      deckPlateSpreadIn: deckPlate.spreadIn,
+      deckPlateFinish: deckPlate.finish,
+      deckPlateApproximateWidth: true,
+      deckPlateCenterHole: true,
+    };
+    addFixtureNode(plate);
+  }
   const overallHeight = Math.max(0.25, sink.faucetOverallHeight * INCH);
   const reach = Math.max(0.1, sink.faucetSpoutLength * INCH);
   const outletHeight = Math.max(0.08, sink.faucetSpoutHeight * INCH);
@@ -14167,6 +14331,7 @@ function ThreeDFloorMaterialControl({
 // Shared default for every omitted array prop. A fresh `[]` per render is a new
 // identity in the scene effect's dependencies and rebuilds the whole 3D room.
 const NO_ITEMS: never[] = [];
+const NO_BOTTOM_GRID_NAMES: readonly string[] = [];
 
 /** The designer opens its 3D view on load when the URL asks for it, so the customer's reload lands back in 3D. */
 function reopenThreeDAfterReload() {
@@ -14175,7 +14340,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -15254,7 +15419,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       countertopSurfaces(renderedPlaced, room, island, ponyWalls),
       sinks,
     );
-    for (const sink of sinks) addSinkFixture(catalogRoot, sink, resolveDeckFaucetPlacement(sink, room, openings, faucetCountertops));
+    for (const sink of sinks) addSinkFixture(catalogRoot, sink, resolveDeckFaucetPlacement(sink, room, openings, faucetCountertops), { bottomGridSurfaceNames });
     for (const potFiller of potFillers) {
       const mountedRange = potFillerMountedRange(potFiller, placed, room, island);
       if (mountedRange) addPotFillerFixture(catalogRoot, potFiller, mountedRange, room);
@@ -15352,7 +15517,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       if (controlsRef.current === controls) controlsRef.current = null;
       if (catalogRootRef.current === catalogRoot) catalogRootRef.current = null;
     };
-  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl]);
+  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
 
   // A catalog filler has already passed geometry/collision validation before this
 	  // cue runs. Animate only its visual group, so the final coordinates and the

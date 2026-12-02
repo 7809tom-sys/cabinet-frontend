@@ -131,6 +131,7 @@ import {
 import { mergeBathroomFaucetRows } from "@/lib/bathroomFixtureCatalog";
 import { cabinetFixtureRemoval, planSupportsCountertop, surfaceIdsToDropWithFixtures } from "@/lib/bathroomVanityRemoval";
 import { bottomGridsForSink } from "@/lib/sinkBottomGrid";
+import { selectedBottomGridLabels } from "@/lib/sinkBottomGridGeometry";
 import { canAdminReviewSavedDesign } from "@/lib/designAccess";
 import {
   DEFAULT_FRESH_LAYOUT_PRESET_ID,
@@ -1830,6 +1831,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [bathroomBrowseRole, setBathroomBrowseRole] = useState<RecommendedRole>("toilet-bidet");
   const [sinkOptionsOpen, setSinkOptionsOpen] = useState(false);
   const [selectedSurfaces, setSelectedSurfaces] = useState<SelectedSurface[]>([]);
+  // Bottom grids stay cart lines. The 3D view reads these labels and draws the
+  // grid inside a matching bowl; the floor plan never receives a fixture.
+  const bottomGridSurfaceNames = useMemo(
+    () => selectedBottomGridLabels(selectedSurfaces),
+    [selectedSurfaces],
+  );
   // Older saved designs and the opt-in Surfaces hand-off persisted the product
   // identity before the approved material-only swatch field was available.
   // Resolve the current source record on load so a verified saved product
@@ -11929,7 +11936,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [pendingWallMountedFaucet, setPendingWallMountedFaucet] = useState<SinkDialogProduct | null>(null);
   const [faucetWallMountHeightText, setFaucetWallMountHeightText] = useState("");
   // Pelican sells a matching stainless bottom grid for many sink models as its
-  // own accessory SKU. It is an optional cart line, never a room object.
+  // own accessory SKU. It is an optional cart line, never a placed fixture.
   const [pendingBottomGrid, setPendingBottomGrid] = useState<SinkDialogProduct | null>(null);
   // Pending range top type selected in the "range-type" step, waiting for product selection.
   const [pendingRangeTopType, setPendingRangeTopType] = useState<"gas" | "electric" | "induction" | "smooth-top" | null>(null);
@@ -18082,6 +18089,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      roomOverride={deferredCountertopGeometry.room}
       openings={openings}
       sinks={deferredCountertopGeometry.sinks}
+      bottomGridSurfaceNames={bottomGridSurfaceNames}
       potFillers={potFillers}
       island={deferredCountertopGeometry.island}
       furniture={furniture}
@@ -25207,7 +25215,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             ...(sinkProduct ? [{ id: sinkProduct.id, pelicanCode: sinkProduct.pelicanCode, slug: sinkProduct.slug, name: sinkProduct.name, category: sinkProduct.category, subCategory: sinkProduct.subCategory, size: sinkProduct.size, imageUrl: sinkProduct.imageUrl, sellPrice: sinkProduct.sellPrice }] : []),
             ...(faucetProduct ? [{ id: faucetProduct.id, pelicanCode: faucetProduct.pelicanCode, slug: faucetProduct.slug, name: faucetProduct.name, category: faucetProduct.category, subCategory: faucetProduct.subCategory, size: faucetProduct.size, imageUrl: faucetProduct.imageUrl, sellPrice: faucetProduct.sellPrice }] : []),
             // A bottom grid is a cart line only. It never becomes a placed
-            // fixture, so the drawing and the 3D scene stay unchanged.
+            // fixture, so the floor plan and elevation stay unchanged. The 3D
+            // view draws it in the bowl from this selected surface.
             ...(bottomGridProduct && sinkProduct ? [{ id: bottomGridProduct.id, pelicanCode: bottomGridProduct.pelicanCode, slug: bottomGridProduct.slug, name: bottomGridProduct.name, category: bottomGridProduct.category, subCategory: bottomGridProduct.subCategory, size: bottomGridProduct.size, imageUrl: bottomGridProduct.imageUrl, sellPrice: bottomGridProduct.sellPrice }] : []),
           ];
           setSelectedSurfaces((prevSurfaces) => [
@@ -25394,7 +25403,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="text-sm font-semibold text-foreground">Add a bottom grid? <span className="font-normal text-muted-foreground">Optional</span></div>
-                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">Protects the bowl. Goes on the quote and cart only, never in the drawing.</p>
+                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">Protects the bowl. Stays a quote and cart line — the floor plan does not add a fixture. The 3D view shows it in the bowl.</p>
                         </div>
                         {pendingBottomGrid && (
                           <button type="button" className="shrink-0 text-[11px] font-medium text-[#8a6828] underline" onClick={() => setPendingBottomGrid(null)}>Remove</button>
@@ -26965,6 +26974,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 roomOverride={room}
                 openings={openings}
                 sinks={sinks}
+                bottomGridSurfaceNames={bottomGridSurfaceNames}
                 potFillers={potFillers}
                 island={island}
                 furniture={furniture}

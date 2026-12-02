@@ -783,6 +783,31 @@ export function verifiedPelicanFaucetProfile(code: string | null | undefined): V
   return VERIFIED_PELICAN_FAUCETS[normalized] ?? null;
 }
 
+const FAUCET_ID_FINISH_SUFFIX: Record<string, string> = {
+  "brushed-nickel": "BN",
+  chrome: "CHR",
+  "matte-black": "MB",
+  "brushed-gold": "BG",
+  "oil-rubbed-bronze": "ORB",
+};
+
+/**
+ * A placed sink stores the faucet profile id, not the catalog SKU. Listed
+ * kitchen faucets match on that id. A vanity faucet id is rebuilt into the
+ * SKU the vanity catalog already resolves, so an unknown id stays unresolved.
+ */
+export function verifiedPelicanFaucetProfileById(id: string | null | undefined): VerifiedPelicanFaucetProfile | null {
+  const key = (id ?? "").trim();
+  if (!key) return null;
+  const listed = Object.values(VERIFIED_PELICAN_FAUCETS).find((profile) => profile.id === key);
+  if (listed) return listed;
+  const vanity = key.match(/^pelican-(pl-\d+)-(?:cascade-)?vanity-([a-z-]+)$/i);
+  if (!vanity) return null;
+  const suffix = FAUCET_ID_FINISH_SUFFIX[vanity[2]!.toLowerCase()];
+  if (!suffix) return null;
+  return verifiedPelicanFaucetProfile(`${vanity[1]!.toUpperCase()} ${suffix}`);
+}
+
 const VANITY_FAUCET_FINISHES: Record<string, VerifiedPelicanFaucetProfile["finish"]> = {
   BN: "brushed-nickel", CHR: "chrome", MB: "matte-black", BG: "brushed-gold", ORB: "oil-rubbed-bronze",
 };
