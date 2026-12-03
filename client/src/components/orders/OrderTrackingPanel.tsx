@@ -1,12 +1,19 @@
+import { useState } from "react";
+import { toast } from "sonner";
 import { affiliateStoreInput } from "@/lib/affiliateSiteScope";
 import { trpc } from "@/lib/trpc";
+import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
-import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Check, Loader2, Send } from "lucide-react";
 
 export type TrackedOrder = {
   id: number;
   requestNumber: string;
   status: string;
+  paidAt: string | Date | null;
+  /** Merchandise + freight (unless pickup) + tax: what the payment link collects. */
+  amountDue?: number;
   customerName: string | null;
   customerEmail: string | null;
   styleName: string | null;
@@ -38,14 +45,50 @@ export function OrderTrackingPanel({
   previewOrders = null,
   heading = "Your orders",
   affiliateId,
+  canSendPaymentLink = false,
 }: {
   previewOrders?: TrackedOrder[] | null;
   heading?: string;
   /** Store desk. Omit on account and contractor pages so the list is only orders that person placed. */
   affiliateId?: number;
+  /** Store owner or admin: offer a payment link on orders that are still unpaid. */
+  canSendPaymentLink?: boolean;
 }) {
   const query = trpc.orderTracking.list.useQuery(affiliateStoreInput(affiliateId), { enabled: previewOrders == null, retry: false });
   const orders = previewOrders ?? query.data ?? [];
+  const [sendingOrderId, setSendingOrderId] = useState<number | null>(null);
+  const paymentLink = serverApi.orders.paymentLink.useMutation({
+    onSuccess: async ({ url, emailedTo, viaAffiliate }) => {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* clipboard blocked; the toasts still carry the result */
+      }
+      setSendingOrderId(null);
+      if (emailedTo) {
+        toast.success(`Payment link emailed to ${emailedTo}`, {
+          description: viaAffiliate
+            ? "Sent from your store mailbox. A copy is on your clipboard."
+            : "A copy is on your clipboard.",
+        });
+      } else {
+        toast.success("Payment link copied — no customer email on this order", { description: url });
+      }
+    },
+    onError: (error) => {
+      setSendingOrderId(null);
+      toast.error(error.message ?? "Could not create a payment link");
+    },
+  });
+
+  function sendPaymentLink(order: TrackedOrder) {
+    const amount = order.amountDue
+      ?? (order.invoice.merchandise + order.invoice.freight + (order.invoice.tax ?? 0));
+    const who = order.customerName?.trim() || order.customerEmail?.trim() || "the customer";
+    if (!window.confirm(`Send a ${money(amount)} payment link to ${who}?`)) return;
+    setSendingOrderId(order.id);
+    paymentLink.mutate({ id: order.id });
+  }
 
   return (
     <section className="space-y-4">
@@ -69,7 +112,23 @@ export function OrderTrackingPanel({
                     {order.styleName ? ` · ${order.styleName}` : ""}
                   </p>
                 </div>
-                <Badge variant="outline" className="capitalize">{order.status}</Badge>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {canSendPaymentLink && order.paidAt === null && (order.amountDue ?? 0) > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => sendPaymentLink(order)}
+                      disabled={sendingOrderId === order.id}
+                    >
+                      {sendingOrderId === order.id
+                        ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        : <Send className="mr-1.5 h-3.5 w-3.5" />}
+                      {sendingOrderId === order.id ? "Sending link\u2026" : "Send payment link"}
+                    </Button>
+                  ) : null}
+                  <Badge variant="outline" className="capitalize">{order.status}</Badge>
+                </div>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {order.timeline.map((step) => (
@@ -128,6 +187,8 @@ export const SAMPLE_TRACKED_ORDERS: TrackedOrder[] = [
     id: 1042,
     requestNumber: "CD-1042",
     status: "confirmed",
+    paidAt: null,
+    amountDue: 1918.4,
     customerName: "Ada Lovelace",
     customerEmail: "ada@example.com",
     styleName: "Shaker White",

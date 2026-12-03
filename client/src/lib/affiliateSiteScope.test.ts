@@ -74,7 +74,7 @@ describe("affiliate site scope wiring", () => {
     const dashboard = source("client/src/pages/AffiliateDashboard.tsx");
     expect(dashboard).toContain('<MyCustomersPanel affiliateId={null} house initialCustomerKey={params.get("customer")} canAssist />');
     expect(dashboard).toContain("<SampleOrderDesk mode=\"affiliate\" affiliateId={affiliate.id} />");
-    expect(dashboard).toContain("<OrderTrackingPanel heading=\"Order status\" affiliateId={affiliate.id} />");
+    expect(dashboard).toContain('<OrderTrackingPanel heading="Order status" affiliateId={affiliate.id} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />');
     expect(dashboard).toContain("<AddContractorPanel affiliateId={affiliate.id} />");
     expect(dashboard).toContain("<MyCustomersPanel affiliateId={affiliate.id} initialCustomerKey={params.get(\"customer\")} canAssist={access.accessDesigner} />");
   });

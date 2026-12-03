@@ -36,10 +36,21 @@ export type ServerContract = {
   };
   orders: {
     /**
-     * Creates a hosted Stripe Checkout link for an unpaid order and emails it to
-     * the order's customer address when one exists. Admin-only; refuses orders
+     * Creates a hosted Stripe Checkout link for an unpaid order and emails the
+     * customer a friendly payment link. Admins may use it on any order; an
+     * affiliate owner only on an order from their own store. Refuses orders
      * that are already paid or have no payable total.
      */
+    paymentLink: {
+      useMutation: (options?: {
+        onSuccess?: (data: { url: string; emailedTo?: string | null; viaAffiliate?: boolean }) => void;
+        onError?: (error: { message?: string }) => void;
+      }) => {
+        mutate: (input: { id: number }) => void;
+        isPending: boolean;
+      };
+    };
+    /** Admin-only alias of paymentLink, used by the admin order page. */
     adminPaymentLink: {
       useMutation: (options?: {
         onSuccess?: (data: { url: string; emailedTo?: string | null }) => void;

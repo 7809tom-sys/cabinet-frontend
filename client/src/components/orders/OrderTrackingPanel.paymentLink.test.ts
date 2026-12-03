@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const panel = readFileSync(resolve(process.cwd(), "client/src/components/orders/OrderTrackingPanel.tsx"), "utf8");
+const dashboard = readFileSync(resolve(process.cwd(), "client/src/pages/AffiliateDashboard.tsx"), "utf8");
+const contract = readFileSync(resolve(process.cwd(), "client/src/lib/server-contract.ts"), "utf8");
+
+describe("affiliate order card payment link", () => {
+  it("offers the payment link only on an unpaid order for an owner or admin", () => {
+    expect(panel).toContain("canSendPaymentLink = false");
+    expect(panel).toContain("canSendPaymentLink && order.paidAt === null && (order.amountDue ?? 0) > 0");
+    expect(panel).toContain("Send payment link");
+    expect(panel).toContain("serverApi.orders.paymentLink.useMutation");
+    expect(panel).toContain("paymentLink.mutate({ id: order.id })");
+    expect(panel).toContain("Sending link");
+  });
+
+  it("copies the link and tells the affiliate whether it was emailed", () => {
+    expect(panel).toContain("amountDue?: number");
+    expect(panel).toContain("window.confirm(`Send a ${money(amount)} payment link to ${who}?`)");
+    expect(panel).toContain("navigator.clipboard.writeText(url)");
+    expect(panel).toContain("Payment link emailed to ${emailedTo}");
+    expect(panel).toContain("Sent from your store mailbox. A copy is on your clipboard.");
+    expect(panel).toContain("Payment link copied — no customer email on this order");
+  });
+
+  it("keeps the customer and contractor pages read-only", () => {
+    expect(panel).toContain("paidAt: string | Date | null");
+    expect(panel).toContain("paidAt: null");
+    expect(dashboard).toContain(
+      "<OrderTrackingPanel heading=\"Order status\" affiliateId={affiliate.id} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />",
+    );
+    expect(contract).toContain("paymentLink:");
+    expect(contract).toContain("viaAffiliate?: boolean");
+  });
+});
