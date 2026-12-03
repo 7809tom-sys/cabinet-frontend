@@ -12,6 +12,7 @@ import {
   type PlanAnnotation,
 } from "@/lib/design";
 import type { HardwareStyleId } from "@/lib/hardware";
+import { parsePullLengthIn } from "@/lib/pullLengthRule";
 import { combinedFillerNote, fillerCutSourceFor, isCombinedSmallFiller } from "@/lib/fillerBilling";
 import {
   designerDraftActiveKey,
@@ -63,6 +64,7 @@ interface DraftSnapshot {
   backsplashMaterialId?: string | null;
   flooringMaterialId?: string | null;
   hardwareStyleId?: HardwareStyleId | null;
+  catalogHardwareSelection?: { configurationLabel?: string | null } | null;
   annotations?: PlanAnnotation[];
   roomType?: string;
 }
@@ -312,6 +314,7 @@ export default function DesignPresentation() {
                 countertopMaterialId={draft.countertopMaterialId}
                 backsplashMaterialId={draft.backsplashMaterialId}
                 hardwareStyleId={draft.hardwareStyleId}
+                hardwarePullLengthIn={parsePullLengthIn(draft.catalogHardwareSelection?.configurationLabel)}
                 hideSwitcher={true}
                 showProductCodes={hasFullDocumentAccess}
               />

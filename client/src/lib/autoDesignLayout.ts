@@ -17,7 +17,7 @@ import {
   type WallLabel,
 } from "./autoDesignAutoBuild";
 import { seatAutoDesignCornerFromCatalog } from "./autoDesignCornerPlacement";
-import { matchUppersToBases } from "./autoDesignUpperMatch";
+import { isThinSpacer, matchUppersToBases, slideRangeForBridgeBoard } from "./autoDesignUpperMatch";
 import { applyLazySusanCornerUppers } from "./autoDesignLazySusanCornerUppers";
 import { applyGlassUpperPreference, autoDesignGlassOffered } from "./autoDesignFormOptions";
 import { autoDesignGlassWidths, onlyGlassCapableUppers, onlyWidthsIn } from "./autoDesignGlassWidths";
@@ -63,6 +63,7 @@ import { autoDesignRangeNeedsVentilation } from "./autoDesignRangeHood";
 import { budgetSlideRefrigeratorToWallEnd, buildMandatoryAutoDesignRefrigeratorBay, holdRefrigeratorPanelsOnWall } from "./autoDesignRefrigeratorBay";
 import { clampRefrigeratorAssemblyToPanels } from "./refrigeratorPanelClamp";
 import { autoDesignSinkWindow, windowOverlapsReservation } from "./autoDesignSinkWindow";
+import { SINK_UNDER_WINDOW_CORNER_CLEAR_IN, centerSinkUnderWallWindow } from "./autoDesignSinkUnderWindow";
 import { resolveAutoDesignSinkBase, type AutoDesignSinkProduct } from "./autoDesignSink";
 import { pickBudgetDefaultSink, pickBudgetSinkBase } from "./autoDesignBudgetSink";
 import { applyDishwasherRunEndRule } from "./autoDesignDishwasherRunEnd";
@@ -83,7 +84,7 @@ import { buildAutoDesignWallCabinets, catalogMatchingWallDesignHeight, enforceFo
 import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRangeFill";
 import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
-import { tightenRunOpenings } from "./autoDesignTightenOpenings";
+import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
@@ -396,6 +397,7 @@ function reSeatSinkFixtures(
       faucetSpoutHeight: sink.faucetSpoutHeight,
       faucetFinish: sink.faucetFinish,
       faucetForm: sink.faucetForm,
+      drainStopperRemoved: sink.drainStopperRemoved,
     };
   });
   return { sinks: changed ? next : [...sinks], changed, notes };
@@ -843,6 +845,8 @@ function inches(value: number): string {
 
 /** The refrigerator opening the bridge boards create (Tom, Nov 20 2026: to = 37 inches). */
 export const FRIDGE_OPENING_TARGET_IN = 37;
+/** How far Auto Design may slide a measured range away from the refrigerator to open its landing base. */
+export const AUTO_DESIGN_RANGE_LANDING_MAX_SHIFT_IN = 12;
 
 export function runAutoDesignLayout(rawArgs: {
   input: AutoDesignInputs;
@@ -1297,6 +1301,8 @@ export function runAutoDesignLayout(rawArgs: {
     }
   }
   let sinkWindow: WallOpening | null = null;
+  // A sink base centered under a window keeps that spot: the 2 in wiggle slid it back off center.
+  const sinkUnderWindowUids: string[] = [];
   if (input.sinkWindowCenter && sinkBase) {
     const sinkWall = cabinetWall(sinkBase, room);
     const existingWindow = openings.find((opening) => opening.kind === "window" && opening.side === sinkWall) ?? null;
@@ -1312,6 +1318,7 @@ export function runAutoDesignLayout(rawArgs: {
         working = working.map((item) => item.uid === sinkBase.uid ? { ...item, ...spot } : item);
         sinks = sinks.map((sink) => ({ ...sink, x: sink.x + dx, y: sink.y + dy }));
         notes.push(`The sink base was centered under the existing window on ${sinkWall}.`);
+        sinkUnderWindowUids.push(sinkBase.uid);
       }
     } else {
       const proposedWindow = autoDesignSinkWindow({ sink: sinkBase, room, uid: makeUid() });
@@ -1324,6 +1331,32 @@ export function runAutoDesignLayout(rawArgs: {
         notes.push("The sink window was not created because it would overlap an existing door or window on that wall.");
       } else sinkWindow = proposedWindow;
     }
+  } else if (sinkBase && !budgetFriendly && !lockedAnchorKinds(input.intake).includes("sink")) {
+    // Tom, Dec 1 2026 (t1156u/t1157u): a window drawn on the sink wall was ignored
+    // unless the sink-window check mark was on, so the sink sat off to one side of
+    // the window. The sink centers under a window on its wall whenever the slide is
+    // clear; the dishwasher beside the sink base travels with it. Budget builds keep
+    // their economic-corner sink slide (keep-clear), so they are left alone here.
+    const centered = centerSinkUnderWallWindow({
+      placed: working, room, openings, sinkBase,
+      reserved: [
+        // The corner square plus the 3 in corner filler stays clear (the same 27 in the economic corner keeps).
+        ...autoDesignInsideCornerReservations(room, selectedWalls, SINK_UNDER_WINDOW_CORNER_CLEAR_IN),
+        ...(refrigeratorReservation ? [{ wallId: refrigeratorReservation.wall, start: refrigeratorReservation.start, end: refrigeratorReservation.end }] : []),
+      ],
+      wallLabel: (wallId) => autoDesignWallNameByEngineId(room, input.originCorner, input.runDirection)[wallId] ?? wallId,
+    });
+    if (centered.moved) {
+      working = centered.placed;
+      sinkUnderWindowUids.push(sinkBase.uid);
+      sinks = sinks.map((sink) => ({ ...sink, x: sink.x + centered.dx, y: sink.y + centered.dy }));
+      for (const [uid, delta] of Array.from(centered.alongDeltas)) {
+        const index = anchorOrigins.findIndex((origin) => origin.uid === uid);
+        if (index >= 0) anchorOrigins[index] = { ...anchorOrigins[index]!, originalStart: anchorOrigins[index]!.originalStart + delta };
+      }
+    }
+    if (centered.note) notes.push(centered.note);
+    if (centered.finding) reviewFindings.push(centered.finding);
   }
 
   let workingOpenings = sinkWindow ? [...openings, sinkWindow] : openings;
@@ -1606,7 +1639,7 @@ export function runAutoDesignLayout(rawArgs: {
     openings: stageOpenings,
     catalog: stage.straightBaseCatalog,
     origins: stage.anchorOrigins,
-    lockedUids: [],
+    lockedUids: sinkUnderWindowUids,
     fixedUids: fixedAnchorUids,
   });
   working = wiggle.placed;
@@ -1619,6 +1652,14 @@ export function runAutoDesignLayout(rawArgs: {
     // this stage either. It only protected a pre-existing refrigerator before, so a
     // "No" on the range hookup was still overruled here.
     fixedUids: fixedAnchorUids,
+    // Tom, Dec 1 2026 (t1156u/t1157u): the range was left tight against the
+    // refrigerator panel with only a sliver. The range (never the refrigerator)
+    // slides away until a real 15 in landing base fits (Rich via Tom, Nov 26 2026:
+    // shift the range to open the landing), up to 12 in from its measured spot.
+    rangeFirst: {
+      maxShiftIn: AUTO_DESIGN_RANGE_LANDING_MAX_SHIFT_IN,
+      keepClearSpans: [...economyClaims, ...autoDesignInsideCornerReservations(room, runWalls)],
+    },
   });
   working = separated.placed;
   let reservation = stage.refrigeratorReservation;
@@ -2298,6 +2339,11 @@ export function runAutoDesignLayout(rawArgs: {
     });
     working = matchedAfterRepack.placed;
     notes.push(...matchedAfterRepack.notes);
+    // Keep what this pass says about a run it re-tiled around a window or a bridge board: the final
+    // pass finds that run already matched and says nothing, so dropping it lost the only report. Its
+    // "kept" findings are not carried over: later passes can still fix those runs, and the final pass
+    // reports whichever are still true.
+    reviewFindings.push(...matchedAfterRepack.findings.filter((finding) => finding.code.startsWith("upper-narrowed-for-")));
     // The openings and dead corners named before this pass were re-planned; keep only what is still true.
     const stale = new Set(["leftover-real-cabinets-first", "real-cabinets-before-filler"]);
     for (let i = reviewFindings.length - 1; i >= 0; i--) {
@@ -2580,7 +2626,8 @@ export function runAutoDesignLayout(rawArgs: {
   });
   working = matchedFinal.placed;
   notes.push(...matchedFinal.notes);
-  reviewFindings.push(...matchedFinal.findings);
+  reviewFindings.push(...matchedFinal.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
+    && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
   // Lazy Susan corner uppers (Tom, Nov 18 2026; see autoDesignLazySusanCornerUppers).
   // Runs after the last upper re-tile so nothing later replaces or merges these pieces.
   const lazySusanUppers = applyLazySusanCornerUppers({
@@ -2764,6 +2811,41 @@ export function runAutoDesignLayout(rawArgs: {
       refrigeratorBayWarnings.push(`Bridge area: the ${gap.side} side of ${gap.masterCode} leaves a ${Math.round(gap.gapIn * 8) / 8}″ gap against the wall, over the 3″ filler. No second filler was added; this needs Tom's answer.`);
     }
   }
+  // Last word on the uppers (Tom, Dec 1 2026, 4:29 / 4:42 PM CT: "put a W2430 above the B24", "use wiggle room"). The
+  // passes above can still move the bases after the match pass (slide toward the corner, minimum filler), so the
+  // uppers are matched once more on the finished base layer. In standard mode the range slides into the filler
+  // beside it, inside the range's own 3 in wiggle, so the bridge, its 3/4 in board and the next upper all land on
+  // the base seams; where it cannot, the bridge board slides 3/4 in instead (see autoDesignUpperMatch).
+  if (!budgetFriendly) {
+    const rangeWiggleLocked = Boolean(input.intake) && lockedAnchorKinds(input.intake).includes("stove");
+    const rangeSlide = slideRangeForBridgeBoard({
+      placed: working, room, heightIn: upperResult.heightUsedIn,
+      rangeRoomIn: (range) => {
+        if (rangeWiggleLocked || fixedAnchorUids.includes(range.uid)) return { left: 0, right: 0 };
+        const used = fifteenRepackMoves.filter((move) => move.uid === range.uid).reduce((sum, move) => sum + move.deltaAlongIn, 0)
+          + wiggle.moves.filter((move) => move.uid === range.uid).reduce((sum, move) => sum + move.deltaAlongIn, 0);
+        return { left: Math.max(0, 3 + used), right: Math.max(0, 3 - used) };
+      },
+    });
+    working = rangeSlide.placed;
+    notes.push(...rangeSlide.notes);
+    fifteenRepackMoves.push(...rangeSlide.moves);
+  }
+  // Only where a bridge board is in play; every other wall keeps the result of the earlier match.
+  const hasBridgeBoard = !budgetFriendly && working.some((item) => {
+    const wall = cabinetWall(item, room);
+    return Boolean(wall) && isThinSpacer(item, wallRunSpan(item, wall!, room));
+  });
+  const matchedLast = !hasBridgeBoard ? { placed: working, notes: [] as string[], findings: [] as typeof reviewFindings } : matchUppersToBases({
+    placed: working, room, openings: workingOpenings, wallCatalog: args.wallCatalog,
+    heightIn: upperResult.heightUsedIn, styleId: args.styleId, makeUid,
+    glass: hasPreference(input.intake, "glass-uppers"),
+    snapBridgeBoard: !budgetFriendly,
+  });
+  working = matchedLast.placed;
+  notes.push(...matchedLast.notes.filter((note) => !notes.includes(note)));
+  reviewFindings.push(...matchedLast.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
+    && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];
   if (economyCorners.length > 0) {
@@ -2851,6 +2933,7 @@ export function runAutoDesignLayout(rawArgs: {
     }
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));
+  reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   return {
     ok: true,
     // The plan the build returns is the whole plan, including any fixed anchor

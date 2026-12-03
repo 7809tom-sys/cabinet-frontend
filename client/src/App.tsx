@@ -11,12 +11,11 @@ import { StorefrontEmbed } from "@/components/storefront/StorefrontEmbed";
 import { StorefrontSocialIcons } from "@/components/storefront/StorefrontSocialIcons";
 import { StoreCornerMenu } from "@/components/storefront/StoreCornerMenu";
 import { GoogleAnalyticsTracker } from "@/components/GoogleAnalyticsTracker";
-import DesignerHistoryNav from "@/components/design/DesignerHistoryNav";
 import { DesignerErrorBoundary } from "@/components/design/DesignerErrorBoundary";
 import { AffiliatePublishedFeature } from "@/components/affiliate/AffiliatePublishedFeature";
-import { useDesignerCanvasOnly } from "@/hooks/useDesignerCanvasOnly";
 import Home from "@/pages/Home";
 import NotFound from "@/pages/NotFound";
+import AffiliateEntry, { AffiliateSignupRedirect } from "@/pages/AffiliateEntry";
 import FaqPage from "@/pages/FaqPage";
 import InvoicePage from "@/pages/InvoicePage";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -73,7 +72,6 @@ const StorefrontPreview = lazy(() => import("@/pages/StorefrontPreview"));
 const DistributorPreview = lazy(() => import("@/pages/DistributorPreview"));
 import { demoDesignerCatalogFilter } from "@/lib/demoDesignerCatalog";
 const DistributorDesignerShell = lazy(() => import("@/pages/DistributorPreview").then((m) => ({ default: m.DistributorDesignerShell })));
-const AffiliateDashboard = lazy(() => import("@/pages/AffiliateDashboard"));
 const ContractorDashboard = lazy(() => import("@/pages/ContractorDashboard"));
 const Cart = lazy(() => import("@/pages/Cart"));
 const VendorPortal = lazy(() => import("@/pages/VendorPortal"));
@@ -88,6 +86,7 @@ const Account = lazy(() => import("@/pages/Account"));
 const StoreAccount = lazy(() => import("@/pages/StoreAccount"));
 const CustomerFeaturePreview = lazy(() => import("@/pages/CustomerFeaturePreview"));
 const PelicanCadPreview = lazy(() => import("@/pages/PelicanCadPreview"));
+const PelicanCatalogRowPreview = lazy(() => import("@/pages/PelicanCatalogRowPreview"));
 const PlanSheet = lazy(() => import("@/pages/PlanSheet"));
 const FeeSystemDoc = lazy(() => import("@/pages/FeeSystemDoc"));
 const Surfaces = lazy(() => import("@/pages/Surfaces"));
@@ -261,9 +260,6 @@ function DesignerRoute() {
     setDesignerAdminChecked(true);
   }, [designerAuthLoading, designerAuthUser]);
   const affiliateSlug = new URLSearchParams(search).get("affiliate")?.trim() || null;
-  // Canvas-only mode published by the Designer (it owns the toggle). The history
-  // row is a sibling of the Designer, so it reads the flag instead of a prop.
-  const [designerCanvasOnly] = useDesignerCanvasOnly();
   if (!designerAdminChecked) return <PageLoader />;
   const designer = (
     <ErrorBoundary>
@@ -274,26 +270,20 @@ function DesignerRoute() {
       </Suspense>
     </ErrorBoundary>
   );
-  // Back/Forward sits above the workspace, not inside it, so it stays reachable
-  // while the email gate is still on screen. Canvas-only mode from the 3D viewer
-  // hides it: it is one of the four bars the owner asked to clear.
-  const withHistoryNav = (
+  const designerWorkspace = (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div data-canvas-only-hidden={designerCanvasOnly ? "true" : undefined} className={designerCanvasOnly ? "hidden" : undefined}>
-        <DesignerHistoryNav fallbackHref={affiliateSlug ? affiliateStorefrontPath(affiliateSlug) : "/"} />
-      </div>
       <div className="min-h-0 flex-1 overflow-hidden">{designer}</div>
     </div>
   );
 
   if (affiliateSlug) {
-    return <AffiliateShell slug={affiliateSlug} fullHeight hideAdminEditModeBar>{withHistoryNav}</AffiliateShell>;
+    return <AffiliateShell slug={affiliateSlug} fullHeight hideAdminEditModeBar>{designerWorkspace}</AffiliateShell>;
   }
 
   return (
     <div className="flex flex-col overflow-hidden" style={{ height: "100dvh" }}>
       <TopNav />
-      {withHistoryNav}
+      {designerWorkspace}
     </div>
   );
 }
@@ -499,6 +489,13 @@ export default function App() {
           <Route path="/dev/pelican-cad">
             <Suspense fallback={<PageLoader />}>
               <PelicanCadPreview />
+            </Suspense>
+          </Route>
+        )}
+        {import.meta.env.DEV && (
+          <Route path="/dev/pelican-catalog-row">
+            <Suspense fallback={<PageLoader />}>
+              <PelicanCatalogRowPreview />
             </Suspense>
           </Route>
         )}
@@ -1028,10 +1025,13 @@ export default function App() {
           </AppLayout>
         </Route>
 
+        {/* Marketing copy is in the first paint. The signed-in dashboard loads later. */}
         <Route path="/affiliate">
-          <Suspense fallback={<PageLoader />}>
-            <AffiliateDashboard />
-          </Suspense>
+          <AffiliateEntry />
+        </Route>
+
+        <Route path="/affiliate-signup">
+          <AffiliateSignupRedirect />
         </Route>
 
         <Route path="/plans">

@@ -2,13 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 /**
- * Back / Forward in the Designer header, in both room workspaces and on a phone.
+ * Back / Forward in the Designer toolbar, beside Undo and Redo.
  *
  * The kitchen and the bathroom are the same page with the room type chosen inside
- * it, so one shared control has to appear once, above the workspace, in every
- * case. These assertions drive the real browser History: Back has to land on the
- * real previous page, Forward has to undo that Back, and a direct link has to fall
- * back to the front page instead of dead-ending.
+ * it, so one shared control has to appear once, next to Undo/Redo, in every
+ * layout that has those buttons. These assertions drive the real browser History:
+ * Back has to land on the real previous page, Forward has to undo that Back, and
+ * a direct link has to fall back to the front page instead of dead-ending.
  *
  *   npx vite --port 5178 --strictPort
  *   CLOSET_STUDIO_BASE_URL=http://127.0.0.1:5178 npx playwright test e2e/designer-history-nav.spec.ts
@@ -132,10 +132,10 @@ test.describe("desktop", () => {
     await expect(page).toHaveURL(/\/styles$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/design$/);
+    await passEmailGate(page);
+    await dismissOverlay(page);
     await expect(nav(page)).toBeVisible();
 
-    // Forward lives beside the workspace, not inside it, so it is already
-    // correct while the Designer chunk reloads.
     await expect(forward(page)).toBeEnabled();
     await page.screenshot({ path: `${OUT_DIR}/designer-history-forward-enabled.png` });
 
@@ -145,15 +145,20 @@ test.describe("desktop", () => {
     // Back again and Forward is available a second time.
     await page.goBack();
     await expect(page).toHaveURL(/\/design$/);
+    await passEmailGate(page);
+    await dismissOverlay(page);
     await expect(forward(page)).toBeEnabled();
   });
 
   test("a direct link sends Back to the front page instead of a dead end", async ({ page }) => {
     page.on("pageerror", (error) => console.log("[pageerror]", error.message));
     await page.goto("/design", { waitUntil: "domcontentloaded" });
+    await passEmailGate(page);
+    await dismissOverlay(page);
     await expect(nav(page)).toBeVisible();
     await expect(forward(page)).toBeDisabled();
-    await expect(back(page)).toHaveAttribute("title", /front page/i);
+    await expect(back(page)).toHaveAttribute("aria-label", "Back");
+    await expect(forward(page)).toHaveAttribute("aria-label", "Forward");
 
     await page.getByTestId("designer-history-back").click();
     await expect(page).toHaveURL(/\/$/);
@@ -169,6 +174,9 @@ test.describe("phone", () => {
     await openFromFrontPage(page);
     await chooseRoom(page, "Bathroom");
 
+    await page.evaluate(() => {
+      document.querySelector('[data-testid="designer-history-nav"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+    });
     await expect(nav(page)).toBeVisible();
     const backBox = await back(page).boundingBox();
     const forwardBox = await forward(page).boundingBox();

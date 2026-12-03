@@ -25,6 +25,7 @@ import {
 } from "@/lib/bathroomFixtureCatalog";
 import { filterRowsForBathroomTab } from "@/lib/bathroomTabClassification";
 import { trpc } from "@/lib/trpc";
+import type { PlacedCabinet } from "@/lib/design";
 import {
   PELICAN_STOREFRONT_CATEGORIES,
   CATEGORY_GRADIENT,
@@ -32,6 +33,7 @@ import {
   surfaceRole,
   type PelicanCategory,
 } from "@/lib/pelican";
+import { SinkGridPackageOffer } from "./SinkGridPackageOffer";
 import {
   BATHROOM_FIXTURE_RECOMMENDED_SECTIONS,
   BATHROOM_SURFACE_RECOMMENDED_SECTIONS,
@@ -69,10 +71,14 @@ import {
   type DesignerPaletteRow,
 } from "@/lib/designerTileMosaicCatalog";
 import { floorCapableMosaics, isMosaicCatalogItem } from "@/lib/mosaicFloorTile";
+import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 import type { CountertopScope } from "@/lib/surfaceSelection";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
 import type { CatalogHardwareSelection } from "@/lib/hardware";
 import { STONE_CREEK_HARDWARE_LABEL, StoneCreekHardwareGrid } from "./StoneCreekHardwareGrid";
+
+import type { PelicanSinkMeasurementInput } from "@/lib/pelicanSinkMeasurements";
+import { pelicanSinkMeasurementFields } from "@/lib/pelicanSinkMeasurements";
 
 export type SelectedSurface = {
   id: number;
@@ -113,7 +119,13 @@ export type SelectedSurface = {
   installedAs?: "flooring" | "backsplash" | null;
   /** Vendor flag. Absent until the backend column is deployed; missing means backsplash only. */
   usableAsFloor?: boolean | null;
-};
+  /**
+   * Set only on a bottom grid added by a sink's package add-on: the exact sink
+   * name the grid was sold with. The cart groups the two member lines under one
+   * package heading from this marker; it is never a price.
+   */
+  packageCode?: string | null;
+} & PelicanSinkMeasurementInput;
 
 // The server applies the verified-only readiness gate before pagination. Keep
 // the full palette at the server's safe maximum so verified sink/faucet choices
@@ -261,6 +273,7 @@ export function SurfacesPickerDialog({
   injectedBathroomRows,
   hardwareSelection = null,
   onSelectHardware,
+  hardwareCabinets = [],
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -280,6 +293,7 @@ export function SurfacesPickerDialog({
     qty: number;
     unitPrice: number | null;
     qtyNote?: string;
+    needsReview?: boolean;
   }>;
   backsplashHeightMode?: "standard" | "full-height";
   onBacksplashHeightModeChange?: (mode: "standard" | "full-height") => void;
@@ -312,6 +326,8 @@ export function SurfacesPickerDialog({
   hardwareSelection?: CatalogHardwareSelection | null;
   /** Applies a Hardware tab pick to the design. The Hardware tab shows only when this is passed. */
   onSelectHardware?: (selection: CatalogHardwareSelection) => void;
+  /** Cabinets a hardware pick would be placed on. Oversized pulls are disabled. */
+  hardwareCabinets?: readonly PlacedCabinet[];
 }) {
   const hidePrices = useDesignerPricesHidden();
   const isBathroom = roomType === "bathroom";
@@ -473,6 +489,12 @@ export function SurfacesPickerDialog({
   );
 
   const selectedIds = useMemo(() => new Set(selected.map((s) => s.id)), [selected]);
+  // The most recent kitchen sink: the package add-on is offered for the sink the
+  // shopper just chose. A grid is never offered in the palette itself.
+  const selectedSink = useMemo(
+    () => [...selected].reverse().find((item) => surfaceRole(item) === "sink") ?? null,
+    [selected],
+  );
   const preferredIds = useMemo(
     () => preferredProducts.map((product) => product.id).filter(Number.isInteger),
     [preferredProducts],
@@ -511,6 +533,7 @@ export function SurfacesPickerDialog({
       coverageSqFt: flooringCartonFacts(product)?.sqFtPerBox ?? null,
       piecesPerBox: flooringCartonFacts(product)?.piecesPerBox ?? null,
       unsupportedOverhangLimitIn: product.unsupportedOverhangLimitIn ?? null,
+      ...pelicanSinkMeasurementFields(product),
     })), [catalogPreferredProducts, verifiedPreferredProducts]);
   const categoryItems = useMemo(
     () => concatCatalogPages<SelectedSurface>([
@@ -798,6 +821,7 @@ export function SurfacesPickerDialog({
                 value={hardwareSelection}
                 onSelect={onSelectHardware}
                 hidePrices={hidePrices}
+                cabinets={hardwareCabinets}
               />
             ) : (<>
             {/* Tall explanatory panels live inside the scroll area so a short window keeps
@@ -872,8 +896,10 @@ export function SurfacesPickerDialog({
                     {countertopPriceLines.map((line) => (
                       <p key={`${line.name}:${line.qty}:${line.unitPrice ?? "pending"}`}>
                         <span className="font-medium text-foreground">{line.name}</span>
-                        {line.qtyNote ? ` — ${line.qtyNote}` : ` — ${line.qty} ${line.qty === 1 ? "slab" : "slabs"}`}
-                        {line.unitPrice != null ? ` · ${formatPrice(line.unitPrice * line.qty)}` : " · pricing pending"}
+                        {line.needsReview ? (
+                          <span data-testid="countertop-slab-needs-review"> — {line.qtyNote ?? "Needs review: slab count was not calculated."}</span>
+                        ) : line.qtyNote ? ` — ${line.qtyNote}` : ` — ${line.qty} ${line.qty === 1 ? "slab" : "slabs"}`}
+                        {line.needsReview ? "" : line.unitPrice != null ? ` · ${formatPrice(line.unitPrice * line.qty)}` : " · pricing pending"}
                       </p>
                     ))}
                   </div>
@@ -948,6 +974,7 @@ export function SurfacesPickerDialog({
                     piecesPerBox: flooringCartonFacts(p)?.piecesPerBox ?? null,
                     unsupportedOverhangLimitIn: p.unsupportedOverhangLimitIn == null ? null : Number(p.unsupportedOverhangLimitIn),
                     ...(floorMosaic ? { installedAs: "flooring" as const } : {}),
+                    ...pelicanSinkMeasurementFields(p),
                   };
                   const isSel = floorMosaic
                     ? selected.some((surface) => surface.id === p.id && surfaceRole(surface) === "flooring")
@@ -1009,6 +1036,7 @@ export function SurfacesPickerDialog({
                         <div className="line-clamp-2 min-h-[2.25rem] text-xs font-semibold leading-snug">
                           {configuration.label}
                         </div>
+                        <MosaicApplicationBadge product={p} />
                         {hasVariants && (
                           <PelicanVariantSelect
                             configuration={configuration}
@@ -1107,6 +1135,20 @@ export function SurfacesPickerDialog({
             </>)}
           </div>
         </ScrollArea>
+
+        {selectedSink && (
+          <div className="px-6 pt-3">
+            <SinkGridPackageOffer
+              sinkProductId={selectedSink.id}
+              selected={selected}
+              onAdd={(grid) => onToggle(grid)}
+              onRemove={(gridId) => {
+                const grid = selected.find((surface) => surface.id === gridId);
+                if (grid) onToggle(grid);
+              }}
+            />
+          </div>
+        )}
 
         {/* Footer summary */}
         <div className="flex items-center justify-between border-t border-border px-6 py-3">

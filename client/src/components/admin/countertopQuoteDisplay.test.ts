@@ -80,3 +80,24 @@ describe("countertopQuoteSlabsNeeded", () => {
     expect(countertopQuoteSlabsNeeded("abc")).toBeNull();
   });
 });
+
+describe("countertopQuotePieceSlabs (Tom, Nov 30 2026)", () => {
+  it("returns null without a saved design or slab size, so the card keeps the square-foot fallback", async () => {
+    const { countertopQuotePieceSlabs } = await import("./countertopQuoteDisplay");
+    expect(countertopQuotePieceSlabs({ id: 1 })).toBeNull();
+    expect(countertopQuotePieceSlabs({ id: 2, roomData: { width: 144, depth: 120 }, placedCabinets: [] })).toBeNull();
+  });
+
+  it("counts slabs from the quote's pieces, the product's slab size and the seam choice", async () => {
+    const { countertopQuotePieceSlabs } = await import("./countertopQuoteDisplay");
+    const base = (uid: string, x: number) => ({ uid, cabinetId: 1, masterCode: "B36", description: "Base 36", width: 36, depth: 24, height: 34.5, x, y: 0, rotation: 0, placement: "base" });
+    const roomData = (seam: "seams" | "no-seams") => ({
+      width: 200, depth: 120,
+      quoteFabrication: { selectedSurfaces: [{ name: "Quartz", category: "Quartz Slabs (Countertops)", size: '126" x 63"' }], countertopSeamMode: seam },
+    });
+    const placed = [base("a", 0), base("b", 36), base("c", 72)];
+    const result = countertopQuotePieceSlabs({ id: 3, roomData: roomData("no-seams"), placedCabinets: placed });
+    expect(result).toMatchObject({ slabs: 1, seamMode: "no-seams" });
+    expect(result?.note).toMatch(/^No seams: 1 piece \(108×25\.5\) on 126×63 slabs = 1 slab$/);
+  });
+});

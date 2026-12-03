@@ -20,6 +20,7 @@ import {
   canonicalMouldingLabel,
   catalogCategoryValuesEqual,
 } from "@shared/catalogCategorySpelling";
+import { shopFlooringWithFloorMosaics } from "@/lib/mosaicFloorTile";
 import { ArrowLeft, Search, Star, ChevronLeft, ChevronRight, Waves } from "lucide-react";
 
 const PAGE_SIZE = 24;
@@ -74,6 +75,25 @@ export default function SurfacesCategory({ slug, affiliateSlug }: { slug: string
     [category, debounced, subCategory, page, affiliateSlug]
   );
 
+  const includeFloorMosaics = category === "Flooring" && (
+    !subCategory || catalogCategoryValuesEqual(subCategory, "Planks & Flooring")
+  );
+  const floorMosaicInput = {
+    category: "Tile & Mosaic" as any,
+    scope: "catalog" as const,
+    search: debounced || undefined,
+    limit: 200,
+    offset: 0,
+    affiliateSlug,
+  };
+  const floorMosaicQuery = trpc.pelican.byCategory.useQuery(floorMosaicInput, {
+    enabled: !!category && includeFloorMosaics,
+  });
+  const floorMosaicPage2Enabled = !!category && includeFloorMosaics && (floorMosaicQuery.data?.total ?? 0) > (floorMosaicQuery.data?.items.length ?? 0);
+  const floorMosaicPage2 = trpc.pelican.byCategory.useQuery(
+    { ...floorMosaicInput, offset: 200 },
+    { enabled: floorMosaicPage2Enabled },
+  );
   const alternateSubCategory = alternateCatalogMouldingSpelling(subCategory);
   const primaryQuery = trpc.pelican.byCategory.useQuery(input, {
     enabled: !!category,
@@ -90,7 +110,10 @@ export default function SurfacesCategory({ slug, affiliateSlug }: { slug: string
   const data = (primaryQuery.data?.total ?? 0) > 0 || !(alternateQuery.data?.total)
     ? primaryQuery.data
     : alternateQuery.data;
-  const isLoading = primaryQuery.isLoading || ((primaryQuery.data?.total ?? 0) === 0 && alternateQuery.isFetching);
+  const isLoading = primaryQuery.isLoading
+    || ((primaryQuery.data?.total ?? 0) === 0 && alternateQuery.isFetching)
+    || (includeFloorMosaics && floorMosaicQuery.isLoading)
+    || (floorMosaicPage2Enabled && floorMosaicPage2.isLoading);
   const error = primaryQuery.error ?? alternateQuery.error;
 
   if (!category) {
@@ -110,8 +133,18 @@ export default function SurfacesCategory({ slug, affiliateSlug }: { slug: string
     );
   }
 
-  const total = data?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const flooringRows = (data?.items ?? []) as Array<{ id?: number; category: string; subCategory?: string | null; sellPrice?: number | string | null; showInDesigner?: boolean | null; isActive?: boolean | null; description?: string | null; usableAsFloor?: unknown }>;
+  const mosaicRows = (includeFloorMosaics
+    ? [...(floorMosaicQuery.data?.items ?? []), ...(floorMosaicPage2.data?.items ?? [])]
+    : []) as typeof flooringRows;
+  const floorMosaicCount = shopFlooringWithFloorMosaics([], mosaicRows, includeFloorMosaics).length;
+  const pageItems = page === 0
+    ? shopFlooringWithFloorMosaics(flooringRows, mosaicRows, includeFloorMosaics)
+    : flooringRows;
+  const total = (data?.total ?? 0) + floorMosaicCount;
+  // Mosaics are unioned onto the first page. Page count follows the Flooring query
+  // so the extra rows do not invent an empty last page.
+  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
   const showSuggested = page === 0 && !debounced && !subCategory && (data?.suggested?.length ?? 0) > 0;
 
   return (
@@ -233,7 +266,7 @@ export default function SurfacesCategory({ slug, affiliateSlug }: { slug: string
               {total} product{total === 1 ? "" : "s"}
             </div>
             <div className="grid gap-5 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {data!.items.map((p: any) => (
+              {pageItems.map((p: any) => (
                 <PelicanProductCard key={p.id} product={p} affiliateSlug={affiliateSlug} />
               ))}
             </div>

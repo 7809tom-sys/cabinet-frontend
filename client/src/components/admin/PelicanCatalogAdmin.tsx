@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,20 +22,26 @@ import {
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Search, ShieldCheck, Star, Waves } from "lucide-react";
-import { authorizedSurfacePriceBasis } from "../../../../shared/surfacePricing";
+import { AlertTriangle, CheckCircle2, Search, ShieldCheck, Waves } from "lucide-react";
+import { PelicanCatalogTableRow, type PelicanCatalogRowItem } from "@/components/admin/PelicanCatalogTableRow";
+import { readPelicanProductImageBase64, useUploadPelicanProductImage, validatePelicanProductImageFile } from "@/lib/pelicanProductImageUpload";
+import { catalogRowSaveBody } from "@/lib/pelicanCatalogRowSave";
 import { ALL_CATEGORIES, catalogCategoryOptions, selectedCatalogCategory } from "@/lib/vendorCatalogFilter";
+import {
+  countAdminCatalogTabs,
+  PELICAN_ADMIN_CATALOG_TABS,
+  productMatchesAdminCatalogTab,
+  scopeDesignerAudit,
+  type PelicanAdminCatalogTabId,
+} from "@/lib/pelicanCatalogTabs";
+import { usePelicanAdminCatalogPages } from "@/lib/usePelicanAdminCatalogPages";
 
 const ADMIN_PAGE_SIZE = 100;
-
-const money = (n: number | null | undefined) =>
-  n == null ? "—" : `$${Number(n).toFixed(2)}`;
 
 export default function PelicanCatalogAdmin() {
   const utils = trpc.useUtils();
@@ -44,6 +50,7 @@ export default function PelicanCatalogAdmin() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [unpricedOnly, setUnpricedOnly] = useState(false);
+  const [catalogTab, setCatalogTab] = useState<PelicanAdminCatalogTabId>("all");
 
   // simple debounce
   useMemo(() => {
@@ -54,15 +61,22 @@ export default function PelicanCatalogAdmin() {
   const categoryOptions = trpc.pelican.categories.useQuery({ scope: "admin" });
   const categories = catalogCategoryOptions(categoryOptions.data);
   const categoryFilter = selectedCatalogCategory(category);
-  useEffect(() => { setCatalogPage(0); }, [categoryFilter, debounced, unpricedOnly]);
-  const { data, isLoading, error } = trpc.pelican.adminList.useQuery({
-    ...(categoryFilter ? { category: categoryFilter } : {}),
+  useEffect(() => { setCatalogPage(0); }, [categoryFilter, debounced, unpricedOnly, catalogTab]);
+  const { items: catalogItems, isLoading, error, truncated } = usePelicanAdminCatalogPages({
+    category: categoryFilter,
     search: debounced || undefined,
     unpricedOnly,
-    limit: ADMIN_PAGE_SIZE,
-    offset: catalogPage * ADMIN_PAGE_SIZE,
   });
   const { data: readinessAudit, isLoading: readinessAuditLoading } = trpc.pelican.designerReadinessAudit.useQuery();
+  const tabCounts = useMemo(() => countAdminCatalogTabs(catalogItems), [catalogItems]);
+  const tabItems = useMemo(
+    () => catalogItems.filter((item) => productMatchesAdminCatalogTab(item, catalogTab)),
+    [catalogItems, catalogTab],
+  );
+  const scopedAudit = useMemo(
+    () => readinessAudit ? scopeDesignerAudit(readinessAudit, catalogTab) : null,
+    [catalogTab, readinessAudit],
+  );
   const readinessById = useMemo(
     () => new Map((readinessAudit?.rows ?? []).map((row) => [row.id, row])),
     [readinessAudit],
@@ -76,19 +90,78 @@ export default function PelicanCatalogAdmin() {
     },
     onError: (e) => toast.error(e.message || "Failed to update"),
   });
-  const setPricing = trpc.pelican.setPricing.useMutation({
-    onSuccess: (result) => {
+  const uploadCatalogPhoto = useUploadPelicanProductImage();
+  const saveCatalogRow = (trpc as unknown as {
+    pelican: {
+      saveAdminCatalogRow: {
+        useMutation: () => {
+          mutateAsync: (input: ReturnType<typeof catalogRowSaveBody>) => Promise<{ unpublished?: boolean }>;
+          isPending: boolean;
+        };
+      };
+    };
+  }).pelican.saveAdminCatalogRow.useMutation();
+  const dirtyIds = useRef(new Set<number>());
+  const [dirtyCount, setDirtyCount] = useState(0);
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const markDirty = useCallback((id: number, dirty: boolean) => {
+    const ids = dirtyIds.current;
+    if (dirty) ids.add(id);
+    else ids.delete(id);
+    setDirtyCount(ids.size);
+  }, []);
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (dirtyIds.current.size === 0) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, []);
+  const confirmLeave = () => {
+    if (dirtyIds.current.size === 0) return true;
+    return window.confirm("This page has unsaved Pelican catalog edits. Leave without saving?");
+  };
+  const saveRow = async (body: ReturnType<typeof catalogRowSaveBody>, photoFile: File | null) => {
+    setSavingId(body.id);
+    try {
+      if (photoFile) {
+        const validation = validatePelicanProductImageFile(photoFile);
+        if (!validation.ok) {
+          toast.error(validation.message);
+          return;
+        }
+        const dataBase64 = await readPelicanProductImageBase64(photoFile);
+        await uploadCatalogPhoto.mutateAsync({
+          id: body.id,
+          dataBase64,
+          contentType: validation.contentType,
+          target: "catalog",
+          useAsDesignerPhoto: false,
+          alsoSetCatalogImage: true,
+        });
+      }
+      const priceOrMeasurements = Object.keys(body).some((key) => key !== "id");
+      if (priceOrMeasurements) {
+        const result = await saveCatalogRow.mutateAsync(body);
+        if (result?.unpublished) {
+          toast.warning("No positive verified source price remains. This item is now unavailable and unpublished.");
+        } else {
+          toast.success("Pelican row saved.");
+        }
+      } else if (photoFile) {
+        toast.success("Catalog photo saved.");
+      }
       void utils.pelican.adminList.invalidate();
       void utils.pelican.categories.invalidate();
       void utils.pelican.designerReadinessAudit.invalidate();
-      if (result.unpublished) {
-        toast.warning("No positive verified source price remains. This item is now unavailable and unpublished.");
-      } else {
-        toast.success("Verified source price saved.");
-      }
-    },
-    onError: (e) => toast.error(e.message || "The source price could not be saved."),
-  });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The row could not be saved.");
+    } finally {
+      setSavingId(null);
+    }
+  };
   const setPopular = trpc.pelican.setPopular.useMutation({
     onSuccess: () => { void utils.pelican.adminList.invalidate(); void utils.pelican.categories.invalidate(); },
     onError: (e) => toast.error(e.message || "Failed to update"),
@@ -120,7 +193,8 @@ export default function PelicanCatalogAdmin() {
     onError: (e) => toast.error(e.message || "The material swatch could not be updated."),
   });
 
-  const items = data?.items ?? [];
+  const items = tabItems.slice(catalogPage * ADMIN_PAGE_SIZE, (catalogPage + 1) * ADMIN_PAGE_SIZE);
+  const visibleTotal = tabItems.length;
 
   return (
     <Card>
@@ -137,7 +211,7 @@ export default function PelicanCatalogAdmin() {
       <CardContent className="space-y-4">
         {readinessAuditLoading ? (
           <div className="h-24 animate-pulse rounded-lg border bg-muted/30" />
-        ) : readinessAudit && (
+        ) : scopedAudit && (
           <section data-testid="pelican-designer-readiness-audit" className="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 dark:border-sky-900 dark:bg-sky-950/20">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -148,29 +222,29 @@ export default function PelicanCatalogAdmin() {
                   Every row marked for Designer is checked against its source price, category role, approved material or measured fixture profile, and the required order/placement evidence. This report does not invent missing dimensions, coverage, or overhang limits.
                 </p>
               </div>
-              <Badge variant={readinessAudit.totals.evidenceComplete === readinessAudit.totals.configured ? "default" : "outline"} className="whitespace-nowrap">
-                {readinessAudit.totals.evidenceComplete}/{readinessAudit.totals.configured} evidence-complete
+              <Badge variant={scopedAudit.totals.evidenceComplete === scopedAudit.totals.configured ? "default" : "outline"} className="whitespace-nowrap">
+                {scopedAudit.totals.evidenceComplete}/{scopedAudit.totals.configured} evidence-complete
               </Badge>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <div className="rounded-md border bg-background/70 p-2.5">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Configured rows</div>
-                <div className="mt-0.5 text-xl font-semibold">{readinessAudit.totals.configured}</div>
+                <div className="mt-0.5 text-xl font-semibold">{scopedAudit.totals.configured}</div>
               </div>
               <div className="rounded-md border border-emerald-200 bg-emerald-50/80 p-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Exact palette role ready</div>
-                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{readinessAudit.totals.paletteReady}</div>
+                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{scopedAudit.totals.paletteReady}</div>
               </div>
               <div className="rounded-md border border-amber-200 bg-amber-50/80 p-2.5 dark:border-amber-900 dark:bg-amber-950/30">
                 <div className="text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:text-amber-300">Evidence needs review</div>
-                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4" />{readinessAudit.totals.configured - readinessAudit.totals.evidenceComplete}</div>
+                <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4" />{scopedAudit.totals.configured - scopedAudit.totals.evidenceComplete}</div>
               </div>
             </div>
             <div className="mt-3 grid gap-3 lg:grid-cols-[1.2fr_1fr]">
               <div>
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Role coverage</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {readinessAudit.roles.map((role) => (
+                  {scopedAudit.roles.map((role) => (
                     <Badge key={role.role} variant="secondary" className="gap-1 text-[10px]">
                       {role.role}: <strong>{role.paletteReady}/{role.configured}</strong>
                     </Badge>
@@ -180,15 +254,39 @@ export default function PelicanCatalogAdmin() {
               <div>
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Top evidence blockers</div>
                 <div className="space-y-0.5 text-xs text-muted-foreground">
-                  {readinessAudit.blockers.slice(0, 3).map((blocker) => <div key={blocker.reason}>{blocker.count} · {blocker.reason}</div>)}
-                  {readinessAudit.blockers.length === 0 && <div>All configured rows have their required evidence.</div>}
+                  {scopedAudit.blockers.slice(0, 3).map((blocker) => <div key={blocker.reason}>{blocker.count} · {blocker.reason}</div>)}
+                  {scopedAudit.blockers.length === 0 && <div>All configured rows have their required evidence.</div>}
                 </div>
               </div>
             </div>
           </section>
         )}
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Pelican catalog groups">
+          {PELICAN_ADMIN_CATALOG_TABS.map((tab) => (
+            <Button
+              key={tab.id}
+              type="button"
+              size="sm"
+              role="tab"
+              aria-selected={catalogTab === tab.id}
+              data-testid={`pelican-catalog-tab-${tab.id}`}
+              variant={catalogTab === tab.id ? "default" : "outline"}
+              className="h-8"
+              onClick={() => { if (confirmLeave()) setCatalogTab(tab.id); }}
+            >
+              {tab.label}
+              <span className="ml-1.5 rounded bg-background/70 px-1.5 text-[10px] font-semibold text-foreground">{isLoading ? "…" : tabCounts[tab.id]}</span>
+            </Button>
+          ))}
+        </div>
+        {truncated && (
+          <p className="text-xs text-amber-700">Tab counts cover the first 4,000 matching rows.</p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
-          <Select value={categoryFilter ?? ALL_CATEGORIES} onValueChange={setCategory}>
+          {dirtyCount > 0 && (
+            <p data-testid="pelican-catalog-unsaved" className="text-sm font-medium text-amber-800">Unsaved edits on {dirtyCount} row{dirtyCount === 1 ? "" : "s"}. Save each row before leaving.</p>
+          )}
+          <Select value={categoryFilter ?? ALL_CATEGORIES} onValueChange={(value) => { if (confirmLeave()) setCategory(value); }}>
             <SelectTrigger className="w-[240px]" aria-label="Pelican category">
               <SelectValue placeholder="All categories" />
             </SelectTrigger>
@@ -205,7 +303,7 @@ export default function PelicanCatalogAdmin() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { if (e.target.value === search || confirmLeave()) setSearch(e.target.value); }}
               placeholder="Search name, code, description…"
               className="pl-9"
             />
@@ -218,9 +316,9 @@ export default function PelicanCatalogAdmin() {
             />
             Needs source price
           </label>
-          {data && (
+          {!isLoading && !error && (
             <span className="text-sm text-muted-foreground">
-              {data.total} item{data.total === 1 ? "" : "s"}
+              {visibleTotal} item{visibleTotal === 1 ? "" : "s"}
             </span>
           )}
         </div>
@@ -256,232 +354,35 @@ export default function PelicanCatalogAdmin() {
                   <TableHead className="text-right">Sq ft/Box</TableHead>
                   <TableHead className="min-w-[160px] text-right">Unsupported overhang (in.)</TableHead>
                   <TableHead className="min-w-[220px]">3D Material Swatch</TableHead>
+                  <TableHead className="min-w-[280px]">Measurements and save</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((it: any) => {
-                  const readiness = readinessById.get(it.id);
-                  const sourceBasis = authorizedSurfacePriceBasis(it);
-                  const hasQuoteReference = Number(it.msrp) > 0;
-                  return (
-                  <TableRow key={it.id}>
-                    <TableCell>
-                      <div className="font-medium">{it.name}</div>
-                      <div className="text-xs text-muted-foreground">{it.pelicanCode}</div>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {it.category}
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
-                      {!sourceBasis && (
-                        <div
-                          data-testid={`pelican-price-required-${it.id}`}
-                          className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-left text-[10px] leading-snug text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
-                        >
-                          <div className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-3 w-3 shrink-0" />Needs authorized price</div>
-                          <div className="mt-0.5">
-                            {hasQuoteReference
-                              ? "Public reference only — enter a verified cost or supplier list. This item remains quote-only and outside the Designer."
-                              : "Enter a verified cost or supplier list before this item can be sold or placed in the Designer."}
-                          </div>
-                        </div>
-                      )}
-                      <div>{money(sourceBasis?.amount)}</div>
-                      {sourceBasis && (
-                        <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                          {sourceBasis.kind === "landed_cost" ? "Verified cost" : "Supplier list"}
-                        </div>
-                      )}
-                      <div className="mt-2 grid grid-cols-2 gap-1.5 text-left">
-                        <label className="text-[10px] font-medium text-muted-foreground">
-                          Cost
-                          <input
-                            aria-label={`Verified cost for ${it.name}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="mt-0.5 h-7 w-full rounded border border-border bg-transparent px-1.5 text-right text-xs text-foreground"
-                            defaultValue={it.yourCost == null ? "" : Number(it.yourCost)}
-                            placeholder="—"
-                            onBlur={(event) => {
-                              const raw = event.target.value.trim();
-                              if (raw === "") return;
-                              const next = Number(raw);
-                              if (!Number.isFinite(next) || next < 0) {
-                                toast.error("Enter a non-negative verified source cost.");
-                                event.target.value = it.yourCost == null ? "" : String(it.yourCost);
-                                return;
-                              }
-                              if (next !== Number(it.yourCost ?? 0)) {
-                                setPricing.mutate({ id: it.id, yourCost: next });
-                              }
-                            }}
-                          />
-                        </label>
-                        <label className="text-[10px] font-medium text-muted-foreground">
-                          List
-                          <input
-                            aria-label={`Supplier list price for ${it.name}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="mt-0.5 h-7 w-full rounded border border-border bg-transparent px-1.5 text-right text-xs text-foreground"
-                            defaultValue={it.listPrice == null ? "" : Number(it.listPrice)}
-                            placeholder="—"
-                            onBlur={(event) => {
-                              const raw = event.target.value.trim();
-                              if (raw === "") return;
-                              const next = Number(raw);
-                              if (!Number.isFinite(next) || next < 0) {
-                                toast.error("Enter a non-negative supplier list price.");
-                                event.target.value = it.listPrice == null ? "" : String(it.listPrice);
-                                return;
-                              }
-                              if (next !== Number(it.listPrice ?? 0)) {
-                                setPricing.mutate({ id: it.id, listPrice: next });
-                              }
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">Blank keeps the existing source value. Saving both fields as 0 makes the item unavailable.</p>
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      {money(it.sellPrice)}
-                      {typeof it.markupBps === "number" && (
-                        <Badge variant="outline" className="ml-1 text-[10px]">
-                          {(it.markupBps / 100).toFixed(0)}%
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!it.isActive}
-                        onCheckedChange={(v) =>
-                          setVisibility.mutate({ id: it.id, isActive: v })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!it.showInCatalog}
-                        onCheckedChange={(v) =>
-                          setVisibility.mutate({ id: it.id, showInCatalog: v })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch
-                        checked={!!it.showInDesigner}
-                        onCheckedChange={(v) =>
-                          setVisibility.mutate({ id: it.id, showInDesigner: v })
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {readiness ? (
-                        <div className="space-y-0.5">
-                          <Badge variant={readiness.evidenceComplete ? "default" : "outline"} className={`text-[10px] ${readiness.evidenceComplete ? "bg-emerald-600 hover:bg-emerald-600" : "border-amber-300 text-amber-800 dark:text-amber-300"}`}>
-                            {readiness.evidenceComplete ? "Evidence complete" : "Evidence needed"}
-                          </Badge>
-                          <div className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
-                            {readiness.evidenceComplete ? `${readiness.role} · verified` : readiness.blockers[0] ?? "Review source evidence"}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Not configured</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Button
-                        size="sm"
-                        variant={it.isPopular ? "default" : "outline"}
-                        className="h-8 w-8 p-0"
-                        onClick={() =>
-                          setPopular.mutate({
-                            id: it.id,
-                            isPopular: !it.isPopular,
-                            popularRank: it.popularRank ?? 0,
-                          })
-                        }
-                        title={it.isPopular ? "Unfeature" : "Feature"}
-                      >
-                        <Star
-                          className={`h-4 w-4 ${it.isPopular ? "fill-current" : ""}`}
-                        />
-                      </Button>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        className="w-16 rounded border border-border bg-transparent px-1.5 py-0.5 text-right text-xs"
-                        defaultValue={it.coverageSqFt ? parseFloat(String(it.coverageSqFt)) : ""}
-                        placeholder="—"
-                        onBlur={(e) => {
-                          const val = e.target.value.trim();
-                          const num = val ? parseFloat(val) : null;
-                          if (num !== (it.coverageSqFt ? parseFloat(String(it.coverageSqFt)) : null)) {
-                            setCoverage.mutate({ id: it.id, coverageSqFt: num && num > 0 ? num : null });
-                          }
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {it.category === "Quartz Slabs (Countertops)" ? (
-                        <input
-                          aria-label={`Verified unsupported overhang for ${it.name}`}
-                          type="number"
-                          step="0.125"
-                          min="0"
-                          max="36"
-                          className="w-20 rounded border border-border bg-transparent px-1.5 py-0.5 text-right text-xs"
-                          defaultValue={it.unsupportedOverhangLimitIn == null ? "" : Number(it.unsupportedOverhangLimitIn)}
-                          placeholder="Unverified"
-                          onBlur={(event) => {
-                            const value = event.target.value.trim();
-                            const next = value === "" ? null : Number(value);
-                            const current = it.unsupportedOverhangLimitIn == null ? null : Number(it.unsupportedOverhangLimitIn);
-                            if (next !== current) {
-                              setUnsupportedOverhangLimit.mutate({
-                                id: it.id,
-                                unsupportedOverhangLimitIn: next != null && Number.isFinite(next) ? next : null,
-                              });
-                            }
-                          }}
-                        />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        className="h-8 min-w-[210px] text-xs"
-                        type="url"
-                        defaultValue={it.materialImageUrl ?? ""}
-                        placeholder="Approved repeatable material image URL"
-                        onBlur={(event) => {
-                          const nextValue = event.target.value.trim() || null;
-                          if (nextValue !== (it.materialImageUrl ?? null)) {
-                            setMaterialImage.mutate({ id: it.id, materialImageUrl: nextValue });
-                          }
-                        }}
-                      />
-                    </TableCell>
-                  </TableRow>
-                  );
-                })}
+                {items.map((it) => (
+                  <PelicanCatalogTableRow
+                    key={it.id}
+                    item={it as PelicanCatalogRowItem}
+                    readiness={readinessById.get(it.id) ?? null}
+                    saving={savingId === it.id}
+                    onSave={saveRow}
+                    onDirtyChange={markDirty}
+                    onVisibility={(patch) => setVisibility.mutate({ id: it.id, ...patch })}
+                    onPopular={() => setPopular.mutate({ id: it.id, isPopular: !it.isPopular, popularRank: it.popularRank ?? 0 })}
+                    onCoverage={(coverageSqFt) => setCoverage.mutate({ id: it.id, coverageSqFt })}
+                    onOverhang={(unsupportedOverhangLimitIn) => setUnsupportedOverhangLimit.mutate({ id: it.id, unsupportedOverhangLimitIn })}
+                    onMaterialImage={(materialImageUrl) => setMaterialImage.mutate({ id: it.id, materialImageUrl })}
+                  />
+                ))}
               </TableBody>
             </Table>
           </div>
         )}
-        {data && data.total > ADMIN_PAGE_SIZE && (
+        {visibleTotal > ADMIN_PAGE_SIZE && (
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">Page {catalogPage + 1} of {Math.max(1, Math.ceil(data.total / ADMIN_PAGE_SIZE))}</span>
+            <span className="text-muted-foreground">Page {catalogPage + 1} of {Math.max(1, Math.ceil(visibleTotal / ADMIN_PAGE_SIZE))}</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" aria-label="Previous page" disabled={catalogPage === 0 || isLoading} onClick={() => setCatalogPage((current) => Math.max(0, current - 1))}>Previous page</Button>
-              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= data.total || isLoading} onClick={() => setCatalogPage((current) => current + 1)}>Next page</Button>
+              <Button variant="outline" size="sm" aria-label="Previous page" disabled={catalogPage === 0 || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => Math.max(0, current - 1)); }}>Previous page</Button>
+              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= visibleTotal || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => current + 1); }}>Next page</Button>
             </div>
           </div>
         )}

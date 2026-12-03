@@ -17,7 +17,7 @@ import { coverCatalogSpan, planWallWidthsOverBase } from "./autoDesignGapSolver"
 import { AUTO_DESIGN_GLASS_STACKER_HEIGHTS_IN, autoDesignGlassStackerCatalog, autoDesignLineTakesGlass, glassStackerRowFor } from "./autoDesignFormOptions";
 import {
   COLLISION_EPSILON_IN, WALL_OPENING_CLEARANCE_IN, appendCollisionFreePlacements, cabinetWall, dim, footprintDepth, formatInches,
-  isCornerCabinet, isFillerItem, isPanelItem, isSinkBaseCabinet, wallPlacementAt, wallRunOffset, wallRunSpan,
+  isAgainstWall, isCornerCabinet, isRangeOrOven, isFillerItem, isPanelItem, isSinkBaseCabinet, wallPlacementAt, wallRunOffset, wallRunSpan,
   type DesignCabinet, type PlacedCabinet, type RoomData, type WallOpening, type WallSide,
 } from "./design";
 
@@ -26,7 +26,23 @@ const HEIGHT_MATCH_IN = 0.5;
 
 type Span = { item: PlacedCabinet; start: number; end: number };
 
+/**
+ * A dishwasher is a base-level run member for the uppers (Tom, Nov 20 2026: the span over the
+ * DW is a regular wall cabinet), so the uppers over it get a seam on the DW's seams instead of
+ * one wide upper straddling the DW and the next base.
+ */
+function isDishwasherBase(item: PlacedCabinet): boolean {
+  return item.placement === "appliance" && /^DW/i.test(item.masterCode);
+}
+
+/** A 3/4 in board beside a bridge (WSV, S24xx...): it stays where it is, it is not an upper to re-tile. */
+const THIN_SPACER_MAX_IN = 1.01;
+export function isThinSpacer(item: PlacedCabinet, spanIn: number): boolean {
+  return item.placement === "wall" && isPanelItem(item) && spanIn <= THIN_SPACER_MAX_IN;
+}
+
 function isStraightBase(item: PlacedCabinet): boolean {
+  if (isDishwasherBase(item)) return true;
   return item.placement === "base" && !isSinkBaseCabinet(item) && !isFillerItem(item) && !isPanelItem(item)
     && !isCornerCabinet(item.masterCode, item.description, item.cornerType ?? null);
 }
@@ -90,6 +106,12 @@ export function matchUppersToBases(input: {
   makeUid: () => string;
   /** "Glass cabinets above" is on: every upper this pass places needs the line's own glass stacker (rule 1b). */
   glass?: boolean;
+  /**
+   * Last-word pass only: a bridge and its 3/4 in board may slide toward the open wall beside them so the upper
+   * after the board starts on the base seam. Earlier passes leave the bridge on the range, because the gap and
+   * tighten passes that follow size the base fillers from where the bridge hangs.
+   */
+  snapBridgeBoard?: boolean;
 }): { placed: PlacedCabinet[]; notes: string[]; findings: DesignerReviewFinding[] } {
   const notes: string[] = [];
   const findings: DesignerReviewFinding[] = [];
@@ -130,9 +152,13 @@ export function matchUppersToBases(input: {
       if (last && base.start - last[last.length - 1]!.end <= ADJACENT_IN) last.push(base);
       else chains.push([base]);
     }
-    const cornerBases = working.filter((item) => item.placement === "base" && cabinetWall(item, room) === wall
+    // A corner cabinet belongs to one wall but sits against both: its other leg runs along this
+    // wall too (ERB36 on the right wall also fills 108-144 on the top wall, under a WER2436 that
+    // covers 120-144), so it counts here as well, measured along this wall.
+    const onThisWall = (item: PlacedCabinet) => cabinetWall(item, room) === wall || isAgainstWall(item, wall as WallSide, room);
+    const cornerBases = working.filter((item) => item.placement === "base" && onThisWall(item)
       && isCornerCabinet(item.masterCode, item.description, item.cornerType ?? null)).map(spanOf);
-    const cornerUppers = working.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall
+    const cornerUppers = working.filter((item) => item.placement === "wall" && onThisWall(item)
       && isCornerCabinet(item.masterCode, item.description, item.cornerType ?? null)).map(spanOf);
     for (const chain of chains) {
       const baseStart = chain[0]!.start;
@@ -146,9 +172,55 @@ export function matchUppersToBases(input: {
         .sort((a, b) => a.start - b.start);
       const chainStart = targets[0]!.start;
       const chainEnd = targets[targets.length - 1]!.end;
-      const above = working.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall)
+      // Bridge board on the base seam (Tom, Dec 1 2026, 4:29 PM CT: "put a W2430 above the B24"): a 3/4 in
+      // board beside a bridge that sits on this run's first seam pushes the first upper 3/4 in off the base
+      // seam (W2430 over a B24 became a W2130 and a 2 1/4 in filler). The bridge is a loose 30 in box over the
+      // range, and the gap on its far side is already open wall, so the bridge and its board slide that 3/4 in
+      // toward the gap; the board then ends on the base seam and the upper starts there. Only when nothing but
+      // the bridge and its board hangs in that span and the gap is wide enough; otherwise the clip below applies.
+      if (input.snapBridgeBoard === true) {
+        const wallItems = working.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall);
+        const board = wallItems.find((item) => {
+          if (!isThinSpacer(item, wallRunSpan(item, wall, room))) return false;
+          const at = wallRunOffset(item, wall, room);
+          return at >= chainStart - ADJACENT_IN && at < chainStart + THIN_SPACER_MAX_IN && at + wallRunSpan(item, wall, room) > chainStart + COLLISION_EPSILON_IN;
+        });
+        if (board) {
+          const boardStart = wallRunOffset(board, wall, room);
+          const boardEnd = boardStart + wallRunSpan(board, wall, room);
+          const bridge = wallItems.find((item) => item.uid !== board.uid && !isFillerItem(item) && !isPanelItem(item)
+            && Math.abs(wallRunOffset(item, wall, room) + wallRunSpan(item, wall, room) - boardStart) <= ADJACENT_IN
+            && (Number(item.height) || 0) < height - HEIGHT_MATCH_IN);
+          if (bridge) {
+            const bridgeStart = wallRunOffset(bridge, wall, room);
+            const shift = boardEnd - chainStart;
+            const bridgeSpan = boardEnd - bridgeStart;
+            const others = wallItems.filter((item) => item.uid !== board.uid && item.uid !== bridge.uid);
+            const leftEnd = others.reduce((best, item) => {
+              const end = wallRunOffset(item, wall, room) + wallRunSpan(item, wall, room);
+              return end <= bridgeStart + ADJACENT_IN ? Math.max(best, end) : best;
+            }, -Infinity);
+            const crowded = others.some((item) => {
+              const at = wallRunOffset(item, wall, room);
+              return at < boardEnd - COLLISION_EPSILON_IN && at + wallRunSpan(item, wall, room) > bridgeStart + COLLISION_EPSILON_IN;
+            });
+            if (!crowded && Number.isFinite(leftEnd) && bridgeStart - leftEnd >= shift - COLLISION_EPSILON_IN && shift > COLLISION_EPSILON_IN && shift <= THIN_SPACER_MAX_IN) {
+              const move = (item: PlacedCabinet): PlacedCabinet => ({
+                ...item,
+                ...wallPlacementAt(wallRunOffset(item, wall, room) - shift, wallRunSpan(item, wall, room), Number(item.depth) || footprintDepth(item as unknown as DesignCabinet), wall as WallSide, room),
+              });
+              working = working.map((item) => (item.uid === board.uid || item.uid === bridge.uid ? move(item) : item));
+              notes.push(`${bridge.masterCode} and its ${formatInches(boardEnd - boardStart)} board moved ${formatInches(shift)} toward the open wall beside it (${formatInches(bridgeSpan)} together), so the wall cabinet beside the board starts on the base seam at ${formatInches(chainStart)} on ${wall}.`);
+            }
+          }
+        }
+      }
+      const aboveAll = working.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall)
         .map(spanOf)
         .filter((entry) => entry.start < chainEnd - COLLISION_EPSILON_IN && entry.end > chainStart + COLLISION_EPSILON_IN);
+      // A 3/4 in spacer beside a bridge stays; it does not make the whole run "owned by a panel".
+      const heldSpacers = aboveAll.filter((entry) => isThinSpacer(entry.item, entry.end - entry.start));
+      const above = aboveAll.filter((entry) => !heldSpacers.includes(entry));
       // Rich's bridge rule: the 1/2" boards beside a bridge are required, so a run that holds one is not re-tiled.
       if (above.some((entry) => isBridgeAreaFiller(entry.item))) continue;
       const uppers = above.filter((entry) => !isFillerItem(entry.item));
@@ -175,8 +247,11 @@ export function matchUppersToBases(input: {
         cabinetUid: chain[0]!.item.uid,
         cabinetCode: chain[0]!.item.masterCode,
       });
-      if (above.some((entry) => !isPlainUpper(entry.item, height))) {
-        continue; // a bridge, corner upper, hood or panel owns part of this span
+      const notPlain = above.find((entry) => !isPlainUpper(entry.item, height));
+      if (notPlain) {
+        // a bridge, corner upper, hood or panel owns part of this span
+        skip(`${notPlain.item.masterCode} (${formatInches(notPlain.end - notPlain.start)} wide, ${formatInches(Number(notPlain.item.height) || 0)} tall) is not an ordinary wall cabinet, so the wall cabinets above ${label} were kept and may not line up with the bases.`);
+        continue;
       }
       // An upper may reach past this run of bases only over a spot something
       // else already fills (a tall panel beside the refrigerator, say). If it
@@ -193,7 +268,11 @@ export function matchUppersToBases(input: {
       }
       // A sliver up to seam_filler_max_in is left for the gap closer that
       // runs after this pass; anything wider keeps the existing uppers.
-      if (overhangs.some(([from, to]) => to - from > autoDesignFillerMaxIn() + COLLISION_EPSILON_IN && !isCovered(from, to, coverers))) continue;
+      const openOverhang = overhangs.find(([from, to]) => to - from > autoDesignFillerMaxIn() + COLLISION_EPSILON_IN && !isCovered(from, to, coverers));
+      if (openOverhang) {
+        skip(`A wall cabinet above ${label} reaches ${formatInches(openOverhang[1] - openOverhang[0])} past the bases (from ${formatInches(openOverhang[0])} to ${formatInches(openOverhang[1])} along ${wall}) over something that is not a base, so the wall cabinets were kept and may not line up with the bases.`);
+        continue;
+      }
       // A window keeps WALL_OPENING_CLEARANCE_IN clear on each side. Tom's rule
       // (Nov 15 2026) is about the PAIRING, any size: every base whose upper slot
       // is clear of the window gets its exact-width upper. Only a base that the
@@ -204,17 +283,23 @@ export function matchUppersToBases(input: {
       const windows = input.openings.filter((opening) => opening.side === wall && opening.kind === "window"
         && opening.offset - WALL_OPENING_CLEARANCE_IN < chainEnd - COLLISION_EPSILON_IN
         && opening.offset + opening.width + WALL_OPENING_CLEARANCE_IN > chainStart + COLLISION_EPSILON_IN);
+      // Blockers on the wall layer: each window keeps its clearance clear; a 3/4 in bridge board
+      // keeps its own width (it is anchored to the bridge, so the upper beside it starts where the
+      // board ends, never on top of it).
+      const blockers = [
+        ...windows.map((opening) => ({ from: opening.offset - WALL_OPENING_CLEARANCE_IN, to: opening.offset + opening.width + WALL_OPENING_CLEARANCE_IN, tol: COLLISION_EPSILON_IN, spacer: false })),
+        ...heldSpacers.map((entry) => ({ from: entry.start, to: entry.end, tol: THIN_SPACER_MAX_IN, spacer: true })),
+      ];
+      let spacerInsideBase = false;
       const slotFor = (base: Span): { start: number; end: number } | null => {
         let start = base.start;
         let end = base.end;
-        for (const opening of windows) {
-          const blockFrom = opening.offset - WALL_OPENING_CLEARANCE_IN;
-          const blockTo = opening.offset + opening.width + WALL_OPENING_CLEARANCE_IN;
-          if (blockTo <= start + COLLISION_EPSILON_IN || blockFrom >= end - COLLISION_EPSILON_IN) continue;
-          // Keep the side of the base away from the window.
-          if (blockFrom <= start + COLLISION_EPSILON_IN) start = Math.max(start, blockTo);
-          else if (blockTo >= end - COLLISION_EPSILON_IN) end = Math.min(end, blockFrom);
-          else return null; // the window sits inside this base's span: no upper here
+        for (const blocker of blockers) {
+          if (blocker.to <= start + COLLISION_EPSILON_IN || blocker.from >= end - COLLISION_EPSILON_IN) continue;
+          // Keep the side of the base away from the window / board.
+          if (blocker.from <= start + blocker.tol) start = Math.max(start, blocker.to);
+          else if (blocker.to >= end - blocker.tol) end = Math.min(end, blocker.from);
+          else { if (blocker.spacer) spacerInsideBase = true; return null; } // it sits inside this base's span: no upper here
         }
         return end - start > COLLISION_EPSILON_IN ? { start, end } : null;
       };
@@ -244,7 +329,7 @@ export function matchUppersToBases(input: {
       for (const base of targets) {
         const baseWidth = base.end - base.start;
         const leg = legs.find((entry) => Math.abs(entry.start - base.start) <= COLLISION_EPSILON_IN && Math.abs(entry.end - base.end) <= COLLISION_EPSILON_IN);
-        const slot = windows.length ? slotFor(base) : { start: base.start, end: base.end };
+        const slot = blockers.length ? slotFor(base) : { start: base.start, end: base.end };
         if (!slot) { rows.push(null); continue; }
         const exact = Math.abs((slot.end - slot.start) - baseWidth) <= COLLISION_EPSILON_IN;
         if (exact && !leg && isB42Width(base)) {
@@ -369,6 +454,10 @@ export function matchUppersToBases(input: {
           cabinetCode: chain[0]!.item.masterCode,
         });
       }
+      if (spacerInsideBase) {
+        skip(`A 3/4 in board beside a bridge sits inside the span of ${label}, so the wall cabinets above it were kept and may not line up with the bases.`);
+        continue;
+      }
       if (missing.length) {
         skip(`This line sells no ${missing.join(", ")} wide wall cabinet at ${formatInches(height)}, so the wall cabinets above ${label} do not match the base width.`);
         continue;
@@ -418,12 +507,15 @@ export function matchUppersToBases(input: {
         notes.push(`${leg.corner.item.masterCode} reaches ${formatInches(leg.end - leg.start)} past ${leg.upper.item.masterCode}; that leg got its own upper so the uppers line up over the bases on ${wall}.`);
       }
       if (clipped.length) {
+        const byWindow = windows.length > 0;
         findings.push({
           ruleId: "uppers-match-bases",
-          code: "upper-narrowed-for-window",
+          code: byWindow ? "upper-narrowed-for-window" : "upper-narrowed-for-bridge-board",
           severity: "info",
-          title: `Window clearance narrowed an upper over ${label}`,
-          detail: `The window keeps ${formatInches(WALL_OPENING_CLEARANCE_IN)} clear, so ${clipped.join(", ")} is the widest stock box that fits; every other upper matches its base.`,
+          title: byWindow ? `Window clearance narrowed an upper over ${label}` : `A bridge board narrowed an upper over ${label}`,
+          detail: byWindow
+            ? `The window keeps ${formatInches(WALL_OPENING_CLEARANCE_IN)} clear, so ${clipped.join(", ")} is the widest stock box that fits; every other upper matches its base.`
+            : `The 3/4 in board beside the bridge takes the start of the run, so ${clipped.join(", ")} is the widest stock box that fits beside it; every other upper matches its base.`,
           cabinetUid: chain[0]!.item.uid,
           cabinetCode: chain[0]!.item.masterCode,
         });
@@ -431,4 +523,92 @@ export function matchUppersToBases(input: {
     }
   }
   return { placed: working, notes, findings };
+}
+
+/**
+ * Range wiggle for the bridge board (Tom, Dec 1 2026, 4:42 PM CT, "use wiggle room"). A 30 in bridge and its 3/4 in
+ * board hang over a range that has a base filler on its far side (B15 + 1 3/4 in filler + range + B24). The board
+ * pushes the upper after it off the base seam (W2430 over the B24 became W2130 and a filler). The base filler is
+ * the wiggle room: the range, the microwave, the bridge and its board slide toward the filler's side by the
+ * filler's width, so the range sits flush against the base before it, the bridge sits on the range, and the filler
+ * ends up beside the cabinet after the range, under the board. Then matchUppersToBases puts the upper on the seam.
+ *
+ * Only inside the range's existing placement tolerance (`room.left` / `room.right`, the 3 in wiggle minus what the
+ * earlier passes already used), never for a locked range, and only when the whole filler fits; a part-slide would
+ * leave two fillers. Nothing else moves except the one base filler, which swaps to the other side of the range.
+ */
+const fmtQuarterIn = (inches: number): string => {
+  const q = Math.round(inches * 4) / 4;
+  const whole = Math.floor(q);
+  const frac = q - whole;
+  const part = frac === 0.25 ? "1/4" : frac === 0.5 ? "1/2" : frac === 0.75 ? "3/4" : "";
+  return `${[whole > 0 || !part ? String(whole) : "", part].filter(Boolean).join(" ")}\u2033`;
+};
+
+const isStoveRange = (item: PlacedCabinet) => item.placement === "appliance" && !/^MW-/i.test(item.masterCode || "") && isRangeOrOven(item.masterCode, item.description);
+
+export function slideRangeForBridgeBoard(input: {
+  placed: readonly PlacedCabinet[];
+  room: RoomData;
+  heightIn: number | null;
+  /** How far this range may still slide each way (inches, >= 0). */
+  rangeRoomIn: (range: PlacedCabinet) => { left: number; right: number };
+}): { placed: PlacedCabinet[]; notes: string[]; moves: { uid: string; kind: "stove"; wallId: string; deltaAlongIn: number; reason: "wiggle" }[] } {
+  const { room } = input;
+  const notes: string[] = [];
+  const moves: { uid: string; kind: "stove"; wallId: string; deltaAlongIn: number; reason: "wiggle" }[] = [];
+  let working = [...input.placed];
+  if (input.heightIn == null) return { placed: working, notes, moves };
+  const height = input.heightIn;
+  const walls = Array.from(new Set(working.filter((item) => isStoveRange(item))
+    .map((item) => cabinetWall(item, room)).filter(Boolean))) as string[];
+  for (const wall of walls) {
+    const startOf = (item: PlacedCabinet) => wallRunOffset(item, wall, room);
+    const endOf = (item: PlacedCabinet) => startOf(item) + wallRunSpan(item, wall, room);
+    const onWall = working.filter((item) => cabinetWall(item, room) === wall);
+    for (const range of onWall.filter((item) => isStoveRange(item))) {
+      const rangeStart = startOf(range);
+      const rangeEnd = endOf(range);
+      const inSpan = (item: PlacedCabinet) => startOf(item) >= rangeStart - ADJACENT_IN && endOf(item) <= rangeEnd + ADJACENT_IN;
+      const bridge = onWall.find((item) => item.placement === "wall" && !isFillerItem(item) && !isPanelItem(item) && inSpan(item)
+        && (Number(item.height) || 0) < height - HEIGHT_MATCH_IN);
+      if (!bridge) continue;
+      const boards = onWall.filter((item) => isThinSpacer(item, endOf(item) - startOf(item))
+        && (Math.abs(startOf(item) - endOf(bridge)) <= ADJACENT_IN || Math.abs(endOf(item) - startOf(bridge)) <= ADJACENT_IN));
+      // The board must be on the side the filler is NOT: that is the side that gets pushed off its seam.
+      const board = boards.find((item) => Math.abs(startOf(item) - endOf(bridge)) <= ADJACENT_IN);
+      if (!board) continue;
+      const baseFillers = onWall.filter((item) => item.placement === "base" && isFillerItem(item) && !isPanelItem(item));
+      const filler = baseFillers.find((item) => Math.abs(endOf(item) - rangeStart) <= ADJACENT_IN);
+      if (!filler) continue;
+      const slide = endOf(filler) - startOf(filler);
+      if (slide < 0.5 || slide > 3 + COLLISION_EPSILON_IN) continue;
+      const room_ = input.rangeRoomIn(range);
+      if (slide > room_.left + COLLISION_EPSILON_IN) continue;
+      // The base before the filler must be a cabinet (the range then closes against it), and the one after the
+      // range must start where the range ends: the filler takes the gap the range leaves.
+      const before = onWall.find((item) => item.placement === "base" && !isFillerItem(item) && Math.abs(endOf(item) - startOf(filler)) <= ADJACENT_IN);
+      const after = onWall.find((item) => item.placement === "base" && !isFillerItem(item) && Math.abs(startOf(item) - rangeEnd) <= ADJACENT_IN);
+      if (!before || !after) continue;
+      const moving = new Set(onWall.filter((item) => item.uid !== filler.uid && (inSpan(item) || item.uid === board.uid)).map((item) => item.uid));
+      // Nothing else may hang between the filler's old spot and the board's new one.
+      const blocked = onWall.some((item) => !moving.has(item.uid) && item.uid !== filler.uid && item.placement !== "tall"
+        && startOf(item) < endOf(board) - slide - COLLISION_EPSILON_IN && endOf(item) > startOf(filler) + COLLISION_EPSILON_IN
+        && (item.placement === "wall" ? !isFillerItem(item) : false));
+      if (blocked) continue;
+      const shifted = (item: PlacedCabinet, delta: number): PlacedCabinet => ({
+        ...item,
+        ...wallPlacementAt(startOf(item) + delta, wallRunSpan(item, wall, room), Number(item.depth) || footprintDepth(item as unknown as DesignCabinet), wall as WallSide, room),
+      });
+      const fillerNewStart = rangeEnd - slide;
+      working = working.map((item) => {
+        if (item.uid === filler.uid) return shifted(item, fillerNewStart - startOf(item));
+        if (moving.has(item.uid)) return shifted(item, -slide);
+        return item;
+      });
+      moves.push({ uid: range.uid, kind: "stove", wallId: wall, deltaAlongIn: -slide, reason: "wiggle" });
+      notes.push(`${range.masterCode} slid ${fmtQuarterIn(slide)} toward the cabinet before it (inside its ${fmtQuarterIn(room_.left)} wiggle room), with its ${bridge.masterCode} bridge and board; the ${fmtQuarterIn(slide)} base filler now sits after the range, so the wall cabinet after the board can start on the base seam on ${wall}.`);
+    }
+  }
+  return { placed: working, notes, moves };
 }

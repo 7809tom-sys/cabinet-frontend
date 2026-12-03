@@ -44,9 +44,9 @@ export function preferredCategoryForCatalogProduct(product: Pick<PreferableCatal
   if (catalogCategory === "Quartz Slabs (Countertops)") return "countertop";
   if (catalogCategory === "Tile & Mosaic") return "backsplash";
   if (catalogCategory !== "Sinks & Faucets") return null;
-  const subtype = `${product.subCategory ?? ""}`.toLowerCase();
-  if (subtype.includes("faucet")) return "faucet";
-  if (subtype.includes("sink")) return "sink";
+  const subtype = `${product.subCategory ?? ""}`.trim().toLowerCase();
+  if (subtype === "faucets" || subtype === "kitchen faucets") return "faucet";
+  if (subtype === "sinks" || subtype === "kitchen sinks") return "sink";
   return null;
 }
 

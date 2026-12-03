@@ -41,9 +41,12 @@ describe("Designer canvas-only mode wiring", () => {
     expect(topNav).toContain("useDesignerCanvasOnly()");
     expect(topNav).toContain('data-canvas-only-hidden={designerCanvasOnly && location.startsWith("/design") ? "true" : undefined}');
     expect(topNav).toContain('${designerCanvasOnly && location.startsWith("/design") ? "hidden" : ""}');
-    // 2. page-history row
-    expect(app).toContain('data-canvas-only-hidden={designerCanvasOnly ? "true" : undefined}');
-    expect(app).toContain('className={designerCanvasOnly ? "hidden" : undefined}');
+    // 2. Page history is no longer its own row. Back and Forward sit in the
+    // designer toolbar and the phone bottom bar, both hidden (not unmounted)
+    // with the rest of the canvas-only chrome.
+    expect(app).not.toContain("DesignerHistoryNav");
+    expect(app).not.toContain("useDesignerCanvasOnly");
+    expect(designTool).toContain("<DesignerHistoryNav");
     // 3. designer toolbar
     expect(designTool).toContain('data-canvas-only-hidden={canvasOnly ? "true" : undefined}');
     expect(designTool).toContain('${canvasOnly ? "hidden" : ""}');

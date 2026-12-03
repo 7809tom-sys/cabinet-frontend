@@ -50,6 +50,7 @@ import {
   sinkBaseOpeningWidthIn,
   verifiedPelicanSinkFitsCabinet,
   verifiedPelicanSinkProfile,
+  verifiedPelicanSinkProfileForProduct,
 } from "./pelicanFixtureProfiles";
 
 /** One sink row from the existing Pelican catalog. Never invented locally. */
@@ -77,7 +78,7 @@ export type SinkBasePairing = {
 };
 
 export function catalogSinkInstallation(product: AutoDesignSinkProduct): AutoDesignSinkInstallation {
-  const profile = verifiedPelicanSinkProfile(product.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(product);
   if (profile) {
     if (isVerifiedPelicanVanitySink(product.pelicanCode)) return "vanity";
     if (profile.sinkType === "farmhouse" || profile.apronFront) return "farmhouse";
@@ -98,7 +99,7 @@ export function catalogSinkInstallation(product: AutoDesignSinkProduct): AutoDes
  */
 export function sinkBasePairing(product: AutoDesignSinkProduct): SinkBasePairing {
   const installation = catalogSinkInstallation(product);
-  const profile = verifiedPelicanSinkProfile(product.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(product);
   const parsed = parsePelicanPlanSize(product.size ?? null);
   const minimumWidthIn = profile?.minimumCabinetWidthIn ?? parsed?.width ?? null;
   if (installation === "vanity") {
@@ -171,7 +172,7 @@ export function isAutoDesignSinkProduct(product: AutoDesignSinkProduct): boolean
   const installation = catalogSinkInstallation(product);
   if (installation === "other") {
     // Only a verified profile may be placed without an explicit installation type.
-    return Boolean(verifiedPelicanSinkProfile(product.pelicanCode));
+    return Boolean(verifiedPelicanSinkProfileForProduct(product));
   }
   return true;
 }
@@ -233,12 +234,12 @@ export function autoDesignSinkProductsPresent(products: readonly AutoDesignSinkP
 
 /** True when the sink profile is source-verified, so the 3D mesh is measured geometry. */
 export function hasVerifiedSinkGeometry(product: AutoDesignSinkProduct): boolean {
-  return Boolean(verifiedPelicanSinkProfile(product.pelicanCode));
+  return Boolean(verifiedPelicanSinkProfileForProduct(product));
 }
 
 /** A fit check used by the pop-up to hide sinks this line cannot base. */
 export function sinkFitsBaseWidth(product: AutoDesignSinkProduct, widthIn: number): boolean {
-  const profile = verifiedPelicanSinkProfile(product.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(product);
   if (!profile) return true;
   return verifiedPelicanSinkFitsCabinet(profile, widthIn);
 }

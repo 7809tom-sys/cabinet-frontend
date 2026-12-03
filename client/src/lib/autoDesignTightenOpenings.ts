@@ -45,6 +45,7 @@ import {
   type RoomData,
   type WallOpening,
   type WallSide,
+  windowVerticallyOverlapsCabinet,
 } from "./design";
 
 export const TIGHTEN_FLUSH_IN = 1 / 16;
@@ -95,12 +96,70 @@ function nominalWidthOf(item: PlacedCabinet, wallId: string, room: RoomData): nu
   return wallRunSpan(item, wallId, room);
 }
 
-function relocate(item: PlacedCabinet, start: number, wallId: string, room: RoomData): PlacedCabinet | null {
+function relocateOnRun(item: PlacedCabinet, start: number, wallId: string, room: RoomData): PlacedCabinet | null {
   const width = wallRunSpan(item, wallId, room);
   const depth = dim(String(item.depth ?? ""), item.placement === "wall" ? 12 : 24);
   const spot = wallPlacementAt(start, width, depth, wallId as WallSide, room);
   if (!spot) return null;
   return { ...item, ...spot };
+}
+
+/**
+ * True when a placed cabinet sits in a window (with the wall-cabinet casing
+ * clearance) or a door on its wall. Tom, Dec 1 2026 (t1156u): uppers never run
+ * across a window. The butt/recenter moves below reach up to 48 in, so without
+ * this check a W2130 beyond the window was dragged across it to butt the sink
+ * bridge or dishwasher opening.
+ */
+export function crossesWindowOrDoor(item: PlacedCabinet, openings: readonly WallOpening[], room: RoomData): boolean {
+  const wallId = cabinetWall(item, room);
+  if (!wallId) return false;
+  const start = wallRunOffset(item, wallId, room);
+  const end = start + wallRunSpan(item, wallId, room);
+  const upperBand = item.placement === "wall" || item.placement === "tall";
+  return openings.some((opening) => {
+    if (opening.side !== wallId) return false;
+    if (opening.kind === "window") {
+      const clearance = upperBand ? WALL_OPENING_CLEARANCE_IN : 0;
+      if (!(start < opening.offset + opening.width + clearance - EPS && end > opening.offset - clearance + EPS)) return false;
+      return windowVerticallyOverlapsCabinet(item, opening, room);
+    }
+    if (opening.kind === "door") return start < opening.offset + opening.width - EPS && end > opening.offset + EPS;
+    return false;
+  });
+}
+
+/**
+ * End-of-build check (Tom, Dec 1 2026, t1156u): no upper runs across a window. Nothing
+ * is moved here; anything still in a window (for example the bridge over a range that
+ * was measured under the window) is named on the review list so it is never silent.
+ */
+export function windowCrossingFindings(
+  placed: readonly PlacedCabinet[],
+  openings: readonly WallOpening[],
+  room: RoomData,
+  wallLabel?: (wallId: string) => string,
+): DesignerReviewFinding[] {
+  const windows = openings.filter((opening) => opening.kind === "window");
+  if (windows.length === 0) return [];
+  const findings: DesignerReviewFinding[] = [];
+  for (const item of placed) {
+    const upper = item.placement === "wall" || item.placement === "tall"
+      || (item.placement === "appliance" && (Number(item.mountBottom) || 0) > 30);
+    if (!upper || isFillerItem(item) || isPanelItem(item)) continue;
+    if (!crossesWindowOrDoor(item, windows, room)) continue;
+    const wallId = cabinetWall(item, room) ?? "";
+    findings.push({
+      ruleId: "uppers-clear-windows",
+      code: "upper-crosses-window",
+      severity: "warning",
+      title: `${item.masterCode} runs across a window on ${wallLabel?.(wallId) ?? wallId}`,
+      detail: "Uppers never run across a window. The build could not keep this piece out of the window and its 3 in clearance (usually an appliance measured under the window); move the appliance or the window.",
+      cabinetUid: item.uid,
+      cabinetCode: item.masterCode,
+    });
+  }
+  return findings;
 }
 
 function windowBlocked(start: number, end: number, openings: readonly WallOpening[], wallId: string, layer: "base" | "wall"): boolean {
@@ -175,6 +234,19 @@ export function tightenRunOpenings(input: {
 
   const commit = (next: PlacedCabinet) => {
     byUid.set(next.uid, next);
+  };
+  // Every move in this pass goes through here: a cabinet may slide or grow
+  // only when the new spot stays out of a window (and its 3 in clearance) or a
+  // door. A cabinet that already sat there is not made worse, so it may stay.
+  let windowSkips = 0;
+  const relocate = (item: PlacedCabinet, start: number, wallId: string, room: RoomData): PlacedCabinet | null => {
+    const moved = relocateOnRun(item, start, wallId, room);
+    if (!moved) return null;
+    if (crossesWindowOrDoor(moved, openings, room) && !crossesWindowOrDoor(byUid.get(item.uid) ?? item, openings, room)) {
+      windowSkips += 1;
+      return null;
+    }
+    return moved;
   };
 
   // Recenter bridges and microwave cabinets on the appliance (or sink) below,
@@ -313,6 +385,13 @@ export function tightenRunOpenings(input: {
         const curr = byUid.get(items[i]!.uid)!;
         if (isOpeningOnLayer(prev, layer) || isOpeningOnLayer(curr, layer)) continue;
         if (isFixedOnRun(curr) || isOpeningOnLayer(curr, layer)) continue;
+        // A cabinet already butted to the range (or another appliance opening) keeps that
+        // face: sliding it back to close a seam behind it re-opened a sliver beside the range
+        // (Tom, Dec 1 2026, t1156u; HARD RULE: no filler between a range and a cabinet).
+        // The seam stays on the far side, e.g. the 1/2 in between the base and the refrigerator panel.
+        const nextItem = i + 1 < items.length ? byUid.get(items[i + 1]!.uid) : undefined;
+        const butsOpeningAhead = Boolean(nextItem && isOpeningOnLayer(nextItem, layer)
+          && Math.abs(wallRunOffset(nextItem, wallId, input.room) - (wallRunOffset(curr, wallId, input.room) + wallRunSpan(curr, wallId, input.room))) <= TIGHTEN_FLUSH_IN + EPS);
         const prevEnd = wallRunOffset(prev, wallId, input.room) + wallRunSpan(prev, wallId, input.room);
         const currStart = wallRunOffset(curr, wallId, input.room);
         const gap = currStart - prevEnd;
@@ -320,7 +399,7 @@ export function tightenRunOpenings(input: {
         if (windowBlocked(prevEnd, currStart, openings, wallId, layer)) continue;
         // A large leftover is not a seam; closeRemainingRunGaps places cabinets first.
         if (gap > 6 + EPS) continue;
-        const moved = relocate(curr, prevEnd, wallId, input.room);
+        const moved = butsOpeningAhead ? null : relocate(curr, prevEnd, wallId, input.room);
         if (moved && !isFixedOnRun(curr) && !isOpeningOnLayer(curr, layer)) {
           commit(moved);
           items[i] = moved;
@@ -371,6 +450,7 @@ export function tightenRunOpenings(input: {
   }
 
   placed = Array.from(byUid.values());
+  if (windowSkips > 0) notes.push(`Tighten pass: ${windowSkips} cabinet move${windowSkips === 1 ? " was" : "s were"} skipped so no cabinet slides across a window or door.`);
   return { placed, notes, findings };
 }
 

@@ -4,6 +4,12 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
+// Vercel sets VERCEL_ENV=production only for the production deployment.
+// Copy it to a Vite public name so the cart can refuse checkout on previews.
+if (!process.env.VITE_VERCEL_ENV) {
+  process.env.VITE_VERCEL_ENV = process.env.VERCEL_ENV ?? "";
+}
+
 // Writes /version.json into the build output so open tabs can tell a newer frontend
 // has been deployed (see client/src/lib/versionWatcher.ts). The commit SHA of the
 // host is the same for every region/instance of one deployment.

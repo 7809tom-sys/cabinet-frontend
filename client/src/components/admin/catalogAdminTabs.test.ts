@@ -76,6 +76,7 @@ describe("Products & Catalog tab groups", () => {
       ["Categories", ["categories"]],
       ["📦 Package Data & Parcel", ["package-data"]],
       ["Pelican Catalog", ["pelican-catalog"]],
+      ["Pelican Sink Packages", ["pelican-sink-packages"]],
       ["📦 Kitchen Packages", ["bundle-deals"]],
       ["10×10 Price Shop", ["price-shop-10x10"]],
       ["Data quality", [

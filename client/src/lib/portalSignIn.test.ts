@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { portalSignInHref } from "./portalSignIn";
+import { affiliateSignupHref, portalSignInHref } from "./portalSignIn";
 
 describe("portal sign-in links", () => {
   it("keeps a referral code when leaving the affiliate landing", () => {
@@ -39,5 +39,17 @@ describe("portal sign-in links", () => {
       search: "",
       affiliateId: 5730001,
     })).toBe("/store/reaves-way-cabinet-shop/signin?portal=affiliate&returnTo=%2Faffiliate%3FviewAs%3D5730001");
+  });
+
+  it("opens affiliate Create Account with the signup tab selected", () => {
+    expect(affiliateSignupHref({
+      pathname: "/affiliate",
+      search: "",
+    })).toBe("/signin?portal=affiliate&returnTo=%2Faffiliate&tab=signup");
+    expect(affiliateSignupHref({
+      pathname: "/affiliate-signup",
+      search: "?ref=FIRSTCLASS",
+      storedRef: null,
+    })).toBe("/signin?portal=affiliate&returnTo=%2Faffiliate&ref=FIRSTCLASS&tab=signup");
   });
 });

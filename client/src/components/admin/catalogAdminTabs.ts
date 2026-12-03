@@ -146,6 +146,14 @@ export const CATALOG_SECTIONS: readonly CatalogSection[] = [
     }],
   },
   {
+    id: "pelican-sink-packages",
+    label: "Pelican Sink Packages",
+    groups: [{
+      label: "",
+      leaves: [{ value: "pelican-sink-packages", label: "Pelican Sink Packages", editors: ["PelicanSinkPackagesAdmin"], help: null, boundary: "Pelican Sink Packages" }],
+    }],
+  },
+  {
     id: "bundle-deals",
     label: "📦 Kitchen Packages",
     groups: [{

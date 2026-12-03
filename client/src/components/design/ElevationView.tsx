@@ -32,6 +32,7 @@ import {
   normalizeDoorHardwareFramePosition,
   STANDARD_BASE_DRAWER_ROW_PCT,
 } from "@/lib/hardware";
+import { catalogPullIsBlocked } from "@/lib/pullLengthRule";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
@@ -106,6 +107,8 @@ interface Props {
   // Decorative hardware spec to draw on the fronts (knob / pull / cup). When
   // omitted or "none", no hardware is drawn.
   hardwareStyleId?: HardwareStyleId | null;
+  /** Measured catalog pull length. Oversized pulls are not drawn on cabinets they do not fit. */
+  hardwarePullLengthIn?: number | null;
   /** Optional source-selected real hardware finish tint for the existing proxy. */
   hardwareAccent?: string;
   // Corner cabinets that physically wrap THIS corner but are owned by the
@@ -278,7 +281,7 @@ export function ElevationView({
   room, cabinets, selectedUid, attributesTargetUid = null, onSelect, wall, onSelectWall, countertopMaterialId = null, backsplashMaterialId = null, backsplashImageUrl = null, backsplashProductName = null, backsplashProductSize = null, openings = [], sinks = [],
   finish = DEFAULT_FINISH_COLORS, crown = false, toeKick = false, batten = false, lightRail = false,
   panelKind = "shaker", mirror = false, hideSwitcher = false,
-  hardwareStyleId = null, hardwareAccent = "#1a2744",
+  hardwareStyleId = null, hardwarePullLengthIn = null, hardwareAccent = "#1a2744",
   finishFor, panelKindFor, doorSampleUrlFor, drawerSampleUrlFor, seamCabinets = [],
   frameInsetFor, frameMetricsFor,
   onMove, onMoveVertical, moveLocked = false,
@@ -795,12 +798,17 @@ export function ElevationView({
             />
           )}
           {!isAppliance && cabType !== "range-hood-front" && hw.id !== "none" && (() => {
+            const pullBlocked = hardwarePullLengthIn != null
+              && doorCountForCabinet(p) + drawerCountForCabinet(p) > 0
+              && catalogPullIsBlocked(hardwarePullLengthIn, p);
+            const doorPiece = pullBlocked && hw.doorPiece === "pull" ? "none" : hw.doorPiece;
+            const drawerPiece = pullBlocked && (hw.drawerPiece === "pull" || hw.drawerPiece === "cup") ? "none" : hw.drawerPiece;
             const overlay = (faceWidthIn: number, faceHeightIn: number = height) => (
               <HardwareOverlay
                 doors={displayCounts.doors}
                 drawers={displayCounts.drawers}
-                doorPiece={hw.doorPiece}
-                drawerPiece={hw.drawerPiece}
+                doorPiece={doorPiece}
+                drawerPiece={drawerPiece}
                 accent={hardwareAccent}
                 hardwarePosition={resolveCabinetHardwarePosition(p)}
                 raisedDoorPullOnRail={usesRaisedFloorWallDoorPull(p)}
@@ -851,6 +859,11 @@ export function ElevationView({
             }
             return overlay(sizeAlong);
           })()}
+          {hardwarePullLengthIn != null && doorCountForCabinet(p) + drawerCountForCabinet(p) > 0 && catalogPullIsBlocked(hardwarePullLengthIn, p) && (
+            <div data-testid="elevation-pull-length-warning" data-pull-length-blocked="true" className="pointer-events-none absolute bottom-1 left-1 right-1 z-20 rounded bg-amber-100/95 px-1 py-0.5 text-center text-[8px] font-semibold leading-tight text-amber-950">
+              Pull too long
+            </div>
+          )}
           {/* Appliance-specific detail overlays */}
           {!applianceVisualUrl && isAppliance && /^FRIDGE-/i.test(p.masterCode ?? "") && (
             <>

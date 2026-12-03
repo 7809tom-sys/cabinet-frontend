@@ -7,11 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  cabinetReceivesDecorativeHardware,
   catalogHardwareFinishAccent,
   catalogHardwareStyleId,
   isCatalogCabinetHardwareType,
   type CatalogHardwareSelection,
 } from "@/lib/hardware";
+import { pullOfferDecision } from "@/lib/pullLengthRule";
+import type { PlacedCabinet } from "@/lib/design";
 import { trpc } from "@/lib/trpc";
 
 const ALL_STYLES = "__all_hardware_styles__";
@@ -23,6 +26,11 @@ interface Props {
   onClear: () => void;
   affiliateSlug?: string | null;
   compact?: boolean;
+  /**
+   * Cabinets the pull would be placed on. A pull longer than a cabinet's
+   * bracket is disabled, with the reason. Omit only when no design is open.
+   */
+  cabinets?: readonly PlacedCabinet[];
   /** Extra classes for the trigger. The toolbar uses this to hide the duplicate on tablet and computer widths. */
   triggerClassName?: string;
   /**
@@ -39,7 +47,7 @@ interface Props {
  * pricing is intentionally re-read from the public catalog when the Designer
  * prepares its materials list and cart line.
  */
-export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug, compact = false, triggerClassName, openSignal }: Props) {
+export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug, compact = false, cabinets = [], triggerClassName, openSignal }: Props) {
   const [open, setOpen] = useState(false);
   const [collection, setCollection] = useState<string | undefined>();
   const [productType, setProductType] = useState<string | undefined>();
@@ -58,6 +66,15 @@ export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug,
   const { data, isLoading, error } = trpc.hardware.listConfigurations.useQuery(input, { enabled: open });
   const supportedTypes = (filters?.productTypes ?? []).filter(isCatalogCabinetHardwareType);
   const visibleItems = (data?.items ?? []).filter((item) => isCatalogCabinetHardwareType(item.productType));
+  const receivingCabinets = useMemo(
+    () => cabinets.filter((cabinet) => cabinetReceivesDecorativeHardware(cabinet)),
+    [cabinets],
+  );
+  // The saved label is what the rule reads, so an old 15-inch pull stays
+  // selected but is warned and is not offered for a cabinet it does not fit.
+  const selectedOffer = value
+    ? pullOfferDecision({ productType: value.productType, label: value.configurationLabel, cabinets: receivingCabinets })
+    : { disabled: false, reason: null };
   // A rail press bumps this counter. Skip the first render so mounting the
   // Designer never pops the dialog open.
   const lastOpenSignal = useRef(openSignal ?? 0);
@@ -68,8 +85,10 @@ export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug,
     setOpen(true);
   }, [openSignal]);
 
-  const choose = (item: typeof visibleItems[number], variant: typeof visibleItems[number]["variants"][number]) => {    const style = catalogHardwareStyleId(item.productType);
-    if (!style) return;
+  const choose = (item: typeof visibleItems[number], variant: typeof visibleItems[number]["variants"][number]) => {
+    const style = catalogHardwareStyleId(item.productType);
+    const offer = pullOfferDecision({ productType: item.productType, label: item.label, cabinets: receivingCabinets });
+    if (!style || offer.disabled) return;
     onSelect({
       vendorProductId: variant.id,
       sku: variant.sku,
@@ -135,7 +154,13 @@ export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug,
 
             {value && <Card className="flex flex-wrap items-center gap-3 border-[var(--color-gold)]/40 bg-[var(--color-gold)]/5 p-3 text-sm">
               {value.imageUrl && <img src={value.imageUrl} alt="" className="h-12 w-12 rounded border bg-white object-contain p-1" />}
-              <div className="min-w-0 flex-1"><strong className="block truncate">Selected: {value.collection} · {value.finish}</strong><span className="text-xs text-muted-foreground">{value.productType} · {value.sku}</span></div>
+              <div className="min-w-0 flex-1">
+                <strong className="block truncate">Selected: {value.collection} · {value.finish}</strong>
+                <span className="text-xs text-muted-foreground">{value.productType} · {value.sku}</span>
+                {selectedOffer.disabled && selectedOffer.reason && (
+                  <p data-testid="pull-length-selected-warning" className="mt-1 text-xs font-medium text-amber-900">{selectedOffer.reason} It is not placed on cabinets it does not fit, and it is not offered again.</p>
+                )}
+              </div>
               <Button type="button" variant="outline" size="sm" onClick={onClear}>Clear selection</Button>
             </Card>}
 
@@ -146,7 +171,8 @@ export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug,
                     {visibleItems.map((item) => {
                       const selected = item.variants.find((variant) => variant.id === selectedVariantIds[item.configurationKey]) ?? item.variants[0];
                       if (!selected) return null;
-                      return <Card key={item.configurationKey} className="flex overflow-hidden p-0">
+                      const offer = pullOfferDecision({ productType: item.productType, label: item.label, cabinets: receivingCabinets });
+                      return <Card key={item.configurationKey} className="flex overflow-hidden p-0" data-pull-length-blocked={offer.disabled ? "true" : "false"}>
                         <div className="h-28 w-28 shrink-0 bg-muted/30 p-2">{selected.imageUrl && <img src={selected.imageUrl} alt={`${item.collection} ${item.productType} in ${selected.finish}`} className="h-full w-full object-contain" />}</div>
                         <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
                           <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{item.collection} · {item.productType}</p>
@@ -155,7 +181,8 @@ export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug,
                             <SelectTrigger aria-label={`Choose finish for ${item.collection} ${item.label}`} className="h-8 text-xs"><SelectValue /></SelectTrigger>
                             <SelectContent>{item.variants.map((variant) => <SelectItem key={variant.id} value={String(variant.id)}>{variant.finish} · {variant.sku}</SelectItem>)}</SelectContent>
                           </Select>
-                          <Button type="button" size="sm" data-testid={`designer-real-hardware-select-${selected.id}`} className="mt-auto h-8" onClick={() => choose(item, selected)}>Use this finish</Button>
+                          {offer.disabled && offer.reason && <p data-testid={`pull-length-reason-${selected.id}`} className="text-[11px] font-medium leading-4 text-amber-900">{offer.reason}</p>}
+                          <Button type="button" size="sm" data-testid={`designer-real-hardware-select-${selected.id}`} className="mt-auto h-8" disabled={offer.disabled} title={offer.reason ?? undefined} onClick={() => choose(item, selected)}>{offer.disabled ? "Too long for this cabinet" : "Use this finish"}</Button>
                         </div>
                       </Card>;
                     })}

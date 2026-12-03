@@ -20,6 +20,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  AddPriceShopKitchenButton,
+  PriceShopAlternativeBadge,
+  PriceShopAlternativeNote,
+  PriceShopMoney,
+} from "@/components/priceShop/PriceShopKitchen";
+import { lineIsDimmed, styleOffersAlternative } from "@/lib/priceShopKitchen";
 
 export default function PriceShop() {
   const { user } = useAuth();
@@ -167,12 +174,23 @@ export default function PriceShop() {
                         <p className="text-sm text-muted-foreground">Price unavailable</p>
                       )}
                     </div>
-                    {style.completeness < 1 && (
-                      <Badge variant="outline" className="text-amber-600 border-amber-600/40 text-xs">
-                        {Math.round(style.completeness * 100)}% available
-                      </Badge>
+                    {(style.completeness < 1 || styleOffersAlternative(style)) && (
+                      <div className="flex flex-col items-end gap-1">
+                        {style.completeness < 1 && (
+                          <Badge variant="outline" className="text-amber-600 border-amber-600/40 text-xs">
+                            {Math.round(style.completeness * 100)}% available
+                          </Badge>
+                        )}
+                        <PriceShopAlternativeBadge style={style} />
+                      </div>
                     )}
                   </div>
+                  <AddPriceShopKitchenButton
+                    layout="19L"
+                    styleId={style.styleId}
+                    styleLabel={style.name || style.styleCode || "this style"}
+                    className="mt-3"
+                  />
                 </CardContent>
               </Card>
             ))}
@@ -229,15 +247,18 @@ export default function PriceShop() {
               </TableHeader>
               <TableBody>
                 {selectedStyle?.breakdown.map((item, i) => (
-                  <TableRow key={i} className={!item.available ? "opacity-50" : ""}>
-                    <TableCell className="text-sm">{item.label}</TableCell>
+                  <TableRow key={i} className={lineIsDimmed(item) ? "opacity-50" : ""}>
+                    <TableCell className="text-sm">
+                      {item.label}
+                      <PriceShopAlternativeNote line={item} />
+                    </TableCell>
                     <TableCell className="text-center">{item.qty}</TableCell>
-	                    <TableCell className={`text-right ${item.available ? "" : "text-rose-700 font-medium"}`}>
-	                      {item.unitPrice ? `$${Number(item.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "Unavailable"}
-	                    </TableCell>
-	                    <TableCell className={`text-right font-medium ${item.available ? "" : "text-rose-700"}`}>
-	                      {item.lineTotal ? `$${Number(item.lineTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "Unavailable"}
-	                    </TableCell>
+                    <TableCell className="text-right">
+                      <PriceShopMoney line={item} field="unitPrice" format="locale" />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <PriceShopMoney line={item} field="lineTotal" format="locale" emphasize />
+                    </TableCell>
                     {isAdmin && (
                       <TableCell className="text-right text-emerald-700">
                         {item.unitCost ? `$${Number(item.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}` : "—"}
@@ -252,7 +273,7 @@ export default function PriceShop() {
                 ))}
               </TableBody>
             </Table>
-            <div className="mt-4 pt-4 border-t flex justify-between items-center">
+            <div className="mt-4 pt-4 border-t flex justify-between items-center gap-4">
               <span className="font-semibold">Total</span>
               <div className="text-right">
                 <span className="text-xl font-bold">
@@ -272,6 +293,14 @@ export default function PriceShop() {
                 )}
               </div>
             </div>
+            {selectedStyle && (
+              <AddPriceShopKitchenButton
+                layout="19L"
+                styleId={selectedStyle.styleId}
+                styleLabel={selectedStyle.name || selectedStyle.styleCode || "this style"}
+                className="mt-4"
+              />
+            )}
           </div>
         </DialogContent>
       </Dialog>

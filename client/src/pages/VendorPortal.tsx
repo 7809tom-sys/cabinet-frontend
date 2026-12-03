@@ -71,7 +71,7 @@ import { getLoginUrl } from "@/const";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { isMosaicCatalogItem, readUsableAsFloor } from "@/lib/mosaicFloorTile";
+import { isMosaicCatalogItem, readUsableAsFloor, usableAsFloorSavePatch } from "@/lib/mosaicFloorTile";
 import { csvEscape } from "@shared/inventoryForecast";
 import {
   addShippingOriginZip,
@@ -84,6 +84,10 @@ import {
 } from "@shared/styleOriginInheritance";
 import { AddCatalogItemDialog } from "@/components/vendor/AddCatalogItemDialog";
 import { VendorCatalogPhotoFields } from "@/components/vendor/VendorCatalogPhotoFields";
+import { PelicanAdminMarkupNote } from "@/components/admin/PelicanAdminMarkupNote";
+import { PelicanSinkMeasurementEditor } from "@/components/pelican/PelicanSinkMeasurementEditor";
+import { isPelicanSinkCatalogRow } from "@/lib/pelicanSinkReference";
+import { pelicanSinkMeasurementPayload } from "@/lib/pelicanSinkMeasurements";
 import { VendorOtherProducts } from "@/components/vendor/VendorOtherProducts";
 import {
   buildCreatePelicanProductInput,
@@ -216,6 +220,7 @@ function PelicanVendorCatalogPage({
   category: string;
   onCategoryChange: (category: string) => void;
 }) {
+  const { user } = useAuth();
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const openedEditId = useRef<number | null>(null);
@@ -277,6 +282,12 @@ function PelicanVendorCatalogPage({
     onSuccess: refreshCatalog,
     onError: (e) => toast.error(e.message || "Failed to update"),
   });
+  const setFloorUse = (trpc as unknown as {
+    pelican: { setUsableAsFloor: { useMutation: (opts: { onSuccess: () => void; onError: (error: { message?: string }) => void }) => { mutate: (input: { id: number; usableAsFloor: boolean }) => void; isPending: boolean } } };
+  }).pelican.setUsableAsFloor.useMutation({
+    onSuccess: refreshCatalog,
+    onError: (error) => toast.error(error.message || "Floor use could not be saved. Run the usableAsFloor SQL first."),
+  });
   const setCoverage = trpc.pelican.setCoverage.useMutation({
     onSuccess: refreshCatalog,
     onError: (e) => toast.error(e.message || "Failed to update"),
@@ -286,6 +297,9 @@ function PelicanVendorCatalogPage({
     onError: (e) => toast.error(e.message || "Failed to save Pelican item"),
   });
   const uploadCatalogPhoto = useUploadPelicanProductImage();
+  const saveCatalogRow = (trpc as unknown as {
+    pelican: { saveAdminCatalogRow: { useMutation: () => { mutate: (input: { id: number; [key: string]: unknown }, opts?: { onSuccess?: () => void; onError?: (error: { message?: string }) => void }) => void; isPending: boolean } } };
+  }).pelican.saveAdminCatalogRow.useMutation();
   const uploadDesignerPhoto = useUploadPelicanProductImage();
   const uploadRoomScenePhoto = useUploadPelicanProductImage();
   const refreshPhotoQueries = () => {
@@ -381,7 +395,6 @@ function PelicanVendorCatalogPage({
       roomSceneImageUrlBaseline: roomSceneBaseline,
     });
     if (photos.error) { toast.error(photos.error); return; }
-    const mosaicFloor = isMosaicCatalogItem(editingProduct);
     const input = {
       id: editingProduct.id,
       name: draft.name.trim(),
@@ -391,10 +404,11 @@ function PelicanVendorCatalogPage({
       ...(photos.imageUrl !== undefined ? { imageUrl: photos.imageUrl } : {}),
       ...(photos.materialImageUrl !== undefined ? { materialImageUrl: photos.materialImageUrl } : {}),
       ...(photos.roomSceneImageUrl !== undefined ? { roomSceneImageUrl: photos.roomSceneImageUrl } : {}),
-      ...(mosaicFloor ? { usableAsFloor } : {}),
+      ...usableAsFloorSavePatch(editingProduct, usableAsFloor),
     };
-    // `usableAsFloor` is optional until the backend patch accepts it. An older
-    // update procedure strips the unknown key; a missing read stays unchecked.
+    // `usableAsFloor` is optional until the column exists. A mosaic whose box
+    // still matches its description omits the field so the rest of the save
+    // does not depend on that column.
     updateProduct.mutate(input as typeof input & { usableAsFloor?: boolean });
   };
   const uploadPelicanPhoto = async (file: File, target: Exclude<PelicanProductImageTarget, "both">) => {
@@ -611,6 +625,7 @@ function PelicanVendorCatalogPage({
                 <TableHead className="text-center">Catalog</TableHead>
                 <TableHead className="text-center">Designer</TableHead>
                 <TableHead className="text-center">Featured</TableHead>
+                <TableHead className="text-center">Floor use</TableHead>
                 <TableHead className="text-right">Sq ft/Box</TableHead>
                 <TableHead className="text-right">
                   <div className="flex items-center justify-end gap-2">
@@ -671,6 +686,19 @@ function PelicanVendorCatalogPage({
                     >
                       <Star className={`h-4 w-4 ${it.isPopular ? "fill-current" : ""}`} />
                     </Button>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {isMosaicCatalogItem(it) ? (
+                      <Checkbox
+                        checked={readUsableAsFloor(it)}
+                        disabled={setFloorUse.isPending}
+                        aria-label={`Floor use for ${it.name}`}
+                        data-testid={`pelican-floor-use-${it.id}`}
+                        onCheckedChange={(value) => setFloorUse.mutate({ id: it.id, usableAsFloor: value === true })}
+                      />
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right text-sm">
                     {it.coverageSqFt
@@ -764,7 +792,26 @@ function PelicanVendorCatalogPage({
             <div className="grid gap-2">
               <Label htmlFor="pelican-edit-description">Description</Label>
               <Textarea id="pelican-edit-description" rows={5} value={draft.description} onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))} />
+              {user?.role === "admin" && editingProduct && <PelicanAdminMarkupNote product={editingProduct} />}
             </div>
+            {user?.role === "admin" && editingProduct && isPelicanSinkCatalogRow(editingProduct) && (
+              <PelicanSinkMeasurementEditor
+                product={editingProduct}
+                saving={saveCatalogRow.isPending}
+                onSave={(value) => {
+                  saveCatalogRow.mutate({ id: editingProduct.id, ...pelicanSinkMeasurementPayload(value) }, {
+                    onSuccess: () => {
+                      toast.success("Sink measurements saved.");
+                      void utils.pelican.adminList.invalidate();
+                      void utils.pelican.designerReadinessAudit.invalidate();
+                    },
+                    onError: (error: { message?: string }) => toast.error(error.message || "The measurements could not be saved."),
+                  });
+                }}
+                onReplacePhoto={(file) => void uploadPelicanPhoto(file, "catalog")}
+                photoReplacing={uploadCatalogPhoto.isPending}
+              />
+            )}
             <div className="grid gap-2">
               <Label>Vendor cost</Label>
               <p className="text-sm" data-testid="pelican-vendor-cost">{pelicanVendorCostLabel(editingProduct?.vendorWholesale)}</p>

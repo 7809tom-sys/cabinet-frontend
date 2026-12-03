@@ -15,7 +15,7 @@ Whenever a shaker door is chosen or rendered, it uses the DL shaker style: the D
 
 - Stated in code as `DL_SHAKER_FIRM_RULE` in `shared/shakerDoorBlueprint.ts` and enforced by `matchStandardShakerToDl` / `standardShakerDlFacePlan`.
 - There is no non-DL shaker fallback. A plain shaker whose stored rail width is not 2.75 or 3 inches used to drop to a non-DL catalog photo. It now gets the DL shaker face too, keeping its own stored rail width.
-- Kept exceptions, all set earlier by Tom: a WalzCraft wizard record for the style wins; Slim Shaker and Double Shaker keep their own frames; hickory keeps its own catalog door photo; a front under 7 inches tall or wide renders as a plain slab; a slab or glass build is never a shaker, and a five-piece slab stays a five-piece slab.
+- Kept exceptions, all set earlier by Tom: a WalzCraft wizard record for the style wins; Slim Shaker and Double Shaker keep their own frames; hickory keeps its own catalog door photo; a door under 7 inches tall or wide renders as a plain slab; a slab or glass build is never a shaker, and a five-piece slab stays a five-piece slab. A shaker drawer front under 7 inches stays five-piece (Tom, Dec 1 2026).
 - Pinned by `shared/dlShakerFirmRule.test.ts`. Listed in Kitchen Rules as `owner-shaker-always-dl`.
 - Admins can see the DL shaker door box (rails, stiles, center panel, dimensions) and the canonical slab door reference under Admin → Products & Catalog → Door styles → **Door Box Blueprint** (`/admin?tab=door-box-blueprint`). Geometry: `shared/doorBoxBlueprint.ts`.
 
@@ -75,7 +75,7 @@ Painted doors inherit a painted reference only as a template id. The face itself
 This overrides two earlier decisions: the Nov 1 rule that soft inner-frame edges render on Driftwood only (`DLC_FRAME_STRIP_FINISHES` in `shared/dlcFr26Textures.ts`), and the earlier removal of door-front outlines.
 
 - Every painted or solid-color shaker front in the 3D Designer (door and drawer front, any distributor, any picked Sherwin-Williams or hex color) gets one merged edge outline: the outer rectangle plus the opening rectangle of the frame. Raised panels, glass frames and photo faces are unchanged.
-- Driftwood keeps its own soft shadow and highlight strips as well.
+- Tom, Dec 1 2026: the Driftwood shadow and highlight strips were removed. No finish draws them, Driftwood included. This supersedes the Nov 1 Driftwood-only strip rule and the Nov 18 claim that Driftwood keeps its own soft shadow and highlight strips.
 - The outline is `attachShakerFrameOutline` in `client/src/lib/shakerFrameOutline.ts`, called from one line in `addShakerFrame` (`InteractiveRoom3D.tsx`). It is a single `LineSegments` per frame (one draw call), drawn as its own paint-derived color (darker than the paint, lighter on a very dark paint) with the tone map off. It owns its geometry and material, so the Designer's `disposeObject` frees it on every rebuild; nothing is cached or shared.
 - Phones (`threeDRenderQualityProfile` tier `mobile`) draw the opening edge only and fainter. The Designer has a "Door edges" on/off toggle (remembered in the browser) that hides or shows built outlines without a rebuild.
 - The door audit and the four-source cabinet preview use `outlineEdges` from the same module.
@@ -98,4 +98,12 @@ One rule in `shared/shakerFrameRule.ts` (`shakerFrameWidthIn`) sets the rail and
 - The skinny cap only reduces the frame below 11 in (shaker) or 10 in (raised panel).
 - The admin raised panel blueprint (`RAISED_PANEL_BLUEPRINT.frame`) is aligned to 2.5 in so it matches the 3D door. Confirm with Tom.
 - 25% is a Designer proportion, not a published DL number. DL publishes no rail width.
-- Faces under 7 in are plain slabs in the admin blueprint.
+- Doors under 7 in are plain slabs in the admin blueprint. A shaker drawer front is not.
+
+## Shaker drawer fronts (Tom, Dec 2 2026, 3:47 AM CT; standing rule 3:48 AM CT)
+
+A door record with `drawerFrontType` `five-piece-flat` automatically gets 1.6 in top and bottom drawer rails (`SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN` in `shared/shakerFrameRule.ts`), matching the measured sample photo. That number is not a user or admin setting, and a style's stored `railWidth` must not replace it. There is no per-door override. Drawer stiles stay 2.75 in. Door rails and stiles stay 2.75 in. A `slab` drawer type is a plain slab with no rails. The under-7-inch slab fallback applies to doors only. A very short drawer may still shrink those 1.6 in rails by the existing clamp (half the face minus 0.12 in) so the opening never closes; that clamp kicks in under 3.44 in tall.
+
+`dlShakerDoorBox` reports the rail height and the stile width separately. `addShakerFrame` reads them when the face role is `"drawer"`.
+
+Left as they are, because Tom has not decided them: closet fronts (`CLOSET_SLAB_BELOW_IN`), Slim Shaker's verified 1 in frame, a style whose `drawerFrontType` is explicitly `"slab"`, and doors under 7 in.

@@ -13,7 +13,7 @@
  */
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { verifiedPelicanSinkProfile } from "@/lib/pelicanFixtureProfiles";
+import { verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRight, Waves } from "lucide-react";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
@@ -57,7 +57,7 @@ function toSurface(p: RecItem): SelectedSurface {
  */
 export function compatibleFarmhouseSinkOptions(products: RecItem[], openingWidthIn: number): RecItem[] {
   return products.filter((product) => {
-    const profile = verifiedPelicanSinkProfile(product.pelicanCode);
+    const profile = verifiedPelicanSinkProfileForProduct(product);
     return Boolean(
       profile
       && profile.sinkType === "farmhouse"
@@ -275,7 +275,7 @@ export function PelicanSinkPicker({
   // before sinks are folded into one card per model.
   const configurations = useMemo(
     () => groupPelicanConfigurations(((data ?? []) as RecItem[])
-      .filter((item) => Boolean(verifiedPelicanSinkProfile(item.pelicanCode)))
+      .filter((item) => Boolean(verifiedPelicanSinkProfileForProduct(item)))
       .filter((item) => (filter ? filter(item) : true))),
     [data, filter],
   );

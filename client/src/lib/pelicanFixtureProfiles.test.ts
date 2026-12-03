@@ -738,6 +738,8 @@ describe("verifiedPelicanSinkProfile", () => {
         overallHeightIn: 12.8125,
         spoutLengthIn: 7.0625,
         spoutHeightIn: 8.375,
+        baseDiameterIn: 1.875,
+        maxDeckThicknessIn: 1.375,
         finish,
         profile: "standard-arc",
       });

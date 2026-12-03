@@ -712,6 +712,7 @@ function DoorRenderingAuditScreen() {
             pngBase64: png.base64,
             width: png.width,
             height: png.height,
+            renderConstruction: png.renderConstruction,
           });
         } catch (error) {
           failed += 1;

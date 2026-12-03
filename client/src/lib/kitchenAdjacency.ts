@@ -4,6 +4,7 @@ import {
   cabinetFrontIn,
   bridgeHeightForWallHeight,
   cabinetWall,
+  elevationBox,
   isFillerItem,
   isFullHeightCabinet,
   isPanelItem,
@@ -298,6 +299,19 @@ export function separateRangeAndRefrigerator(input: {
    * selected - that's why the check mark".
    */
   fixedUids?: readonly string[];
+  /**
+   * Auto Design range-first landing (Tom, Dec 1 2026, t1156u; Rich via Tom, Nov 26 2026):
+   * the range never sits tight against the refrigerator. When set, the free space is
+   * measured from the refrigerator's outer panel/board (not its bare body), and the
+   * RANGE slides away from the refrigerator, up to `maxShiftIn` from where it was
+   * measured, until a real landing base (`range_fridge_min_cabinet_in`, 15 in) fits.
+   * The slide stops short of any other floor piece, the wall end, and `keepClearSpans`.
+   * The refrigerator never moves on this path. Without it, the old 3 in jog applies.
+   */
+  rangeFirst?: {
+    maxShiftIn: number;
+    keepClearSpans?: ReadonlyArray<{ wallId: string; start: number; end: number }>;
+  };
 }): { placed: PlacedCabinet[]; moves: RangeFridgeMove[]; flags: string[] } {
   let placed = [...input.placed];
   const moves: RangeFridgeMove[] = [];
@@ -337,6 +351,55 @@ export function separateRangeAndRefrigerator(input: {
     if (existing) existing.deltaAlongIn += delta;
     else moves.push({ uid, deltaAlongIn: delta });
   };
+  const isFloorPiece = (item: PlacedCabinet) => {
+    if (item.placement === "wall") return false;
+    if (item.placement === "appliance" && elevationBox(item, input.room).bottom > 40) return false;
+    return true;
+  };
+  const openRangeLandingRangeFirst = (
+    range: Span,
+    fridge: Span,
+    fresh: readonly Span[],
+    options: NonNullable<typeof input.rangeFirst>,
+  ): string | null => {
+    const need = kitchenRuleNumber("range_fridge_min_cabinet_in");
+    const dir = range.start >= fridge.start ? 1 : -1;
+    // The refrigerator side faces the range at its outermost floor-level assembly
+    // piece (end panel, which may still stand 1/2 in off the body for the bridge boards).
+    const assembly = fresh.filter((span) => span.item.uid === fridge.item.uid || span.item.refrigeratorAssemblyId === fridge.item.uid);
+    const floorAssembly = assembly.filter((span) => isFloorPiece(span.item));
+    const fridgeEdge = dir > 0 ? Math.max(...floorAssembly.map((span) => span.end)) : Math.min(...floorAssembly.map((span) => span.start));
+    const freeOf = (start: number, end: number) => (dir > 0 ? start - fridgeEdge : fridgeEdge - end);
+    const free = freeOf(range.start, range.end);
+    if (free >= need - 0.05) return null;
+    const label = String(range.wall);
+    if ((input.fixedUids ?? []).includes(range.item.uid)) {
+      return `The range on the ${label} wall is locked and sits ${Math.round(Math.max(0, free) * 8) / 8}" from the refrigerator; a ${need}" landing cabinet does not fit between them.`;
+    }
+    const origin = originOf(range.item.uid, range.start);
+    const alreadyAway = (range.start - origin) * dir;
+    const budget = Math.max(0, options.maxShiftIn - alreadyAway);
+    const length = wallLength(range.wall as WallSide, input.room);
+    const width = range.end - range.start;
+    const others = fresh.filter((span) => span.item.uid !== range.item.uid && !assembly.includes(span) && isFloorPiece(span.item));
+    const clear = (options.keepClearSpans ?? []).filter((span) => span.wallId === range.wall);
+    const fits = (delta: number) => {
+      const start = range.start + delta;
+      const end = start + width;
+      if (start < -COLLISION_EPSILON_IN || end > length + COLLISION_EPSILON_IN) return false;
+      if (others.some((span) => start < span.end - COLLISION_EPSILON_IN && end > span.start + COLLISION_EPSILON_IN)) return false;
+      return !clear.some((span) => start < span.end - COLLISION_EPSILON_IN && end > span.start + COLLISION_EPSILON_IN);
+    };
+    let move = Math.min(budget, need - free);
+    while (move > 0.06 && !fits(move * dir)) move = Math.round((move - 0.125) * 1000) / 1000;
+    if (move > 0.06) shiftItem(range.item.uid, move * dir);
+    const after = spans().find((span) => span.item.uid === range.item.uid)!;
+    const opened = freeOf(after.start, after.end);
+    if (opened < need - 0.05) {
+      return `The range on the ${label} wall has only ${Math.round(Math.max(0, opened) * 8) / 8}" of landing beside the refrigerator after sliding it ${Math.round(Math.max(0, move) * 8) / 8}" away; a ${need}" base cabinet does not fit. Nothing smaller was invented to fill it.`;
+    }
+    return null;
+  };
   const current = spans();
   const walls = Array.from(new Set(current.map((span) => span.wall)));
   for (const wall of walls) {
@@ -356,6 +419,11 @@ export function separateRangeAndRefrigerator(input: {
         const between = fresh.filter((span) => span.end > left.end - 0.5 && span.start < right.start + 0.5
           && span.item.uid !== left.item.uid && span.item.uid !== right.item.uid);
         if (between.some((span) => isQualifyingBetween(span.item))) continue;
+        if (input.rangeFirst) {
+          const flag = openRangeLandingRangeFirst(fresh.find((span) => span.item.uid === range.item.uid)!, fresh.find((span) => span.item.uid === fridge.item.uid)!, fresh, input.rangeFirst);
+          if (flag) flags.push(flag);
+          continue;
+        }
         const gap = right.start - left.end;
         if (gap >= kitchenRuleNumber("range_fridge_min_cabinet_in") - 0.05) continue;
         let shortfall = kitchenRuleNumber("range_fridge_min_cabinet_in") - gap;
