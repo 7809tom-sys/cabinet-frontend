@@ -16,8 +16,8 @@ vi.mock("@/lib/trpc", () => ({
       confirm: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       resendDistributorEmail: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       markVerified: {
-        useMutation: (options?: { onSuccess?: () => void }) => ({
-          mutate: (input: unknown) => { markVerified(input); options?.onSuccess?.(); },
+        useMutation: (options?: { onSuccess?: (value: unknown) => void }) => ({
+          mutate: (input: unknown) => { markVerified(input); options?.onSuccess?.({}); },
           isPending: false,
         }),
       },
@@ -40,6 +40,15 @@ vi.mock("@/lib/trpc", () => ({
       },
       orderEvents: { useQuery: () => ({ data: [], isLoading: false }) },
     },
+  },
+}));
+
+// The page subtree reads two procedures through the contract cast: live margin
+// settings in the breakdown and the payment-link mutation in its dialog.
+vi.mock("@/lib/server-contract", () => ({
+  serverApi: {
+    pricing: { adminGetMargins: { useQuery: () => ({ data: null }) } },
+    orders: { paymentLink: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
   },
 }));
 

@@ -1,15 +1,10 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { affiliateStoreInput } from "@/lib/affiliateSiteScope";
-import { parsePaymentLinkAmount } from "@/lib/paymentLinkAmount";
 import { trpc } from "@/lib/trpc";
-import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Check, Loader2, Send } from "lucide-react";
+import { SendPaymentLinkDialog, type PaymentLinkOrderSummary } from "@/components/orders/SendPaymentLinkDialog";
+import { Check, Send } from "lucide-react";
 
 export type TrackedOrder = {
   id: number;
@@ -60,48 +55,16 @@ export function OrderTrackingPanel({
 }) {
   const query = trpc.orderTracking.list.useQuery(affiliateStoreInput(affiliateId), { enabled: previewOrders == null, retry: false });
   const orders = previewOrders ?? query.data ?? [];
-  const [paymentOrder, setPaymentOrder] = useState<TrackedOrder | null>(null);
-  const [amountDraft, setAmountDraft] = useState("");
-  const [amountError, setAmountError] = useState<string | null>(null);
-  const paymentLink = serverApi.orders.paymentLink.useMutation({
-    onSuccess: async ({ url, emailedTo, viaAffiliate, amountCents }) => {
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch {
-        /* clipboard blocked; the toasts still carry the result */
-      }
-      setPaymentOrder(null);
-      const amount = money(amountCents / 100);
-      if (emailedTo) {
-        toast.success(`Payment link for ${amount} emailed to ${emailedTo}`, {
-          description: viaAffiliate
-            ? "Sent from your store mailbox. A copy is on your clipboard."
-            : "A copy is on your clipboard.",
-        });
-      } else {
-        toast.success(`Payment link for ${amount} copied — no customer email on this order`, { description: url });
-      }
-    },
-    onError: (error) => {
-      setAmountError(error.message ?? "Could not create a payment link");
-    },
-  });
+  const [paymentOrder, setPaymentOrder] = useState<PaymentLinkOrderSummary | null>(null);
 
   function openPaymentLink(order: TrackedOrder) {
-    setPaymentOrder(order);
-    setAmountDraft((order.amountDue ?? 0).toFixed(2));
-    setAmountError(null);
-  }
-
-  function submitPaymentLink() {
-    if (!paymentOrder) return;
-    const parsed = parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0);
-    if (!parsed.ok) {
-      setAmountError(parsed.message);
-      return;
-    }
-    setAmountError(null);
-    paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents });
+    setPaymentOrder({
+      id: order.id,
+      requestNumber: order.requestNumber,
+      customerName: order.customerName,
+      customerEmail: order.customerEmail,
+      amountDue: order.amountDue ?? 0,
+    });
   }
 
   return (
@@ -189,59 +152,7 @@ export function OrderTrackingPanel({
           ))}
         </div>
       )}
-      <Dialog
-        open={paymentOrder != null}
-        onOpenChange={(open) => {
-          if (!open && !paymentLink.isPending) {
-            setPaymentOrder(null);
-            setAmountError(null);
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Send a payment link</DialogTitle>
-            <DialogDescription>
-              {paymentOrder
-                ? `Order ${paymentOrder.requestNumber} for ${paymentOrder.customerName?.trim() || paymentOrder.customerEmail?.trim() || "the customer"}.`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="payment-link-amount">Amount to collect</Label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-              <Input
-                id="payment-link-amount"
-                inputMode="decimal"
-                autoComplete="off"
-                className="pl-6"
-                value={amountDraft}
-                onChange={(event) => {
-                  setAmountDraft(event.target.value);
-                  setAmountError(null);
-                }}
-                disabled={paymentLink.isPending}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Amount due {money(paymentOrder?.amountDue)}. Enter less to collect a partial payment.
-            </p>
-            {amountError ? <p role="alert" className="text-xs text-destructive">{amountError}</p> : null}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPaymentOrder(null)} disabled={paymentLink.isPending}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={submitPaymentLink} disabled={paymentLink.isPending}>
-              {paymentLink.isPending
-                ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                : <Send className="mr-1.5 h-3.5 w-3.5" />}
-              {paymentLink.isPending ? "Sending…" : "Send payment link"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <SendPaymentLinkDialog order={paymentOrder} onClose={() => setPaymentOrder(null)} />
     </section>
   );
 }

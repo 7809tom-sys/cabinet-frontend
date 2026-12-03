@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const panel = readFileSync(resolve(process.cwd(), "client/src/components/orders/OrderTrackingPanel.tsx"), "utf8");
+const dialog = readFileSync(resolve(process.cwd(), "client/src/components/orders/SendPaymentLinkDialog.tsx"), "utf8");
 const dashboard = readFileSync(resolve(process.cwd(), "client/src/pages/AffiliateDashboard.tsx"), "utf8");
 const contract = readFileSync(resolve(process.cwd(), "client/src/lib/server-contract.ts"), "utf8");
 
@@ -11,24 +12,25 @@ describe("affiliate order card payment link", () => {
     expect(panel).toContain("canSendPaymentLink = false");
     expect(panel).toContain("canSendPaymentLink && order.paidAt === null && (order.amountDue ?? 0) > 0");
     expect(panel).toContain("Send payment link");
-    expect(panel).toContain("serverApi.orders.paymentLink.useMutation");
-    expect(panel).toContain("paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents })");
+    expect(panel).toContain("openPaymentLink(order)");
+    expect(panel).toContain("SendPaymentLinkDialog");
   });
 
-  it("lets the sender adjust the amount before sending", () => {
-    expect(panel).toContain("parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0)");
-    expect(panel).toContain("Amount to collect");
-    expect(panel).toContain("Enter less to collect a partial payment.");
-    expect(panel).toContain("setAmountDraft((order.amountDue ?? 0).toFixed(2))");
-    expect(panel).not.toContain("window.confirm");
+  it("uses the shared dialog for the editable amount", () => {
+    expect(panel).toContain("<SendPaymentLinkDialog order={paymentOrder} onClose={() => setPaymentOrder(null)} />");
+    expect(dialog).toContain("Amount to collect");
+    expect(dialog).toContain("parsePaymentLinkAmount(amountDraft, order.amountDue)");
+    expect(dialog).toContain("paymentLink.mutate({ id: order.id, amountCents: parsed.cents })");
+    expect(dialog).toContain("Enter less to collect a partial payment.");
+    expect(dialog).not.toContain("window.confirm");
   });
 
   it("copies the link and tells the affiliate whether it was emailed", () => {
-    expect(panel).toContain("navigator.clipboard.writeText(url)");
-    expect(panel).toContain("Payment link for ${amount} emailed to ${emailedTo}");
-    expect(panel).toContain("Sent from your store mailbox. A copy is on your clipboard.");
-    expect(panel).toContain("no customer email on this order");
-    expect(panel).toContain("amountCents: parsed.cents");
+    expect(dialog).toContain("navigator.clipboard.writeText(url)");
+    expect(dialog).toContain("Payment link for ${amount} emailed to ${emailedTo}");
+    expect(dialog).toContain("Sent from your store mailbox. A copy is on your clipboard.");
+    expect(dialog).toContain("no customer email on this order");
+    expect(dialog).toContain("amountCents: parsed.cents");
     expect(contract).toContain("amountCents: number");
   });
 

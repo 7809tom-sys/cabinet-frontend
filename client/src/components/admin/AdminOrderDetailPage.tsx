@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +29,8 @@ import AdminOrderStripeBreakdown from "@/components/admin/AdminOrderStripeBreakd
 import OrderActivityTimeline from "@/components/admin/OrderActivityTimeline";
 import OrderFulfillmentTrail, { type OrderTrailAction } from "@/components/admin/OrderFulfillmentTrail";
 import PalletPhotoPrompt from "@/components/admin/PalletPhotoPrompt";
-import { describeAdminOrderList } from "@/lib/adminOrderReconciliation";
+import { SendPaymentLinkDialog, type PaymentLinkOrderSummary } from "@/components/orders/SendPaymentLinkDialog";
+import { buildAdminOrderBreakdown, describeAdminOrderList } from "@/lib/adminOrderReconciliation";
 import { adminOrderPalletPhotos } from "@/lib/orderPalletPhoto";
 import { orderStatusActionError } from "@/lib/orderStatusActionError";
 import { describeOrderActor } from "@/lib/orderStatusActor";
@@ -128,24 +128,9 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
     onSuccess: () => { toast.success("Order marked paid. The CRM deal moves to New Sale."); utils.orders.adminListWithPoSkus.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
-  // Creates a hosted Stripe Checkout for this order and emails it to the
-  // customer, so money can be collected when no Stripe payment exists. The URL is
-  // copied as a fallback for texting. Stripe stamps paidAt via the webhook.
-  const sendPaymentLink = serverApi.orders.adminPaymentLink.useMutation({
-    onSuccess: async ({ url, emailedTo }) => {
-      try {
-        await navigator.clipboard.writeText(url);
-      } catch {
-        /* clipboard blocked; the toast still shows the link */
-      }
-      if (emailedTo) {
-        toast.success(`Payment link emailed to ${emailedTo}`, { description: "A copy is on your clipboard." });
-      } else {
-        toast.success("Payment link copied — no customer email on this order", { description: url });
-      }
-    },
-    onError: (e) => toast.error(e.message ?? "Could not create a payment link"),
-  });
+  // The shared payment-link dialog owns the amount, the Stripe call and the
+  // email. Both the header action and the "Not paid" Stripe box open it.
+  const [paymentOrder, setPaymentOrder] = useState<PaymentLinkOrderSummary | null>(null);
   // The customer-facing "we received your order" note. It is separate from the
   // verified note: each has its own stamp on the order so one can never stand in
   // for the other.
@@ -162,6 +147,16 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
     new Set(order.lineItems.map((l) => l.colorFinish).filter((v): v is string => !!v))
   );
   const customer = describeAdminOrderList(order);
+  // The admin order total already includes merchandise, shipping, and tax; the
+  // payment-link default uses the same figure, then lets the sender lower it.
+  const amountDue = (buildAdminOrderBreakdown(order).orderTotalCents ?? 0) / 100;
+  const openPaymentLink = () => setPaymentOrder({
+    id: order.id,
+    requestNumber: order.requestNumber,
+    customerName: customer.customerName,
+    customerEmail: order.originatorEmail ?? null,
+    amountDue,
+  });
   const verified = adminOrderVerified(order);
   const shipment = adminOrderShipment(order);
   const po = poDocumentFromOrder(order);
@@ -401,6 +396,20 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               )}
             </div>
           )}
+          paymentAction={!order.paidAt ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={openPaymentLink}
+              data-testid="admin-order-send-payment-link"
+              title="Create a Stripe payment link and email the customer a friendly payment reminder"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Send payment link
+            </Button>
+          ) : null}
         />
 
         {/* Shipment: saved tracking plus the editable carrier/tracking fields */}
@@ -703,13 +712,9 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
             </Button>
           )}
           {!order.paidAt && (
-            <Button
-              variant="outline"
-              onClick={() => sendPaymentLink.mutate({ id: order.id })}
-              disabled={sendPaymentLink.isPending}
-              title="Create a Stripe payment link for this order and email it to the customer"
-            >
-              {sendPaymentLink.isPending ? "Creating link…" : "Pay link"}
+            <Button variant="outline" onClick={openPaymentLink} className="gap-2">
+              <Send className="h-4 w-4" />
+              Send payment link
             </Button>
           )}
           <Button variant="outline" onClick={() => markVerified.mutate({ id: order.id })} disabled={markVerified.isPending}>
@@ -729,6 +734,12 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
             </Button>
           )}
         </div>
+
+        <SendPaymentLinkDialog
+          order={paymentOrder}
+          onClose={() => setPaymentOrder(null)}
+          onSent={() => { void utils.orders.adminListWithPoSkus.invalidate(); }}
+        />
 
       </main>
     </div>
