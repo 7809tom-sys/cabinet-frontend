@@ -20296,7 +20296,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         <div
           data-testid={!isMobile && selectedCab && !drawMode ? "selected-cabinet-strip" : undefined}
           className={!isMobile && selectedCab && !drawMode
-            ? "flex shrink-0 flex-nowrap items-center gap-2 overflow-hidden border-b border-border bg-[#f7f5f0] px-3 py-1.5"
+            ? `flex shrink-0 flex-nowrap items-center gap-2 overflow-hidden border-b border-border bg-[#f7f5f0] px-3 py-1.5 ${panelDrawerMode && mobilePanel === "cart" ? "pr-[min(420px,94vw)]" : ""} ${panelDrawerMode && mobilePanel === "catalog" ? "pl-[min(240px,40vw)]" : ""}`
             : "border-b border-border bg-[#f7f5f0] px-4 py-1.5 flex items-center gap-3 flex-wrap shrink-0 max-h-[120px] overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0"}
         >
           {selectedCab && !drawMode && !isMobile && (
@@ -20338,7 +20338,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 		              <span className="min-w-0 truncate whitespace-nowrap text-[11px] text-muted-foreground">
 		                {t("dt_cx_selected")} <span className="font-mono font-semibold text-foreground">{selectedCab.masterCode}</span>
 		                <span
-		                  className="ml-1 hidden sm:inline text-foreground/70"
+		                  className="ml-1 hidden xl:inline text-foreground/70"
 		                  title={selectedCabInfoBarDescription === selectedCabDisplayDescription ? undefined : selectedCabDisplayDescription}
 		                >— {selectedCabInfoBarDescription}</span>
 		                {selectedCabPriceLine && (
@@ -27631,34 +27631,51 @@ function DoorSamplePhoto({ url, alt, className }: { url: string | null; alt: str
 function SelectedCabinetStripOverflow({ measureKey, children }: { measureKey: string; children: ReactNode }) {
   const items = Children.toArray(children);
   const hostRef = useRef<HTMLDivElement>(null);
+  const widthsRef = useRef<number[]>([]);
   const [visibleCount, setVisibleCount] = useState(items.length);
 
   useLayoutEffect(() => {
     const host = hostRef.current;
     const row = host?.parentElement;
     if (!host || !row) return;
-    const extras = Array.from(host.querySelectorAll<HTMLElement>("[data-strip-extra]"));
-    if (extras.length === 0) return;
-    const widths = extras.map((element) => element.getBoundingClientRect().width);
-    if (widths.some((width) => width <= 0)) return;
-    let others = 0;
-    for (const child of Array.from(row.children) as HTMLElement[]) {
-      if (child !== host) others += child.getBoundingClientRect().width;
-    }
-    const rowGap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-    const hostGap = Number.parseFloat(getComputedStyle(host).columnGap) || 0;
-    const available = row.clientWidth - others - Math.max(0, row.children.length - 1) * rowGap;
-    const menuWidth = 36;
-    let used = 0;
-    let count = 0;
-    for (let index = 0; index < widths.length; index += 1) {
-      const next = used + (count > 0 ? hostGap : 0) + widths[index];
-      const more = index < widths.length - 1;
-      if (next + (more ? hostGap + menuWidth : 0) > available + 1) break;
-      used = next;
-      count = index + 1;
-    }
-    setVisibleCount((previous) => (previous === count ? previous : count));
+    let lastWidth = -1;
+    const measure = () => {
+      const extras = Array.from(host.querySelectorAll<HTMLElement>("[data-strip-extra]"));
+      extras.forEach((element) => {
+        const index = Number(element.dataset.stripIndex);
+        const width = element.getBoundingClientRect().width;
+        if (width > 0 && Number.isFinite(index)) widthsRef.current[index] = width;
+      });
+      const widths = items.map((_, index) => widthsRef.current[index] ?? 0);
+      if (widths.some((width) => width <= 0)) return;
+      let others = 0;
+      for (const child of Array.from(row.children) as HTMLElement[]) {
+        if (child !== host) others += child.getBoundingClientRect().width;
+      }
+      const rowGap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+      const hostGap = Number.parseFloat(getComputedStyle(host).columnGap) || 0;
+      const available = row.clientWidth - others - Math.max(0, row.children.length - 1) * rowGap;
+      const menuWidth = 36;
+      let used = 0;
+      let count = 0;
+      for (let index = 0; index < widths.length; index += 1) {
+        const next = used + (count > 0 ? hostGap : 0) + widths[index];
+        const more = index < widths.length - 1;
+        if (next + (more ? hostGap + menuWidth : 0) > available + 1) break;
+        used = next;
+        count = index + 1;
+      }
+      setVisibleCount((previous) => (previous === count ? previous : count));
+    };
+    measure();
+    const observer = new ResizeObserver(() => {
+      const width = Math.round(row.clientWidth);
+      if (Math.abs(width - lastWidth) < 8) return;
+      lastWidth = width;
+      measure();
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
   }, [items.length, measureKey]);
 
   const overflow = items.slice(visibleCount);
@@ -27724,14 +27741,12 @@ function SelectedCabinetPlacementCluster({
       : "border-rose-300 bg-rose-50 text-rose-900";
   const distance = normalizedThreeDCabinetMoveIncrement(incrementText);
   return (
-    <div className={sheet ? "flex flex-col gap-2" : "ml-auto flex h-8 shrink-0 items-center gap-1"}>
+    <div className={sheet ? "flex flex-col gap-2" : "ml-auto flex h-8 min-w-0 shrink items-center gap-1"}>
       {fit && status && (
-        <div data-testid="selected-cabinet-placement" role="status" title={fitText ?? undefined} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border px-1.5 font-semibold leading-none ${sheet ? "h-11 px-2 text-xs" : "h-8 text-[10px]"} ${tone}`}>
-          <span className="font-bold uppercase">{status}</span>
-          <span>Open {formatEighthInches(fit.availableSpan)}</span>
-          <span>Pos {formatEighthInches(fit.snapStart)}–{formatEighthInches(fit.snapEnd)}</span>
-          <span>Rem {formatEighthInches(fit.before)} L · {formatEighthInches(fit.after)} R</span>
-          {fitText && <span className="sr-only">{fitText}</span>}
+        <div data-testid="selected-cabinet-placement" role="status" title={fitText ?? `Opening ${formatEighthInches(fit.availableSpan)}. Position ${formatEighthInches(fit.snapStart)} to ${formatEighthInches(fit.snapEnd)}. Remaining ${formatEighthInches(fit.before)} left and ${formatEighthInches(fit.after)} right.`} className={`flex min-w-0 items-center gap-1 whitespace-nowrap rounded border px-1.5 font-semibold leading-none ${sheet ? "h-11 px-2 text-xs" : "h-8 max-w-[15rem] text-[10px]"} ${tone}`}>
+          <span className="shrink-0 font-bold uppercase">{status}</span>
+          <span className="min-w-0 truncate">{sheet ? `Open ${formatEighthInches(fit.availableSpan)} · Pos ${formatEighthInches(fit.snapStart)}–${formatEighthInches(fit.snapEnd)} · Rem ${formatEighthInches(fit.before)} L · ${formatEighthInches(fit.after)} R` : `${formatEighthInches(fit.availableSpan)} · ${formatEighthInches(fit.snapStart)}–${formatEighthInches(fit.snapEnd)} · L ${formatEighthInches(fit.before)} · R ${formatEighthInches(fit.after)}`}</span>
+          <span className="sr-only">Opening {formatEighthInches(fit.availableSpan)}. Position {formatEighthInches(fit.snapStart)} to {formatEighthInches(fit.snapEnd)}. Remaining {formatEighthInches(fit.before)} left and {formatEighthInches(fit.after)} right.</span>
         </div>
       )}
       {canMove && (
@@ -27744,7 +27759,7 @@ function SelectedCabinetPlacementCluster({
       )}
       {canMove && (
         <label className={`flex shrink-0 items-center gap-1 rounded border border-border bg-white text-[#1a2744] ${sheet ? "h-11 px-2" : "h-8 px-1.5"}`} title="Type an exact movement amount in inches, such as 2.5, 1/2, or 3/4">
-          <span className={`font-bold uppercase leading-none ${sheet ? "text-[10px]" : "text-[9px]"}`}>Move distance</span>
+          <span className={`font-bold uppercase leading-none ${sheet ? "text-[10px]" : "hidden text-[9px] min-[1180px]:inline"}`}>Move distance</span>
           <input
             data-testid="selected-cabinet-move-distance"
             aria-label="Move distance in inches"
