@@ -43,10 +43,16 @@ export type ServerContract = {
      */
     paymentLink: {
       useMutation: (options?: {
-        onSuccess?: (data: { url: string; emailedTo?: string | null; viaAffiliate?: boolean }) => void;
+        onSuccess?: (data: {
+          url: string;
+          emailedTo?: string | null;
+          viaAffiliate?: boolean;
+          amountCents: number;
+        }) => void;
         onError?: (error: { message?: string }) => void;
       }) => {
-        mutate: (input: { id: number }) => void;
+        /** Omit amountCents for the full amount due; lower values are partial. */
+        mutate: (input: { id: number; amountCents?: number }) => void;
         isPending: boolean;
       };
     };
@@ -56,7 +62,7 @@ export type ServerContract = {
         onSuccess?: (data: { url: string; emailedTo?: string | null }) => void;
         onError?: (error: { message?: string }) => void;
       }) => {
-        mutate: (input: { id: number }) => void;
+        mutate: (input: { id: number; amountCents?: number }) => void;
         isPending: boolean;
       };
     };

@@ -12,17 +12,24 @@ describe("affiliate order card payment link", () => {
     expect(panel).toContain("canSendPaymentLink && order.paidAt === null && (order.amountDue ?? 0) > 0");
     expect(panel).toContain("Send payment link");
     expect(panel).toContain("serverApi.orders.paymentLink.useMutation");
-    expect(panel).toContain("paymentLink.mutate({ id: order.id })");
-    expect(panel).toContain("Sending link");
+    expect(panel).toContain("paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents })");
+  });
+
+  it("lets the sender adjust the amount before sending", () => {
+    expect(panel).toContain("parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0)");
+    expect(panel).toContain("Amount to collect");
+    expect(panel).toContain("Enter less to collect a partial payment.");
+    expect(panel).toContain("setAmountDraft((order.amountDue ?? 0).toFixed(2))");
+    expect(panel).not.toContain("window.confirm");
   });
 
   it("copies the link and tells the affiliate whether it was emailed", () => {
-    expect(panel).toContain("amountDue?: number");
-    expect(panel).toContain("window.confirm(`Send a ${money(amount)} payment link to ${who}?`)");
     expect(panel).toContain("navigator.clipboard.writeText(url)");
-    expect(panel).toContain("Payment link emailed to ${emailedTo}");
+    expect(panel).toContain("Payment link for ${amount} emailed to ${emailedTo}");
     expect(panel).toContain("Sent from your store mailbox. A copy is on your clipboard.");
-    expect(panel).toContain("Payment link copied — no customer email on this order");
+    expect(panel).toContain("no customer email on this order");
+    expect(panel).toContain("amountCents: parsed.cents");
+    expect(contract).toContain("amountCents: number");
   });
 
   it("keeps the customer and contractor pages read-only", () => {
@@ -32,6 +39,7 @@ describe("affiliate order card payment link", () => {
       "<OrderTrackingPanel heading=\"Order status\" affiliateId={affiliate.id} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />",
     );
     expect(contract).toContain("paymentLink:");
+    expect(contract).toContain("amountCents?: number");
     expect(contract).toContain("viaAffiliate?: boolean");
   });
 });

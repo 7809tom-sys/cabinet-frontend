@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { affiliateStoreInput } from "@/lib/affiliateSiteScope";
+import { parsePaymentLinkAmount } from "@/lib/paymentLinkAmount";
 import { trpc } from "@/lib/trpc";
 import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Check, Loader2, Send } from "lucide-react";
 
 export type TrackedOrder = {
@@ -56,38 +60,48 @@ export function OrderTrackingPanel({
 }) {
   const query = trpc.orderTracking.list.useQuery(affiliateStoreInput(affiliateId), { enabled: previewOrders == null, retry: false });
   const orders = previewOrders ?? query.data ?? [];
-  const [sendingOrderId, setSendingOrderId] = useState<number | null>(null);
+  const [paymentOrder, setPaymentOrder] = useState<TrackedOrder | null>(null);
+  const [amountDraft, setAmountDraft] = useState("");
+  const [amountError, setAmountError] = useState<string | null>(null);
   const paymentLink = serverApi.orders.paymentLink.useMutation({
-    onSuccess: async ({ url, emailedTo, viaAffiliate }) => {
+    onSuccess: async ({ url, emailedTo, viaAffiliate, amountCents }) => {
       try {
         await navigator.clipboard.writeText(url);
       } catch {
         /* clipboard blocked; the toasts still carry the result */
       }
-      setSendingOrderId(null);
+      setPaymentOrder(null);
+      const amount = money(amountCents / 100);
       if (emailedTo) {
-        toast.success(`Payment link emailed to ${emailedTo}`, {
+        toast.success(`Payment link for ${amount} emailed to ${emailedTo}`, {
           description: viaAffiliate
             ? "Sent from your store mailbox. A copy is on your clipboard."
             : "A copy is on your clipboard.",
         });
       } else {
-        toast.success("Payment link copied — no customer email on this order", { description: url });
+        toast.success(`Payment link for ${amount} copied — no customer email on this order`, { description: url });
       }
     },
     onError: (error) => {
-      setSendingOrderId(null);
-      toast.error(error.message ?? "Could not create a payment link");
+      setAmountError(error.message ?? "Could not create a payment link");
     },
   });
 
-  function sendPaymentLink(order: TrackedOrder) {
-    const amount = order.amountDue
-      ?? (order.invoice.merchandise + order.invoice.freight + (order.invoice.tax ?? 0));
-    const who = order.customerName?.trim() || order.customerEmail?.trim() || "the customer";
-    if (!window.confirm(`Send a ${money(amount)} payment link to ${who}?`)) return;
-    setSendingOrderId(order.id);
-    paymentLink.mutate({ id: order.id });
+  function openPaymentLink(order: TrackedOrder) {
+    setPaymentOrder(order);
+    setAmountDraft((order.amountDue ?? 0).toFixed(2));
+    setAmountError(null);
+  }
+
+  function submitPaymentLink() {
+    if (!paymentOrder) return;
+    const parsed = parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0);
+    if (!parsed.ok) {
+      setAmountError(parsed.message);
+      return;
+    }
+    setAmountError(null);
+    paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents });
   }
 
   return (
@@ -118,13 +132,10 @@ export function OrderTrackingPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => sendPaymentLink(order)}
-                      disabled={sendingOrderId === order.id}
+                      onClick={() => openPaymentLink(order)}
                     >
-                      {sendingOrderId === order.id
-                        ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        : <Send className="mr-1.5 h-3.5 w-3.5" />}
-                      {sendingOrderId === order.id ? "Sending link\u2026" : "Send payment link"}
+                      <Send className="mr-1.5 h-3.5 w-3.5" />
+                      Send payment link
                     </Button>
                   ) : null}
                   <Badge variant="outline" className="capitalize">{order.status}</Badge>
@@ -178,6 +189,59 @@ export function OrderTrackingPanel({
           ))}
         </div>
       )}
+      <Dialog
+        open={paymentOrder != null}
+        onOpenChange={(open) => {
+          if (!open && !paymentLink.isPending) {
+            setPaymentOrder(null);
+            setAmountError(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Send a payment link</DialogTitle>
+            <DialogDescription>
+              {paymentOrder
+                ? `Order ${paymentOrder.requestNumber} for ${paymentOrder.customerName?.trim() || paymentOrder.customerEmail?.trim() || "the customer"}.`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="payment-link-amount">Amount to collect</Label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+              <Input
+                id="payment-link-amount"
+                inputMode="decimal"
+                autoComplete="off"
+                className="pl-6"
+                value={amountDraft}
+                onChange={(event) => {
+                  setAmountDraft(event.target.value);
+                  setAmountError(null);
+                }}
+                disabled={paymentLink.isPending}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Amount due {money(paymentOrder?.amountDue)}. Enter less to collect a partial payment.
+            </p>
+            {amountError ? <p role="alert" className="text-xs text-destructive">{amountError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPaymentOrder(null)} disabled={paymentLink.isPending}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={submitPaymentLink} disabled={paymentLink.isPending}>
+              {paymentLink.isPending
+                ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                : <Send className="mr-1.5 h-3.5 w-3.5" />}
+              {paymentLink.isPending ? "Sending…" : "Send payment link"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
