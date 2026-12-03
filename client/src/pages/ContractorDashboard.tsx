@@ -16,6 +16,7 @@ import { OrderTrackingPanel, SAMPLE_TRACKED_ORDERS } from "@/components/orders/O
 import { PortalSignInChooser } from "@/components/auth/PortalSignInChooser";
 import { CrmBoard } from "@/components/crm/CrmBoard";
 import { useContractorPortalProcedures } from "@/lib/contractorPortalProcedures";
+import { useContractorApprovingStore } from "@/lib/contractorAccessProcedures";
 import {
   contractorPortalScope,
   readContractorUserId,
@@ -185,6 +186,10 @@ function ContractorHome({ preview, justUpgraded, contractorUserId, staffPreviewR
   const portalScope = contractorPortalScope(contractorUserId);
   const customersQuery = portal.contractorPortal.customers.list.useQuery(portalScope, { enabled: !preview, retry: false });
   const designsQuery = portal.contractorPortal.designs.list.useQuery(portalScope, { enabled: !preview, retry: false });
+  const approvingStore = useContractorApprovingStore(
+    contractorUserId != null ? { contractorUserId } : undefined,
+    { enabled: !preview && !staffPreview, retry: false },
+  );
   const [tab, setTab] = useState("customers");
   const [customerFilter, setCustomerFilter] = useState<string>("all");
   const [name, setName] = useState("");
@@ -248,6 +253,15 @@ function ContractorHome({ preview, justUpgraded, contractorUserId, staffPreviewR
       {contractorUserId != null ? (
         <p className="mb-4 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
           Viewing this contractor as an admin. CRM, saved designs, and labor estimates are limited to this contractor.
+        </p>
+      ) : null}
+      {approvingStore.data ? (
+        <p data-testid="contractor-approving-store" className="mb-4 text-sm text-muted-foreground">
+          Approved by{" "}
+          <Link href={`/store/${approvingStore.data.slug}`} className="font-semibold text-foreground underline underline-offset-4">
+            {approvingStore.data.storeName}
+          </Link>
+          . Contractor pricing and material orders stay with that store.
         </p>
       ) : null}
       {preview ? <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">Sample layout. Sign in to load your designs, customers, and orders.</p> : null}
