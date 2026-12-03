@@ -12592,6 +12592,8 @@ export interface CountertopSurface {
   runStartIn?: number;
   /** Local slab outline in inches when a connected run edge is miter-clipped. */
   polygon?: CountertopPlanPoint[];
+  /** Bowl openings in the same local inches as `polygon`. The outer outline stays. */
+  holes?: CountertopPlanPoint[][];
   /** Marks the connected slab edge that participates in the shared miter. */
   miteredStart?: boolean;
   miteredEnd?: boolean;

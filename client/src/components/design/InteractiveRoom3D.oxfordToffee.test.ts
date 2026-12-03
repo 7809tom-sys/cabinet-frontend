@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { addCabinet, doorProfileKind, pieceGrainTexture } from "./InteractiveRoom3D";
 import { designerCatalogDoorProfile } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelStyle } from "@shared/raisedPanelDoorBlueprint";
-import { woodPanelPreviewUv } from "@/lib/woodPanelGrain";
+import { largeFacePreviewUv, woodPanelPreviewUv } from "@/lib/woodPanelGrain";
 
 const TOFFEE = {
   id: 330030,
@@ -135,6 +135,7 @@ describe("Oxford Toffee wood photo", () => {
       const { root } = build(code, placement, width, height, depth);
       let fronts = 0;
       root.traverse((node) => {
+        if (node.userData?.cabinetDrawerFront) return;
         if (!node.userData?.cabinetFront && !node.userData?.physicalRail) return;
         const material = materialOf(node);
         if (!material?.map) return;
@@ -149,7 +150,7 @@ describe("Oxford Toffee wood photo", () => {
   });
 
   it("does not squash the door photo onto drawer or false fronts", () => {
-    const uv = woodPanelPreviewUv();
+    const uv = largeFacePreviewUv();
     const root = new THREE.Group();
     const profile = designerCatalogDoorProfile(TOFFEE as never);
     addCabinet(
@@ -221,9 +222,44 @@ describe("Oxford Toffee wood photo", () => {
       expect(material.toneMapped).toBe(false);
       expect(material.userData.woodPhotoFidelity).toBe(true);
       expect(material.userData.centerPanelGrain).toBe(true);
-      expect(material.map.repeat.x).toBeCloseTo(woodPanelPreviewUv().repeatX);
-      expect(material.map.offset.x).toBeCloseTo(woodPanelPreviewUv().offsetX);
+      expect(material.map.repeat.x).toBeCloseTo(largeFacePreviewUv().repeatX);
+      expect(material.map.offset.x).toBeCloseTo(largeFacePreviewUv().offsetX);
       expect(`#${material.color.getHexString()}`).toBe("#ffffff");
     });
+  });
+
+  it("does not put the door photograph on a DLC grain tile", () => {
+    const root = new THREE.Group();
+    const profile = designerCatalogDoorProfile(TOFFEE as never);
+    addCabinet(
+      root,
+      sku("B24", "base", 24, 34.5, 24),
+      "back",
+      { back: 0 },
+      144,
+      120,
+      "#5f5d60",
+      "#eeeeee",
+      profile as never,
+      { x: 0, z: 0, rotation: 0 },
+      "/textures/dlc-fr26/grain/expresso-shaker.png",
+      undefined,
+      {
+        selectedToeKick: true,
+        faceCrop: {
+          ...CROP,
+          slug: "expresso-shaker",
+          solidColor: "#5f5d60",
+          grainUrl: "/textures/dlc-fr26/grain/expresso-shaker.png",
+        },
+      },
+    );
+    let woodPhotos = 0;
+    root.traverse((node) => {
+      if (!node.userData?.selectedFinishStructuralSurface && !node.userData?.baseToeKick) return;
+      const material = materialOf(node);
+      if (material?.userData?.woodPhotoFidelity) woodPhotos += 1;
+    });
+    expect(woodPhotos).toBe(0);
   });
 });
