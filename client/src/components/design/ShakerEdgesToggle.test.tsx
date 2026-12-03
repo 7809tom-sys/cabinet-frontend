@@ -7,23 +7,30 @@ import { getShakerOutlinePolicy, setShakerOutlinePolicy } from "@/lib/shakerFram
 
 afterEach(() => {
   cleanup();
-  setShakerOutlinePolicy({ enabled: true });
+  setShakerOutlinePolicy({ enabled: false });
   localStorage.clear();
 });
 
 describe("ShakerEdgesToggle", () => {
-  it("shows the state and flips the Designer's shaker edge policy", () => {
+  it("starts off on a new drawing and turns on only when the user asks", () => {
+    setShakerOutlinePolicy({ enabled: false });
+    localStorage.clear();
     render(<ShakerEdgesToggle />);
     const button = screen.getByTestId("shaker-edges-toggle");
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(button.textContent).toMatch(/On/);
-    fireEvent.click(button);
-    expect(getShakerOutlinePolicy().enabled).toBe(false);
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.textContent).toMatch(/Off/);
-    expect(localStorage.getItem("shakerEdges.v1")).toBe("off");
+    // Opening the designer refreshes the quality tier. That must not copy the
+    // off default into storage; only the pill click is the user's choice.
+    expect(localStorage.getItem("shakerEdges.v1")).toBeNull();
     fireEvent.click(button);
     expect(getShakerOutlinePolicy().enabled).toBe(true);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.textContent).toMatch(/On/);
+    expect(localStorage.getItem("shakerEdges.v1")).toBe("explicit:on");
+    fireEvent.click(button);
+    expect(getShakerOutlinePolicy().enabled).toBe(false);
+    expect(button.textContent).toMatch(/Off/);
+    expect(localStorage.getItem("shakerEdges.v1")).toBe("explicit:off");
   });
 
   it("sets the tier from the Designer's quality profile on mount", () => {
