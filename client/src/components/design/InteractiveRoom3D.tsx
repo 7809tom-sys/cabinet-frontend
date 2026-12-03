@@ -72,7 +72,7 @@ export { threeDLatticeRackLayout };
 import { islandCountertopRects, islandCountertopVisibleRects, islandRaisedBarRects, islandFaceFitMeasure } from "@/lib/islandScene";
 import { furniturePlanFrame, resolvedFurnitureDimensions } from "@/lib/design";
 import { farmhouseSinkBaseFaceLayout, FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
-import { applyApronFrontCountertopNotches } from "@/lib/farmSinkCountertopNotch";
+import { applyApronFrontCountertopNotches, isApronFrontSink } from "@/lib/farmSinkCountertopNotch";
 import { angledWallTransitionFootprint } from "@/lib/angledWallFiller";
 import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShellVertices, wallAngle as polygonWallAngle } from "@/lib/polygonRoom";
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
@@ -918,6 +918,70 @@ export function applyLargeFaceWoodUv(
  * ends, tops, fillers, toe kicks) instead use one fixed real-inch scale.
  * Painted materials are not marked and are skipped.
  */
+/** A quiet patch from the middle of the door photo, with the frame lines pulled out. */
+export function softCenterWoodTexture(image: CanvasImageSource & { width: number; height: number }): THREE.CanvasTexture | null {
+  if (typeof document === "undefined" || image.width < 8 || image.height < 8) return null;
+  const canvas = document.createElement("canvas");
+  const size = 48;
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.drawImage(
+    image,
+    Math.round(image.width * 0.42),
+    Math.round(image.height * 0.38),
+    Math.max(2, Math.round(image.width * 0.16)),
+    Math.max(2, Math.round(image.height * 0.24)),
+    0, 0, size, size,
+  );
+  const pixels = context.getImageData(0, 0, size, size);
+  const { data } = pixels;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  const count = size * size;
+  for (let index = 0; index < data.length; index += 4) {
+    red += data[index] ?? 0;
+    green += data[index + 1] ?? 0;
+    blue += data[index + 2] ?? 0;
+  }
+  red /= count;
+  green /= count;
+  blue /= count;
+  for (let index = 0; index < data.length; index += 4) {
+    data[index] = (data[index] ?? 0) * 0.32 + red * 0.68;
+    data[index + 1] = (data[index + 1] ?? 0) * 0.32 + green * 0.68;
+    data[index + 2] = (data[index + 2] ?? 0) * 0.32 + blue * 0.68;
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function applyFarmhouseSideGrain(root: THREE.Object3D, image: CanvasImageSource & { width: number; height: number }): void {
+  const texture = softCenterWoodTexture(image);
+  if (!texture) return;
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.userData?.farmhouseShellPanel || Array.isArray(mesh.material)) return;
+    const source = mesh.material as THREE.MeshStandardMaterial;
+    if (!source || typeof source.clone !== "function") return;
+    const next = source.clone();
+    next.map = texture;
+    next.color.set("#ffffff");
+    next.metalness = 0;
+    next.roughness = 0.62;
+    next.toneMapped = true;
+    next.userData = { ...source.userData, subtleSideGrain: true, usesDoorImage: false };
+    mesh.material = next;
+  });
+}
+
 export function applyLoadedWoodPanelGrain(
   root: THREE.Object3D,
   image: CanvasImageSource & { width: number; height: number },
@@ -947,6 +1011,10 @@ export function applyLoadedWoodPanelGrain(
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    // Farmhouse carcass panels get a quiet center-grain pass of their own.
+    // Face frames, sides, and toe kicks stay in this pass so the texture
+    // cleanup can give them straight grain instead of door-photo chips.
+    if (mesh.userData?.farmhouseShellPanel) return;
     const material = mesh.material as THREE.MeshStandardMaterial;
     if (!material || typeof material.clone !== "function") return;
     const userData = mesh.userData as Record<string, unknown>;
@@ -6266,9 +6334,10 @@ export function addCabinet(
   const bodyMeshes: THREE.Mesh[] = [];
   if (isFloorStandingCabinet && !isCurvedOpenShelf) {
     const toeKickHeight = THREE_D_TOE_KICK * INCH;
+    const toeKickUsesCabinetFinish = hasSelectedToeKickFinish || specialty.kind === "farmhouse-sink";
     const toeKickMaterial = new THREE.MeshStandardMaterial({
-      color: hasSelectedToeKickFinish ? color : "#211f1c",
-      roughness: hasSelectedToeKickFinish ? 0.48 : 0.82,
+      color: toeKickUsesCabinetFinish ? color : "#211f1c",
+      roughness: toeKickUsesCabinetFinish ? 0.48 : 0.82,
       metalness: 0.01,
     });
     if (hasSelectedToeKickFinish) structuralFinishMaterials.push(toeKickMaterial);
@@ -6422,7 +6491,7 @@ export function addCabinet(
       };
       cabinet.add(toeKick);
       bodyMeshes.push(toeKick);
-      addThreeDSidePanelsToFloor(cabinet, bodyMaterial, bodyMeshes, {
+      addThreeDSidePanelsToFloor(cabinet, specialty.kind === "farmhouse-sink" ? toeKickMaterial : bodyMaterial, bodyMeshes, {
         bodyWidth,
         bodyDepth,
         bodyHeight,
@@ -6453,7 +6522,7 @@ export function addCabinet(
         bodyMeshes.push(finishSkin);
       }
     } else if (!suppressInstalledFillerToeKick && surfaceTextures?.suppressContinuousBaseToeKick) {
-      addThreeDSidePanelsToFloor(cabinet, bodyMaterial, bodyMeshes, {
+      addThreeDSidePanelsToFloor(cabinet, specialty.kind === "farmhouse-sink" ? toeKickMaterial : bodyMaterial, bodyMeshes, {
         bodyWidth,
         bodyDepth,
         bodyHeight,
@@ -6950,8 +7019,28 @@ export function addCabinet(
 		        cabinetsIndependentlySupported: sku.fillerIndependentCabinetSupport === true,
 		      } : {}),
 		    };
-    cabinet.add(body);
-    bodyMeshes.push(body);
+    if (specialty.kind === "farmhouse-sink") {
+      body.geometry.dispose();
+      const farmhouseSideMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0 });
+      farmhouseSideMaterial.userData = { selectedFinishSideSkin: true, farmhouseSideFinish: true };
+      const panelT = Math.min(0.75 * INCH, bodyWidth / 6, bodyDepth / 6);
+      const panels = [
+        ["left", panelT, bodyHeight, bodyDepth, -bodyWidth / 2 + panelT / 2, 0, 0],
+        ["right", panelT, bodyHeight, bodyDepth, bodyWidth / 2 - panelT / 2, 0, 0],
+        ["back", Math.max(panelT, bodyWidth - panelT * 2), bodyHeight, panelT, 0, 0, -bodyDepth / 2 + panelT / 2],
+        ["bottom", Math.max(panelT, bodyWidth - panelT * 2), panelT, Math.max(panelT, bodyDepth - panelT), 0, -bodyHeight / 2 + panelT / 2, 0],
+      ] as const;
+      for (const [side, panelWidth, panelHeight, panelDepth, px, py, pz] of panels) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(panelWidth, panelHeight, panelDepth), farmhouseSideMaterial);
+        panel.position.set(px, py, pz);
+        panel.userData = { ...body.userData, carcassShell: true, farmhouseOpenTop: true, farmhouseShellPanel: side, selectedStyleSideSkin: true };
+        cabinet.add(panel);
+        bodyMeshes.push(panel);
+      }
+    } else {
+      cabinet.add(body);
+      bodyMeshes.push(body);
+    }
   }
 
 	  const textureMaterials: THREE.MeshStandardMaterial[] = [];
@@ -6994,7 +7083,10 @@ export function addCabinet(
         const woodImage = loaded.image as CanvasImageSource & { width: number; height: number };
         // Once now, and again after addCabinet finishes. A cached image can
         // fire this callback before the face frame and the doors exist.
-        const applyWood = () => applyLoadedWoodPanelGrain(cabinet, woodImage);
+        const applyWood = () => {
+          applyLoadedWoodPanelGrain(cabinet, woodImage);
+          applyFarmhouseSideGrain(cabinet, woodImage);
+        };
         applyWood();
         setTimeout(applyWood, 0);
       }
@@ -7614,37 +7706,52 @@ export function addCabinet(
     && !isCurvedOpenShelf
     && !["diagonal-corner", "triangle-corner", "l-corner", "corner-drawer", "end-return", "base-angle-end", "wall-angle-end", "blind-corner", "range-hood-front", "curved-open-shelf"].includes(specialty.kind);
   if (usesConstructedFaceFrame) {
-    const frameMaterial = new THREE.MeshStandardMaterial({ color: plainStructuralColor, roughness: 0.46, metalness: 0.01 });
-    structuralFinishMaterials.push(frameMaterial);
+    const frameMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0 });
+    frameMaterial.userData = { cabinetFaceFinish: true };
     const frameDepth = 0.028;
     const frameWidth = Math.min(0.095, Math.max(0.055, Math.min(bodyWidth, bodyHeight) * 0.075));
     const frameGroup = new THREE.Group();
     frameGroup.position.z = faceDepth - frameDepth * 0.65;
     frameGroup.userData = { cabinetFaceFrame: true, constructedCarcassDetail: true, faceFrameWidthIn: frameWidth / INCH };
-    const hideTopRail = hideDuplicateFaceFrameRail("top", placement, woodDoorPhotograph);
+    const farmhouseFrame = specialty.kind === "farmhouse-sink"
+      ? farmhouseSinkBaseFaceLayout(widthIn, bodyHeight / INCH)
+      : null;
+    const hideTopRail = Boolean(farmhouseFrame) || hideDuplicateFaceFrameRail("top", placement, woodDoorPhotograph);
     const hideBottomRail = hideDuplicateFaceFrameRail("bottom", placement, woodDoorPhotograph);
-    const stileTopCut = hideTopRail ? 0 : frameWidth;
+    const stileTopCut = farmhouseFrame ? 0 : (hideTopRail ? 0 : frameWidth);
+    const farmhouseStileW = farmhouseFrame ? Math.max(frameWidth, farmhouseFrame.sideInsetIn * INCH) : frameWidth;
     const stileBottomCut = hideBottomRail ? 0 : frameWidth;
     const stileHeight = Math.max(0.02, bodyHeight - stileTopCut - stileBottomCut);
     const stileCenterY = (stileBottomCut - stileTopCut) / 2;
     const framePieces = [
       [bodyWidth, frameWidth, 0, bodyHeight / 2 - frameWidth / 2, "top"],
       [bodyWidth, frameWidth, 0, -bodyHeight / 2 + frameWidth / 2, "bottom"],
-      [frameWidth, stileHeight, -bodyWidth / 2 + frameWidth / 2, stileCenterY, "left"],
-      [frameWidth, stileHeight, bodyWidth / 2 - frameWidth / 2, stileCenterY, "right"],
+      [farmhouseStileW, stileHeight, -bodyWidth / 2 + farmhouseStileW / 2, stileCenterY, "left"],
+      [farmhouseStileW, stileHeight, bodyWidth / 2 - farmhouseStileW / 2, stileCenterY, "right"],
     ] as const;
     for (const [pieceWidth, pieceHeight, x, y, edge] of framePieces) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(pieceWidth, pieceHeight, frameDepth), frameMaterial);
       frame.position.set(x, y, 0);
       const duplicate = hideDuplicateFaceFrameRail(edge, placement, woodDoorPhotograph);
-      frame.visible = !duplicate;
+      const hiddenFarmhouseRail = Boolean(farmhouseFrame) && edge === "top";
+      frame.visible = !duplicate && !hiddenFarmhouseRail;
       frame.userData = {
         cabinetFaceFrame: true,
         constructedCarcassDetail: true,
         faceFrameEdge: edge,
-        ...(duplicate ? { duplicateFrontRailHidden: true } : {}),
+        ...(duplicate || hiddenFarmhouseRail ? { duplicateFrontRailHidden: true } : {}),
+        ...(hiddenFarmhouseRail ? { farmhouseTopRailHidden: true } : {}),
       };
       frameGroup.add(frame);
+    }
+    if (farmhouseFrame) {
+      const railH = 0.5 * INCH;
+      const apronBottom = bodyHeight / 2 - farmhouseFrame.apronZoneIn * INCH;
+      const railWidth = Math.max(0.05, bodyWidth - farmhouseStileW * 2);
+      const apronRail = new THREE.Mesh(new THREE.BoxGeometry(railWidth, railH, frameDepth), frameMaterial);
+      apronRail.position.set(0, apronBottom - railH / 2, 0);
+      apronRail.userData = { cabinetFaceFrame: true, faceFrameEdge: "apron-rail", farmhouseApronRail: true };
+      frameGroup.add(apronRail);
     }
     cabinet.add(frameGroup);
   }
@@ -9357,7 +9464,7 @@ export function addCabinet(
     }
     // Two doors (one on a very narrow base) below the apron, down to the toe
     // kick, separated from the apron by the standard 1/8" reveal.
-    const farmhouseDoorTopY = apronBottomY - THREE_D_CABINET_FRONT_CENTER_GAP_IN * INCH;
+    const farmhouseDoorTopY = apronBottomY - 0.5 * INCH - THREE_D_CABINET_FRONT_CENTER_GAP_IN * INCH;
     const farmhouseDoorBottomY = -bodyHeight / 2 + 0.04;
     const farmhouseDoorHeight = Math.max(0.2, farmhouseDoorTopY - farmhouseDoorBottomY);
     const farmhouseDoorCenterY = farmhouseDoorBottomY + farmhouseDoorHeight / 2;
@@ -11675,6 +11782,52 @@ export function farmhouseApronEdgeInsetIn(input: {
 
 const apronEdgeInset = farmhouseApronEdgeInsetIn;
 
+/** Top of an undermounted farm-sink rim, a hair under the counter underside. */
+export function farmhouseUndermountTopY(countertopTop: number): number {
+  return countertopTop - STD.COUNTERTOP_THICKNESS * INCH - (1 / 16) * INCH;
+}
+
+/** Top of the side and back rims: the underside of the 1.5" counter. */
+export function farmhouseApronTopY(countertopTop: number): number {
+  return countertopTop - STD.COUNTERTOP_THICKNESS * INCH;
+}
+
+/** Exposed apron top. It sits under the slab, not flush with the counter surface. */
+export function farmhouseApronFaceTopY(countertopTop: number): number {
+  return farmhouseUndermountTopY(countertopTop);
+}
+
+export function farmhouseManufacturerSeatY(countertopTop: number, apronFront: boolean): number {
+  return apronFront ? farmhouseApronTopY(countertopTop) : countertopTop;
+}
+
+function brushedSinkTexture(rgb: [number, number, number]): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 16;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.fillStyle = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+  context.fillRect(0, 0, 16, 128);
+  for (let y = 0; y < 128; y += 1) {
+    const shift = Math.round(Math.sin(y * 0.85) * 10 + ((y % 4) - 1.5) * 6);
+    context.fillStyle = `rgba(255,255,255,${y % 2 === 0 ? 0.28 : 0.08})`;
+    context.fillRect(0, y, 16, 1);
+    if (shift > 4) {
+      context.fillStyle = "rgba(30,38,42,0.28)";
+      context.fillRect(0, y, 16, 1);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 6);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /**
  * One oblong deck plate, flat on the counter, with a center hole the faucet
  * passes through. Width and thickness are the unpublished stand-ins.
@@ -11833,7 +11986,10 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   const gunmetalBasinInterior = sinkInteriorStencilMaterial(new THREE.MeshPhysicalMaterial({ color: "#202427", metalness: 0.66, roughness: 0.36, clearcoat: 0.16, clearcoatRoughness: 0.38, side: THREE.DoubleSide }), sinkStencilRef);
   const steel = isVitreousChina ? vitreousChina : isGunmetalBlack ? gunmetalSteel : stainlessSteel;
   const brushedSteel = isGunmetalBlack ? brushedGunmetalSteel : brushedStainlessSteel;
-  const basinInterior = isVitreousChina ? vitreousChinaInterior : isGunmetalBlack ? gunmetalBasinInterior : stainlessBasinInterior;
+  const fireclayFarm = isApronFrontSink(sink) && !isGunmetalBlack && !isVitreousChina && (!sink.pelicanProfileId || /fireclay/i.test(String(sink.pelicanProfileId)));
+  const fireclayInterior = sinkInteriorStencilMaterial(new THREE.MeshPhysicalMaterial({ color: "#f4f2ec", metalness: 0.02, roughness: 0.18, clearcoat: 0.35, clearcoatRoughness: 0.18, side: THREE.DoubleSide }), sinkStencilRef);
+  const basinInterior = fireclayFarm ? fireclayInterior : isVitreousChina ? vitreousChinaInterior : isGunmetalBlack ? gunmetalBasinInterior : stainlessBasinInterior;
+  const sinkMaterialName = fireclayFarm ? "fireclay" : isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel";
   const sourceBowlWidth = sink.bowlWidth ?? Math.max(0, sink.sourceWidth ?? sink.width) - 3;
   const sourceBowlDepth = sink.bowlDepth ?? Math.max(0, sink.sourceDepth ?? sink.depth) - 3;
   const measuredDoubleBowl = sink.bowlCount === 2;
@@ -11900,15 +12056,18 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     { side: "left", width: openingMinX - outerMinX, depth: openingMaxZ - openingMinZ, x: (outerMinX + openingMinX) / 2, z: (openingMinZ + openingMaxZ) / 2 },
     { side: "right", width: outerMaxX - openingMaxX, depth: openingMaxZ - openingMinZ, x: (openingMaxX + outerMaxX) / 2, z: (openingMinZ + openingMaxZ) / 2 },
   ];
+  const farmSink = isApronFrontSink(sink);
   rimSegments.forEach((segment) => {
+    if (farmSink && segment.side === "front") return;
     if (segment.width <= 0.004 || segment.depth <= 0.004) return;
     const rimSegment = new THREE.Mesh(
       new RoundedBoxGeometry(segment.width, rimHeight, segment.depth, 3, Math.min(0.028, segment.width * 0.18, segment.depth * 0.18)),
       steel,
     );
-    rimSegment.position.set(centerX + segment.x, countertopTop + 0.018, centerZ + segment.z);
+    const rimY = farmSink ? farmhouseUndermountTopY(countertopTop) - rimHeight / 2 : countertopTop + 0.018;
+    rimSegment.position.set(centerX + segment.x, rimY, centerZ + segment.z);
     rimSegment.renderOrder = 24;
-    rimSegment.userData = { sinkRim: true, sinkRimFrameSegment: true, sinkRimSide: segment.side, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", openSinkCutout: true, fixtureDetail: true };
+    rimSegment.userData = { sinkRim: true, sinkRimFrameSegment: true, sinkRimSide: segment.side, sinkMaterial: sinkMaterialName, openSinkCutout: true, fixtureDetail: true };
     addFixtureNode(rimSegment);
   });
   const openingWidth = Math.max(0.04, openingMaxX - openingMinX);
@@ -11972,10 +12131,12 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     const bowlGeometry = drawEllipticalBowl
       ? ellipticalSinkBowlGeometry(bowlInnerWidth, bowlInnerDepth, bowlHeightForIndex, 72)
       : recessedSinkBowlGeometry(bowlInnerWidth, bowlInnerDepth, bowlHeightForIndex, bowlRadius);
+    const farmSink = isApronFrontSink(sink);
+    const sinkTopY = farmSink ? farmhouseUndermountTopY(countertopTop) : countertopTop;
     const bowl = new THREE.Mesh(bowlGeometry, basinInterior);
-    bowl.position.set(bowlX, countertopTop, bowlZ);
+    bowl.position.set(bowlX, sinkTopY, bowlZ);
     bowl.renderOrder = 20;
-    bowl.userData = { sinkBowl: true, recessedSinkBowl: true, openSinkBowl: true, visibleInteriorDepth: true, bowlDepthIn: bowlHeightForIndex / INCH, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
+    bowl.userData = { sinkBowl: true, recessedSinkBowl: true, openSinkBowl: true, visibleInteriorDepth: true, bowlDepthIn: bowlHeightForIndex / INCH, sinkMaterial: sinkMaterialName, fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
     addFixtureNode(bowl);
     const floorInset = bowlGeometry.userData as { bottomWidth: number; bottomDepth: number };
     const bowlFloorMaterial = isVitreousChina
@@ -11985,9 +12146,9 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       new RoundedBoxGeometry(floorInset.bottomWidth, 0.025, floorInset.bottomDepth, 4, Math.min(0.08, floorInset.bottomWidth * 0.07, floorInset.bottomDepth * 0.07)),
       bowlFloorMaterial,
     );
-    bowlFloor.position.set(bowlX, countertopTop - bowlHeightForIndex + 0.014, bowlZ);
+    bowlFloor.position.set(bowlX, sinkTopY - bowlHeightForIndex + 0.014, bowlZ);
     bowlFloor.renderOrder = 21;
-    bowlFloor.userData = { sinkBowlFloor: true, visibleSinkBowlBottom: true, recessedDepthIn: bowlHeightForIndex / INCH, sinkMaterial: isVitreousChina ? "vitreous-china" : isGunmetalBlack ? "gunmetal-black" : "stainless-steel", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
+    bowlFloor.userData = { sinkBowlFloor: true, visibleSinkBowlBottom: true, recessedDepthIn: bowlHeightForIndex / INCH, sinkMaterial: sinkMaterialName, fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId, sinkBowlIndex: bowlIndex + 1 };
     addFixtureNode(bowlFloor);
     const gridLayout = bottomGridLayouts.find((entry) => entry.bowlIndex === bowlIndex);
     if (gridLayout) {
@@ -12015,7 +12176,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     drainMaterial.roughness = 0.34;
     const drain = new THREE.Mesh(new THREE.CylinderGeometry(drainRadius * 0.82, drainRadius * 0.82, 0.022, 32), drainMaterial);
     const drainPosition = documentedDrainPosition(bowlX, bowlZ, sourceBowlWidthForIndex, sourceBowlDepthForIndex);
-    drain.position.set(drainPosition.x, countertopTop - bowlHeightForIndex + 0.03, drainPosition.z);
+    drain.position.set(drainPosition.x, sinkTopY - bowlHeightForIndex + 0.03, drainPosition.z);
     drain.renderOrder = 22;
     drain.userData = { sinkDrain: true, drainAtBowlBottom: true, fixtureDetail: true, sinkBowlIndex: bowlIndex + 1, documentedDrainInset: hasMeasuredDrainInset };
     addFixtureNode(drain);
@@ -12036,23 +12197,32 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       addFixtureNode(strainerRing);
     });
   });
-  if (sink.apronFront) {
-    const exteriorHeight = Math.max((sink.exteriorHeight ?? (sink.bowlHeight ?? 10)) * INCH, bowlHeight + 0.025, 0.18);
-    const apronThickness = Math.min(0.12, depth * 0.2);
+  if (isApronFrontSink(sink)) {
+    const apronHeightIn = sink.exteriorHeight ?? sink.bowlHeight ?? 10;
+    const exteriorHeight = Math.max(apronHeightIn * INCH, 0.18);
+    const apronThickness = 1 * INCH;
+    const apronFaceTop = farmhouseApronFaceTopY(countertopTop);
     const side = sink.wallSide ?? "top";
-    const isSourceMeasuredStainlessApron = sink.pelicanProfileId === "pelican-pl-ha135-r0-retrofit-stainless-farmhouse";
+    const fireclayFarm = !isGunmetalBlack && !isVitreousChina && (!sink.pelicanProfileId || /fireclay/i.test(sink.pelicanProfileId));
+    const catalogStainless = !fireclayFarm && !isGunmetalBlack && Boolean(sink.pelicanProfileId);
+    const brushedMap = brushedSinkTexture(fireclayFarm ? [236, 234, 228] : [198, 206, 210]);
     const apronMaterial = isGunmetalBlack
       ? steel
-      : isSourceMeasuredStainlessApron
-        ? steel
-        : new THREE.MeshStandardMaterial({ color: "#f4f3ef", roughness: 0.2, metalness: 0.02 });
+      : fireclayFarm
+        ? new THREE.MeshPhysicalMaterial({ color: "#f7f6f2", metalness: 0.02, roughness: 0.2, clearcoat: 0.42, clearcoatRoughness: 0.16 })
+        : new THREE.MeshPhysicalMaterial({
+          color: "#ffffff",
+          map: brushedMap,
+          metalness: 0.74,
+          roughness: 0.38,
+          clearcoat: 0.22,
+          clearcoatRoughness: 0.28,
+        });
     const apron = new THREE.Mesh(
-      new RoundedBoxGeometry(
+      new THREE.BoxGeometry(
         side === "left" || side === "right" ? apronThickness : width,
         exteriorHeight,
         side === "left" || side === "right" ? depth : apronThickness,
-        4,
-        Math.min(0.04, apronThickness * 0.25),
       ),
       apronMaterial,
     );
@@ -12062,17 +12232,45 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       apronThicknessIn: apronThickness / INCH,
       side,
     }) * INCH;
-    // A sink against the top/left wall faces into the room (positive Z/X); a
-    // sink against the bottom/right wall faces in the negative direction.
     const direction = side === "bottom" ? -1 : side === "left" || side === "right" ? 0 : 1;
     const sidewaysDirection = side === "left" ? 1 : side === "right" ? -1 : 0;
     apron.position.set(
       centerX + sidewaysDirection * edgeInset,
-      countertopTop - exteriorHeight / 2 + 0.006,
+      apronFaceTop - exteriorHeight / 2,
       centerZ + direction * edgeInset,
     );
-    apron.userData = { sinkApronFront: true, sinkApronMaterial: isGunmetalBlack ? "gunmetal-black" : isSourceMeasuredStainlessApron ? "stainless-steel" : "fireclay", fixtureDetail: true, pelicanProfileId: sink.pelicanProfileId };
+    apron.userData = {
+      sinkApronFront: true,
+      sinkApronMaterial: isGunmetalBlack ? "gunmetal-black" : catalogStainless ? "stainless-steel" : "fireclay",
+      sinkApronHeightIn: apronHeightIn,
+      fixtureDetail: true,
+      pelicanProfileId: sink.pelicanProfileId,
+    };
     addFixtureNode(apron);
+    const rimHeight = 0.045;
+    const rimDepth = 0.012;
+    const lateral = side === "left" || side === "right" ? depth : width;
+    const rim = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        side === "left" || side === "right" ? rimDepth : lateral,
+        rimHeight,
+        side === "left" || side === "right" ? lateral : rimDepth,
+      ),
+      new THREE.MeshPhysicalMaterial({
+        color: fireclayFarm ? "#ffffff" : "#f4f7f8",
+        metalness: 0.15,
+        roughness: 0.22,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.12,
+      }),
+    );
+    rim.position.set(
+      apron.position.x + sidewaysDirection * (apronThickness / 2 + rimDepth / 2),
+      apronFaceTop - rimHeight / 2 - 0.012,
+      apron.position.z + direction * (apronThickness / 2 + rimDepth / 2),
+    );
+    rim.userData = { sinkApronRim: true, fixtureDetail: true };
+    addFixtureNode(rim);
   }
   if (sink.type === "double" || measuredDoubleBowl) {
     const dividerMaterial = sinkInteriorStencilMaterial(steel.clone(), sinkStencilRef);
@@ -12088,7 +12286,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
     );
     divider.position.set(
       centerX + (lateralIsX ? (asymmetricLayout?.dividerOffset ?? 0) : 0),
-      countertopTop - 0.11,
+      (isApronFrontSink(sink) ? farmhouseUndermountTopY(countertopTop) : countertopTop) - 0.11,
       centerZ + (lateralIsX ? 0 : (asymmetricLayout?.dividerOffset ?? 0)),
     );
     divider.renderOrder = 22;
@@ -12105,7 +12303,7 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       pelicanProductName: sink.pelicanProductName,
       wallSide: sink.wallSide,
       x: centerX,
-      y: countertopTop,
+      y: isApronFrontSink(sink) ? farmhouseApronTopY(countertopTop) : countertopTop,
       z: centerZ,
     },
     addFixtureNode,

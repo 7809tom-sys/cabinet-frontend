@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { farmhouseSinkApronPastCarcassIn } from "./farmhouseSinkBaseFace";
 import {
   DEFAULT_ROOM,
   FAUCET_REAR_DECK_BODY_OFFSET_IN,
@@ -156,7 +157,7 @@ describe("non-apron sink countertop-deck placement", () => {
   it("keeps a farmhouse sink off the undermount deck setback and proud of the cabinet face", () => {
     const farmhouse = makeSinkForCabinet("farmhouse", topWallSinkBase, DEFAULT_ROOM, { width: 30, depth: 20 });
 
-    expect(farmhouse.y).toBeCloseTo(4 + 1.13, 5);
+    expect(farmhouse.y).toBeCloseTo(4 + farmhouseSinkApronPastCarcassIn(), 5);
     expect(farmhouse.frontSetbackIn).toBeUndefined();
     expect(farmhouse.faucetRearDeckOffsetIn).toBeUndefined();
   });
