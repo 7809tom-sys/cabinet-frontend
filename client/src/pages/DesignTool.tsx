@@ -17,6 +17,7 @@ import {
   Flame, Zap, Droplets, Building2, Download, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowRightLeft, Move, Magnet, Group, PackageOpen, TriangleAlert, Compass, LoaderCircle, MapPin } from "lucide-react";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { SelectedCabinetDropActions } from "@/components/design/SelectedCabinetDropActions";
+import DesignerHistoryNav from "@/components/design/DesignerHistoryNav";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -18759,6 +18760,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             </Button>
             {isTabletWorkspace && (
               <div className="flex items-center gap-1" data-testid="tablet-undo-redo">
+                <DesignerHistoryNav affiliateSlug={affiliateSlug} size="tablet" />
                 <Button variant="outline" size="icon" aria-label="Undo cabinet or wall change" onClick={handleUndo} disabled={!canUndo} className="h-10 w-11" title={t("dt_sh_undo")}>
                   <Undo2 className="h-4 w-4" />
                 </Button>
@@ -19776,6 +19778,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         {/* Desktop action cluster */}
 	        <div className={`${isTabletWorkspace ? "hidden" : "hidden lg:flex"} items-center gap-1`}>
 	          {/* Undo / Redo */}
+	          {!isMobile && !isTabletWorkspace && (
+	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="toolbar" />
+	          )}
 	          <Button variant="outline" size="icon" data-testid="designer-undo" aria-label="Undo cabinet or wall change" onClick={handleUndo} disabled={!canUndo} className="h-7 w-7" title={canUndo ? `${t("dt_sh_undo")} cabinet or wall change` : "Nothing to undo"}>
             <Undo2 className="h-3.5 w-3.5" />
           </Button>
@@ -24478,6 +24483,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              />
 	              <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} className="absolute right-0.5 top-1 h-8 min-w-8 px-1 text-[10px]" />
 	            </div>
+	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="phone" />
 	            <MobileBarButton
 	              icon={<Undo2 className="h-5 w-5" />}
               label="Undo"

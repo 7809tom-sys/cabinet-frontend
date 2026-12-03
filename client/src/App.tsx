@@ -11,10 +11,8 @@ import { StorefrontEmbed } from "@/components/storefront/StorefrontEmbed";
 import { StorefrontSocialIcons } from "@/components/storefront/StorefrontSocialIcons";
 import { StoreCornerMenu } from "@/components/storefront/StoreCornerMenu";
 import { GoogleAnalyticsTracker } from "@/components/GoogleAnalyticsTracker";
-import DesignerHistoryNav from "@/components/design/DesignerHistoryNav";
 import { DesignerErrorBoundary } from "@/components/design/DesignerErrorBoundary";
 import { AffiliatePublishedFeature } from "@/components/affiliate/AffiliatePublishedFeature";
-import { useDesignerCanvasOnly } from "@/hooks/useDesignerCanvasOnly";
 import Home from "@/pages/Home";
 import NotFound from "@/pages/NotFound";
 import AffiliateEntry, { AffiliateSignupRedirect } from "@/pages/AffiliateEntry";
@@ -262,9 +260,6 @@ function DesignerRoute() {
     setDesignerAdminChecked(true);
   }, [designerAuthLoading, designerAuthUser]);
   const affiliateSlug = new URLSearchParams(search).get("affiliate")?.trim() || null;
-  // Canvas-only mode published by the Designer (it owns the toggle). The history
-  // row is a sibling of the Designer, so it reads the flag instead of a prop.
-  const [designerCanvasOnly] = useDesignerCanvasOnly();
   if (!designerAdminChecked) return <PageLoader />;
   const designer = (
     <ErrorBoundary>
@@ -275,26 +270,20 @@ function DesignerRoute() {
       </Suspense>
     </ErrorBoundary>
   );
-  // Back/Forward sits above the workspace, not inside it, so it stays reachable
-  // while the email gate is still on screen. Canvas-only mode from the 3D viewer
-  // hides it: it is one of the four bars the owner asked to clear.
-  const withHistoryNav = (
+  const designerWorkspace = (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div data-canvas-only-hidden={designerCanvasOnly ? "true" : undefined} className={designerCanvasOnly ? "hidden" : undefined}>
-        <DesignerHistoryNav fallbackHref={affiliateSlug ? affiliateStorefrontPath(affiliateSlug) : "/"} />
-      </div>
       <div className="min-h-0 flex-1 overflow-hidden">{designer}</div>
     </div>
   );
 
   if (affiliateSlug) {
-    return <AffiliateShell slug={affiliateSlug} fullHeight hideAdminEditModeBar>{withHistoryNav}</AffiliateShell>;
+    return <AffiliateShell slug={affiliateSlug} fullHeight hideAdminEditModeBar>{designerWorkspace}</AffiliateShell>;
   }
 
   return (
     <div className="flex flex-col overflow-hidden" style={{ height: "100dvh" }}>
       <TopNav />
-      {withHistoryNav}
+      {designerWorkspace}
     </div>
   );
 }
