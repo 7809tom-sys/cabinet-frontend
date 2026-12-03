@@ -32,6 +32,18 @@ export const PELICAN_FAUCET_MODELS: readonly PelicanFaucetModel[] = [
     spoutAxis: "-x",
   },
   {
+    sku: "PL-8206",
+    glbUrl: "/models/pelican/pl-8206.glb",
+    unit: "m",
+    // Authored in meters, Y-up, origin at the deck-mount center, arms toward -X.
+    // The mesh is a reconstruction from the PL-8206 spec sheet and product photos
+    // (straight single-hole body, outer swivel, level arms, pull-down head, side
+    // lever). Overall height 10 1/2 in, spout length 9 3/4 in, spout height 9 1/4 in.
+    // Usage rights are still Tom's to confirm. One file covers every finish; the
+    // procedural articulated-swing arm stays if this file fails to load.
+    spoutAxis: "-x",
+  },
+  {
     sku: "PL-8237",
     glbUrl: "/models/pelican/pl-8237.glb",
     unit: "m",

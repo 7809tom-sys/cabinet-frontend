@@ -26,6 +26,30 @@ describe("Pelican faucet mesh registry", () => {
     })).toBeNull();
   });
 
+  it("maps every PL-8206 finish code onto the one shipped mesh", () => {
+    for (const code of ["PL-8206", "PL-8206 BN", "pl-8206 mb", "PL-8206-CHR", "PL-8206 BG"]) {
+      expect(designerPelicanFaucetModel({ pelicanFaucetCode: code }), code).toMatchObject({
+        sku: "PL-8206",
+        glbUrl: "/models/pelican/pl-8206.glb",
+        unit: "m",
+        spoutAxis: "-x",
+      });
+    }
+  });
+
+  it("finds the PL-8206 mesh from the profile id a placed sink stores", () => {
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8206-fountain-articulated-swing-brushed-nickel",
+      pelicanFaucetProductName: "PL-8206 Fountain Series Articulated Kitchen Faucet — Brushed Nickel",
+    })).toMatchObject({ sku: "PL-8206", glbUrl: "/models/pelican/pl-8206.glb", spoutAxis: "-x" });
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8206-fountain-articulated-swing-chrome",
+    })?.sku).toBe("PL-8206");
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8206-fountain-articulated-swing-matte-black",
+    })?.glbUrl).toBe("/models/pelican/pl-8206.glb");
+  });
+
   it("maps every PL-8237 finish code onto the one shipped mesh", () => {
     for (const code of ["PL-8237", "PL-8237 BN", "pl-8237 mb", "PL-8237-CHR", "PL-8237 BG"]) {
       expect(designerPelicanFaucetModel({ pelicanFaucetCode: code }), code).toMatchObject({
