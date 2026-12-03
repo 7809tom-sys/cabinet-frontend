@@ -1,7 +1,7 @@
 import { snapFreestandingFortyFive } from "@/lib/freestandingRun";
 import { isDoorStyleVerified, type FaceSourceKind } from "@shared/doorFaceRecognition";
 import "./DesignTool.toolbar.css";
-import { useState, useMemo, useCallback, useEffect, useRef, useDeferredValue, type SetStateAction } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef, useDeferredValue, useLayoutEffect, Children, type ReactNode, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useSearch, useLocation } from "wouter";
@@ -435,7 +435,7 @@ import type { WallBuilderDraft } from "@/components/design/WallBuilder";
 import { cabinetStackFor, fillerInsideOpenedGap, planGroupWallMove, toggleGroupMember, type GroupMoveGap } from "@/lib/cabinetGroupMove";
 import { describeFreeSpaceOnWall, planSwapForAdd } from "@/lib/cabinetSwapForAdd";
 import { deletedFillerRecords, dropResurrectedFillers, isSuppressedFiller, isSuppressedSeam, mergeDeletedFillerRecords, suppressedFillerGroupIds, type DeletedFillerRecord } from "@/lib/deletedFillerMemory";
-import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
+import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, threeDOrderLineForSelectedCabinet, normalizedThreeDCabinetMoveIncrement, ThreeDCabinetMoveButton, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
 import { DesignerErrorBoundary, designerCrashDraftKey, useDesignerCrashFlush, useLastCommitted } from "@/components/design/DesignerErrorBoundary";
 import { crownTakeoffFromExposedSegments } from "@/lib/crownTakeoff";
 import { designWorkspaceViewParam, hasDesignedRoomGeometry, initialDesignWorkspaceView, threeDLeftCatalogDragPayload } from "./designTool3DWorkspace";
@@ -17272,6 +17272,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    [island, openings, placed, room, selectedCab],
 	  );
   const selectedCabWallFitText = threeDWallFitGuideText(selectedCabWallFit);
+  const selectedCabPriceLine = selectedCab
+    ? threeDOrderLineForSelectedCabinet(interactive3dOrderLines, { uid: selectedCab.uid, masterCode: selectedCab.masterCode })
+    : null;
   const canShowCompactMoveControl = canShowCompactWorkspaceMoveControl({
     isCompactWorkspace,
     hasSelectedCabinet: selectedCab != null,
@@ -17284,6 +17287,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // is used instead.
   const [cabEditSheetOpen, setCabEditSheetOpen] = useState(false);
   const [compactMoveControlsOpen, setCompactMoveControlsOpen] = useState(false);
+  const [stripMoveIncrementText, setStripMoveIncrementText] = useState("1");
+  const [stripMoveResult, setStripMoveResult] = useState<ThreeDCabinetMoveResult | null>(null);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [moreToolsPortalElement, setMoreToolsPortalElement] = useState<HTMLDivElement | null>(null);
 
@@ -17786,6 +17791,20 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   useEffect(() => {
     if (!canShowCompactMoveControl) setCompactMoveControlsOpen(false);
   }, [canShowCompactMoveControl]);
+  useEffect(() => {
+    setStripMoveResult(null);
+  }, [selectedUid]);
+  const moveSelectedFromStrip = useCallback((direction: ThreeDCabinetMoveDirection) => {
+    if (!selectedCab || cabinetsLocked) return;
+    setStripMoveResult(moveCabinetFrom3D(
+      selectedCab.uid,
+      direction,
+      normalizedThreeDCabinetMoveIncrement(stripMoveIncrementText),
+    ));
+  }, [cabinetsLocked, moveCabinetFrom3D, selectedCab, stripMoveIncrementText]);
+  const commitStripMoveIncrement = useCallback(() => {
+    setStripMoveIncrementText(String(normalizedThreeDCabinetMoveIncrement(stripMoveIncrementText)));
+  }, [stripMoveIncrementText]);
 
   // ─── Render ──────────────────────────────────────────────────────────────────
 
@@ -18156,6 +18175,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       autoDesignDisabledReason={autoDesignControl.title || undefined}
     />
   ) : undefined;
+  const hostOwnsSelectedCabinetDock = !isMobile && selectedCab != null && !drawMode && !measureMode && !canvasOnly;
   const renderNativeThreeDCanvas = (hybridPlanUnderlay = false) => {
     if (cornerTowerBoard) return <MasterTracCorner3D placed={placed} wall={cornerTowerBoard.wallId as WallSide} onEdit={editCornerTower} />;
     if (rodTowerBoard) return <MasterTracRod3D placed={placed} wall={rodTowerBoard.wallId as WallSide} onEdit={editRodTower} />;
@@ -18166,6 +18186,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    return <DesignerErrorBoundary surface="3d" resetKey={undoRedoRevision} pageReload={false}><InteractiveRoom3D
 		      key={`active-surfaces-${threeDSurfaceViewKey}`}
 		      embedded
+		      suppressSelectedCabinetDock={hostOwnsSelectedCabinetDock}
 		      cutawayRoomWalls
 		      hybridPlanUnderlay={hybridPlanUnderlay}
 		      catalogDragItem={interactive3dCatalogDragItem}
@@ -20267,14 +20288,20 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         />
       )}
 
-      {/* Contextual row: keep desktop cabinet editing inline, but free up mobile
-          canvas space by moving cabinet editing into a bottom sheet. Canvas-only
-          mode hides it: the viewer keeps its own selected-cabinet dock, and the
-          selection itself is untouched. */}
+      {/* Contextual row: one cream strip on desktop and landscape tablet.
+          Placement, move, end panels, and remove sit on its right. Phones and
+          portrait tablets keep the bottom sheet. Canvas-only mode hides the
+          strip and the 3D view keeps its own dock. */}
       {((!isMobile && selectedCab) || selectedOpening || drawMode) && !measureMode && !canvasOnly && (
-        <div className="border-b border-border bg-[#f7f5f0] px-4 py-1.5 flex items-center gap-3 flex-wrap shrink-0 max-h-[120px] overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0">
+        <div
+          data-testid={!isMobile && selectedCab && !drawMode ? "selected-cabinet-strip" : undefined}
+          className={!isMobile && selectedCab && !drawMode
+            ? "flex shrink-0 flex-nowrap items-center gap-2 overflow-hidden border-b border-border bg-[#f7f5f0] px-3 py-1.5"
+            : "border-b border-border bg-[#f7f5f0] px-4 py-1.5 flex items-center gap-3 flex-wrap shrink-0 max-h-[120px] overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0"}
+        >
           {selectedCab && !drawMode && !isMobile && (
             <>
+              <div className="flex min-w-0 shrink items-center gap-2">
               {/* Cabinet image — click to open the Door & Drawer Layout popover */}
               {!masterTracProduct(selectedCab.masterCode) && <Popover>
                 <PopoverTrigger asChild>
@@ -20308,13 +20335,20 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   />
                 ) : null;
               })()}
-		              <span className="text-[11px] text-muted-foreground">
+		              <span className="min-w-0 truncate whitespace-nowrap text-[11px] text-muted-foreground">
 		                {t("dt_cx_selected")} <span className="font-mono font-semibold text-foreground">{selectedCab.masterCode}</span>
 		                <span
 		                  className="ml-1 hidden sm:inline text-foreground/70"
 		                  title={selectedCabInfoBarDescription === selectedCabDisplayDescription ? undefined : selectedCabDisplayDescription}
 		                >— {selectedCabInfoBarDescription}</span>
+		                {selectedCabPriceLine && (
+		                  <span data-testid="selected-cabinet-price" className={`ml-1.5 font-semibold ${selectedCabPriceLine.lineTotal == null ? "text-rose-700" : "text-foreground"}`}>
+		                    {selectedCabPriceLine.lineTotal == null ? "Unavailable" : `$${selectedCabPriceLine.lineTotal.toFixed(2)}`}
+		                  </span>
+		                )}
 		              </span>
+              </div>
+              <SelectedCabinetStripOverflow measureKey={selectedCab.uid}>
 		              {/* Edit jumps straight to the door style coloring this cabinet
 		                  (its color and its style) and comes back to this exact
 		                  cabinet after saving. Admin only; nothing for a shopper. */}
@@ -20416,18 +20450,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   <Wrench className="h-3.5 w-3.5" /> Attributes
                 </Button>
               )}
-              <Button
-                type="button"
-                size="sm"
-                data-testid="selected-cabinet-save-design"
-                className="h-8 shrink-0 gap-1 bg-[#1a2744] px-2.5 text-xs font-semibold text-white hover:bg-[#24375f]"
-                title={currentSavedDesignId != null ? "Update this saved design" : "Save this design"}
-                aria-label={currentSavedDesignId != null ? "Update design" : "Save design"}
-                disabled={placed.length === 0}
-                onClick={() => setSaveSignal((n) => n + 1)}
-              >
-                <Save className="h-3.5 w-3.5" /> {currentSavedDesignId != null ? "Update design" : "Save design"}
-              </Button>
               {selectedCab.masterTracTowerId && (
                 <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold" data-testid="edit-mastertrac-tower" onClick={() => {
                   const current = towerConfigFromPlacements(placedRef.current, selectedCab.masterTracTowerId!);
@@ -20466,7 +20488,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       value={selectedCab.styleId != null ? String(selectedCab.styleId) : "__match__"}
                       onValueChange={(v) => setCabinetStyle(v === "__match__" ? null : Number(v))}
                     >
-                      <SelectTrigger className="h-7 w-[150px] text-[11px] bg-white">
+                      <SelectTrigger data-testid="selected-cabinet-finish-trigger" className="h-7 w-[150px] text-[11px] bg-white">
                         <SelectValue placeholder={t("dt_cx_match_design")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -20630,6 +20652,21 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   </div>
                 </>
               )}
+              </SelectedCabinetStripOverflow>
+              <SelectedCabinetPlacementCluster
+                layout="strip"
+                fit={selectedCabWallFit}
+                fitText={selectedCabWallFitText}
+                canMove={!cabinetsLocked}
+                incrementText={stripMoveIncrementText}
+                onIncrementTextChange={setStripMoveIncrementText}
+                onIncrementCommit={commitStripMoveIncrement}
+                onMove={moveSelectedFromStrip}
+                moveResult={stripMoveResult}
+                showEndPanels={!masterTracProduct(selectedCab.masterCode)}
+                onEndPanels={() => openAttributes(selectedCab.uid)}
+                onRemove={() => deleteCabinet(selectedCab.uid)}
+              />
             </>
           )}
           {selectedOpening && !drawMode && (
@@ -20779,6 +20816,52 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 />
               </div>
             </SheetHeader>
+            <div data-testid="mobile-selected-cabinet-controls" className="border-b border-border px-4 py-2">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {!measureMode && (
+                  <Button
+                    type="button"
+                    data-testid="tablet-cabinet-lock-toggle"
+                    variant={selectedCab.locked ? "default" : "outline"}
+                    className={`h-11 gap-1 px-3 text-sm font-semibold ${selectedCab.locked ? "bg-amber-600 text-white hover:bg-amber-700" : ""}`}
+                    aria-pressed={Boolean(selectedCab.locked)}
+                    aria-label={selectedCab.locked ? `Unlock ${selectedCab.masterCode}` : `Lock ${selectedCab.masterCode}`}
+                    onClick={() => toggleCabinetLock(selectedCab.uid)}
+                  >
+                    {selectedCab.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+                    {selectedCab.locked ? "Unlock" : "Lock"}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  data-testid="desktop-touch-attributes-trigger"
+                  variant="outline"
+                  className="h-11 gap-1 px-3 text-sm font-semibold"
+                  onClick={() => openAttributes(selectedCab.uid)}
+                >
+                  <Wrench className="h-4 w-4" /> Attributes
+                </Button>
+                {selectedCabPriceLine && (
+                  <span data-testid="selected-cabinet-price" className={`text-sm font-semibold ${selectedCabPriceLine.lineTotal == null ? "text-rose-700" : "text-foreground"}`}>
+                    {selectedCabPriceLine.lineTotal == null ? "Unavailable" : `$${selectedCabPriceLine.lineTotal.toFixed(2)}`}
+                  </span>
+                )}
+              </div>
+              <SelectedCabinetPlacementCluster
+                layout="sheet"
+                fit={selectedCabWallFit}
+                fitText={selectedCabWallFitText}
+                canMove={!cabinetsLocked}
+                incrementText={stripMoveIncrementText}
+                onIncrementTextChange={setStripMoveIncrementText}
+                onIncrementCommit={commitStripMoveIncrement}
+                onMove={moveSelectedFromStrip}
+                moveResult={stripMoveResult}
+                showEndPanels={!masterTracProduct(selectedCab.masterCode)}
+                onEndPanels={() => openAttributes(selectedCab.uid)}
+                onRemove={() => deleteCabinet(selectedCab.uid)}
+              />
+            </div>
             <div className="overflow-y-auto px-4 pb-6 pt-4">
               <div className="space-y-4">
                 <div className="flex items-start gap-3">
@@ -20990,7 +21073,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       value={selectedCab.styleId != null ? String(selectedCab.styleId) : "__match__"}
                       onValueChange={(v) => setCabinetStyle(v === "__match__" ? null : Number(v))}
                     >
-                      <SelectTrigger className="h-9 w-full bg-white text-[12px]">
+                      <SelectTrigger data-testid="selected-cabinet-finish-trigger" className="h-9 w-full bg-white text-[12px]">
                         <SelectValue placeholder={t("dt_cx_match_design")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -27542,6 +27625,156 @@ function DoorSamplePhoto({ url, alt, className }: { url: string | null; alt: str
         <span data-testid="door-sample-photo-missing" className="px-2 text-center text-[10px] font-medium text-neutral-500">No door photo</span>
       )}
     </span>
+  );
+}
+
+function SelectedCabinetStripOverflow({ measureKey, children }: { measureKey: string; children: ReactNode }) {
+  const items = Children.toArray(children);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [visibleCount, setVisibleCount] = useState(items.length);
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    const row = host?.parentElement;
+    if (!host || !row) return;
+    const extras = Array.from(host.querySelectorAll<HTMLElement>("[data-strip-extra]"));
+    if (extras.length === 0) return;
+    const widths = extras.map((element) => element.getBoundingClientRect().width);
+    if (widths.some((width) => width <= 0)) return;
+    let others = 0;
+    for (const child of Array.from(row.children) as HTMLElement[]) {
+      if (child !== host) others += child.getBoundingClientRect().width;
+    }
+    const rowGap = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+    const hostGap = Number.parseFloat(getComputedStyle(host).columnGap) || 0;
+    const available = row.clientWidth - others - Math.max(0, row.children.length - 1) * rowGap;
+    const menuWidth = 36;
+    let used = 0;
+    let count = 0;
+    for (let index = 0; index < widths.length; index += 1) {
+      const next = used + (count > 0 ? hostGap : 0) + widths[index];
+      const more = index < widths.length - 1;
+      if (next + (more ? hostGap + menuWidth : 0) > available + 1) break;
+      used = next;
+      count = index + 1;
+    }
+    setVisibleCount((previous) => (previous === count ? previous : count));
+  }, [items.length, measureKey]);
+
+  const overflow = items.slice(visibleCount);
+  return (
+    <div ref={hostRef} className="flex shrink-0 items-center gap-2">
+      {items.slice(0, visibleCount).map((child, index) => (
+        <div key={index} data-strip-extra="" data-strip-index={index} className="flex shrink-0 items-center">{child}</div>
+      ))}
+      {overflow.length > 0 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" size="sm" data-testid="selected-cabinet-overflow" className="h-8 w-8 shrink-0 px-0" aria-label="More cabinet actions" title="More cabinet actions">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="flex max-h-[70vh] w-auto max-w-[min(32rem,calc(100vw-1rem))] flex-col items-start gap-2 overflow-y-auto p-2">
+            {overflow.map((child, index) => (
+              <div key={index} className="flex max-w-full flex-wrap items-center">{child}</div>
+            ))}
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+function SelectedCabinetPlacementCluster({
+  layout,
+  fit,
+  fitText,
+  canMove,
+  incrementText,
+  onIncrementTextChange,
+  onIncrementCommit,
+  onMove,
+  moveResult,
+  showEndPanels,
+  onEndPanels,
+  onRemove,
+}: {
+  layout: "strip" | "sheet";
+  fit: { seated: boolean; status: string; availableSpan: number; snapStart: number; snapEnd: number; before: number; after: number } | null;
+  fitText: string | null;
+  canMove: boolean;
+  incrementText: string;
+  onIncrementTextChange: (value: string) => void;
+  onIncrementCommit: () => void;
+  onMove: (direction: ThreeDCabinetMoveDirection) => void;
+  moveResult: ThreeDCabinetMoveResult | null;
+  showEndPanels: boolean;
+  onEndPanels: () => void;
+  onRemove: () => void;
+}) {
+  const sheet = layout === "sheet";
+  const buttonClass = sheet
+    ? "flex h-11 w-11 touch-manipulation items-center justify-center rounded-md border border-border bg-white shadow-sm active:scale-95"
+    : "flex h-7 w-7 touch-manipulation items-center justify-center rounded border border-border bg-white active:scale-95";
+  const status = !fit ? null : !fit.seated ? "Check" : fit.status === "fits" ? "Fits" : fit.status === "overlap" ? "Overlap" : "Check";
+  const tone = !fit ? "" : !fit.seated || status === "Check"
+    ? "border-amber-300 bg-amber-50 text-amber-950"
+    : status === "Fits"
+      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+      : "border-rose-300 bg-rose-50 text-rose-900";
+  const distance = normalizedThreeDCabinetMoveIncrement(incrementText);
+  return (
+    <div className={sheet ? "flex flex-col gap-2" : "ml-auto flex h-8 shrink-0 items-center gap-1"}>
+      {fit && status && (
+        <div data-testid="selected-cabinet-placement" role="status" title={fitText ?? undefined} className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded border px-1.5 font-semibold leading-none ${sheet ? "h-11 px-2 text-xs" : "h-8 text-[10px]"} ${tone}`}>
+          <span className="font-bold uppercase">{status}</span>
+          <span>Open {formatEighthInches(fit.availableSpan)}</span>
+          <span>Pos {formatEighthInches(fit.snapStart)}–{formatEighthInches(fit.snapEnd)}</span>
+          <span>Rem {formatEighthInches(fit.before)} L · {formatEighthInches(fit.after)} R</span>
+          {fitText && <span className="sr-only">{fitText}</span>}
+        </div>
+      )}
+      {canMove && (
+        <div data-testid="selected-cabinet-move-pad" role="group" aria-label="Move selected cabinet" className="flex shrink-0 items-center gap-0.5">
+          <ThreeDCabinetMoveButton testId="selected-cabinet-move-left" direction="left" onMove={onMove} className={buttonClass} title={`Move left ${formatEighthInches(distance)}`}><ArrowLeft className={sheet ? "h-4 w-4" : "h-3.5 w-3.5"} /></ThreeDCabinetMoveButton>
+          <ThreeDCabinetMoveButton testId="selected-cabinet-move-up" direction="up" onMove={onMove} className={buttonClass} title={`Move up ${formatEighthInches(distance)}`}><ArrowUp className={sheet ? "h-4 w-4" : "h-3.5 w-3.5"} /></ThreeDCabinetMoveButton>
+          <ThreeDCabinetMoveButton testId="selected-cabinet-move-down" direction="down" onMove={onMove} className={buttonClass} title={`Move down ${formatEighthInches(distance)}`}><ArrowDown className={sheet ? "h-4 w-4" : "h-3.5 w-3.5"} /></ThreeDCabinetMoveButton>
+          <ThreeDCabinetMoveButton testId="selected-cabinet-move-right" direction="right" onMove={onMove} className={buttonClass} title={`Move right ${formatEighthInches(distance)}`}><ArrowRight className={sheet ? "h-4 w-4" : "h-3.5 w-3.5"} /></ThreeDCabinetMoveButton>
+        </div>
+      )}
+      {canMove && (
+        <label className={`flex shrink-0 items-center gap-1 rounded border border-border bg-white text-[#1a2744] ${sheet ? "h-11 px-2" : "h-8 px-1.5"}`} title="Type an exact movement amount in inches, such as 2.5, 1/2, or 3/4">
+          <span className={`font-bold uppercase leading-none ${sheet ? "text-[10px]" : "text-[9px]"}`}>Move distance</span>
+          <input
+            data-testid="selected-cabinet-move-distance"
+            aria-label="Move distance in inches"
+            type="text"
+            inputMode="decimal"
+            value={incrementText}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => onIncrementTextChange(event.target.value)}
+            onBlur={onIncrementCommit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                onIncrementCommit();
+                event.currentTarget.blur();
+              }
+            }}
+            className={`bg-transparent text-right font-bold tabular-nums outline-none ${sheet ? "h-9 w-16 text-sm" : "h-6 w-10 text-[11px]"}`}
+          />
+          <span className="text-[10px] font-bold" aria-hidden="true">&quot;</span>
+        </label>
+      )}
+      {moveResult && <span className="sr-only" role="status">{moveResult.message}</span>}
+      {showEndPanels && (
+        <button type="button" data-testid="selected-cabinet-end-panels" onClick={onEndPanels} className={`shrink-0 whitespace-nowrap rounded border border-[#8a651f]/30 bg-amber-50 font-semibold text-[#765416] ${sheet ? "h-11 px-3 text-sm" : "h-8 px-2 text-[11px]"}`}>
+          End panels
+        </button>
+      )}
+      <button type="button" data-testid="selected-cabinet-remove" onClick={onRemove} className={`shrink-0 whitespace-nowrap font-semibold text-red-700 ${sheet ? "h-11 px-3 text-sm" : "h-8 px-1.5 text-xs"}`}>
+        Remove
+      </button>
+    </div>
   );
 }
 
