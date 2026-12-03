@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { addCabinet, doorProfileKind, pieceGrainTexture } from "./InteractiveRoom3D";
 import { designerCatalogDoorProfile } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelStyle } from "@shared/raisedPanelDoorBlueprint";
-import { woodPanelPreviewUv } from "@/lib/woodPanelGrain";
+import { largeFacePreviewUv, woodPanelPreviewUv } from "@/lib/woodPanelGrain";
 
 const TOFFEE = {
   id: 330030,
@@ -135,6 +135,7 @@ describe("Oxford Toffee wood photo", () => {
       const { root } = build(code, placement, width, height, depth);
       let fronts = 0;
       root.traverse((node) => {
+        if (node.userData?.cabinetDrawerFront) return;
         if (!node.userData?.cabinetFront && !node.userData?.physicalRail) return;
         const material = materialOf(node);
         if (!material?.map) return;
@@ -149,7 +150,7 @@ describe("Oxford Toffee wood photo", () => {
   });
 
   it("does not squash the door photo onto drawer or false fronts", () => {
-    const uv = woodPanelPreviewUv();
+    const uv = largeFacePreviewUv();
     const root = new THREE.Group();
     const profile = designerCatalogDoorProfile(TOFFEE as never);
     addCabinet(
@@ -201,22 +202,64 @@ describe("Oxford Toffee wood photo", () => {
     expect(drawers).toBeGreaterThanOrEqual(3);
   });
 
-  it("keeps the box, sides, and toe kick on the finish color until the door photo has pixels", () => {
+  it("does not leave the box, sides, or toe kick as the bare catalog hex", () => {
     const { root } = build("LSB36", "base", 36, 34.5, 24);
     const structural: string[] = [];
     root.traverse((node) => {
       if (!node.userData?.selectedFinishStructuralSurface && !node.userData?.baseToeKick && !node.userData?.selectedStyleSideSkin) return;
       const material = materialOf(node);
       if (!material) return;
-      const imageWidth = (material.map?.image as { width?: number } | undefined)?.width ?? 0;
-      const tag = imageWidth > 0 ? "photo" : `#${material.color.getHexString()}`;
+      const tag = material.map ? "photo" : `#${material.color.getHexString()}`;
       structural.push(tag);
-      // An empty sample must not tint the box white. That is the farmhouse side bug.
-      if (imageWidth === 0) expect(`#${material.color.getHexString()}`).not.toBe("#ffffff");
     });
     expect(structural.length).toBeGreaterThan(0);
-    expect(new Set(structural).size).toBe(1);
-    expect(structural[0]).toMatch(/^#[0-9a-f]{6}$/);
-    expect(structural[0]).not.toBe("#ffffff");
+    expect(structural.every((tag) => tag === "photo" || tag !== "#a07850")).toBe(true);
+    expect(structural.some((tag) => tag === "photo")).toBe(true);
+    root.traverse((node) => {
+      if (!node.userData?.selectedFinishStructuralSurface && !node.userData?.baseToeKick) return;
+      const material = materialOf(node);
+      if (!material?.map) return;
+      expect(material.toneMapped).toBe(false);
+      expect(material.userData.woodPhotoFidelity).toBe(true);
+      expect(material.userData.centerPanelGrain).toBe(true);
+      expect(material.map.repeat.x).toBeCloseTo(largeFacePreviewUv().repeatX);
+      expect(material.map.offset.x).toBeCloseTo(largeFacePreviewUv().offsetX);
+      expect(`#${material.color.getHexString()}`).toBe("#ffffff");
+    });
+  });
+
+  it("does not put the door photograph on a DLC grain tile", () => {
+    const root = new THREE.Group();
+    const profile = designerCatalogDoorProfile(TOFFEE as never);
+    addCabinet(
+      root,
+      sku("B24", "base", 24, 34.5, 24),
+      "back",
+      { back: 0 },
+      144,
+      120,
+      "#5f5d60",
+      "#eeeeee",
+      profile as never,
+      { x: 0, z: 0, rotation: 0 },
+      "/textures/dlc-fr26/grain/expresso-shaker.png",
+      undefined,
+      {
+        selectedToeKick: true,
+        faceCrop: {
+          ...CROP,
+          slug: "expresso-shaker",
+          solidColor: "#5f5d60",
+          grainUrl: "/textures/dlc-fr26/grain/expresso-shaker.png",
+        },
+      },
+    );
+    let woodPhotos = 0;
+    root.traverse((node) => {
+      if (!node.userData?.selectedFinishStructuralSurface && !node.userData?.baseToeKick) return;
+      const material = materialOf(node);
+      if (material?.userData?.woodPhotoFidelity) woodPhotos += 1;
+    });
+    expect(woodPhotos).toBe(0);
   });
 });
