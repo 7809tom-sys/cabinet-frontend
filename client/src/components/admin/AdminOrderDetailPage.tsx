@@ -150,6 +150,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   // The admin order total already includes merchandise, shipping, and tax; the
   // payment-link default uses the same figure, then lets the sender lower it.
   const amountDue = (buildAdminOrderBreakdown(order).orderTotalCents ?? 0) / 100;
+  const canSendPaymentLink = !order.paidAt && amountDue > 0;
   const openPaymentLink = () => setPaymentOrder({
     id: order.id,
     requestNumber: order.requestNumber,
@@ -396,7 +397,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               )}
             </div>
           )}
-          paymentAction={!order.paidAt ? (
+          paymentAction={canSendPaymentLink ? (
             <Button
               type="button"
               size="sm"
@@ -711,7 +712,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               Mark paid
             </Button>
           )}
-          {!order.paidAt && (
+          {canSendPaymentLink && (
             <Button variant="outline" onClick={openPaymentLink} className="gap-2">
               <Send className="h-4 w-4" />
               Send payment link

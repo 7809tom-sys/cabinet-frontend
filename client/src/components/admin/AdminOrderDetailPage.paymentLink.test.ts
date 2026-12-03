@@ -7,7 +7,8 @@ const breakdown = readFileSync(resolve(process.cwd(), "client/src/components/adm
 
 describe("admin order payment link", () => {
   it("offers the action from the Not paid Stripe box, not only the bottom row", () => {
-    expect(page).toContain("paymentAction={!order.paidAt ? (");
+    expect(page).toContain("paymentAction={canSendPaymentLink ? (");
+    expect(page).toContain("const canSendPaymentLink = !order.paidAt && amountDue > 0;");
     expect(page).toContain('data-testid="admin-order-send-payment-link"');
     expect(page).toContain("onClick={openPaymentLink}");
     expect(page).toContain("Send payment link");
