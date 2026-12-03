@@ -144,6 +144,7 @@ export function useDoorRenderingAuditApi() {
           pngBase64: string;
           width: number;
           height: number;
+          renderConstruction?: unknown;
         }, { versionId?: number; status?: string }> => {
           const mutation = api.doorRenderingAudit.submitRender.useMutation();
           return {

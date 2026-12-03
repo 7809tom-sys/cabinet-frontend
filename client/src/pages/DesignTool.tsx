@@ -17,6 +17,7 @@ import {
   Flame, Zap, Droplets, Building2, Download, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowRightLeft, Move, Magnet, Group, PackageOpen, TriangleAlert, Compass, LoaderCircle, MapPin } from "lucide-react";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { SelectedCabinetDropActions } from "@/components/design/SelectedCabinetDropActions";
+import DesignerHistoryNav from "@/components/design/DesignerHistoryNav";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -93,7 +94,8 @@ import {
   firstRestorableDraft,
   planGuestDraftAdoption,
 } from "@/lib/designDraftOwnership";
-import { sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkProfile } from "@/lib/pelicanFixtureProfiles";
+import { sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
+import { pelicanSinkMeasurementFields } from "@/lib/pelicanSinkMeasurements";
 import {
   buildPelicanSinkOnCabinet,
   chooseSmallestPelicanSinkBase,
@@ -131,6 +133,7 @@ import {
 import { mergeBathroomFaucetRows } from "@/lib/bathroomFixtureCatalog";
 import { cabinetFixtureRemoval, planSupportsCountertop, surfaceIdsToDropWithFixtures } from "@/lib/bathroomVanityRemoval";
 import { bottomGridsForSink } from "@/lib/sinkBottomGrid";
+import { selectedBottomGridLabels } from "@/lib/sinkBottomGridGeometry";
 import { canAdminReviewSavedDesign } from "@/lib/designAccess";
 import {
   DEFAULT_FRESH_LAYOUT_PRESET_ID,
@@ -305,8 +308,10 @@ import {
   hardwareSchedule,
   hardwarePlacementNote,
   normalizeCatalogHardwareSelection,
+  pullLengthConflictsForPlaced,
   type CatalogHardwareSelection,
 } from "@/lib/hardware";
+import { parsePullLengthIn } from "@/lib/pullLengthRule";
 import { HardwareCatalogPicker } from "@/components/design/HardwareCatalogPicker";
 import { repairVanitySinkFinishes } from "@/lib/bathroomSinkFinish";
 import { CanvasActionRail } from "@/components/design/CanvasActionRail";
@@ -465,7 +470,9 @@ import { applyShowerMove, isShowerPart, showerGroupMembers } from "@/lib/showerG
 import type { ShowerStepId, ShowerWall } from "@/lib/showerBuilder";
 import { FlooringCartonFacts } from "@/components/design/FlooringCartonFacts";
 import { FlooringLayoutPicker } from "@/components/design/FlooringLayoutPicker";
+import { AdditionalFlooringRoomsDialog } from "@/components/design/AdditionalFlooringRoomsDialog";
 import { FlooringAccessorySuggestionsDialog } from "@/components/design/FlooringAccessorySuggestionsDialog";
+import { normalizeAdditionalFlooringRooms, type AdditionalFlooringRoom } from "@/lib/additionalFlooringRooms";
 import { MosaicFloorPatternDialog, MosaicFloorPatternControl } from "@/components/design/MosaicFloorPatternDialog";
 import { mosaicFloorFieldPitch, type MosaicFloorFieldInput } from "@/components/design/MosaicFloorField";
 import { RecommendedSurfaces, type RecommendedRole } from "@/components/design/RecommendedSurfaces";
@@ -519,6 +526,8 @@ import { DoorDrawerDiagram } from "@/components/design/DoorDrawerDiagram";
 import type { PhotorealSceneInput } from "@/components/design/PhotorealPreview";
 import { PelicanCountertopPicker, PelicanFaucetPicker, PelicanSinkPicker, type RecItem } from "@/components/design/PelicanProductPickers";
 import { SinkGridPackageOffer } from "@/components/design/SinkGridPackageOffer";
+import { BathroomDrainStopperOffer } from "@/components/design/BathroomDrainStopperOffer";
+import { drainStopperForSink, isBathroomDrainStopperRow, reconcileDrainStopperSurfaces } from "@/lib/bathroomDrainStopper";
 import { PelicanConfigurationCard } from "@/components/design/PelicanConfigurationCard";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
 /** The sink-base chooser records one sink at a time, so no card starts out as already selected. */
@@ -1826,10 +1835,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Optional exact-source flooring trim suggestions are ephemeral: only an
   // explicit Add action persists a selected trim line in the saved design.
   const [flooringAccessoryPromptFloor, setFlooringAccessoryPromptFloor] = useState<SelectedSurface | null>(null);
+  const [additionalFlooringRooms, setAdditionalFlooringRooms] = useState<AdditionalFlooringRoom[]>([]);
+  const [additionalFlooringRoomsPromptOpen, setAdditionalFlooringRoomsPromptOpen] = useState(false);
   const [bathroomCatalogMode, setBathroomCatalogMode] = useState<"surfaces" | "fixtures">("fixtures");
   const [bathroomBrowseRole, setBathroomBrowseRole] = useState<RecommendedRole>("toilet-bidet");
   const [sinkOptionsOpen, setSinkOptionsOpen] = useState(false);
   const [selectedSurfaces, setSelectedSurfaces] = useState<SelectedSurface[]>([]);
+  // Bottom grids stay cart lines. The 3D view reads these labels and draws the
+  // grid inside a matching bowl; the floor plan never receives a fixture.
+  const bottomGridSurfaceNames = useMemo(
+    () => selectedBottomGridLabels(selectedSurfaces),
+    [selectedSurfaces],
+  );
   // Older saved designs and the opt-in Surfaces hand-off persisted the product
   // identity before the approved material-only swatch field was available.
   // Resolve the current source record on load so a verified saved product
@@ -2003,7 +2020,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         name: item.name,
         imageUrl: item.imageUrl,
         size: item.size,
-        description: null,
+        description: item.description ?? null,
+        ...pelicanSinkMeasurementFields(item),
       };
       const already = selectedSurfaces.some((surface) => surface.id === item.id);
       if (already) {
@@ -2039,7 +2057,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         // design's materials list. Only a sink with a published spec sheet has
         // measured bowls, so only that one is placed as 3D geometry. A photo and
         // a price alone never become an invented basin.
-        if (!verifiedPelicanSinkProfile(item.pelicanCode)) {
+        if (!verifiedPelicanSinkProfileForProduct(product)) {
           toggleSurface(item);
           if (!selectedSurfaces.some((surface) => surface.id === item.id)) {
             toast.info(`${item.name} is on the materials list. Pelican publishes no measured bowl for this model, so it is not drawn in 3D.`);
@@ -2055,7 +2073,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             toast.error(`${item.name} is a vanity basin. Add a vanity base first — it is not dropped in as a kitchen sink.`);
             return;
           }
-        } else if (verifiedPelicanSinkProfile(item.pelicanCode)?.sinkType === "farmhouse") {
+        } else if (verifiedPelicanSinkProfileForProduct(product)?.sinkType === "farmhouse") {
           // An apron-front sink belongs on a sink base, not on a vanity. In a
           // bathroom that base is the farmhouse / apron-front (FSB) base.
           const farmHost = placedRef.current.find((cabinet) => (
@@ -2106,7 +2124,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           toast.error(`${item.name} needs a vanity sink base that does not already have a Pelican basin.`);
           return;
         }
-        const profile = verifiedPelicanSinkProfile(item.pelicanCode);
+        const profile = verifiedPelicanSinkProfileForProduct(product);
         const catalogBase = chooseSmallestPelicanSinkBase(
           (liveMasterCabinets ?? []) as DesignCabinet[],
           product,
@@ -2287,6 +2305,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setFlooringMaterialId(null);
     setFlooringPattern(null);
     setCountertopSeamMode(null);
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsPromptOpen(false);
     toast.success("Flooring removed from this design");
   }, []);
   // Re-derive the built-in 2D-render material ids (flooring / backsplash /
@@ -3533,6 +3553,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setCatalogHardwareSelection(normalized);
     setHardwareStyleId(proxy);
   }, []);
+  const catalogPullLengthIn = useMemo(
+    () => parsePullLengthIn(catalogHardwareSelection?.configurationLabel),
+    [catalogHardwareSelection],
+  );
+  const pullLengthWarnings = useMemo(
+    () => pullLengthConflictsForPlaced(placed, catalogPullLengthIn),
+    [placed, catalogPullLengthIn],
+  );
   const selectedPlanSurfaces = useMemo(
     () => backsplashEnabled
       ? selectedSurfaces
@@ -3563,7 +3591,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     ...(flooringPattern ? { flooringPattern } : {}),
     ...(flooringRotation !== 0 ? { flooringRotation } : {}),
     ...(countertopSeamMode ? { countertopSeamMode } : {}),
-  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode]);
+    ...(additionalFlooringRooms.length > 0 ? { additionalFlooringRooms } : {}),
+  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms]);
   // Flooring material: shown as a pattern in the bird's-eye plan view.
   const [flooringMaterialId, setFlooringMaterialId] = useState<string | null>(null);
   // Cabinet lock: when true, placed cabinets cannot be moved, deleted, or have
@@ -7547,8 +7576,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
   // Decorative hardware schedule (knobs / pulls) for the chosen spec.
   const hwSchedule = useMemo(
-    () => hardwareSchedule(placed, hardwareStyleId),
-    [placed, hardwareStyleId]
+    () => hardwareSchedule(placed, hardwareStyleId, { pullLengthIn: catalogPullLengthIn }),
+    [placed, hardwareStyleId, catalogPullLengthIn]
   );
   // Exact catalog selections retain product identity but never a cached dollar
   // value. Re-read the current public retail price for this Designer/storefront
@@ -7876,6 +7905,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       backsplashHeightMode,
       countertopBacksplashHeightIn,
     ));
+    // Kitchen footprint only. Opt-in other rooms are added in buildSurfaceCartLines
+    // so a larger entered area is not replaced by width × depth.
     const flooringSqFt = Math.round(((room.width * room.depth) / 144) * 10) / 10;
     const countertopMeasurement = countertop
 	      ? countertopArea(placed, island, island ? [...islandCountertopVisibleRects(island, placed), ...islandRaisedBarRects(island, placed)] : null, room, sinks)
@@ -7883,6 +7914,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     const areas = {
       backsplashSqFt,
       flooringSqFt,
+      additionalFlooringRooms,
       countertopSqFt: countertopMeasurement?.squareFeet ?? 0,
       perimeterCountertopSqFt: countertopMeasurement?.perimeterSquareFeet ?? 0,
       islandCountertopSqFt: countertopMeasurement?.islandSquareFeet ?? 0,
@@ -7893,7 +7925,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       countertopSeamMode,
     };
     return buildSurfaceCartLines(selectedPlanSurfaces, DESIGN_TIER_TO_SHARED[tier], areas, placedFixtureQuantityByProduct) as CartItem[];
-  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, sinks, countertopSlabSheet, countertopSeamMode]);
+  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, additionalFlooringRooms, sinks, countertopSlabSheet, countertopSeamMode]);
 
   // Final cart lines = cabinets + required source panels + roll-out shelves + priced trim + surfaces &
   // fixtures. Trim/surfaces are folded in here (aggregated by masterCode+styleId)
@@ -7932,6 +7964,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             hwSchedule.knobs > 0 ? `${hwSchedule.knobs} knobs` : null,
             hwSchedule.barPulls > 0 ? `${hwSchedule.barPulls} bar pulls` : null,
             hwSchedule.cupPulls > 0 ? `${hwSchedule.cupPulls} cup pulls` : null,
+            hwSchedule.pullLengthExcludedCabinets > 0
+              ? `Not placed on ${hwSchedule.pullLengthExcludedCabinets} cabinet${hwSchedule.pullLengthExcludedCabinets === 1 ? "" : "s"}: pull is too long for the cabinet width`
+              : null,
           ].filter(Boolean).join(" · "),
         }]
       : [];
@@ -9051,6 +9086,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         ...(trim.craftsmanshipStick ? { notes: TRIM_CRAFTSMANSHIP_STICK_NOTE } : {}),
       });
     }
+    if (pullLengthWarnings.length > 0) {
+      out.push({
+        code: "PULL-FIT",
+        description: pullLengthWarnings[0]!.reason,
+        category: "Installer note",
+        qty: pullLengthWarnings.length,
+        unitPrice: 0,
+        notes: `This pull is not placed on ${pullLengthWarnings.length} cabinet${pullLengthWarnings.length === 1 ? "" : "s"}. ${pullLengthWarnings.map((warning) => warning.masterCode ?? warning.uid).filter(Boolean).join(", ")}`,
+      });
+    }
     for (const opening of openings) {
       if (!opening.faucetClearanceNote) continue;
       out.push({
@@ -9064,7 +9109,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
 
     return out;
-  }, [designStyleName, activeTrims, cartableLines, distributorNameById, lockedDistributorId, openings, trimPriceByCode]);
+  }, [designStyleName, activeTrims, cartableLines, distributorNameById, lockedDistributorId, openings, pullLengthWarnings, trimPriceByCode]);
 
   const materialsListRows = useMemo(() => buildMaterialsListRows({
     buildRows,
@@ -11929,7 +11974,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [pendingWallMountedFaucet, setPendingWallMountedFaucet] = useState<SinkDialogProduct | null>(null);
   const [faucetWallMountHeightText, setFaucetWallMountHeightText] = useState("");
   // Pelican sells a matching stainless bottom grid for many sink models as its
-  // own accessory SKU. It is an optional cart line, never a room object.
+  // own accessory SKU. It is an optional cart line, never a placed fixture.
   const [pendingBottomGrid, setPendingBottomGrid] = useState<SinkDialogProduct | null>(null);
   // Pending range top type selected in the "range-type" step, waiting for product selection.
   const [pendingRangeTopType, setPendingRangeTopType] = useState<"gas" | "electric" | "induction" | "smooth-top" | null>(null);
@@ -12018,6 +12063,51 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     () => bottomGridsForSink(pendingSinkProduct?.pelicanCode, bottomGridCatalog.data?.items ?? []) as SinkDialogProduct[],
     [pendingSinkProduct?.pelicanCode, bottomGridCatalog.data?.items],
   );
+  // Pelican pop-up drain add-on for a bathroom sink (Tom, Dec 2 2026). The eight
+  // drain rows are catalog-visible but not Designer palette items
+  // (showInDesigner is false), so they are read from the catalog scope and kept
+  // only when their exact SKU is on the add-on's allow-list. Prices are the
+  // catalog rows' own sell prices, read with the storefront scope like the
+  // bottom grid above.
+  const bathroomDrainStopperWanted = useMemo(
+    () => roomType === "bathroom" || sinks.some((sink) => drainStopperForSink(sink).status !== "not-eligible"),
+    [roomType, sinks],
+  );
+  const bathroomDrainStopperCatalog = trpc.pelican.byCategory.useQuery(
+    { category: "Sinks & Faucets", scope: "catalog" as const, subCategory: "Sink & Faucet Accessories", search: "Pop Up Drain", limit: 50, offset: 0, affiliateSlug: affiliateSlug ?? undefined },
+    { enabled: bathroomDrainStopperWanted },
+  );
+  const bathroomDrainStopperRows = useMemo<SelectedSurface[]>(
+    () => ((bathroomDrainStopperCatalog.data?.items ?? []) as Array<SelectedSurface & { sellPrice?: number | null }>)
+      .filter((item) => isBathroomDrainStopperRow(item) && typeof item.sellPrice === "number" && item.sellPrice > 0)
+      .map((item) => ({
+        id: item.id,
+        pelicanCode: item.pelicanCode,
+        slug: item.slug,
+        name: item.name,
+        category: item.category,
+        subCategory: item.subCategory,
+        size: item.size ?? null,
+        imageUrl: item.imageUrl ?? null,
+        sellPrice: item.sellPrice ?? null,
+      })),
+    [bathroomDrainStopperCatalog.data?.items],
+  );
+  const bathroomDrainStopperCatalogLoaded = bathroomDrainStopperCatalog.isSuccess;
+  // Keep the selection in step with the sinks: a drain that is on gets its own
+  // cart line, a removed one loses it. Billing itself is counted from the sinks
+  // (designCartReconciliation), so a stale row can never charge.
+  useEffect(() => {
+    if (!bathroomDrainStopperCatalogLoaded) return;
+    setSelectedSurfaces((current) => reconcileDrainStopperSurfaces(current, sinks, bathroomDrainStopperRows));
+  }, [bathroomDrainStopperCatalogLoaded, bathroomDrainStopperRows, sinks]);
+  /** One-click remove / add back of the drain stopper on one bathroom sink. */
+  const setSinkDrainStopper = useCallback((sinkUid: string, on: boolean) => {
+    setSinks((current) => current.map((sink) => (sink.uid === sinkUid
+      ? { ...sink, drainStopperRemoved: on ? undefined : true }
+      : sink)));
+    toast.success(on ? "Drain stopper added back" : "Drain stopper removed");
+  }, []);
   // Auto-Design faucet picker. Same catalog the Products page and the Designer
   // surfaces picker already use: pelican.byCategory (Sinks & Faucets / Faucets)
   // plus surfaces.recommended role "faucet". No local product list.
@@ -16284,6 +16374,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setMosaicFloorPattern(isMosaicFloorPattern((savedPresentation as { mosaicFloorPattern?: unknown } | null)?.mosaicFloorPattern)
       ? (savedPresentation as { mosaicFloorPattern: MosaicFloorPattern }).mosaicFloorPattern
       : null);
+    setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms((savedPresentation as { additionalFlooringRooms?: unknown } | null)?.additionalFlooringRooms));
     setFlooringRotation(isFlooringRotation((savedPresentation as { flooringRotation?: unknown } | null)?.flooringRotation)
       ? (savedPresentation as { flooringRotation: FlooringRotationDegrees }).flooringRotation
       : 0);
@@ -16403,6 +16494,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     flooringRotation,
     mosaicFloorPattern,
     countertopSeamMode,
+    additionalFlooringRooms,
     selectedSurfaces: normalizeInstalledMaterialSelections(selectedSurfaces),
     cabinetsLocked,
 	    sinks,
@@ -16685,6 +16777,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           setCountertopSeamMode(isCountertopSeamMode(d.countertopSeamMode) ? d.countertopSeamMode : null);
           if (isFlooringRotation(d.flooringRotation)) setFlooringRotation(d.flooringRotation);
           setMosaicFloorPattern(isMosaicFloorPattern(d.mosaicFloorPattern) ? d.mosaicFloorPattern : null);
+          setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(d.additionalFlooringRooms));
           if (typeof d.cabinetsLocked === "boolean") setCabinetsLocked(d.cabinetsLocked);
           // Restore the exact final Pelican surface & fixture picks so the cart,
           // 3D View gate and plan/elevation fill cannot retain replaced materials.
@@ -16866,12 +16959,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     try {
       const surfaces: SelectedSurface[] = [];
       let applied = 0;
+      let appliedFloor = false;
       (Object.keys(sel.picks) as SurfaceRole[]).forEach((role) => {
         const pick = sel.picks[role];
         if (!pick) return;
         if (role === "flooring") {
           const id = guessFlooringMaterialId(pick);
           if (id) setFlooringMaterialId(id);
+          appliedFloor = true;
           applied++;
         } else if (role === "tile") {
           const id = guessBacksplashMaterialId(pick);
@@ -16902,6 +16997,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           return normalizeInstalledMaterialSelections([...prev, ...surfaces.filter((s) => !seen.has(s.id))]);
         });
       }
+      if (appliedFloor) {
+        // Keep wizard rooms. The drawn kitchen is added in the cart; it does not replace them.
+        setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(sel.additionalFlooringRooms));
+        setAdditionalFlooringRoomsPromptOpen(true);
+      }
       if (applied > 0 || surfaces.length > 0) {
         toast.success("Loaded your Surfaces & Fixtures selections into the design.");
       }
@@ -16916,7 +17016,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!draftRestoredRef.current) return;
     const t = setTimeout(writeDraft, 400);
     return () => clearTimeout(t);
-  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
+  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
 
   // Immediate save when the tab is hidden/backgrounded or about to unload —
   // this is what catches an incoming phone call or an OS tab eviction.
@@ -17077,6 +17177,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setFlooringMaterialId(null);
     setFlooringPattern(null);
     setMosaicFloorPattern(null);
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsPromptOpen(false);
     setSelectedSurfaces([]);
     setCabinetsLocked(false);
     setConsultMessages([]);
@@ -17591,6 +17693,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setFlooringMaterialId(null);
     setFlooringPattern(null);
     setMosaicFloorPattern(null);
+    setAdditionalFlooringRooms([]);
+    setAdditionalFlooringRoomsPromptOpen(false);
     setSelectedSurfaces([]);
     setCabinetsLocked(false);
     setLayoutLocked(false);
@@ -18082,6 +18186,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      roomOverride={deferredCountertopGeometry.room}
       openings={openings}
       sinks={deferredCountertopGeometry.sinks}
+      bottomGridSurfaceNames={bottomGridSurfaceNames}
       potFillers={potFillers}
       island={deferredCountertopGeometry.island}
       furniture={furniture}
@@ -18155,6 +18260,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      cabinetFinishOverrides={threeDCabinetFinishOverrides}
       cabinetDoorProfiles={threeDCabinetDoorProfiles}
 	      hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                   hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                   hardwareFinish={catalogHardwareSelection?.finish}
 	      cabinetDoorSampleUrls={threeDCabinetDoorSamples}
@@ -18478,6 +18584,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           onSelect={selectCatalogHardware}
           onClear={() => setCatalogHardwareSelection(null)}
           affiliateSlug={affiliateSlug}
+          cabinets={placed}
           compact={isTabletWorkspace}
           triggerClassName="lg:hidden"
           openSignal={hardwarePickerSignal}
@@ -18653,6 +18760,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             </Button>
             {isTabletWorkspace && (
               <div className="flex items-center gap-1" data-testid="tablet-undo-redo">
+                <DesignerHistoryNav affiliateSlug={affiliateSlug} size="tablet" />
                 <Button variant="outline" size="icon" aria-label="Undo cabinet or wall change" onClick={handleUndo} disabled={!canUndo} className="h-10 w-11" title={t("dt_sh_undo")}>
                   <Undo2 className="h-4 w-4" />
                 </Button>
@@ -19587,6 +19695,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     onSelect={(selection) => { selectCatalogHardware(selection); setHardwareSheetOpen(false); }}
                     onClear={() => setCatalogHardwareSelection(null)}
                     affiliateSlug={affiliateSlug}
+                    cabinets={placed}
                     compact
                   />
                 </div>
@@ -19669,6 +19778,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         {/* Desktop action cluster */}
 	        <div className={`${isTabletWorkspace ? "hidden" : "hidden lg:flex"} items-center gap-1`}>
 	          {/* Undo / Redo */}
+	          {!isMobile && !isTabletWorkspace && (
+	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="toolbar" />
+	          )}
 	          <Button variant="outline" size="icon" data-testid="designer-undo" aria-label="Undo cabinet or wall change" onClick={handleUndo} disabled={!canUndo} className="h-7 w-7" title={canUndo ? `${t("dt_sh_undo")} cabinet or wall change` : "Nothing to undo"}>
             <Undo2 className="h-3.5 w-3.5" />
           </Button>
@@ -20059,6 +20171,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 if (isFlooringLayoutPattern(restoredPresentation?.flooringPattern)) setFlooringPattern(restoredPresentation.flooringPattern);
                 setFlooringRotation(isFlooringRotation(restoredPresentation?.flooringRotation) ? restoredPresentation.flooringRotation : 0);
                 setMosaicFloorPattern(isMosaicFloorPattern(restoredPresentation?.mosaicFloorPattern) ? restoredPresentation.mosaicFloorPattern : null);
+                setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms((restoredPresentation as { additionalFlooringRooms?: unknown } | null | undefined)?.additionalFlooringRooms));
               }
             }
           />
@@ -21428,6 +21541,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                    <p className="truncate text-xs font-semibold text-[#1a2744]">{activeFlooringSurface?.name ?? flooringMaterial(flooringMaterialId!).name}</p>
 	                    <p className="text-[10px] text-muted-foreground">Applied flooring{mosaicFloorView ? ` · ${mosaicFloorPatternLabel(mosaicFloorView.pattern)}` : flooringLayoutName(flooringPattern) ? ` · ${flooringLayoutName(flooringPattern)}` : " · layout not chosen"}</p>
 	                    {activeFlooringSurface && <FlooringCartonFacts product={activeFlooringSurface} testId="applied-flooring-carton-facts" className="mt-1" />}
+	                    {additionalFlooringRooms.length > 0 && (
+	                      <p className="mt-1 text-[10px] text-muted-foreground" data-testid="additional-flooring-rooms-summary">
+	                        Also: {additionalFlooringRooms.map((room) => `${room.roomLabel} ${room.areaSqft} sq ft`).join(", ")}
+	                      </p>
+	                    )}
+	                    <button
+	                      type="button"
+	                      data-testid="edit-additional-flooring-rooms"
+	                      className="mt-1 text-left text-[10px] font-semibold text-[#8a6824] underline"
+	                      onClick={() => setAdditionalFlooringRoomsPromptOpen(true)}
+	                    >
+	                      {additionalFlooringRooms.length > 0 ? "Edit other rooms" : "Need this floor in other rooms?"}
+	                    </button>
 	                  </div>
 	                  <Button type="button" variant="outline" size="sm" onClick={removeFlooring} className="h-7 shrink-0 border-rose-300 px-2 text-[10px] font-semibold text-rose-700 hover:bg-rose-50 hover:text-rose-800">
 	                    <X className="mr-1 h-3.5 w-3.5" /> Remove flooring
@@ -21850,6 +21976,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                Review
 	              </button>
 	              <button type="button" onClick={conflictNotice.dismiss} className="shrink-0 rounded p-0.5 text-red-800 hover:bg-red-100" aria-label="Dismiss placement attention">Close</button>
+	            </div>
+	          )}
+	          {pullLengthWarnings.length > 0 && (
+	            <div className="absolute top-3 left-3 z-40 max-w-sm" data-testid="pull-length-design-warning">
+	              <div role="status" className="rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950 shadow-md">
+	                {pullLengthWarnings[0]!.reason} Not placed on {pullLengthWarnings.length} cabinet{pullLengthWarnings.length === 1 ? "" : "s"}.
+	              </div>
 	            </div>
 	          )}
 	          {layoutNotice.visible && (autoDesignLayoutNotes.length > 0 || openings.some((opening) => opening.faucetClearanceNote)) && (
@@ -22328,6 +22461,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               lightRail={lightRail}
               panelKind={designPanelKind}
               hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
               hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
               finishFor={finishForCab}
               panelKindFor={panelKindForCab}
@@ -22368,6 +22502,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 lightRail={lightRail}
                 panelKind={designPanelKind}
                 hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                 hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                 finishFor={finishForCab}
                 panelKindFor={panelKindForCab}
@@ -22396,6 +22531,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               lightRail={lightRail}
               panelKind={designPanelKind}
               hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
               hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
               finishFor={finishForCab}
               panelKindFor={panelKindForCab}
@@ -22539,6 +22675,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   lightRail={lightRail}
                   panelKind={designPanelKind}
                   hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                   hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                   finishFor={finishForCab}
                   panelKindFor={panelKindForCab}
@@ -24266,6 +24403,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                             onRemove={removeSurfaceById}
                           />
                         ) : null}
+                        <BathroomDrainStopperOffer
+                          sink={s}
+                          catalogRows={bathroomDrainStopperRows}
+                          catalogLoaded={bathroomDrainStopperCatalogLoaded}
+                          onToggle={setSinkDrainStopper}
+                        />
                       </div>
                     ))}
                   </div>
@@ -24340,6 +24483,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              />
 	              <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} className="absolute right-0.5 top-1 h-8 min-w-8 px-1 text-[10px]" />
 	            </div>
+	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="phone" />
 	            <MobileBarButton
 	              icon={<Undo2 className="h-5 w-5" />}
               label="Undo"
@@ -24668,12 +24812,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         onCountertopBacksplashHeightChange={setCountertopBacksplashHeightIn}
         hardwareSelection={catalogHardwareSelection}
         onSelectHardware={selectCatalogHardware}
+        hardwareCabinets={placed}
       />
       <MosaicFloorPatternDialog
         floor={mosaicFloorPrompt}
         pattern={mosaicFloorPattern}
         onChange={setMosaicFloorPattern}
-        onOpenChange={(open) => { if (!open) setMosaicFloorPrompt(null); }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMosaicFloorPrompt(null);
+            setAdditionalFlooringRoomsPromptOpen(true);
+          }
+        }}
       />
       <FlooringAccessorySuggestionsDialog
         floor={flooringAccessoryPromptFloor}
@@ -24681,7 +24831,26 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         isLoading={matchingFlooringAccessoriesLoading}
         selectedAccessoryIds={selectedFlooringAccessoryIds}
         onAddAccessory={addFlooringAccessory}
-        onOpenChange={(open) => { if (!open) setFlooringAccessoryPromptFloor(null); }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setFlooringAccessoryPromptFloor(null);
+            setAdditionalFlooringRoomsPromptOpen(true);
+          }
+        }}
+      />
+      <AdditionalFlooringRoomsDialog
+        open={additionalFlooringRoomsPromptOpen}
+        floorName={activeFlooringSurface?.name ?? null}
+        rooms={additionalFlooringRooms}
+        onOpenChange={(open) => { if (!open) setAdditionalFlooringRoomsPromptOpen(false); }}
+        onSkip={() => {
+          setAdditionalFlooringRooms([]);
+          setAdditionalFlooringRoomsPromptOpen(false);
+        }}
+        onSave={(rooms) => {
+          setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms(rooms));
+          setAdditionalFlooringRoomsPromptOpen(false);
+        }}
       />
       <ProDesignerDialog
 	        open={proDesignerOpen}
@@ -24890,6 +25059,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         onSetNoDoor={setNoDoorFor}
         onSetHandleSide={setHandleSideFor}
         onApplyHandleSideToAll={setHandleSideForAll}
+        pullLengthWarning={attrUid ? pullLengthWarnings.find((warning) => warning.uid === attrUid)?.reason ?? null : null}
         hardwareApplyCount={attrUid ? (() => {
           const selected = placed.find((cabinet) => cabinet.uid === attrUid);
           const side = selected ? resolveCabinetHardwarePosition(selected) : "auto";
@@ -25069,7 +25239,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         // rule for every other base, so this step and the side panel cannot differ.
         const filteredSinks = allRecommendedSinks
           .filter((product) => sinkRowFitsBase(product, sinkBaseCabinet, roomType))
-          .sort((left, right) => Number(Boolean(verifiedPelicanSinkProfile(right.pelicanCode))) - Number(Boolean(verifiedPelicanSinkProfile(left.pelicanCode))));
+          .sort((left, right) => Number(Boolean(verifiedPelicanSinkProfileForProduct(right))) - Number(Boolean(verifiedPelicanSinkProfileForProduct(left))));
         const applyRangeTop = (
           type: "gas" | "electric" | "induction" | "smooth-top",
           product?: typeof filteredRangeTops[0],
@@ -25207,7 +25377,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             ...(sinkProduct ? [{ id: sinkProduct.id, pelicanCode: sinkProduct.pelicanCode, slug: sinkProduct.slug, name: sinkProduct.name, category: sinkProduct.category, subCategory: sinkProduct.subCategory, size: sinkProduct.size, imageUrl: sinkProduct.imageUrl, sellPrice: sinkProduct.sellPrice }] : []),
             ...(faucetProduct ? [{ id: faucetProduct.id, pelicanCode: faucetProduct.pelicanCode, slug: faucetProduct.slug, name: faucetProduct.name, category: faucetProduct.category, subCategory: faucetProduct.subCategory, size: faucetProduct.size, imageUrl: faucetProduct.imageUrl, sellPrice: faucetProduct.sellPrice }] : []),
             // A bottom grid is a cart line only. It never becomes a placed
-            // fixture, so the drawing and the 3D scene stay unchanged.
+            // fixture, so the floor plan and elevation stay unchanged. The 3D
+            // view draws it in the bowl from this selected surface.
             ...(bottomGridProduct && sinkProduct ? [{ id: bottomGridProduct.id, pelicanCode: bottomGridProduct.pelicanCode, slug: bottomGridProduct.slug, name: bottomGridProduct.name, category: bottomGridProduct.category, subCategory: bottomGridProduct.subCategory, size: bottomGridProduct.size, imageUrl: bottomGridProduct.imageUrl, sellPrice: bottomGridProduct.sellPrice }] : []),
           ];
           setSelectedSurfaces((prevSurfaces) => [
@@ -25394,7 +25565,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="text-sm font-semibold text-foreground">Add a bottom grid? <span className="font-normal text-muted-foreground">Optional</span></div>
-                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">Protects the bowl. Goes on the quote and cart only, never in the drawing.</p>
+                          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">Protects the bowl. Stays a quote and cart line — the floor plan does not add a fixture. The 3D view shows it in the bowl.</p>
                         </div>
                         {pendingBottomGrid && (
                           <button type="button" className="shrink-0 text-[11px] font-medium text-[#8a6828] underline" onClick={() => setPendingBottomGrid(null)}>Remove</button>
@@ -26965,6 +27136,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 roomOverride={room}
                 openings={openings}
                 sinks={sinks}
+                bottomGridSurfaceNames={bottomGridSurfaceNames}
                 potFillers={potFillers}
                 island={island}
                 furniture={furniture}
@@ -27008,6 +27180,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                cabinetFinishOverrides={threeDCabinetFinishOverrides}
 	                cabinetDoorProfiles={threeDCabinetDoorProfiles}
 	                hardwareStyleId={hardwareStyleId}
+              hardwarePullLengthIn={catalogPullLengthIn}
                   hardwareAccent={catalogHardwareSelection ? catalogHardwareFinishAccent(catalogHardwareSelection.finish) : undefined}
                   hardwareFinish={catalogHardwareSelection?.finish}
 	                cabinetDoorSampleUrls={threeDCabinetDoorSamples}

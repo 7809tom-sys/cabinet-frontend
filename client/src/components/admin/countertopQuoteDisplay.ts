@@ -1,5 +1,5 @@
 import { COUNTERTOP_MATERIALS, EDGE_PROFILES } from "@/lib/design";
-import { quoteFabricationInput, quoteFabricationSheet, type CountertopQuoteSnapshot } from "@/lib/countertopLineArt";
+import { quoteFabricationInput, quoteFabricationSheet, lineArtText, type CountertopQuoteSnapshot } from "@/lib/countertopLineArt";
 import { countertopSlabLayout, countertopSlabPlan, slabFitNote, withSlabSinkZones, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
 import type { CountertopSlabLayout } from "@shared/countertopSlabBilling";
 
@@ -167,4 +167,58 @@ export function countertopQuoteSlabLayout(quote: CountertopQuoteSnapshot): Count
   });
   if (!pick) return null;
   return countertopSlabLayout(withSlabSinkZones(quoteFabricationSheet(quote), input.placed), pick.size, input.countertopSeamMode ?? null);
+}
+
+export type QuoteCountertopCard = {
+  id: string;
+  /** Perimeter or Island — the top this slab belongs to. */
+  countertopName: string;
+  /** Product name, with supplier words removed. */
+  slabName: string;
+  /** Catalog slab size, e.g. 126" x 63". */
+  slabSize: string;
+  /** Slabs of that size for this top. Null when the product has no size. */
+  slabCount: number | null;
+};
+
+const PERIMETER_KINDS = new Set(["wall", "measured-wall", "peninsula", "corner-piece", "freestanding"]);
+const ISLAND_KINDS = new Set(["island", "raised-bar"]);
+
+/**
+ * One row per countertop on the quote: name, slab name, slab size, slab count.
+ * Empty when the quote has no saved design. A missing product field stays blank
+ * rather than being filled with a default stone.
+ */
+export function quoteCountertopCards(quote: CountertopQuoteSnapshot): QuoteCountertopCard[] {
+  const input = quoteFabricationInput(quote);
+  const sheet = quoteFabricationSheet(quote);
+  if (!input || !sheet || sheet.empty) return [];
+  const seam = input.countertopSeamMode === "seams" ? "seams" : "no-seams";
+  const groups = [
+    { id: "perimeter", name: "Perimeter", kinds: PERIMETER_KINDS, scope: "perimeter" as const },
+    { id: "island", name: "Island", kinds: ISLAND_KINDS, scope: "island" as const },
+  ];
+  const cards: QuoteCountertopCard[] = [];
+  for (const group of groups) {
+    if (!sheet.runs.some((run) => group.kinds.has(run.kind))) continue;
+    const material = sheet.materials.find((item) => item.scope === group.scope);
+    const slabSize = material?.size?.trim() ?? "";
+    const slabName = material?.name ? lineArtText(material.name) : "";
+    let slabCount: number | null = null;
+    if (slabSize) {
+      const plan = countertopSlabPlan(withSlabSinkZones(sheet, input.placed), slabSize, group.scope);
+      const fit = plan ? (seam === "seams" ? plan.seams : plan.noSeams) : null;
+      slabCount = fit && fit.slabCount > 0 ? fit.slabCount : null;
+    }
+    cards.push({ id: group.id, countertopName: group.name, slabName, slabSize, slabCount });
+  }
+  return cards;
+}
+
+/** "Perimeter · Calacatta Gold · 126\" x 63\" · 2 slabs" */
+export function formatQuoteCountertopCard(card: QuoteCountertopCard): string {
+  const name = card.slabName || "slab name not set";
+  const size = card.slabSize || "slab size not set";
+  const count = card.slabCount == null ? "slab count not set" : `${card.slabCount} ${card.slabCount === 1 ? "slab" : "slabs"}`;
+  return `${card.countertopName} · ${name} · ${size} · ${count}`;
 }

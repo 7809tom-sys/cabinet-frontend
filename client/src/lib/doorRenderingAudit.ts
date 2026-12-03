@@ -887,12 +887,15 @@ export function doorAuditSubmitRenderInput(input: {
   styleId: number;
   pngBase64: string;
   sourceFingerprint?: string | null;
+  /** What the capture drew (AuditRenderSnapshot). Saved with the run; copied onto the door on Approve. */
+  renderConstruction?: unknown;
 }): {
   runId: number;
   styleId: number;
   imageBase64: string;
   contentType: "image/png";
   renderingCommit?: string;
+  renderConstruction?: unknown;
 } {
   const renderingCommit = input.sourceFingerprint?.trim().slice(0, 128) ?? "";
   return {
@@ -901,6 +904,7 @@ export function doorAuditSubmitRenderInput(input: {
     imageBase64: input.pngBase64,
     contentType: "image/png",
     ...(renderingCommit ? { renderingCommit } : {}),
+    ...(input.renderConstruction ? { renderConstruction: input.renderConstruction } : {}),
   };
 }
 

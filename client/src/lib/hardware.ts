@@ -20,6 +20,7 @@ import {
 } from "./design";
 import { standardBaseDoorCount, standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
 import { isTwentyFourSingleDoorDataError } from "@shared/twentyFourDoorFace";
+import { catalogPullIsBlocked, pullLengthConflicts, type PullLengthConflict } from "@/lib/pullLengthRule";
 
 // True only for the genuine Corner Drawer Base (CDB), which legitimately shows a
 // drawer stack. All OTHER L-corner cabinets (easy-reach ERB, lazy-Susan LSB,
@@ -361,9 +362,29 @@ const EMPTY_COUNT: HardwarePieceCount = { knobs: 0, barPulls: 0, cupPulls: 0, to
  * Count the hardware pieces a single placed cabinet needs under a given style.
  * Doors take the style's door piece; drawers take the style's drawer piece.
  */
+export function cabinetReceivesDecorativeHardware(p: PlacedCabinet): boolean {
+  return doorCountForCabinet(p) + drawerCountForCabinet(p) > 0;
+}
+
+/**
+ * Cabinets whose measured catalog pull is too long for the width or for a
+ * bridge / short front. An unknown length (generic style, knob) conflicts
+ * with nothing. Pricing and SKUs are not involved.
+ */
+export function pullLengthConflictsForPlaced(
+  placed: readonly PlacedCabinet[],
+  pullLengthIn: number | null | undefined,
+): PullLengthConflict[] {
+  return pullLengthConflicts(
+    placed.filter((cabinet) => cabinetReceivesDecorativeHardware(cabinet)),
+    pullLengthIn,
+  );
+}
+
 export function hardwareForCabinet(
   p: PlacedCabinet,
   styleId: HardwareStyleId | null | undefined,
+  options?: { pullLengthIn?: number | null },
 ): HardwarePieceCount {
   const style = hardwareStyle(styleId);
   if (style.id === "none") return { ...EMPTY_COUNT };
@@ -371,6 +392,7 @@ export function hardwareForCabinet(
 
   const doors = doorCountForCabinet(p);
   const drawers = drawerCountForCabinet(p);
+  const pullBlocked = options?.pullLengthIn != null && catalogPullIsBlocked(options.pullLengthIn, p);
 
   let knobs = 0;
   let barPulls = 0;
@@ -378,6 +400,8 @@ export function hardwareForCabinet(
 
   const add = (piece: HardwareStyle["doorPiece"] | HardwareStyle["drawerPiece"], qty: number) => {
     if (qty <= 0) return;
+    // An oversized catalog pull is not counted on this cabinet. Knobs stay.
+    if (pullBlocked && (piece === "pull" || piece === "cup")) return;
     if (piece === "knob") knobs += qty;
     else if (piece === "pull") barPulls += qty;
     else if (piece === "cup") cupPulls += qty;
@@ -394,6 +418,11 @@ export interface HardwareSchedule extends HardwarePieceCount {
   styleLabel: string;
   /** How many cabinets contribute at least one piece. */
   cabinetsWithHardware: number;
+  /**
+   * Cabinets that would have taken a pull or cup, but the measured catalog
+   * pull is too long. Those pieces are omitted from the counts above.
+   */
+  pullLengthExcludedCabinets: number;
 }
 
 /**
@@ -403,20 +432,24 @@ export interface HardwareSchedule extends HardwarePieceCount {
 export function hardwareSchedule(
   placed: PlacedCabinet[],
   styleId: HardwareStyleId | null | undefined,
+  options?: { pullLengthIn?: number | null },
 ): HardwareSchedule {
   const style = hardwareStyle(styleId);
   let knobs = 0;
   let barPulls = 0;
   let cupPulls = 0;
   let cabinetsWithHardware = 0;
+  let pullLengthExcludedCabinets = 0;
 
   if (style.id !== "none") {
     for (const p of placed) {
-      const c = hardwareForCabinet(p, style.id);
-      if (c.total > 0) cabinetsWithHardware += 1;
-      knobs += c.knobs;
-      barPulls += c.barPulls;
-      cupPulls += c.cupPulls;
+      const full = hardwareForCabinet(p, style.id);
+      const counted = hardwareForCabinet(p, style.id, options);
+      if (counted.total < full.total) pullLengthExcludedCabinets += 1;
+      if (counted.total > 0) cabinetsWithHardware += 1;
+      knobs += counted.knobs;
+      barPulls += counted.barPulls;
+      cupPulls += counted.cupPulls;
     }
   }
 
@@ -428,6 +461,7 @@ export function hardwareSchedule(
     cupPulls,
     total: knobs + barPulls + cupPulls,
     cabinetsWithHardware,
+    pullLengthExcludedCabinets,
   };
 }
 

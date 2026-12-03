@@ -24,7 +24,9 @@ const sink: AutoDesignSinkProduct = {
   sellPrice: null,
 };
 
-function renderPopup(overrides: Partial<Parameters<typeof DesignerFixturePickPopup>[0]> = {}) {
+function renderPopup(
+  overrides: Partial<Parameters<typeof DesignerFixturePickPopup>[0]> = {},
+) {
   const onPickSink = vi.fn();
   const onPickFaucet = vi.fn();
   const onDismiss = vi.fn();
@@ -47,7 +49,11 @@ function renderPopup(overrides: Partial<Parameters<typeof DesignerFixturePickPop
 describe("DesignerFixturePickPopup", () => {
   it("opens on the sink step with no faucet list", () => {
     renderPopup();
-    expect(screen.getByTestId("designer-fixture-pick-popup").getAttribute("data-step")).toBe("sink");
+    expect(
+      screen
+        .getByTestId("designer-fixture-pick-popup")
+        .getAttribute("data-step"),
+    ).toBe("sink");
     expect(screen.getByText("Pick your sink")).toBeTruthy();
     expect(screen.queryByText("Pick your faucet and sink")).toBeNull();
     expect(screen.getByTestId("fixture-sink-grid")).toBeTruthy();
@@ -93,9 +99,46 @@ describe("DesignerFixturePickPopup", () => {
     expect(screen.getByText("Price unavailable")).toBeTruthy();
   });
 
+  it("prints the catalog size under the item number, or Size not listed when the catalog has none", () => {
+    renderPopup({
+      sinkProducts: [
+        sink,
+        {
+          id: 933,
+          name: "PL-HA104 R0 16g",
+          pelicanCode: "PL-HA104 R0 16g",
+          category: "Sinks & Faucets",
+          subCategory: "Sinks",
+          sellPrice: 210.92,
+        },
+        {
+          id: 943,
+          name: "PL-HA109 ADA R15 18g",
+          pelicanCode: "PL-HA109 ADA R15 18g",
+          category: "Sinks & Faucets",
+          subCategory: "Sinks",
+          sellPrice: 659.99,
+        },
+      ],
+    });
+    expect(screen.getByTestId(`fixture-sink-size-${sink.id}`).textContent).toBe(
+      "Size not listed",
+    );
+    const ha104 = screen.getByTestId("fixture-sink-size-933");
+    expect(ha104.textContent).toBe('17" W x 18" D x 10" deep bowl');
+    expect(screen.getByTestId("fixture-sink-933").textContent).toContain(
+      "PL-HA104 R0 16g",
+    );
+    expect(screen.getByTestId("fixture-sink-size-943").textContent).toBe(
+      '30" W x 18" D x 5 1/2" deep bowl',
+    );
+  });
+
   it("calls onDismiss when Escape is pressed and does not open the next step", () => {
     const { onDismiss, onPickFaucet } = renderPopup();
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
     expect(onDismiss).toHaveBeenCalled();
     expect(onPickFaucet).not.toHaveBeenCalled();
   });
@@ -104,20 +147,28 @@ describe("DesignerFixturePickPopup", () => {
 describe("DesignerFixturePickPopup photo grid", () => {
   it("shows the sink as a photo tile, with a placeholder when a photo is missing", () => {
     renderPopup({
-      faucetProducts: [{ ...faucet, imageUrl: "https://example.test/pl-8203.png" }],
+      faucetProducts: [
+        { ...faucet, imageUrl: "https://example.test/pl-8203.png" },
+      ],
     });
     const sinkTile = screen.getByTestId(`fixture-sink-${sink.id}`);
     expect(sinkTile.querySelector("img")).toBeNull();
-    expect(sinkTile.querySelector('[data-testid="product-photo-placeholder"]')).toBeTruthy();
+    expect(
+      sinkTile.querySelector('[data-testid="product-photo-placeholder"]'),
+    ).toBeTruthy();
     expect(sinkTile.textContent).toContain(sink.name);
   });
 
   it("shows the faucet photo on the faucet step", () => {
     renderPopup({
       step: "faucet",
-      faucetProducts: [{ ...faucet, imageUrl: "https://example.test/pl-8203.png" }],
+      faucetProducts: [
+        { ...faucet, imageUrl: "https://example.test/pl-8203.png" },
+      ],
     });
     const faucetTile = screen.getByTestId(`fixture-faucet-${faucet.id}`);
-    expect(faucetTile.querySelector("img")?.getAttribute("src")).toBe("https://example.test/pl-8203.png");
+    expect(faucetTile.querySelector("img")?.getAttribute("src")).toBe(
+      "https://example.test/pl-8203.png",
+    );
   });
 });

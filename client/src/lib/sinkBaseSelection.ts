@@ -34,6 +34,7 @@ import {
   verifiedPelicanFaucetProfile,
   verifiedPelicanSinkFitsCabinet,
   verifiedPelicanSinkProfile,
+  verifiedPelicanSinkProfileForProduct,
 } from "./pelicanFixtureProfiles";
 import {
   isBathroomVanityFaucetRow,
@@ -112,7 +113,7 @@ export function faucetCatalogRoleForBase(base: SinkBaseIdentity | null | undefin
 /** True when this row may be placed on this base. Exact SKU first, then fit. */
 export function sinkRowFitsBase(row: SinkBaseSinkRow, base: SinkBaseIdentity | null | undefined, roomType?: string | null): boolean {
   if (!base) return false;
-  const profile = verifiedPelicanSinkProfile(row.pelicanCode);
+  const profile = verifiedPelicanSinkProfileForProduct(row);
   if (!profile) return false;
   const openingWidthIn = sinkBaseOpeningWidthIn({ width: Number(base.width ?? 0) });
   if (!verifiedPelicanSinkFitsCabinet(profile, openingWidthIn)) return false;
@@ -247,7 +248,7 @@ export function placeSinkOnBase(input: {
   if (!sinkBase && !attributeAddOnBase) return { ok: false, reason: `${base.masterCode} is not a sink base.` };
   const family = sinkFamilyForBase(base, input.roomType);
 
-  const profile = product ? verifiedPelicanSinkProfile(product.pelicanCode) : null;
+  const profile = verifiedPelicanSinkProfileForProduct(product);
   const apronProduct = Boolean(profile && (profile.sinkType === "farmhouse" || profile.apronFront === true));
   if (product && !profile) {
     return { ok: false, reason: `${product.name} is not a source-verified Pelican sink, so it cannot be measured and drawn.` };

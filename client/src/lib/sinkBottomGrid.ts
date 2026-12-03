@@ -5,8 +5,9 @@
  * "PL-VS7030/PL-VS3070 Bottom Grid" or "PL-HA108/PL-HA108 ADA Bottom Grid".
  *
  * A grid protects the bowl and is a real purchasable part the customer expects
- * to see on the quote. It sits inside the basin, so it is a cart line only and
- * must never become a room geometry object or change the 3D scene.
+ * to see on the quote. It stays a cart line and never becomes a placed
+ * fixture, so the floor plan and elevation do not change. When that line is
+ * selected, the 3D view draws the grid inside the bowl.
  */
 
 /** "PL-HA126ADA" -> "PL-HA126"; a genuine model code is returned unchanged. */

@@ -81,7 +81,7 @@ export function ApproveDoorButton({
         try {
           const png = await session.capture(row as never);
           if (!png?.base64) throw new Error("The door render came back empty.");
-          request = { styleId: styleId as number, source: "designer", imageBase64: png.base64, renderHex: row.renderHex };
+          request = { styleId: styleId as number, source: "designer", imageBase64: png.base64, renderHex: row.renderHex, renderConstruction: png.renderConstruction };
         } finally {
           session.dispose();
         }

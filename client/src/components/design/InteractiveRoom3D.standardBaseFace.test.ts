@@ -230,4 +230,36 @@ describe("the DL shaker door box is the 3D shaker front", () => {
     expect(doors).toHaveLength(1);
     expect((doors[0]!.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(6 / 12, 6);
   });
+
+  it("cuts a shaker drawer with 1.6 in rails and 2.75 in stiles, and leaves the door at 2.75", () => {
+    const root = new THREE.Group();
+    addCabinet(root, {
+      distributorSkuId: 1,
+      cabinetId: 1,
+      masterCode: "B24",
+      description: '24" Base Cabinet',
+      placementType: "base",
+      width: 24,
+      height: 34.5,
+      depth: 24,
+      numberOfDoors: 1,
+      numberOfDrawers: 1,
+      drawerLayout: null,
+    }, null, {}, 144, 120, "#f4f1ea", "#ffffff", { doorStyle: "Shaker", doorPanelType: "Shaker", railWidth: 3, paintedFinish: true });
+    const drawerPieces: THREE.Mesh[] = [];
+    const doorPieces: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh) || !node.userData.physicalRail) return;
+      if (node.parent?.userData.faceRole === "drawer") drawerPieces.push(node);
+      if (node.parent?.userData.faceRole === "door") doorPieces.push(node);
+    });
+    const inch = 1 / 12;
+    const size = (mesh: THREE.Mesh) => (mesh.geometry as THREE.BoxGeometry).parameters;
+    const drawerSizes = drawerPieces.map(size);
+    expect(drawerSizes.filter((piece) => Math.abs(piece.width - 2.75 * inch) < 1e-6)).toHaveLength(2);
+    expect(drawerSizes.filter((piece) => Math.abs(piece.height - 1.6 * inch) < 1e-6 && piece.width > 2.75 * inch)).toHaveLength(2);
+    const doorSizes = doorPieces.map(size);
+    expect(doorSizes.length).toBeGreaterThan(0);
+    expect(doorSizes.every((piece) => Math.abs(piece.height - 2.75 * inch) < 1e-6 || Math.abs(piece.width - 2.75 * inch) < 1e-6)).toBe(true);
+  });
 });

@@ -57,6 +57,27 @@ export function portalSignInHref(input: {
 }
 
 /**
+ * Affiliate Create Account. Same destination as affiliate sign-in, with the
+ * Create Account tab opened immediately (`tab=signup`, which SignIn reads).
+ */
+export function affiliateSignupHref(input: {
+  pathname: string;
+  search: string;
+  storedRef?: string | null;
+}): string {
+  const href = portalSignInHref({
+    portal: "affiliate",
+    pathname: input.pathname,
+    search: input.search,
+    storedRef: input.storedRef,
+  });
+  const url = new URL(href, "http://local.invalid");
+  url.searchParams.set("tab", "signup");
+  const query = url.searchParams.toString();
+  return query ? `${url.pathname}?${query}` : url.pathname;
+}
+
+/**
  * Plain contractor sign-in link. Always opens /contractor/login.
  * A storefront slug already carried by the portal helper stays on returnTo.
  * An explicit ?store= on the current page is copied onto that return path.

@@ -15797,6 +15797,12 @@ export interface SinkFixture {
   faucetWallMountHeightAboveCountertopIn?: number;
   /** Wall mounts cannot use a generic default elevation. */
   requiresProjectSpecificMountHeight?: true;
+  /**
+   * The shopper removed the Pelican pop-up drain add-on from this bathroom sink
+   * (see `bathroomDrainStopper.ts`). Absent means the drain is on by default
+   * whenever a bathroom faucet is on the sink. Saved with the design.
+   */
+  drainStopperRemoved?: boolean;
 }
 
 /**
@@ -16253,6 +16259,7 @@ export function normalizeSinkFixturesToBases(
       faucetSpoutHeight: sink.faucetSpoutHeight,
       faucetFinish: sink.faucetFinish,
       faucetForm: sink.faucetForm,
+      drainStopperRemoved: sink.drainStopperRemoved,
     };
   });
   return changed ? normalized : sinks;

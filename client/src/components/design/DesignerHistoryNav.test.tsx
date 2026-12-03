@@ -178,5 +178,7 @@ describe("Designer Back / Forward controls", () => {
     expect(group.getAttribute("aria-label")).toBe("Page history");
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Forward" })).toBeTruthy();
+    expect(screen.getByTestId("designer-history-back").getAttribute("title")).toBe("Back");
+    expect(screen.getByTestId("designer-history-forward").getAttribute("title")).toBe("Forward");
   });
 });

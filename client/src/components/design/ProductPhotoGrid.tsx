@@ -34,7 +34,13 @@ export function customerFacingProductName(name: string): string {
  * photo area on every tile and card, so the placeholder only says there is no
  * photo; the name is still read out through its label.
  */
-export function ProductPhotoPlaceholder({ name, className = "" }: { name: string; className?: string }) {
+export function ProductPhotoPlaceholder({
+  name,
+  className = "",
+}: {
+  name: string;
+  className?: string;
+}) {
   return (
     <div
       role="img"
@@ -43,7 +49,9 @@ export function ProductPhotoPlaceholder({ name, className = "" }: { name: string
       className={`flex h-full w-full flex-col items-center justify-center gap-1 bg-[#f6f3ed] px-2 text-center text-muted-foreground ${className}`}
     >
       <Droplets className="h-5 w-5 text-[#a87f33]/50" aria-hidden="true" />
-      <span className="text-[9px] font-medium uppercase tracking-wide text-[#6b6255]/80">No photo yet</span>
+      <span className="text-[9px] font-medium uppercase tracking-wide text-[#6b6255]/80">
+        No photo yet
+      </span>
     </div>
   );
 }
@@ -59,7 +67,8 @@ export function ProductPhoto({
   fit?: "contain" | "cover";
 }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  if (!imageUrl || failedUrl === imageUrl) return <ProductPhotoPlaceholder name={name} />;
+  if (!imageUrl || failedUrl === imageUrl)
+    return <ProductPhotoPlaceholder name={name} />;
   return (
     <img
       src={imageUrl}
@@ -79,6 +88,11 @@ export type ProductPhotoTileProps = {
   code?: string | null;
   /** A short second line such as the finish. */
   detail?: ReactNode;
+  /**
+   * Catalog measurement under the item number. Wraps onto a second line
+   * inside the card; it is not truncated, because the size has to stay readable.
+   */
+  measurement?: ReactNode;
   /** The customer price exactly as the picker already formats it. */
   price: string;
   selected: boolean;
@@ -92,6 +106,7 @@ export function ProductPhotoTile({
   name,
   code,
   detail,
+  measurement,
   price,
   selected,
   onSelect,
@@ -121,12 +136,31 @@ export function ProductPhotoTile({
         <ProductPhoto imageUrl={imageUrl} name={displayName} fit={fit} />
       </div>
       <span className="block min-w-0">
-        <span className={`line-clamp-2 text-[11px] leading-snug ${selected ? "font-semibold text-[#1a2744]" : "font-medium text-foreground"}`}>
+        <span
+          className={`line-clamp-2 text-[11px] leading-snug ${selected ? "font-semibold text-[#1a2744]" : "font-medium text-foreground"}`}
+        >
           {displayName}
         </span>
-        {showCode && <span className="block truncate text-[9px] text-muted-foreground">{code}</span>}
-        {detail && <span className="block truncate text-[10px] text-muted-foreground">{detail}</span>}
-        {!hidePrices && <span className="mt-0.5 block text-[11px] font-bold text-[#1a2744] dark:text-foreground">{price}</span>}
+        {showCode && (
+          <span className="block truncate text-[9px] text-muted-foreground">
+            {code}
+          </span>
+        )}
+        {measurement ? (
+          <span className="block min-w-0 break-words text-[10px] leading-tight text-[#5c5348]">
+            {measurement}
+          </span>
+        ) : null}
+        {detail && (
+          <span className="block truncate text-[10px] text-muted-foreground">
+            {detail}
+          </span>
+        )}
+        {!hidePrices && (
+          <span className="mt-0.5 block text-[11px] font-bold text-[#1a2744] dark:text-foreground">
+            {price}
+          </span>
+        )}
       </span>
       {selected && (
         <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#d4a75a] text-white shadow">

@@ -426,6 +426,8 @@ export interface CabinetAttributesDialogProps {
   onSetHandleSide: (uid: string, side: CabinetHardwarePosition) => void;
   onApplyHandleSideToAll?: (side: CabinetHardwarePosition) => void;
   hardwareApplyCount?: number;
+  /** Shown when the design's measured pull is too long for this cabinet. */
+  pullLengthWarning?: string | null;
   // Per-cabinet roll-out shelf add-on: the design's default door style + locked
   // line let the picker resolve the correct same-line RS shelf, and onSetRolloutQty
   // persists the (unlimited) quantity onto the cabinet.
@@ -630,6 +632,7 @@ export function CabinetAttributesDialog({
   onSetHandleSide,
   onApplyHandleSideToAll,
   hardwareApplyCount = 0,
+  pullLengthWarning = null,
   designStyleId,
 	  distributorId,
 	  pricingTier,
@@ -937,6 +940,9 @@ export function CabinetAttributesDialog({
 
 	          <section className="space-y-3 border-t border-border pt-3" data-testid="cabinet-attributes-door-hardware">
             <h4 className="text-sm font-semibold">{t("dt_ca_door_hardware")}</h4>
+            {pullLengthWarning && (
+              <p data-testid="cabinet-pull-length-warning" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">{pullLengthWarning} This pull is not placed on this cabinet.</p>
+            )}
 
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">

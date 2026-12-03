@@ -25,6 +25,7 @@ import {
 } from "@/lib/bathroomFixtureCatalog";
 import { filterRowsForBathroomTab } from "@/lib/bathroomTabClassification";
 import { trpc } from "@/lib/trpc";
+import type { PlacedCabinet } from "@/lib/design";
 import {
   PELICAN_STOREFRONT_CATEGORIES,
   CATEGORY_GRADIENT,
@@ -70,10 +71,14 @@ import {
   type DesignerPaletteRow,
 } from "@/lib/designerTileMosaicCatalog";
 import { floorCapableMosaics, isMosaicCatalogItem } from "@/lib/mosaicFloorTile";
+import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 import type { CountertopScope } from "@/lib/surfaceSelection";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
 import type { CatalogHardwareSelection } from "@/lib/hardware";
 import { STONE_CREEK_HARDWARE_LABEL, StoneCreekHardwareGrid } from "./StoneCreekHardwareGrid";
+
+import type { PelicanSinkMeasurementInput } from "@/lib/pelicanSinkMeasurements";
+import { pelicanSinkMeasurementFields } from "@/lib/pelicanSinkMeasurements";
 
 export type SelectedSurface = {
   id: number;
@@ -120,7 +125,7 @@ export type SelectedSurface = {
    * package heading from this marker; it is never a price.
    */
   packageCode?: string | null;
-};
+} & PelicanSinkMeasurementInput;
 
 // The server applies the verified-only readiness gate before pagination. Keep
 // the full palette at the server's safe maximum so verified sink/faucet choices
@@ -268,6 +273,7 @@ export function SurfacesPickerDialog({
   injectedBathroomRows,
   hardwareSelection = null,
   onSelectHardware,
+  hardwareCabinets = [],
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -320,6 +326,8 @@ export function SurfacesPickerDialog({
   hardwareSelection?: CatalogHardwareSelection | null;
   /** Applies a Hardware tab pick to the design. The Hardware tab shows only when this is passed. */
   onSelectHardware?: (selection: CatalogHardwareSelection) => void;
+  /** Cabinets a hardware pick would be placed on. Oversized pulls are disabled. */
+  hardwareCabinets?: readonly PlacedCabinet[];
 }) {
   const hidePrices = useDesignerPricesHidden();
   const isBathroom = roomType === "bathroom";
@@ -525,6 +533,7 @@ export function SurfacesPickerDialog({
       coverageSqFt: flooringCartonFacts(product)?.sqFtPerBox ?? null,
       piecesPerBox: flooringCartonFacts(product)?.piecesPerBox ?? null,
       unsupportedOverhangLimitIn: product.unsupportedOverhangLimitIn ?? null,
+      ...pelicanSinkMeasurementFields(product),
     })), [catalogPreferredProducts, verifiedPreferredProducts]);
   const categoryItems = useMemo(
     () => concatCatalogPages<SelectedSurface>([
@@ -812,6 +821,7 @@ export function SurfacesPickerDialog({
                 value={hardwareSelection}
                 onSelect={onSelectHardware}
                 hidePrices={hidePrices}
+                cabinets={hardwareCabinets}
               />
             ) : (<>
             {/* Tall explanatory panels live inside the scroll area so a short window keeps
@@ -964,6 +974,7 @@ export function SurfacesPickerDialog({
                     piecesPerBox: flooringCartonFacts(p)?.piecesPerBox ?? null,
                     unsupportedOverhangLimitIn: p.unsupportedOverhangLimitIn == null ? null : Number(p.unsupportedOverhangLimitIn),
                     ...(floorMosaic ? { installedAs: "flooring" as const } : {}),
+                    ...pelicanSinkMeasurementFields(p),
                   };
                   const isSel = floorMosaic
                     ? selected.some((surface) => surface.id === p.id && surfaceRole(surface) === "flooring")
@@ -1025,6 +1036,7 @@ export function SurfacesPickerDialog({
                         <div className="line-clamp-2 min-h-[2.25rem] text-xs font-semibold leading-snug">
                           {configuration.label}
                         </div>
+                        <MosaicApplicationBadge product={p} />
                         {hasVariants && (
                           <PelicanVariantSelect
                             configuration={configuration}
