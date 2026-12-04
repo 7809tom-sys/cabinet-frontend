@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="300" height="64" viewBox="0 0 300 64" role="img" aria-label="CabinetDealz Demo Distributor (placeholder logo)">
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="64" viewBox="0 0 300 64" role="img" aria-label="Cabinetdealz Demo Distributor (placeholder logo)">
   <rect x="2" y="6" width="52" height="52" rx="10" fill="#0f4c5c"/>
   <path d="M16 20h12c8 0 13 5 13 12s-5 12-13 12H16z" fill="none" stroke="#f4a259" stroke-width="5"/>
-  <text x="64" y="29" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#0f4c5c">CabinetDealz</text>
+  <text x="64" y="29" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#0f4c5c">Cabinetdealz</text>
   <text x="64" y="51" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#f4a259">Demo Distributor</text>
 </svg>
