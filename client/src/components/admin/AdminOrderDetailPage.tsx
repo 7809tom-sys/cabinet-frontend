@@ -378,6 +378,22 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
 
         <AdminOrderStripeBreakdown
           order={order}
+          paymentLinkAction={
+            order.paidAt ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => sendPaymentLink.mutate({ id: order.id })}
+                disabled={sendPaymentLink.isPending}
+                title="Create a Stripe payment link for this order and email it to the customer"
+                data-testid="admin-order-send-payment-link"
+              >
+                {sendPaymentLink.isPending ? "Sending…" : "Send payment link"}
+              </Button>
+            )
+          }
           receiptAction={(
             <div className="flex flex-col items-end gap-1" data-testid="admin-order-customer-email">
               <Button
