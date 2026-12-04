@@ -1,5 +1,15 @@
 import { snapFreestandingFortyFive } from "@/lib/freestandingRun";
 import { isDoorStyleVerified, type FaceSourceKind } from "@shared/doorFaceRecognition";
+import {
+  MILESTONE_CRYSTAL_GLASS_STYLE_ID,
+  isMilestoneCrystalGlass,
+  planUsesMilestoneCrystalGlass,
+  readCrystalGlassPlanSettings,
+  readCrystalGlassType,
+  saveCrystalGlassType,
+  withCrystalGlassDoorProfile,
+  type CrystalGlassType,
+} from "@shared/crystalGlass";
 import "./DesignTool.toolbar.css";
 import { useState, useMemo, useCallback, useEffect, useRef, useDeferredValue, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
@@ -514,6 +524,7 @@ import { GlassPolicyBadge } from "@/components/GlassPolicyBadge";
 import { CabinetImage } from "@/components/CabinetImage";
 import { DoorStyleSwatch } from "@/components/DoorStyleSwatch";
 import { ColorSlotButton } from "@/components/design/ColorSlotButton";
+import { CrystalGlassControls } from "@/components/design/CrystalGlassControls";
 import { CabinetAttributesDialog } from "@/components/design/CabinetAttributesDialog";
 import { FillerAttributesDialog } from "@/components/design/FillerAttributesDialog";
 import { FloatingShelfAttributesDialog } from "@/components/design/FloatingShelfAttributesDialog";
@@ -3545,6 +3556,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // stores the exact Hardware Resources identity and visual reference; the
   // current public price is deliberately re-read below instead of persisted.
   const [hardwareStyleId, setHardwareStyleId] = useState<HardwareStyleId>(DEFAULT_DESIGNER_HARDWARE_STYLE_ID);
+  const [crystalGlassType, setCrystalGlassType] = useState<CrystalGlassType>(() => readCrystalGlassType());
+  const [crystalGlassInteriorLight, setCrystalGlassInteriorLight] = useState(false);
   const [catalogHardwareSelection, setCatalogHardwareSelection] = useState<CatalogHardwareSelection | null>(null);
   const selectCatalogHardware = useCallback((selection: CatalogHardwareSelection) => {
     const normalized = normalizeCatalogHardwareSelection(selection);
@@ -3592,7 +3605,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     ...(flooringRotation !== 0 ? { flooringRotation } : {}),
     ...(countertopSeamMode ? { countertopSeamMode } : {}),
     ...(additionalFlooringRooms.length > 0 ? { additionalFlooringRooms } : {}),
-  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms]);
+    crystalGlassType,
+    crystalGlassInteriorLight,
+  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms, crystalGlassType, crystalGlassInteriorLight]);
   // Flooring material: shown as a pattern in the bird's-eye plan view.
   const [flooringMaterialId, setFlooringMaterialId] = useState<string | null>(null);
   // Cabinet lock: when true, placed cabinets cannot be moved, deleted, or have
@@ -6977,6 +6992,28 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       : withAccepted(doorStyles?.find((row) => row.id === designStyleId) ?? null) ?? activeStyle),
     [activeStyle, designStyleId, doorStyles, styleId, withAccepted],
   );
+  const crystalGlassPlanActive = useMemo(
+    () => planUsesMilestoneCrystalGlass(
+      [styleId, styleA, styleB, designStyleId, ...placed.map((cabinet) => cabinet.styleId)],
+      (doorStyles ?? []) as Parameters<typeof planUsesMilestoneCrystalGlass>[1],
+    ),
+    [designStyleId, doorStyles, placed, styleA, styleB, styleId],
+  );
+  const crystalGlassSelected = isMilestoneCrystalGlass(activeStyle as Parameters<typeof isMilestoneCrystalGlass>[0]);
+  const chooseCrystalGlassType = (next: CrystalGlassType) => {
+    setCrystalGlassType(next);
+    saveCrystalGlassType(MILESTONE_CRYSTAL_GLASS_STYLE_ID, next);
+    const selectedId = (activeStyle as { id?: number } | null)?.id;
+    if (typeof selectedId === "number" && selectedId !== MILESTONE_CRYSTAL_GLASS_STYLE_ID) saveCrystalGlassType(selectedId, next);
+  };
+  const restoreCrystalGlassPlan = useCallback((source: unknown) => {
+    const saved = readCrystalGlassPlanSettings(source);
+    if (saved.glassType) {
+      setCrystalGlassType(saved.glassType);
+      saveCrystalGlassType(MILESTONE_CRYSTAL_GLASS_STYLE_ID, saved.glassType);
+    }
+    if (saved.interiorLight != null) setCrystalGlassInteriorLight(saved.interiorLight);
+  }, []);
   const designFinish = useMemo(
     () => (designStyle === activeStyle ? activeFinish : doorStyleFinishColors(designStyle as never)),
     [activeFinish, activeStyle, designStyle],
@@ -16381,6 +16418,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (savedPresentation?.countertopBacksplashHeightIn === 2.5 || savedPresentation?.countertopBacksplashHeightIn === 3) {
       setCountertopBacksplashHeightIn(savedPresentation.countertopBacksplashHeightIn);
     }
+    restoreCrystalGlassPlan(savedPresentation);
     if (savedPresentation?.windowScene === "daylight" || savedPresentation?.windowScene === "garden" || savedPresentation?.windowScene === "woodland" || savedPresentation?.windowScene === "coastal" || savedPresentation?.windowScene === "urban" || savedPresentation?.windowScene === "mountain" || savedPresentation?.windowScene === "night" || savedPresentation?.windowScene === "city-skyline" || savedPresentation?.windowScene === "desert" || savedPresentation?.windowScene === "snow" || savedPresentation?.windowScene === "seasonal-garden" || savedPresentation?.windowScene === "autumn-woodland" || savedPresentation?.windowScene === "suburban" || savedPresentation?.windowScene === "privacy") {
       setWindowSceneKind(savedPresentation.windowScene);
     }
@@ -16391,7 +16429,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (restoredCatalogHardware) selectCatalogHardware(restoredCatalogHardware);
     else setCatalogHardwareSelection(null);
     toast.success(t("dt_toast_loaded_design", { name: savedDesign.name }));
-  }, [loadDesignId, savedDesign, loadSavedDesign, selectCatalogHardware]);
+  }, [loadDesignId, savedDesign, loadSavedDesign, restoreCrystalGlassPlan, selectCatalogHardware]);
 
   // Load a kitchen package from ?bundleId=<id> (e.g. opened from the Kitchen Packages page).
   const loadedBundleRef = useRef<number | null>(null);
@@ -16507,6 +16545,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     lockedDistributorId,
     mixedWarehouseOverride,
     hardwareStyleId,
+    crystalGlassType,
+    crystalGlassInteriorLight,
     catalogHardwareSelection,
     wallCabHeight,
     annotations,
@@ -16811,6 +16851,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             if (typeof d.hardwareStyleId === "string") setHardwareStyleId(savedHardwareFallbackStyleId(d.hardwareStyleId));
             setCatalogHardwareSelection(null);
           }
+          restoreCrystalGlassPlan(d);
           if (d.wallCabHeight === 30 || d.wallCabHeight === 36 || d.wallCabHeight === 42) {
             setWallCabHeight(d.wallCabHeight);
             wallCabHeightRef.current = d.wallCabHeight;
@@ -17016,7 +17057,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!draftRestoredRef.current) return;
     const t = setTimeout(writeDraft, 400);
     return () => clearTimeout(t);
-  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
+  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, crystalGlassType, crystalGlassInteriorLight, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
 
   // Immediate save when the tab is hidden/backgrounded or about to unload —
   // this is what catches an incoming phone call or an OS tab eviction.
@@ -17688,6 +17729,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setCountertopMaterialId(DEFAULT_COUNTERTOP_MATERIAL_ID);
     setEdgeProfileId(DEFAULT_EDGE_PROFILE_ID);
     setHardwareStyleId(DEFAULT_DESIGNER_HARDWARE_STYLE_ID);
+    setCrystalGlassType(readCrystalGlassType(MILESTONE_CRYSTAL_GLASS_STYLE_ID));
+    setCrystalGlassInteriorLight(false);
     setCatalogHardwareSelection(null);
     setBacksplashMaterialId(null);
     setFlooringMaterialId(null);
@@ -17880,15 +17923,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     });
   }, [designFinish, finishById, placed, styleA, styleB, styleId, designStyleId, styleNameById]);
 
+  const crystalGlassRenderSettings = useMemo(
+    () => ({ glassType: crystalGlassType, interiorLight: crystalGlassInteriorLight }),
+    [crystalGlassInteriorLight, crystalGlassType],
+  );
   const activeCatalogDoorProfile = useMemo(() => {
     const profile = withFramelessExposedFinish(activeStyle, designerCatalogDoorProfile(activeStyle));
-    return withCatalogDoorStyleIdentity(activeStyle, profile);
-  }, [activeStyle]);
+    return withCrystalGlassDoorProfile(activeStyle, withCatalogDoorStyleIdentity(activeStyle, profile), crystalGlassRenderSettings);
+  }, [activeStyle, crystalGlassRenderSettings]);
   const designCatalogDoorProfile = useMemo(() => {
     if (designStyle === activeStyle) return activeCatalogDoorProfile;
     const profile = withFramelessExposedFinish(designStyle, designerCatalogDoorProfile(designStyle));
-    return withCatalogDoorStyleIdentity(designStyle, profile);
-  }, [activeCatalogDoorProfile, activeStyle, designStyle]);
+    return withCrystalGlassDoorProfile(designStyle, withCatalogDoorStyleIdentity(designStyle, profile), crystalGlassRenderSettings);
+  }, [activeCatalogDoorProfile, activeStyle, crystalGlassRenderSettings, designStyle]);
   // Sample-door comparison inputs. The photograph is the one the finish swatch
   // already resolved, and the profile is the SAME object the 3D viewer builds
   // its fronts from, so the comparison cannot describe a different door.
@@ -17934,10 +17981,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   );
   const threeDCabinetDoorProfiles = useMemo(
     () => Object.fromEntries(threeDStyleAssignments.flatMap((assignment) => {
-      const profile = withCatalogDoorStyleIdentity(assignment.style, assignment.profile);
+      const profile = withCrystalGlassDoorProfile(
+        assignment.style,
+        withCatalogDoorStyleIdentity(assignment.style, assignment.profile),
+        crystalGlassRenderSettings,
+      );
       return profile ? [[assignment.uid, profile]] : [];
     })),
-    [threeDStyleAssignments],
+    [crystalGlassRenderSettings, threeDStyleAssignments],
   );
 
   const threeDCabinetFaces = useMemo(
@@ -20172,6 +20223,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 setFlooringRotation(isFlooringRotation(restoredPresentation?.flooringRotation) ? restoredPresentation.flooringRotation : 0);
                 setMosaicFloorPattern(isMosaicFloorPattern(restoredPresentation?.mosaicFloorPattern) ? restoredPresentation.mosaicFloorPattern : null);
                 setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms((restoredPresentation as { additionalFlooringRooms?: unknown } | null | undefined)?.additionalFlooringRooms));
+                restoreCrystalGlassPlan(d.threeDPresentation);
               }
             }
           />
@@ -23528,6 +23580,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             <p className="text-[10px] leading-snug text-muted-foreground">
               {t("dt_bs_two_tone_help")}
             </p>
+            <CrystalGlassControls
+              idPrefix="door-style-crystal-glass"
+              showGlassType={crystalGlassSelected}
+              showLighting={crystalGlassPlanActive}
+              glassType={crystalGlassType}
+              interiorLight={crystalGlassInteriorLight}
+              onGlassTypeChange={chooseCrystalGlassType}
+              onInteriorLightChange={setCrystalGlassInteriorLight}
+            />
 
             {isAdmin && (
             <div className="flex items-center gap-2">
@@ -24577,6 +24638,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 />
               </div>
               <p className="text-[10px] leading-snug text-muted-foreground">{t("dt_bs_two_tone_help")}</p>
+              <CrystalGlassControls
+                idPrefix="mobile-crystal-glass"
+                showGlassType={crystalGlassSelected}
+                showLighting={crystalGlassPlanActive}
+                glassType={crystalGlassType}
+                interiorLight={crystalGlassInteriorLight}
+                onGlassTypeChange={chooseCrystalGlassType}
+                onInteriorLightChange={setCrystalGlassInteriorLight}
+              />
               {isAdmin && (
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium text-foreground shrink-0">{t("dt_bs_pricing")}</span>
