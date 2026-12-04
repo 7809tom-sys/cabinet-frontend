@@ -12,6 +12,13 @@ vi.mock("wouter", () => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    pricing: {
+      adminGetMargins: {
+        useQuery: () => ({
+          data: { settings: { homeownerMarkupBps: 0, contractorMarkupBps: 0, wholesaleMarkupBps: 0 } },
+        }),
+      },
+    },
     useUtils: () => ({ orders: { adminListWithPoSkus: { invalidate: vi.fn() } } }),
     qbo: { syncOrder: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
     orders: {

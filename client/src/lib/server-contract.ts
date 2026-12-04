@@ -31,7 +31,7 @@ export type ServerContract = {
   pricing: {
     /** Live Pricing & Margins settings, admin-only. */
     adminGetMargins: {
-      useQuery: () => { data?: MarginSettings };
+      useQuery: () => { data?: { settings: MarginSettings } };
     };
   };
   orders: {
@@ -62,7 +62,7 @@ export type ServerContract = {
         onSuccess?: (data: { url: string; emailedTo?: string | null }) => void;
         onError?: (error: { message?: string }) => void;
       }) => {
-        mutate: (input: { id: number; amountCents?: number }) => void;
+        mutate: (input: { id: number; amountCents?: number; email?: string }) => void;
         isPending: boolean;
       };
     };

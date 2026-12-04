@@ -24,11 +24,15 @@ function moneyOrUnavailable(cents: number | null): string {
  */
 function CurrentMarginSettings() {
   const { data } = serverApi.pricing.adminGetMargins.useQuery();
-  if (!data) return null;
-  const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
+  const settings = data?.settings;
+  if (!settings) return null;
+  const pct = (bps: number | null | undefined) =>
+    typeof bps === "number" && Number.isFinite(bps)
+      ? `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`
+      : "—";
   return (
     <p className="text-xs text-muted-foreground" data-testid="admin-order-current-margins">
-      Current margin settings — Homeowner {pct(data.homeownerMarkupBps)} · Contractor {pct(data.contractorMarkupBps)} · Wholesale {pct(data.wholesaleMarkupBps)}.
+      Current margin settings — Homeowner {pct(settings.homeownerMarkupBps)} · Contractor {pct(settings.contractorMarkupBps)} · Wholesale {pct(settings.wholesaleMarkupBps)}.
       These are today&apos;s settings, not what this order was priced at.
     </p>
   );
