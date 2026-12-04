@@ -118,10 +118,13 @@ export function AdminOrderListTotal({ order }: { order: AdminOrderMoneyInput }) 
 export default function AdminOrderStripeBreakdown({
   order,
   receiptAction,
+  paymentLinkAction,
 }: {
   order: AdminOrderMoneyInput;
   /** Optional control rendered beside the receipt status (e.g. "send order received email"). */
   receiptAction?: React.ReactNode;
+  /** Optional "send payment link" control, rendered inside the Not paid box. */
+  paymentLinkAction?: React.ReactNode;
 }) {
   const breakdown = buildAdminOrderBreakdown(order);
   const identity = describeAdminOrderList(order);
@@ -247,6 +250,9 @@ export default function AdminOrderStripeBreakdown({
             No Stripe charge exists for this order, so it was never paid online. Collect by cash, check or ACH and record it, or send a payment link.
           </p>
         )}
+        {breakdown.stripeChargeCents == null && paymentLinkAction ? (
+          <div className="pt-1" data-testid="admin-order-payment-link-action">{paymentLinkAction}</div>
+        ) : null}
         <div className="flex justify-between gap-3">
           <span className="text-muted-foreground">Amount Stripe charged</span>
           <span className="font-medium tabular-nums" data-testid="admin-stripe-charge">{moneyOrUnavailable(breakdown.stripeChargeCents)}</span>
