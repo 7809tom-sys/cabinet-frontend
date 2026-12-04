@@ -14,7 +14,18 @@ export function isChunkLoadError(error: unknown): boolean {
 
 /** Swappable in tests; jsdom cannot reload. */
 export const pageReloadEnv = {
-  reload: () => window.location.reload(),
+  // A cache-busted navigation, not location.reload(): a tab stuck on an old
+  // index.html can keep getting the old build from cache, and the guard then
+  // blocks the second reload, leaving a page whose buttons never work.
+  reload: () => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("_reload", String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      window.location.reload();
+    }
+  },
   storage: (): Storage | null => {
     try {
       return window.sessionStorage;
