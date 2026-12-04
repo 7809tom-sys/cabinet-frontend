@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo, useRef, useReducer } from "react";
 import { ApprovedDoorStyleChips } from "@/components/doorStyles/ApprovedDoorStyleChips";
 import { PLATFORM_DEFAULT_DOOR_STYLE } from "@shared/platformDoorDefaults";
+import { isMilestoneCrystalGlass, readCrystalGlassType, saveCrystalGlassType, type CrystalGlassType } from "@shared/crystalGlass";
+import { CrystalGlassControls } from "@/components/design/CrystalGlassControls";
 import {
   Star, Search, GripVertical, ArrowUp, ArrowDown, X,
   AlertTriangle, CheckCircle2, Pencil, RotateCcw, Upload, Loader2, ImageIcon, EyeOff, Eye,
@@ -516,6 +518,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
   const [styleSourceNote, setStyleSourceNote] = useState(style.styleSourceNote ?? "");
   // Glazing has no door_styles column yet: browser-only (localStorage), labeled "not saved yet".
   const [glazing, setGlazing] = useState<Glazing>(() => readGlazing(style.id));
+  const [crystalGlassType, setCrystalGlassType] = useState<CrystalGlassType>(() => readCrystalGlassType(style.id));
   const [doorSkin, setDoorSkin] = useState<DoorSkin>(() => readDoorSkin(style.id, style.skinNeeded));
   // Same editor for every style (featured only means "shown on the website front"); nothing here is gated by isFeatured/isActive.
   const [manualDoorId, setManualDoorId] = useState<string | null>(() => readManualDoorId(style.id));
@@ -627,6 +630,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
     setProfileNotes(s.profileNotes ?? "");
     setProfileDescription(initialProfileDescription(s));
     setColorDescription(readDoorColorDescription(s.id));
+    setCrystalGlassType(readCrystalGlassType(s.id));
     setSourceSpecification(s.sourceSpecification ?? "");
     setCornerSwatchImageUrl(s.cornerSwatchImageUrl ?? "");
     setStyleVerified(s.styleVerified !== false && s.styleVerified !== 0);
@@ -1057,6 +1061,21 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
               placeholder="e.g. Lumina White"
             />
           </div>
+
+          {isMilestoneCrystalGlass(style) ? (
+            <CrystalGlassControls
+              showGlassType
+              showLighting={false}
+              glassType={crystalGlassType}
+              interiorLight={false}
+              onGlassTypeChange={(next) => {
+                setCrystalGlassType(next);
+                saveCrystalGlassType(style.id, next);
+              }}
+              onInteriorLightChange={() => {}}
+              note="One glass type for every cabinet in this style. Interior lighting is a plan switch in the designer and is not priced."
+            />
+          ) : null}
 
           <div className="rounded-lg border border-sky-200 bg-sky-50/50 px-3 py-3 space-y-2">
             <Label htmlFor="ed-warehouse-zip" className="flex items-center gap-1.5">

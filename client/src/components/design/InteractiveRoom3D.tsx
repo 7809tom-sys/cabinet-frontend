@@ -38,6 +38,8 @@ import {
 } from "@/lib/mosaicFloorTile";
 import { PlacedItemContextMenu, type PlacedItemContextMenuState } from "./PlacedItemContextMenu";
 import { ColorStyleQuickPicker } from "./ColorStyleQuickPicker";
+import { addCrystalGlassCarcass, addCrystalGlassDoorLeaf, isSharedCrystalGlassTexture } from "./crystalGlassFront";
+import { isMilestoneCrystalGlass } from "@shared/crystalGlass";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -1346,6 +1348,15 @@ export type ThreeDDoorProfile = {
    * door, which keeps the existing Designer code unchanged.
    */
   auditBuilder?: AuditBuilderFront;
+  /**
+   * Milestone Crystal Glass only. Wall cabinets use this for the thin frame,
+   * glass type, and plan-wide interior light. Other styles leave it unset.
+   */
+  crystalGlass?: {
+    glassType: "ribbed" | "clear" | "frosted";
+    frameColor: string;
+    interiorLight: boolean;
+  };
 };
 
 /**
@@ -5451,7 +5462,7 @@ function disposeObject(root: THREE.Object3D) {
   const textures = new Set<THREE.Texture>();
   const disposeMaterial = (material: THREE.Material) => {
     for (const value of Object.values(material)) {
-      if (value instanceof THREE.Texture && !isCachedApplianceFrontTexture(value)) textures.add(value);
+      if (value instanceof THREE.Texture && !isCachedApplianceFrontTexture(value) && !isSharedCrystalGlassTexture(value)) textures.add(value);
     }
     material.dispose();
   };
@@ -6316,6 +6327,32 @@ export function addCabinet(
     ? { kind: "farmhouse-sink" as const, pattern: null }
     : resolvedThreeDSpecialtyProfile(sku);
   const angledWallProfile = isAngledWallProfile(sku);
+  const crystalGlassSettings = doorProfile?.crystalGlass ?? null;
+  // Wall cabinets of Milestone Crystal Glass only. Base, tall, Midnight Glass,
+  // and the generic GD add-on keep the faces they already had.
+  const crystalGlassWall = Boolean(crystalGlassSettings)
+    && isMilestoneCrystalGlass({
+      id: doorProfile?.styleId,
+      styleCode: doorProfile?.styleCode,
+      distributorId: doorProfile?.distributorId,
+    })
+    && placement === "wall"
+    && sku.glassDoor !== true
+    && !isWallOpenShelf
+    && !isCurvedOpenShelf
+    && !isFloatingShelf
+    && specialty.kind === "standard"
+    && !isFrontFlushFillerBoard
+    && !isMiteredWallFiller
+    && !isAngledTransitionFiller;
+  if (crystalGlassWall && crystalGlassSettings) {
+    cabinet.userData = {
+      ...cabinet.userData,
+      crystalGlassWall: true,
+      crystalGlassType: crystalGlassSettings.glassType,
+      crystalGlassInteriorLight: crystalGlassSettings.interiorLight,
+    };
+  }
   // Wine/lattice racks are open-front boxes with real crossing slats (not a
   // solid box with a decal). Appliances such as a wine cooler never qualify.
   const isLatticeRack = specialty.kind === "face-pattern" && specialty.pattern === "lattice" && placement !== "appliance";
@@ -6983,6 +7020,8 @@ export function addCabinet(
     };
     cabinet.add(dishwasherChassis);
     bodyMeshes.push(dishwasherChassis);
+	  } else if (crystalGlassWall && crystalGlassSettings) {
+    addCrystalGlassCarcass(cabinet, bodyWidth, bodyHeight, bodyDepth, crystalGlassSettings);
 	  } else if (!isPlacedHood) {
 		    const fillerBodyDepth = isFrontFlushFillerBoard ? installedFillerBoardDepth : bodyDepth;
 		    const transitionFootprint = isAngledTransitionFiller
@@ -7661,7 +7700,7 @@ export function addCabinet(
   // texture. When it exists, NEVER overlay the Cabinet Config line-art drawing.
   // The catalog front visual is only used as a fallback for cabinets that have
   // NO active door style sample at all.
-  if (catalogFrontVisualUrl && !isCornerDrawerBaseCabinet(sku) && !isBaseAngleEndCabinet(sku) && !isCurvedOpenShelf && !isWallOpenShelf && threeDUsesCatalogFrontVisual({
+  if (catalogFrontVisualUrl && !crystalGlassWall && !isCornerDrawerBaseCabinet(sku) && !isBaseAngleEndCabinet(sku) && !isCurvedOpenShelf && !isWallOpenShelf && threeDUsesCatalogFrontVisual({
     hasCatalogFrontVisual: Boolean(catalogFrontVisualUrl),
     hasDoorSample: Boolean(doorSampleUrl),
     hasDoorTexture: Boolean(doorTexture),
@@ -7700,6 +7739,7 @@ export function addCabinet(
   // door/drawer fronts. This keeps slab, raised-panel, and shaker selections
   // equally dimensional instead of relying on the Shaker rail overlay alone.
   const usesConstructedFaceFrame = !auditFront
+    && !crystalGlassWall
     && placement !== "appliance"
     && !isRefrigeratorEndPanel
     && !isWallOpenShelf
@@ -9654,19 +9694,23 @@ export function addCabinet(
 	      frontGroup.add(shelf);
 	    }
 	  }
-	  const standardDoorColumns = threeDCabinetFrontColumnLayout(bodyWidth, doorCount, { flushOuter: woodDoorPhotograph, flushCenter: false });
-	  for (let i = 0; i < doorCount; i++) {
+	  const faceDoorCount = crystalGlassWall && doorCount < 1 && faceDrawerCount < 1 ? 1 : doorCount;
+	  const standardDoorColumns = threeDCabinetFrontColumnLayout(bodyWidth, faceDoorCount, { flushOuter: woodDoorPhotograph, flushCenter: false });
+	  for (let i = 0; i < faceDoorCount; i++) {
 	    const doorWidth = standardDoorColumns.columnWidth;
+	    const doorX = standardDoorColumns.centerX(i);
+	    const doorY = wd18Layout ? bodyHeight / 2 - 0.04 - doorHeight / 2 : standardDoorCenterY;
+	    if (crystalGlassWall && crystalGlassSettings) {
+	      addCrystalGlassDoorLeaf(frontGroup, doorWidth, doorHeight, doorX, doorY, 0, crystalGlassSettings);
+	      addPull(doorWidth, doorHeight, doorX, doorY, false, 0.086, standardDoorZone, faceDoorCount === 1 ? singleDoorHinge : null);
+	      continue;
+	    }
 	    const door = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.045), sku.glassDoor ? glassDoorMaterial : faceMaterial);
-	    door.position.set(
-	      standardDoorColumns.centerX(i),
-	      wd18Layout ? bodyHeight / 2 - 0.04 - doorHeight / 2 : standardDoorCenterY,
-	      0,
-	    );
+	    door.position.set(doorX, doorY, 0);
 	    door.userData = { cabinetFront: true, flushPhysicalFace: true, ...(sku.glassDoor ? { glassCabinetDoor: true, transparentGlassCenter: true } : {}), ...(wd18Layout ? { wd18UpperDoor: true } : {}) };
 	    frontGroup.add(door);
 	    if (!sku.glassDoor) addFaceShadow(doorWidth, doorHeight, door.position.x, door.position.y);
-		    addPull(doorWidth, doorHeight, door.position.x, door.position.y, false, 0.086, standardDoorZone, doorCount === 1 ? singleDoorHinge : null);
+		    addPull(doorWidth, doorHeight, door.position.x, door.position.y, false, 0.086, standardDoorZone, faceDoorCount === 1 ? singleDoorHinge : null);
 	    if (!sku.glassDoor && (profileKind === "raised" || doorProfile?.panelConstruction === "raised")) {
 	      addShakerFrame(doorWidth, doorHeight, door.position.x, door.position.y);
 	    } else if (sku.glassDoor || profileKind === "shaker") {
@@ -9675,7 +9719,7 @@ export function addCabinet(
 	  }
 	  // Preserve the measured 1/8-inch door gap, but add enough contrast for the
 	  // two-door wall face to remain legible at the normal 3D camera distance.
-	  if (placement === "wall" && doorCount > 1 && standardDoorColumns.centerGap > 0.002) {
+	  if (placement === "wall" && faceDoorCount > 1 && standardDoorColumns.centerGap > 0.002) {
 	    for (let i = 1; i < standardDoorColumns.columnCount; i++) {
 	      const seam = new THREE.Mesh(
 	        new THREE.BoxGeometry(standardDoorColumns.centerGap, doorHeight, 0.012),
@@ -9850,7 +9894,7 @@ export function addCabinet(
     extendWoodFrontsToCabinetEdges(frontGroup, bodyHeight, isWall);
     extendWoodDoorSeams(frontGroup, bodyHeight, isWall);
   }
-  if (auditFront) replaceFrontsWithAuditBuilder(frontGroup, auditFront, Boolean(sku.glassDoor), () => onDoorTextureState?.("loaded"));
+  if (auditFront && !crystalGlassWall) replaceFrontsWithAuditBuilder(frontGroup, auditFront, Boolean(sku.glassDoor), () => onDoorTextureState?.("loaded"));
   if (woodDoorPhotograph && isTall && !pantryLayout && /pantry/i.test(`${sku.masterCode ?? ""} ${sku.description ?? ""}`)) {
     const shell = bodyMeshes.find((mesh) => mesh.userData?.carcassShell);
     if (shell) extendPantryShellToDoorFront(shell, pantryDoorFrontZ(frontGroup, faceDepth + 0.08));
