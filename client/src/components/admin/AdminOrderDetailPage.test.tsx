@@ -10,9 +10,17 @@ const invalidate = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    pricing: {
+      adminGetMargins: {
+        useQuery: () => ({
+          data: { settings: { homeownerMarkupBps: 0, contractorMarkupBps: 0, wholesaleMarkupBps: 0 } },
+        }),
+      },
+    },
     useUtils: () => ({ orders: { adminListWithPoSkus: { invalidate } } }),
     qbo: { syncOrder: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
     orders: {
+      adminPaymentLink: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       confirm: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       resendDistributorEmail: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       markVerified: {
