@@ -33,7 +33,7 @@ import {
   LayoutDashboard, LogOut, PanelLeft, ShoppingBag, DollarSign,
   Palette, FileText, BarChart2, Megaphone, Tag, BookOpen, ExternalLink,
   Calendar, Gift, Users, Puzzle, Wrench, PackageOpen, ImageIcon, Boxes,
-  Settings, ChevronDown, Layers, Store, HardHat, Mail,
+  Settings, ChevronDown, Layers, Store, HardHat, Mail, Truck,
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
@@ -68,7 +68,8 @@ export type AffiliateSection =
   | "contractors"
   | "settings"
   | "email"
-  | "bundles";
+  | "bundles"
+  | "pool";
 
 const NAV_ITEMS: { icon: React.ElementType; label: string; section: AffiliateSection }[] = [
   { icon: LayoutDashboard, label: "Overview", section: "overview" },
@@ -77,6 +78,7 @@ const NAV_ITEMS: { icon: React.ElementType; label: string; section: AffiliateSec
   { icon: Palette, label: "Design Workspace", section: "design" },
   { icon: PackageOpen, label: "Products: Pelican & Closets", section: "products" },
   { icon: ShoppingBag, label: "Orders", section: "orders" },
+  { icon: Truck, label: "Countertop Pool", section: "pool" },
   { icon: Boxes, label: "Samples", section: "samples" },
   { icon: DollarSign, label: "Earnings", section: "earnings" },
   { icon: BarChart2, label: "Analytics", section: "analytics" },
