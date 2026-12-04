@@ -68,6 +68,19 @@ describe("demo distributor preview page", () => {
     expect(`${pageSource}\n${libSource}`).not.toMatch(/US Cabinet Depot|USCD|Pelican|StoneCreek/);
   });
 
+  it("spells the brand Cabinetdealz on the preview, its data, and its logo", () => {
+    expect(pageSource).not.toMatch(/Cabinet Deals|CabinetDealz/);
+    expect(libSource).not.toMatch(/Cabinet Deals|CabinetDealz/);
+    expect(libSource).toContain('export const DEMO_BRAND_NAME = "Cabinetdealz Demo Distributor"');
+    expect(pageSource).toContain('body: "Browse every cabinet in each line, then plan the whole kitchen in 3D."');
+    const logo = readFileSync(new URL("../../public/demo/demo-distributor-logo.svg", import.meta.url), "utf8");
+    expect(logo).toContain(">Cabinetdealz<");
+    expect(logo).not.toMatch(/Cabinet Deals|CabinetDealz/);
+    const hero = pageSource.slice(pageSource.indexOf("function LinesHero"), pageSource.indexOf("function EasyUploadStep"));
+    expect(hero).toContain("{HERO_COPY.cta} <ArrowRight");
+    expect(hero).not.toContain("PenTool");
+  });
+
   it("links the demo from Affiliates admin and from the Vendors tab", () => {
     expect(affiliatesAdminSource).toContain('href="/distributor-preview"');
     expect(affiliatesAdminSource).toContain("Cabinet Deals Demo Distributor");

@@ -14,7 +14,8 @@ import { getLoginUrl } from "./const";
 import { isUnauthorizedClientError, shouldRedirectToLoginOnError } from "./lib/authRedirect";
 import { createTabAuthFetch } from "./lib/trpcAuthFetch";
 import { TRPC_QUERY_METHOD_OVERRIDE } from "./lib/trpcTransport";
-import { installHistoryIndex } from "./lib/browserHistoryNav";
+import { installHistoryIndex, subscribeToHistoryNavigation } from "./lib/browserHistoryNav";
+import { shouldShowBuildBadge } from "./lib/buildBadgeVisibility";
 import { supabase } from "./lib/supabase";
 import { apiUrl } from "./lib/apiBase";
 import { installStaleChunkReload } from "./lib/staleChunkReload";
@@ -48,6 +49,13 @@ function showFatal(message: string) {
   }
 }
 
+function syncBuildBadge() {
+  const badge = document.getElementById("cd-build-badge");
+  if (!badge) return;
+  // Prospects see /distributor-preview. Internal pages keep the stamp.
+  badge.style.display = shouldShowBuildBadge(window.location.pathname) ? "" : "none";
+}
+
 function installBuildBadge() {
   try {
     if (document.getElementById("cd-build-badge")) return;
@@ -58,6 +66,8 @@ function installBuildBadge() {
       "position:fixed;left:8px;bottom:8px;z-index:2147483647;background:rgba(17,24,39,.75);" +
       "color:#fff;font:11px/1.2 monospace;padding:3px 6px;border-radius:4px;pointer-events:none;opacity:.8";
     document.body.appendChild(badge);
+    syncBuildBadge();
+    subscribeToHistoryNavigation(syncBuildBadge);
   } catch {
     /* diagnostics must never break the app */
   }
