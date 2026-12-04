@@ -20,6 +20,7 @@ import AffiliateAnalyticsPanel from "@/components/affiliate/AffiliateAnalyticsPa
 import { AffiliateImageCabinet } from "@/components/affiliate/AffiliateImageCabinet";
 import AffiliateMarketingHub from "@/components/affiliate/AffiliateMarketingHub";
 import AffiliatePromotionsPanel from "@/components/affiliate/AffiliatePromotionsPanel";
+import CountertopPoolPanel from "@/components/affiliate/CountertopPoolPanel";
 import { AffiliatePluginsPanel } from "@/components/affiliate/AffiliatePluginsPanel";
 import { AffiliateGoogleReviewsPanel } from "@/components/affiliate/AffiliateGoogleReviewsPanel";
 import { AffiliateAppointmentsPanel } from "@/components/affiliate/AffiliateAppointmentsPanel";
@@ -313,6 +314,8 @@ export default function AffiliateDashboard() {
 
   function renderSection() {
     switch (section) {
+      case "pool":
+        return <CountertopPoolPanel />;
       case "design":
         return (
           <div className="max-w-2xl space-y-5">
