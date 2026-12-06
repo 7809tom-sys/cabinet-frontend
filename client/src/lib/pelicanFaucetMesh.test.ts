@@ -343,6 +343,64 @@ describe("shipped PL-8203 file", () => {
   });
 });
 
+describe("shipped PL-8480 bridge file", () => {
+  it("is the author-supplied four-hole bridge, 17 1/2 in tall, based on the origin, arch toward -X", async () => {
+    expect(fs.existsSync(PL_8480)).toBe(true);
+    const buffer = fs.readFileSync(PL_8480);
+    expect(buffer.byteLength).toBeGreaterThan(1_000_000);
+    expect(buffer.byteLength).toBeLessThan(2_000_000);
+    const data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      new GLTFLoader().parse(data, "", resolve as never, reject);
+    });
+    let triangles = 0;
+    gltf.scene.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const position = mesh.geometry.getAttribute("position");
+      const index = mesh.geometry.getIndex();
+      triangles += (index ? index.count : position.count) / 3;
+    });
+    expect(triangles).toBe(89_216);
+
+    const root = new THREE.Group();
+    root.add(gltf.scene);
+    orientPelicanFaucetMesh(root);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    expect(size.y * 12).toBeCloseTo(17.5, 1);
+    expect(bounds.min.y * 12).toBeCloseTo(0, 2);
+    // The centre spout foot is the local origin. The outlet reaches forward
+    // (-X); the two handles and the side spray spread across Z.
+    expect(bounds.min.x * 12).toBeCloseTo(-7.89, 1);
+    expect(bounds.max.x * 12).toBeCloseTo(2.89, 1);
+    expect(bounds.min.z * 12).toBeLessThan(-15);
+    expect(bounds.max.z * 12).toBeGreaterThan(7);
+    expect(size.z * 12).toBeCloseTo(23.86, 0);
+
+    const placed = placePelicanFaucet(root, 0, 1, "-x");
+    placed.updateMatrixWorld(true);
+    const turned = new THREE.Box3().setFromObject(placed);
+    // Yaw sends the -X spout onto the room's +Z basin direction.
+    expect(turned.max.z * 12).toBeGreaterThan(7.5);
+    expect(turned.min.y * 12).toBeCloseTo(0, 2);
+
+    const holder = new THREE.Group();
+    new THREE.Group().add(holder);
+    const spout = proceduralSpout();
+    expect(mountPelicanFaucetMesh(holder, root, [spout], {
+      forwardX: 0,
+      forwardZ: 1,
+      spoutAxis: "-x",
+      material: nickel(),
+    })).toBe(true);
+    expect(spout.visible).toBe(false);
+    holder.updateMatrixWorld(true);
+    const mounted = new THREE.Box3().setFromObject(holder);
+    expect((mounted.max.y - mounted.min.y) * 12).toBeCloseTo(17.5, 1);
+  });
+});
+
 describe("designer fallback", () => {
   it("keeps the measured PL-8203 tube when the mesh cannot be fetched", () => {
     const root = new THREE.Group();
@@ -406,6 +464,7 @@ describe("designer fallback", () => {
   });
 });
 
+const PL_8480 = path.resolve("client/public/models/pelican/pl-8480.glb");
 const PL_8237 = path.resolve("client/public/models/pelican/pl-8237.glb");
 const PL_8237_HEIGHT_IN = 12.8125;
 const FINISH_MATERIALS: Record<string, { finish: string; color: string; metalness: number; roughness: number }> = {

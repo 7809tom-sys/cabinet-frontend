@@ -53,6 +53,17 @@ export const PELICAN_FAUCET_MODELS: readonly PelicanFaucetModel[] = [
     // to confirm. Official height is 12 13/16 in; spout reach is approximate.
     spoutAxis: "+z",
   },
+  {
+    sku: "PL-8480",
+    glbUrl: "/models/pelican/pl-8480.glb",
+    unit: "m",
+    // Supplied four-hole bridge assembly: two handle feet, centre spout and
+    // side spray. Re-authored from the source file at 1 unit = 1 ft into the
+    // designer's metre convention, Y-up, with the deck faces on y = 0 and the
+    // origin moved to the centre spout foot. The arch and outlet run toward -X;
+    // the side spray sits toward -Z. Overall height is 17 1/2 in.
+    spoutAxis: "-x",
+  },
 ];
 
 const MODELS = [...PELICAN_FAUCET_MODELS].sort((a, b) => b.sku.length - a.sku.length);
