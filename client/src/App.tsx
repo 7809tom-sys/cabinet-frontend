@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { startVersionWatcher, setVersionNotifier } from "@/lib/versionWatcher";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { installBuildBadge, removeBuildBadge } from "@/lib/buildBadge";
 import { stageAdminDesignerGateBypass } from "@/lib/designerAdminGateBypass";
 import { useReferral } from "@/hooks/useReferral";
 import {
@@ -350,6 +351,17 @@ function AffiliateOwnerScopeGuard({ children }: { children: React.ReactNode }) {
   }, [data?.affiliate?.id, data?.affiliate?.slug, isAuthenticated, loading, user?.role]);
 
   return <>{children}</>;
+}
+
+/** The build stamp (lib/buildBadge.ts) for admins only; removed again if the user is no longer an admin. */
+function AdminBuildBadge() {
+  const { loading, user } = useAuth();
+  const isAdmin = !loading && user?.role === "admin";
+  useEffect(() => {
+    if (isAdmin) installBuildBadge();
+    else removeBuildBadge();
+  }, [isAdmin]);
+  return null;
 }
 
 export default function App() {
@@ -1354,6 +1366,7 @@ export default function App() {
       </Switch>
       <ChatWidget />
       <Toaster />
+      <AdminBuildBadge />
       </ThemeProvider>
       </PreferredProductsProvider>
     </AffiliateOwnerScopeGuard>
