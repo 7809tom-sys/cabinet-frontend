@@ -70,7 +70,7 @@ describe("demo distributor preview page", () => {
 
   it("links the demo from Affiliates admin and from the Vendors tab", () => {
     expect(affiliatesAdminSource).toContain('href="/distributor-preview"');
-    expect(affiliatesAdminSource).toContain("Cabinet Deals Demo Distributor");
+    expect(affiliatesAdminSource).toContain("CabinetDealz Demo Distributor");
     const vendors = groupedTabsSource.indexOf('<TabsContent value="vendors"');
     const next = groupedTabsSource.indexOf('<TabsContent value="approved-vendors"');
     const block = groupedTabsSource.slice(vendors, next);

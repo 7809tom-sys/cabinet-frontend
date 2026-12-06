@@ -38,7 +38,7 @@ describe("vendor email purposes", () => {
     expect(isVendorEmailAddress("not-an-address")).toBe(false);
   });
 
-  it("names the assigned Cabinet Deals staff member", () => {
+  it("names the assigned CabinetDealz staff member", () => {
     expect(vendorInboxAssignedTo({ id: 1, assignedToName: "Dana" })).toBe("Dana");
     expect(vendorInboxAssignedTo({ id: 1, assignedToEmail: "dana@cabinetdealz.com" })).toBe("dana@cabinetdealz.com");
     expect(vendorInboxAssignedTo({ id: 1 })).toBe("Unassigned");

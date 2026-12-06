@@ -18,7 +18,7 @@ describe("DistributorPreview render", () => {
     const html = render(section);
     expect(html.split(DEMO_NOTICE).length - 1).toBe(1);
     expect(html).not.toContain("Demo price, not a quote");
-    expect(html).toContain("Cabinet Deals Demo Distributor");
+    expect(html).toContain("CabinetDealz Demo Distributor");
     expect(html).toContain("Demo Distributor Designer");
   });
 

@@ -41,7 +41,7 @@ describe("dealer-only purchase gate", () => {
     expect(screen.getByText(DEALER_GATE_COPY.framing)).toBeTruthy();
     // jsdom has no geolocation, so the pre-filled demo ZIP (60601) is used.
     await waitFor(() => expect(screen.getByText(DEALER_GATE_COPY.sent("Brindlewood Cabinet Studio"))).toBeTruthy(), { timeout: 4000 });
-    expect(screen.getByText(DEALER_GATE_COPY.final("Cabinet Deals Demo Distributor", "Brindlewood Cabinet Studio"))).toBeTruthy();
+    expect(screen.getByText(DEALER_GATE_COPY.final("CabinetDealz Demo Distributor", "Brindlewood Cabinet Studio"))).toBeTruthy();
     expect(screen.getByText(DEALER_GATE_COPY.other).getAttribute("href")).toBe("/distributor-preview/dealers?zip=60601");
 
     // A different ZIP re-recommends and re-sends.
