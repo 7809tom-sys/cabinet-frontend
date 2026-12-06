@@ -1,5 +1,6 @@
 import { woodGrainTileForFront } from "@shared/woodGrainTiles";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTabletWorkspace } from "@/hooks/useTabletWorkspace";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import * as THREE from "three";
@@ -26,6 +27,7 @@ import {
   THREE_D_FLOATING_COLUMN_TEST_ID,
   THREE_D_VIEWER_COLUMN_CLASS,
   FloatingColumnButton,
+  FloatingColumnLabel,
 } from "./floatingColumn";
 import { Button } from "@/components/ui/button";
 import { FlooringRotationControl } from "./FlooringLayoutPicker";
@@ -15236,6 +15238,44 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
   const [pricingOpen, setPricingOpen] = useState(false);
   const [workspacePanel, setWorkspacePanel] = useState<"catalog" | "view" | "finish" | "room" | "output" | null>(null);
   const [mobileCanvasToolsOpen, setMobileCanvasToolsOpen] = useState(false);
+  // The Canvas controls menu is drawn on document.body at a fixed position next
+  // to its button. Inside the floating column it was clipped to the column's own
+  // width (the column scrolls, so it clips), and only a sliver showed.
+  const canvasToolsButtonRef = useRef<HTMLDivElement | null>(null);
+  const [canvasToolsAnchor, setCanvasToolsAnchor] = useState<{ top: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!mobileCanvasToolsOpen) {
+      setCanvasToolsAnchor(null);
+      return;
+    }
+    const place = () => {
+      const rect = canvasToolsButtonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setCanvasToolsAnchor({
+        top: Math.max(8, rect.top),
+        right: Math.max(8, window.innerWidth - rect.left + 6),
+      });
+    };
+    const closeOnOutside = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.('[data-testid="three-d-mobile-canvas-tools-menu"], [data-testid="three-d-mobile-canvas-tools"]')) return;
+      setMobileCanvasToolsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileCanvasToolsOpen(false);
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileCanvasToolsOpen]);
   const tabletTier = useTabletWorkspace();
   // Tablet overlay: the floating 3D row folds into one "Canvas" menu so the
   // page toolbar is the only bar over the room; fitted fillers collapse to a chip.
@@ -17756,7 +17796,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
    * buttons and nothing juts out. The menu keeps every action and its wording.
    */
   const floatingCanvasMenu = embedded ? (
-    <div className="relative">
+    <div ref={canvasToolsButtonRef} data-testid="three-d-mobile-canvas-tools" className="relative">
       <FloatingColumnButton
         data-testid="three-d-mobile-canvas-tools-trigger"
         label="Canvas controls"
@@ -17766,11 +17806,13 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
         aria-haspopup="true"
       >
         <PanelTop className="h-5 w-5" aria-hidden="true" />
+        <FloatingColumnLabel>Canvas</FloatingColumnLabel>
       </FloatingColumnButton>
-      {mobileCanvasToolsOpen && (
+      {mobileCanvasToolsOpen && canvasToolsAnchor && typeof document !== "undefined" && createPortal(
         <div
           data-testid="three-d-mobile-canvas-tools-menu"
-          className="absolute right-full top-0 z-40 mr-1 w-60 rounded-lg border border-slate-300 bg-white/98 p-1.5 text-xs text-[#1a2744] shadow-xl backdrop-blur"
+          style={{ top: canvasToolsAnchor.top, right: canvasToolsAnchor.right, maxHeight: `calc(100dvh - ${canvasToolsAnchor.top + 8}px)` }}
+          className="fixed z-[9999] w-60 overflow-y-auto overscroll-contain rounded-lg border border-slate-300 bg-white/98 p-1.5 text-xs text-[#1a2744] shadow-xl backdrop-blur"
         >
           {cabinetFinishPreviewOptions.length > 1 && (
             <button type="button" data-testid="three-d-mobile-cabinet-color-toggle" onClick={() => { cycleCabinetPreviewFinish(); setMobileCanvasToolsOpen(false); }} className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left font-semibold text-[#1a2744] hover:bg-muted" aria-pressed={Boolean(selectedCabinetPreviewFinish)}>
@@ -17796,7 +17838,10 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
               {fillerNoticeEntries.map((label) => <p key={`${label.masterCode}-${label.installedWidth}-${label.maximum}-${label.over}`} className="mt-1 truncate font-medium">{label.masterCode} · {formatEighthInches(label.installedWidth)} installed · {formatEighthInches(label.maximum)} max{label.over ? " · OVER MAX" : ""}{label.quantity > 1 ? <> · ×{label.quantity}</> : null}</p>)}
             </div>
           )}
-        </div>
+        </div>,
+        // In browser fullscreen only the fullscreen element is drawn, so the menu
+        // has to live inside it; otherwise it goes on the page body.
+        document.fullscreenElement ?? document.body,
       )}
     </div>
   ) : null;
