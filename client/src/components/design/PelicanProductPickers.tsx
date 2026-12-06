@@ -13,7 +13,7 @@
  */
 import { useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
+import { verifiedPelicanFaucetProfile, verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRight, Waves } from "lucide-react";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
@@ -371,6 +371,9 @@ export function PelicanFaucetPicker({
   const quickChoices = configurations.slice(0, initialCount);
   const visibleConfigurations = showAll ? configurations : quickChoices;
   const label = kind === "vanity" ? "vanity faucets" : "kitchen faucets";
+  const hasMeshDerivedPreview = faucets.some(
+    (item) => verifiedPelicanFaucetProfile(item.pelicanCode)?.meshDerivedDimensions === true,
+  );
 
   return (
     <section data-testid="pelican-faucet-picker" className="space-y-2">
@@ -399,6 +402,11 @@ export function PelicanFaucetPicker({
         </div>
       ) : (
         <>
+          {hasMeshDerivedPreview && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[9px] leading-snug text-amber-950">
+              PL-8480 is rendered from the supplied 3D preview. Pelican&apos;s final dimension drawing is still pending.
+            </p>
+          )}
           <p className="text-[10px] leading-snug text-muted-foreground">
             {kind === "vanity"
               ? "Every vanity faucet is listed — single hole, 4″ centerset, and 8″ widespread. Choose a finish, then use it to attach that exact finish, image, price, and measured fixture profile."

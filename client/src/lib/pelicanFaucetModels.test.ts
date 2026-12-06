@@ -61,6 +61,20 @@ describe("Pelican faucet mesh registry", () => {
     }
   });
 
+  it("maps every PL-8480 finish code onto the four-hole bridge mesh", () => {
+    for (const code of ["PL-8480", "PL-8480 BG", "pl-8480 bn", "PL-8480-CHR", "PL-8480 MB"]) {
+      expect(designerPelicanFaucetModel({ pelicanFaucetCode: code }), code).toMatchObject({
+        sku: "PL-8480",
+        glbUrl: "/models/pelican/pl-8480.glb",
+        unit: "m",
+        spoutAxis: "-x",
+      });
+    }
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8480-fountain-bridge-matte-black",
+    })?.glbUrl).toBe("/models/pelican/pl-8480.glb");
+  });
+
   it("finds the PL-8237 mesh from the profile id a placed sink stores", () => {
     expect(designerPelicanFaucetModel({
       pelicanFaucetProfileId: "pelican-pl-8237-fountain-standard-arc-brushed-nickel",

@@ -75,12 +75,20 @@ export type VerifiedPelicanFaucetProfile = {
    * "centerset-4" and "widespread-8" are three-hole deck installs. They are the
    * two Pelican vanity faucet form factors the specification sheets document with
    * a hole count and spread; "single-hole" is unchanged for kitchen and vanity.
+   * "deck-bridge" is a four-hole deck assembly (two supplies, spout, side spray)
+   * and is never treated as a single-hole or wall fixture.
    */
-  installation: "single-hole" | "wall-mounted-8-inch-center" | "centerset-4" | "widespread-8";
+  installation: "single-hole" | "wall-mounted-8-inch-center" | "centerset-4" | "widespread-8" | "deck-bridge";
   overallHeightIn: number;
   spoutLengthIn: number;
   spoutHeightIn: number;
-  profile: "pull-down" | "standard-arc" | "pull-out" | "articulated-swing" | "wall-mounted-bridge";
+  profile: "pull-down" | "standard-arc" | "pull-out" | "articulated-swing" | "wall-mounted-bridge" | "bridge";
+  /**
+   * True only on a profile whose proportions were derived from a supplied
+   * preview mesh rather than a published manufacturer dimension sheet. It may
+   * be drawn and priced in the Designer, but it is not an installation claim.
+   */
+  meshDerivedDimensions?: true;
   finish: "brushed-nickel" | "matte-black" | "brushed-gold" | "chrome" | "oil-rubbed-bronze";
   /** Required only by a source-documented 8-inch-center wall-mounted faucet. */
   centerSpreadIn?: number;
@@ -606,6 +614,31 @@ const VERIFIED_PELICAN_FAUCETS: Record<string, VerifiedPelicanFaucetProfile> = {
     id: "pelican-pl-8257-fountain-pull-down-matte-black", pelicanCode: "PL-8257 MB", name: "PL-8257 Fountain Series Pull-Down Kitchen Faucet — Matte Black",
     installation: "single-hole", overallHeightIn: 17.75, spoutLengthIn: 8.25, spoutHeightIn: 9.5, profile: "pull-down", finish: "matte-black",
     specificationUrl: "https://cdn.accentuate.io/8105530785932/1744290070437/PL-8257.pdf?v=1744290070437",
+  },
+  // PL-8480 does not have a published dimensional drawing yet. The supplied
+  // preview mesh is authored at 1 unit = 1 foot and measures 17 1/2 in tall,
+  // with a 7 7/8 in reach and a 12 5/8 in outlet height. These proportions let
+  // the designer show the exact four-hole bridge assembly that was supplied;
+  // the profile is flagged so no caller mistakes it for a sheet-measured item.
+  "PL-8480 BG": {
+    id: "pelican-pl-8480-fountain-bridge-brushed-gold", pelicanCode: "PL-8480 BG", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Brushed Gold",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "brushed-gold", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
+  "PL-8480 BN": {
+    id: "pelican-pl-8480-fountain-bridge-brushed-nickel", pelicanCode: "PL-8480 BN", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Brushed Nickel",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "brushed-nickel", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
+  "PL-8480 CHR": {
+    id: "pelican-pl-8480-fountain-bridge-chrome", pelicanCode: "PL-8480 CHR", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Chrome",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "chrome", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
+  "PL-8480 MB": {
+    id: "pelican-pl-8480-fountain-bridge-matte-black", pelicanCode: "PL-8480 MB", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Matte Black",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "matte-black", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
   },
   "PL-8410 BN": {
     id: "pelican-pl-8410-fountain-wall-mounted-brushed-nickel", pelicanCode: "PL-8410 BN", name: "PL-8410 Fountain Series Wall-Mounted Kitchen Faucet — Brushed Nickel",

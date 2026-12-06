@@ -12536,28 +12536,77 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       addFixtureNode(joint);
     });
   }
-  if (faucetForm !== "standard-arc") {
+  if (faucetForm !== "standard-arc" && faucetForm !== "bridge") {
     const sprayHead = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.04, faucetForm === "pull-out" ? 0.17 : 0.23, 16), faucetMaterial);
     sprayHead.position.set(faucet.x + forward.x * reach, countertopTop + outletHeight, faucet.z + forward.z * reach);
     sprayHead.userData = { sinkFaucetSprayHead: true, fixtureDetail: true, pelicanFaucetProfileId: sink.pelicanFaucetProfileId, faucetForm };
     addFixtureNode(sprayHead);
   }
-  const handleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.18, 16), faucetMaterial);
-  handleBase.position.set(faucet.x + side.x * 0.12, countertopTop + 0.14, faucet.z + side.z * 0.12);
-  handleBase.userData = { sinkFaucetHandleBase: true, fixtureDetail: true };
-  // `addFixtureNode` converts a rotated sink's world-space part into the
-  // fixture group's local coordinates in place. Capture the intended handle
-  // position before attaching the base so a 90°/270° sink cannot reuse its
-  // already-local coordinates as though they were world coordinates.
-  const handleWorldX = faucet.x + side.x * 0.145;
-  const handleWorldZ = faucet.z + side.z * 0.145;
-  addFixtureNode(handleBase);
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.035), faucetMaterial);
-  handle.position.set(handleWorldX, countertopTop + 0.29, handleWorldZ);
-  handle.rotation.z = side.x * -0.32;
-  handle.rotation.x = side.z * 0.32;
-  handle.userData = { sinkFaucetHandle: true, fixtureDetail: true };
-  addFixtureNode(handle);
+  if (faucetForm === "bridge") {
+    // Four-hole bridge fallback. The supplied manufacturer mesh replaces this
+    // assembly once it loads; this keeps the two valve feet, the bridge rail,
+    // the levers and the side spray recognisable if that file cannot arrive.
+    const spread = 0.84;
+    for (const end of [-1, 1] as const) {
+      const handleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.22, 16), faucetMaterial);
+      handleBase.position.set(
+        faucet.x + side.x * end * spread * 0.5,
+        countertopTop + 0.11,
+        faucet.z + side.z * end * spread * 0.5,
+      );
+      handleBase.userData = { sinkFaucetHandleBase: true, bridgeFaucetFallback: true, fixtureDetail: true };
+      addFixtureNode(handleBase);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.22, 0.035), faucetMaterial);
+      lever.position.set(
+        faucet.x + side.x * end * (spread * 0.5 + 0.035),
+        countertopTop + 0.35,
+        faucet.z + side.z * end * (spread * 0.5 + 0.035),
+      );
+      lever.rotation.z = side.x * end * -0.42;
+      lever.rotation.x = side.z * end * -0.42;
+      lever.userData = { sinkFaucetHandle: true, bridgeFaucetFallback: true, fixtureDetail: true };
+      addFixtureNode(lever);
+    }
+    const bridgeRail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, spread, 16), faucetMaterial);
+    bridgeRail.position.set(faucet.x, countertopTop + 0.26, faucet.z);
+    bridgeRail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(side.x, 0, side.z).normalize());
+    bridgeRail.userData = { sinkFaucetBridgeRail: true, bridgeFaucetFallback: true, fixtureDetail: true };
+    addFixtureNode(bridgeRail);
+    const sprayDistance = 1.22;
+    const sprayBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34, 16), faucetMaterial);
+    sprayBase.position.set(
+      faucet.x + side.x * sprayDistance,
+      countertopTop + 0.17,
+      faucet.z + side.z * sprayDistance,
+    );
+    sprayBase.userData = { sinkFaucetSideSprayBase: true, bridgeFaucetFallback: true, fixtureDetail: true };
+    addFixtureNode(sprayBase);
+    const sprayHead = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.05, 0.24, 16), faucetMaterial);
+    sprayHead.position.set(
+      faucet.x + side.x * sprayDistance + forward.x * 0.04,
+      countertopTop + 0.47,
+      faucet.z + side.z * sprayDistance + forward.z * 0.04,
+    );
+    sprayHead.userData = { sinkFaucetSideSprayHead: true, bridgeFaucetFallback: true, fixtureDetail: true };
+    addFixtureNode(sprayHead);
+  } else {
+    const handleBase = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.18, 16), faucetMaterial);
+    handleBase.position.set(faucet.x + side.x * 0.12, countertopTop + 0.14, faucet.z + side.z * 0.12);
+    handleBase.userData = { sinkFaucetHandleBase: true, fixtureDetail: true };
+    // `addFixtureNode` converts a rotated sink's world-space part into the
+    // fixture group's local coordinates in place. Capture the intended handle
+    // position before attaching the base so a 90°/270° sink cannot reuse its
+    // already-local coordinates as though they were world coordinates.
+    const handleWorldX = faucet.x + side.x * 0.145;
+    const handleWorldZ = faucet.z + side.z * 0.145;
+    addFixtureNode(handleBase);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.035), faucetMaterial);
+    handle.position.set(handleWorldX, countertopTop + 0.29, handleWorldZ);
+    handle.rotation.z = side.x * -0.32;
+    handle.rotation.x = side.z * 0.32;
+    handle.userData = { sinkFaucetHandle: true, fixtureDetail: true };
+    addFixtureNode(handle);
+  }
   // A registered faucet mesh replaces this measured assembly once it loads.
   // The tube, base, and handle stay up while the file is in flight, and they
   // stay for good if this faucet has no mesh or the file fails.
