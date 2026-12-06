@@ -1,5 +1,5 @@
 // ─── Demo distributor: "Everything you get" feature list ─────────────────────
-// One entry per real Cabinet Deals feature a distributor would get. Every entry
+// One entry per real CabinetDealz feature a distributor would get. Every entry
 // names the repo file it mirrors (`mirrors`, paths relative to the repo root);
 // demoDistributorFeatures.test.ts checks each path exists, so nothing here can
 // describe a feature the codebase does not have.

@@ -30,6 +30,6 @@ describe("demo dealers", () => {
 
   it("uses Tom's copy", () => {
     expect(DEALER_GATE_COPY.headline).toBe("Sorry, but you can only buy cabinets from our approved dealers.");
-    expect(DEALER_GATE_COPY.final("Cabinet Deals Demo Distributor", "Brindlewood Cabinet Studio")).toBe("Cabinet Deals Demo Distributor will contact you shortly to connect you with Brindlewood Cabinet Studio and get your price.");
+    expect(DEALER_GATE_COPY.final("CabinetDealz Demo Distributor", "Brindlewood Cabinet Studio")).toBe("CabinetDealz Demo Distributor will contact you shortly to connect you with Brindlewood Cabinet Studio and get your price.");
   });
 });
