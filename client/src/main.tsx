@@ -27,12 +27,11 @@ installStaleChunkReload();
 installHistoryIndex();
 
 /**
- * Temporary production diagnostics: a visible build stamp and a red banner for
- * uncaught errors. They exist so a broken deploy or a stale tab can be
- * identified from a screenshot instead of the browser console.
+ * Temporary production diagnostics: a red banner for uncaught errors, so a
+ * broken deploy or a stale tab can be identified from a screenshot instead of
+ * the browser console. The build stamp is in lib/buildBadge.ts and is shown to
+ * admins only (App.tsx AdminBuildBadge).
  */
-const BUILD_ID = "2026-12-04T01:30Z";
-
 function showFatal(message: string) {
   try {
     if (document.getElementById("cd-fatal-banner")) return;
@@ -48,31 +47,11 @@ function showFatal(message: string) {
   }
 }
 
-function installBuildBadge() {
-  try {
-    if (document.getElementById("cd-build-badge")) return;
-    const badge = document.createElement("div");
-    badge.id = "cd-build-badge";
-    badge.textContent = `build ${BUILD_ID}`;
-    badge.style.cssText =
-      "position:fixed;left:8px;bottom:8px;z-index:2147483647;background:rgba(17,24,39,.75);" +
-      "color:#fff;font:11px/1.2 monospace;padding:3px 6px;border-radius:4px;pointer-events:none;opacity:.8";
-    document.body.appendChild(badge);
-  } catch {
-    /* diagnostics must never break the app */
-  }
-}
-
 window.addEventListener("error", (event) => showFatal(event.message || "Unknown error"));
 window.addEventListener("unhandledrejection", (event) => {
   const reason = event.reason;
   showFatal(reason instanceof Error ? reason.message : String(reason));
 });
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", installBuildBadge);
-} else {
-  installBuildBadge();
-}
 
 const queryClient = new QueryClient();
 
