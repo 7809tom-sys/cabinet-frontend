@@ -31,6 +31,17 @@ describe("3D cabinet movement controls on mobile", () => {
     expect(source).toContain('hidden max-w-[calc(100%-10rem)]');
   });
 
+  it("draws the Canvas controls menu outside the scrolling column so it is never clipped", () => {
+    const menuStart = source.indexOf('data-testid="three-d-mobile-canvas-tools-menu"');
+    const menu = source.slice(menuStart - 200, menuStart + 700);
+
+    expect(menu).toContain("createPortal(");
+    expect(menu).toContain("fixed z-[9999]");
+    expect(menu).not.toContain("absolute right-full");
+    expect(source).toContain("document.fullscreenElement ?? document.body");
+    expect(source).toContain("<FloatingColumnLabel>Canvas</FloatingColumnLabel>");
+  });
+
   it("keeps Room controls inside the viewport as a compact desktop dialog or a scrollable touch sheet", () => {
     expect(source).toContain('data-testid={workspacePanel === "room" ? "three-d-room-controls-sheet" : "three-d-workspace-sheet"}');
     expect(source).toContain('max-h-[calc(100dvh-0.75rem)] overflow-y-auto overscroll-contain');
