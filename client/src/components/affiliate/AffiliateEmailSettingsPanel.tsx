@@ -35,6 +35,7 @@ import {
 } from "@shared/affiliateEmailSettings";
 import { AffiliateEmailConfiguredBadge, AffiliateEmailSetupGuide } from "./AffiliateEmailSetupGuide";
 import { AffiliateDomainMailGuide } from "./AffiliateDomainMailGuide";
+import { AffiliateCartRemindersCard } from "./AffiliateCartRemindersCard";
 
 type Props = {
   /** The store whose mailbox this is. The server re-checks ownership. */
@@ -346,6 +347,8 @@ export function AffiliateEmailSettingsPanel({ affiliateId, canEdit, storeName, o
           </div>
         </CardContent>
       </Card>
+
+      <AffiliateCartRemindersCard affiliateId={affiliateId} />
 
       <Card>
         <CardHeader className="pb-4">
