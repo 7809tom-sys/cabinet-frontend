@@ -360,6 +360,8 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
           companyName: companyName.trim() || undefined,
           storeScope: signupStoreScope(),
           ...(affiliate ? {
+            // server creates the affiliate's own store on first sign-in
+            signupAffiliate: true,
             agreementVersion,
             agreementAcceptedAt: new Date().toISOString(),
           } : {}),

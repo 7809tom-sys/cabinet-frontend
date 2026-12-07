@@ -26,6 +26,8 @@ export type TrackedOrder = {
   lines: Array<{ description: string; code: string | null; qty: number; unitPrice: number | null; linePrice: number | null }>;
   invoice: {
     merchandise: number;
+    /** Order-level coupon or manual discount, in dollars. */
+    discount?: number;
     tax: number | null;
     freight: number;
     total: number | null;
@@ -180,6 +182,9 @@ export function OrderTrackingPanel({
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 <div><dt className="text-muted-foreground">Merchandise</dt><dd className="font-medium tabular-nums">{money(order.invoice.merchandise)}</dd></div>
+                {(order.invoice.discount ?? 0) > 0 ? (
+                  <div><dt className="text-muted-foreground">Discount</dt><dd className="font-medium tabular-nums text-emerald-700">-{money(order.invoice.discount)}</dd></div>
+                ) : null}
                 <div><dt className="text-muted-foreground">Freight</dt><dd className="font-medium tabular-nums">{money(order.invoice.freight)}</dd></div>
                 <div><dt className="text-muted-foreground">Tax</dt><dd className="font-medium tabular-nums">{money(order.invoice.tax)}</dd></div>
                 <div><dt className="text-muted-foreground">Invoice total</dt><dd className="font-semibold tabular-nums">{money(order.invoice.total)}</dd></div>
