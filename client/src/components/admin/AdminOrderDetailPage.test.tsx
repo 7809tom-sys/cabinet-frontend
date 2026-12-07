@@ -7,6 +7,18 @@ const markVerified = vi.hoisted(() => vi.fn());
 const markSigned = vi.hoisted(() => vi.fn());
 const sendOrderReceivedEmail = vi.hoisted(() => vi.fn());
 const invalidate = vi.hoisted(() => vi.fn());
+const paymentLinkState = vi.hoisted(() => ({
+  sends: [] as Array<{
+    id: number;
+    sentAt: string;
+    emailedTo: string | null;
+    amountCents: number;
+    offerText: string | null;
+    stripeCouponName: string | null;
+    designPdfAttached: boolean;
+  }>,
+  mutate: vi.fn(),
+}));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -20,12 +32,36 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: () => ({ orders: { adminListWithPoSkus: { invalidate } } }),
     qbo: { syncOrder: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) } },
     orders: {
-      adminPaymentLink: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+      adminPaymentLink: {
+        useMutation: (options?: { onSuccess?: (value: {
+          url: string;
+          emailedTo: string;
+          sentAt: string;
+          designPdfAttached: boolean;
+          offerText: string | null;
+          recorded: boolean;
+        }) => void }) => ({
+          mutate: (input: { id: number; offerText?: string; couponId?: string }) => {
+            paymentLinkState.mutate(input);
+            options?.onSuccess?.({
+              url: "https://checkout.stripe.com/c/pay/cs_test_mock",
+              emailedTo: "tom@example.com",
+              sentAt: "2026-12-07T23:09:00.000Z",
+              designPdfAttached: false,
+              offerText: input.offerText ?? null,
+              recorded: true,
+            });
+          },
+          isPending: false,
+        }),
+      },
+      paymentLinkSends: { useQuery: () => ({ data: paymentLinkState.sends, isLoading: false }) },
+      paymentLinkCoupons: { useQuery: () => ({ data: [], isLoading: false }) },
       confirm: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       resendDistributorEmail: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
       markVerified: {
-        useMutation: (options?: { onSuccess?: () => void }) => ({
-          mutate: (input: unknown) => { markVerified(input); options?.onSuccess?.(); },
+        useMutation: (options?: { onSuccess?: (value: { customerEmailError?: string; customerEmailSentTo?: string }) => void }) => ({
+          mutate: (input: unknown) => { markVerified(input); options?.onSuccess?.({}); },
           isPending: false,
         }),
       },
@@ -111,6 +147,8 @@ afterEach(() => {
   markSigned.mockReset();
   sendOrderReceivedEmail.mockReset();
   invalidate.mockReset();
+  paymentLinkState.mutate.mockReset();
+  paymentLinkState.sends = [];
   confirmSpy.mockRestore();
 });
 
@@ -398,5 +436,53 @@ describe("status attribution on the order page", () => {
     expect(screen.getByTestId("order-activity-timeline")).toBeTruthy();
     expect(screen.getByTestId("order-activity-verified").textContent).toContain("Selena Ortiz approved the order");
     expect(screen.getByTestId("order-activity-purchased").textContent).toContain("Tom Reaves bought cabinets");
+  });
+});
+
+describe("send payment link", () => {
+  it("asks for an optional offer and does not send until the admin confirms", () => {
+    render(<AdminOrderDetailPage order={order({ kitchenDesignId: null, paidAt: null })} onBack={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("admin-order-send-payment-link"));
+    expect(screen.getByTestId("admin-payment-link-dialog")).toBeTruthy();
+    expect(screen.getByTestId("admin-payment-link-offer")).toHaveProperty("value", "");
+    expect(screen.getByTestId("admin-payment-link-design-note").textContent).toContain("no saved design");
+    expect(screen.getByTestId("admin-payment-link-preview").textContent).toContain("thirty percent (30%)");
+    expect(paymentLinkState.mutate).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId("admin-payment-link-offer"), { target: { value: "Free touch-up kit" } });
+    fireEvent.click(screen.getByTestId("admin-payment-link-confirm"));
+    expect(paymentLinkState.mutate).toHaveBeenCalledWith({ id: 18, offerText: "Free touch-up kit", couponId: undefined });
+    const sent = screen.getByTestId("admin-order-payment-link-sent");
+    expect(sent.textContent).toContain("Payment link sent");
+    expect(sent.textContent).toContain(new Date("2026-12-07T23:09:00.000Z").toLocaleString());
+    expect(sent.textContent).toContain("Free touch-up kit");
+  });
+
+  it("shows earlier sends under the latest one", () => {
+    paymentLinkState.sends = [
+      {
+        id: 2,
+        sentAt: "2026-12-07T23:09:00.000Z",
+        emailedTo: "tom@example.com",
+        amountCents: 52074,
+        offerText: null,
+        stripeCouponName: null,
+        designPdfAttached: true,
+      },
+      {
+        id: 1,
+        sentAt: "2026-12-01T15:00:00.000Z",
+        emailedTo: "tom@example.com",
+        amountCents: 52074,
+        offerText: "Call before paying",
+        stripeCouponName: null,
+        designPdfAttached: true,
+      },
+    ];
+    render(<AdminOrderDetailPage order={order({ kitchenDesignId: 44, paidAt: null })} onBack={vi.fn()} />);
+    expect(screen.getByTestId("admin-order-payment-link-sent").textContent).toContain("Payment link sent");
+    expect(screen.getByTestId("admin-order-payment-link-history").textContent).toContain("Also sent");
+    expect(screen.getByTestId("admin-order-payment-link-history").textContent).toContain("Call before paying");
+    fireEvent.click(screen.getByTestId("admin-order-send-payment-link"));
+    expect(screen.getByTestId("admin-payment-link-design-note").textContent).toContain("Design PDF attached");
   });
 });
