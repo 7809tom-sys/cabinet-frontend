@@ -173,7 +173,7 @@ describe("PL-8203 mesh placement", () => {
     const added: THREE.Object3D[] = [];
     const model = attachPelicanFaucetMesh(
       {
-        pelicanFaucetCode: "PL-8207 BN",
+        pelicanFaucetCode: "PL-8248 BN",
         x: 1, y: 3, z: 2, forwardX: 0, forwardZ: 1,
       },
       nickel(),
@@ -436,7 +436,7 @@ describe("designer fallback", () => {
   it("still draws a procedural faucet for a model that has no mesh", () => {
     const root = new THREE.Group();
     addSinkFixture(root, {
-      uid: "pelican-pl-8207",
+      uid: "pelican-pl-8248",
       type: "single",
       x: 24,
       y: 48,
@@ -444,19 +444,19 @@ describe("designer fallback", () => {
       depth: 18,
       faucet: true,
       wallSide: "top",
-      pelicanFaucetProfileId: "pelican-pl-8207-fountain-pull-down-brushed-nickel",
-      pelicanFaucetProductName: "PL-8207 BN",
-      faucetOverallHeight: 26.125,
-      faucetSpoutLength: 7.6875,
-      faucetSpoutHeight: 6.5,
+      pelicanFaucetProfileId: "pelican-pl-8248-fountain-pull-out-brushed-nickel",
+      pelicanFaucetProductName: "PL-8248 BN",
+      faucetOverallHeight: 12.375,
+      faucetSpoutLength: 10.0625,
+      faucetSpoutHeight: 10.875,
       faucetFinish: "brushed-nickel",
-      faucetForm: "pull-down",
+      faucetForm: "pull-out",
     } as never);
     let spout: THREE.Object3D | null = null;
     let holder = false;
     root.traverse((node) => {
       if (node.name === "pelican-faucet-mesh") holder = true;
-      if (node.userData.sinkFaucetSpout === true && node.userData.faucetForm === "pull-down") spout = node;
+      if (node.userData.sinkFaucetSpout === true && node.userData.faucetForm === "pull-out") spout = node;
     });
     expect(spout).not.toBeNull();
     expect((spout as THREE.Object3D | null)?.visible).toBe(true);
@@ -466,6 +466,7 @@ describe("designer fallback", () => {
 
 const PL_8480 = path.resolve("client/public/models/pelican/pl-8480.glb");
 const PL_8330 = path.resolve("client/public/models/pelican/pl-8330.glb");
+const PL_8207 = path.resolve("client/public/models/pelican/pl-8207.glb");
 const PL_8237 = path.resolve("client/public/models/pelican/pl-8237.glb");
 const PL_8237_HEIGHT_IN = 12.8125;
 const FINISH_MATERIALS: Record<string, { finish: string; color: string; metalness: number; roughness: number }> = {
@@ -658,5 +659,60 @@ describe("shipped PL-8330 centerset file", () => {
     holder.updateMatrixWorld(true);
     const mounted = new THREE.Box3().setFromObject(holder);
     expect((mounted.max.y - mounted.min.y) * 12).toBeCloseTo(8.125, 1);
+  });
+});
+
+describe("shipped PL-8207 pull-down file", () => {
+  it("is the supplied 20k-triangle mesh, 26 1/8 in tall, base on the origin, spray toward +Z", async () => {
+    expect(fs.existsSync(PL_8207)).toBe(true);
+    const buffer = fs.readFileSync(PL_8207);
+    expect(buffer.byteLength).toBeGreaterThan(250_000);
+    expect(buffer.byteLength).toBeLessThan(450_000);
+    const data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      new GLTFLoader().parse(data, "", resolve as never, reject);
+    });
+    let triangles = 0;
+    gltf.scene.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const position = mesh.geometry.getAttribute("position");
+      const index = mesh.geometry.getIndex();
+      triangles += (index ? index.count : position.count) / 3;
+    });
+    expect(triangles).toBe(19_998);
+
+    const root = new THREE.Group();
+    root.add(gltf.scene);
+    orientPelicanFaucetMesh(root);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    expect(size.y * 12).toBeCloseTo(26.125, 2);
+    expect(bounds.min.y * 12).toBeCloseTo(0, 2);
+    expect(size.x * 12).toBeCloseTo(4.75, 1);
+    // The photo-generated source is deeper than the published 7 11/16 in reach;
+    // keep its proportions but confirm the arch and spray head run toward +Z.
+    expect(bounds.max.z * 12).toBeGreaterThan(9);
+    expect(size.z * 12).toBeGreaterThan(10);
+
+    const placed = placePelicanFaucet(root, 0, 1, "+z");
+    placed.updateMatrixWorld(true);
+    const turned = new THREE.Box3().setFromObject(placed);
+    expect(turned.max.z * 12).toBeGreaterThan(9);
+    expect(turned.min.y * 12).toBeCloseTo(0, 2);
+
+    const holder = new THREE.Group();
+    new THREE.Group().add(holder);
+    const spout = proceduralSpout();
+    expect(mountPelicanFaucetMesh(holder, root, [spout], {
+      forwardX: 0,
+      forwardZ: 1,
+      spoutAxis: "+z",
+      material: nickel(),
+    })).toBe(true);
+    expect(spout.visible).toBe(false);
+    holder.updateMatrixWorld(true);
+    const mounted = new THREE.Box3().setFromObject(holder);
+    expect((mounted.max.y - mounted.min.y) * 12).toBeCloseTo(26.125, 2);
   });
 });
