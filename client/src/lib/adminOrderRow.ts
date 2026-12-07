@@ -86,6 +86,8 @@ export type AdminOrderRow = Omit<AdminOrderMoneyInput, "lineItems" | "originator
   dealerCompany?: string | null;
   accountName?: string | null;
   paidAt?: string | Date | null;
+  /** Saved plan for this order. Null when the order was not started from a design. */
+  kitchenDesignId?: number | null;
   imageGeneratedCount?: number | null;
   lastImageGeneratedAt?: string | Date | null;
   shipments?: AdminOrderShipmentFact[];

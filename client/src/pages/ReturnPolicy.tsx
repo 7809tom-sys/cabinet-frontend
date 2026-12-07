@@ -1,4 +1,11 @@
+import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel";
+
 export default function ReturnPolicy() {
+  const affiliateLabel = useAffiliatePolicyLabel();
+  const clark = policyName(affiliateLabel, "Clark & Son");
+  const clarkCabinets = policyName(affiliateLabel, "Clark & Son Cabinets");
+  const forevermark = policyName(affiliateLabel, "Forevermark Cabinetry");
+  const warrantor = affiliateLabel ?? "TSG";
   return (
     <div className="max-w-3xl mx-auto px-4 py-16">
       <h1 className="text-3xl font-bold text-foreground mb-2">Return Policy &amp; Warranty</h1>
@@ -10,17 +17,16 @@ export default function ReturnPolicy() {
         <section>
           <h2 className="text-xl font-semibold mb-3">Overview</h2>
           <p className="text-muted-foreground leading-relaxed">
-            CabinetDealz acts as an authorized dealer for the cabinet manufacturers listed below.
-            All returns, exchanges, and warranty claims are governed directly by the policies of the
-            manufacturer who fulfilled your order, reproduced in full below. CabinetDealz facilitates
-            the claims process on your behalf and will work with you and the vendor to resolve any issues.
+            {affiliateLabel
+              ? `${affiliateLabel} will work with you and the manufacturer who fulfilled your order. The manufacturer's return and warranty terms are below.`
+              : "CabinetDealz acts as an authorized dealer for the cabinet manufacturers listed below. All returns, exchanges, and warranty claims are governed directly by the policies of the manufacturer who fulfilled your order, reproduced in full below. CabinetDealz facilitates the claims process on your behalf and will work with you and the vendor to resolve any issues."}
           </p>
         </section>
 
         {/* ── Clark & Son — Return / Refund Policy ─────────────────────────── */}
         <section>
-          <h2 className="text-xl font-semibold mb-1">Clark &amp; Son Cabinets — Return / Refund Policy</h2>
-          <p className="text-xs text-muted-foreground mb-4">Effective 08/01/2022 · Source: clarkandsoninc.com</p>
+          <h2 className="text-xl font-semibold mb-1">{clarkCabinets} — Return / Refund Policy</h2>
+          {affiliateLabel ? null : <p className="text-xs text-muted-foreground mb-4">Effective 08/01/2022 · Source: clarkandsoninc.com</p>}
 
           <p className="text-muted-foreground leading-relaxed mb-4">
             You may return most new, unopened items within 30 days of delivery for a full refund or credit.
@@ -39,7 +45,7 @@ export default function ReturnPolicy() {
             </li>
             <li>
               The customer must note on the Delivery Receipt that there are damages to the packages to
-              receive a refund or replacement. If the customer does not sign the POD, Clark &amp; Son will
+              receive a refund or replacement. If the customer does not sign the POD, {clark} will
               deny your claim.
             </li>
             <li>
@@ -47,7 +53,7 @@ export default function ReturnPolicy() {
               file a claim within 90 days of delivery. If you are going to return the items, this must be
               done within 90 days of receiving your order. If we do not receive the return within 90 days,
               you will be charged the full amount of the replacement order. If you do not open a claim
-              within 90 days of receiving your order, Clark &amp; Son will deny your claim.
+              within 90 days of receiving your order, {clark} will deny your claim.
             </li>
             <li>
               The claims department will make the decision as to whether you will need to return the items
@@ -60,7 +66,7 @@ export default function ReturnPolicy() {
             </li>
             <li>We do not take back assembled or installed cabinets.</li>
             <li>
-              There will be a <strong className="text-foreground">20% restocking fee</strong> for any
+              There will be a <strong className="text-foreground">restocking fee of thirty percent (30%)</strong> for any
               items returned if the return is not due to damages.
             </li>
           </ol>
@@ -69,7 +75,7 @@ export default function ReturnPolicy() {
           <ol className="list-decimal pl-5 space-y-2 text-muted-foreground mb-4">
             <li>
               If an order is requested to be changed or cancelled after it has been approved by the customer
-              and gone into fulfillment, there will be a 20% charge for restocking the items and a new order
+              and gone into fulfillment, there will be a restocking fee of thirty percent (30%) for the items and a new order
               will be created for the additional items requested.
             </li>
             <li>
@@ -92,7 +98,7 @@ export default function ReturnPolicy() {
             <li>Specify whether you want a credit or replacement</li>
           </ol>
 
-          <h3 className="font-semibold mb-2">Clark &amp; Son — 5 Year Limited Warranty</h3>
+          <h3 className="font-semibold mb-2">{clark} — 5 Year Limited Warranty</h3>
           <p className="text-muted-foreground leading-relaxed mb-3">
             Vendor warrants to the original consumer purchaser that cabinetry, door hinges, and drawer
             glides will be free from defects in material and workmanship under normal use and service for
@@ -153,12 +159,12 @@ export default function ReturnPolicy() {
 
         {/* ── Forevermark Cabinetry — Limited Warranty ─────────────────────── */}
         <section>
-          <h2 className="text-xl font-semibold mb-1">Forevermark Cabinetry — Limited Warranty</h2>
-          <p className="text-xs text-muted-foreground mb-4">Source: TSG, LLC d/b/a Forevermark Cabinetry</p>
+          <h2 className="text-xl font-semibold mb-1">{forevermark} — Limited Warranty</h2>
+          {affiliateLabel ? null : <p className="text-xs text-muted-foreground mb-4">Source: TSG, LLC d/b/a Forevermark Cabinetry</p>}
 
           <p className="text-muted-foreground leading-relaxed mb-4">
-            Forevermark Cabinetry offers a limited warranty on cabinetry parts and hardware to the
-            original consumer purchaser. This warranty guarantees that Forevermark cabinetry products
+            {affiliateLabel ? `${affiliateLabel} offers a limited warranty` : "Forevermark Cabinetry offers a limited warranty"} on cabinetry parts and hardware to the
+            original consumer purchaser. This warranty guarantees that these cabinetry products
             will be free from manufacturer defects and unavoidable defects in material and workmanship
             under normal residential use.
           </p>
@@ -182,7 +188,7 @@ export default function ReturnPolicy() {
           <h3 className="font-semibold mb-2">What Is Covered</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
             This limited warranty covers manufacturing defects in materials and workmanship under normal
-            use and service. TSG, LLC d/b/a Forevermark Cabinetry, at its sole discretion, will repair
+            use and service. {affiliateLabel ?? "TSG, LLC d/b/a Forevermark Cabinetry"}, at its sole discretion, will repair
             or replace defective cabinetry or components proven to be defective within the warranty
             period.
           </p>
@@ -201,7 +207,7 @@ export default function ReturnPolicy() {
 
           <h3 className="font-semibold mb-2">Wood Disclaimer</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            Forevermark cabinets are constructed from solid wood and wood veneers on plywood. Natural
+            These cabinets are constructed from solid wood and wood veneers on plywood. Natural
             variations in color, grain, and texture are inherent to wood products and are not considered
             defects. Newly produced cabinets may not match existing cabinetry due to natural aging and
             color changes.
@@ -209,28 +215,28 @@ export default function ReturnPolicy() {
 
           <h3 className="font-semibold mb-2">Inspection &amp; Claims</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            TSG reserves the right to inspect any alleged defects in the field to determine whether
+            {warrantor} reserves the right to inspect any alleged defects in the field to determine whether
             repair or replacement is appropriate. Defective products should not be returned unless
-            expressly requested by TSG. Photographs may be required for claim evaluation.
+            expressly requested by {warrantor}. Photographs may be required for claim evaluation.
           </p>
 
           <h3 className="font-semibold mb-2">Warranty Claims Process</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
             Warranty claims must be submitted through the dealer or distributor from whom the product
             was purchased. Proof of purchase is required. Claims cannot be submitted directly by the
-            original consumer purchaser to Forevermark Cabinetry.
+            original consumer purchaser to {forevermark}.
           </p>
 
           <h3 className="font-semibold mb-2">Replacement Policy</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            If a product is discontinued or unavailable, TSG may replace it with a comparable product.
+            If a product is discontinued or unavailable, {warrantor} may replace it with a comparable product.
             Replacement products may differ in appearance from the original and are subject to
             availability.
           </p>
 
           <h3 className="font-semibold mb-2">Limitation of Liability</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            This warranty is limited exclusively to repair or replacement of defective products. TSG
+            This warranty is limited exclusively to repair or replacement of defective products. {warrantor}
             shall not be liable for incidental, consequential, or special damages including, but not
             limited to, loss of profits, loss of business opportunity, or personal injury.
           </p>
@@ -239,7 +245,7 @@ export default function ReturnPolicy() {
           <p className="text-muted-foreground leading-relaxed">
             This limited warranty is governed by the laws of the State of New Jersey. Any legal action
             related to this warranty shall be brought exclusively in New Jersey courts. This warranty
-            constitutes the complete and exclusive warranty provided by TSG. All other express or
+            constitutes the complete and exclusive warranty provided by {warrantor}. All other express or
             implied warranties, including warranties of merchantability and fitness for a particular
             purpose, are expressly disclaimed.
           </p>

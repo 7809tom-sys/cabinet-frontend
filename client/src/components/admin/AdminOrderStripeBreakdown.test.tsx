@@ -144,6 +144,20 @@ describe("admin order breakdown", () => {
     expect(screen.getByRole("alert").textContent).toContain("differ by $47.00");
   });
 
+  it("shows the payment-link send time in local time and keeps earlier sends", () => {
+    const latest = "2026-12-07T23:09:00.000Z";
+    const earlier = "2026-12-01T15:00:00.000Z";
+    render(<AdminOrderStripeBreakdown order={ownerOrder({ stripeChargeAmount: null, stripeFeeAmount: null, stripeNetAmount: null })} paymentLinkSends={[
+      { id: 2, sentAt: latest, offerText: null },
+      { id: 1, sentAt: earlier, offerText: "Free touch-up kit" },
+    ]} />);
+    expect(screen.getByTestId("admin-order-not-paid")).toBeTruthy();
+    const sent = screen.getByTestId("admin-order-payment-link-sent");
+    expect(sent.textContent).toContain(`Payment link sent ${new Date(latest).toLocaleString()}`);
+    expect(screen.getByTestId("admin-order-payment-link-history").textContent).toContain(new Date(earlier).toLocaleString());
+    expect(screen.getByTestId("admin-order-payment-link-history").textContent).toContain("Free touch-up kit");
+  });
+
   it("shows receipt not sent when the backend has no receipt timestamp", () => {
     render(<AdminOrderStripeBreakdown order={ownerOrder({ receiptSentAt: null })} />);
     expect(text(screen.getByTestId("admin-order-detail-receipt"))).toContain("Receipt not sent");

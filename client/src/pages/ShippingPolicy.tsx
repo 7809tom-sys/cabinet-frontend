@@ -1,19 +1,23 @@
+import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel";
+
 export default function ShippingPolicy() {
+  const affiliateLabel = useAffiliatePolicyLabel();
+  const depot = policyName(affiliateLabel, "U.S. Cabinet Depot");
+  const others = affiliateLabel ? "the manufacturer" : "Clark & Son Cabinets or Forevermark Cabinetry";
   return (
     <div className="max-w-3xl mx-auto px-4 py-16">
       <h1 className="text-3xl font-bold text-foreground mb-2">Shipping Policy</h1>
       <p className="text-sm text-muted-foreground mb-10">
-        CabinetDealz ships orders fulfilled by our authorized vendor network. The following policies reflect
-        the official terms of <strong className="text-foreground">U.S. Cabinet Depot</strong>, our primary
-        vendor for framed cabinetry. Additional vendor-specific terms may apply for orders fulfilled by
-        Clark &amp; Son Cabinets or Forevermark Cabinetry.
+        {affiliateLabel
+          ? `${affiliateLabel} ships orders fulfilled by the manufacturer. The terms below use that manufacturer's shipping rules.`
+          : <>CabinetDealz ships orders fulfilled by our authorized vendor network. The following policies reflect the official terms of <strong className="text-foreground">U.S. Cabinet Depot</strong>, our primary vendor for framed cabinetry. Additional vendor-specific terms may apply for orders fulfilled by {others}.</>}
       </p>
 
       <div className="prose prose-neutral max-w-none space-y-8 text-foreground">
 
         {/* ── U.S. Cabinet Depot ── */}
         <section>
-          <h2 className="text-2xl font-bold mb-4 border-b border-border pb-2">U.S. Cabinet Depot — Shipping &amp; Delivery</h2>
+          <h2 className="text-2xl font-bold mb-4 border-b border-border pb-2">{depot} — Shipping &amp; Delivery</h2>
 
           <section className="mb-6">
             <h3 className="text-lg font-semibold mb-2">Order Processing &amp; Lead Times</h3>
@@ -23,7 +27,7 @@ export default function ShippingPolicy() {
               <li><strong className="text-foreground">Assembled orders:</strong> Processed and shipped within 15 full business days.</li>
               <li>"Day One" starts on the next full business day after the order is placed.</li>
               <li>Cancellations after an order is picked are subject to a 10% processing fee.</li>
-              <li>Cancellations made after an order has been loaded onto a carrier's truck or picked up are subject to a 20% restocking/processing fee.</li>
+              <li>Cancellations made after an order has been loaded onto a carrier's truck or picked up are subject to a restocking fee of thirty percent (30%).</li>
             </ul>
           </section>
 
@@ -48,7 +52,7 @@ export default function ShippingPolicy() {
               <li>All destinations must be <strong className="text-foreground">tractor/trailer accessible</strong>, or a Limited Access fee of $100 will be applied.</li>
               <li>For residential deliveries and deliveries requiring an appointment, the freight company will contact you 24 hours in advance to schedule a delivery window (usually 3–4 hours).</li>
               <li>Shipping charges cover <strong className="text-foreground">one delivery attempt</strong>. The customer is responsible for any additional charges for delivery failure due to customer circumstances.</li>
-              <li>U.S. Cabinet Depot reserves the right to fulfill orders from multiple distribution facilities without prior notification and at no additional cost.</li>
+              <li>{depot} reserves the right to fulfill orders from multiple distribution facilities without prior notification and at no additional cost.</li>
             </ul>
           </section>
 
@@ -70,7 +74,7 @@ export default function ShippingPolicy() {
               <li><strong className="text-foreground">Visible damage or shortage:</strong> Must be noted on the delivery receipt at time of delivery. Claims must be submitted within <strong className="text-foreground">5 business days</strong> of delivery with photos.</li>
               <li><strong className="text-foreground">Concealed damage:</strong> Must be reported within <strong className="text-foreground">5 business days</strong> of delivery with photos of the damage and original packaging.</li>
               <li>Failure to follow these procedures may result in denial of the claim.</li>
-              <li>U.S. Cabinet Depot will review and replace damaged or missing pieces in a timely manner.</li>
+              <li>{depot} will review and replace damaged or missing pieces in a timely manner.</li>
             </ul>
           </section>
 
@@ -80,7 +84,7 @@ export default function ShippingPolicy() {
               <li>Orders must be picked up within <strong className="text-foreground">10 business days</strong> of receiving the ready-for-pickup email notification.</li>
               <li>After 10 business days, storage fees begin at $25/day per open order, capping at $250.</li>
               <li>Five weeks after the ready-for-pickup notification, the order will be returned to inventory and refunded less the $250 maximum storage fee and a 10% restocking fee.</li>
-              <li>U.S. Cabinet Depot will not accept shipping damage claims for warehouse pickup orders that are later shipped at the dealer's discretion.</li>
+              <li>{depot} will not accept shipping damage claims for warehouse pickup orders that are later shipped at the dealer's discretion.</li>
             </ul>
           </section>
         </section>

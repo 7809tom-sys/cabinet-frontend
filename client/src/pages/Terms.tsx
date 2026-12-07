@@ -36,6 +36,7 @@ export default function Terms() {
             <li>We reserve the right to cancel any order due to pricing errors, stock availability, or suspected fraud.</li>
             <li>Payment is processed securely via Stripe. By placing an order, you authorize us to charge your payment method.</li>
             <li>Sales tax is collected based on the delivery address in accordance with applicable state law.</li>
+            <li>A cancellation or return after an order has entered fulfillment is subject to a restocking fee of thirty percent (30%).</li>
           </ul>
         </section>
 

@@ -484,7 +484,7 @@ export default function AffiliateDashboard() {
       case "orders":
         return (
           <div className="max-w-4xl space-y-8">
-            <OrderTrackingPanel heading="Order status" affiliateId={affiliate.id} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />
+            <OrderTrackingPanel heading="Order status" affiliateId={affiliate.id} storeName={affiliate.storeName} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />
             <h2 className="text-xl font-bold mb-4">Referred Orders</h2>
             {orders.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">

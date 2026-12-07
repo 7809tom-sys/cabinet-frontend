@@ -48,22 +48,61 @@ export type ServerContract = {
           emailedTo?: string | null;
           viaAffiliate?: boolean;
           amountCents: number;
+          designPdfAttached?: boolean;
         }) => void;
         onError?: (error: { message?: string }) => void;
       }) => {
         /** Omit amountCents for the full amount due; lower values are partial. */
-        mutate: (input: { id: number; amountCents?: number }) => void;
+        mutate: (input: { id: number; amountCents?: number; offerText?: string; couponId?: string }) => void;
         isPending: boolean;
       };
     };
     /** Admin-only alias of paymentLink, used by the admin order page. */
     adminPaymentLink: {
       useMutation: (options?: {
-        onSuccess?: (data: { url: string; emailedTo?: string | null }) => void;
+        onSuccess?: (data: {
+          url: string;
+          emailedTo?: string | null;
+          amountCents?: number;
+          sentAt?: string | null;
+          designPdfAttached?: boolean;
+          offerText?: string | null;
+          couponLabel?: string | null;
+          recorded?: boolean;
+          crmLogged?: boolean;
+        }) => void;
         onError?: (error: { message?: string }) => void;
       }) => {
-        mutate: (input: { id: number; amountCents?: number; email?: string }) => void;
+        mutate: (input: { id: number; amountCents?: number; email?: string; offerText?: string; couponId?: string }) => void;
         isPending: boolean;
+      };
+    };
+    /** UTC send history. Empty until the payment-link SQL has been run. */
+    paymentLinkSends: {
+      useQuery: (input: { id: number }) => {
+        data?: Array<{
+          id: number;
+          sentAt: string;
+          emailedTo: string | null;
+          amountCents: number;
+          offerText: string | null;
+          stripeCouponName: string | null;
+          designPdfAttached: boolean;
+        }>;
+        isLoading: boolean;
+      };
+    };
+    /** Stripe coupons already on the account. An empty list is a normal answer. */
+    paymentLinkCoupons: {
+      useQuery: (input?: undefined, options?: { enabled?: boolean }) => {
+        data?: Array<{
+          id: string;
+          name: string;
+          percentOff: number | null;
+          amountOffCents: number | null;
+          currency: string | null;
+        }>;
+        isLoading: boolean;
       };
     };
   };

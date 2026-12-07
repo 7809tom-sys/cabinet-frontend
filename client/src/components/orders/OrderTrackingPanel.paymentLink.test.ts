@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const panel = readFileSync(resolve(process.cwd(), "client/src/components/orders/OrderTrackingPanel.tsx"), "utf8");
+const dialog = readFileSync(resolve(process.cwd(), "client/src/components/admin/SendPaymentLinkDialog.tsx"), "utf8");
 const dashboard = readFileSync(resolve(process.cwd(), "client/src/pages/AffiliateDashboard.tsx"), "utf8");
 const contract = readFileSync(resolve(process.cwd(), "client/src/lib/server-contract.ts"), "utf8");
 
@@ -12,13 +13,14 @@ describe("affiliate order card payment link", () => {
     expect(panel).toContain("canSendPaymentLink && order.paidAt === null && (order.amountDue ?? 0) > 0");
     expect(panel).toContain("Send payment link");
     expect(panel).toContain("serverApi.orders.paymentLink.useMutation");
-    expect(panel).toContain("paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents })");
+    expect(panel).toContain("SendPaymentLinkDialog");
+    expect(panel).toContain("paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents, offerText: offerText || undefined, couponId })");
   });
 
   it("lets the sender adjust the amount before sending", () => {
     expect(panel).toContain("parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0)");
-    expect(panel).toContain("Amount to collect");
-    expect(panel).toContain("Enter less to collect a partial payment.");
+    expect(dialog).toContain("Amount to collect");
+    expect(dialog).toContain("Enter less to collect a partial payment.");
     expect(panel).toContain("setAmountDraft((order.amountDue ?? 0).toFixed(2))");
     expect(panel).not.toContain("window.confirm");
   });
@@ -36,7 +38,7 @@ describe("affiliate order card payment link", () => {
     expect(panel).toContain("paidAt: string | Date | null");
     expect(panel).toContain("paidAt: null");
     expect(dashboard).toContain(
-      "<OrderTrackingPanel heading=\"Order status\" affiliateId={affiliate.id} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />",
+      "<OrderTrackingPanel heading=\"Order status\" affiliateId={affiliate.id} storeName={affiliate.storeName} canSendPaymentLink={isAdmin || isAdminViewAs || access.isOwner} />",
     );
     expect(contract).toContain("paymentLink:");
     expect(contract).toContain("amountCents?: number");
