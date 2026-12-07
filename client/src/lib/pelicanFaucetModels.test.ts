@@ -75,6 +75,20 @@ describe("Pelican faucet mesh registry", () => {
     })?.glbUrl).toBe("/models/pelican/pl-8480.glb");
   });
 
+  it("maps every PL-8330 centerset finish and vanity profile id onto the shipped mesh", () => {
+    for (const code of ["PL-8330", "PL-8330 BG", "pl-8330 bn", "PL-8330-CHR", "PL-8330 MB"]) {
+      expect(designerPelicanFaucetModel({ pelicanFaucetCode: code }), code).toMatchObject({
+        sku: "PL-8330",
+        glbUrl: "/models/pelican/pl-8330.glb",
+        unit: "m",
+        spoutAxis: "+z",
+      });
+    }
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8330-vanity-brushed-nickel",
+    })?.glbUrl).toBe("/models/pelican/pl-8330.glb");
+  });
+
   it("finds the PL-8237 mesh from the profile id a placed sink stores", () => {
     expect(designerPelicanFaucetModel({
       pelicanFaucetProfileId: "pelican-pl-8237-fountain-standard-arc-brushed-nickel",
