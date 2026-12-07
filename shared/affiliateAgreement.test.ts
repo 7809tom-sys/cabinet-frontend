@@ -3,6 +3,7 @@ import { AFFILIATE_MEMBERSHIP } from "./affiliate";
 import {
   AFFILIATE_AGREEMENT_VERSION,
   agreementMentionsForbiddenWords,
+  affiliateAgreementDisplayVersion,
   affiliateAgreementVersionLabel,
   buildAffiliateAgreementText,
   checkoutAcknowledgementsValid,
@@ -10,28 +11,32 @@ import {
 import { AFFILIATE_OPERATOR_NOTICE } from "./affiliateOperatorNotice";
 import { buildSalesRepAgreementText } from "./salesRepAgreement";
 
-describe("affiliate agreement draft", () => {
+describe("affiliate agreement", () => {
   const text = buildAffiliateAgreementText();
 
-  it("is marked as a draft and records a version", () => {
-    expect(text.startsWith("DRAFT")).toBe(true);
+  it("is a completed agreement and records a version", () => {
+    expect(text.startsWith("Affiliate Agreement")).toBe(true);
+    expect(text).not.toMatch(/draft/i);
+    expect(text).not.toContain("Tom");
     expect(text).toContain(affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION));
+    expect(affiliateAgreementDisplayVersion()).toBe("Version 1.0");
+    expect(affiliateAgreementDisplayVersion("affiliate-agreement@2.1")).toBe("Version 2.1");
     expect(text).toContain("governed by the laws of the State of Florida");
-    expect(text).toContain("courts of Sarasota County, Florida");
+    expect(text).toContain("courts located in Sarasota County, Florida");
     expect(text).not.toContain("TODO: Tom and his attorney will choose the governing law");
   });
 
   it("covers the commercial points and both membership prices", () => {
-    expect(text).toContain("not an employee of Cabinet Dealz");
-    expect(text).toContain("responsible for your own taxes");
+    expect(text).toContain("not an employee, agent, joint venturer, or partner of Cabinet Dealz");
+    expect(text).toContain("solely responsible for its own taxes");
     expect(text).toContain("no authority to bind Cabinet Dealz");
-    expect(text).toContain("completion of an order");
+    expect(text).toContain("when an order is completed");
     expect(text).toContain(`$${AFFILIATE_MEMBERSHIP.priceUsd.toLocaleString("en-US")}`);
     expect(text).toContain(`$${AFFILIATE_MEMBERSHIP.monthlyPriceUsd}`);
     expect(text).toContain(`${AFFILIATE_MEMBERSHIP.monthlyMinimumMonths} paid months`);
-    expect(text).toContain("approved sales rep");
-    expect(text).toContain("material sales only");
-    expect(text).toContain("does not include freight, shipping, tax, fees, or affiliate-only cost fees");
+    expect(text).toContain("approved sales representative");
+    expect(text).toContain("material sales");
+    expect(text).toContain("excludes freight, shipping, tax, fees, and affiliate-only cost fees");
     expect(text).toContain("does not replace the website Terms & Conditions");
   });
 

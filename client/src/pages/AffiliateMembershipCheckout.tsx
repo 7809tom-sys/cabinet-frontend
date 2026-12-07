@@ -13,6 +13,7 @@ import { portalSignInHref } from "@/lib/portalSignIn";
 import { membershipPlanChoices, formatPlanPrice } from "@shared/affiliateMembershipPlans";
 import {
   AFFILIATE_AGREEMENT_VERSION,
+  affiliateAgreementDisplayVersion,
   affiliateAgreementVersionLabel,
   checkoutAcknowledgementsValid,
 } from "@shared/affiliateAgreement";
@@ -33,9 +34,14 @@ export default function AffiliateMembershipCheckout() {
   const api = useMembershipProgramProcedures();
   const reps = api.salesRepProgram.approvedReps.useQuery(undefined, { retry: false, enabled: isAuthenticated });
   const publishedAgreement = api.legalPages.published.useQuery({ slug: "affiliate-agreement" }, { retry: false });
-  const version = publishedAgreement.data?.versionLabel
-    ?? affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION);
-  const agreementBody = publishedAgreement.data?.render === "text" ? publishedAgreement.data.bodyText : null;
+  const publishedVersion = publishedAgreement.data?.versionLabel?.trim() || "";
+  const publishedIsUsable = publishedVersion.length > 0 && !/draft/i.test(publishedVersion);
+  const version = publishedIsUsable
+    ? publishedVersion
+    : affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION);
+  const agreementBody = publishedIsUsable && publishedAgreement.data?.render === "text"
+    ? publishedAgreement.data.bodyText
+    : null;
   const checkout = api.affiliateMembership.startCheckout.useMutation({
     onSuccess: (result) => {
       window.location.assign(result.url);
@@ -108,7 +114,7 @@ export default function AffiliateMembershipCheckout() {
       <AffiliateAgreementPanel version={version} body={agreementBody} />
       <label className="flex items-start gap-3 text-sm">
         <Checkbox checked={agreementAccepted} onCheckedChange={(value) => setAgreementAccepted(value === true)} />
-        <span>I have read the Affiliate Agreement ({version}) and I agree to it.</span>
+        <span>I have read the Affiliate Agreement ({affiliateAgreementDisplayVersion(version)}) and I agree to it.</span>
       </label>
 
       <div className="space-y-2">

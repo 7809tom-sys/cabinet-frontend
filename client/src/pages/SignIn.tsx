@@ -14,6 +14,7 @@ import AffiliateAgreementPanel from "@/components/affiliate/AffiliateAgreementPa
 import { useMembershipProgramProcedures } from "@/lib/membershipProgramProcedures";
 import {
   AFFILIATE_AGREEMENT_VERSION,
+  affiliateAgreementDisplayVersion,
   affiliateAgreementVersionLabel,
 } from "@shared/affiliateAgreement";
 import {
@@ -62,8 +63,12 @@ function AffiliateSignupAgreement({
 }) {
   const api = useMembershipProgramProcedures();
   const published = api.legalPages.published.useQuery({ slug: "affiliate-agreement" }, { retry: false });
-  const version = published.data?.versionLabel ?? affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION);
-  const body = published.data?.render === "text" ? published.data.bodyText : null;
+  const publishedVersion = published.data?.versionLabel?.trim() || "";
+  // Never present a draft stored in the legal-page slot as the agreement a new
+  // affiliate is accepting. The current built-in agreement is the fallback.
+  const publishedIsUsable = publishedVersion.length > 0 && !/draft/i.test(publishedVersion);
+  const version = publishedIsUsable ? publishedVersion : affiliateAgreementVersionLabel(AFFILIATE_AGREEMENT_VERSION);
+  const body = publishedIsUsable && published.data?.render === "text" ? published.data.bodyText : null;
   useEffect(() => {
     onVersion(version);
   }, [onVersion, version]);
@@ -79,7 +84,7 @@ function AffiliateSignupAgreement({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
         />
-        <Label htmlFor="signup-agreement">I have read and agree to the Affiliate Agreement ({version}).</Label>
+        <Label htmlFor="signup-agreement">I have read and agree to the Affiliate Agreement ({affiliateAgreementDisplayVersion(version)}).</Label>
       </div>
       {error ? <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p> : null}
     </div>
