@@ -74,6 +74,18 @@ export const PELICAN_FAUCET_MODELS: readonly PelicanFaucetModel[] = [
     // verified PL-8330 spec; simplified from 332,108 to 20,000 triangles.
     spoutAxis: "+z",
   },
+  {
+    sku: "PL-8207",
+    glbUrl: "/models/pelican/pl-8207.glb",
+    unit: "m",
+    // Supplied single-hole pull-down mesh. Re-authored to metres, Y-up, deck
+    // face at y = 0, origin at the deck-plate centre; the coil arch and spray
+    // head run toward +Z. Overall height is 26 1/8 in from the PL-8207 spec;
+    // simplified from 80,060 to 19,998 triangles. The photo-generated source is
+    // deeper than the published 7 11/16 in reach, so the reach is approximate.
+    // One file covers BN and MB.
+    spoutAxis: "+z",
+  },
 ];
 
 const MODELS = [...PELICAN_FAUCET_MODELS].sort((a, b) => b.sku.length - a.sku.length);

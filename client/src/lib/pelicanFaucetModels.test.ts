@@ -89,6 +89,23 @@ describe("Pelican faucet mesh registry", () => {
     })?.glbUrl).toBe("/models/pelican/pl-8330.glb");
   });
 
+  it("maps every PL-8207 pull-down finish and profile id onto the shipped mesh", () => {
+    for (const code of ["PL-8207", "PL-8207 BN", "pl-8207 mb", "PL-8207-CHR"]) {
+      expect(designerPelicanFaucetModel({ pelicanFaucetCode: code }), code).toMatchObject({
+        sku: "PL-8207",
+        glbUrl: "/models/pelican/pl-8207.glb",
+        unit: "m",
+        spoutAxis: "+z",
+      });
+    }
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8207-fountain-pull-down-brushed-nickel",
+    })?.glbUrl).toBe("/models/pelican/pl-8207.glb");
+    expect(designerPelicanFaucetModel({
+      pelicanFaucetProfileId: "pelican-pl-8207-fountain-pull-down-matte-black",
+    })?.glbUrl).toBe("/models/pelican/pl-8207.glb");
+  });
+
   it("finds the PL-8237 mesh from the profile id a placed sink stores", () => {
     expect(designerPelicanFaucetModel({
       pelicanFaucetProfileId: "pelican-pl-8237-fountain-standard-arc-brushed-nickel",
@@ -97,9 +114,8 @@ describe("Pelican faucet mesh registry", () => {
   });
 
   it("leaves every other faucet on the procedural assembly", () => {
-    expect(designerPelicanFaucetModel({ pelicanFaucetCode: "PL-8207 BN" })).toBeNull();
     expect(designerPelicanFaucetModel({ pelicanFaucetCode: "PL-8248 BN" })).toBeNull();
-    expect(designerPelicanFaucetModel({ pelicanFaucetProfileId: "pelican-pl-8207-fountain-pull-down-brushed-nickel" })).toBeNull();
+    expect(designerPelicanFaucetModel({ pelicanFaucetProfileId: "pelican-pl-8248-fountain-pull-out-brushed-nickel" })).toBeNull();
     expect(designerPelicanFaucetModel({ pelicanFaucetCode: "PL-82030" })).toBeNull();
     expect(designerPelicanFaucetModel({ pelicanFaucetCode: "PL-18203" })).toBeNull();
     expect(designerPelicanFaucetModel({})).toBeNull();
