@@ -108,6 +108,7 @@ import ElevenLabsOperationsAdmin from "@/components/admin/ElevenLabsOperationsAd
 import { ManualAiRenderQueueAdmin } from "@/components/admin/ManualAiRenderQueueAdmin";
 import StripePaymentSettingsAdmin from "@/components/admin/StripePaymentSettingsAdmin";
 import StripeInvoicesAdmin from "@/components/admin/StripeInvoicesAdmin";
+import CouponsAdmin from "@/components/admin/CouponsAdmin";
 import AffiliateLiteratureAdmin from "@/components/admin/AffiliateLiteratureAdmin";
 import AffiliateResourcesAdmin from "@/components/admin/AffiliateResourcesAdmin";
 import SalesForecastAdmin from "@/components/admin/SalesForecastAdmin";
@@ -143,6 +144,7 @@ const GROUPS = [
       { value: "quotes", label: "Countertop Quotes" },
       { value: "fab-shops", label: "Fabrication Shops" },
       { value: "payments", label: "Payments" },
+      { value: "coupons", label: "Coupons" },
       { value: "stripe-invoices", label: "Stripe Invoices" },
     ],
   },
@@ -768,6 +770,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="quotes" className="mt-6"><AdminTabErrorBoundary tabName="Countertop Quotes"><AdminTabHelp tab="quotes" /><CountertopQuotes /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="fab-shops" className="mt-6"><AdminTabErrorBoundary tabName="Fabrication Shops"><AdminTabHelp tab="fab-shops" /><FabricationShopsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="payments" className="mt-6"><AdminTabErrorBoundary tabName="Payments"><AdminTabHelp tab="payments" /><PaymentsAdmin /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="coupons" className="mt-6"><AdminTabErrorBoundary tabName="Coupons"><CouponsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="stripe-invoices" className="mt-6"><AdminTabErrorBoundary tabName="Stripe Invoices"><AdminTabHelp tab="stripe-invoices" /><StripeInvoicesAdmin /></AdminTabErrorBoundary></TabsContent>
 
         {/* People */}

@@ -30,7 +30,7 @@ import {
   Tabs, TabsList, TabsTrigger, TabsContent,
 } from "@/components/ui/tabs";
 import {
-  CheckCircle2, AlertTriangle, Trash2, Plus, Minus, Search, Loader2, Pencil, Lock, Truck, MapPin, FileText,
+  CheckCircle2, AlertTriangle, Trash2, Plus, Minus, Search, Loader2, Pencil, Lock, Truck, MapPin, FileText, Tag, X,
 } from "lucide-react";
 import { CabinetImage } from "@/components/CabinetImage";
 import PayWithStripe from "@/components/order/PayWithStripe";
@@ -60,6 +60,11 @@ import { PreviewPurchasesDisabledNotice } from "@/components/order/PreviewPurcha
 import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 import { optionalPositiveFreightId } from "@shared/freight";
 import { createdOrderAccessToken, installationEstimateQueryEnabled, orderAccessTokenInput } from "@/lib/orderCheckoutAuth";
+import {
+  couponDiscountCentsForSubtotal,
+  couponMeetsMinimum,
+  type AppliedCoupon,
+} from "@/lib/couponCheckout";
 
 // A single working line in the review table. Derived from the matcher output
 // but locally editable (qty, swap an unmatched code, remove).
@@ -279,6 +284,12 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
 	const affiliateSlug = affiliateSlugForStoreScope(storeScope);
   // Sales tax: customer selects their state; we look up the combined rate.
   const [taxState, setTaxState] = useState<string>("");
+  // Admin-issued checkout coupon. The client previews the discount; the order
+  // submission re-prices the same code on the server.
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
   // Referral attribution captured from a storefront visit or ?ref= link.
 	const [referralCode, setReferralCode] = useState<string | null>(() => {
 	  const explicit = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("ref") : null;
@@ -582,6 +593,12 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   }, [lines, priceMap, costMap, promoMap]);
 
   const total = pricedLines.reduce((sum, l) => sum + (l.linePrice ?? 0), 0);
+  const totalCents = Math.max(0, Math.round(total * 100));
+  const couponDiscountCents = appliedCoupon && couponMeetsMinimum(appliedCoupon, totalCents)
+    ? couponDiscountCentsForSubtotal(appliedCoupon, totalCents)
+    : 0;
+  const couponDiscount = couponDiscountCents / 100;
+  const discountedTotal = Math.max(0, Number((total - couponDiscount).toFixed(2)));
   const hasOnlyTemporaryFreeShippingItems = useMemo(
     () => isTemporaryOneDollarFreeShippingOrder(pricedLines),
     [pricedLines],
@@ -729,8 +746,17 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
     { enabled: taxState.length === 2, retry: false }
   );
   const taxInfo = taxRateQuery.data ?? null;
-  const taxAmount = taxInfo && total > 0 ? Number((total * taxInfo.rate).toFixed(2)) : 0;
-  const grandTotal = total + taxAmount + knownShippingCents / 100;
+  const taxAmount = taxInfo && discountedTotal > 0 ? Number((discountedTotal * taxInfo.rate).toFixed(2)) : 0;
+  const grandTotal = discountedTotal + taxAmount + knownShippingCents / 100;
+
+  // A cart edit can take the subtotal below the coupon minimum. Drop the
+  // preview rather than showing a discount the server will refuse.
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    if (couponMeetsMinimum(appliedCoupon, totalCents)) return;
+    setAppliedCoupon(null);
+    setCouponError(`Spend at least $${(appliedCoupon.minSubtotalCents / 100).toFixed(2)} to use coupon ${appliedCoupon.code}.`);
+  }, [appliedCoupon, totalCents]);
 
   // Owner-only roll-up: total cost + gross margin across all priced lines.
   const isOwner = user?.role === "admin";
@@ -777,6 +803,49 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
 
   // ─── Submit ───────────────────────────────────────────────────────────────
   const utils = trpc.useUtils();
+
+  async function applyCouponCode() {
+    const code = couponInput.trim();
+    if (!code || couponBusy) return;
+    setCouponBusy(true);
+    setCouponError(null);
+    try {
+      const result = await utils.client.coupons.validate.query({
+        code,
+        subtotalCents: totalCents,
+        ...(affiliateSlug ? { storeScope: affiliateSlug } : {}),
+      });
+      if (!result.valid) {
+        setAppliedCoupon(null);
+        setCouponError(result.message);
+        return;
+      }
+      setAppliedCoupon({
+        code: result.code,
+        label: result.label,
+        discountType: result.discountType,
+        discountBps: result.discountBps,
+        discountCents: result.discountCents,
+        minSubtotalCents: result.minSubtotalCents,
+        amountOffCents: result.amountOffCents,
+      });
+      setCouponInput(result.code);
+      toast.success(`${result.label} applied`, {
+        description: `$${(result.amountOffCents / 100).toFixed(2)} off merchandise.`,
+      });
+    } catch (error) {
+      setAppliedCoupon(null);
+      setCouponError(error instanceof Error ? error.message : "That coupon could not be checked.");
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCoupon(null);
+    setCouponError(null);
+    setCouponInput("");
+  }
 
   // Persist a manual Fix/swap so the same raw code auto-resolves next time.
   // Fire-and-forget: a failed save never blocks the local swap.
@@ -944,6 +1013,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
       tier,
       notes: composedNotes || undefined,
       referralCode: referralCode ?? undefined,
+      couponCode: appliedCoupon?.code,
       deliveryMethod,
       deliveryLocationType,
       liftgateRequired: deliveryMethod === "ship" && liftgateRequired,
@@ -1304,6 +1374,69 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
             {total > 0 ? `$${total.toFixed(2)}` : "—"}
           </p>
         </div>
+        {appliedCoupon && couponDiscountCents > 0 ? (
+          <div className="flex items-center justify-between text-sm text-emerald-700" data-testid="coupon-discount-row">
+            <span className="inline-flex items-center gap-1.5">
+              <Tag className="h-3.5 w-3.5" /> {appliedCoupon.label} ({appliedCoupon.code})
+            </span>
+            <span className="font-medium tabular-nums">-${couponDiscount.toFixed(2)}</span>
+          </div>
+        ) : null}
+
+        <div className="rounded-md border border-dashed border-border bg-muted/20 px-3 py-2.5">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[10rem] flex-1">
+              <Label htmlFor="coupon-code" className="text-xs text-muted-foreground">
+                Coupon code
+              </Label>
+              <Input
+                id="coupon-code"
+                value={couponInput}
+                onChange={(event) => {
+                  setCouponInput(event.target.value.toUpperCase());
+                  if (couponError) setCouponError(null);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !appliedCoupon) {
+                    event.preventDefault();
+                    void applyCouponCode();
+                  }
+                }}
+                placeholder="Enter a code"
+                className="mt-1 h-8 text-sm"
+                disabled={Boolean(appliedCoupon) || couponBusy}
+                autoComplete="off"
+              />
+            </div>
+            {appliedCoupon ? (
+              <Button type="button" size="sm" variant="outline" onClick={removeCoupon} disabled={couponBusy}>
+                <X className="mr-1 h-3.5 w-3.5" /> Remove
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => void applyCouponCode()}
+                disabled={couponBusy || !couponInput.trim()}
+              >
+                {couponBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Tag className="mr-1 h-3.5 w-3.5" />}
+                Apply
+              </Button>
+            )}
+          </div>
+          {couponError ? (
+            <p className="mt-1.5 text-xs text-destructive" role="alert">{couponError}</p>
+          ) : appliedCoupon ? (
+            <p className="mt-1.5 text-xs text-emerald-700">
+              {appliedCoupon.discountType === "percent"
+                ? `${(appliedCoupon.discountBps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}% off merchandise.`
+                : `$${(appliedCoupon.discountCents / 100).toFixed(2)} off merchandise.`}{" "}
+              Sales tax is calculated after the discount.
+            </p>
+          ) : null}
+        </div>
+
         {deliveryMethod === "ship" && (cabinetFreightShown || shippingRules.categories.some((row) => row.path === "fixed" || row.path === "estimate")) && (
           <div className="space-y-1" data-testid="live-shipping-total">
             <div className="flex items-center justify-between text-sm">
@@ -1345,7 +1478,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
           </div>
 
           {/* Tax line */}
-          {taxInfo && total > 0 && (
+          {taxInfo && discountedTotal > 0 && (
             <div className="flex items-center justify-between mt-2 text-sm">
               <span className="text-muted-foreground">
                 {taxInfo.stateName} Sales Tax ({((taxInfo.rate) * 100).toFixed(2).replace(/\.?0+$/, "")}%)
@@ -1360,7 +1493,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
         </div>
 
         {/* Grand total */}
-        {taxInfo && total > 0 && (
+        {taxInfo && discountedTotal > 0 && (
           <div className="flex items-center justify-between border-t border-border pt-3">
             <p className="text-sm font-semibold">Estimated Total (with tax)</p>
             <p className="font-serif text-2xl font-bold tabular-nums">${grandTotal.toFixed(2)}</p>
@@ -1368,10 +1501,10 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
         )}
 
         {/* No state selected — merchandise plus any live shipping already returned. */}
-        {!taxInfo && total > 0 && (
+        {!taxInfo && discountedTotal > 0 && (
           <div className="flex items-center justify-between border-t border-border pt-3">
             <p className="text-xs text-muted-foreground">Select your state above to see estimated tax</p>
-            <p className="font-serif text-2xl font-bold tabular-nums" data-testid="checkout-total-with-shipping">${checkoutTotalWithLiveShipping({ merchandise: total, tax: 0, shippingCents: knownShippingCents }).toFixed(2)}</p>
+            <p className="font-serif text-2xl font-bold tabular-nums" data-testid="checkout-total-with-shipping">${checkoutTotalWithLiveShipping({ merchandise: discountedTotal, tax: 0, shippingCents: knownShippingCents }).toFixed(2)}</p>
           </div>
         )}
       </div>

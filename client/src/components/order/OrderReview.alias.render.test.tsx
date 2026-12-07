@@ -16,6 +16,7 @@ vi.mock("@/lib/trpc", () => ({
     },
     freight: {
       estimate: { useQuery: useQuery(null) },
+      lookupZip: { useQuery: useQuery(null) },
     },
     hardware: {
       quote: { useQuery: useQuery(null) },
@@ -31,8 +32,12 @@ vi.mock("@/lib/trpc", () => ({
     },
     pantry: { listBottoms: { useQuery: useQuery([]) } },
     storefront: { brandingForSlug: { useQuery: useQuery({ styleNames: { 330007: "Reeves Vitest Checkout Alias" } }) } },
+    shippingQuotes: {
+      requestEstimate: { useMutation: () => mutate },
+      requestManualQuote: { useMutation: () => mutate },
+    },
     installationEstimates: { forOrderConfirmation: { useQuery: useQuery(null) } },
-    useUtils: () => ({ pantry: { pairForBottom: { fetch: vi.fn() } }, orders: { myRequests: { invalidate: vi.fn() } } }),
+    useUtils: () => ({ client: { coupons: { validate: { query: vi.fn() } } }, pantry: { pairForBottom: { fetch: vi.fn() } }, orders: { myRequests: { invalidate: vi.fn() } } }),
     };
   })(),
 }));
