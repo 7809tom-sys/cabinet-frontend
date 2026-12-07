@@ -45,7 +45,6 @@ vi.mock("sonner", () => ({
 }));
 
 import SignIn from "./SignIn";
-import { AFFILIATE_AGREEMENT_DRAFT_BANNER } from "@shared/affiliateAgreement";
 
 function openAffiliateSignup() {
   window.history.replaceState({}, "", "/signin?portal=affiliate&returnTo=%2Faffiliate&tab=signup");
@@ -86,7 +85,7 @@ describe("affiliate create account", () => {
   it("opens Create Account from tab=signup and shows the existing agreement", () => {
     openAffiliateSignup();
     expect(screen.getByRole("tab", { name: "Create Account" }).getAttribute("data-state")).toBe("active");
-    expect(screen.getByText(AFFILIATE_AGREEMENT_DRAFT_BANNER)).toBeTruthy();
+    expect(screen.getByText(/Please review the Affiliate Agreement/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open the agreement page" }).getAttribute("href")).toBe("/affiliate-agreement");
   });
 

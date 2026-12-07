@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { membershipPlanChoices } from "@shared/affiliateMembershipPlans";
-import { checkoutAcknowledgementsValid } from "@shared/affiliateAgreement";
+import { affiliateAgreementVersionLabel, checkoutAcknowledgementsValid } from "@shared/affiliateAgreement";
 
 describe("affiliate membership checkout page", () => {
   const source = readFileSync(resolve(import.meta.dirname, "AffiliateMembershipCheckout.tsx"), "utf8");
@@ -23,7 +23,7 @@ describe("affiliate membership checkout page", () => {
       operatorNoticeAcceptedAt: "2026-11-11T00:00:00.000Z",
       agreementAccepted: false,
       agreementAcceptedAt: null,
-      agreementVersion: "affiliate-agreement@draft-2026-11-11",
+      agreementVersion: affiliateAgreementVersionLabel(),
     }).ok).toBe(false);
   });
 });
