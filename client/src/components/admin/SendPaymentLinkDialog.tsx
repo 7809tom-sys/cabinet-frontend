@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -11,6 +12,22 @@ export type PaymentLinkCouponChoice = {
   id: string;
   label: string;
 };
+
+export function paymentLinkCouponChoices(coupons: Array<{
+  id: string;
+  name: string;
+  percentOff: number | null;
+  amountOffCents: number | null;
+}>): PaymentLinkCouponChoice[] {
+  return coupons.map((coupon) => ({
+    id: coupon.id,
+    label: coupon.percentOff != null
+      ? `${coupon.name} (${coupon.percentOff}% off)`
+      : coupon.amountOffCents != null
+        ? `${coupon.name} ($${(coupon.amountOffCents / 100).toFixed(2)} off)`
+        : coupon.name,
+  }));
+}
 
 /**
  * Confirm before a payment-link email leaves.
@@ -28,6 +45,10 @@ export function SendPaymentLinkDialog({
   couponsLoading,
   pending,
   onConfirm,
+  storeName,
+  amountDraft,
+  onAmountDraft,
+  amountError,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,6 +60,12 @@ export function SendPaymentLinkDialog({
   couponsLoading: boolean;
   pending: boolean;
   onConfirm: (input: { offerText: string; couponId?: string }) => void;
+  /** Store name on a white-label send. House and admin sends omit it. */
+  storeName?: string | null;
+  /** When set, the sender can collect less than the amount due. */
+  amountDraft?: string;
+  onAmountDraft?: (value: string) => void;
+  amountError?: string | null;
 }) {
   const [offer, setOffer] = useState("");
   const [couponId, setCouponId] = useState("none");
@@ -56,7 +83,8 @@ export function SendPaymentLinkDialog({
         <DialogHeader>
           <DialogTitle>Send a payment link</DialogTitle>
           <DialogDescription>
-            Order {orderNumber}. The customer gets the Stripe link, an invoice PDF, and a design PDF when this order has a saved design.
+            {storeName?.trim() ? `Sending from ${storeName.trim()}. ` : ""}
+            Order {orderNumber}. The customer gets the payment link, an invoice PDF, and a design PDF when this order has a saved design.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 text-sm">
@@ -70,6 +98,27 @@ export function SendPaymentLinkDialog({
               <dd className="font-medium tabular-nums" data-testid="admin-payment-link-amount">{amountLabel}</dd>
             </div>
           </dl>
+          {onAmountDraft ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="payment-link-amount">Amount to collect</Label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                <Input
+                  id="payment-link-amount"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  className="pl-6"
+                  value={amountDraft ?? ""}
+                  onChange={(event) => onAmountDraft(event.target.value)}
+                  disabled={pending}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Amount due {amountLabel}. Enter less to collect a partial payment.
+              </p>
+              {amountError ? <p role="alert" className="text-xs text-destructive">{amountError}</p> : null}
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="payment-link-offer">Offer (optional)</Label>
             <Textarea

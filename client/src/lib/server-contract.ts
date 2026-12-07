@@ -48,11 +48,12 @@ export type ServerContract = {
           emailedTo?: string | null;
           viaAffiliate?: boolean;
           amountCents: number;
+          designPdfAttached?: boolean;
         }) => void;
         onError?: (error: { message?: string }) => void;
       }) => {
         /** Omit amountCents for the full amount due; lower values are partial. */
-        mutate: (input: { id: number; amountCents?: number }) => void;
+        mutate: (input: { id: number; amountCents?: number; offerText?: string; couponId?: string }) => void;
         isPending: boolean;
       };
     };

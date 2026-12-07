@@ -6,10 +6,8 @@ import { trpc } from "@/lib/trpc";
 import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Check, Loader2, Send } from "lucide-react";
+import { SendPaymentLinkDialog, paymentLinkCouponChoices } from "@/components/admin/SendPaymentLinkDialog";
+import { Check, Send } from "lucide-react";
 
 export type TrackedOrder = {
   id: number;
@@ -21,6 +19,7 @@ export type TrackedOrder = {
   customerName: string | null;
   customerEmail: string | null;
   styleName: string | null;
+  kitchenDesignId?: number | null;
   createdAt: string | Date;
   timeline: Array<{ key: string; label: string; done: boolean; at: string | null; detail: string | null }>;
   lines: Array<{ description: string; code: string | null; qty: number; unitPrice: number | null; linePrice: number | null }>;
@@ -50,6 +49,7 @@ export function OrderTrackingPanel({
   heading = "Your orders",
   affiliateId,
   canSendPaymentLink = false,
+  storeName = null,
 }: {
   previewOrders?: TrackedOrder[] | null;
   heading?: string;
@@ -57,14 +57,17 @@ export function OrderTrackingPanel({
   affiliateId?: number;
   /** Store owner or admin: offer a payment link on orders that are still unpaid. */
   canSendPaymentLink?: boolean;
+  /** White-label name used on the confirm dialog. The email uses the same store. */
+  storeName?: string | null;
 }) {
   const query = trpc.orderTracking.list.useQuery(affiliateStoreInput(affiliateId), { enabled: previewOrders == null, retry: false });
   const orders = previewOrders ?? query.data ?? [];
   const [paymentOrder, setPaymentOrder] = useState<TrackedOrder | null>(null);
   const [amountDraft, setAmountDraft] = useState("");
   const [amountError, setAmountError] = useState<string | null>(null);
+  const paymentCoupons = serverApi.orders.paymentLinkCoupons.useQuery(undefined, { enabled: paymentOrder != null });
   const paymentLink = serverApi.orders.paymentLink.useMutation({
-    onSuccess: async ({ url, emailedTo, viaAffiliate, amountCents }) => {
+    onSuccess: async ({ url, emailedTo, viaAffiliate, amountCents, designPdfAttached }) => {
       try {
         await navigator.clipboard.writeText(url);
       } catch {
@@ -72,11 +75,14 @@ export function OrderTrackingPanel({
       }
       setPaymentOrder(null);
       const amount = money(amountCents / 100);
+      const designNote = designPdfAttached === false
+        ? " This order has no saved design, so no design PDF was attached."
+        : "";
       if (emailedTo) {
         toast.success(`Payment link for ${amount} emailed to ${emailedTo}`, {
-          description: viaAffiliate
+          description: (viaAffiliate
             ? "Sent from your store mailbox. A copy is on your clipboard."
-            : "A copy is on your clipboard.",
+            : "A copy is on your clipboard.") + designNote,
         });
       } else {
         toast.success(`Payment link for ${amount} copied — no customer email on this order`, { description: url });
@@ -93,7 +99,7 @@ export function OrderTrackingPanel({
     setAmountError(null);
   }
 
-  function submitPaymentLink() {
+  function submitPaymentLink(offerText: string, couponId?: string) {
     if (!paymentOrder) return;
     const parsed = parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0);
     if (!parsed.ok) {
@@ -101,7 +107,7 @@ export function OrderTrackingPanel({
       return;
     }
     setAmountError(null);
-    paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents });
+    paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents, offerText: offerText || undefined, couponId });
   }
 
   return (
@@ -189,7 +195,7 @@ export function OrderTrackingPanel({
           ))}
         </div>
       )}
-      <Dialog
+      <SendPaymentLinkDialog
         open={paymentOrder != null}
         onOpenChange={(open) => {
           if (!open && !paymentLink.isPending) {
@@ -197,51 +203,22 @@ export function OrderTrackingPanel({
             setAmountError(null);
           }
         }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Send a payment link</DialogTitle>
-            <DialogDescription>
-              {paymentOrder
-                ? `Order ${paymentOrder.requestNumber} for ${paymentOrder.customerName?.trim() || paymentOrder.customerEmail?.trim() || "the customer"}.`
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="payment-link-amount">Amount to collect</Label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-              <Input
-                id="payment-link-amount"
-                inputMode="decimal"
-                autoComplete="off"
-                className="pl-6"
-                value={amountDraft}
-                onChange={(event) => {
-                  setAmountDraft(event.target.value);
-                  setAmountError(null);
-                }}
-                disabled={paymentLink.isPending}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Amount due {money(paymentOrder?.amountDue)}. Enter less to collect a partial payment.
-            </p>
-            {amountError ? <p role="alert" className="text-xs text-destructive">{amountError}</p> : null}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setPaymentOrder(null)} disabled={paymentLink.isPending}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={submitPaymentLink} disabled={paymentLink.isPending}>
-              {paymentLink.isPending
-                ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                : <Send className="mr-1.5 h-3.5 w-3.5" />}
-              {paymentLink.isPending ? "Sending…" : "Send payment link"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        orderNumber={paymentOrder?.requestNumber || "this order"}
+        customerEmail={paymentOrder?.customerEmail ?? null}
+        amountLabel={money(paymentOrder?.amountDue)}
+        hasDesign={paymentOrder?.kitchenDesignId != null}
+        coupons={paymentLinkCouponChoices(paymentCoupons.data ?? [])}
+        couponsLoading={paymentCoupons.isLoading}
+        pending={paymentLink.isPending}
+        storeName={storeName}
+        amountDraft={amountDraft}
+        onAmountDraft={(value) => {
+          setAmountDraft(value);
+          setAmountError(null);
+        }}
+        amountError={amountError}
+        onConfirm={({ offerText, couponId }) => submitPaymentLink(offerText, couponId)}
+      />
     </section>
   );
 }

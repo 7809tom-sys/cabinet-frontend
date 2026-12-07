@@ -27,7 +27,7 @@ import {
   Truck,
 } from "lucide-react";
 import AdminOrderStripeBreakdown, { type PaymentLinkSendStamp } from "@/components/admin/AdminOrderStripeBreakdown";
-import { SendPaymentLinkDialog } from "@/components/admin/SendPaymentLinkDialog";
+import { SendPaymentLinkDialog, paymentLinkCouponChoices } from "@/components/admin/SendPaymentLinkDialog";
 import { buildAdminOrderBreakdown, describeAdminOrderList, formatOrderMoney } from "@/lib/adminOrderReconciliation";
 import OrderActivityTimeline from "@/components/admin/OrderActivityTimeline";
 import OrderFulfillmentTrail, { type OrderTrailAction } from "@/components/admin/OrderFulfillmentTrail";
@@ -198,14 +198,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   const savedPaymentSends = paymentLinkSends.data ?? [];
   const knownSentAt = new Set(savedPaymentSends.map((send) => send.sentAt));
   const paymentSends = [...freshPaymentSends.filter((send) => !knownSentAt.has(send.sentAt)), ...savedPaymentSends];
-  const couponChoices = (paymentLinkCoupons.data ?? []).map((coupon) => ({
-    id: coupon.id,
-    label: coupon.percentOff != null
-      ? `${coupon.name} (${coupon.percentOff}% off)`
-      : coupon.amountOffCents != null
-        ? `${coupon.name} ($${(coupon.amountOffCents / 100).toFixed(2)} off)`
-        : coupon.name,
-  }));
+  const couponChoices = paymentLinkCouponChoices(paymentLinkCoupons.data ?? []);
   const receivedEmailSentAt = order.orderReceivedEmailSentAt ?? null;
   const receivedEmailTo = order.orderReceivedEmailTo ?? customer.customerName ?? order.originatorEmail ?? null;
   // "Verified by Dana Reaves · Nov 5, 2026, 1:47 PM CT" for each step that has
