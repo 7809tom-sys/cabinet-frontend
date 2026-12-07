@@ -465,6 +465,7 @@ describe("designer fallback", () => {
 });
 
 const PL_8480 = path.resolve("client/public/models/pelican/pl-8480.glb");
+const PL_8330 = path.resolve("client/public/models/pelican/pl-8330.glb");
 const PL_8237 = path.resolve("client/public/models/pelican/pl-8237.glb");
 const PL_8237_HEIGHT_IN = 12.8125;
 const FINISH_MATERIALS: Record<string, { finish: string; color: string; metalness: number; roughness: number }> = {
@@ -604,5 +605,58 @@ describe("shipped PL-8237 file", () => {
     expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(PL_8237_HEIGHT_IN, 3);
     expect((bounds.min.y - faucet.countertopTop) * 12).toBeCloseTo(PELICAN_FAUCET_DECK_LIFT_FT * 12, 3);
     expect(bounds.min.y).toBeGreaterThan(faucet.countertopTop);
+  });
+});
+
+describe("shipped PL-8330 centerset file", () => {
+  it("is a compact 20k-triangle mesh, 8 1/8 in tall, base on the origin, spout toward +Z", async () => {
+    const buffer = fs.readFileSync(PL_8330);
+    expect(buffer.byteLength).toBeLessThan(400_000);
+    const data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      new GLTFLoader().parse(data, "", resolve as never, reject);
+    });
+    let triangles = 0;
+    gltf.scene.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const position = mesh.geometry.getAttribute("position");
+      const index = mesh.geometry.getIndex();
+      triangles += (index ? index.count : position.count) / 3;
+    });
+    expect(triangles).toBe(20_000);
+
+    const root = new THREE.Group();
+    root.add(gltf.scene);
+    orientPelicanFaucetMesh(root);
+    const bounds = new THREE.Box3().setFromObject(root);
+    const size = bounds.getSize(new THREE.Vector3());
+    expect(size.y * 12).toBeCloseTo(8.125, 1);
+    expect(bounds.min.y * 12).toBeCloseTo(0, 2);
+    expect(size.x * 12).toBeCloseTo(7.81, 1);
+    // The deck plate is centred on the origin; the arched outlet runs toward +Z.
+    expect(bounds.min.z * 12).toBeCloseTo(-1.42, 1);
+    expect(bounds.max.z * 12).toBeCloseTo(5.76, 1);
+    expect(size.z * 12).toBeCloseTo(7.18, 1);
+
+    const placed = placePelicanFaucet(root, 0, 1, "+z");
+    placed.updateMatrixWorld(true);
+    const turned = new THREE.Box3().setFromObject(placed);
+    expect(turned.max.z * 12).toBeGreaterThan(5.5);
+    expect(turned.min.y * 12).toBeCloseTo(0, 2);
+
+    const holder = new THREE.Group();
+    new THREE.Group().add(holder);
+    const spout = proceduralSpout();
+    expect(mountPelicanFaucetMesh(holder, root, [spout], {
+      forwardX: 0,
+      forwardZ: 1,
+      spoutAxis: "+z",
+      material: nickel(),
+    })).toBe(true);
+    expect(spout.visible).toBe(false);
+    holder.updateMatrixWorld(true);
+    const mounted = new THREE.Box3().setFromObject(holder);
+    expect((mounted.max.y - mounted.min.y) * 12).toBeCloseTo(8.125, 1);
   });
 });

@@ -64,6 +64,16 @@ export const PELICAN_FAUCET_MODELS: readonly PelicanFaucetModel[] = [
     // the side spray sits toward -Z. Overall height is 17 1/2 in.
     spoutAxis: "-x",
   },
+  {
+    sku: "PL-8330",
+    glbUrl: "/models/pelican/pl-8330.glb",
+    unit: "m",
+    // Author-supplied LOD for the three-hole, 4-inch-centerset vanity faucet.
+    // Re-authored to metres, Y-up, deck face at y = 0, origin at the deck-plate
+    // centre; spout outlet toward +Z. Overall height is 8 1/8 in from the
+    // verified PL-8330 spec; simplified from 332,108 to 20,000 triangles.
+    spoutAxis: "+z",
+  },
 ];
 
 const MODELS = [...PELICAN_FAUCET_MODELS].sort((a, b) => b.sku.length - a.sku.length);
