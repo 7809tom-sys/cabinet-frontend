@@ -174,7 +174,15 @@ export default function AffiliateResourcesAdmin() {
         </label>
         <label className="space-y-1 text-sm">
           <span>File (MP4/WebM video, PDF, or image)</span>
-          <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt,application/pdf,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt,application/pdf,video/mp4,video/webm" onChange={(event) => {
+            const nextFile = event.target.files?.[0] ?? null;
+            setFile(nextFile);
+            // A video upload is Video Training even if the Type select was left
+            // on its "guide" default.
+            if (nextFile?.type.startsWith("video/")) {
+              setDraft((current) => current.type === "video" ? current : { ...current, type: "video" });
+            }
+          }} />
           <span className="block text-xs text-muted-foreground">MP4/WebM up to 24 MB. A YouTube URL in the field above takes precedence.</span>
         </label>
         <label className="space-y-1 text-sm">
