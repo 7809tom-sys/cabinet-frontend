@@ -66,6 +66,29 @@ function safeHost(value: string): string {
   }
 }
 
+function pageHostname(pageOrigin: string | null | undefined): string {
+  if (!pageOrigin) return "";
+  try {
+    return new URL(pageOrigin).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Vercel previews ship the same `/manus-storage` rewrite as production, and
+ * the Vite dev server proxies that path. A relative URL stays same-origin
+ * there, so the texture loader does not need CORS. Any other host has no
+ * rewrite and must use the permanent asset origin.
+ */
+function manusStorageIsSameOrigin(hostname: string): boolean {
+  if (!hostname) return true;
+  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]") return true;
+  if (hostname === "cabinetdealz.com" || hostname.endsWith(".cabinetdealz.com")) return true;
+  if (hostname === "vercel.app" || hostname.endsWith(".vercel.app")) return true;
+  return false;
+}
+
 /** Swatch first, then the product picture the customer actually picked. */
 export function selectedBacksplashTextureUrl(
   selection: Pick<BacksplashSelection, "materialImageUrl" | "imageUrl"> | null | undefined,
@@ -148,9 +171,7 @@ export function resolveDesignerMaterialUrl(
     return { url: raw, crossOrigin: assetHost && pageHost && assetHost !== pageHost ? "anonymous" : null };
   }
   if (raw.startsWith("/manus-storage/")) {
-    const pageHost = pageOrigin ? safeHost(pageOrigin) : "";
-    const onCabinetDealz = !pageHost || /(^|\.)cabinetdealz\.com$/i.test(pageHost);
-    if (onCabinetDealz) return { url: raw, crossOrigin: null };
+    if (manusStorageIsSameOrigin(pageHostname(pageOrigin))) return { url: raw, crossOrigin: null };
     return { url: `${CABINETDEALZ_ASSET_ORIGIN}${raw}`, crossOrigin: "anonymous" };
   }
   return { url: raw, crossOrigin: null };

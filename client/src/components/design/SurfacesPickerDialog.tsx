@@ -71,6 +71,7 @@ import {
   type DesignerPaletteRow,
 } from "@/lib/designerTileMosaicCatalog";
 import { floorCapableMosaics, isMosaicCatalogItem } from "@/lib/mosaicFloorTile";
+import { flooringCardPhotoUrl, flooringRowHasVisual, flooringSuppliedTextureUrl } from "@/lib/flooringImagelessPlankPhotos";
 import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 import type { CountertopScope } from "@/lib/surfaceSelection";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
@@ -644,7 +645,7 @@ export function SurfacesPickerDialog({
       // Countertops stay selectable without a swatch. The swatch chips only
       // narrow that full set. Catalog photography never becomes a texture.
       matchesCountertopSwatch: (candidate) => matchesCountertopSwatchFilter(candidate, countertopSwatchFilter),
-    }));
+    }) && flooringRowHasVisual(item, items));
     return isBathroom && bathroomPaletteMode === "fixtures"
       ? filterBathroomFixtureItems(compatible, bathroomFinish, bathroomSize)
       : compatible;
@@ -953,7 +954,10 @@ export function SurfacesPickerDialog({
                     CATEGORY_GRADIENT[p.category] ?? "linear-gradient(135deg,#e5e7eb,#cbd5e1)";
                   const hasThreeDMaterialRole = /floor|tile|mosaic|backsplash|countertop|quartz|slab/i.test(`${p.category ?? ""} ${p.subCategory ?? ""}`);
                   const hasApprovedMaterialSwatch = designerMaterialRenderReady(p);
+                  const suppliedFloorTexture = flooringSuppliedTextureUrl(p, items);
+                  const floorTextureReady = hasApprovedMaterialSwatch || Boolean(suppliedFloorTexture);
                   const flooringPhotoPreview = flooringFollowsCatalogPhoto(p);
+                  const cardPhoto = flooringCardPhotoUrl(p) || suppliedFloorTexture;
                   const isBacksplash = p.category === "Tile & Mosaic";
                   const floorMosaic = showingFloorMaterials && isMosaicCatalogItem(p);
                   const isActiveThreeDBacksplash = isBacksplash && !floorMosaic && activeThreeDBacksplashId === p.id;
@@ -965,9 +969,10 @@ export function SurfacesPickerDialog({
                     category: p.category,
                     subCategory: p.subCategory,
                     size: p.size,
-                    imageUrl: p.imageUrl,
-                    materialImageUrl: p.materialImageUrl,
+                    imageUrl: p.imageUrl || cardPhoto,
+                    materialImageUrl: p.materialImageUrl || suppliedFloorTexture,
                     ...readDesignerRenderFlags(p),
+                    ...(suppliedFloorTexture ? { designerRenderReady: true, hasSwatch: true } : {}),
                     description: pelicanSinkCatalogDescription(p.pelicanCode) ?? p.description ?? null,
                     sellPrice: p.sellPrice,
                     coverageSqFt: flooringCartonFacts(p)?.sqFtPerBox ?? null,
@@ -1018,8 +1023,8 @@ export function SurfacesPickerDialog({
                       }`}
                     >
                       <div className="relative aspect-[4/3] w-full">
-                        {p.imageUrl ? (
-                          <img src={bathroomFixtureCardImage(p.pelicanCode, p.imageUrl) ?? p.imageUrl} alt={`${configuration.label}${hasVariants ? ` in ${displayVariant.label}` : ""}`} className="h-full w-full object-contain" />
+                        {cardPhoto ? (
+                          <img src={bathroomFixtureCardImage(p.pelicanCode, cardPhoto) ?? cardPhoto} alt={`${configuration.label}${hasVariants ? ` in ${displayVariant.label}` : ""}`} className="h-full w-full object-contain" />
                         ) : (
                           <div
                             className="flex h-full w-full items-center justify-center"
@@ -1057,8 +1062,8 @@ export function SurfacesPickerDialog({
                           <p data-testid={`surface-sibling-selected-${p.id}`} className="text-[10px] font-medium leading-snug text-[#8a6828]">In your design: {siblingSelected.label}</p>
                         )}
                         {hasThreeDMaterialRole && (
-                          <p data-testid={`surface-material-readiness-${p.id}`} className={`text-[10px] font-medium leading-snug ${hasApprovedMaterialSwatch ? "text-emerald-700" : "text-amber-800"}`}>
-                            {hasApprovedMaterialSwatch ? "3D material swatch ready" : flooringPhotoPreview ? "3D floor follows this product photo" : "3D material swatch pending — neutral preview"}
+                          <p data-testid={`surface-material-readiness-${p.id}`} className={`text-[10px] font-medium leading-snug ${floorTextureReady ? "text-emerald-700" : "text-amber-800"}`}>
+                            {floorTextureReady ? "3D material swatch ready" : flooringPhotoPreview ? "3D floor follows this product photo" : "3D material swatch pending — neutral preview"}
                           </p>
                         )}
                         {isBathroom && (activeBathroomRole === "toilet-bidet" || activeBathroomRole === "bathtub" || activeBathroomRole === "shower-door" || activeBathroomRole === "shower-surround" || bathroomFixtureProfile?.kind === "floor-tub-filler") && (

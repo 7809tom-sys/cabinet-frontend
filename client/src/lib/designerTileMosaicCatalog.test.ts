@@ -78,7 +78,6 @@ describe("Designer tile and mosaic catalog visibility", () => {
       "Moonstone Hex",
       "PL-O2519WBS",
       "Special Order PF-4825FM",
-      "Hidden from Designer",
       "Photo-only floor",
       "Swatch floor",
     ]);
@@ -210,6 +209,10 @@ describe("Designer tile and mosaic catalog visibility", () => {
       materialImageUrl: "/astoria-swatch.webp",
       imageUrl: "/astoria-card.webp",
     })).toBe("/astoria-swatch.webp");
+    expect(isDesignerPaletteItemVisible(
+      { category: "Flooring", subCategory: "Planks & Flooring", name: "Acorn 20mil Dryback Planks", sellPrice: 40, showInDesigner: false, isActive: true },
+      options,
+    )).toBe(false);
   });
 
   it("keeps every Designer-enabled priced active plank from the flooring gap sheet and leaves accessories out", () => {

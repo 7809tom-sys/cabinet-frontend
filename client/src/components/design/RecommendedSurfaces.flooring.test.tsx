@@ -151,7 +151,7 @@ describe("Recommended flooring palette", () => {
     expect(dialog).toContain("limit: PAGE_LIMIT");
     expect(dialog).toContain('limit: activeBathroomRole === "flooring" ? 500 : PAGE_LIMIT');
     expect(dialog).not.toContain("browsingFlooring");
-    expect(dialog).toContain("src={bathroomFixtureCardImage(p.pelicanCode, p.imageUrl) ?? p.imageUrl}");
+    expect(dialog).toContain("src={bathroomFixtureCardImage(p.pelicanCode, cardPhoto) ?? cardPhoto}");
     expect(designTool).toContain("flooringSceneTextureUrl(selected, approvedFlooringSwatchByProductId)");
     expect(designTool).toContain("catalogFlooringReferenceUrl={threeDSurfaceTextureUrls.flooring}");
     expect(designTool).toContain("catalogFlooringImageUrl={threeDSurfaceTextureUrls.flooring}");

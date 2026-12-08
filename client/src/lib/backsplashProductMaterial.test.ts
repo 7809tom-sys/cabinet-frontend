@@ -149,6 +149,14 @@ describe("backsplash selection to material", () => {
       url: "https://www.cabinetdealz.com/manus-storage/pelican/364_moonstone.png",
       crossOrigin: "anonymous",
     });
+    expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "http://localhost:5173")).toEqual({
+      url: "/manus-storage/pelican/364_moonstone.png",
+      crossOrigin: null,
+    });
+    expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "https://cabinet-frontend-git-flooring.vercel.app")).toEqual({
+      url: "/manus-storage/pelican/364_moonstone.png",
+      crossOrigin: null,
+    });
     expect(resolveDesignerMaterialUrl("  ", "https://www.cabinetdealz.com")).toBeNull();
     const uploaded = "/manus-storage/pelican/products/42/1710000000000-42_ab12cd34.webp";
     expect(resolveDesignerMaterialUrl(uploaded, "https://preview.example")).toEqual({
