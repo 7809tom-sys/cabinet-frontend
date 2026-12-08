@@ -11,7 +11,7 @@ import superjson from "superjson";
 import { toast } from "sonner";
 import App from "./App";
 import { getLoginUrl } from "./const";
-import { isUnauthorizedClientError, shouldRedirectToLoginOnError } from "./lib/authRedirect";
+import { isUnauthorizedClientError, shouldRedirectToLoginOnError, unauthorizedNavigation } from "./lib/authRedirect";
 import { createTabAuthFetch } from "./lib/trpcAuthFetch";
 import { TRPC_QUERY_METHOD_OVERRIDE } from "./lib/trpcTransport";
 import { installHistoryIndex } from "./lib/browserHistoryNav";
@@ -55,12 +55,30 @@ window.addEventListener("unhandledrejection", (event) => {
 
 const queryClient = new QueryClient();
 
-const goToLogin = () => {
+function respondToUnauthorized(error: unknown, source: "query" | "mutation", authMeUser: unknown) {
   if (typeof window === "undefined") return;
-  // getLoginUrl() without an explicit connected provider resolves to the
-  // CabinetDealz-owned /signin page, never the external OAuth broker.
-  window.location.href = getLoginUrl();
-};
+  void (async () => {
+    let sessionStillPresent = false;
+    try {
+      const { data } = await supabase.auth.getSession();
+      sessionStillPresent = Boolean(data.session);
+    } catch {
+      sessionStillPresent = false;
+    }
+    if (unauthorizedNavigation(error, source, authMeUser, sessionStillPresent) !== "signin") {
+      if (sessionStillPresent && isUnauthorizedClientError(error)) {
+        // The browser still has a refreshable session. Reloading the profile
+        // picks up the new access token; sending the designer to /signin here
+        // is what made a refresh look like a logout.
+        void queryClient.invalidateQueries({ queryKey: [["auth", "me"]] });
+      }
+      return;
+    }
+    // getLoginUrl() without an explicit connected provider resolves to the
+    // CabinetDealz-owned /signin page, never the external OAuth broker.
+    window.location.href = getLoginUrl();
+  })();
+}
 
 queryClient.getQueryCache().subscribe(event => {
   if (event.type === "updated" && event.action.type === "error") {
@@ -68,7 +86,7 @@ queryClient.getQueryCache().subscribe(event => {
     // Background QUERY errors NEVER force a redirect (see authRedirect.ts): a
     // guest browsing public pages can trigger a protected query that 401s, and
     // redirecting mid-browse corrupts history so the browser Back button breaks.
-    if (shouldRedirectToLoginOnError(error, "query")) goToLogin();
+    if (shouldRedirectToLoginOnError(error, "query")) respondToUnauthorized(error, "query", null);
     console.error("[API Query Error]", error);
   }
 });
@@ -84,7 +102,7 @@ queryClient.getMutationCache().subscribe(event => {
     const me = cachedAuthMeUser();
     // Redirect only when auth.me itself has no user. Any other 401 stays on
     // the form; the server message is the toast.
-    if (shouldRedirectToLoginOnError(error, "mutation", me)) goToLogin();
+    if (shouldRedirectToLoginOnError(error, "mutation", me)) respondToUnauthorized(error, "mutation", me);
     else if (isUnauthorizedClientError(error) && me != null) {
       const message = error instanceof TRPCClientError ? error.message : "Please sign in again.";
       toast.error(message, { id: "trpc-unauthorized" });
@@ -122,7 +140,10 @@ const trpcClient = trpc.createClient({
 
 // Sign-in, sign-out and token refreshes change who the server sees.
 supabase.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+  // TOKEN_REFRESHED is the moment a long or idle session gets a new access
+  // token. The profile query has to run again with that token, or the UI
+  // keeps the empty result from the request that raced the refresh.
+  if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED" || event === "TOKEN_REFRESHED") {
     void queryClient.invalidateQueries({ queryKey: [["auth", "me"]] });
   }
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { TRPCClientError } from "@trpc/client";
 import { UNAUTHED_ERR_MSG } from "@shared/const";
-import { shouldRedirectToLoginOnError } from "./authRedirect";
+import { shouldRedirectToLoginOnError, unauthorizedNavigation } from "./authRedirect";
 
 // Build a TRPCClientError with a chosen message (constructor takes the message).
 function trpcErr(message: string): TRPCClientError<any> {
@@ -30,6 +30,14 @@ describe("shouldRedirectToLoginOnError (browser Back-trap guard)", () => {
 
   it("does NOT redirect on a mutation error that is not the unauthorized message", () => {
     expect(shouldRedirectToLoginOnError(trpcErr("Validation failed"), "mutation", null)).toBe(false);
+  });
+
+  it("stays on the page when a session is still stored, and leaves only when it is gone", () => {
+    const error = trpcErr(UNAUTHED_ERR_MSG);
+    expect(unauthorizedNavigation(error, "mutation", null, true)).toBe("stay");
+    expect(unauthorizedNavigation(error, "mutation", null, false)).toBe("signin");
+    expect(unauthorizedNavigation(error, "mutation", { id: 4 }, false)).toBe("stay");
+    expect(unauthorizedNavigation(error, "query", null, false)).toBe("stay");
   });
 
   it("ignores non-tRPC errors", () => {

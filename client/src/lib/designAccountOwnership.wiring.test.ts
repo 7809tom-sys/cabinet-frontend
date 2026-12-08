@@ -78,6 +78,7 @@ describe("a new save attaches to the signed-in account", () => {
 
 describe("guest work made before signing in is adopted by the account", () => {
   it("drafts are keyed by the signed-in account", () => {
+    expect(designTool).toContain("accountIdForOpenDesign(serverAccountId, openDesignAccountLatch.current)");
     expect(designTool).toContain("draftIdentityFor({ accountId, email: verifiedEmail })");
     expect(designTool).toContain("designerDraftStorageKey(storeScope, draftIdentity)");
   });

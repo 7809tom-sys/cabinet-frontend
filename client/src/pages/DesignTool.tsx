@@ -98,6 +98,7 @@ import {
   newDesignSaveScope,
 } from "@/lib/designOwnerScope";
 import {
+  accountIdForOpenDesign,
   applyGuestDraftAdoption,
   draftIdentityCandidates,
   draftIdentityFor,
@@ -760,7 +761,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Account identity for browser drafts. It comes from the server's auth.me for
   // THIS request's own bearer token, so two tabs signed in as different people
   // (or a shared browser) never restore each other's unsaved plan.
-  const accountId = (user as { id?: number | null } | null)?.id ?? null;
+  const serverAccountId = (user as { id?: number | null } | null)?.id ?? null;
+  // Hold the account across a momentary auth.me miss so the open plan keeps
+  // saving under acct-<id> instead of the guest key. See accountIdForOpenDesign.
+  const openDesignAccountLatch = useRef<number | null>(null);
+  if (typeof serverAccountId === "number" && serverAccountId > 0) {
+    openDesignAccountLatch.current = serverAccountId;
+  }
+  const accountId = accountIdForOpenDesign(serverAccountId, openDesignAccountLatch.current);
   // Auto-Design is the measured KITCHEN build: sink base, range, dishwasher, and
   // refrigerator anchors. It is offered to everyone who opens a kitchen in the
   // Designer — signed in or not, storefronts and the public site alike. There is

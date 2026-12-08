@@ -4,5 +4,6 @@ export {
   isRepeatedSignup,
   isUnauthorizedClientError,
   shouldRedirectToLoginOnError,
+  unauthorizedNavigation,
   type ErrorSource,
 } from "./accountAuth";

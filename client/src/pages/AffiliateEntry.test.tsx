@@ -17,6 +17,7 @@ describe("affiliate page first paint", () => {
     authState.isAuthenticated = false;
     authState.loading = true;
     window.sessionStorage.clear();
+    window.localStorage.clear();
     window.history.replaceState({}, "", "/affiliate");
   });
 
@@ -34,7 +35,7 @@ describe("affiliate page first paint", () => {
   });
 
   it("waits for auth when this tab already has a session", () => {
-    window.sessionStorage.setItem(AUTH_STORAGE_KEY, "{\"access_token\":\"present\"}");
+    window.localStorage.setItem(AUTH_STORAGE_KEY, "{\"access_token\":\"present\"}");
     render(<AffiliateEntry />);
     expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: /Launch Your Own/ })).toBeNull();
