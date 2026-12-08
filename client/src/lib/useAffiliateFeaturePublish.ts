@@ -85,6 +85,12 @@ export function useAffiliateFeaturePublish() {
     retry: false,
     enabled: canReadPublishList,
   });
+  // An affiliate cannot read the admin publish list. The API answers what this
+  // affiliate can actually see, including the closet vendor's approval state.
+  const mine = trpc.affiliates.myAffiliate.useQuery(undefined, {
+    enabled: Boolean(user && role !== "admin"),
+  });
+  const features = (mine.data as { features?: Record<string, boolean> } | null)?.features;
   const raw = query.data;
   const rows = Array.isArray(raw) ? raw : Array.isArray(raw?.rows) ? raw.rows : null;
   const status = affiliatePublishListStatus({
@@ -97,9 +103,12 @@ export function useAffiliateFeaturePublish() {
   const readyRows = status === "ready" ? rows ?? [] : [];
   return {
     status,
+    features,
     errorMessage: query.error?.message ?? null,
     rows: readyRows,
-    anyPublished: (featureKey: string) => anyAffiliateFeaturePublished(readyRows, featureKey, { role }),
+    anyPublished: (featureKey: string) => features
+      ? Boolean(features[featureKey])
+      : anyAffiliateFeaturePublished(readyRows, featureKey, { role }),
     isPublished: (subject: { kind: TerritorySubjectKind; id: number }, featureKey: string) =>
       isPublishedForAffiliate(readyRows, subject, featureKey, { role }),
   };

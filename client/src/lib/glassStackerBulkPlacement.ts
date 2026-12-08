@@ -1,7 +1,6 @@
 import {
   glassStackerParentPlacement,
   glassStackerFamily,
-  isGlassDoorCabinet,
   isStacker,
   resolvedDesignCabinetDimensions,
   type DesignCabinet,
@@ -48,8 +47,7 @@ export function glassStackerUidsForRemoval(placed: readonly PlacedCabinet[]): st
   return placed.flatMap((cabinet) => (
     cabinet.placement === "wall" &&
     cabinet.stackedOnCabinetUid != null &&
-    isStacker(cabinet) &&
-    isGlassDoorCabinet(cabinet)
+    isStacker(cabinet)
       ? [cabinet.uid]
       : []
   ));
@@ -141,7 +139,7 @@ export function glassStackerBulkPlacementCandidates(
   stackerCatalog: DesignCabinet[],
 ): GlassStackerBulkPlacementCandidate[] {
   const source = placed.find((cabinet) => cabinet.uid === sourceStackerUid);
-  if (!source || !isStacker(source) || !isGlassDoorCabinet(source)) return [];
+  if (!source || !isStacker(source)) return [];
 
   const sourceHeight = Number(source.height);
   const occupiedParentUids = new Set(
@@ -151,7 +149,6 @@ export function glassStackerBulkPlacementCandidates(
     const dimensions = resolvedDesignCabinetDimensions(catalog);
     return catalog.placement === "wall" &&
       isStacker({ ...catalog, height: dimensions.height }) &&
-      isGlassDoorCabinet(catalog) &&
       Math.abs(dimensions.height - sourceHeight) <= 0.5;
   });
 
@@ -216,9 +213,11 @@ export function glassStackerBulkHeightOptions(
   );
   const vendorStackers = stackerCatalog.filter((catalog) => {
     const dimensions = resolvedDesignCabinetDimensions(catalog);
+    // isStacker already requires a glass identity (GD, PG, or the word glass).
+    // isGlassDoorCabinet only matches GD / "glass door", so requiring it hid
+    // the Add glass stackers buttons on lines that sell PG stackers.
     return catalog.placement === "wall" &&
       isStacker({ ...catalog, height: dimensions.height }) &&
-      isGlassDoorCabinet(catalog) &&
       dimensions.height >= 12 && dimensions.height <= 24;
   });
   const heights = Array.from(new Set(vendorStackers.map((catalog) => resolvedDesignCabinetDimensions(catalog).height)))
@@ -283,7 +282,6 @@ export function glassStackerBulkCeilingBlocksAtHeight(
     const dimensions = resolvedDesignCabinetDimensions(catalog);
     return catalog.placement === "wall" &&
       isStacker({ ...catalog, height: dimensions.height }) &&
-      isGlassDoorCabinet(catalog) &&
       Math.abs(dimensions.height - height) <= 0.5;
   });
 

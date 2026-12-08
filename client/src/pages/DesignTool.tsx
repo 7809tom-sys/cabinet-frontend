@@ -752,15 +752,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     publishReady: affiliatePublish.status === "ready",
     rows: affiliatePublish.rows,
     featureKey: DESIGNER_ROOM_FEATURE[value],
+    features: affiliatePublish.features,
   });
   const publishedBuilderKey = ROOM_TYPES.filter((room) => roomOffered(room.value)).map((room) => room.value).join(",");
   useEffect(() => {
-    if (affiliatePublish.status !== "ready" || signedInRole === "admin") return;
+    if ((affiliatePublish.status !== "ready" && !affiliatePublish.features) || signedInRole === "admin") return;
     const allowed = publishedBuilderKey.split(",").filter(Boolean);
     if (allowed.includes(roomType)) return;
     const next = allowed[0];
     if (next) setRoomType(next as RoomType);
-  }, [affiliatePublish.status, publishedBuilderKey, roomType, signedInRole]);
+  }, [affiliatePublish.status, affiliatePublish.features, publishedBuilderKey, roomType, signedInRole]);
   const cartDestination = cartPathForStoreScope(storeScope);
   // Account identity for browser drafts. It comes from the server's auth.me for
   // THIS request's own bearer token, so two tabs signed in as different people
@@ -22202,9 +22203,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              </div>}
 	            </div>
 	          )}
-	          {island && !customPlacementMode && (
-            <aside className="absolute right-3 top-14 z-40 flex flex-col items-end gap-2 sm:top-16" aria-label="Island placement controls">
-	              <button
+	          {!customPlacementMode && (island || vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0) && (
+            <aside className="absolute right-3 top-14 z-40 flex max-h-[calc(100%-4.5rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain sm:top-16" aria-label={island ? "Island placement controls" : "Glass stacker controls"}>
+	              {island && <button
 	                type="button"
 	                data-testid="island-placement-panel-toggle"
 	                aria-expanded={islandPlacementPanelExpanded}
@@ -22214,8 +22215,40 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 className="rounded-md border border-[#b98d3e]/55 bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-[#1a2744] shadow-lg backdrop-blur transition hover:bg-[#fffaf0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744] active:scale-[0.99]"
 	              >
                 {islandPlacementPanelExpanded ? "Hide Wall / Island" : "Wall / Island mode"}
-	              </button>
-	              {islandPlacementPanelExpanded && (
+	              </button>}
+	              {(vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0) && (
+	                <div className="w-52 max-w-[calc(100vw-1.5rem)] rounded-lg border border-[#b98d3e]/45 bg-white/95 p-2.5 text-xs font-semibold text-[#1a2744] shadow-lg backdrop-blur" data-testid="glass-stacker-toolbar">
+	                  {vendorGlassStackerHeightOptions.length > 0 && <section data-testid="vendor-glass-stacker-controls">
+	                    <span className="block text-[11px] text-muted-foreground">Add glass stackers</span>
+	                    <p className="mt-0.5 text-[10px] font-normal text-muted-foreground">Add a 12, 15, or 18 in glass stacker on top of every compatible wall cabinet. Only heights this line sells are shown.</p>
+	                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+	                      {vendorGlassStackerHeightOptions.map((option) => (
+	                        <button
+	                          key={option.height}
+	                          type="button"
+	                          data-testid={`add-vendor-glass-stacker-${option.height}`}
+	                          onClick={() => addVendorGlassStackersAtHeight(option.height)}
+	                          className="rounded border border-[#b98d3e] px-2 py-1.5 text-[11px] text-[#7b5a20] hover:bg-[#fff8e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
+	                        >{`Add ${option.height}" · ${option.candidates.length}`}</button>
+	                      ))}
+	                    </div>
+	                    {vendorGlassStackerCeilingBlocks.length > 0 && <div className="mt-1.5 text-[10px] leading-snug text-amber-800" data-testid="glass-stacker-ceiling-blocks">
+	                      {vendorGlassStackerCeilingBlocks.map((block) => (
+	                        <p key={`${block.parentUid}-${block.stackerHeight}`}>
+	                          {block.parentCode} already reaches the {formatInches(block.ceiling)} ceiling; a {formatInches(block.stackerHeight)} stacker would need {formatInches(block.requiredTop)}. Choose a shorter corner cabinet or raise the room ceiling.
+	                        </p>
+	                      ))}
+	                    </div>}
+	                  </section>}
+	                  {removableGlassStackerCount > 0 && <button
+	                    type="button"
+	                    data-testid="remove-glass-stackers"
+	                    onClick={removeGlassStackers}
+	                    className="mt-2 w-full rounded border border-rose-300 px-2 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
+	                  >Remove Stackers · {removableGlassStackerCount}</button>}
+	                </div>
+	              )}
+	              {island && islandPlacementPanelExpanded && (
 	                <div
 	                  id="island-placement-side-panel"
 	                  data-testid="island-placement-side-panel"
@@ -22249,34 +22282,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                      ))}
 	                    </div>
 	                  </div>}
-	                  {vendorGlassStackerHeightOptions.length > 0 && <section className="mt-2 border-t border-[#dfcfae] pt-2" data-testid="vendor-glass-stacker-controls">
-	                    <span className="block text-[11px] text-muted-foreground">Add vendor-matched glass stackers</span>
-	                    <p className="mt-0.5 text-[10px] font-normal text-muted-foreground">Choose a listed height to stack every compatible wall cabinet. Only available catalog heights are shown.</p>
-	                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-	                      {vendorGlassStackerHeightOptions.map((option) => (
-	                        <button
-	                          key={option.height}
-	                          type="button"
-	                          data-testid={`add-vendor-glass-stacker-${option.height}`}
-	                          onClick={() => addVendorGlassStackersAtHeight(option.height)}
-	                          className="rounded border border-[#b98d3e] px-2 py-1.5 text-[11px] text-[#7b5a20] hover:bg-[#fff8e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
-	                        >{formatInches(option.height)} · {option.candidates.length}</button>
-	                      ))}
-	                    </div>
-	                    {vendorGlassStackerCeilingBlocks.length > 0 && <div className="mt-1.5 text-[10px] leading-snug text-amber-800" data-testid="glass-stacker-ceiling-blocks">
-	                      {vendorGlassStackerCeilingBlocks.map((block) => (
-	                        <p key={`${block.parentUid}-${block.stackerHeight}`}>
-	                          {block.parentCode} already reaches the {formatInches(block.ceiling)} ceiling; a {formatInches(block.stackerHeight)} stacker would need {formatInches(block.requiredTop)}. Choose a shorter corner cabinet or raise the room ceiling.
-	                        </p>
-	                      ))}
-	                    </div>}
-	                  </section>}
-	                  {removableGlassStackerCount > 0 && <button
-	                    type="button"
-	                    data-testid="remove-glass-stackers"
-	                    onClick={removeGlassStackers}
-	                    className="mt-2 w-full rounded border border-rose-300 px-2 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
-	                  >Remove Stackers · {removableGlassStackerCount}</button>}
 	                  <button type="button" onClick={() => setIslandAttributesOpen(true)} className="mt-2 w-full rounded border border-[#b98d3e] px-2 py-1.5 text-[#7b5a20] hover:bg-[#fff8e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]">Island setup</button>
 	                </div>
 	              )}

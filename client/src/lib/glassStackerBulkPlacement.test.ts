@@ -188,6 +188,20 @@ describe("glass stacker bulk placement", () => {
     });
   });
 
+  it("offers partial-glass PG stackers, which are glass stackers even when the code does not end in GD", () => {
+    const parent = wall("parent-30", "W3030", 30, { x: 0 });
+    const options = glassStackerBulkHeightOptions(
+      [parent],
+      { ...room, ceilingHeight: 108 },
+      [catalog("W3012PG", 30, 12), catalog("W3015PG", 30, 15), catalog("W3018PG", 30, 18)],
+    );
+    expect(options.map((option) => option.height)).toEqual([12, 15, 18]);
+    expect(options[0]!.candidates[0]).toMatchObject({
+      parentUid: parent.uid,
+      stacker: { masterCode: "W3012PG", stackedOnCabinetUid: parent.uid },
+    });
+  });
+
   it("offers only the selected vendor's 12-to-24-inch stacker heights that fit eligible wall cabinets", () => {
     const firstParent = wall("parent-30", "W3030", 30, { x: 0 });
     const secondParent = wall("parent-24", "W2430", 24, { x: 30 });

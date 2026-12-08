@@ -427,6 +427,7 @@ export default function Storefront({ slug, previewData, focusShop = false }: { s
         </section>
 
         {/* ─── Closet Studio promo band ─────────────────────────────────── */}
+        {(data as { platformCatalogs?: { closet?: boolean } }).platformCatalogs?.closet !== false && (
         <section className="border-b border-border py-12">
           <div className="container flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div>
@@ -445,6 +446,7 @@ export default function Storefront({ slug, previewData, focusShop = false }: { s
             </Link>
           </div>
         </section>
+        )}
 
         {/* ─── How it works ────────────────────────────────────────────── */}
         <section className="py-16 md:py-20 bg-muted/30">

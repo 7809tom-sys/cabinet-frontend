@@ -18,6 +18,16 @@ vi.mock("@/lib/useAffiliateFeaturePublish", () => ({
   }),
 }));
 
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    affiliates: {
+      bySlug: {
+        useQuery: () => ({ data: null, isLoading: false }),
+      },
+    },
+  },
+}));
+
 import { AffiliatePublishedFeature } from "./AffiliatePublishedFeature";
 
 afterEach(() => {

@@ -159,8 +159,28 @@ describe("backsplash selection to material", () => {
       url: uploaded,
       crossOrigin: null,
     });
-    expect(absoluteApprovedMaterialUrl(uploaded, "https://preview.example")).toBe(`https://www.cabinetdealz.com${uploaded}`);
-    expect(absoluteApprovedMaterialUrl("https://cdn.example/slab.jpg", "https://preview.example")).toBe("https://cdn.example/slab.jpg");
+    expect(absoluteApprovedMaterialUrl(uploaded)).toBe(`https://www.cabinetdealz.com${uploaded}`);
+    expect(absoluteApprovedMaterialUrl("https://cdn.example/slab.jpg")).toBe("https://cdn.example/slab.jpg");
+  });
+
+  it("resolves every relative approved-material path on the permanent asset host", () => {
+    expect(absoluteApprovedMaterialUrl("/textures/dlc-fr26/grain/chestnut.png"))
+      .toBe("https://www.cabinetdealz.com/textures/dlc-fr26/grain/chestnut.png");
+    expect(absoluteApprovedMaterialUrl("/manus-storage/media-library/door_ab12"))
+      .toBe("https://www.cabinetdealz.com/manus-storage/media-library/door_ab12");
+    expect(absoluteApprovedMaterialUrl("https://www.cabinetdealz.com/materials/oak.webp"))
+      .toBe("https://www.cabinetdealz.com/materials/oak.webp");
+  });
+
+  it("returns null for browser-only and non-http(s) material references", () => {
+    expect(absoluteApprovedMaterialUrl("blob:https://www.cabinetdealz.com/3f2a9c1e-0000-4000-8000-000000000000")).toBeNull();
+    expect(absoluteApprovedMaterialUrl("BLOB:https://firstclass.cabinetdealz.com/abc")).toBeNull();
+    expect(absoluteApprovedMaterialUrl("data:image/png;base64,iVBORw0KGgo=")).toBeNull();
+    expect(absoluteApprovedMaterialUrl("  data:image/jpeg;base64,/9j/4AAQ  ")).toBeNull();
+    expect(absoluteApprovedMaterialUrl("javascript:alert(1)")).toBeNull();
+    expect(absoluteApprovedMaterialUrl("ftp://example.com/door.png")).toBeNull();
+    expect(absoluteApprovedMaterialUrl("")).toBeNull();
+    expect(absoluteApprovedMaterialUrl(null)).toBeNull();
   });
 
   it("names the selected backsplash and its image in the room-scene prompt", () => {
