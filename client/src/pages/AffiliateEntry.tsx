@@ -31,7 +31,9 @@ export default function AffiliateEntry() {
   const { isAuthenticated, loading } = useAuth();
   const search = typeof window === "undefined" ? "" : window.location.search;
   const viewAsSignIn = affiliateViewAsSignInHref(search);
-  const likelySignedIn = tabMayBeSignedIn(typeof window === "undefined" ? null : window.sessionStorage);
+  const likelySignedIn = typeof window === "undefined"
+    ? false
+    : tabMayBeSignedIn(window.localStorage) || tabMayBeSignedIn(window.sessionStorage);
 
   if (!viewAsSignIn && !likelySignedIn && !isAuthenticated) {
     return <AffiliateLanding />;

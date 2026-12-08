@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountDraftIdentity,
+  accountIdForOpenDesign,
   applyGuestDraftAdoption,
   draftIdentityCandidates,
   draftIdentityFor,
@@ -27,6 +28,14 @@ describe("drafts belong to an account, not an email typed into the gate", () => 
   it("keys a signed-in person's draft by their account id", () => {
     expect(draftIdentityFor({ accountId: 7, email: "rich@example.com" })).toBe("acct-7");
     expect(accountDraftIdentity(7)).toBe("acct-7");
+  });
+
+  it("keeps writing an open design under the signed-in account when auth.me flickers", () => {
+    expect(accountIdForOpenDesign(7, null)).toBe(7);
+    expect(accountIdForOpenDesign(null, 7)).toBe(7);
+    expect(accountIdForOpenDesign(8, 7)).toBe(8);
+    expect(accountIdForOpenDesign(null, null)).toBeNull();
+    expect(draftIdentityFor({ accountId: accountIdForOpenDesign(null, 7), email: "rich@example.com" })).toBe("acct-7");
   });
 
   it("keeps the email and guest keys for anyone who is not signed in", () => {

@@ -34,6 +34,28 @@ export function accountDraftIdentity(accountId: number): string {
 }
 
 /**
+ * Which account an open design keeps writing its local draft under.
+ *
+ * `auth.me` can come back empty for a moment while a token refresh is in
+ * flight. The draft must stay on the account that was already signed in, or
+ * the next lines land on the guest key and are thrown away when the account
+ * draft wins on the next sign-in. A real account id always replaces the latch.
+ * A null server id keeps the latch. No latch and no server id is a guest.
+ */
+export function accountIdForOpenDesign(
+  serverAccountId: number | null | undefined,
+  latchedAccountId: number | null | undefined,
+): number | null {
+  if (typeof serverAccountId === "number" && Number.isFinite(serverAccountId) && serverAccountId > 0) {
+    return serverAccountId;
+  }
+  if (typeof latchedAccountId === "number" && Number.isFinite(latchedAccountId) && latchedAccountId > 0) {
+    return latchedAccountId;
+  }
+  return null;
+}
+
+/**
  * The key new drafts are written to. Signed in: the account. Otherwise the
  * gate email (a returning guest keeps their plan on this device), else guest.
  */

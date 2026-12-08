@@ -39,3 +39,21 @@ export function shouldRedirectToLoginOnError(
 export function isUnauthorizedClientError(error: unknown): boolean {
   return error instanceof TRPCClientError && error.message === UNAUTHED_ERR_MSG;
 }
+
+/**
+ * Where to send the browser after an unauthorized mutation.
+ *
+ * A 401 while this browser still holds a Supabase session is a stale access
+ * token or a request that raced a refresh, not a sign-out. Stay on the page
+ * and let the session refresh. Leave for sign-in only when the session is
+ * actually gone.
+ */
+export function unauthorizedNavigation(
+  error: unknown,
+  source: ErrorSource,
+  authMeUser: unknown,
+  sessionStillPresent: boolean,
+): "stay" | "signin" {
+  if (!shouldRedirectToLoginOnError(error, source, authMeUser)) return "stay";
+  return sessionStillPresent ? "stay" : "signin";
+}

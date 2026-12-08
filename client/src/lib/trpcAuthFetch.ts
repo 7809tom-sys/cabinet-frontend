@@ -10,12 +10,12 @@ export const TAB_TEST_ACCOUNT_TOKEN_KEY = "cd.testAccountToken";
 type AuthWithSession = Pick<SupabaseClient["auth"], "getSession">;
 
 /**
- * The access token belonging to *this tab*, or null when this tab is signed
- * out. `getSession()` reads the tab's own session store and refreshes an
- * expired access token, so the value is current at request time.
+ * The access token for this browser, or null when it is signed out.
+ * `getSession()` reads the stored session and refreshes an expired access
+ * token first, so the header is current at request time.
  *
- * Nothing here consults `localStorage` or a cookie: identity travels in the
- * request's `Authorization` header, which is what the API verifies.
+ * Identity travels in the request's `Authorization` header, which is what
+ * the API verifies. A cookie is not consulted.
  */
 export async function tabAccessToken(auth: AuthWithSession): Promise<string | null> {
   const { data } = await auth.getSession();
