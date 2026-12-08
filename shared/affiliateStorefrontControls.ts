@@ -79,17 +79,30 @@ export function parseCatalogVendorKey(key: string):
   return { kind: "cabinet", distributorId };
 }
 
+export type PlatformCatalogAvailability = {
+  hardware?: boolean;
+  pelican?: boolean;
+  closet?: boolean;
+};
+
 /**
  * Cabinet lines come from the affiliate's distributor selections (the same
  * data as My Catalog). An empty selection keeps the legacy "all active lines"
- * behavior. Platform catalogs are always offered because no per-affiliate
- * assignment query exists for them.
+ * behavior. Platform catalogs are always offered unless the server says the
+ * affiliate's publish/approval state closes them.
  */
 export function buildAffiliateCatalogVendors(
   distributors: DistributorNavSource[] | null,
+  platform?: PlatformCatalogAvailability | null,
 ): { vendors: CatalogVendor[]; source: "affiliate-catalog" | "platform-catalogs-only" } {
+  const platformVendors = PLATFORM_CATALOG_VENDORS.filter((vendor) => {
+    if (vendor.key === "hardware") return platform?.hardware !== false;
+    if (vendor.key === "pelican") return platform?.pelican !== false;
+    if (vendor.key === "closet") return platform?.closet !== false;
+    return true;
+  });
   if (!distributors) {
-    return { vendors: [...PLATFORM_CATALOG_VENDORS], source: "platform-catalogs-only" };
+    return { vendors: [...platformVendors], source: "platform-catalogs-only" };
   }
   const selected = distributors.filter((row) => row.selected);
   const lines = selected.length > 0 ? selected : distributors;
@@ -101,7 +114,7 @@ export function buildAffiliateCatalogVendors(
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return {
-    vendors: [...cabinetVendors, ...PLATFORM_CATALOG_VENDORS],
+    vendors: [...cabinetVendors, ...platformVendors],
     source: "affiliate-catalog",
   };
 }

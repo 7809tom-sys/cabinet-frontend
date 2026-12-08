@@ -206,11 +206,14 @@ function SidebarInner({
   const canOpenEmail = Boolean(isAffiliateOwner || isAdmin);
   // Affiliates/partners own the store; admins reach the same link in View As.
   const canPreviewContractor = Boolean(isAffiliateOwner || isAdmin);
+  const designerPublished = affiliatePublish.features
+    ? Object.values(DESIGNER_ROOM_FEATURE).some((feature) => affiliatePublish.anyPublished(feature))
+    : (!publishReady || Object.values(DESIGNER_ROOM_FEATURE).some((feature) => affiliatePublish.anyPublished(feature)));
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     // Email settings belong to the store owner or a platform admin only.
     // Another affiliate's team member must not see this entry at all.
     if (item.section === "email") return canOpenEmail;
-    return isAffiliateOwner || isAdmin || item.section === "overview" || item.section === "contractors" || ((item.section === "crm" || item.section === "customers") && canAccessCrm) || (item.section === "design" && canAccessDesigner) || (item.section === "appointments" && (canAccessCrm || canAccessDesigner));
+    return isAffiliateOwner || isAdmin || item.section === "overview" || item.section === "contractors" || ((item.section === "crm" || item.section === "customers") && canAccessCrm) || (item.section === "design" && canAccessDesigner && designerPublished) || (item.section === "appointments" && (canAccessCrm || canAccessDesigner));
   });
   const ordersRank = NAV_ITEMS.findIndex((item) => item.section === "orders");
   const rankOf = (item: { section: AffiliateSection }) => NAV_ITEMS.findIndex((entry) => entry.section === item.section);
@@ -230,16 +233,18 @@ function SidebarInner({
     { enabled: Boolean(isAdmin && affiliateId) },
   );
   const distributorSelections = (isAdmin ? adminBranding.data : ownBranding.data)?.distributorSelections;
+  const platformCatalogs = (isAdmin ? adminBranding.data : ownBranding.data)?.platformCatalogs;
   const vendorNav = buildAffiliateCatalogVendors(
     distributorSelections
       ? distributorSelections.map((row) => ({ id: row.id, name: row.name, publicName: row.publicName, selected: row.selected }))
       : null,
+    platformCatalogs,
   );
   const visibleVendors = publishReady
     ? vendorNav.vendors.filter((vendor) => catalogVendorPublished(affiliatePublish.rows, vendor, { role: user?.role ?? null }))
     : vendorNav.vendors;
-  const designerPublished = !publishReady || Object.values(DESIGNER_ROOM_FEATURE).some((feature) => affiliatePublish.anyPublished(feature));
-  const closetPublished = !publishReady || affiliatePublish.anyPublished("closet_studio");
+  const closetPublished = platformCatalogs?.closet !== false
+    && (!publishReady || affiliatePublish.anyPublished("closet_studio"));
   const openCatalog = (vendorKey: string | null) => {
     onOpenCatalog?.(vendorKey);
     onSection("catalog");
