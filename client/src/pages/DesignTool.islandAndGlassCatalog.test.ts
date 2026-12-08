@@ -34,12 +34,14 @@ describe("DesignTool island scene and glass catalog wiring", () => {
 		    expect(source).toContain('label="Undo Compass"');
 		  });
 
-		  it("exposes vendor-available 12-to-24-inch glass-stacker bulk actions inside Placement controls", () => {
+		  it("exposes vendor-available 12-to-24-inch glass-stacker bulk actions without opening the island panel", () => {
 	    expect(source).toContain("glassStackerBulkHeightOptions(");
 	    expect(source).toContain("vendorGlassStackerHeightOptions");
 	    expect(source).toContain('data-testid="vendor-glass-stacker-controls"');
 	    expect(source).toContain('data-testid={`add-vendor-glass-stacker-${option.height}`}');
 	    expect(source).toContain("addVendorGlassStackersAtHeight(option.height)");
+	    expect(source).toContain(">Add glass stackers<");
+	    expect(source).toContain('Add ${option.height}"');
 		    expect(source).toContain("vendor-matched ${formatInches(height)} glass stacker");
 		    expect(source).toContain("glassStackerBulkCeilingBlocksAtHeight");
 		    expect(source).toContain('data-testid="glass-stacker-ceiling-blocks"');
@@ -47,6 +49,11 @@ describe("DesignTool island scene and glass catalog wiring", () => {
 		    expect(source).toContain("const bulkGlassStackerCatalog");
 		    expect(source).toContain("liveMasterCabinets as DesignCabinet[]");
 		    expect(source).toContain("bulkGlassStackerCatalogRef.current");
+		    expect(source).toContain("!customPlacementMode && (island || vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0)");
+		    const glassAt = source.indexOf('data-testid="vendor-glass-stacker-controls"');
+		    const expandedGate = source.indexOf("{island && islandPlacementPanelExpanded && (");
+		    expect(glassAt).toBeGreaterThan(0);
+		    expect(expandedGate).toBeGreaterThan(glassAt);
 		  });
 
 		  it("provides a scoped Placement controls action that removes stackers while preserving parent wall cabinets", () => {
@@ -115,7 +122,7 @@ describe("DesignTool island scene and glass catalog wiring", () => {
 	  expect(source).toContain('onSelectWall={(wall) => { setActiveWall(wall); setPlacementTarget("wall"); }}');
 	  expect(source).toContain('"Wall / Island mode"');
 	  expect(source).toContain('"Choose Wall mode or Island mode"');
-	  expect(source).toContain('right-3 top-14 z-40 flex flex-col items-end gap-2 sm:top-16');
+	  expect(source).toContain('right-3 top-14 z-40 flex max-h-[calc(100%-4.5rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain sm:top-16');
 	  expect(source).toContain('px-2.5 py-1.5 text-[11px]');
 	});
 

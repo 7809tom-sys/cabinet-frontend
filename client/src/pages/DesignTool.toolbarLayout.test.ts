@@ -102,7 +102,7 @@ describe("designer toolbar layout", () => {
     expect(source).toContain('data-testid="island-placement-panel-toggle"');
     expect(source).toContain('aria-controls="island-placement-side-panel"');
     expect(source).toContain('data-testid="island-placement-side-panel"');
-    expect(source).toContain('className="absolute right-3 top-14 z-40 flex flex-col items-end gap-2 sm:top-16"');
+    expect(source).toContain('className="absolute right-3 top-14 z-40 flex max-h-[calc(100%-4.5rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain sm:top-16"');
     expect(source).not.toContain('sm:left-1/2 sm:right-auto sm:-translate-x-1/2');
   });
 
