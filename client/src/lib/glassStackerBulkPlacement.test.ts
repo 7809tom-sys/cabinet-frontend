@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DesignCabinet, PlacedCabinet, RoomData } from "./design";
-import { applyGlassStackerBulkPlacement, glassStackerBulkCeilingBlocksAtHeight, glassStackerBulkHeightOptions, glassStackerBulkPlacementCandidates, glassStackerUidsForRemoval } from "./glassStackerBulkPlacement";
+import { applyGlassStackerBulkPlacement, catalogGlassStackers, GLASS_STACKER_PANEL_NOTICE, glassStackerBulkCeilingBlocksAtHeight, glassStackerBulkHeightOptions, glassStackerBulkPlacementCandidates, glassStackerPanelState, glassStackerUidsForRemoval } from "./glassStackerBulkPlacement";
 
 const room: RoomData = { width: 144, depth: 120, ceilingHeight: 96 };
 
@@ -326,5 +326,76 @@ describe("glass stacker bulk placement", () => {
       glassDoor: true,
     });
     expect(glassStackerUidsForRemoval([parent, stacker, ordinaryGlassUpper])).toEqual([stacker.uid]);
+  });
+});
+
+describe("glass stacker panel discoverability", () => {
+  const parent = wall("parent-30", "W3030", 30);
+  const stackerCatalog = [catalog("W3012PG", 30, 12)];
+
+  it("asks for a wall cabinet before it claims the line has no stackers", () => {
+    expect(glassStackerPanelState({
+      overlapMode: false,
+      catalogLoading: false,
+      placed: [],
+      catalog: stackerCatalog,
+      optionCount: 0,
+      removableCount: 0,
+    })).toBe("place-wall-cabinet");
+    expect(GLASS_STACKER_PANEL_NOTICE["place-wall-cabinet"]).toBe("Place a wall cabinet first");
+  });
+
+  it("names a door line that sells no stacker cabinets", () => {
+    expect(catalogGlassStackers([])).toEqual([]);
+    expect(glassStackerPanelState({
+      overlapMode: false,
+      catalogLoading: false,
+      placed: [parent],
+      catalog: [catalog("W3030", 30, 30)],
+      optionCount: 0,
+      removableCount: 0,
+    })).toBe("no-stackers-in-line");
+    expect(GLASS_STACKER_PANEL_NOTICE["no-stackers-in-line"]).toBe("This door line has no stacker cabinets");
+  });
+
+  it("stays quiet while the catalog is still loading and says so", () => {
+    expect(glassStackerPanelState({
+      overlapMode: false,
+      catalogLoading: true,
+      placed: [parent],
+      catalog: [],
+      optionCount: 0,
+      removableCount: 0,
+    })).toBe("loading");
+  });
+
+  it("explains overlap mode instead of hiding the control", () => {
+    expect(glassStackerPanelState({
+      overlapMode: true,
+      catalogLoading: false,
+      placed: [parent],
+      catalog: stackerCatalog,
+      optionCount: 1,
+      removableCount: 0,
+    })).toBe("overlap");
+  });
+
+  it("is ready once a height applies or a stacker can be removed", () => {
+    expect(glassStackerPanelState({
+      overlapMode: false,
+      catalogLoading: false,
+      placed: [parent],
+      catalog: stackerCatalog,
+      optionCount: 1,
+      removableCount: 0,
+    })).toBe("ready");
+    expect(glassStackerPanelState({
+      overlapMode: false,
+      catalogLoading: false,
+      placed: [parent],
+      catalog: [],
+      optionCount: 0,
+      removableCount: 1,
+    })).toBe("ready");
   });
 });

@@ -117,6 +117,22 @@ describe("floating canvas action rail", () => {
     expect(onAddCabinet).toHaveBeenCalledTimes(1);
   });
 
+  it("renders extra column buttons after hardware and before auto design", () => {
+    render(
+      <CanvasActionRail
+        inline
+        extra={<button type="button" data-testid="canvas-extra-stackers">Stackers</button>}
+        onAddCabinet={() => {}}
+        onAddHardware={() => {}}
+        onAutoDesign={() => {}}
+      />,
+    );
+    const wrapper = screen.getByTestId("designer-canvas-action-buttons");
+    const ids = Array.from(wrapper.querySelectorAll("[data-testid]")).map((node) => node.getAttribute("data-testid"));
+    expect(ids.indexOf("canvas-quick-add-hardware")).toBeLessThan(ids.indexOf("canvas-extra-stackers"));
+    expect(ids.indexOf("canvas-extra-stackers")).toBeLessThan(ids.indexOf("canvas-quick-auto-design"));
+  });
+
   it("can be hidden where a second fast path would only crowd the canvas", () => {
     const { container } = render(
       <CanvasActionRail

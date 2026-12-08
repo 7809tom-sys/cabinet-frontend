@@ -34,14 +34,18 @@ import {
   Sun,
   Wrench,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { httpBatchLink } from "@trpc/client";
 import superjson from "superjson";
 import "@/index.css";
 import { trpc } from "@/lib/trpc";
-import { DEFAULT_ROOM, type PlacedCabinet, type RoomData } from "@/lib/design";
+import { DEFAULT_ROOM, makeUid, type DesignCabinet, type PlacedCabinet, type RoomData } from "@/lib/design";
+import { applyGlassStackerBulkPlacement, GLASS_STACKER_PANEL_NOTICE, glassStackerBulkHeightOptions, glassStackerPanelState, glassStackerUidsForRemoval } from "@/lib/glassStackerBulkPlacement";
+import { CanvasStackExtras } from "@/components/design/CanvasStackExtras";
+import { GlassStackerPanel } from "@/components/design/GlassStackerPanel";
+import { ShakerEdgesToggle } from "@/components/design/ShakerEdgesToggle";
 import {
   InteractiveRoom3D,
   THREE_D_EMBEDDED_TOOLBAR_CLASS,
@@ -49,7 +53,17 @@ import {
 } from "@/components/design/InteractiveRoom3D";
 import { CanvasActionRail } from "@/components/design/CanvasActionRail";
 
-const ROOM: RoomData = { ...DEFAULT_ROOM, width: 144, depth: 120, ceilingHeight: 96 };
+const ROOM: RoomData = { ...DEFAULT_ROOM, width: 144, depth: 120, ceilingHeight: 108 };
+
+const STACKER_CATALOG: DesignCabinet[] = [12, 15, 18].map((height) => ({
+  id: 3000 + height,
+  masterCode: `W30${height}GD`,
+  description: "Glass stacker cabinet",
+  placement: "wall",
+  width: 30,
+  depth: 12,
+  height,
+} as DesignCabinet));
 
 const SCENE: InteractiveRoomScene = {
   roomShape: { id: "shot-room", name: "Screenshot room", defaultDimensions: ROOM, geometryTemplate: null },
@@ -153,17 +167,59 @@ function LegacyFloatingButtons({ immersive, onToggle }: { immersive: boolean; on
 function Harness() {
   const params = new URLSearchParams(window.location.search);
   const legacy = params.get("legacy") === "1";
+  const notice = params.get("notice");
   const [immersive, setImmersive] = useState(params.get("immersive") === "1");
   const toggle = () => setImmersive((current) => !current);
+  const initialPlaced = notice === "empty" ? PLACED.filter((cabinet) => cabinet.placement !== "wall") : PLACED;
+  const [placed, setPlaced] = useState(initialPlaced);
+  const [selectedUid] = useState<string | null>(
+    params.get("selected") === "none" ? null : initialPlaced.find((cabinet) => cabinet.placement === "wall")?.uid ?? null,
+  );
+  const [panelOpen, setPanelOpen] = useState(params.get("stackers") === "open");
+  const [dropResult, setDropResult] = useState<string | null>(null);
+  const catalog = notice === "noline" ? [] : STACKER_CATALOG;
+  const selected = placed.find((cabinet) => cabinet.uid === selectedUid && cabinet.placement === "wall") ?? null;
+  const stackerOptions = useMemo(
+    () => glassStackerBulkHeightOptions(placed, ROOM, catalog),
+    [catalog, placed],
+  );
+  const removableStackers = glassStackerUidsForRemoval(placed).length;
+  const stackerState = glassStackerPanelState({
+    overlapMode: false,
+    catalogLoading: false,
+    placed,
+    catalog,
+    optionCount: stackerOptions.length,
+    removableCount: removableStackers,
+  });
+
+  const stackExtras = (
+    <CanvasStackExtras
+      dropDisabled={!selected}
+      dropDisabledTitle="Select a wall cabinet first"
+      countertopLabel="Drop to countertop"
+      countertopTitle="Place this wall cabinet directly on the finished countertop top line"
+      floorLabel="Drop to floor"
+      floorTitle="Drop this wall cabinet to the floor as an island/peninsula base"
+      onDropToCountertop={() => { if (selected) setDropResult(`Dropped ${selected.masterCode} to the countertop`); }}
+      onDropToFloor={() => { if (selected) setDropResult(`Dropped ${selected.masterCode} to the floor`); }}
+      stackersOpen={panelOpen}
+      onToggleStackers={() => setPanelOpen((open) => !open)}
+    />
+  );
 
   const quickActions = (
-    <CanvasActionRail
-      inline
-      testIdPrefix="three-d-floating"
-      actions={["cabinet", "hardware"]}
-      onAddCabinet={() => {}}
-      onAddHardware={() => {}}
-    />
+    <>
+      <CanvasActionRail
+        inline
+        testIdPrefix="three-d-floating"
+        actions={["cabinet", "hardware"]}
+        extra={stackExtras}
+        onAddCabinet={() => {}}
+        onAddHardware={() => {}}
+      />
+      <ShakerEdgesToggle />
+    </>
   );
   const autoDesignAction = (
     <CanvasActionRail
@@ -183,7 +239,7 @@ function Harness() {
         immersive={immersive}
         onToggleImmersive={legacy ? undefined : toggle}
         scene={SCENE}
-        placed={PLACED}
+        placed={placed}
         roomOverride={ROOM}
         className="h-full min-h-0"
         floatingQuickActions={legacy ? undefined : quickActions}
@@ -200,6 +256,29 @@ function Harness() {
         </span>
       </div>
       {legacy ? <LegacyFloatingButtons immersive={immersive} onToggle={toggle} /> : null}
+      {panelOpen && !legacy && (
+        <GlassStackerPanel
+          options={stackerOptions}
+          ceilingBlocks={[]}
+          removableCount={removableStackers}
+          notice={stackerState === "ready" ? null : GLASS_STACKER_PANEL_NOTICE[stackerState]}
+          onAddHeight={(height) => {
+            const option = glassStackerBulkHeightOptions(placed, ROOM, catalog).find((candidate) => Math.abs(candidate.height - height) <= 0.5);
+            if (!option) return;
+            setPlaced(applyGlassStackerBulkPlacement(placed, option.candidates, makeUid));
+          }}
+          onRemove={() => {
+            const uids = new Set(glassStackerUidsForRemoval(placed));
+            setPlaced(placed.filter((cabinet) => !uids.has(cabinet.uid)));
+          }}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
+      {dropResult && (
+        <div data-testid="drop-action-result" role="status" className="absolute left-3 top-16 z-40 rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-950 shadow-lg">
+          {dropResult}
+        </div>
+      )}
 
     </div>
   );
