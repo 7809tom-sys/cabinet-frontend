@@ -12592,6 +12592,8 @@ export interface CountertopSurface {
   runStartIn?: number;
   /** Local slab outline in inches when a connected run edge is miter-clipped. */
   polygon?: CountertopPlanPoint[];
+  /** Bowl openings in the same local inches as `polygon`. The outer outline stays. */
+  holes?: CountertopPlanPoint[][];
   /** Marks the connected slab edge that participates in the shared miter. */
   miteredStart?: boolean;
   miteredEnd?: boolean;
@@ -15790,13 +15792,19 @@ export interface SinkFixture {
   faucetSpoutLength?: number;
   faucetSpoutHeight?: number;
   faucetFinish?: "brushed-nickel" | "matte-black" | "brushed-gold" | "chrome" | "oil-rubbed-bronze";
-  faucetForm?: "pull-down" | "standard-arc" | "pull-out" | "articulated-swing" | "wall-mounted-bridge";
+  faucetForm?: "pull-down" | "standard-arc" | "pull-out" | "articulated-swing" | "wall-mounted-bridge" | "bridge";
   /** Published valve-center spread for a source-measured wall faucet; never inferred from an image. */
   faucetCenterSpread?: number;
   /** Documented per-project rise from finished countertop to wall-mount datum. */
   faucetWallMountHeightAboveCountertopIn?: number;
   /** Wall mounts cannot use a generic default elevation. */
   requiresProjectSpecificMountHeight?: true;
+  /**
+   * The shopper removed the Pelican pop-up drain add-on from this bathroom sink
+   * (see `bathroomDrainStopper.ts`). Absent means the drain is on by default
+   * whenever a bathroom faucet is on the sink. Saved with the design.
+   */
+  drainStopperRemoved?: boolean;
 }
 
 /**
@@ -16253,6 +16261,7 @@ export function normalizeSinkFixturesToBases(
       faucetSpoutHeight: sink.faucetSpoutHeight,
       faucetFinish: sink.faucetFinish,
       faucetForm: sink.faucetForm,
+      drainStopperRemoved: sink.drainStopperRemoved,
     };
   });
   return changed ? normalized : sinks;

@@ -59,6 +59,12 @@ export default function CheckoutSuccess() {
       </p>
       <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-2 rounded-lg border border-border bg-muted/30 p-4 text-left text-sm">
         <dt className="text-muted-foreground">Merchandise</dt><dd className="text-right font-medium">{formatCents(checkout.data.breakdown.merchandiseCents)}</dd>
+        {(checkout.data.breakdown.discountCents ?? 0) > 0 && (
+          <>
+            <dt className="text-muted-foreground">Coupon discount</dt>
+            <dd className="text-right font-medium text-emerald-700">-{formatCents(checkout.data.breakdown.discountCents)}</dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Verified shipping</dt><dd className="text-right font-medium">{formatCents(checkout.data.breakdown.freightCents)}</dd>
         <dt className="text-muted-foreground">Sales tax</dt><dd className="text-right font-medium">{formatCents(checkout.data.breakdown.salesTaxCents)}</dd>
         {affiliateOnlyFeeCents > 0 && <><dt className="text-muted-foreground">Approved affiliate fees</dt><dd className="text-right font-medium">{formatCents(affiliateOnlyFeeCents)}</dd></>}

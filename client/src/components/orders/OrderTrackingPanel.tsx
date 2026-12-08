@@ -1,20 +1,32 @@
+import { useState } from "react";
+import { toast } from "sonner";
 import { affiliateStoreInput } from "@/lib/affiliateSiteScope";
+import { parsePaymentLinkAmount } from "@/lib/paymentLinkAmount";
 import { trpc } from "@/lib/trpc";
+import { serverApi } from "@/lib/server-contract";
 import { Badge } from "@/components/ui/badge";
-import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SendPaymentLinkDialog, paymentLinkCouponChoices } from "@/components/admin/SendPaymentLinkDialog";
+import { Check, Send } from "lucide-react";
 
 export type TrackedOrder = {
   id: number;
   requestNumber: string;
   status: string;
+  paidAt: string | Date | null;
+  /** Merchandise + freight (unless pickup) + tax: what the payment link collects. */
+  amountDue?: number;
   customerName: string | null;
   customerEmail: string | null;
   styleName: string | null;
+  kitchenDesignId?: number | null;
   createdAt: string | Date;
   timeline: Array<{ key: string; label: string; done: boolean; at: string | null; detail: string | null }>;
   lines: Array<{ description: string; code: string | null; qty: number; unitPrice: number | null; linePrice: number | null }>;
   invoice: {
     merchandise: number;
+    /** Order-level coupon or manual discount, in dollars. */
+    discount?: number;
     tax: number | null;
     freight: number;
     total: number | null;
@@ -38,14 +50,67 @@ export function OrderTrackingPanel({
   previewOrders = null,
   heading = "Your orders",
   affiliateId,
+  canSendPaymentLink = false,
+  storeName = null,
 }: {
   previewOrders?: TrackedOrder[] | null;
   heading?: string;
   /** Store desk. Omit on account and contractor pages so the list is only orders that person placed. */
   affiliateId?: number;
+  /** Store owner or admin: offer a payment link on orders that are still unpaid. */
+  canSendPaymentLink?: boolean;
+  /** White-label name used on the confirm dialog. The email uses the same store. */
+  storeName?: string | null;
 }) {
   const query = trpc.orderTracking.list.useQuery(affiliateStoreInput(affiliateId), { enabled: previewOrders == null, retry: false });
   const orders = previewOrders ?? query.data ?? [];
+  const [paymentOrder, setPaymentOrder] = useState<TrackedOrder | null>(null);
+  const [amountDraft, setAmountDraft] = useState("");
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const paymentCoupons = serverApi.orders.paymentLinkCoupons.useQuery(undefined, { enabled: paymentOrder != null });
+  const paymentLink = serverApi.orders.paymentLink.useMutation({
+    onSuccess: async ({ url, emailedTo, viaAffiliate, amountCents, designPdfAttached }) => {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch {
+        /* clipboard blocked; the toasts still carry the result */
+      }
+      setPaymentOrder(null);
+      const amount = money(amountCents / 100);
+      const designNote = designPdfAttached === false
+        ? " This order has no saved design, so no design PDF was attached."
+        : "";
+      if (emailedTo) {
+        toast.success(`Payment link for ${amount} emailed to ${emailedTo}`, {
+          description: (viaAffiliate
+            ? "Sent from your store mailbox. A copy is on your clipboard."
+            : "A copy is on your clipboard.") + designNote,
+        });
+      } else {
+        toast.success(`Payment link for ${amount} copied — no customer email on this order`, { description: url });
+      }
+    },
+    onError: (error) => {
+      setAmountError(error.message ?? "Could not create a payment link");
+    },
+  });
+
+  function openPaymentLink(order: TrackedOrder) {
+    setPaymentOrder(order);
+    setAmountDraft((order.amountDue ?? 0).toFixed(2));
+    setAmountError(null);
+  }
+
+  function submitPaymentLink(offerText: string, couponId?: string) {
+    if (!paymentOrder) return;
+    const parsed = parsePaymentLinkAmount(amountDraft, paymentOrder.amountDue ?? 0);
+    if (!parsed.ok) {
+      setAmountError(parsed.message);
+      return;
+    }
+    setAmountError(null);
+    paymentLink.mutate({ id: paymentOrder.id, amountCents: parsed.cents, offerText: offerText || undefined, couponId });
+  }
 
   return (
     <section className="space-y-4">
@@ -69,7 +134,20 @@ export function OrderTrackingPanel({
                     {order.styleName ? ` · ${order.styleName}` : ""}
                   </p>
                 </div>
-                <Badge variant="outline" className="capitalize">{order.status}</Badge>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {canSendPaymentLink && order.paidAt === null && (order.amountDue ?? 0) > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openPaymentLink(order)}
+                    >
+                      <Send className="mr-1.5 h-3.5 w-3.5" />
+                      Send payment link
+                    </Button>
+                  ) : null}
+                  <Badge variant="outline" className="capitalize">{order.status}</Badge>
+                </div>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {order.timeline.map((step) => (
@@ -110,6 +188,9 @@ export function OrderTrackingPanel({
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 <div><dt className="text-muted-foreground">Merchandise</dt><dd className="font-medium tabular-nums">{money(order.invoice.merchandise)}</dd></div>
+                {(order.invoice.discount ?? 0) > 0 ? (
+                  <div><dt className="text-muted-foreground">Discount</dt><dd className="font-medium tabular-nums text-emerald-700">-{money(order.invoice.discount)}</dd></div>
+                ) : null}
                 <div><dt className="text-muted-foreground">Freight</dt><dd className="font-medium tabular-nums">{money(order.invoice.freight)}</dd></div>
                 <div><dt className="text-muted-foreground">Tax</dt><dd className="font-medium tabular-nums">{money(order.invoice.tax)}</dd></div>
                 <div><dt className="text-muted-foreground">Invoice total</dt><dd className="font-semibold tabular-nums">{money(order.invoice.total)}</dd></div>
@@ -119,6 +200,30 @@ export function OrderTrackingPanel({
           ))}
         </div>
       )}
+      <SendPaymentLinkDialog
+        open={paymentOrder != null}
+        onOpenChange={(open) => {
+          if (!open && !paymentLink.isPending) {
+            setPaymentOrder(null);
+            setAmountError(null);
+          }
+        }}
+        orderNumber={paymentOrder?.requestNumber || "this order"}
+        customerEmail={paymentOrder?.customerEmail ?? null}
+        amountLabel={money(paymentOrder?.amountDue)}
+        hasDesign={paymentOrder?.kitchenDesignId != null}
+        coupons={paymentLinkCouponChoices(paymentCoupons.data ?? [])}
+        couponsLoading={paymentCoupons.isLoading}
+        pending={paymentLink.isPending}
+        storeName={storeName}
+        amountDraft={amountDraft}
+        onAmountDraft={(value) => {
+          setAmountDraft(value);
+          setAmountError(null);
+        }}
+        amountError={amountError}
+        onConfirm={({ offerText, couponId }) => submitPaymentLink(offerText, couponId)}
+      />
     </section>
   );
 }
@@ -128,6 +233,8 @@ export const SAMPLE_TRACKED_ORDERS: TrackedOrder[] = [
     id: 1042,
     requestNumber: "CD-1042",
     status: "confirmed",
+    paidAt: null,
+    amountDue: 1918.4,
     customerName: "Ada Lovelace",
     customerEmail: "ada@example.com",
     styleName: "Shaker White",

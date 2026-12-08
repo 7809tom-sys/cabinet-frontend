@@ -1,5 +1,15 @@
 import { snapFreestandingFortyFive } from "@/lib/freestandingRun";
 import { isDoorStyleVerified, type FaceSourceKind } from "@shared/doorFaceRecognition";
+import {
+  MILESTONE_CRYSTAL_GLASS_STYLE_ID,
+  isMilestoneCrystalGlass,
+  planUsesMilestoneCrystalGlass,
+  readCrystalGlassPlanSettings,
+  readCrystalGlassType,
+  saveCrystalGlassType,
+  withCrystalGlassDoorProfile,
+  type CrystalGlassType,
+} from "@shared/crystalGlass";
 import "./DesignTool.toolbar.css";
 import { useState, useMemo, useCallback, useEffect, useRef, useDeferredValue, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +27,7 @@ import {
   Flame, Zap, Droplets, Building2, Download, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowRightLeft, Move, Magnet, Group, PackageOpen, TriangleAlert, Compass, LoaderCircle, MapPin } from "lucide-react";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { SelectedCabinetDropActions } from "@/components/design/SelectedCabinetDropActions";
+import DesignerHistoryNav from "@/components/design/DesignerHistoryNav";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -87,6 +98,7 @@ import {
   newDesignSaveScope,
 } from "@/lib/designOwnerScope";
 import {
+  accountIdForOpenDesign,
   applyGuestDraftAdoption,
   draftIdentityCandidates,
   draftIdentityFor,
@@ -434,7 +446,7 @@ import type { WallBuilderDraft } from "@/components/design/WallBuilder";
 import { cabinetStackFor, fillerInsideOpenedGap, planGroupWallMove, toggleGroupMember, type GroupMoveGap } from "@/lib/cabinetGroupMove";
 import { describeFreeSpaceOnWall, planSwapForAdd } from "@/lib/cabinetSwapForAdd";
 import { deletedFillerRecords, dropResurrectedFillers, isSuppressedFiller, isSuppressedSeam, mergeDeletedFillerRecords, suppressedFillerGroupIds, type DeletedFillerRecord } from "@/lib/deletedFillerMemory";
-import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
+import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDBacksplashHit, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
 import { DesignerErrorBoundary, designerCrashDraftKey, useDesignerCrashFlush, useLastCommitted } from "@/components/design/DesignerErrorBoundary";
 import { crownTakeoffFromExposedSegments } from "@/lib/crownTakeoff";
 import { designWorkspaceViewParam, hasDesignedRoomGeometry, initialDesignWorkspaceView, threeDLeftCatalogDragPayload } from "./designTool3DWorkspace";
@@ -513,10 +525,12 @@ import { GlassPolicyBadge } from "@/components/GlassPolicyBadge";
 import { CabinetImage } from "@/components/CabinetImage";
 import { DoorStyleSwatch } from "@/components/DoorStyleSwatch";
 import { ColorSlotButton } from "@/components/design/ColorSlotButton";
+import { CrystalGlassControls } from "@/components/design/CrystalGlassControls";
 import { CabinetAttributesDialog } from "@/components/design/CabinetAttributesDialog";
 import { FillerAttributesDialog } from "@/components/design/FillerAttributesDialog";
 import { FloatingShelfAttributesDialog } from "@/components/design/FloatingShelfAttributesDialog";
 import { WindowAttributesDialog } from "@/components/design/WindowAttributesDialog";
+import { BacksplashAttributesDialog } from "@/components/design/BacksplashAttributesDialog";
 import { IslandAttributesDialog } from "@/components/design/IslandAttributesDialog";
 import { RefrigeratorOptionsDialog, type FridgeSurroundChoice } from "@/components/design/RefrigeratorOptionsDialog";
 import { RollOutTrayPicker } from "@/components/design/RollOutTrayPicker";
@@ -525,6 +539,8 @@ import { DoorDrawerDiagram } from "@/components/design/DoorDrawerDiagram";
 import type { PhotorealSceneInput } from "@/components/design/PhotorealPreview";
 import { PelicanCountertopPicker, PelicanFaucetPicker, PelicanSinkPicker, type RecItem } from "@/components/design/PelicanProductPickers";
 import { SinkGridPackageOffer } from "@/components/design/SinkGridPackageOffer";
+import { BathroomDrainStopperOffer } from "@/components/design/BathroomDrainStopperOffer";
+import { drainStopperForSink, isBathroomDrainStopperRow, reconcileDrainStopperSurfaces } from "@/lib/bathroomDrainStopper";
 import { PelicanConfigurationCard } from "@/components/design/PelicanConfigurationCard";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
 /** The sink-base chooser records one sink at a time, so no card starts out as already selected. */
@@ -537,7 +553,7 @@ import { fixtureQuantitiesFromPlacements } from "@/lib/designCartReconciliation"
 import { mosaicBacksplashWasteInNote } from "@/lib/mosaicBacksplashWaste";
 import { flooringLayoutName, isFlooringRotation, type FlooringRotationDegrees } from "@/lib/flooringLayout";
 import { confirmPlacedItemRemoval } from "@/lib/placedItemRemoval";
-import { surfaceRole, formatPrice } from "@/lib/pelican";
+import { surfaceRole, formatPrice, type PelicanCategory } from "@/lib/pelican";
 import { buildRollOutLines, normalizedRollOutTrayQty, rollOutTrayCartItems, type TrayOptionForStyle, type TrayPlaced } from "@/lib/rollOutTrayMatch";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSeo } from "@/hooks/useSeo";
@@ -574,6 +590,9 @@ type DesignerHistorySnapshot = {
   furniture: PlacedFurniture[];
   annotations: PlanAnnotation[];
   ponyWalls: PonyWall[];
+  /** Wall tile on or off. Removing a backsplash from the 3D view is undoable. */
+  backsplashEnabled: boolean;
+  backsplashHeightMode: "standard" | "full-height";
 };
 
 // Map the Design Tool's title-case tier onto the shared lowercase pricing tier
@@ -746,7 +765,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Account identity for browser drafts. It comes from the server's auth.me for
   // THIS request's own bearer token, so two tabs signed in as different people
   // (or a shared browser) never restore each other's unsaved plan.
-  const accountId = (user as { id?: number | null } | null)?.id ?? null;
+  const serverAccountId = (user as { id?: number | null } | null)?.id ?? null;
+  // Hold the account across a momentary auth.me miss so the open plan keeps
+  // saving under acct-<id> instead of the guest key. See accountIdForOpenDesign.
+  const openDesignAccountLatch = useRef<number | null>(null);
+  if (typeof serverAccountId === "number" && serverAccountId > 0) {
+    openDesignAccountLatch.current = serverAccountId;
+  }
+  const accountId = accountIdForOpenDesign(serverAccountId, openDesignAccountLatch.current);
   // Auto-Design is the measured KITCHEN build: sink base, range, dishwasher, and
   // refrigerator anchors. It is offered to everyone who opens a kitchen in the
   // Designer — signed in or not, storefronts and the public site alike. There is
@@ -1819,7 +1845,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [proDesignerOpen, setProDesignerOpen] = useState(false);
   const [surfacesOpen, setSurfacesOpen] = useState(false);
-  const [surfacesInitialCategory, setSurfacesInitialCategory] = useState<"Quartz Slabs (Countertops)" | null>(null);
+  const [surfacesInitialCategory, setSurfacesInitialCategory] = useState<PelicanCategory | null>(null);
   const [showerWizardOpen, setShowerWizardOpen] = useState(false);
   const forcedOpenSinkRef = useRef<OpenSinkBasePlacement | null>(null);
   /**
@@ -3293,6 +3319,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  useEffect(() => {
 	    ponyWallsRef.current = ponyWalls;
 	  }, [ponyWalls]);
+	  // Declared above the history snapshot so undo can restore a removed backsplash.
+	  const [backsplashEnabled, setBacksplashEnabled] = useState(true);
+	  const [backsplashHeightMode, setBacksplashHeightMode] = useState<"standard" | "full-height">("standard");
+	  const [selectedBacksplash, setSelectedBacksplash] = useState<ThreeDBacksplashHit | null>(null);
+	  const [backsplashAttrOpen, setBacksplashAttrOpen] = useState(false);
 	  const historySnapshot = useMemo<DesignerHistorySnapshot>(() => ({
 	    room,
 	    placed,
@@ -3303,9 +3334,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    furniture,
 	    annotations,
 	    ponyWalls,
+	    backsplashEnabled,
+	    backsplashHeightMode,
 	  // Active-wall selection is retained with a physical mutation, but choosing a
-	  // different wall by itself must not consume an undo step.
-	  }), [annotations, furniture, island, openings, placed, ponyWalls, room, sinks]);
+	  // different wall by itself must not consume an undo step. Turning the
+	  // backsplash off, or changing its height, does.
+	  }), [annotations, backsplashEnabled, backsplashHeightMode, furniture, island, openings, placed, ponyWalls, room, sinks]);
 	  const historySnapshotRef = useRef(historySnapshot);
 	  historySnapshotRef.current = historySnapshot;
 	  const hostedWallDraggingRef = useRef(false);
@@ -3322,6 +3356,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    setFurniture(snapshot.furniture);
 	    setAnnotations(snapshot.annotations);
 	    setPonyWalls(snapshot.ponyWalls);
+	    setBacksplashEnabled(snapshot.backsplashEnabled !== false);
+	    setBacksplashHeightMode(snapshot.backsplashHeightMode === "full-height" ? "full-height" : "standard");
+	    setSelectedBacksplash(null);
+	    setBacksplashAttrOpen(false);
 	    setSelectedUid(null);
 	    setSelectedOpeningUid(null);
 	    setSelectedSinkUid(null);
@@ -3531,17 +3569,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	}, [annotations, furniture, island, layoutLocked, openings, placed, ponyWalls, room, sinks]);
   // Backsplash material: shown in elevation view between countertop and wall cabinets.
   const [backsplashMaterialId, setBacksplashMaterialId] = useState<string | null>(null);
-  // Keep the chosen wall tile in the plan and quote while allowing the customer
-  // to deliberately include or exclude backsplash from the current design.
-  const [backsplashEnabled, setBacksplashEnabled] = useState(true);
   // Standard tile ends at upper cabinets; full-height extends only on the same
   // countertop-supported runs. A rear upstand is the physical strip below wall tile.
-  const [backsplashHeightMode, setBacksplashHeightMode] = useState<"standard" | "full-height">("standard");
+  // backsplashEnabled and backsplashHeightMode live with the undo snapshot above.
   const [countertopBacksplashHeightIn, setCountertopBacksplashHeightIn] = useState<0 | 2.5 | 3>(0);
   // Generic styles retain support for existing designs. A selected catalog item
   // stores the exact Hardware Resources identity and visual reference; the
   // current public price is deliberately re-read below instead of persisted.
   const [hardwareStyleId, setHardwareStyleId] = useState<HardwareStyleId>(DEFAULT_DESIGNER_HARDWARE_STYLE_ID);
+  const [crystalGlassType, setCrystalGlassType] = useState<CrystalGlassType>(() => readCrystalGlassType());
+  const [crystalGlassInteriorLight, setCrystalGlassInteriorLight] = useState(false);
   const [catalogHardwareSelection, setCatalogHardwareSelection] = useState<CatalogHardwareSelection | null>(null);
   const selectCatalogHardware = useCallback((selection: CatalogHardwareSelection) => {
     const normalized = normalizeCatalogHardwareSelection(selection);
@@ -3589,7 +3626,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     ...(flooringRotation !== 0 ? { flooringRotation } : {}),
     ...(countertopSeamMode ? { countertopSeamMode } : {}),
     ...(additionalFlooringRooms.length > 0 ? { additionalFlooringRooms } : {}),
-  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms]);
+    crystalGlassType,
+    crystalGlassInteriorLight,
+  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms, crystalGlassType, crystalGlassInteriorLight]);
   // Flooring material: shown as a pattern in the bird's-eye plan view.
   const [flooringMaterialId, setFlooringMaterialId] = useState<string | null>(null);
   // Cabinet lock: when true, placed cabinets cannot be moved, deleted, or have
@@ -6974,6 +7013,28 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       : withAccepted(doorStyles?.find((row) => row.id === designStyleId) ?? null) ?? activeStyle),
     [activeStyle, designStyleId, doorStyles, styleId, withAccepted],
   );
+  const crystalGlassPlanActive = useMemo(
+    () => planUsesMilestoneCrystalGlass(
+      [styleId, styleA, styleB, designStyleId, ...placed.map((cabinet) => cabinet.styleId)],
+      (doorStyles ?? []) as Parameters<typeof planUsesMilestoneCrystalGlass>[1],
+    ),
+    [designStyleId, doorStyles, placed, styleA, styleB, styleId],
+  );
+  const crystalGlassSelected = isMilestoneCrystalGlass(activeStyle as Parameters<typeof isMilestoneCrystalGlass>[0]);
+  const chooseCrystalGlassType = (next: CrystalGlassType) => {
+    setCrystalGlassType(next);
+    saveCrystalGlassType(MILESTONE_CRYSTAL_GLASS_STYLE_ID, next);
+    const selectedId = (activeStyle as { id?: number } | null)?.id;
+    if (typeof selectedId === "number" && selectedId !== MILESTONE_CRYSTAL_GLASS_STYLE_ID) saveCrystalGlassType(selectedId, next);
+  };
+  const restoreCrystalGlassPlan = useCallback((source: unknown) => {
+    const saved = readCrystalGlassPlanSettings(source);
+    if (saved.glassType) {
+      setCrystalGlassType(saved.glassType);
+      saveCrystalGlassType(MILESTONE_CRYSTAL_GLASS_STYLE_ID, saved.glassType);
+    }
+    if (saved.interiorLight != null) setCrystalGlassInteriorLight(saved.interiorLight);
+  }, []);
   const designFinish = useMemo(
     () => (designStyle === activeStyle ? activeFinish : doorStyleFinishColors(designStyle as never)),
     [activeFinish, activeStyle, designStyle],
@@ -12060,6 +12121,51 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     () => bottomGridsForSink(pendingSinkProduct?.pelicanCode, bottomGridCatalog.data?.items ?? []) as SinkDialogProduct[],
     [pendingSinkProduct?.pelicanCode, bottomGridCatalog.data?.items],
   );
+  // Pelican pop-up drain add-on for a bathroom sink (Tom, Dec 2 2026). The eight
+  // drain rows are catalog-visible but not Designer palette items
+  // (showInDesigner is false), so they are read from the catalog scope and kept
+  // only when their exact SKU is on the add-on's allow-list. Prices are the
+  // catalog rows' own sell prices, read with the storefront scope like the
+  // bottom grid above.
+  const bathroomDrainStopperWanted = useMemo(
+    () => roomType === "bathroom" || sinks.some((sink) => drainStopperForSink(sink).status !== "not-eligible"),
+    [roomType, sinks],
+  );
+  const bathroomDrainStopperCatalog = trpc.pelican.byCategory.useQuery(
+    { category: "Sinks & Faucets", scope: "catalog" as const, subCategory: "Sink & Faucet Accessories", search: "Pop Up Drain", limit: 50, offset: 0, affiliateSlug: affiliateSlug ?? undefined },
+    { enabled: bathroomDrainStopperWanted },
+  );
+  const bathroomDrainStopperRows = useMemo<SelectedSurface[]>(
+    () => ((bathroomDrainStopperCatalog.data?.items ?? []) as Array<SelectedSurface & { sellPrice?: number | null }>)
+      .filter((item) => isBathroomDrainStopperRow(item) && typeof item.sellPrice === "number" && item.sellPrice > 0)
+      .map((item) => ({
+        id: item.id,
+        pelicanCode: item.pelicanCode,
+        slug: item.slug,
+        name: item.name,
+        category: item.category,
+        subCategory: item.subCategory,
+        size: item.size ?? null,
+        imageUrl: item.imageUrl ?? null,
+        sellPrice: item.sellPrice ?? null,
+      })),
+    [bathroomDrainStopperCatalog.data?.items],
+  );
+  const bathroomDrainStopperCatalogLoaded = bathroomDrainStopperCatalog.isSuccess;
+  // Keep the selection in step with the sinks: a drain that is on gets its own
+  // cart line, a removed one loses it. Billing itself is counted from the sinks
+  // (designCartReconciliation), so a stale row can never charge.
+  useEffect(() => {
+    if (!bathroomDrainStopperCatalogLoaded) return;
+    setSelectedSurfaces((current) => reconcileDrainStopperSurfaces(current, sinks, bathroomDrainStopperRows));
+  }, [bathroomDrainStopperCatalogLoaded, bathroomDrainStopperRows, sinks]);
+  /** One-click remove / add back of the drain stopper on one bathroom sink. */
+  const setSinkDrainStopper = useCallback((sinkUid: string, on: boolean) => {
+    setSinks((current) => current.map((sink) => (sink.uid === sinkUid
+      ? { ...sink, drainStopperRemoved: on ? undefined : true }
+      : sink)));
+    toast.success(on ? "Drain stopper added back" : "Drain stopper removed");
+  }, []);
   // Auto-Design faucet picker. Same catalog the Products page and the Designer
   // surfaces picker already use: pelican.byCategory (Sinks & Faucets / Faucets)
   // plus surfaces.recommended role "faucet". No local product list.
@@ -13617,6 +13723,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        setActiveWall(cabinetWall(cabinet, room));
 	      }
 	      setSelectedSinkUid(null); setSelectedOpeningUid(null); setSelectedPonyWallUid(null);
+	      setSelectedBacksplash(null);
+	      setBacksplashAttrOpen(false);
 	    }
 	  }, [island, placed, room, selectedUid, setPlacementTarget]);
   const selectSelectedStack = useCallback(() => {
@@ -13630,15 +13738,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   }, [room, selectedUid]);
   const selectSink = useCallback((uid: string | null) => {
     setSelectedSinkUid(uid);
-    if (uid) { setSelectedUid(null); setSelectedOpeningUid(null); setSelectedPonyWallUid(null); }
+    if (uid) { setSelectedUid(null); setSelectedOpeningUid(null); setSelectedPonyWallUid(null); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
   }, []);
   const selectOpening = useCallback((uid: string | null) => {
     setSelectedOpeningUid(uid);
-    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setSelectedPonyWallUid(null); }
+    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setSelectedPonyWallUid(null); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
   }, []);
   const selectPonyWall = useCallback((uid: string | null) => {
     setSelectedPonyWallUid(uid);
-    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setSelectedOpeningUid(null); }
+    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setSelectedOpeningUid(null); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
   }, []);
 
 	  const commitIslandScene = useCallback((nextIsland: IslandZone, nextPlaced: PlacedCabinet[]) => {
@@ -15285,10 +15393,42 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    setAttrUid(null);
 	    openPeninsulaWizardForEdit(cabinet.peninsulaWizardId as WallSide);
 	  }, [openPeninsulaWizardForEdit, room]);
+	  const openBacksplashAttributes = useCallback((hit: ThreeDBacksplashHit) => {
+	    setSelectedBacksplash(hit);
+	    setBacksplashAttrOpen(true);
+	    setSelectedUid(null);
+	    setSelectedOpeningUid(null);
+	    setSelectedSinkUid(null);
+	    setSelectedPonyWallUid(null);
+	    setSelectedFurnUid(null);
+	  }, []);
+	  const selectBacksplash = useCallback((hit: ThreeDBacksplashHit | null) => {
+	    setSelectedBacksplash(hit);
+	    if (!hit) return;
+	    setSelectedUid(null);
+	    setSelectedOpeningUid(null);
+	    setSelectedSinkUid(null);
+	    setSelectedPonyWallUid(null);
+	    setSelectedFurnUid(null);
+	  }, []);
+	  const removeSelectedBacksplash = useCallback(() => {
+	    setBacksplashEnabled(false);
+	    setSelectedBacksplash(null);
+	    setBacksplashAttrOpen(false);
+	  }, []);
+	  const changeBacksplashTile = useCallback(() => {
+	    setBacksplashAttrOpen(false);
+	    setSurfacesInitialCategory("Tile & Mosaic");
+	    setSurfacesOpen(true);
+	  }, []);
 	  // Phones and tablets have no reliable right-click gesture. Route the visible
 	  // bottom-bar Attributes control to the same authoritative editors used by
 	  // desktop, based on the currently selected object or active wall.
 	  const openMobileAttributes = useCallback(() => {
+	    if (selectedBacksplash) {
+	      setBacksplashAttrOpen(true);
+	      return;
+	    }
 	    if (selectedUid) {
 	      openAttributes(selectedUid);
 	      return;
@@ -15315,7 +15455,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      return;
 	    }
 	    openWallSettings(activeWall);
-	  }, [activeWall, island, openAttributes, openWallSettings, openWindowAttributes, openDoorAttributes, openings, selectedOpeningUid, selectedUid]);
+	  }, [activeWall, island, openAttributes, openWallSettings, openWindowAttributes, openDoorAttributes, openings, selectedBacksplash, selectedOpeningUid, selectedUid]);
 	  const requestFillerAction = useCallback((uid: string) => {
     if (!openFillerAttributes(uid)) requestSmallGapFiller(uid);
   }, [openFillerAttributes, requestSmallGapFiller]);
@@ -16232,7 +16372,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       const tag = (e.target as HTMLElement)?.tagName;
       const editable = (e.target as HTMLElement)?.isContentEditable;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || editable) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && selectedOpeningUid) {
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedBacksplash) {
+        e.preventDefault();
+        removeSelectedBacksplash();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedOpeningUid) {
         e.preventDefault();
         deleteOpening(selectedOpeningUid);
       } else if ((e.key === "Delete" || e.key === "Backspace") && selectedSinkUid) {
@@ -16272,12 +16415,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         setSelectedOpeningUid(null);
         setSelectedSinkUid(null);
         setSelectedPonyWallUid(null);
+        setSelectedBacksplash(null);
+        setBacksplashAttrOpen(false);
         setMeasureMode(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedUid, deleteCabinet, selectedOpeningUid, deleteOpening, selectedSinkUid, deleteSink, selectedPonyWallUid, measureMode, rotateSelected, swingSelected, nudgeSelected, selectSelectedStack, cabinetsLocked]);
+  }, [selectedUid, deleteCabinet, selectedOpeningUid, deleteOpening, selectedSinkUid, deleteSink, selectedPonyWallUid, selectedBacksplash, removeSelectedBacksplash, measureMode, rotateSelected, swingSelected, nudgeSelected, selectSelectedStack, cabinetsLocked]);
 
   const dragDataRef = useState<{ current: DesignCabinet | null }>(() => ({ current: null }))[0];
 
@@ -16333,6 +16478,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (savedPresentation?.countertopBacksplashHeightIn === 2.5 || savedPresentation?.countertopBacksplashHeightIn === 3) {
       setCountertopBacksplashHeightIn(savedPresentation.countertopBacksplashHeightIn);
     }
+    restoreCrystalGlassPlan(savedPresentation);
     if (savedPresentation?.windowScene === "daylight" || savedPresentation?.windowScene === "garden" || savedPresentation?.windowScene === "woodland" || savedPresentation?.windowScene === "coastal" || savedPresentation?.windowScene === "urban" || savedPresentation?.windowScene === "mountain" || savedPresentation?.windowScene === "night" || savedPresentation?.windowScene === "city-skyline" || savedPresentation?.windowScene === "desert" || savedPresentation?.windowScene === "snow" || savedPresentation?.windowScene === "seasonal-garden" || savedPresentation?.windowScene === "autumn-woodland" || savedPresentation?.windowScene === "suburban" || savedPresentation?.windowScene === "privacy") {
       setWindowSceneKind(savedPresentation.windowScene);
     }
@@ -16343,7 +16489,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (restoredCatalogHardware) selectCatalogHardware(restoredCatalogHardware);
     else setCatalogHardwareSelection(null);
     toast.success(t("dt_toast_loaded_design", { name: savedDesign.name }));
-  }, [loadDesignId, savedDesign, loadSavedDesign, selectCatalogHardware]);
+  }, [loadDesignId, savedDesign, loadSavedDesign, restoreCrystalGlassPlan, selectCatalogHardware]);
 
   // Load a kitchen package from ?bundleId=<id> (e.g. opened from the Kitchen Packages page).
   const loadedBundleRef = useRef<number | null>(null);
@@ -16459,6 +16605,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     lockedDistributorId,
     mixedWarehouseOverride,
     hardwareStyleId,
+    crystalGlassType,
+    crystalGlassInteriorLight,
     catalogHardwareSelection,
     wallCabHeight,
     annotations,
@@ -16763,6 +16911,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             if (typeof d.hardwareStyleId === "string") setHardwareStyleId(savedHardwareFallbackStyleId(d.hardwareStyleId));
             setCatalogHardwareSelection(null);
           }
+          restoreCrystalGlassPlan(d);
           if (d.wallCabHeight === 30 || d.wallCabHeight === 36 || d.wallCabHeight === 42) {
             setWallCabHeight(d.wallCabHeight);
             wallCabHeightRef.current = d.wallCabHeight;
@@ -16968,7 +17117,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!draftRestoredRef.current) return;
     const t = setTimeout(writeDraft, 400);
     return () => clearTimeout(t);
-  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
+  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, crystalGlassType, crystalGlassInteriorLight, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
 
   // Immediate save when the tab is hidden/backgrounded or about to unload —
   // this is what catches an incoming phone call or an OS tab eviction.
@@ -17640,6 +17789,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setCountertopMaterialId(DEFAULT_COUNTERTOP_MATERIAL_ID);
     setEdgeProfileId(DEFAULT_EDGE_PROFILE_ID);
     setHardwareStyleId(DEFAULT_DESIGNER_HARDWARE_STYLE_ID);
+    setCrystalGlassType(readCrystalGlassType(MILESTONE_CRYSTAL_GLASS_STYLE_ID));
+    setCrystalGlassInteriorLight(false);
     setCatalogHardwareSelection(null);
     setBacksplashMaterialId(null);
     setFlooringMaterialId(null);
@@ -17832,15 +17983,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     });
   }, [designFinish, finishById, placed, styleA, styleB, styleId, designStyleId, styleNameById]);
 
+  const crystalGlassRenderSettings = useMemo(
+    () => ({ glassType: crystalGlassType, interiorLight: crystalGlassInteriorLight }),
+    [crystalGlassInteriorLight, crystalGlassType],
+  );
   const activeCatalogDoorProfile = useMemo(() => {
     const profile = withFramelessExposedFinish(activeStyle, designerCatalogDoorProfile(activeStyle));
-    return withCatalogDoorStyleIdentity(activeStyle, profile);
-  }, [activeStyle]);
+    return withCrystalGlassDoorProfile(activeStyle, withCatalogDoorStyleIdentity(activeStyle, profile), crystalGlassRenderSettings);
+  }, [activeStyle, crystalGlassRenderSettings]);
   const designCatalogDoorProfile = useMemo(() => {
     if (designStyle === activeStyle) return activeCatalogDoorProfile;
     const profile = withFramelessExposedFinish(designStyle, designerCatalogDoorProfile(designStyle));
-    return withCatalogDoorStyleIdentity(designStyle, profile);
-  }, [activeCatalogDoorProfile, activeStyle, designStyle]);
+    return withCrystalGlassDoorProfile(designStyle, withCatalogDoorStyleIdentity(designStyle, profile), crystalGlassRenderSettings);
+  }, [activeCatalogDoorProfile, activeStyle, crystalGlassRenderSettings, designStyle]);
   // Sample-door comparison inputs. The photograph is the one the finish swatch
   // already resolved, and the profile is the SAME object the 3D viewer builds
   // its fronts from, so the comparison cannot describe a different door.
@@ -17886,10 +18041,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   );
   const threeDCabinetDoorProfiles = useMemo(
     () => Object.fromEntries(threeDStyleAssignments.flatMap((assignment) => {
-      const profile = withCatalogDoorStyleIdentity(assignment.style, assignment.profile);
+      const profile = withCrystalGlassDoorProfile(
+        assignment.style,
+        withCatalogDoorStyleIdentity(assignment.style, assignment.profile),
+        crystalGlassRenderSettings,
+      );
       return profile ? [[assignment.uid, profile]] : [];
     })),
-    [threeDStyleAssignments],
+    [crystalGlassRenderSettings, threeDStyleAssignments],
   );
 
   const threeDCabinetFaces = useMemo(
@@ -18149,6 +18308,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           setSelectedUid(null);
           setSelectedSinkUid(null);
           setSelectedOpeningUid(null);
+          setSelectedBacksplash(null);
+          setBacksplashAttrOpen(false);
         }
       }}
       onRemoveFurniture={(uid) => {
@@ -18184,6 +18345,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       onSelectOpening={selectOpening}
       onOpenWindowEditor={openWindowAttributes}
 	      onOpenDoorEditor={openDoorAttributes}
+	      onOpenBacksplashEditor={openBacksplashAttributes}
+	      onSelectBacksplash={selectBacksplash}
 	      onSnapGlassCabinetToFront={cabinetsLocked ? undefined : snapGlassCabinetToFront}
       onRotateCabinet={rotateCabinet}
       onRemoveCabinet={deleteCabinet}
@@ -18712,6 +18875,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             </Button>
             {isTabletWorkspace && (
               <div className="flex items-center gap-1" data-testid="tablet-undo-redo">
+                <DesignerHistoryNav affiliateSlug={affiliateSlug} size="tablet" />
                 <Button variant="outline" size="icon" aria-label="Undo cabinet or wall change" onClick={handleUndo} disabled={!canUndo} className="h-10 w-11" title={t("dt_sh_undo")}>
                   <Undo2 className="h-4 w-4" />
                 </Button>
@@ -19729,6 +19893,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         {/* Desktop action cluster */}
 	        <div className={`${isTabletWorkspace ? "hidden" : "hidden lg:flex"} items-center gap-1`}>
 	          {/* Undo / Redo */}
+	          {!isMobile && !isTabletWorkspace && (
+	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="toolbar" />
+	          )}
 	          <Button variant="outline" size="icon" data-testid="designer-undo" aria-label="Undo cabinet or wall change" onClick={handleUndo} disabled={!canUndo} className="h-7 w-7" title={canUndo ? `${t("dt_sh_undo")} cabinet or wall change` : "Nothing to undo"}>
             <Undo2 className="h-3.5 w-3.5" />
           </Button>
@@ -20120,6 +20287,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 setFlooringRotation(isFlooringRotation(restoredPresentation?.flooringRotation) ? restoredPresentation.flooringRotation : 0);
                 setMosaicFloorPattern(isMosaicFloorPattern(restoredPresentation?.mosaicFloorPattern) ? restoredPresentation.mosaicFloorPattern : null);
                 setAdditionalFlooringRooms(normalizeAdditionalFlooringRooms((restoredPresentation as { additionalFlooringRooms?: unknown } | null | undefined)?.additionalFlooringRooms));
+                restoreCrystalGlassPlan(d.threeDPresentation);
               }
             }
           />
@@ -23476,6 +23644,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             <p className="text-[10px] leading-snug text-muted-foreground">
               {t("dt_bs_two_tone_help")}
             </p>
+            <CrystalGlassControls
+              idPrefix="door-style-crystal-glass"
+              showGlassType={crystalGlassSelected}
+              showLighting={crystalGlassPlanActive}
+              glassType={crystalGlassType}
+              interiorLight={crystalGlassInteriorLight}
+              onGlassTypeChange={chooseCrystalGlassType}
+              onInteriorLightChange={setCrystalGlassInteriorLight}
+            />
 
             {isAdmin && (
             <div className="flex items-center gap-2">
@@ -24351,6 +24528,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                             onRemove={removeSurfaceById}
                           />
                         ) : null}
+                        <BathroomDrainStopperOffer
+                          sink={s}
+                          catalogRows={bathroomDrainStopperRows}
+                          catalogLoaded={bathroomDrainStopperCatalogLoaded}
+                          onToggle={setSinkDrainStopper}
+                        />
                       </div>
                     ))}
                   </div>
@@ -24425,6 +24608,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              />
 	              <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} className="absolute right-0.5 top-1 h-8 min-w-8 px-1 text-[10px]" />
 	            </div>
+	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="phone" />
 	            <MobileBarButton
 	              icon={<Undo2 className="h-5 w-5" />}
               label="Undo"
@@ -24518,6 +24702,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 />
               </div>
               <p className="text-[10px] leading-snug text-muted-foreground">{t("dt_bs_two_tone_help")}</p>
+              <CrystalGlassControls
+                idPrefix="mobile-crystal-glass"
+                showGlassType={crystalGlassSelected}
+                showLighting={crystalGlassPlanActive}
+                glassType={crystalGlassType}
+                interiorLight={crystalGlassInteriorLight}
+                onGlassTypeChange={chooseCrystalGlassType}
+                onInteriorLightChange={setCrystalGlassInteriorLight}
+              />
               {isAdmin && (
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-medium text-foreground shrink-0">{t("dt_bs_pricing")}</span>
@@ -24931,6 +25124,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           onOpenChange={(open) => { setDoorAttrOpen(open); if (!open) setDoorAttrUid(null); }}
           onChange={changeOpening}
           onDelete={(uid) => { deleteOpening(uid); setDoorAttrOpen(false); setDoorAttrUid(null); }}
+        />
+        <BacksplashAttributesDialog
+          hit={selectedBacksplash}
+          open={backsplashAttrOpen}
+          onOpenChange={setBacksplashAttrOpen}
+          materialName={activeBacksplashSurface?.name ?? null}
+          tileSize={activeBacksplashSurface?.size ?? null}
+          heightMode={backsplashHeightMode}
+          onHeightModeChange={setBacksplashHeightMode}
+          onChangeTile={changeBacksplashTile}
+          onDelete={removeSelectedBacksplash}
         />
         <WindowAttributesDialog
 		        opening={windowAttrUid ? openings.find((opening) => opening.uid === windowAttrUid) ?? null : null}
@@ -27088,6 +27292,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     setSelectedUid(null);
                     setSelectedSinkUid(null);
                     setSelectedOpeningUid(null);
+                    setSelectedBacksplash(null);
+                    setBacksplashAttrOpen(false);
                   }
                 }}
                 onRemoveFurniture={(uid) => {
@@ -27106,6 +27312,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                onSelectOpening={selectOpening}
 	                onOpenWindowEditor={openWindowAttributes}
 	                onOpenDoorEditor={openDoorAttributes}
+	                onOpenBacksplashEditor={openBacksplashAttributes}
+	                onSelectBacksplash={selectBacksplash}
 		                onSnapGlassCabinetToFront={cabinetsLocked ? undefined : snapGlassCabinetToFront}
 	                onSaveToAccount={() => setSaveSignal((signal) => signal + 1)}
 	                onSyncCart={syncThreeDOrderWithCart}

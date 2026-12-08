@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -15,6 +16,7 @@ import {
   type StoreScope,
 } from "@/lib/affiliateContext";
 import { isRangeTopCartLine } from "@/lib/rangeTopDisplayOnly";
+import { useCartReminderSync } from "@/lib/cartReminderSync";
 
 export type CartItem = {
   masterCode: string;
@@ -222,6 +224,13 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
       /* ignore quota / privacy-mode errors */
     }
   }, [items, keys.storage]);
+
+  // Signed-in shoppers only: keep a server copy for the one abandoned-cart
+  // reminder, and bring a saved cart back when this browser's cart is empty.
+  const restoreSavedCart = useCallback((saved: CartItem[]) => {
+    setItems((current) => (current.length === 0 ? saved.filter((item) => !isRangeTopCartLine(item)) : current));
+  }, []);
+  useCartReminderSync({ storeSlug: affiliateSlugForStoreScope(scope), items, restore: restoreSavedCart });
 
   useEffect(() => {
     try {

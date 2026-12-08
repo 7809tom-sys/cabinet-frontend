@@ -1,10 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import {
-  AUTH_STORAGE_KEY,
-  createPerTabAuthStorage,
-  detachCrossTabAuthBroadcast,
-  removeLegacySharedAuthSession,
-} from "./supabaseAuthStorage";
+import { adoptExistingAuthSession, AUTH_STORAGE_KEY, createDurableAuthStorage } from "./supabaseAuthStorage";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -17,32 +12,33 @@ if (!supabaseUrl || !supabaseKey) {
   );
 }
 
+// Move a session saved by an older build (per-tab sessionStorage, or the
+// default `sb-<ref>-auth-token` localStorage key) into the durable key before
+// the client reads it. Doing this first means a reload after this deploy does
+// not sign anyone out, and it does not leave a second refresh token behind.
+adoptExistingAuthSession(supabaseUrl);
+
 /**
- * One sign-in per browser tab.
+ * One signed-in session per browser, kept until the person signs out.
  *
- * This client stores its session in `window.sessionStorage` under a fixed
- * storage key instead of the supabase-js default (`localStorage`, shared by
- * every tab of the origin). A tab that signs in as an affiliate no longer
- * rewrites the admin tab's session, because no other tab can read this one's
- * store. The session survives a reload or an OAuth redirect in the same tab,
- * and "Duplicate tab" copies it, but a brand-new tab starts signed out.
+ * The session lives in localStorage (`AUTH_STORAGE_KEY`). persistSession and
+ * autoRefreshToken stay on: supabase-js refreshes the access token before it
+ * expires and writes the rotated refresh token back to that same record.
+ * Every tab reads that record, so a refresh in one tab does not invalidate
+ * the others. The BroadcastChannel the library opens on this key stays open
+ * so a sign-out or a completed refresh is visible to the other tabs.
  *
- * A duplicated tab inherits a copy of the same refresh token, so the first
- * refresh in either copy invalidates the other's; signing in normally in a
- * second tab is the durable way to hold a second identity.
- *
- * The default client also opens a BroadcastChannel on the storage key and
- * replays `SIGNED_IN` / `SIGNED_OUT` / `TOKEN_REFRESHED` into every other tab;
- * that channel is closed below, since the tabs are independent now.
- *
- * Session cleanup from the old shared store: see `supabaseAuthStorage.ts`.
+ * `signOut({ scope: "local" })` still ends only this browser. Other devices
+ * keep their own refresh tokens. The API still requires a valid Supabase
+ * access token on each request; nothing here extends a token the server has
+ * rejected.
  */
 export const supabase = createClient(
   supabaseUrl || "http://localhost:54321",
   supabaseKey || "supabase-key-not-configured",
   {
     auth: {
-      storage: createPerTabAuthStorage(),
+      storage: createDurableAuthStorage(),
       storageKey: AUTH_STORAGE_KEY,
       persistSession: true,
       autoRefreshToken: true,
@@ -50,9 +46,3 @@ export const supabase = createClient(
     },
   }
 );
-
-// Nothing in this tab should pick up another tab's Supabase events.
-detachCrossTabAuthBroadcast(supabase);
-// A refresh token left in the origin-wide localStorage would still be usable by
-// any script on this origin. Drop it now that no client reads it.
-removeLegacySharedAuthSession(supabaseUrl);

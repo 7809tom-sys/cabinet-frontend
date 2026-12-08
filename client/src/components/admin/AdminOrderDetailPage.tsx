@@ -26,11 +26,12 @@ import {
   Send,
   Truck,
 } from "lucide-react";
-import AdminOrderStripeBreakdown from "@/components/admin/AdminOrderStripeBreakdown";
+import AdminOrderStripeBreakdown, { type PaymentLinkSendStamp } from "@/components/admin/AdminOrderStripeBreakdown";
+import { SendPaymentLinkDialog, paymentLinkCouponChoices } from "@/components/admin/SendPaymentLinkDialog";
+import { buildAdminOrderBreakdown, describeAdminOrderList, formatOrderMoney } from "@/lib/adminOrderReconciliation";
 import OrderActivityTimeline from "@/components/admin/OrderActivityTimeline";
 import OrderFulfillmentTrail, { type OrderTrailAction } from "@/components/admin/OrderFulfillmentTrail";
 import PalletPhotoPrompt from "@/components/admin/PalletPhotoPrompt";
-import { describeAdminOrderList } from "@/lib/adminOrderReconciliation";
 import { adminOrderPalletPhotos } from "@/lib/orderPalletPhoto";
 import { orderStatusActionError } from "@/lib/orderStatusActionError";
 import { describeOrderActor } from "@/lib/orderStatusActor";
@@ -72,9 +73,13 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   // The pallet photo prompt appears after a successful "mark shipped" and can be
   // reopened from the shipment section, so a photo can be added a day later.
   const [photoPromptOpen, setPhotoPromptOpen] = useState(false);
+  const [paymentLinkOpen, setPaymentLinkOpen] = useState(false);
+  const [freshPaymentSends, setFreshPaymentSends] = useState<PaymentLinkSendStamp[]>([]);
   useEffect(() => {
     setCarrier((current) => current || order.shipmentCarrier || "");
     setTracking((current) => current || order.shipmentTracking || "");
+    setFreshPaymentSends([]);
+    setPaymentLinkOpen(false);
   }, [order.id, order.shipmentCarrier, order.shipmentTracking]);
 
   const syncToQbo = trpc.qbo.syncOrder.useMutation({
@@ -131,17 +136,39 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   // Creates a hosted Stripe Checkout for this order and emails it to the
   // customer, so money can be collected when no Stripe payment exists. The URL is
   // copied as a fallback for texting. Stripe stamps paidAt via the webhook.
+  const paymentLinkSends = serverApi.orders.paymentLinkSends.useQuery({ id: order.id });
+  const paymentLinkCoupons = serverApi.orders.paymentLinkCoupons.useQuery(undefined, { enabled: paymentLinkOpen });
   const sendPaymentLink = serverApi.orders.adminPaymentLink.useMutation({
-    onSuccess: async ({ url, emailedTo }) => {
+    onSuccess: async (result) => {
+      setPaymentLinkOpen(false);
       try {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(result.url);
       } catch {
         /* clipboard blocked; the toast still shows the link */
       }
-      if (emailedTo) {
-        toast.success(`Payment link emailed to ${emailedTo}`, { description: "A copy is on your clipboard." });
+      if (result.sentAt) {
+        setFreshPaymentSends((current) => [
+          {
+            id: -Date.now(),
+            sentAt: result.sentAt!,
+            offerText: result.offerText ?? null,
+            stripeCouponName: result.couponLabel ?? null,
+          },
+          ...current,
+        ]);
+      }
+      const designNote = result.designPdfAttached
+        ? "The invoice and the design PDF were attached."
+        : "This order has no saved design, so no design PDF was attached.";
+      const savedNote = result.recorded === false
+        ? " The send time could not be saved until the payment-link SQL is run."
+        : "";
+      if (result.emailedTo) {
+        toast.success(`Payment link emailed to ${result.emailedTo}`, {
+          description: `${designNote}${savedNote} A copy of the link is on your clipboard.`,
+        });
       } else {
-        toast.success("Payment link copied — no customer email on this order", { description: url });
+        toast.success("Payment link copied — no customer email on this order", { description: result.url });
       }
     },
     onError: (e) => toast.error(e.message ?? "Could not create a payment link"),
@@ -167,6 +194,11 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   const po = poDocumentFromOrder(order);
   const poSummary = poSummaryRows(po);
   const pricingWarning = poPricingWarning(po);
+  const paymentAmount = formatOrderMoney(buildAdminOrderBreakdown(order).orderTotalCents);
+  const savedPaymentSends = paymentLinkSends.data ?? [];
+  const knownSentAt = new Set(savedPaymentSends.map((send) => send.sentAt));
+  const paymentSends = [...freshPaymentSends.filter((send) => !knownSentAt.has(send.sentAt)), ...savedPaymentSends];
+  const couponChoices = paymentLinkCouponChoices(paymentLinkCoupons.data ?? []);
   const receivedEmailSentAt = order.orderReceivedEmailSentAt ?? null;
   const receivedEmailTo = order.orderReceivedEmailTo ?? customer.customerName ?? order.originatorEmail ?? null;
   // "Verified by Dana Reaves · Nov 5, 2026, 1:47 PM CT" for each step that has
@@ -378,6 +410,23 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
 
         <AdminOrderStripeBreakdown
           order={order}
+          paymentLinkSends={paymentSends}
+          paymentLinkAction={
+            order.paidAt ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => setPaymentLinkOpen(true)}
+                disabled={sendPaymentLink.isPending}
+                title="Create a Stripe payment link for this order and email it to the customer"
+                data-testid="admin-order-send-payment-link"
+              >
+                {sendPaymentLink.isPending ? "Sending…" : "Send payment link"}
+              </Button>
+            )
+          }
           receiptAction={(
             <div className="flex flex-col items-end gap-1" data-testid="admin-order-customer-email">
               <Button
@@ -705,7 +754,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
           {!order.paidAt && (
             <Button
               variant="outline"
-              onClick={() => sendPaymentLink.mutate({ id: order.id })}
+              onClick={() => setPaymentLinkOpen(true)}
               disabled={sendPaymentLink.isPending}
               title="Create a Stripe payment link for this order and email it to the customer"
             >
@@ -731,6 +780,20 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         </div>
 
       </main>
+      <SendPaymentLinkDialog
+        open={paymentLinkOpen}
+        onOpenChange={setPaymentLinkOpen}
+        orderNumber={order.requestNumber}
+        customerEmail={order.originatorEmail}
+        amountLabel={paymentAmount}
+        hasDesign={order.kitchenDesignId != null}
+        coupons={couponChoices}
+        couponsLoading={paymentLinkCoupons.isLoading}
+        pending={sendPaymentLink.isPending}
+        onConfirm={({ offerText, couponId }) => {
+          sendPaymentLink.mutate({ id: order.id, offerText: offerText || undefined, couponId });
+        }}
+      />
     </div>
   );
 }

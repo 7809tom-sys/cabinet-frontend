@@ -398,7 +398,7 @@ export default function VendorSupportAdmin() {
         <h2 className="text-lg font-semibold">Vendor Support</h2>
         <p className="text-sm text-muted-foreground">
           File each vendor’s four addresses — Claims, Support, Sales and Sales Communication — and read what they send us.
-          Messages are addressed to the assigned Cabinet Deals staff member. Nothing is forwarded until an admin sends it.
+          Messages are addressed to the assigned CabinetDealz staff member. Nothing is forwarded until an admin sends it.
         </p>
       </div>
 

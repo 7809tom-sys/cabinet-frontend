@@ -13,7 +13,7 @@
 //                Faucets set with sink-base compatibility
 //   dashboard  — sample back office: orders, leads, affiliates, labor, CRM
 //   signup     — terms summary + CTA into the existing vendor application
-//   features   — "Everything you get": one card per real Cabinet Deals
+//   features   — "Everything you get": one card per real CabinetDealz
 //                feature (@/lib/demoDistributorFeatures); a compact version
 //                also sits on the storefront front page
 //   auto-design / contractors / affiliates — short spotlight sub-pages
@@ -109,7 +109,7 @@ const COMMISSION_RANGE_LABEL = `${formatPercent(DISTRIBUTOR_COMMISSION_RANGE.min
 export const PITCH_COPY = {
   eyebrow: "Example distributor website",
   headline: "We can build a site like this for your distributorship.",
-  body: "This is a working example of the website Cabinet Deals can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come straight to you.",
+  body: "This is a working example of the website CabinetDealz can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come straight to you.",
   cta: "Get a site like this",
   // Tom's selling point (Nov 25): the commission range is his figure, no other numbers.
   addOns: `Cabinetdealz is also your hub for add-on sales: cross-sell countertops and other accessories through the same platform and earn extra revenue beyond the ${COMMISSION_RANGE_LABEL} commission on cabinet sales.`,
@@ -201,17 +201,17 @@ export const GUIDE_STEPS = [
   {
     id: "design",
     title: DEMO_DESIGNER_LABEL,
-    text: "Your customers plan their kitchen in 3D on your site and send the cabinet list to the cart. Cabinet Deals provides and maintains the designer.",
+    text: "Your customers plan their kitchen in 3D on your site and send the cabinet list to the cart. CabinetDealz provides and maintains the designer.",
   },
   {
     id: "dashboard",
     title: "Back office",
-    text: "Your orders, leads, affiliates, labor and customer notes in one dashboard. Cabinet Deals hosts it for you.",
+    text: "Your orders, leads, affiliates, labor and customer notes in one dashboard. CabinetDealz hosts it for you.",
   },
   {
     id: "signup",
     title: "Become a Distributor",
-    text: "Review the terms and apply. Cabinet Deals sets up your branded site after approval.",
+    text: "Review the terms and apply. CabinetDealz sets up your branded site after approval.",
   },
 ] as const satisfies readonly { id: NavId; title: string; text: string }[];
 
@@ -330,7 +330,7 @@ function useScrollToHash(key: string) {
 function DemoFooter() {
   return (
     <footer className="border-t py-6 px-4 text-center text-xs text-muted-foreground">
-      {DEMO_BRAND_NAME} · an example distributor website built on Cabinet Deals.
+      {DEMO_BRAND_NAME} · an example distributor website built on CabinetDealz.
     </footer>
   );
 }
@@ -878,7 +878,7 @@ function SignupSection() {
 
 export const FEATURES_COPY = {
   headline: "Everything you get",
-  body: "Every feature below already runs on Cabinet Deals today. Your site gets all of it under your brand.",
+  body: "Every feature below already runs on CabinetDealz today. Your site gets all of it under your brand.",
   seeAll: "See every feature",
 } as const;
 

@@ -24,11 +24,15 @@ function moneyOrUnavailable(cents: number | null): string {
  */
 function CurrentMarginSettings() {
   const { data } = serverApi.pricing.adminGetMargins.useQuery();
-  if (!data) return null;
-  const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
+  const settings = data?.settings;
+  if (!settings) return null;
+  const pct = (bps: number | null | undefined) =>
+    typeof bps === "number" && Number.isFinite(bps)
+      ? `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`
+      : "—";
   return (
     <p className="text-xs text-muted-foreground" data-testid="admin-order-current-margins">
-      Current margin settings — Homeowner {pct(data.homeownerMarkupBps)} · Contractor {pct(data.contractorMarkupBps)} · Wholesale {pct(data.wholesaleMarkupBps)}.
+      Current margin settings — Homeowner {pct(settings.homeownerMarkupBps)} · Contractor {pct(settings.contractorMarkupBps)} · Wholesale {pct(settings.wholesaleMarkupBps)}.
       These are today&apos;s settings, not what this order was priced at.
     </p>
   );
@@ -111,13 +115,54 @@ export function AdminOrderListTotal({ order }: { order: AdminOrderMoneyInput }) 
   );
 }
 
+export type PaymentLinkSendStamp = {
+  id: number;
+  /** ISO time in UTC. Shown in the browser's local zone. */
+  sentAt: string;
+  offerText?: string | null;
+  stripeCouponName?: string | null;
+};
+
+function formatSentAt(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+export function PaymentLinkSendHistory({ sends }: { sends: PaymentLinkSendStamp[] }) {
+  if (sends.length === 0) return null;
+  const [latest, ...earlier] = sends;
+  return (
+    <div className="space-y-1 text-xs" data-testid="admin-order-payment-link-sent">
+      <p className="font-medium text-emerald-800">
+        Payment link sent {formatSentAt(latest.sentAt)}
+      </p>
+      {latest.offerText ? <p className="text-muted-foreground">Offer: {latest.offerText}</p> : null}
+      {latest.stripeCouponName ? <p className="text-muted-foreground">Stripe coupon: {latest.stripeCouponName}</p> : null}
+      {earlier.length > 0 ? (
+        <ul className="space-y-0.5 text-muted-foreground" data-testid="admin-order-payment-link-history">
+          {earlier.map((send) => (
+            <li key={send.id}>Also sent {formatSentAt(send.sentAt)}{send.offerText ? ` · ${send.offerText}` : ""}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export default function AdminOrderStripeBreakdown({
   order,
   receiptAction,
+  paymentLinkAction,
+  paymentLinkSends,
 }: {
   order: AdminOrderMoneyInput;
   /** Optional control rendered beside the receipt status (e.g. "send order received email"). */
   receiptAction?: React.ReactNode;
+  /** Optional "send payment link" control, rendered inside the Not paid box. */
+  paymentLinkAction?: React.ReactNode;
+  /** Newest first. UTC timestamps, displayed in local time. */
+  paymentLinkSends?: PaymentLinkSendStamp[];
 }) {
   const breakdown = buildAdminOrderBreakdown(order);
   const identity = describeAdminOrderList(order);
@@ -243,6 +288,10 @@ export default function AdminOrderStripeBreakdown({
             No Stripe charge exists for this order, so it was never paid online. Collect by cash, check or ACH and record it, or send a payment link.
           </p>
         )}
+        {breakdown.stripeChargeCents == null && paymentLinkAction ? (
+          <div className="pt-1" data-testid="admin-order-payment-link-action">{paymentLinkAction}</div>
+        ) : null}
+        <PaymentLinkSendHistory sends={paymentLinkSends ?? []} />
         <div className="flex justify-between gap-3">
           <span className="text-muted-foreground">Amount Stripe charged</span>
           <span className="font-medium tabular-nums" data-testid="admin-stripe-charge">{moneyOrUnavailable(breakdown.stripeChargeCents)}</span>

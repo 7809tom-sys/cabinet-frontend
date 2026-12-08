@@ -3,6 +3,7 @@ import { buildSurfaceCartLines } from "@/lib/surfaceCartLines";
 import { isCartableBathroomFixtureSurface } from "@/lib/cartableBathroomFixture";
 import { faucetCartQuantities } from "@/lib/sinkBaseSelection";
 import type { SinkFixture } from "@/lib/design";
+import { drainStopperQuantities } from "@/lib/bathroomDrainStopper";
 
 /**
  * Reconcile a design's cart against what is actually placed in it.
@@ -81,6 +82,13 @@ export function fixtureQuantitiesFromPlacements(input: {
   }
   faucetCartQuantities((input.sinks ?? []) as SinkFixture[]).forEach((quantity, productId) => {
     quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
+  });
+
+  // 4. The Pelican pop-up drain add-on on a bathroom sink. Each drain row in the
+  //    selection starts at zero and counts one per sink whose drain is on and
+  //    matches its model + finish, so a removed drain never bills.
+  drainStopperQuantities(input.selected, (input.sinks ?? []) as SinkFixture[]).forEach((quantity, productId) => {
+    quantities.set(productId, quantity);
   });
 
   return quantities;

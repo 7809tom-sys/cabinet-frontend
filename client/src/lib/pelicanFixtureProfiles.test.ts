@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasVerifiedPelicanFixtureProfile, isPelicanSinkCompatibleWithBase, pelicanSinkBaseKind, sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkFitsCabinet, verifiedPelicanSinkProfile } from "./pelicanFixtureProfiles";
+import { hasVerifiedPelicanFixtureProfile, isPelicanSinkCompatibleWithBase, pelicanSinkBaseKind, sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanFaucetProfileById, verifiedPelicanPotFillerProfile, verifiedPelicanSinkFitsCabinet, verifiedPelicanSinkProfile } from "./pelicanFixtureProfiles";
 
 describe("verifiedPelicanSinkProfile", () => {
   it("recognizes imported Farmhouse Series color variants without treating their abbreviated size fields as authoritative", () => {
@@ -545,21 +545,23 @@ describe("verifiedPelicanSinkProfile", () => {
   });
 
   it("maps the PL-HA136 R15 source-verified asymmetric double-bowl farmhouse profile", () => {
-    expect(verifiedPelicanSinkProfile("PL-HA136")).toMatchObject({
-      installation: "apron-front-undermount",
-      sinkType: "farmhouse",
-      apronFront: true,
-      exteriorWidthIn: 33,
-      exteriorDepthIn: 21,
-      exteriorHeightIn: 10,
-      bowlWidthIn: 17,
-      bowlDepthIn: 16,
-      bowlHeightIn: 10,
-      bowlCount: 2,
-      bowlWidthsIn: [17, 12],
-      drainInsetBackIn: 120 / 25.4,
-      minimumCabinetWidthIn: 33,
-    });
+    for (const code of ["PL-HA136", "PL-HA136 R15 16g"]) {
+      expect(verifiedPelicanSinkProfile(code), code).toMatchObject({
+        installation: "apron-front-undermount",
+        sinkType: "farmhouse",
+        apronFront: true,
+        exteriorWidthIn: 33,
+        exteriorDepthIn: 21,
+        exteriorHeightIn: 10,
+        bowlWidthIn: 17,
+        bowlDepthIn: 16,
+        bowlHeightIn: 10,
+        bowlCount: 2,
+        bowlWidthsIn: [17, 12],
+        drainInsetBackIn: 120 / 25.4,
+        minimumCabinetWidthIn: 33,
+      });
+    }
   });
 
   it("maps the PL-HA139 R15 source-verified asymmetric double-bowl farmhouse profile", () => {
@@ -738,6 +740,8 @@ describe("verifiedPelicanSinkProfile", () => {
         overallHeightIn: 12.8125,
         spoutLengthIn: 7.0625,
         spoutHeightIn: 8.375,
+        baseDiameterIn: 1.875,
+        maxDeckThicknessIn: 1.375,
         finish,
         profile: "standard-arc",
       });
@@ -830,6 +834,30 @@ describe("verifiedPelicanSinkProfile", () => {
         finish,
       });
     }
+  });
+
+  it("admits the supplied PL-8480 four-hole bridge on every finish, flagged as a mesh-derived preview", () => {
+    for (const [code, finish] of [
+      ["PL-8480 BG", "brushed-gold"],
+      ["PL-8480 BN", "brushed-nickel"],
+      ["PL-8480 CHR", "chrome"],
+      ["PL-8480 MB", "matte-black"],
+    ] as const) {
+      expect(verifiedPelicanFaucetProfile(code), code).toMatchObject({
+        installation: "deck-bridge",
+        overallHeightIn: 17.5,
+        spoutLengthIn: 7.875,
+        spoutHeightIn: 12.625,
+        profile: "bridge",
+        finish,
+        meshDerivedDimensions: true,
+      });
+    }
+    expect(verifiedPelicanFaucetProfileById("pelican-pl-8480-fountain-bridge-brushed-nickel")).toMatchObject({
+      pelicanCode: "PL-8480 BN",
+      profile: "bridge",
+    });
+    expect(hasVerifiedPelicanFixtureProfile("PL-8480 MB")).toBe(true);
   });
 
   it("maps PL-8369 only as a source-measured wall pot filler, retaining exact reach, finish, and its required project mounting datum", () => {

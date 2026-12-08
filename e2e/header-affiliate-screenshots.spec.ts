@@ -31,7 +31,7 @@ async function seedSession(page: Page, accountId: string, email: string) {
     user: { id: accountId, email },
   };
   await page.addInitScript(([key, value]) => {
-    window.sessionStorage.setItem(key, JSON.stringify(value));
+    window.localStorage.setItem(key, JSON.stringify(value));
   }, [SESSION_KEY, session] as const);
 }
 

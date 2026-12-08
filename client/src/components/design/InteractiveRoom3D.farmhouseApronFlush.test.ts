@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 /**
- * A farmhouse apron stands 1/2" proud of the door faces. It must not sit back
- * inside the face frame, and it must not jump out by half the sink width
- * (the old 6" bug).
+ * A farmhouse apron stands 1.5" proud of the door front face. It must not sit
+ * back on the box, and it must not jump out by half the sink width.
  */
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { addCabinet, addSinkFixture, existingCabinetSku, existingCabinetTransform, farmhouseApronEdgeInsetIn } from "./InteractiveRoom3D";
 import { makeSinkForCabinet, type PlacedCabinet, type RoomData } from "@/lib/design";
-import { FARMHOUSE_SINK_APRON_PROUD_IN } from "@/lib/farmhouseSinkBaseFace";
+import { FARM_APRON_PROUD_OF_DOORS_IN, farmhouseSinkApronPastCarcassIn } from "@/lib/farmhouseSinkBaseFace";
 
 const INCH = 1 / 12;
 
@@ -82,21 +81,38 @@ describe("farmhouse apron stands proud of the cabinet doors", () => {
     expect(apron).not.toBeNull();
     const doorFrontIn = worldFront(door!);
     const apronFrontIn = worldFront(apron!);
-    expect(apronFrontIn - doorFrontIn).toBeCloseTo(FARMHOUSE_SINK_APRON_PROUD_IN, 2);
+    expect(apronFrontIn - doorFrontIn).toBeCloseTo(FARM_APRON_PROUD_OF_DOORS_IN, 2);
   });
 
-  it("stays within an inch of the counter front instead of standing 6 inches proud", () => {
-    const countertopFrontIn = 25.5;
-    const { sink } = mountedFarmSink();
+  it("stands between 1 and 1.5 inches proud of the doors", () => {
+    const { base, sink } = mountedFarmSink();
     const root = new THREE.Group();
+    addCabinet(
+      root,
+      existingCabinetSku(base),
+      null,
+      {},
+      room.width,
+      room.depth,
+      "#6d7580",
+      "#f4f1ea",
+      undefined,
+      existingCabinetTransform(base, room),
+      undefined,
+      undefined,
+      { suppressFarmhouseSinkPlaceholder: true },
+    );
     addSinkFixture(root, sink);
+    root.updateMatrixWorld(true);
+    let door: THREE.Object3D | null = null;
     let apron: THREE.Object3D | null = null;
     root.traverse((node) => {
+      if (node.userData.farmhouseBaseDoor === 1) door = node;
       if (node.userData.sinkApronFront) apron = node;
     });
-    const apronFrontIn = worldFront(apron!);
-    expect(apronFrontIn).toBeLessThan(countertopFrontIn + 1);
-    expect(apronFrontIn).toBeGreaterThan(24);
+    const proud = worldFront(apron!) - worldFront(door!);
+    expect(proud).toBeGreaterThanOrEqual(1.25);
+    expect(proud).toBeLessThanOrEqual(1.51);
   });
 
   it("keeps a 30, 33, and 36 inch apron the same small distance past the cabinet box", () => {
@@ -109,7 +125,7 @@ describe("farmhouse apron stands proud of the cabinet doors", () => {
         if (node.userData.sinkApronFront) apron = node;
       });
       const carcassFrontIn = base.y + base.depth;
-      expect(worldFront(apron!)).toBeCloseTo(carcassFrontIn + 1.13, 2);
+      expect(worldFront(apron!)).toBeCloseTo(carcassFrontIn + farmhouseSinkApronPastCarcassIn(), 2);
     }
   });
 
@@ -126,7 +142,7 @@ describe("farmhouse apron stands proud of the cabinet doors", () => {
       if (node.userData.sinkApronFront) apron = node;
     });
     const carcassFrontIn = base.y;
-    expect(worldFront(apron!, "min")).toBeCloseTo(carcassFrontIn - 1.13, 2);
+    expect(worldFront(apron!, "min")).toBeCloseTo(carcassFrontIn - farmhouseSinkApronPastCarcassIn(), 2);
   });
 
   it("keeps the apron on the sink's room-facing edge", () => {

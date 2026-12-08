@@ -23,6 +23,39 @@ type ProcedureError = { message: string; data?: { code?: string } | null };
 
 type ListInput = { status?: "pending" | "approved" | "rejected" | "denied"; submittedByUserId?: number };
 
+/** The store whose approval granted this contractor access. */
+export type ContractorApprovingStore = {
+  affiliateId: number;
+  storeName: string;
+  slug: string;
+};
+
+/**
+ * One store approves a contractor and that store keeps them: pricing and
+ * material orders follow the approval. A contractor reads their own store; an
+ * admin passes contractorUserId to read the viewed contractor's store.
+ *
+ * `contractorAccess.approvingStore` ships in cabinet-backend. Cast because this
+ * client build cannot see the server router types. A backend without the
+ * procedure simply leaves the line hidden.
+ */
+export function useContractorApprovingStore(
+  input?: { contractorUserId?: number },
+  options?: QueryOptions,
+) {
+  const api = trpc as unknown as {
+    contractorAccess: {
+      approvingStore: {
+        useQuery: (
+          input?: { contractorUserId?: number },
+          options?: QueryOptions,
+        ) => QueryResult<ContractorApprovingStore | null>;
+      };
+    };
+  };
+  return api.contractorAccess.approvingStore.useQuery(input, options);
+}
+
 // submitForContractor, myAffiliateRequests, affiliateReview, affiliateMarkup,
 // setAffiliateMarkup, and the contractorAccess.list fields source /
 // submittedByUserId / submittedByName / submittedByEmail / contractorName /

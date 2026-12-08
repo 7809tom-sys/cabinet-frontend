@@ -6,6 +6,7 @@ const dashboard = readFileSync(resolve(process.cwd(), "client/src/pages/Contract
 const estimates = readFileSync(resolve(process.cwd(), "client/src/components/affiliate/InstallationEstimatesPanel.tsx"), "utf8");
 const crm = readFileSync(resolve(process.cwd(), "client/src/components/crm/CrmBoard.tsx"), "utf8");
 const portal = readFileSync(resolve(process.cwd(), "client/src/lib/contractorPortalProcedures.ts"), "utf8");
+const accessProcedures = readFileSync(resolve(process.cwd(), "client/src/lib/contractorAccessProcedures.ts"), "utf8");
 
 describe("approved contractor portal", () => {
   it("keeps pending applicants on the approval message", () => {
@@ -48,6 +49,19 @@ describe("approved contractor portal", () => {
     expect(estimates).toContain("installationEstimates.saveKitchenCostDefaults.useMutation");
     expect(estimates).toContain("updateStatus.mutate({ id: estimate.id, ...scope, status: \"shared\" })");
     expect(estimates).toContain("installationEstimates.updateStatus.useMutation");
+  });
+
+  it("binds the contractor to the store that approved them", () => {
+    const home = dashboard.slice(dashboard.indexOf("function ContractorHome"));
+    expect(home).toContain("useContractorApprovingStore");
+    expect(home).toContain("contractorUserId != null ? { contractorUserId } : undefined");
+    expect(home).toContain("{ enabled: !preview && !staffPreview, retry: false }");
+    expect(home).toContain('data-testid="contractor-approving-store"');
+    expect(home).toContain("Approved by");
+    expect(home).toContain("href={`/store/${approvingStore.data.slug}`}");
+    expect(home).toContain("Contractor pricing and material orders stay with that store.");
+    expect(accessProcedures).toContain("contractorAccess.approvingStore");
+    expect(accessProcedures).toContain("contractorUserId?: number");
   });
 
   it("shows staff a read-only contractor portal instead of the other-portal page", () => {

@@ -96,7 +96,7 @@ import PendingReviewAdmin from "@/components/admin/PendingReviewAdmin";
 import PendingDistributorConnectionsAdmin from "@/components/admin/PendingDistributorConnectionsAdmin";
 import GenericCabinetsAdmin from "@/components/admin/GenericCabinetsAdmin";
 import { BulkDimensionsAdmin } from "@/components/admin/BulkDimensionsAdmin";
-import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuotePieceSlabs, countertopQuoteSlabLayout, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteDateCT } from "@/components/admin/countertopQuoteDisplay";
+import { CORIAN_SHEET_LENGTH_IN, CORIAN_SHEET_SQ_FT, CORIAN_SHEET_WIDTH_IN, countertopQuotePieceSlabs, countertopQuoteSlabLayout, countertopQuoteSlabsNeeded, countertopQuoteStyleDetails, formatQuoteCountertopCard, formatQuoteDateCT, quoteCountertopCards } from "@/components/admin/countertopQuoteDisplay";
 import { buildCountertopSlabInvoiceLine, QUOTED_PRICE_IS_PER_SLAB } from "@shared/countertopSlabBilling";
 import BundleDealsAdmin from "@/components/admin/BundleDealsAdmin";
 import PriceShop10x10 from "@/pages/PriceShop10x10";
@@ -108,6 +108,7 @@ import ElevenLabsOperationsAdmin from "@/components/admin/ElevenLabsOperationsAd
 import { ManualAiRenderQueueAdmin } from "@/components/admin/ManualAiRenderQueueAdmin";
 import StripePaymentSettingsAdmin from "@/components/admin/StripePaymentSettingsAdmin";
 import StripeInvoicesAdmin from "@/components/admin/StripeInvoicesAdmin";
+import CouponsAdmin from "@/components/admin/CouponsAdmin";
 import AffiliateLiteratureAdmin from "@/components/admin/AffiliateLiteratureAdmin";
 import AffiliateResourcesAdmin from "@/components/admin/AffiliateResourcesAdmin";
 import SalesForecastAdmin from "@/components/admin/SalesForecastAdmin";
@@ -143,6 +144,7 @@ const GROUPS = [
       { value: "quotes", label: "Countertop Quotes" },
       { value: "fab-shops", label: "Fabrication Shops" },
       { value: "payments", label: "Payments" },
+      { value: "coupons", label: "Coupons" },
       { value: "stripe-invoices", label: "Stripe Invoices" },
     ],
   },
@@ -445,6 +447,17 @@ function CountertopQuotes() {
                     ? style.map((s) => <span key={s.label}><span className="text-muted-foreground">{s.label}:</span> {s.value}</span>)
                     : <span><span className="text-muted-foreground">Style of top:</span> not specified</span>}
                 </div>
+              );
+            })()}
+            {(() => {
+              const cards = quoteCountertopCards(q);
+              if (cards.length === 0) return null;
+              return (
+                <ul className="space-y-1 text-sm" data-testid={`countertop-quote-specs-${q.id}`}>
+                  {cards.map((card) => (
+                    <li key={card.id}><span className="text-muted-foreground">Countertop:</span> {formatQuoteCountertopCard(card)}</li>
+                  ))}
+                </ul>
               );
             })()}
             <div className="flex items-start gap-1.5 text-sm">
@@ -757,6 +770,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="quotes" className="mt-6"><AdminTabErrorBoundary tabName="Countertop Quotes"><AdminTabHelp tab="quotes" /><CountertopQuotes /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="fab-shops" className="mt-6"><AdminTabErrorBoundary tabName="Fabrication Shops"><AdminTabHelp tab="fab-shops" /><FabricationShopsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="payments" className="mt-6"><AdminTabErrorBoundary tabName="Payments"><AdminTabHelp tab="payments" /><PaymentsAdmin /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="coupons" className="mt-6"><AdminTabErrorBoundary tabName="Coupons"><CouponsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="stripe-invoices" className="mt-6"><AdminTabErrorBoundary tabName="Stripe Invoices"><AdminTabHelp tab="stripe-invoices" /><StripeInvoicesAdmin /></AdminTabErrorBoundary></TabsContent>
 
         {/* People */}

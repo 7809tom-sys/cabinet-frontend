@@ -75,12 +75,20 @@ export type VerifiedPelicanFaucetProfile = {
    * "centerset-4" and "widespread-8" are three-hole deck installs. They are the
    * two Pelican vanity faucet form factors the specification sheets document with
    * a hole count and spread; "single-hole" is unchanged for kitchen and vanity.
+   * "deck-bridge" is a four-hole deck assembly (two supplies, spout, side spray)
+   * and is never treated as a single-hole or wall fixture.
    */
-  installation: "single-hole" | "wall-mounted-8-inch-center" | "centerset-4" | "widespread-8";
+  installation: "single-hole" | "wall-mounted-8-inch-center" | "centerset-4" | "widespread-8" | "deck-bridge";
   overallHeightIn: number;
   spoutLengthIn: number;
   spoutHeightIn: number;
-  profile: "pull-down" | "standard-arc" | "pull-out" | "articulated-swing" | "wall-mounted-bridge";
+  profile: "pull-down" | "standard-arc" | "pull-out" | "articulated-swing" | "wall-mounted-bridge" | "bridge";
+  /**
+   * True only on a profile whose proportions were derived from a supplied
+   * preview mesh rather than a published manufacturer dimension sheet. It may
+   * be drawn and priced in the Designer, but it is not an installation claim.
+   */
+  meshDerivedDimensions?: true;
   finish: "brushed-nickel" | "matte-black" | "brushed-gold" | "chrome" | "oil-rubbed-bronze";
   /** Required only by a source-documented 8-inch-center wall-mounted faucet. */
   centerSpreadIn?: number;
@@ -92,6 +100,13 @@ export type VerifiedPelicanFaucetProfile = {
   deckHoles?: 1 | 3;
   /** Source-stated 4-inch centerset or 8-inch widespread spacing on a three-hole vanity faucet. */
   deckSpreadIn?: 4 | 8;
+  /**
+   * Deck-hole diameter from the specification sheet. Set only when the sheet
+   * states it (PL-8237 base is Ø48 mm / 1 7/8"). Never guessed from a photo.
+   */
+  baseDiameterIn?: number;
+  /** Maximum deck thickness the sheet allows the base to clamp, when stated. */
+  maxDeckThicknessIn?: number;
   /** Pelican publishes fixture dimensions, not the project's finished-countertop mounting elevation. */
   requiresProjectSpecificMountHeight?: true;
   specificationUrl: string;
@@ -405,6 +420,23 @@ const VERIFIED_PELICAN_SINKS: Record<string, VerifiedPelicanSinkProfile> = {
     exteriorWidthIn: 31.5, exteriorDepthIn: 20.5, exteriorHeightIn: 9, bowlWidthIn: 17.75, bowlDepthIn: 18.5, bowlHeightIn: 9, bowlCount: 2, bowlWidthsIn: [17.75, 10.625], bowlDepthsIn: [18.5, 16], bowlHeightsIn: [9, 7], minimumCabinetWidthIn: 32,
     specificationUrl: "https://cdn.accentuate.io/7876669014156/1729877038011/PL-VS7030.pdf?v=1742393657703",
   },
+  // 2026 New Products Catalog, page 6. Exterior is the sink body; interior is the bowl the stone is cut around.
+  "PL-WS4519": {
+    id: "pelican-pl-ws4519-r0-stainless-workstation", pelicanCode: "PL-WS4519", name: "PL-WS4519 R0 Stainless Workstation Sink",
+    installation: "undermount", sinkType: "single", apronFront: false, surfaceFinish: "stainless-steel",
+    exteriorWidthIn: 45, exteriorDepthIn: 19, exteriorHeightIn: 10,
+    bowlWidthIn: 43, bowlDepthIn: 17, bowlHeightIn: 9.5,
+    minimumCabinetWidthIn: 45,
+    specificationUrl: "https://flipbook.buildpelican.com/flip-book/201822/2437748/page/6",
+  },
+  "PL-FC3118WS": {
+    id: "pelican-pl-fc3118ws-fireclay-apron-workstation", pelicanCode: "PL-FC3118WS", name: "PL-FC3118WS Fireclay Apron-Front Workstation Sink",
+    installation: "apron-front-undermount", sinkType: "farmhouse", apronFront: true,
+    exteriorWidthIn: 31.25, exteriorDepthIn: 18.25, exteriorHeightIn: 10.125,
+    bowlWidthIn: 30.25, bowlDepthIn: 17.25, bowlHeightIn: 10.125,
+    minimumCabinetWidthIn: 33,
+    specificationUrl: "https://flipbook.buildpelican.com/flip-book/201822/2437748/page/6",
+  },
 };
 
 const VERIFIED_PELICAN_FAUCETS: Record<string, VerifiedPelicanFaucetProfile> = {
@@ -435,22 +467,22 @@ const VERIFIED_PELICAN_FAUCETS: Record<string, VerifiedPelicanFaucetProfile> = {
   },
   "PL-8237 BG": {
     id: "pelican-pl-8237-fountain-standard-arc-brushed-gold", pelicanCode: "PL-8237 BG", name: "PL-8237 Fountain Series Kitchen Faucet — Brushed Gold",
-    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "brushed-gold",
+    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "brushed-gold", baseDiameterIn: 1.875, maxDeckThicknessIn: 1.375,
     specificationUrl: "https://cdn.accentuate.io/7876664393868/1729881524238/PL-8237.pdf?v=1729881524238",
   },
   "PL-8237 BN": {
     id: "pelican-pl-8237-fountain-standard-arc-brushed-nickel", pelicanCode: "PL-8237 BN", name: "PL-8237 Fountain Series Kitchen Faucet — Brushed Nickel",
-    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "brushed-nickel",
+    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "brushed-nickel", baseDiameterIn: 1.875, maxDeckThicknessIn: 1.375,
     specificationUrl: "https://cdn.accentuate.io/7876664393868/1729881524238/PL-8237.pdf?v=1729881524238",
   },
   "PL-8237 CHR": {
     id: "pelican-pl-8237-fountain-standard-arc-chrome", pelicanCode: "PL-8237 CHR", name: "PL-8237 Fountain Series Kitchen Faucet — Chrome",
-    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "chrome",
+    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "chrome", baseDiameterIn: 1.875, maxDeckThicknessIn: 1.375,
     specificationUrl: "https://cdn.accentuate.io/7876664393868/1729881524238/PL-8237.pdf?v=1729881524238",
   },
   "PL-8237 MB": {
     id: "pelican-pl-8237-fountain-standard-arc-matte-black", pelicanCode: "PL-8237 MB", name: "PL-8237 Fountain Series Kitchen Faucet — Matte Black",
-    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "matte-black",
+    installation: "single-hole", overallHeightIn: 12.8125, spoutLengthIn: 7.0625, spoutHeightIn: 8.375, profile: "standard-arc", finish: "matte-black", baseDiameterIn: 1.875, maxDeckThicknessIn: 1.375,
     specificationUrl: "https://cdn.accentuate.io/7876664393868/1729881524238/PL-8237.pdf?v=1729881524238",
   },
   "PL-8248 BN": {
@@ -583,6 +615,31 @@ const VERIFIED_PELICAN_FAUCETS: Record<string, VerifiedPelicanFaucetProfile> = {
     installation: "single-hole", overallHeightIn: 17.75, spoutLengthIn: 8.25, spoutHeightIn: 9.5, profile: "pull-down", finish: "matte-black",
     specificationUrl: "https://cdn.accentuate.io/8105530785932/1744290070437/PL-8257.pdf?v=1744290070437",
   },
+  // PL-8480 does not have a published dimensional drawing yet. The supplied
+  // preview mesh is authored at 1 unit = 1 foot and measures 17 1/2 in tall,
+  // with a 7 7/8 in reach and a 12 5/8 in outlet height. These proportions let
+  // the designer show the exact four-hole bridge assembly that was supplied;
+  // the profile is flagged so no caller mistakes it for a sheet-measured item.
+  "PL-8480 BG": {
+    id: "pelican-pl-8480-fountain-bridge-brushed-gold", pelicanCode: "PL-8480 BG", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Brushed Gold",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "brushed-gold", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
+  "PL-8480 BN": {
+    id: "pelican-pl-8480-fountain-bridge-brushed-nickel", pelicanCode: "PL-8480 BN", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Brushed Nickel",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "brushed-nickel", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
+  "PL-8480 CHR": {
+    id: "pelican-pl-8480-fountain-bridge-chrome", pelicanCode: "PL-8480 CHR", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Chrome",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "chrome", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
+  "PL-8480 MB": {
+    id: "pelican-pl-8480-fountain-bridge-matte-black", pelicanCode: "PL-8480 MB", name: "PL-8480 Fountain Series Bridge Kitchen Faucet — Matte Black",
+    installation: "deck-bridge", overallHeightIn: 17.5, spoutLengthIn: 7.875, spoutHeightIn: 12.625, profile: "bridge", finish: "matte-black", meshDerivedDimensions: true,
+    specificationUrl: "https://buildpelican.com/products/pl-8480",
+  },
   "PL-8410 BN": {
     id: "pelican-pl-8410-fountain-wall-mounted-brushed-nickel", pelicanCode: "PL-8410 BN", name: "PL-8410 Fountain Series Wall-Mounted Kitchen Faucet — Brushed Nickel",
     installation: "wall-mounted-8-inch-center", overallHeightIn: 10.5, spoutLengthIn: 9.75, spoutHeightIn: 7.5, centerSpreadIn: 8, profile: "wall-mounted-bridge", finish: "brushed-nickel", requiresProjectSpecificMountHeight: true,
@@ -660,6 +717,7 @@ function normalizedPelicanCode(value: string | null | undefined): string {
   if (/^PL-HA118\s+R15(?:\s+16G)?$/.test(normalized)) return "PL-HA118";
   if (/^PL-HA125\s+R0(?:\s+16G)?$/.test(normalized)) return "PL-HA125";
   if (/^PL-HA124\s+R0(?:\s+16G)?$/.test(normalized)) return "PL-HA124";
+  if (/^PL-HA136\s+R15(?:\s+16G)?$/.test(normalized)) return "PL-HA136";
   if (/^PL-HA139\s+R15(?:\s+16G)?$/.test(normalized)) return "PL-HA139";
   if (/^PL-HA144\s+R10(?:\s+16G)?$/.test(normalized)) return "PL-HA144";
   if (/^PL-HA148\s+R10(?:\s+16G)?$/.test(normalized)) return "PL-HA148";
@@ -686,6 +744,8 @@ function normalizedPelicanCode(value: string | null | undefined): string {
   if (/^PL-VR4060\s+R20$/.test(normalized)) return "PL-VR4060";
   if (/^PL-VS3070\s+(?:16|18)G$/.test(normalized)) return "PL-VS3070";
   if (/^PL-VS7030\s+(?:16|18)G$/.test(normalized)) return "PL-VS7030";
+  if (/^PL-WS4519\b/.test(normalized)) return "PL-WS4519";
+  if (/^PL-FC3118WS\b/.test(normalized)) return "PL-FC3118WS";
   return normalized;
 }
 

@@ -1,61 +1,69 @@
-// Draft Affiliate Agreement. Admin can replace the published text from the
-// Operations legal-page slot. Checkout records the version the affiliate accepted.
-// This document is separate from the website Terms & Conditions and from warranties.
+// Affiliate Agreement. Admin can replace the published text from the
+// Operations legal-page slot. Checkout records the version the affiliate
+// accepted. This document is separate from the website Terms & Conditions and
+// from any product warranty.
 
 import { AFFILIATE_MEMBERSHIP, membershipOptionsLabel } from "./affiliate";
 
 export const AFFILIATE_AGREEMENT_SLUG = "affiliate-agreement";
-export const AFFILIATE_AGREEMENT_VERSION = "draft-2026-11-11";
+export const AFFILIATE_AGREEMENT_VERSION = "1.0";
 
-export const AFFILIATE_AGREEMENT_DRAFT_BANNER =
-  "DRAFT — for Tom and his attorney to review before anyone relies on it. This is not the website Terms & Conditions and it is not a warranty.";
+export const AFFILIATE_AGREEMENT_NOTICE =
+  "Please review the Affiliate Agreement before creating your account or paying the membership fee. This Agreement is separate from the website Terms & Conditions and does not modify any product warranty.";
 
 export function affiliateAgreementVersionLabel(version: string = AFFILIATE_AGREEMENT_VERSION): string {
   return `${AFFILIATE_AGREEMENT_SLUG}@${version}`;
 }
 
+/** Human-readable version for the signup copy, e.g. "Version 1.0". */
+export function affiliateAgreementDisplayVersion(versionLabel: string = affiliateAgreementVersionLabel()): string {
+  const separator = versionLabel.lastIndexOf("@");
+  const version = separator >= 0 ? versionLabel.slice(separator + 1) : versionLabel;
+  return `Version ${version.trim()}`;
+}
+
 export function buildAffiliateAgreementText(version: string = AFFILIATE_AGREEMENT_VERSION): string {
   const prices = membershipOptionsLabel();
   return [
-    AFFILIATE_AGREEMENT_DRAFT_BANNER,
-    "",
     "Affiliate Agreement",
     `Version: ${affiliateAgreementVersionLabel(version)}`,
     "",
-    "1. Independent operator",
-    "You are an independent operator. You are not an employee of Cabinet Dealz. You are responsible for your own taxes. You have no authority to bind Cabinet Dealz, to sign contracts for Cabinet Dealz, or to speak for Cabinet Dealz. An affiliate is a contractor who also owns a branded Cabinet Dealz website, and is expected to sell more than a typical contractor.",
+    "This Affiliate Agreement (this “Agreement”) is entered into between Cabinet Dealz (“Cabinet Dealz,” “we,” “us,” or “our”) and you (“Affiliate,” “you,” or “your”). By creating an affiliate account or paying the membership fee, you agree to the terms of this Agreement.",
     "",
-    "2. Payment on completion of an order",
-    "You get paid on completion of an order. In this program, completion means the order status is confirmed. An order that is not confirmed does not earn commission.",
+    "1. Independent Contractor",
+    "Affiliate is an independent contractor and is not an employee, agent, joint venturer, or partner of Cabinet Dealz. Affiliate is solely responsible for its own taxes, expenses, and business operations. Affiliate has no authority to bind Cabinet Dealz, enter into contracts on its behalf, or make representations on its behalf. As an affiliate, you operate a branded Cabinet Dealz storefront and are expected to actively sell Cabinet Dealz products.",
     "",
-    "3. Membership fee",
+    "2. Compensation",
+    "Commission is earned when an order is completed. For purposes of this program, an order is completed when its status is confirmed. An order that is not confirmed does not earn commission.",
+    "",
+    "3. Membership Fee",
     `The membership fee is ${prices}.`,
-    `The annual amount is $${AFFILIATE_MEMBERSHIP.priceUsd.toLocaleString("en-US")} per year. It covers one year. It renews only when you pay for another year. Cancelling does not refund the year already paid. Access runs through the end of the paid year.`,
-    `The monthly amount is $${AFFILIATE_MEMBERSHIP.monthlyPriceUsd} per month. It is billed every month. The first ${AFFILIATE_MEMBERSHIP.monthlyMinimumMonths} paid months are a minimum. A cancel before those ${AFFILIATE_MEMBERSHIP.monthlyMinimumMonths} paid months is blocked in your account, and if billing is stopped early in Stripe the remaining months of the minimum are still billed through the commitment date. After the minimum, you may cancel and billing stops at the end of the month already paid.`,
+    `Annual plan: $${AFFILIATE_MEMBERSHIP.priceUsd.toLocaleString("en-US")} per year, covering a twelve-month term. The plan renews only upon payment for a subsequent year. Amounts paid are non-refundable, and access continues through the end of the paid term.`,
+    `Monthly plan: $${AFFILIATE_MEMBERSHIP.monthlyPriceUsd} per month, billed monthly. The first ${AFFILIATE_MEMBERSHIP.monthlyMinimumMonths} paid months are a minimum commitment. Cancellation before the minimum is not available in your account; if billing is stopped in Stripe before the commitment is satisfied, the remaining minimum months will still be billed through the commitment date. After the minimum, you may cancel and billing stops at the end of the month already paid.`,
     "",
-    "4. Sales rep credit",
-    "If you select an approved sales rep when you pay, that rep is credited with selling your affiliate account. The rep's flat fee and residual are the amounts Cabinet Dealz has saved in its commission settings at the time you pay. That saved rate stays on your account. A later change to the settings does not rewrite it. The residual is on material sales only: the merchandise subtotal of your confirmed orders. It does not include freight, shipping, tax, fees, or affiliate-only cost fees. An order with no separate material subtotal is flagged, and no residual is calculated for it.",
+    "4. Sales Representative Credit",
+    "If you select an approved sales representative when you pay, that representative will be credited with the sale of your affiliate account. The representative's flat fee and residual are the amounts then saved in Cabinet Dealz's commission settings and will apply to your account notwithstanding later changes to those settings. The residual applies only to material sales, meaning the merchandise subtotal of your confirmed orders, and excludes freight, shipping, tax, fees, and affiliate-only cost fees. If an order has no separate material subtotal, it will be flagged and no residual will be calculated.",
     "",
-    "5. Brand and storefront",
-    "Cabinet Dealz lets you use a storefront under your own name, and the Cabinet Dealz name only as this program describes. You may not copy the software, present yourself as Cabinet Dealz, or promise terms Cabinet Dealz did not approve.",
+    "5. Brand and Storefront License",
+    "Cabinet Dealz grants you a limited, non-exclusive, non-transferable license to operate a storefront under your own name and to use the Cabinet Dealz name solely as described in this program. You may not copy the software, hold yourself out as Cabinet Dealz, or promise terms that Cabinet Dealz has not approved.",
     "",
     "6. Conduct",
-    "You will not make false claims about products, prices, or delivery dates. You will follow this agreement. You will not bind Cabinet Dealz to a promise.",
+    "You will not make false or misleading claims about products, pricing, availability, or delivery dates. You will comply with this Agreement and will not bind Cabinet Dealz to any promise or representation.",
     "",
     "7. Fulfillment",
-    "You sell through your storefront. Cabinet Dealz and its suppliers fulfill the order and ship it to the customer. You do not ship the order yourself.",
+    "You sell through your storefront. Cabinet Dealz and its suppliers will fulfill and ship orders to customers. You will not ship orders yourself.",
     "",
     "8. Termination",
-    "Cabinet Dealz may end this agreement if you break it, and may turn off the storefront. You may stop after the membership commitment in section 3. Pay already earned, and the limit on liability, stay in effect after the agreement ends.",
+    "Cabinet Dealz may terminate this Agreement if you breach it and may disable your storefront. You may terminate this Agreement after satisfying the membership commitment described in Section 3. Amounts already earned and the limitations of liability in this Agreement survive termination.",
     "",
-    "9. Limitation of liability",
-    "To the extent the law allows, Cabinet Dealz is not liable for indirect or consequential losses from your use of the storefront. Cabinet Dealz's liability to you for the membership is limited to the membership fees you paid in the three months before the claim.",
+    "9. Limitation of Liability",
+    "To the maximum extent permitted by law, Cabinet Dealz will not be liable for indirect, incidental, special, or consequential damages arising from your use of the storefront. Cabinet Dealz's aggregate liability to you arising from the membership will not exceed the membership fees you paid during the three months preceding the claim.",
     "",
-    "10. Governing law",
-    "This agreement is governed by the laws of the State of Florida. Disputes are brought in the courts of Sarasota County, Florida, the county of Cabinet Dealz's principal place of business.",
+    "10. Governing Law and Venue",
+    "This Agreement is governed by the laws of the State of Florida, without regard to conflict-of-law principles. The parties agree to exclusive venue in the state or federal courts located in Sarasota County, Florida.",
     "",
-    "11. Separate document",
-    "This agreement is only between Cabinet Dealz and the affiliate. It does not replace the website Terms & Conditions, the privacy policy, or any manufacturer warranty.",
+    "11. Separate Document",
+    "This Agreement is solely between Cabinet Dealz and Affiliate. It does not replace the website Terms & Conditions, the Privacy Policy, or any manufacturer warranty.",
   ].join("\n");
 }
 

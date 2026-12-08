@@ -7,7 +7,7 @@ import { SHOWER_PANEL_THICKNESS_IN } from "./showerFixtureGeometry";
 import { baseAngleEndPlan } from "@/lib/baseAngleEndLayout";
 import { wallAngleEndPlan } from "@/lib/wallAngleEndLayout";
 import { canSyncThreeDOrderToCart, constrainedThreeDWallHeight, exactFittedFillerInches, filteredThreeDCatalogItems, hybridPlanUnderlayModel, resolvedPlacedCabinetDoorProfile, resolvedPlacedCabinetDoorSampleUrl, resolvedPlacedCabinetFinish, resolvedThreeDWallHeights, shouldShowThreeDCatalog, THREE_D_EMBEDDED_TOOLBAR_CLASS, THREE_D_WORKSPACE_ACTIONS, threeDCabinetHitFromObject, threeDDecorativeEndSides, threeDDrawerZoneHeight, threeDFillerMeasurementNoticeEntries, threeDFittedFillerWidthText, threeDFrontDatumSnapIndicators, threeDHasVerifiedDoorLayout, threeDOrderLineForSelectedCabinet, threeDPointerSelectsCabinet, threeDPreviewFadeAllowed, threeDSelectedCabinetDescription, threeDSelectedCabinetDockClass, threeDSelectionFromPlaced, threeDStructuralFinish, threeDTallPantryDoorsPerRow, threeDTemporaryPreviewCounterText, threeDTouchTapOpensWindow, threeDUpperCabinetWallMinimums, threeDUsesAuthoritativePlanScene, threeDUsesCatalogFrontVisual, threeDWallClearanceText, threeDWallFitGuideText, threeDWallSideForEdge, threeDWallSideForPolygonEdge, updatedThreeDWallHeights } from "./InteractiveRoom3D";
-import { addCabinet, addPotFillerFixture, addSinkFixture, addThreeDPeninsulaCountertops, addWallOpening, describedOvenSpecification, diagonalCornerFootprintVertices, diagonalCornerFrontWidth, dimensions, doorProfileKind, existingCabinetTransform, existingCabinetSku, curvedOpenEndShelfBoardGeometry, freestandingRangeHeightProfile, hasPersistedTwoDScene, isEnclosedWallMicrowaveCabinet, isEqualHeightTwoDrawerBase, lCornerCarcassParts, openingTransform, photoFaceSkipsToneMapping, potFillerWallMountTransform, quoteMaterialDetails, rangeCooktopLayout, rangeHoodFrontGeometry, rangeHoodGeometry, rangeHoodSceneStatus, rangeOvenFrontLayout, resolvedCatalogFinish, resolvedPlacedCabinetFrontVisual, resolvedThreeDCountertopFinish, resolvedThreeDDoorProfile, resolvedThreeDDoorSampleUrl, resolvedThreeDDrawerRows, resolvedThreeDFaceLayout, resolvedThreeDOvenLayout, resolvedThreeDSpecialtyProfile, savedRangeHoodTransform, sceneCabinetColor, shouldRenderCountertopOverSceneItem, shouldRenderPlacedDesign, shouldRenderSavedSceneCabinet, sinkFaucetTransform, sinkFixtureTransform, singleOvenTowerAssembly, threeDApplianceFrontVisualUrl, threeDBlindCornerFrontLayout, threeDCabinetFrontVisualUrl, threeDCameraDistanceLimits, threeDCountertopDepthIn, threeDDoorMaterialFallback, threeDFaceMaterialColor, threeDMaterialStatusText, threeDPhotoRenderDoorReferenceStatus, threeDPeninsulaCountertopGeometry, threeDPlacedWall, threeDPlanSyncText, threeDRoomFacingRotation, threeDSceneInputDiagnostics, threeDSceneRevisionKey, threeDSceneVisibilityContract, threeDShakerFramePose, threeDShakerRailThickness, threeDUsesDoorSampleTexture, threeDUsesExactDoorSampleMaterial, threeDUsesPhysicalShakerRails, threeDVisibleMaterialMode, triangleCornerFootprintVertices, triangleCornerFrontPose, triangleCornerFrontWidth, THREE_D_DRAWER_REVEAL_DEPTH, THREE_D_EXPORT_SIZE, THREE_D_ROOM_CONTEXT_DEFAULT, THREE_D_WALL_DEPTH_WRITE, THREE_D_WALL_OPACITY, withCatalogDoorStyleIdentity, type InteractiveRoomScene } from "./InteractiveRoom3D";
+import { addCabinet, addPotFillerFixture, addSinkFixture, farmhouseApronFaceTopY, farmhouseApronTopY, farmhouseManufacturerSeatY, farmhouseUndermountTopY, addThreeDPeninsulaCountertops, addWallOpening, describedOvenSpecification, diagonalCornerFootprintVertices, diagonalCornerFrontWidth, dimensions, doorProfileKind, existingCabinetTransform, existingCabinetSku, curvedOpenEndShelfBoardGeometry, freestandingRangeHeightProfile, hasPersistedTwoDScene, isEnclosedWallMicrowaveCabinet, isEqualHeightTwoDrawerBase, lCornerCarcassParts, openingTransform, photoFaceSkipsToneMapping, potFillerWallMountTransform, quoteMaterialDetails, rangeCooktopLayout, rangeHoodFrontGeometry, rangeHoodGeometry, rangeHoodSceneStatus, rangeOvenFrontLayout, resolvedCatalogFinish, resolvedPlacedCabinetFrontVisual, resolvedThreeDCountertopFinish, resolvedThreeDDoorProfile, resolvedThreeDDoorSampleUrl, resolvedThreeDDrawerRows, resolvedThreeDFaceLayout, resolvedThreeDOvenLayout, resolvedThreeDSpecialtyProfile, savedRangeHoodTransform, sceneCabinetColor, shouldRenderCountertopOverSceneItem, shouldRenderPlacedDesign, shouldRenderSavedSceneCabinet, sinkFaucetTransform, sinkFixtureTransform, singleOvenTowerAssembly, threeDApplianceFrontVisualUrl, threeDBlindCornerFrontLayout, threeDCabinetFrontVisualUrl, threeDCameraDistanceLimits, threeDCountertopDepthIn, threeDDoorMaterialFallback, threeDFaceMaterialColor, threeDMaterialStatusText, threeDPhotoRenderDoorReferenceStatus, threeDPeninsulaCountertopGeometry, threeDPlacedWall, threeDPlanSyncText, threeDRoomFacingRotation, threeDSceneInputDiagnostics, threeDSceneRevisionKey, threeDSceneVisibilityContract, threeDShakerFramePose, threeDShakerRailThickness, threeDUsesDoorSampleTexture, threeDUsesExactDoorSampleMaterial, threeDUsesPhysicalShakerRails, threeDVisibleMaterialMode, triangleCornerFootprintVertices, triangleCornerFrontPose, triangleCornerFrontWidth, THREE_D_DRAWER_REVEAL_DEPTH, THREE_D_EXPORT_SIZE, THREE_D_ROOM_CONTEXT_DEFAULT, THREE_D_WALL_DEPTH_WRITE, THREE_D_WALL_OPACITY, withCatalogDoorStyleIdentity, type InteractiveRoomScene } from "./InteractiveRoom3D";
 import { addFurniture, addIslandZone, furnitureTransform, islandZoneTransform, ponyWallTransform } from "./InteractiveRoom3D";
 import { threeDFurnitureHitFromIntersections, threeDFurnitureHitFromObject } from "./InteractiveRoom3D";
 import { threeDDesignParitySnapshot, threeDExactPlanGeometryLock } from "./InteractiveRoom3D";
@@ -27,7 +27,7 @@ import { addThreeDMeasuredWallMiterCountertops, addThreeDStandardCountertops } f
 import { threeDMiteredRoomWallGeometry, threeDMiteredRoomWallOutlines, threeDWallOpeningHoles } from "./InteractiveRoom3D";
 import { normalizedThreeDCabinetMoveIncrement, parsedThreeDCabinetMoveIncrement, THREE_D_MAX_MOVE_INCREMENT_IN, THREE_D_MIN_MOVE_INCREMENT_IN } from "./InteractiveRoom3D";
 import { addThreeDContinuousToeKicks, threeDContinuousToeKickSegments } from "./InteractiveRoom3D";
-import { COUNTERTOP_DEPTH_IN, DEFAULT_ROOM, STD, cornerLegRatioForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, nextAvailableRoomCornerPlacement, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, wallPlacementAt } from "@/lib/design";
+import { COUNTERTOP_DEPTH_IN, DEFAULT_ROOM, STD, cornerLegRatioForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, makeSinkForCabinet, nextAvailableRoomCornerPlacement, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, wallPlacementAt } from "@/lib/design";
 import { wallOpenShelfShelfCenters } from "@/lib/wallOpenShelf";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import { ovenOpeningGeometry } from "@/lib/ovenOpening";
@@ -6403,6 +6403,28 @@ describe("interactive 3D room scene helpers", () => {
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
 
+  function expectFarmOpeningUnderTheSlab(root: THREE.Object3D, sink: { x: number; y: number; width: number; depth: number }) {
+    let mask: THREE.Object3D | null = null;
+    const rimTops: number[] = [];
+    root.traverse((node) => {
+      if (node.userData.sinkCountertopCutoutMask) mask = node;
+      if (node.userData.sinkRim) rimTops.push(new THREE.Box3().setFromObject(node).max.y);
+    });
+    const placed = sinkFixtureTransform(sink as never);
+    const underside = placed.countertopTop - STD.COUNTERTOP_THICKNESS / 12;
+    for (const top of rimTops) expect(top).toBeLessThanOrEqual(underside + 1e-4);
+    expect(mask).not.toBeNull();
+    const opening = new THREE.Box3().setFromObject(mask!);
+    const halfW = (sink.width / 2) / 12;
+    const halfD = (sink.depth / 2) / 12;
+    const minOverlap = 0.5 / 12;
+    expect(opening.min.x).toBeGreaterThanOrEqual(placed.x - halfW + minOverlap);
+    expect(opening.max.x).toBeLessThanOrEqual(placed.x + halfW - minOverlap);
+    expect(opening.min.z).toBeGreaterThanOrEqual(placed.z - halfD + minOverlap);
+    expect((opening.max.x - opening.min.x) * 12).toBeLessThan(sink.width);
+    expect((opening.max.z - opening.min.z) * 12).toBeLessThan(sink.depth);
+  }
+
   it("renders PL-GMB135 R0 as a countertop-seated gunmetal retrofit farmhouse sink with measured exterior and bowl geometry", () => {
     const root = new THREE.Group();
     const sink = {
@@ -6424,6 +6446,14 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(32.5, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(17.25, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.125, 5);
+    const countertopTop = sinkFixtureTransform(sink).countertopTop;
+    const underside = countertopTop - STD.COUNTERTOP_THICKNESS / 12;
+    expect(bowlBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(countertopTop), 5);
+    const apronBounds = new THREE.Box3().setFromObject(apron!);
+    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronFaceTopY(countertopTop), 4);
+    expect(apronBounds.max.y).toBeLessThan(underside);
+    expectFarmOpeningUnderTheSlab(root, sink);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
 
@@ -6448,7 +6478,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(29.125, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16.125, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.25, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
 
@@ -6476,7 +6506,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(34.5625, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(18.5625, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
 
@@ -6504,7 +6534,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(31, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.75, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     expect(drains[0].userData.documentedDrainInset).toBe(true);
     expect((drains[0].position.x - bowl!.position.x) * 12).toBeCloseTo(0, 5);
@@ -6557,7 +6587,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(34, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(9.75, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     expect(drains[0].userData.documentedDrainInset).toBe(true);
     expect((drains[0].position.x - bowl!.position.x) * 12).toBeCloseTo(0, 5);
@@ -6611,7 +6641,7 @@ describe("interactive 3D room scene helpers", () => {
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(15.375, 5);
       expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16.5, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(9.25, 5);
-      expect(bounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+      expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     }
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
   });
@@ -6644,12 +6674,20 @@ describe("interactive 3D room scene helpers", () => {
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(14.5, 6);
       expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 6);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 6);
-      expect(bounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+      expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
       expect(drains[index].userData.documentedDrainInset).toBe(true);
       expect((drains[index].position.x - bowl.position.x) * 12).toBeCloseTo(0, 5);
       expect((drains[index].position.z - bowl.position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
     }
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
+    const counterTop = sinkFixtureTransform(sink).countertopTop;
+    const underside = counterTop - STD.COUNTERTOP_THICKNESS / 12;
+    const dividerTop = new THREE.Box3().setFromObject(divider!).max.y;
+    expect(dividerTop).toBeLessThanOrEqual(underside + 1e-4);
+    expect(dividerTop).toBeLessThan(counterTop);
+    for (const bowl of bowls) {
+      expect(new THREE.Box3().setFromObject(bowl).max.y).toBeLessThanOrEqual(underside + 1e-4);
+    }
   });
 
   it("preserves PL-HA128’s source-verified rear-center drains on a left wall", () => {
@@ -6701,7 +6739,7 @@ describe("interactive 3D room scene helpers", () => {
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(expectedWidth, 5);
       expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
-      expect(bounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+      expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     }
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     for (const [index, drain] of drains.entries()) {
@@ -6758,7 +6796,7 @@ describe("interactive 3D room scene helpers", () => {
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(expectedWidth, 5);
       expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
-      expect(bounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+      expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     }
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     for (const [index, drain] of drains.entries()) {
@@ -6815,7 +6853,7 @@ describe("interactive 3D room scene helpers", () => {
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(expectedWidth, 5);
       expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
-      expect(bounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+      expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
       expect(drains[index]?.userData.documentedDrainInset).toBe(true);
       expect((drains[index]!.position.z - bowls[index].position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
     }
@@ -7348,7 +7386,7 @@ describe("interactive 3D room scene helpers", () => {
       expect((bounds.max.x - bounds.min.x) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.z - bounds.min.z) * 12).toBeCloseTo(16, 5);
       expect((bounds.max.y - bounds.min.y) * 12).toBeCloseTo(10, 5);
-      expect(bounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+      expect(bounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
       expect(drains[index]?.userData.documentedDrainInset).toBe(true);
       expect((drains[index]!.position.z - bowls[index].position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
     }
@@ -7402,7 +7440,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(30, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(10, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     expect(drain?.userData.documentedDrainInset).toBe(true);
     expect((drain!.position.z - bowl!.position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
@@ -7452,7 +7490,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(27, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(10, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     expect(drain?.userData.documentedDrainInset).toBe(true);
     expect((drain!.position.z - bowl!.position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
@@ -7502,7 +7540,7 @@ describe("interactive 3D room scene helpers", () => {
     expect((bowlBounds.max.x - bowlBounds.min.x) * 12).toBeCloseTo(33, 5);
     expect((bowlBounds.max.z - bowlBounds.min.z) * 12).toBeCloseTo(16, 5);
     expect((bowlBounds.max.y - bowlBounds.min.y) * 12).toBeCloseTo(10, 5);
-    expect(bowlBounds.max.y).toBeCloseTo(sinkFixtureTransform(sink).countertopTop, 6);
+    expect(bowlBounds.max.y).toBeCloseTo(farmhouseUndermountTopY(sinkFixtureTransform(sink).countertopTop), 5);
     expect(apron?.position.z).toBeGreaterThan(sinkFixtureTransform(sink).z);
     expect(drain?.userData.documentedDrainInset).toBe(true);
     expect((drain!.position.z - bowl!.position.z) * 12).toBeCloseTo(-(8 - 120 / 25.4), 5);
@@ -7919,7 +7957,140 @@ describe("interactive 3D room scene helpers", () => {
     expect(apron?.position.x).toBeGreaterThan(sinkFixtureTransform({ x: 24, y: 48, width: 18, depth: 24 } as never).x);
   });
 
-  it("keeps a verified farmhouse basin seated at the countertop while its full published apron remains visible below", () => {
+  it("treats a default farmhouse sink with no profile and no bowl as an apron under the counter", () => {
+    const root = new THREE.Group();
+    const sink = {
+      uid: "default-fsb", type: "farmhouse", x: 0, y: 0, width: 36, depth: 20, faucet: false, wallSide: "top",
+    } as never;
+    addSinkFixture(root, sink);
+    let apron: THREE.Object3D | null = null;
+    root.traverse((node) => { if (node.userData.sinkApronFront) apron = node; });
+    const countertopTop = sinkFixtureTransform(sink).countertopTop;
+    expect(apron).not.toBeNull();
+    const apronBounds = new THREE.Box3().setFromObject(apron!);
+    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronFaceTopY(countertopTop), 4);
+    expect(apronBounds.max.y).toBeLessThan(countertopTop - STD.COUNTERTOP_THICKNESS / 12);
+    expectFarmOpeningUnderTheSlab(root, sink);
+    let bowlTop = -Infinity;
+    root.traverse((node) => { if (node.userData.sinkBowl) bowlTop = Math.max(bowlTop, new THREE.Box3().setFromObject(node).max.y); });
+    expect(bowlTop).toBeLessThanOrEqual(countertopTop - STD.COUNTERTOP_THICKNESS / 12 + 1e-4);
+    expect(root.children.find((node) => node.userData.sinkRimSide === "front")).toBeUndefined();
+    expect(root.children.some((node) => node.userData.sinkApronDeck)).toBe(false);
+    const wallIn = Math.min(apronBounds.max.z - apronBounds.min.z, apronBounds.max.x - apronBounds.min.x) * 12;
+    expect(wallIn).toBeGreaterThanOrEqual(0.75);
+    expect(wallIn).toBeLessThanOrEqual(1.05);
+    expect((apronBounds.max.y - apronBounds.min.y) * 12).toBeCloseTo(10, 5);
+    expect(apron?.userData.sinkApronMaterial).toBe("fireclay");
+    expect(root.children.some((node) => node.userData.sinkApronBasin)).toBe(false);
+    let bowl: THREE.Object3D | null = null;
+    root.traverse((node) => { if (node.userData.sinkBowl) bowl = node; });
+    expect(bowl?.userData.sinkMaterial).toBe("fireclay");
+    const bowlFront = new THREE.Box3().setFromObject(bowl!).max.z;
+    expect(bowlFront).toBeLessThan(apronBounds.max.z);
+    expect((apronBounds.max.x - apronBounds.min.x) * 12).toBeLessThanOrEqual(36.05);
+    expect(farmhouseManufacturerSeatY(countertopTop, true)).toBeCloseTo(farmhouseApronTopY(countertopTop), 8);
+    expect(farmhouseManufacturerSeatY(countertopTop, true)).toBeLessThan(countertopTop);
+    expect(farmhouseManufacturerSeatY(countertopTop, false)).toBe(countertopTop);
+  });
+
+  it("leaves a farm sink base open on top so the bowl is not a wood panel", () => {
+    const root = new THREE.Group();
+    addCabinet(root, {
+      distributorSkuId: 36, cabinetId: 36, masterCode: "FSB36", description: "36\" Farm Sink Base Cabinet",
+      placementType: "base", width: 36, height: 34.5, depth: 24, numberOfDoors: 2, numberOfDrawers: 0,
+    } as never, null, {}, 144, 120, "#c4a574", "#f8f8f6");
+    let shell: THREE.Mesh | null = null;
+    root.traverse((node) => {
+      if (node.userData.farmhouseShellPanel === "left") shell = node as THREE.Mesh;
+    });
+    expect(shell).not.toBeNull();
+    const normal = shell!.geometry.getAttribute("normal");
+    let sideways = 0;
+    for (let index = 0; index < normal.count; index += 1) {
+      if (Math.abs(normal.getX(index)) > 0.85) sideways += 1;
+    }
+    expect(sideways).toBeGreaterThan(0);
+    let lid = false;
+    root.traverse((node) => { if (node.userData?.farmhouseShellPanel === "top") lid = true; });
+    expect(lid).toBe(false);
+    const sideMaterial = shell!.material as THREE.MeshStandardMaterial;
+    expect(`#${sideMaterial.color.getHexString()} map=${Boolean(sideMaterial.map)}`).toBe("#c4a574 map=false");
+    expect(shell!.userData.farmhouseOpenTop).toBe(true);
+    const rails: THREE.Object3D[] = [];
+    const edgeLines: THREE.Object3D[] = [];
+    root.traverse((node) => {
+      if (node.userData.faceFrameEdge) rails.push(node);
+      if (node.userData.carcassEdgeLines) edgeLines.push(node);
+    });
+    const shellTopForEdges = new THREE.Box3().setFromObject(shell!).max.y;
+    const apronZoneEdges = edgeLines.filter((node) => new THREE.Box3().setFromObject(node).max.y > shellTopForEdges - 0.05);
+    expect(apronZoneEdges).toHaveLength(0);
+    const topRail = rails.find((node) => node.userData.faceFrameEdge === "top");
+    expect(topRail?.visible).toBe(false);
+    expect(topRail?.userData.farmhouseTopRailHidden).toBe(true);
+    const apronRail = rails.find((node) => node.userData.farmhouseApronRail);
+    expect(apronRail).toBeDefined();
+    expect(apronRail?.visible).not.toBe(false);
+    const stile = rails.find((node) => node.userData.faceFrameEdge === "left");
+    expect(stile).toBeDefined();
+    const shellTop = new THREE.Box3().setFromObject(shell!).max.y;
+    const stileTop = new THREE.Box3().setFromObject(stile!).max.y;
+    expect(stileTop).toBeLessThanOrEqual(shellTop + 0.05);
+    let door: THREE.Object3D | null = null;
+    root.traverse((node) => { if (node.userData.farmhouseBaseDoor === 1) door = node; });
+    expect(door).not.toBeNull();
+    const doorTop = new THREE.Box3().setFromObject(door!).max.y;
+    expect(shellTop).toBeGreaterThan(doorTop);
+  });
+
+  it("keeps countertop meshes behind the farm apron and returns them at the apron's sides", () => {
+    const room = { width: 144, depth: 120, ceilingHeight: 96 } as RoomData;
+    const placed = [
+      { uid: "b24a", cabinetId: 1, masterCode: "B24", description: "Base", placement: "base", category: "Base", x: 0, y: 0, width: 24, depth: 24, height: 34.5, rotation: 0, wallId: "top" },
+      { uid: "fsb", cabinetId: 2, masterCode: "FSB36", description: "Farm Sink Base", placement: "base", category: "Base", subCategory: "Sink Base", x: 24, y: 0, width: 36, depth: 24, height: 34.5, rotation: 0, wallId: "top" },
+      { uid: "b24b", cabinetId: 3, masterCode: "B24", description: "Base", placement: "base", category: "Base", x: 60, y: 0, width: 24, depth: 24, height: 34.5, rotation: 0, wallId: "top" },
+    ] as PlacedCabinet[];
+    const sink = {
+      ...makeSinkForCabinet("farmhouse", placed[1]!, room, { width: 36, depth: 20 }),
+      apronFront: true,
+      bowlWidth: 33,
+      bowlDepth: 17,
+      sourceWidth: 36,
+      sourceDepth: 20,
+    };
+    const root = new THREE.Group();
+    addThreeDStandardCountertops(root, room, placed, "#ffffff", null, null, [], [sink]);
+    addSinkFixture(root, sink as never);
+    root.updateMatrixWorld(true);
+    let apron: THREE.Object3D | null = null;
+    const counters: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (node.userData.sinkApronFront) apron = node;
+      if (node instanceof THREE.Mesh && (node.userData.standardRunCountertop || node.userData.selectedSurfaceRole === "countertop" || node.userData.countertopUpstand)) {
+        counters.push(node);
+      }
+    });
+    expect(apron).not.toBeNull();
+    const apronBox = new THREE.Box3().setFromObject(apron!);
+    const front = apronBox.max.z;
+    expect(counters.length).toBeGreaterThan(0);
+    const slab = counters.find((mesh) => mesh.userData.standardRunCountertop);
+    expect(slab).toBeDefined();
+    const slabBox = new THREE.Box3().setFromObject(slab!);
+    // The apron face is proud of the counter. The slab does not cross in front of it.
+    expect(front).toBeGreaterThan(slabBox.max.z - 0.01);
+    const counterTop = slabBox.max.y;
+    expect(apronBox.max.y).toBeLessThan(counterTop - 1.5 / 12);
+    expect(apronBox.max.y).toBeCloseTo(farmhouseApronFaceTopY(counterTop), 4);
+    let above = 0;
+    root.traverse((node) => {
+      if (!node.userData.sinkApronFront && !node.userData.sinkRim && !node.userData.sinkBowl && !node.userData.sinkBowlDivider) return;
+      if (new THREE.Box3().setFromObject(node).max.y > counterTop + 1e-4) above += 1;
+    });
+    expect(above).toBe(0);
+  });
+
+  it("seats a farmhouse apron at the counter underside and does not draw a front rim past the sink", () => {
     const root = new THREE.Group();
     const sink = {
       uid: "pelican-pl-fc3318sb-top", type: "farmhouse", x: 18, y: 6, width: 32.625, depth: 18,
@@ -7933,8 +8104,16 @@ describe("interactive 3D room scene helpers", () => {
     const countertopTop = sinkFixtureTransform(sink).countertopTop;
     const bowlBounds = new THREE.Box3().setFromObject(bowl!);
     const apronBounds = new THREE.Box3().setFromObject(apron!);
-    expect(bowlBounds.max.y).toBeCloseTo(countertopTop, 6);
-    expect(apronBounds.max.y).toBeCloseTo(countertopTop + 0.006, 6);
+    const underside = countertopTop - STD.COUNTERTOP_THICKNESS / 12;
+    expect(bowlBounds.max.y).toBeLessThanOrEqual(underside + 1e-4);
+    expect(apronBounds.max.y).toBeCloseTo(farmhouseApronFaceTopY(countertopTop), 4);
+    expect(apronBounds.max.y).toBeLessThan(underside);
+    expect(root.children.find((node) => node.userData.sinkRimSide === "front")).toBeUndefined();
+    const backRim = root.children.find((node) => node.userData.sinkRimSide === "back");
+    const backTop = new THREE.Box3().setFromObject(backRim!).max.y;
+    expect(backTop).toBeCloseTo(farmhouseUndermountTopY(countertopTop), 5);
+    expect(backTop).toBeLessThan(countertopTop - STD.COUNTERTOP_THICKNESS / 12);
+    expect((apronBounds.max.x - apronBounds.min.x) * 12).toBeLessThanOrEqual(32.625 + 0.05);
     expect((apronBounds.max.y - apronBounds.min.y) * 12).toBeCloseTo(10, 6);
   });
 

@@ -19,6 +19,9 @@ import {
   type CountertopQuoteSnapshot,
 } from "@/lib/countertopLineArt";
 import { downloadFabricationSheetPdf } from "@/lib/countertopFabricationSheetPdf";
+import { formatQuoteCountertopCard, quoteCountertopCards } from "@/components/admin/countertopQuoteDisplay";
+import { buildShopTemplate, buildShopTemplateDxf, shopTemplateFileName, shopTemplateMailto } from "@/lib/countertopShopTemplate";
+import { downloadShopTemplatePdf } from "@/lib/countertopShopTemplatePdf";
 
 export type QuoteFabShop = {
   fabShopId: number; name: string; city: string | null; state: string; zip: string | null; address: string | null;
@@ -89,7 +92,22 @@ export function CountertopQuoteLineArt({ quote }: { quote: Quote }) {
             <Button size="sm" variant="secondary" onClick={() => saveBlob(new Blob([svg], { type: "image/svg+xml" }), lineArtFileName(quote.id, "svg"))}><Download className="mr-1 h-3.5 w-3.5" /> SVG</Button>
             <Button size="sm" variant="secondary" onClick={async () => {
               try { (await buildCountertopLineArtPdf(sheet, { title })).save(lineArtFileName(quote.id, "pdf")); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not build the PDF."); }
-            }}><Download className="mr-1 h-3.5 w-3.5" /> PDF</Button>
+            }}><Download className="mr-1 h-3.5 w-3.5" /> Kitchen plan PDF</Button>
+            <Button size="sm" variant="secondary" disabled={sheet.empty} onClick={async () => {
+              try {
+                const input = quoteFabricationInput(source);
+                const cards = quoteCountertopCards(source);
+                const template = buildShopTemplate({
+                  sheet,
+                  cards,
+                  sinks: input?.sinks ?? [],
+                  islandOverhangIn: input?.island?.countertopOverhang ?? 1.5,
+                  quoteLabel: title,
+                });
+                await downloadShopTemplatePdf(template, quote.id);
+                saveBlob(new Blob([buildShopTemplateDxf(template)], { type: "application/dxf" }), shopTemplateFileName(quote.id, "dxf"));
+              } catch (e) { toast.error(e instanceof Error ? e.message : "Could not build the shop template."); }
+            }}><Download className="mr-1 h-3.5 w-3.5" /> Shop template PDF + DXF</Button>
             <Button size="sm" variant="ghost" onClick={async () => {
               try { await downloadFabricationSheetPdf(sheet); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not build the sheet."); }
             }}><Download className="mr-1 h-3.5 w-3.5" /> Full fabrication sheet (PDF)</Button>
@@ -133,6 +151,22 @@ export function CountertopQuoteFabShops({ quote, shops, ready }: { quote: Quote;
                 {shop.website && <a href={shop.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline">Website <ExternalLink className="h-3 w-3" /></a>}
                 {shop.googleRating != null && <span>{shop.googleRating.toFixed(1)}★{shop.reviewCount != null ? ` (${shop.reviewCount})` : ""}</span>}
                 {shop.confidence && <span className="capitalize">{shop.confidence} confidence</span>}
+                {shop.email && quoteFabricationInput(quote) && (
+                  <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => {
+                    void (async () => {
+                      try {
+                        const input = quoteFabricationInput(quote);
+                        const sheet = quoteFabricationSheet(quote);
+                        if (!input || !sheet || sheet.empty) { toast.error("This quote has no countertop template to send."); return; }
+                        const template = buildShopTemplate({ sheet, cards: quoteCountertopCards(quote), sinks: input.sinks ?? [], islandOverhangIn: input.island?.countertopOverhang ?? 1.5, quoteLabel: `Countertop quote #${quote.id}` });
+                        await downloadShopTemplatePdf(template, quote.id);
+                        saveBlob(new Blob([buildShopTemplateDxf(template)], { type: "application/dxf" }), shopTemplateFileName(quote.id, "dxf"));
+                        window.open(shopTemplateMailto({ email: shop.email!, quoteId: quote.id, template }), "_blank");
+                        toast.message("PDF and DXF downloaded. Attach both files in the email draft. Nothing was sent automatically.");
+                      } catch (e) { toast.error(e instanceof Error ? e.message : "Could not prepare the shop email."); }
+                    })();
+                  }}><Mail className="h-3 w-3" /> Download template & open email</button>
+                )}
                 {FAB_SHOP_EMAIL_DRAFTS_ENABLED && shop.email && (
                   <a href={`mailto:${encodeURIComponent(shop.email)}?subject=${encodeURIComponent(`Countertop quote request #${quote.id}`)}`} className="inline-flex items-center gap-1 hover:underline"><Mail className="h-3 w-3" /> Draft email</a>
                 )}

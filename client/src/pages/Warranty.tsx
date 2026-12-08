@@ -1,12 +1,16 @@
 import { PublishedLegalSlot } from "@/components/legal/PublishedLegalSlot";
+import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel";
 
 /**
- * Public warranty page. The wording below is copied from the warranty sections
- * of client/src/pages/ReturnPolicy.tsx. That return page is left unchanged, so
- * /return-policy still shows the same words. A per-cabinet spreadsheet, when
- * uploaded, renders under this text and does not edit it.
+ * Public warranty page. Supplier names are replaced with the store name when
+ * the page is opened on an affiliate storefront. Warranty lengths are unchanged.
  */
+
 export function WarrantySections() {
+  const affiliateLabel = useAffiliatePolicyLabel();
+  const clark = policyName(affiliateLabel, "Clark & Son");
+  const forevermark = policyName(affiliateLabel, "Forevermark Cabinetry");
+  const warrantor = affiliateLabel ?? "TSG";
   return (
     <div className="max-w-3xl mx-auto px-4 py-16">
       <h1 className="text-3xl font-bold text-foreground mb-2">Warranty</h1>
@@ -17,7 +21,7 @@ export function WarrantySections() {
       </p>
       <div className="space-y-10 text-foreground">
         <section>
-          <h2 className="text-xl font-semibold mb-1">Clark &amp; Son — 5 Year Limited Warranty</h2>
+          <h2 className="text-xl font-semibold mb-1">{clark} — 5 Year Limited Warranty</h2>
           <p className="text-muted-foreground leading-relaxed mb-3">
             Vendor warrants to the original consumer purchaser that cabinetry, door hinges, and drawer
             glides will be free from defects in material and workmanship under normal use and service for
@@ -76,11 +80,11 @@ export function WarrantySections() {
           </p>
         </section>
         <section>
-          <h2 className="text-xl font-semibold mb-1">Forevermark Cabinetry — Limited Warranty</h2>
-          <p className="text-xs text-muted-foreground mb-4">Source: TSG, LLC d/b/a Forevermark Cabinetry</p>
+          <h2 className="text-xl font-semibold mb-1">{forevermark} — Limited Warranty</h2>
+          {affiliateLabel ? null : <p className="text-xs text-muted-foreground mb-4">Source: TSG, LLC d/b/a Forevermark Cabinetry</p>}
           <p className="text-muted-foreground leading-relaxed mb-4">
-            Forevermark Cabinetry offers a limited warranty on cabinetry parts and hardware to the
-            original consumer purchaser. This warranty guarantees that Forevermark cabinetry products
+            {affiliateLabel ? `${affiliateLabel} offers a limited warranty` : "Forevermark Cabinetry offers a limited warranty"} on cabinetry parts and hardware to the
+            original consumer purchaser. This warranty guarantees that these cabinetry products
             will be free from manufacturer defects and unavoidable defects in material and workmanship
             under normal residential use.
           </p>
@@ -102,7 +106,7 @@ export function WarrantySections() {
           <h3 className="font-semibold mb-2">What Is Covered</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
             This limited warranty covers manufacturing defects in materials and workmanship under normal
-            use and service. TSG, LLC d/b/a Forevermark Cabinetry, at its sole discretion, will repair
+            use and service. {affiliateLabel ?? "TSG, LLC d/b/a Forevermark Cabinetry"}, at its sole discretion, will repair
             or replace defective cabinetry or components proven to be defective within the warranty
             period.
           </p>
@@ -119,32 +123,32 @@ export function WarrantySections() {
           </ul>
           <h3 className="font-semibold mb-2">Wood Disclaimer</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            Forevermark cabinets are constructed from solid wood and wood veneers on plywood. Natural
+            These cabinets are constructed from solid wood and wood veneers on plywood. Natural
             variations in color, grain, and texture are inherent to wood products and are not considered
             defects. Newly produced cabinets may not match existing cabinetry due to natural aging and
             color changes.
           </p>
           <h3 className="font-semibold mb-2">Inspection &amp; Claims</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            TSG reserves the right to inspect any alleged defects in the field to determine whether
+            {warrantor} reserves the right to inspect any alleged defects in the field to determine whether
             repair or replacement is appropriate. Defective products should not be returned unless
-            expressly requested by TSG. Photographs may be required for claim evaluation.
+            expressly requested by {warrantor}. Photographs may be required for claim evaluation.
           </p>
           <h3 className="font-semibold mb-2">Warranty Claims Process</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
             Warranty claims must be submitted through the dealer or distributor from whom the product
             was purchased. Proof of purchase is required. Claims cannot be submitted directly by the
-            original consumer purchaser to Forevermark Cabinetry.
+            original consumer purchaser to {forevermark}.
           </p>
           <h3 className="font-semibold mb-2">Replacement Policy</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            If a product is discontinued or unavailable, TSG may replace it with a comparable product.
+            If a product is discontinued or unavailable, {warrantor} may replace it with a comparable product.
             Replacement products may differ in appearance from the original and are subject to
             availability.
           </p>
           <h3 className="font-semibold mb-2">Limitation of Liability</h3>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            This warranty is limited exclusively to repair or replacement of defective products. TSG
+            This warranty is limited exclusively to repair or replacement of defective products. {warrantor}
             shall not be liable for incidental, consequential, or special damages including, but not
             limited to, loss of profits, loss of business opportunity, or personal injury.
           </p>
@@ -152,7 +156,7 @@ export function WarrantySections() {
           <p className="text-muted-foreground leading-relaxed">
             This limited warranty is governed by the laws of the State of New Jersey. Any legal action
             related to this warranty shall be brought exclusively in New Jersey courts. This warranty
-            constitutes the complete and exclusive warranty provided by TSG. All other express or
+            constitutes the complete and exclusive warranty provided by {warrantor}. All other express or
             implied warranties, including warranties of merchantability and fitness for a particular
             purpose, are expressly disclaimed.
           </p>

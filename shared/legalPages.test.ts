@@ -75,12 +75,13 @@ describe("legal page slots", () => {
     expect(added.slots.at(-1)?.slug).toBe("delivery-notes");
   });
 
-  it("preloads the agreement drafts for editing and does not publish them", () => {
+  it("preloads the agreement text for editing and does not publish it", () => {
     const affiliate = seeded.find((slot) => slot.slug === "affiliate-agreement")!;
     const salesRep = seeded.find((slot) => slot.slug === "sales-rep-agreement")!;
     expect(affiliate.versions[0]?.source).toBe("draft");
     expect(affiliate.versions[0]?.bodyText).toBe(buildAffiliateAgreementText());
-    expect(affiliate.versions[0]?.bodyText?.startsWith("DRAFT")).toBe(true);
+    expect(affiliate.versions[0]?.bodyText?.startsWith("Affiliate Agreement")).toBe(true);
+    expect(affiliate.versions[0]?.bodyText?.startsWith("DRAFT")).toBe(false);
     expect(presentLegalSlot(affiliate).render).toBe("site-page");
     expect(salesRep.versions[0]?.bodyText).toBe(buildSalesRepAgreementText());
     expect(editableDraftText(salesRep).startsWith("DRAFT")).toBe(true);

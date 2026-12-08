@@ -74,6 +74,7 @@ import { CrmEmailWorkspace, type EmailPrefill } from "@/components/crm/monday/Cr
 import { CrmDealFiles, CrmDueBanner } from "@/components/crm/monday/CrmDealExtras";
 import { CustomerListImportAdminDialog } from "@/components/crm/outreach/CustomerListImportAdminDialog";
 import { OutreachPanel } from "@/components/crm/outreach/OutreachPanel";
+import { CartRemindersPanel } from "@/components/crm/outreach/CartRemindersPanel";
 import { OutreachViewButton } from "@/components/crm/outreach/OutreachExplainer";
 import { CustomerActivityLine } from "@/components/crm/CustomerActivityLine";
 
@@ -534,7 +535,10 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
           onPatch={(id, patch) => inlineUpdate.mutate({ id, ...patch })}
         />
       ) : crmView === "outreach" && isMasterView ? (
-        <OutreachPanel />
+        <div className="space-y-4">
+          <CartRemindersPanel />
+          <OutreachPanel />
+        </div>
       ) : crmView === "email" ? (
         <CrmEmailWorkspace audience={boardScope === "affiliate" ? "affiliate" : "admin"} showConnections={isMasterView} prefill={emailPrefill} />
       ) : (

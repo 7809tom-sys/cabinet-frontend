@@ -1,105 +1,44 @@
 /**
- * Per-tab sign-in, end to end in a real browser.
+ * A signed-in person stays signed in across a new tab, a reload, and an
+ * expired access token.
  *
- * The bug: Tom (admin) had one tab open under the 'firstclassfcd' affiliate
- * account, and his admin tab came up as that affiliate. Root cause was the
- * supabase-js default auth store — `localStorage` under one key, shared by every
- * tab of the origin, plus a `BroadcastChannel` that replayed auth events between
- * tabs.
- *
- * This drives the **real application** (real `useAuth`, real tRPC client, real
- * request headers, real `/signin` form) with the API and the Supabase auth
- * endpoint mocked. The API mock is strict about the one thing under test:
- * `auth.me` resolves the caller from `Authorization: Bearer` and nothing else,
- * exactly like `cabinet-backend`.
- *
- * The app is served by the Vite dev server; see the header of perTabTestApp below.
+ * The session lives in localStorage under one key. A second tab reads that
+ * same record. When the access token is already expired, the app refreshes it
+ * and the same person is still signed in. This drives the real sign-in form,
+ * useAuth, and the tRPC client, with the API and Supabase auth mocked.
  */
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { accountIdFromToken, mockApi, mockSupabaseAuth } from "../client/src/testing/perTabApi";
+import { mockApi, mockSupabaseAuth } from "../client/src/testing/perTabApi";
 
-const ADMIN = { email: "7809tom@gmail.com", password: "test-password", id: "admin-tom" };
 const AFFILIATE = { email: "fcd@firstclass.example", password: "test-password", id: "affiliate-fcd" };
 
-/** The Supabase storage key this app pins; a tab's session lives under it. */
+/** The Supabase storage key this app pins; the session lives under it. */
 const SESSION_KEY = "cabinetdealz.auth.session.v1";
-/**
- * The key the default supabase-js client would use (the pre-fix behaviour).
- * Read only so the test can prove the session is *not* kept there.
- */
-const SHARED_KEY = "sb-test-auth-token";
-
-function subFromRawSession(raw: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const session = JSON.parse(raw) as { access_token?: string };
-    const parts = (session.access_token ?? "").split(".");
-    if (parts.length !== 3) return null;
-    const payload = JSON.parse(atob(parts[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string };
-    return payload.sub ?? null;
-  } catch {
-    return null;
-  }
-}
 
 function accountIdForEmail(email: string): string | null {
-  if (email === ADMIN.email) return ADMIN.id;
   if (email === AFFILIATE.email) return AFFILIATE.id;
   return null;
 }
 
-/**
- * Who this tab shows as signed in, read from the store the app actually uses:
- * this tab's `sessionStorage` first, then `localStorage`.
- *
- * Reading both is deliberate. With the fix, only `sessionStorage` has a record,
- * so this is the tab's own person. With the pre-fix shared `localStorage`
- * record, this returns whichever account was written last — which is exactly the
- * leak the test must catch, instead of failing earlier for a boring reason.
- *
- * Returns null while the page is navigating, so it can be polled.
- */
+/** Who is stored in the durable session. Null while the page is navigating. */
 async function storedAccountId(page: Page): Promise<string | null> {
   try {
-    return await page.evaluate(
-      ([sessionKey, sharedKey]) =>
-        (() => {
-          const parse = (raw: string | null) => {
-            if (!raw) return null;
-            try {
-              const session = JSON.parse(raw) as { access_token?: string };
-              const parts = (session.access_token ?? "").split(".");
-              if (parts.length !== 3) return null;
-              const payload = JSON.parse(atob(parts[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string };
-              return payload.sub ?? null;
-            } catch {
-              return null;
-            }
-          };
-          // Any `sb-*-auth-token` key is the shared-record shape.
-          const sharedRaw =
-            window.localStorage.getItem(sharedKey) ??
-            Object.keys(window.localStorage)
-              .filter((key) => /^sb-.*-auth-token$/.test(key))
-              .map((key) => window.localStorage.getItem(key))
-              .find((value) => value !== null) ??
-            null;
-          return parse(window.sessionStorage.getItem(sessionKey)) ?? parse(sharedRaw);
-        })(),
-      [SESSION_KEY, SHARED_KEY],
-    );
+    return await page.evaluate((sessionKey) => {
+      const raw = window.localStorage.getItem(sessionKey);
+      if (!raw) return null;
+      try {
+        const session = JSON.parse(raw) as { access_token?: string };
+        const parts = (session.access_token ?? "").split(".");
+        if (parts.length !== 3) return null;
+        const payload = JSON.parse(atob(parts[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string };
+        return payload.sub ?? null;
+      } catch {
+        return null;
+      }
+    }, SESSION_KEY);
   } catch {
-    // Execution context destroyed mid-navigation: report "not known yet".
     return null;
   }
-}
-
-/** Whether the tab keeps its session in `sessionStorage` (the fix) and not in `localStorage`. */
-async function sessionStorageOnly(page: Page): Promise<{ inSession: boolean; inLocal: boolean }> {
-  return page.evaluate(([sessionKey]) => ({
-    inSession: window.sessionStorage.getItem(sessionKey) !== null,
-    inLocal: Object.keys(window.localStorage).some((key) => /^sb-.*-auth-token$/.test(key)),
-  }), [SESSION_KEY]);
 }
 
 function jwtFor(accountId: string, email: string): string {
@@ -145,7 +84,7 @@ async function mockPasswordGrant(page: Page) {
           role: "authenticated",
           email,
           app_metadata: { provider: "email" },
-          user_metadata: { name: accountId === ADMIN.id ? "Tom (Admin)" : "First Class Affiliate" },
+          user_metadata: { name: "First Class Affiliate" },
           created_at: "2026-01-01T00:00:00.000Z",
         },
       }),
@@ -179,97 +118,65 @@ async function submitSignInForm(page: Page, credentials: { email: string; passwo
   await page.locator('form:has(input#login-email)').getByRole("button", { name: "Sign In", exact: true }).click();
 }
 
-/** What the header shows for the signed-in person in this tab. */
-function headerAccountName(page: Page) {
-  return page.getByTestId("site-toolbar-account-name");
+/** The affiliate dashboard only renders this once auth.me has a user. */
+function signedInWorkspace(page: Page) {
+  return page.getByRole("button", { name: "Design Workspace" });
 }
 
-test.describe("per-tab sign-in", () => {
-  // The account name in the header is the `xl:` variant, so use a desktop-width
-  // viewport; otherwise the header shows only icons.
+test.describe("signed-in session persistence", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("affiliate tab and admin tab keep their own accounts across reloads, and signing out of one leaves the other signed in", async ({ browser }) => {
+  test("a new tab, a reload, and an expired access token all stay signed in until sign-out", async ({ browser }) => {
     test.slow();
-    // One context = one browser profile, which is exactly Tom's situation.
     const context: BrowserContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-
-    const affiliateTab = await context.newPage();
-    const adminTab = await context.newPage();
-    const affiliateApi = await prepare(affiliateTab);
-    const adminApi = await prepare(adminTab);
+    const designer = await context.newPage();
+    const prepared = await prepare(designer);
 
     try {
-      // ── Tab A signs in as the 'firstclassfcd' affiliate ───────────────────
-      await submitSignInForm(affiliateTab, AFFILIATE);
-      await waitForPath(affiliateTab, /\/affiliate/);
-      await expect.poll(() => storedAccountId(affiliateTab), {
-        message: "the affiliate tab never stored its session",
+      await submitSignInForm(designer, AFFILIATE);
+      await waitForPath(designer, /\/affiliate/);
+      await expect.poll(() => storedAccountId(designer), {
+        message: "sign-in never wrote the durable session",
       }).toBe(AFFILIATE.id);
+      await expect(signedInWorkspace(designer)).toBeVisible();
 
-      // ── Tab B signs in as Tom, the admin, in its own tab ──────────────────
-      await submitSignInForm(adminTab, ADMIN);
-      await waitForPath(adminTab, /\/admin/);
-      await expect.poll(() => storedAccountId(adminTab), {
-        message: "the admin tab never stored its session",
-      }).toBe(ADMIN.id);
-
-      // The reported bug: signing in on tab B must not turn tab A into Bob.
-      await expect.poll(() => storedAccountId(affiliateTab), {
-        message: "the admin sign-in leaked into the affiliate tab",
+      const otherTab = await context.newPage();
+      await prepare(otherTab);
+      await otherTab.goto("/affiliate");
+      await expect.poll(() => storedAccountId(otherTab), {
+        message: "a new tab did not pick up the signed-in session",
       }).toBe(AFFILIATE.id);
+      await expect(signedInWorkspace(otherTab)).toBeVisible();
 
-      // Each tab's API calls carry that tab's own token.
-      const affiliateTokens = new Set(affiliateApi.tokensSeen.map(accountIdFromToken));
-      const adminTokens = new Set(adminApi.tokensSeen.map(accountIdFromToken));
-      expect([...affiliateTokens]).toEqual([AFFILIATE.id]);
-      expect([...adminTokens]).toEqual([ADMIN.id]);
-
-      // ── Both reload: each keeps its own account ──────────────────────────
-      await affiliateTab.reload();
-      await adminTab.reload();
-
-      await expect.poll(() => storedAccountId(affiliateTab), {
-        message: "the affiliate tab lost its account on reload",
+      await designer.reload();
+      await expect.poll(() => storedAccountId(designer), {
+        message: "reload dropped the session",
       }).toBe(AFFILIATE.id);
-      await expect.poll(() => storedAccountId(adminTab), {
-        message: "the admin tab lost its account on reload",
-      }).toBe(ADMIN.id);
+      await expect(signedInWorkspace(designer)).toBeVisible();
 
-      // Each tab shows the person it is signed in as. An affiliate owner who
-      // opens an unscoped page is sent to their own dashboard by
-      // AffiliateOwnerScopeGuard, so /affiliate *is* the affiliate tab's page;
-      // the admin tab lands on /admin, whose header names him.
-      await expect.poll(() => affiliateTab.url(), {
-        message: "the affiliate tab is not on the affiliate dashboard",
-      }).toContain("/affiliate");
-      await expect(headerAccountName(adminTab)).toHaveText("Tom (Admin)");
-      await expect(adminTab.getByTestId("crm-stage-board")).toBeVisible();
+      const refreshesBefore = prepared.refreshes.length;
+      await designer.evaluate((key) => {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return;
+        const session = JSON.parse(raw) as { expires_at?: number };
+        session.expires_at = Math.floor(Date.now() / 1000) - 30;
+        window.localStorage.setItem(key, JSON.stringify(session));
+      }, SESSION_KEY);
+      await designer.reload();
+      await expect.poll(() => storedAccountId(designer), {
+        message: "an expired access token signed the designer out instead of refreshing",
+      }).toBe(AFFILIATE.id);
+      await expect.poll(() => prepared.refreshes.length, {
+        message: "the expired access token was not refreshed",
+      }).toBeGreaterThan(refreshesBefore);
+      await expect(signedInWorkspace(designer)).toBeVisible();
 
-      // The session is per tab: kept in this tab's sessionStorage, and never in
-      // the origin-wide localStorage record that used to be shared.
-      const affiliateStorage = await sessionStorageOnly(affiliateTab);
-      const adminStorage = await sessionStorageOnly(adminTab);
-      expect(affiliateStorage).toEqual({ inSession: true, inLocal: false });
-      expect(adminStorage).toEqual({ inSession: true, inLocal: false });
-
-      // ── Signing out of the affiliate tab (tab A) leaves the admin signed in ─
-      // The affiliate shell's own footer menu drives the same logout() hook.
-      await affiliateTab.locator('[data-sidebar="footer"] button').first().click();
-      await affiliateTab.getByRole("menuitem", { name: "Sign out" }).click();
-      await expect.poll(() => storedAccountId(affiliateTab), {
-        message: "the affiliate tab did not sign out",
+      await designer.locator('[data-sidebar="footer"] button').first().click();
+      await designer.getByRole("menuitem", { name: "Sign out" }).click();
+      await expect.poll(() => storedAccountId(designer)).toBeNull();
+      await expect.poll(() => storedAccountId(otherTab), {
+        message: "sign-out left the shared session in the other tab",
       }).toBeNull();
-      await expect.poll(() => storedAccountId(adminTab), {
-        message: "signing out of the affiliate tab signed the admin tab out",
-      }).toBe(ADMIN.id);
-
-      // The admin tab is untouched: still the admin, still on the admin page.
-      await adminTab.reload();
-      await expect.poll(() => storedAccountId(adminTab), {
-        message: "the admin tab lost its account after the affiliate tab signed out",
-      }).toBe(ADMIN.id);
-      await expect(headerAccountName(adminTab)).toHaveText("Tom (Admin)");
     } finally {
       await context.close();
     }

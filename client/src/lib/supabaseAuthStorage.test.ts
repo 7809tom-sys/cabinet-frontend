@@ -2,20 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AUTH_STORAGE_KEY,
-  browserSessionStorage,
-  createPerTabAuthStorage,
-  detachCrossTabAuthBroadcast,
+  adoptExistingAuthSession,
+  authStorageKeys,
+  browserLocalStorage,
+  createDurableAuthStorage,
   legacySharedAuthStorageKeys,
   projectRefFromSupabaseUrl,
-  removeLegacySharedAuthSession,
+  releaseRoomForAuthSession,
 } from "./supabaseAuthStorage";
 
 /**
- * Tom (admin) reported that signing in on one tab changes every other tab: a
- * new tab opened under the 'firstclassfcd' affiliate account instead of his own
- * admin session. Root cause was the supabase-js default auth store: localStorage
- * under `sb-<ref>-auth-token` plus a BroadcastChannel on that key, both shared
- * by every tab of the origin. These tests pin the replacement: per-tab storage.
+ * The session has to outlive a reload, a new tab, and a duplicated tab.
+ * sessionStorage cannot do that: a duplicate copies the refresh token, and the
+ * second refresh revokes the whole sign-in.
  */
 
 const SUPABASE_URL = "https://abcdefghijklmnop.supabase.co";
@@ -29,35 +28,39 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("per-tab auth storage", () => {
-  it("keeps a stable, app-owned storage key instead of the shared default", () => {
+describe("durable auth storage", () => {
+  it("keeps a stable, app-owned storage key", () => {
     expect(AUTH_STORAGE_KEY).toBe("cabinetdealz.auth.session.v1");
+    expect(authStorageKeys()).toEqual([AUTH_STORAGE_KEY, `${AUTH_STORAGE_KEY}-user`]);
   });
 
-  it("reads and writes through the tab's own sessionStorage", () => {
-    const storage = createPerTabAuthStorage(window.sessionStorage);
+  it("writes the session to localStorage, which every tab of this browser can read", () => {
+    const storage = createDurableAuthStorage(window.localStorage, window.sessionStorage);
 
     storage.setItem(AUTH_STORAGE_KEY, "session-json");
 
-    expect(window.sessionStorage.getItem(AUTH_STORAGE_KEY)).toBe("session-json");
-    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe("session-json");
+    expect(window.sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
     expect(storage.getItem(AUTH_STORAGE_KEY)).toBe("session-json");
 
     storage.removeItem(AUTH_STORAGE_KEY);
     expect(storage.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
-  it("never writes the session to localStorage, so another tab cannot inherit it", () => {
-    const storage = createPerTabAuthStorage(browserSessionStorage());
+  it("reads a session that only exists in sessionStorage, then promotes the next write", () => {
+    window.sessionStorage.setItem(AUTH_STORAGE_KEY, "from-this-tab");
+    const storage = createDurableAuthStorage(window.localStorage, window.sessionStorage);
 
-    storage.setItem(`${AUTH_STORAGE_KEY}-user`, '{"user":{"id":1}}');
+    expect(storage.getItem(AUTH_STORAGE_KEY)).toBe("from-this-tab");
 
-    expect(window.localStorage.length).toBe(0);
-    expect(window.sessionStorage.getItem(`${AUTH_STORAGE_KEY}-user`)).toBe('{"user":{"id":1}}');
+    storage.setItem(AUTH_STORAGE_KEY, "rotated");
+
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe("rotated");
+    expect(window.sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
   });
 
-  it("falls back to tab-local memory when sessionStorage is unavailable", () => {
-    const storage = createPerTabAuthStorage(null);
+  it("falls back to memory when both browser stores are missing", () => {
+    const storage = createDurableAuthStorage(null, null);
 
     expect(() => storage.setItem(AUTH_STORAGE_KEY, "x")).not.toThrow();
     expect(storage.getItem(AUTH_STORAGE_KEY)).toBe("x");
@@ -65,30 +68,46 @@ describe("per-tab auth storage", () => {
     expect(window.sessionStorage.length).toBe(0);
   });
 
-  it("survives a store that throws on every call (private mode)", () => {
-    const hostile = {
-      getItem: () => { throw new Error("denied"); },
-      setItem: () => { throw new Error("quota"); },
-      removeItem: () => { throw new Error("denied"); },
+  it("makes room by dropping crash drafts when localStorage is full, and keeps the live draft", () => {
+    window.localStorage.setItem("design-draft", "the open kitchen");
+    window.localStorage.setItem("design-draft::crashed", "x".repeat(50));
+    const local = {
+      getItem: (key: string) => window.localStorage.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === AUTH_STORAGE_KEY && window.localStorage.getItem("design-draft::crashed")) {
+          const error = new Error("quota");
+          error.name = "QuotaExceededError";
+          throw error;
+        }
+        window.localStorage.setItem(key, value);
+      },
+      removeItem: (key: string) => window.localStorage.removeItem(key),
+      get length() {
+        return window.localStorage.length;
+      },
+      key: (index: number) => window.localStorage.key(index),
     };
-    const storage = createPerTabAuthStorage(hostile);
+    const storage = createDurableAuthStorage(local, window.sessionStorage);
 
-    expect(storage.getItem(AUTH_STORAGE_KEY)).toBeNull();
-    expect(() => storage.setItem(AUTH_STORAGE_KEY, "x")).not.toThrow();
-    expect(() => storage.removeItem(AUTH_STORAGE_KEY)).not.toThrow();
+    storage.setItem(AUTH_STORAGE_KEY, "rotated-session");
+
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe("rotated-session");
+    expect(window.localStorage.getItem("design-draft")).toBe("the open kitchen");
+    expect(window.localStorage.getItem("design-draft::crashed")).toBeNull();
+    expect(releaseRoomForAuthSession(local)).toBe(0);
   });
 
-  it("reports no browser sessionStorage instead of throwing when it is blocked", () => {
-    const blocked = vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+  it("reports no browser localStorage instead of throwing when it is blocked", () => {
+    const blocked = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
       throw new Error("blocked by policy");
     });
 
-    expect(browserSessionStorage()).toBeNull();
+    expect(browserLocalStorage()).toBeNull();
     blocked.mockRestore();
   });
 });
 
-describe("legacy shared session cleanup", () => {
+describe("adopting an older session", () => {
   it("derives the project-ref keys the default supabase-js client used", () => {
     expect(projectRefFromSupabaseUrl(SUPABASE_URL)).toBe("abcdefghijklmnop");
     expect(projectRefFromSupabaseUrl("not a url")).toBeNull();
@@ -99,70 +118,59 @@ describe("legacy shared session cleanup", () => {
     ]);
   });
 
-  it("removes a refresh token the old shared client left in localStorage", () => {
-    window.localStorage.setItem("sb-abcdefghijklmnop-auth-token", '{"refresh_token":"old"}');
-    window.localStorage.setItem("sb-abcdefghijklmnop-auth-token-user", '{"user":{"id":1}}');
+  it("moves a per-tab sessionStorage session into localStorage and deletes the copy", () => {
+    window.sessionStorage.setItem(AUTH_STORAGE_KEY, '{"refresh_token":"live"}');
     window.localStorage.setItem("unrelated", "keep me");
 
-    const removed = removeLegacySharedAuthSession(SUPABASE_URL, window.localStorage);
+    const adopted = adoptExistingAuthSession(SUPABASE_URL, window.localStorage, window.sessionStorage);
 
-    expect(removed).toEqual([
-      "sb-abcdefghijklmnop-auth-token",
-      "sb-abcdefghijklmnop-auth-token-user",
-    ]);
-    expect(window.localStorage.getItem("sb-abcdefghijklmnop-auth-token")).toBeNull();
-    expect(window.localStorage.getItem("sb-abcdefghijklmnop-auth-token-user")).toBeNull();
+    expect(adopted).toContain("session");
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe('{"refresh_token":"live"}');
+    expect(window.sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
     expect(window.localStorage.getItem("unrelated")).toBe("keep me");
   });
 
-  it("leaves other Supabase project keys and other storage alone", () => {
+  it("does not let a second tab's sessionStorage overwrite a session already adopted", () => {
+    window.localStorage.setItem(AUTH_STORAGE_KEY, '{"refresh_token":"first-tab"}');
+    window.sessionStorage.setItem(AUTH_STORAGE_KEY, '{"refresh_token":"second-tab"}');
+
+    adoptExistingAuthSession(SUPABASE_URL, window.localStorage, window.sessionStorage);
+
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe('{"refresh_token":"first-tab"}');
+    expect(window.sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  it("adopts the legacy sb- key once and then removes it", () => {
+    window.localStorage.setItem("sb-abcdefghijklmnop-auth-token", '{"refresh_token":"old"}');
+    window.localStorage.setItem("sb-abcdefghijklmnop-auth-token-user", '{"user":{"id":1}}');
+
+    const adopted = adoptExistingAuthSession(SUPABASE_URL, window.localStorage, window.sessionStorage);
+
+    expect(adopted).toEqual(expect.arrayContaining(["legacy", "legacy-user"]));
+    expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBe('{"refresh_token":"old"}');
+    expect(window.localStorage.getItem(`${AUTH_STORAGE_KEY}-user`)).toBe('{"user":{"id":1}}');
+    expect(window.localStorage.getItem("sb-abcdefghijklmnop-auth-token")).toBeNull();
+    expect(window.localStorage.getItem("sb-abcdefghijklmnop-auth-token-user")).toBeNull();
+  });
+
+  it("leaves another project's legacy key alone when this project's ref does not match", () => {
     window.localStorage.setItem("sb-otherproject-auth-token", '{"refresh_token":"theirs"}');
 
-    expect(removeLegacySharedAuthSession(SUPABASE_URL, window.localStorage)).toEqual([]);
+    expect(adoptExistingAuthSession(SUPABASE_URL, window.localStorage, window.sessionStorage)).toEqual([]);
     expect(window.localStorage.getItem("sb-otherproject-auth-token")).toBe('{"refresh_token":"theirs"}');
-    expect(window.sessionStorage.length).toBe(0);
   });
 
-  it("does nothing when localStorage is unavailable", () => {
-    expect(removeLegacySharedAuthSession(SUPABASE_URL, null)).toEqual([]);
-  });
-});
-
-describe("cross-tab broadcast", () => {
-  function fakeClient() {
-    const close = vi.fn();
-    const holder: { auth: { broadcastChannel: BroadcastChannel | null } } = {
-      auth: { broadcastChannel: { close } as unknown as BroadcastChannel },
-    };
-    return { holder, close };
-  }
-
-  it("closes supabase-js's BroadcastChannel and nulls it so it cannot reopen a relay", () => {
-    const { holder, close } = fakeClient();
-
-    expect(detachCrossTabAuthBroadcast(holder as never)).toBe(true);
-
-    expect(close).toHaveBeenCalledTimes(1);
-    expect(holder.auth.broadcastChannel).toBeNull();
-  });
-
-  it("is a no-op for a client that never opened a channel", () => {
-    const holder = { auth: { broadcastChannel: null } };
-
-    expect(detachCrossTabAuthBroadcast(holder as never)).toBe(false);
-    expect(detachCrossTabAuthBroadcast(null)).toBe(false);
-  });
-
-  it("does not throw when the channel is already closed", () => {
-    const holder = {
-      auth: {
-        broadcastChannel: {
-          close: () => { throw new Error("already closed"); },
-        } as unknown as BroadcastChannel,
+  it("keeps the sessionStorage copy when localStorage cannot accept it", () => {
+    window.sessionStorage.setItem(AUTH_STORAGE_KEY, '{"refresh_token":"only-copy"}');
+    const blocked = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("denied");
       },
+      removeItem: () => undefined,
     };
 
-    expect(() => detachCrossTabAuthBroadcast(holder as never)).not.toThrow();
-    expect(holder.auth.broadcastChannel).toBeNull();
+    expect(adoptExistingAuthSession(SUPABASE_URL, blocked, window.sessionStorage)).toEqual([]);
+    expect(window.sessionStorage.getItem(AUTH_STORAGE_KEY)).toBe('{"refresh_token":"only-copy"}');
   });
 });

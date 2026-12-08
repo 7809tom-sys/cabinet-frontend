@@ -100,6 +100,7 @@ describe("attachShakerFrameOutline", () => {
   });
 
   it("the toggle hides and shows outlines that are already built, with no rebuild", () => {
+    setShakerOutlinePolicy({ enabled: true });
     const lines = attachShakerFrameOutline(new THREE.Group(), FRAME)!;
     expect(lines.visible).toBe(true);
     setShakerOutlinePolicy({ enabled: false });

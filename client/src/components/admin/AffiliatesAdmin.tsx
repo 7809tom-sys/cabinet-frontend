@@ -11,11 +11,15 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
   Store, Plus, ExternalLink, Copy, DollarSign, Package, Mail, Phone, MapPin, Eye, Send, FileText, CheckCircle2, KeyRound,
-  Calculator, Save, Info, BarChart2, TrendingUp, Users, UserPlus, QrCode, Megaphone, BookOpen, Download, Youtube,
+  Calculator, Save, Info, BarChart2, TrendingUp, Users, UserPlus, QrCode, Megaphone, BookOpen, Download, Youtube, Ban, Trash2,
 } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer, CartesianGrid,
@@ -63,6 +67,15 @@ export default function AffiliatesAdmin() {
     },
     onError: (e) => toast.error(e.message),
   });
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; storeName: string } | null>(null);
+  const deleteAffiliate = trpc.affiliates.adminDelete.useMutation({
+    onSuccess: () => {
+      utils.affiliates.adminList.invalidate();
+      toast.success("Affiliate deleted");
+      setDeleteTarget(null);
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const pricingTiers = trpc.affiliates.adminPricingTiers.useQuery();
   const assignTier = trpc.affiliates.adminAssignPricingTier.useMutation({
     onSuccess: () => {
@@ -106,7 +119,7 @@ export default function AffiliatesAdmin() {
           {/* Demo distributor — sales tool: storefront, designer, back office and signup with placeholder data */}
           <a href="/distributor-preview" target="_blank" rel="noreferrer">
             <Button variant="outline" size="sm" className="gap-1.5">
-              <Eye className="h-3.5 w-3.5" /> Cabinet Deals Demo Distributor
+              <Eye className="h-3.5 w-3.5" /> CabinetDealz Demo Distributor
             </Button>
           </a>
           <SalesDemoInviteDialog />
@@ -199,6 +212,24 @@ export default function AffiliatesAdmin() {
                       <SelectItem value="inactive">Inactive</SelectItem>
                     </SelectContent>
                   </Select>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5"
+                    disabled={setStatus.isPending || a.status === "paused"}
+                    onClick={() => setStatus.mutate({ id: a.id, status: "paused", storefrontEnabled: false })}
+                  >
+                    <Ban className="h-3.5 w-3.5" /> {a.status === "paused" ? "Suspended" : "Suspend"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 text-destructive hover:text-destructive"
+                    disabled={deleteAffiliate.isPending}
+                    onClick={() => setDeleteTarget({ id: a.id, storeName: a.storeName })}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </Button>
                   <a href={affiliateStorefrontUrl(a.slug)} target="_blank" rel="noreferrer">
                     <Button variant="outline" size="sm" className="w-full gap-1.5">
                       <ExternalLink className="h-3.5 w-3.5" /> View Store
@@ -245,6 +276,32 @@ export default function AffiliatesAdmin() {
           </Card>
         ))
       )}
+
+      <AlertDialog open={deleteTarget != null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deleteTarget?.storeName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the affiliate, its team, storefront configuration, and login link. It cannot be
+              undone. If the affiliate has orders, invoices, payouts, saved designs, CRM deals, signed agreements, or
+              documents, the delete is refused — suspend it instead.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteAffiliate.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteAffiliate.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                if (deleteTarget) deleteAffiliate.mutate({ id: deleteTarget.id });
+              }}
+            >
+              {deleteAffiliate.isPending ? "Deleting…" : "Delete affiliate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

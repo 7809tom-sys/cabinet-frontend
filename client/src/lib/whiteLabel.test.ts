@@ -76,7 +76,8 @@ describe("no platform branding leaks on the affiliate storefront", () => {
 
   it("does not wrap the affiliate dashboard in the central TopNav layout", () => {
     const src = read("client/src/App.tsx");
-    expect(src).toMatch(/<Route path="\/affiliate">\s*<Suspense fallback=\{<PageLoader \/>\}>\s*<AffiliateDashboard \/>/);
+    expect(src).toMatch(/<Route path="\/affiliate">\s*<AffiliateEntry \/>/);
+    expect(src).not.toMatch(/<Route path="\/affiliate">[\s\S]{0,80}<AppLayout>/);
   });
 });
 
