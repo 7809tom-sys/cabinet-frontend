@@ -120,11 +120,13 @@ export function AffiliateResourceBrowser({
   }
 
   if (section === "scripts") return <Scripts items={visible.filter((item) => item.type === "script")} />;
-  if (section === "guides") return <Guides items={visible.filter((item) => item.type === "guide")} />;
+  if (section === "guides") return <Guides items={visible.filter((item) => item.type === "guide" && !isVideoFile(item))} />;
   if (section === "videos") {
     return (
       <Videos
-        items={visible.filter((item) => item.type === "video")}
+        // A video file is training video even when an admin forgot to change
+        // the Type dropdown from its "guide" default.
+        items={visible.filter((item) => item.type === "video" || isVideoFile(item))}
         progressFor={progressFor}
         onVideoProgress={onVideoProgress}
         onRequestFile={onRequestFile}

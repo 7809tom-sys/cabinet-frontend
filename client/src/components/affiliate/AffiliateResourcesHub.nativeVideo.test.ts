@@ -9,6 +9,8 @@ describe("native video training", () => {
     const source = read("client/src/components/affiliate/AffiliateResourcesHub.tsx");
     expect(source).toContain("function isVideoFile");
     expect(source).toContain("nativeVideo = !embed && isVideoFile(item)");
+    expect(source).toContain('item.type === "video" || isVideoFile(item)');
+    expect(source).toContain('item.type === "guide" && !isVideoFile(item)');
     expect(source).toContain('requestFileRef.current(item.id, "file")');
     expect(source).toContain("data-testid={`native-video-${item.id}`}");
     expect(source).toContain("<video");
@@ -25,6 +27,7 @@ describe("native video training", () => {
   it("tells admins they can upload an MP4/WebM up to 24 MB", () => {
     const source = read("client/src/components/admin/AffiliateResourcesAdmin.tsx");
     expect(source).toContain("MP4/WebM up to 24 MB");
+    expect(source).toContain("nextFile?.type.startsWith(\"video/\")");
     expect(source).toContain('accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt');
     expect(source).toContain('video/webm');
   });
