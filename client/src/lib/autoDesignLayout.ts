@@ -87,6 +87,7 @@ import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
 import { moveRangeSliversToCorner } from "./autoDesignRangeSliverToCorner";
 import { widenUppersBesideBridge } from "./autoDesignUpperBesideBridge";
+import { matchUpperFillersToBaseFillers } from "./autoDesignUpperFillerMatch";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
@@ -2879,6 +2880,17 @@ export function runAutoDesignLayout(rawArgs: {
     working = widened.placed;
     notes.push(...widened.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...widened.findings);
+    // Tom, Dec 8 2026, 4:54 PM ET (t1169u "yes"): wherever a base filler sits, the upper row gets a matching wall
+    // filler on the same seam (or the neighbor is widened when the line sells no wall filler) so no bare wall shows.
+    // Standard mode only: budget mode (Tom's fewer-fillers rules) keeps its own leftovers; reported for Tom's call.
+    const upperFillers = matchUpperFillersToBaseFillers({
+      placed: working, room, wallIds: gapWallIds, openings: workingOpenings, heightIn: upperResult.heightUsedIn,
+      wallCatalog: args.wallCatalog, fillerCatalog: catalogFillers, styleId: args.styleId, makeUid,
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+    });
+    working = upperFillers.placed;
+    notes.push(...upperFillers.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...upperFillers.findings);
   }
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];
