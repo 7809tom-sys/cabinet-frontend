@@ -107,7 +107,7 @@ export default function AffiliateResourcesAdmin() {
         hashtags: draft.hashtags.split(",").map((tag) => tag.trim()).filter(Boolean),
         chapters: parseChapters(draft.chapters),
         durationSeconds: draft.durationSeconds ? Number(draft.durationSeconds) : null,
-        placeholder: !draft.url.trim(),
+        placeholder: !draft.url.trim() && !file,
       },
       ...(dataBase64 ? { filename: file?.name, mimeType: file?.type || "application/octet-stream", dataBase64 } : {}),
       ...(thumbnailBase64 ? { thumbnailFilename: thumbnail?.name, thumbnailMimeType: thumbnail?.type || "image/png", thumbnailBase64 } : {}),
@@ -134,7 +134,7 @@ export default function AffiliateResourcesAdmin() {
       <div>
         <h2 className="text-xl font-semibold">Affiliate Resources</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Publish scripts, guides, videos, PDFs, and social posts for the Marketing Hub. New files stay in private storage and are shared with affiliates through signed links. Leave items unpublished until the placeholder text is replaced.
+          Publish scripts, guides, videos, PDFs, and social posts for the Marketing Hub. Videos can be uploaded as MP4/WebM (up to 24 MB) or added as a YouTube link. New files stay in private storage and are shared with affiliates through signed links. Leave items unpublished until the placeholder text is replaced.
         </p>
       </div>
       <div className="grid gap-4 rounded-lg border border-border p-4 md:grid-cols-2">
@@ -158,7 +158,7 @@ export default function AffiliateResourcesAdmin() {
         </label>
         <label className="space-y-1 text-sm md:col-span-2">
           <span>URL</span>
-          <Input value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} placeholder="https:// — YouTube link for videos" />
+          <Input value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} placeholder="Optional YouTube link; leave blank for an uploaded MP4" />
         </label>
         <label className="space-y-1 text-sm">
           <span>Hashtags (comma separated)</span>
@@ -173,8 +173,9 @@ export default function AffiliateResourcesAdmin() {
           <Textarea rows={3} value={draft.chapters} onChange={(event) => setDraft({ ...draft, chapters: event.target.value })} />
         </label>
         <label className="space-y-1 text-sm">
-          <span>File</span>
-          <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt,application/pdf,video/mp4" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <span>File (MP4/WebM video, PDF, or image)</span>
+          <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt,application/pdf,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <span className="block text-xs text-muted-foreground">MP4/WebM up to 24 MB. A YouTube URL in the field above takes precedence.</span>
         </label>
         <label className="space-y-1 text-sm">
           <span>Thumbnail</span>

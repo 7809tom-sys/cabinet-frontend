@@ -400,6 +400,20 @@ export default function AffiliateDashboard() {
               </div>
             ) : null}
             <AffiliateOperatorNotice compact />
+            <div className="rounded-xl border border-border bg-card p-5">
+              <p className="font-semibold">Get the most from your storefront</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Add every social profile and connect your Google Business Profile so customers can follow you and read your reviews.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3 text-sm">
+                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => setSection("marketing")}>
+                  Add social media links
+                </button>
+                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => setSection("plugins")}>
+                  Connect Google reviews
+                </button>
+              </div>
+            </div>
             <p className="text-sm">
               <a href="/affiliate/membership" className="font-semibold underline underline-offset-4">Pay or review membership</a>
               {" · "}

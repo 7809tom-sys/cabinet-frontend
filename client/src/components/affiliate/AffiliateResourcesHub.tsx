@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -127,6 +127,7 @@ export function AffiliateResourceBrowser({
         items={visible.filter((item) => item.type === "video")}
         progressFor={progressFor}
         onVideoProgress={onVideoProgress}
+        onRequestFile={onRequestFile}
       />
     );
   }
@@ -217,19 +218,29 @@ function Videos({
   items,
   progressFor,
   onVideoProgress,
+  onRequestFile,
 }: {
   items: EducationResource[];
   progressFor: (id: number) => Progress | undefined;
   onVideoProgress: (resource: EducationResource, progressPercent: number, completed: boolean) => void;
+  onRequestFile: (id: number, kind: "file" | "thumbnail") => Promise<SignedFile>;
 }) {
   const featured = items.find((item) => item.featured) ?? items[0];
   const rest = items.filter((item) => item.id !== featured?.id);
   return (
     <div className="space-y-4">
-      {featured ? <VideoCard item={featured} featured progress={progressFor(featured.id)} onVideoProgress={onVideoProgress} /> : <Empty label="Nothing is published in Video Training yet." />}
-      {rest.map((item) => <VideoCard key={item.id} item={item} progress={progressFor(item.id)} onVideoProgress={onVideoProgress} />)}
+      {featured ? <VideoCard item={featured} featured progress={progressFor(featured.id)} onVideoProgress={onVideoProgress} onRequestFile={onRequestFile} /> : <Empty label="Nothing is published in Video Training yet." />}
+      {rest.map((item) => <VideoCard key={item.id} item={item} progress={progressFor(item.id)} onVideoProgress={onVideoProgress} onRequestFile={onRequestFile} />)}
     </div>
   );
+}
+
+/** A private MP4/WebM upload can play natively; a YouTube link still embeds. */
+function isVideoFile(item: EducationResource): boolean {
+  if (!item.hasFile) return false;
+  if ((item.mimeType ?? "").toLowerCase().startsWith("video/")) return true;
+  const name = (item.filename ?? "").toLowerCase();
+  return name.endsWith(".mp4") || name.endsWith(".webm");
 }
 
 function VideoCard({
@@ -237,22 +248,94 @@ function VideoCard({
   featured = false,
   progress,
   onVideoProgress,
+  onRequestFile,
 }: {
   item: EducationResource;
   featured?: boolean;
   progress?: Progress;
   onVideoProgress: (resource: EducationResource, progressPercent: number, completed: boolean) => void;
+  onRequestFile: (id: number, kind: "file" | "thumbnail") => Promise<SignedFile>;
 }) {
   const [start, setStart] = useState(0);
+  const [nativeUrl, setNativeUrl] = useState<string | null>(null);
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [nativeError, setNativeError] = useState<string | null>(null);
+  const [nativeLoading, setNativeLoading] = useState(false);
+  const requestFileRef = useRef(onRequestFile);
+  useEffect(() => {
+    requestFileRef.current = onRequestFile;
+  }, [onRequestFile]);
+
   const embed = youtubeNocookieEmbed(item.url, start);
+  const nativeVideo = !embed && isVideoFile(item);
   const percent = progress?.progressPercent ?? 0;
+
+  // The thumbnail is a private object too. Fetch it only when it will be shown.
+  useEffect(() => {
+    if (!nativeVideo || !item.hasThumbnail) return;
+    let active = true;
+    requestFileRef.current(item.id, "thumbnail")
+      .then((file) => {
+        if (active) setPosterUrl(file.url);
+      })
+      .catch(() => {
+        // A missing thumbnail is not an error; the player keeps its dark poster.
+      });
+    return () => {
+      active = false;
+    };
+  }, [item.id, item.hasThumbnail, nativeVideo]);
+
+  function loadNativeVideo() {
+    if (nativeLoading) return;
+    setNativeLoading(true);
+    setNativeError(null);
+    requestFileRef.current(item.id, "file")
+      .then((file) => setNativeUrl(file.url))
+      .catch(() => setNativeError("This video could not be loaded. Try again."))
+      .finally(() => setNativeLoading(false));
+  }
+
   return (
     <article className="rounded-lg border border-border p-4 space-y-3" data-testid={featured ? "featured-video" : undefined}>
       <div className="flex items-center gap-2">
         {featured ? <Badge>Featured</Badge> : null}
         <h3 className="font-medium">{item.title}</h3>
       </div>
-      {embed ? (
+      {nativeVideo ? (
+        <div className="overflow-hidden rounded-md border border-border bg-slate-950">
+          {nativeUrl ? (
+            <video
+              className="aspect-video w-full"
+              src={nativeUrl}
+              poster={posterUrl ?? undefined}
+              controls
+              playsInline
+              preload="metadata"
+              onEnded={() => onVideoProgress(item, 100, true)}
+              data-testid={`native-video-${item.id}`}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={loadNativeVideo}
+              disabled={nativeLoading}
+              aria-label={`Play ${item.title}`}
+              className="group relative flex aspect-video w-full items-center justify-center overflow-hidden bg-slate-950 text-white disabled:cursor-wait"
+            >
+              {posterUrl ? (
+                <img src={posterUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+              ) : null}
+              <span className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+              <span className="relative inline-flex items-center gap-2 rounded-full bg-white/95 px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-lg transition-transform group-hover:scale-105">
+                <PlayCircle className="h-5 w-5" aria-hidden="true" />
+                {nativeLoading ? "Loading video…" : "Play video"}
+              </span>
+            </button>
+          )}
+          {nativeError ? <p className="border-t border-border bg-destructive/10 px-3 py-2 text-sm text-destructive">{nativeError}</p> : null}
+        </div>
+      ) : embed ? (
         <iframe
           key={`${item.id}-${start}`}
           title={item.title}
@@ -262,7 +345,7 @@ function VideoCard({
           allowFullScreen
         />
       ) : (
-        <p className="rounded-md bg-muted px-3 py-4 text-sm text-muted-foreground">An admin still needs to add the YouTube link for this placeholder.</p>
+        <p className="rounded-md bg-muted px-3 py-4 text-sm text-muted-foreground">An admin still needs to add the video file or YouTube link for this placeholder.</p>
       )}
       {item.body ? <p className="text-sm text-muted-foreground whitespace-pre-wrap">{item.body}</p> : null}
       {item.meta?.chapters?.length ? (
