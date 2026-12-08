@@ -51,6 +51,7 @@ async function readColumn(page: Page) {
           ? document.getElementById(node.getAttribute("aria-describedby")!)?.textContent ?? null
           : null,
         isPan: (node.getAttribute("data-testid") ?? "").startsWith("three-d-pan-"),
+        isPill: (node.getAttribute("data-testid") ?? "") === "shaker-edges-toggle",
       };
     });
     const panPad = column.querySelector('[data-testid="three-d-pan-pad"]') as HTMLElement | null;
@@ -73,7 +74,7 @@ async function readColumn(page: Page) {
 }
 
 function expectOneUniformColumn(data: NonNullable<Awaited<ReturnType<typeof readColumn>>>) {
-  const square = data.buttons.filter((button) => !button.isPan);
+  const square = data.buttons.filter((button) => !button.isPan && !button.isPill);
   // 1. Same width and height for every button in the column.
   expect(new Set(square.map((button) => button.width)).size, "one button width").toBe(1);
   expect(new Set(square.map((button) => button.height)).size, "one button height").toBe(1);
@@ -167,6 +168,11 @@ test.describe("3D canvas floating buttons", () => {
     await openStage(page);
     const data = await readColumn(page);
     for (const button of data!.buttons) {
+      if (button.isPill) {
+        expect(button.label, "door edges name").toBeTruthy();
+        expect(button.title, "door edges title").toBeTruthy();
+        continue;
+      }
       // An accessible name and an accessible description on EVERY button.
       expect(button.label, "accessible name").toBeTruthy();
       expect(button.describedBy, `${button.label} has a describedby`).toBeTruthy();
@@ -178,7 +184,7 @@ test.describe("3D canvas floating buttons", () => {
     // Hovering really shows the description, beside the button.
     const zoomIn = page.getByRole("button", { name: "Zoom in" });
     await zoomIn.hover();
-    const tooltip = page.getByRole("tooltip").first();
+    const tooltip = page.locator(".three-d-floating-tooltip-portal");
     await expect(tooltip).toBeVisible();
     await expect(tooltip).toContainText("Zoom in");
     await page.screenshot({ path: `${OUT_DIR}/floating-buttons-hover-tooltip.png` });
@@ -191,5 +197,54 @@ test.describe("3D canvas floating buttons", () => {
     await openStage(page, "?legacy=1");
     expectOneUniformColumn((await readColumn(page))!);
     await page.screenshot({ path: `${OUT_DIR}/floating-buttons-before-desktop.png` });
+  });
+});
+
+test.describe("drop actions and glass stackers on the right stack", () => {
+  test("shows Countertop, Floor, and Stackers, then adds stackers above the wall cabinets", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openStage(page);
+    const column = page.locator(COLUMN);
+    await expect(column.getByRole("button", { name: "Drop to countertop" })).toBeEnabled();
+    await expect(column.getByRole("button", { name: "Drop to floor" })).toBeEnabled();
+    await expect(column.getByRole("button", { name: "Add glass stackers" })).toBeVisible();
+    await expect(column.locator(".three-d-floating-label", { hasText: "Countertop" })).toBeVisible();
+    await expect(column.locator(".three-d-floating-label", { hasText: "Floor" })).toBeVisible();
+    await expect(column.locator(".three-d-floating-label", { hasText: "Stackers" })).toBeVisible();
+    await page.screenshot({ path: `${OUT_DIR}/right-stack-drop-and-stackers.png` });
+
+    await column.getByRole("button", { name: "Drop to countertop" }).click();
+    await expect(page.getByTestId("drop-action-result")).toContainText("Dropped W3030 to the countertop");
+
+    await column.getByRole("button", { name: "Add glass stackers" }).click();
+    await expect(page.getByTestId("glass-stacker-toolbar")).toBeVisible();
+    await expect(page.getByTestId("add-vendor-glass-stacker-12")).toBeVisible();
+    await expect(page.getByTestId("add-vendor-glass-stacker-15")).toBeVisible();
+    await expect(page.getByTestId("add-vendor-glass-stacker-18")).toBeVisible();
+    await page.screenshot({ path: `${OUT_DIR}/glass-stacker-panel-open.png` });
+
+    await page.getByTestId("add-vendor-glass-stacker-12").click();
+    await expect(page.getByTestId("remove-glass-stackers")).toContainText("3");
+    await page.screenshot({ path: `${OUT_DIR}/glass-stacker-added.png` });
+  });
+
+  test("says when a wall cabinet or a stacker line is missing", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openStage(page, "?notice=empty&stackers=open");
+    await expect(page.getByTestId("glass-stacker-panel-notice")).toHaveText("Place a wall cabinet first");
+    await page.screenshot({ path: `${OUT_DIR}/glass-stacker-place-wall-first.png` });
+
+    await openStage(page, "?notice=noline&stackers=open");
+    await expect(page.getByTestId("glass-stacker-panel-notice")).toHaveText("This door line has no stacker cabinets");
+    await page.screenshot({ path: `${OUT_DIR}/glass-stacker-no-line.png` });
+  });
+
+  test("disables drop actions until a wall cabinet is selected", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openStage(page, "?selected=none");
+    const countertop = page.locator(COLUMN).getByRole("button", { name: "Drop to countertop" });
+    await expect(countertop).toBeDisabled();
+    await expect(countertop).toHaveAttribute("title", "Select a wall cabinet first");
+    await page.screenshot({ path: `${OUT_DIR}/right-stack-drop-disabled.png` });
   });
 });

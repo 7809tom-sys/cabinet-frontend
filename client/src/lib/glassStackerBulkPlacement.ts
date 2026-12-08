@@ -198,6 +198,61 @@ export function glassStackerBulkPlacementCandidates(
 }
 
 /**
+ * The 12–24 in glass stackers this door line actually sells.
+ *
+ * isStacker already requires a glass identity (GD, PG, or the word glass).
+ * isGlassDoorCabinet only matches GD / "glass door", so requiring it hid
+ * the Add glass stackers buttons on lines that sell PG stackers.
+ */
+export function catalogGlassStackers(stackerCatalog: readonly DesignCabinet[]): DesignCabinet[] {
+  return stackerCatalog.filter((catalog) => {
+    const dimensions = resolvedDesignCabinetDimensions(catalog);
+    return catalog.placement === "wall" &&
+      isStacker({ ...catalog, height: dimensions.height }) &&
+      dimensions.height >= 12 && dimensions.height <= 24;
+  });
+}
+
+/** Why the glass-stacker panel has nothing to add, or "ready" when it does. */
+export type GlassStackerPanelState =
+  | "loading"
+  | "overlap"
+  | "place-wall-cabinet"
+  | "no-stackers-in-line"
+  | "none-fit"
+  | "ready";
+
+export const GLASS_STACKER_PANEL_NOTICE: Record<Exclude<GlassStackerPanelState, "ready">, string> = {
+  loading: "Checking this door line for stacker cabinets…",
+  overlap: "Overlap mode is on. Turn it off to add glass stackers.",
+  "place-wall-cabinet": "Place a wall cabinet first",
+  "no-stackers-in-line": "This door line has no stacker cabinets",
+  "none-fit": "None of the wall cabinets in this design can take a stacker from this door line.",
+};
+
+/**
+ * The stacker card used to render only when a height button already existed,
+ * so a plan with no wall cabinet — or a door line with no stackers — showed
+ * nothing at all. This names that case so the panel can say so instead.
+ */
+export function glassStackerPanelState(input: {
+  overlapMode: boolean;
+  catalogLoading: boolean;
+  placed: readonly PlacedCabinet[];
+  catalog: readonly DesignCabinet[];
+  optionCount: number;
+  removableCount: number;
+}): GlassStackerPanelState {
+  if (input.overlapMode) return "overlap";
+  if (input.optionCount > 0 || input.removableCount > 0) return "ready";
+  if (input.catalogLoading) return "loading";
+  const wallCabinets = input.placed.filter((cabinet) => cabinet.placement === "wall" && !isStacker(cabinet));
+  if (wallCabinets.length === 0) return "place-wall-cabinet";
+  if (catalogGlassStackers(input.catalog).length === 0) return "no-stackers-in-line";
+  return "none-fit";
+}
+
+/**
  * Lists only real selected-vendor glass-stacker heights that can be added now.
  * Unlike the post-placement flow, this deliberately does not fall back to an
  * arbitrary source stacker: every offered height must exist in the active
@@ -211,15 +266,7 @@ export function glassStackerBulkHeightOptions(
   const occupiedParentUids = new Set(
     placed.flatMap((cabinet) => cabinet.stackedOnCabinetUid ? [cabinet.stackedOnCabinetUid] : []),
   );
-  const vendorStackers = stackerCatalog.filter((catalog) => {
-    const dimensions = resolvedDesignCabinetDimensions(catalog);
-    // isStacker already requires a glass identity (GD, PG, or the word glass).
-    // isGlassDoorCabinet only matches GD / "glass door", so requiring it hid
-    // the Add glass stackers buttons on lines that sell PG stackers.
-    return catalog.placement === "wall" &&
-      isStacker({ ...catalog, height: dimensions.height }) &&
-      dimensions.height >= 12 && dimensions.height <= 24;
-  });
+  const vendorStackers = catalogGlassStackers(stackerCatalog);
   const heights = Array.from(new Set(vendorStackers.map((catalog) => resolvedDesignCabinetDimensions(catalog).height)))
     .sort((left, right) => left - right);
 
