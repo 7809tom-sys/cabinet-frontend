@@ -752,15 +752,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     publishReady: affiliatePublish.status === "ready",
     rows: affiliatePublish.rows,
     featureKey: DESIGNER_ROOM_FEATURE[value],
+    features: affiliatePublish.features,
   });
   const publishedBuilderKey = ROOM_TYPES.filter((room) => roomOffered(room.value)).map((room) => room.value).join(",");
   useEffect(() => {
-    if (affiliatePublish.status !== "ready" || signedInRole === "admin") return;
+    if ((affiliatePublish.status !== "ready" && !affiliatePublish.features) || signedInRole === "admin") return;
     const allowed = publishedBuilderKey.split(",").filter(Boolean);
     if (allowed.includes(roomType)) return;
     const next = allowed[0];
     if (next) setRoomType(next as RoomType);
-  }, [affiliatePublish.status, publishedBuilderKey, roomType, signedInRole]);
+  }, [affiliatePublish.status, affiliatePublish.features, publishedBuilderKey, roomType, signedInRole]);
   const cartDestination = cartPathForStoreScope(storeScope);
   // Account identity for browser drafts. It comes from the server's auth.me for
   // THIS request's own bearer token, so two tabs signed in as different people

@@ -211,8 +211,11 @@ export function designerRoomOffered(input: {
   publishReady: boolean;
   rows: readonly AffiliateFeaturePublishRow[];
   featureKey: string;
+  /** Server answer for this affiliate, when it can be read. */
+  features?: Record<string, boolean> | null;
 }): boolean {
   if (input.role === "admin") return true;
+  if (input.features) return input.features[input.featureKey] === true;
   if (!input.publishReady) return true;
   if (isOffEverywhere(input.rows, input.featureKey)) return false;
   if (!input.affiliateStore) return true;

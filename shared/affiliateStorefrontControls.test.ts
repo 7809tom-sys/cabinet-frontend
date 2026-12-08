@@ -41,6 +41,14 @@ describe("affiliate catalog navigation", () => {
     expect(source).toBe("platform-catalogs-only");
     expect(vendors.every((vendor) => vendor.kind !== "cabinet")).toBe(true);
   });
+
+  it("removes platform catalogs the server says are unpublished for this affiliate", () => {
+    const { vendors } = buildAffiliateCatalogVendors(
+      [{ id: 9, name: "Fabuwood", publicName: "Fabuwood", selected: true }],
+      { hardware: true, pelican: false, closet: false },
+    );
+    expect(vendors.map((vendor) => vendor.key)).toEqual(["distributor:9", "hardware"]);
+  });
 });
 
 describe("customer link visibility", () => {

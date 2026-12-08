@@ -161,6 +161,9 @@ export default function AffiliateDashboard() {
     if (affiliatePublish.status === "error") {
       return <p role="alert" data-testid="affiliate-feature-error">Could not check whether {label} is published for affiliates.</p>;
     }
+    if (affiliatePublish.features && !affiliatePublish.anyPublished(feature)) {
+      return <p data-testid="affiliate-feature-blocked">{label} is not published for affiliates.</p>;
+    }
     if (affiliatePublish.status === "ready" && !affiliatePublish.anyPublished(feature)) {
       return <p data-testid="affiliate-feature-blocked">{label} is not published for affiliates.</p>;
     }
@@ -316,7 +319,13 @@ export default function AffiliateDashboard() {
     switch (section) {
       case "pool":
         return <CountertopPoolPanel />;
-      case "design":
+      case "design": {
+        const designerOn = affiliatePublish.features
+          ? ["kitchen_designer", "bathroom_builder", "laundry_builder", "closet_builder", "other_room_designer"].some((key) => affiliatePublish.features?.[key])
+          : true;
+        if (!designerOn) {
+          return <p data-testid="affiliate-feature-blocked">Design Workspace is not published for affiliates.</p>;
+        }
         return (
           <div className="max-w-2xl space-y-5">
             <div>
@@ -331,7 +340,9 @@ export default function AffiliateDashboard() {
             </a>
           </div>
         );
-      case "products":
+      }
+      case "products": {
+        const productCatalogs = (affiliate as { platformCatalogs?: { hardware?: boolean; pelican?: boolean; closet?: boolean } }).platformCatalogs;
         return (
           <div className="max-w-4xl space-y-6">
             <div>
@@ -344,6 +355,7 @@ export default function AffiliateDashboard() {
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {productCatalogs?.pelican !== false && (
               <a href={`${storeUrl.replace(/\/$/, "")}/surfaces`} className="group rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary hover:bg-primary/5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="rounded-xl bg-primary/10 p-3"><Package className="h-6 w-6 text-primary" /></div>
@@ -353,6 +365,8 @@ export default function AffiliateDashboard() {
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Browse countertops, flooring, tile, sinks, faucets, tubs, toilets, showers, and other bathroom products.</p>
                 <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Browse Pelican catalog <ArrowRight className="h-4 w-4" /></span>
               </a>
+              )}
+              {productCatalogs?.closet !== false && (
               <a href={`${storeUrl.replace(/\/$/, "")}/closet`} className="group rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary hover:bg-primary/5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="rounded-xl bg-primary/10 p-3"><PencilRuler className="h-6 w-6 text-primary" /></div>
@@ -362,6 +376,8 @@ export default function AffiliateDashboard() {
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Plan towers, hanging areas, shelves, corner pieces, drawers, and visual basket layouts in your branded closet workspace.</p>
                 <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Open Closet Studio <ArrowRight className="h-4 w-4" /></span>
               </a>
+              )}
+              {productCatalogs?.hardware !== false && (
               <a href={hardwareUrl} className="group rounded-2xl border border-sky-200 bg-sky-50/40 p-6 transition-colors hover:border-primary hover:bg-primary/5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="rounded-xl bg-sky-100 p-3"><Package className="h-6 w-6 text-sky-800" /></div>
@@ -371,9 +387,11 @@ export default function AffiliateDashboard() {
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Browse decorative knobs, pulls, and finishes in your branded hardware catalog. Customer prices use your separate above-list hardware markup.</p>
                 <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Browse hardware catalog <ArrowRight className="h-4 w-4" /></span>
               </a>
+              )}
             </div>
           </div>
         );
+      }
       case "images":
         return gateFeature("image_cabinet", "Image Cabinet", <AffiliateImageCabinet />);
       case "overview":

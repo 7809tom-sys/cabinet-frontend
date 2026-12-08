@@ -21,6 +21,13 @@ export function AffiliatePublishedFeature({
   const publish = useAffiliateFeaturePublish();
   if (affiliateFeatureAlwaysOpen(feature)) return children;
   const label = AFFILIATE_FEATURES.find((item) => item.key === feature)?.label ?? feature;
+  if (publish.features && publish.features[feature] === false) {
+    return (
+      <p className="mx-auto max-w-lg px-6 py-16 text-sm text-muted-foreground" data-testid="affiliate-feature-blocked">
+        {label} is not published for affiliates.
+      </p>
+    );
+  }
   if (publish.status === "loading") {
     return (
       <div className="flex justify-center py-16">
