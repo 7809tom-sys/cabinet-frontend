@@ -20,6 +20,12 @@ describe("auto-designer fixture pop-ups", () => {
     expect(source).toContain("onOpenTallPicker={() => setAutoDesignTallOpen(true)}");
   });
 
+  it("closes a sink reopened from the plan without starting the faucet question", () => {
+    expect(source).toContain('openAutoDesignSinkPicker("replace", s.uid, false)');
+    expect(source).toContain("if (followWithFaucet) applyOpeningFaucetOrPrompt(placedSinkUid)");
+    expect(source).toContain("followWithFaucet: true");
+  });
+
   it("carries the picked tall cabinet into the measured build, and NOT a sink", () => {
     expect(source).toContain("tallCabinets: autoDesignTallPicks.map");
     // A sink is never auto-placed by the build: it is asked about after the

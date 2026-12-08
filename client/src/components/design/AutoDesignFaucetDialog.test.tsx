@@ -47,11 +47,14 @@ describe("AutoDesignFaucetDialog", () => {
     expect(screen.getAllByText("Other Vendor").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId("auto-design-faucet-brand-Pelican"));
     expect(screen.queryByText("Bridge Kitchen Faucet")).toBeNull();
+    // The faucet step is last. Tapping the photo applies it; there is no second confirm.
     fireEvent.click(screen.getByTestId("auto-design-faucet-option-8203"));
-    fireEvent.click(screen.getByTestId("auto-design-faucet-use"));
+    expect(onChoose).toHaveBeenCalledTimes(1);
     expect(onChoose).toHaveBeenCalledWith(pelican, false);
+    expect(screen.queryByTestId("auto-design-faucet-use")).toBeNull();
 
     fireEvent.click(screen.getByTestId("auto-design-faucet-apply-all"));
+    fireEvent.click(screen.getByTestId("auto-design-faucet-option-8203"));
     expect(onChoose).toHaveBeenLastCalledWith(pelican, true);
     fireEvent.click(screen.getByTestId("auto-design-faucet-keep"));
     expect(onKeepDefault).toHaveBeenCalledTimes(1);
@@ -102,7 +105,29 @@ describe("AutoDesignFaucetDialog photo grid", () => {
     expect(screen.getByTestId("auto-design-faucet-dialog").textContent).not.toContain("Pelican");
     fireEvent.click(tile);
     expect(tile.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByTestId("auto-design-faucet-use"));
+    expect(onChoose).toHaveBeenCalledWith(pelican, false);
+    expect(screen.queryByTestId("auto-design-faucet-apply-all")).toBeNull();
+  });
+
+  it("closes a reopened picker when the highlighted faucet is tapped again", () => {
+    const onChoose = vi.fn();
+    render(
+      <AutoDesignFaucetDialog
+        open
+        sinkLabel="SB36"
+        sinkCount={1}
+        products={[pelican]}
+        loading={false}
+        catalogUnavailable={false}
+        preferredProductId={pelican.id}
+        onKeepDefault={vi.fn()}
+        onChoose={onChoose}
+      />,
+    );
+    const tile = screen.getByTestId("auto-design-faucet-option-8203");
+    expect(tile.getAttribute("aria-pressed")).toBe("true");
+    expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(tile);
     expect(onChoose).toHaveBeenCalledWith(pelican, false);
   });
 });
