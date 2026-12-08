@@ -86,6 +86,7 @@ import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
 import { moveRangeSliversToCorner } from "./autoDesignRangeSliverToCorner";
+import { widenUppersBesideBridge } from "./autoDesignUpperBesideBridge";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
@@ -2865,6 +2866,19 @@ export function runAutoDesignLayout(rawArgs: {
     notes.push(...sliver.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...sliver.findings);
     fifteenRepackMoves.push(...sliver.moves);
+  }
+  // Tom, Dec 7 2026, 10:24 PM ET (t1167u): "the wall cabinet to the right of the microwave needs to be
+  // larger and no space but can add a filler with the wider cabinet." The upper beside the bridge is
+  // widened to a stock width (and one catalog filler closes the rest) so no wall shows beside the microwave.
+  if (!budgetFriendly) {
+    const widened = widenUppersBesideBridge({
+      placed: working, room, wallIds: gapWallIds, openings: workingOpenings, heightIn: upperResult.heightUsedIn,
+      wallCatalog: args.wallCatalog, fillerCatalog: catalogFillers, styleId: args.styleId, makeUid,
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+    });
+    working = widened.placed;
+    notes.push(...widened.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...widened.findings);
   }
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];

@@ -128,10 +128,14 @@ describe("blind corner flank rule — Nov 17 2026 demo kitchen", () => {
     expect(Number(stackers[0]!.mountBottom)).toBeCloseTo(flankTop, 1);
   });
 
-  it("keeps the WBC2730's open-side flank (W1230 on the range wall at 27–39)", () => {
-    const open = placed.find((item) => item.placement === "wall" && item.masterCode === "W1230" && item.rotation === 90);
+  it("keeps the WBC2730's open-side flank on the range wall, starting at 27", () => {
+    // Tom, Dec 7 2026 (t1167u): no bare wall beside the microwave bridge, so the W1230 (27-39) is widened to the
+    // W1530 (27-42) that butts the bridge instead of leaving 3 in open.
+    const open = placed.find((item) => item.placement === "wall" && /^W-?(12|15)-?30$/.test(item.masterCode) && item.rotation === 90 && !isFillerItem(item));
     expect(open).toBeTruthy();
     expect(span(open!, "right").start).toBeCloseTo(27, 1);
+    const bridge = placed.find((item) => item.placement === "wall" && item.masterCode === "W3012" && item.rotation === 90)!;
+    expect(span(open!, "right").end).toBeCloseTo(span(bridge, "right").start, 1);
   });
 
   it("names the BBC36 corner when no base cabinet fits beside it, instead of leaving it silent", () => {
