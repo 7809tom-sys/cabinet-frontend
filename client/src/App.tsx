@@ -589,7 +589,7 @@ export default function App() {
           {(params) => (
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug}>
-                <AffiliatePublishedFeature feature="kitchen_packages">
+                <AffiliatePublishedFeature feature="kitchen_packages" affiliateSlug={params.slug}>
                   <BundleDeals affiliateSlug={params.slug} />
                 </AffiliatePublishedFeature>
               </AffiliateShell>
@@ -600,7 +600,7 @@ export default function App() {
           {(params) => (
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug}>
-                <AffiliatePublishedFeature feature="pelican_catalog">
+                <AffiliatePublishedFeature feature="pelican_catalog" affiliateSlug={params.slug}>
                   <SurfacesDepartment departmentSlug={params.departmentSlug} affiliateSlug={params.slug} />
                 </AffiliatePublishedFeature>
               </AffiliateShell>
@@ -611,7 +611,7 @@ export default function App() {
           {(params) => (
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug}>
-                <AffiliatePublishedFeature feature="pelican_catalog">
+                <AffiliatePublishedFeature feature="pelican_catalog" affiliateSlug={params.slug}>
                   <SurfacesProduct slug={params.productSlug} affiliateSlug={params.slug} />
                 </AffiliatePublishedFeature>
               </AffiliateShell>
@@ -622,7 +622,7 @@ export default function App() {
           {(params) => (
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug}>
-                <AffiliatePublishedFeature feature="pelican_catalog">
+                <AffiliatePublishedFeature feature="pelican_catalog" affiliateSlug={params.slug}>
                   <SurfacesCategory slug={params.categorySlug} affiliateSlug={params.slug} />
                 </AffiliatePublishedFeature>
               </AffiliateShell>
@@ -633,7 +633,7 @@ export default function App() {
           {(params) => (
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug}>
-                <AffiliatePublishedFeature feature="pelican_catalog">
+                <AffiliatePublishedFeature feature="pelican_catalog" affiliateSlug={params.slug}>
                   <Surfaces affiliateSlug={params.slug} />
                 </AffiliatePublishedFeature>
               </AffiliateShell>
@@ -644,7 +644,7 @@ export default function App() {
           {(params) => (
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug}>
-                <AffiliatePublishedFeature feature="hardware_catalog">
+                <AffiliatePublishedFeature feature="hardware_catalog" affiliateSlug={params.slug}>
                   <Hardware />
                 </AffiliatePublishedFeature>
               </AffiliateShell>
@@ -656,7 +656,7 @@ export default function App() {
             <Suspense fallback={<PageLoader />}>
               <AffiliateShell slug={params.slug} fullHeight>
                 <DesignerErrorBoundary surface="closet">
-                  <AffiliatePublishedFeature feature="closet_studio">
+                  <AffiliatePublishedFeature feature="closet_studio" affiliateSlug={params.slug}>
                     <VendorClosetStudio affiliateSlug={params.slug} />
                   </AffiliatePublishedFeature>
                 </DesignerErrorBoundary>

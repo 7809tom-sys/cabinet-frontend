@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Spinner } from "@/components/ui/spinner";
+import { trpc } from "@/lib/trpc";
 import { useAffiliateFeaturePublish } from "@/lib/useAffiliateFeaturePublish";
 import { AFFILIATE_FEATURES, affiliateFeatureAlwaysOpen, type AffiliateFeatureKey } from "@shared/affiliateFeaturePublish";
 
@@ -13,15 +14,30 @@ import { AFFILIATE_FEATURES, affiliateFeatureAlwaysOpen, type AffiliateFeatureKe
  */
 export function AffiliatePublishedFeature({
   feature,
+  affiliateSlug,
   children,
 }: {
   feature: AffiliateFeatureKey;
+  /** Set on a public /store/:slug route. Reads the store's public switch map. */
+  affiliateSlug?: string;
   children: ReactNode;
 }) {
   const publish = useAffiliateFeaturePublish();
+  const publicStore = trpc.affiliates.bySlug.useQuery(
+    { slug: affiliateSlug ?? "" },
+    { enabled: Boolean(affiliateSlug), retry: false },
+  );
+  const publicFeatures = (publicStore.data as { features?: Record<string, boolean> } | null)?.features;
   if (affiliateFeatureAlwaysOpen(feature)) return children;
   const label = AFFILIATE_FEATURES.find((item) => item.key === feature)?.label ?? feature;
-  if (publish.features && publish.features[feature] === false) {
+  if (affiliateSlug && publicStore.isLoading) {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner />
+      </div>
+    );
+  }
+  if ((publicFeatures && publicFeatures[feature] === false) || (publish.features && publish.features[feature] === false)) {
     return (
       <p className="mx-auto max-w-lg px-6 py-16 text-sm text-muted-foreground" data-testid="affiliate-feature-blocked">
         {label} is not published for affiliates.
