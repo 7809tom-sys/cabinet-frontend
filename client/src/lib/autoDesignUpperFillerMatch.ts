@@ -8,7 +8,7 @@
  * question about filling the corner upper row (AD-38 Q1): use the matching wall filler.
  *
  * Root cause: base fillers are created by many passes (the 15-rule repack gap filler,
- * autoDesignFifteenRepack.ts ~1127 and its FILL-x placeholder at ~1141, the minimum-filler, seam, blind-corner and
+ * autoDesignFifteenRepack.ts:1125 and :1288, placeholder FILL-x at :1136/:1298, the minimum-filler, seam, blind-corner and
  * tighten passes). The wall row is tiled apart from them, once, by the repack's wall level and matchUppersToBases,
  * one box per base (autoDesignUpperMatch.ts:308-495); a base filler has no upper of its own, so the two uppers beside
  * it simply stop short of each other. No pass compares the filler row to the upper row afterwards: the earlier
