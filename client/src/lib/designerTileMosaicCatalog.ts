@@ -9,7 +9,9 @@
  * a real 3D material. `materialImageUrl` is the floor texture in that case.
  * When no dedicated swatch exists, `imageUrl` (the catalog photo) is tiled
  * across the floor so the 3D floor matches the selected product. A plank with
- * no photo at all still uses the neutral preview.
+ * no photo at all still uses the neutral preview, except the reviewed
+ * short-name rows in flooringImagelessPlankPhotos, which use a flat Pelican
+ * plank photo instead of a room shot.
  * Until that backend deploys, missing flags are inferred from a non-empty
  * `materialImageUrl`.
  *
@@ -23,6 +25,7 @@
 
 import { catalogCategoryValuesEqual } from "@shared/catalogCategorySpelling";
 import { threeDTextureUrlIsColorMap } from "@/lib/flooringMaterialAppearance";
+import { flooringRepeatableImageUrl, importedPelicanFloorTextureUrl } from "@/lib/flooringImagelessPlankPhotos";
 
 export const TILE_MOSAIC_CATEGORY = "Tile & Mosaic";
 export const FLOORING_CATEGORY = "Flooring";
@@ -97,9 +100,10 @@ export function readDesignerRenderFlags(record: object | null | undefined): {
 /**
  * URL passed into the 3D floor mesh.
  * An approved material swatch wins. A built-in curated map wins when the
- * product is not render-ready. Otherwise the catalog photo (`imageUrl`) is
- * tiled as the floor so a selected plank is not drawn as default brown wood.
- * A product with neither a swatch nor a catalog photo returns null.
+ * product is not render-ready. Otherwise a repeatable catalog photo is tiled.
+ * A reviewed Pelican flat-plank photo fills a short-name row that has no
+ * catalog image, and replaces that row's room or chart photo so those are
+ * never tiled. A product with none of those returns null.
  */
 export function flooringSceneTextureUrl(
   item: (Pick<DesignerPaletteRow, "materialImageUrl" | "imageUrl" | "designerRenderReady" | "hasSwatch"> & { id?: number | null }) | null | undefined,
@@ -107,11 +111,14 @@ export function flooringSceneTextureUrl(
 ): string | null {
   if (!item) return null;
   const curated = item.id == null ? null : curatedByProductId[Number(item.id)] ?? null;
-  if (designerMaterialRenderReady(item)) return item.materialImageUrl?.trim() || curated;
+  const reviewedFloor = importedPelicanFloorTextureUrl(item.id);
+  if (designerMaterialRenderReady(item)) {
+    return flooringRepeatableImageUrl(item.id, item.materialImageUrl) || reviewedFloor || curated;
+  }
   if (curated) return curated;
-  const catalogPhoto = item.imageUrl?.trim() || "";
-  if (catalogPhoto && threeDTextureUrlIsColorMap(catalogPhoto)) return catalogPhoto;
-  return null;
+  const catalogPhoto = flooringRepeatableImageUrl(item.id, item.imageUrl);
+  if (catalogPhoto) return catalogPhoto;
+  return reviewedFloor;
 }
 
 /** Flooring card copy: the catalog photo is the 3D floor when no swatch exists. */
@@ -191,7 +198,7 @@ export function isDesignerPaletteItemVisible(
     matchesCountertopSwatch: (item: DesignerPaletteRow) => boolean;
   },
 ): boolean {
-  if (item.isActive === false) return false;
+  if (item.isActive === false || item.showInDesigner === false) return false;
   // A row with no price is not quotable, so it cannot join a design.
   if (item.sellPrice != null && !hasPositiveSellPrice(item.sellPrice)) return false;
   return isPelicanDesignerCatalogFamily(item, options.hasVerifiedFixtureProfile);
