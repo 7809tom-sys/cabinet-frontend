@@ -35,16 +35,28 @@ export function AutoDesignFaucetDialog({
 }: Props) {
   const [brand, setBrand] = useState("All");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [applyToAll, setApplyToAll] = useState(false);
+  useEffect(() => {
+    setApplyToAll(false);
+    setSelectedId(null);
+  }, [open, sinkLabel]);
   useEffect(() => {
     if (!open || preferredProductId == null) return;
     if (products.some((product) => product.id === preferredProductId)) {
       setSelectedId(preferredProductId);
     }
-  }, [open, preferredProductId, products]);
+  }, [open, sinkLabel, preferredProductId, products]);
   const groups = useMemo(() => groupFaucetsByBrand(products), [products]);
   const brands = groups.map((group) => group.brand);
   const visible = brand === "All" ? groups : groups.filter((group) => group.brand === brand);
-  const selected = products.find((product) => product.id === selectedId) ?? null;
+
+  // The faucet question is the last step before the design is uncovered.
+  // A tap applies that faucet (and closes, or advances when more sinks are queued).
+  // It does not wait for a second "Use this faucet" click.
+  const chooseFaucet = (product: AutoDesignFaucetProduct) => {
+    setSelectedId(product.id);
+    onChoose(product, sinkCount > 1 && applyToAll);
+  };
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onKeepDefault(); }}>
@@ -52,7 +64,9 @@ export function AutoDesignFaucetDialog({
         <DialogHeader>
           <DialogTitle>Choose a faucet</DialogTitle>
           <DialogDescription>
-            Auto-Design placed a faucet on the countertop behind {sinkLabel}, centered on the sink. Tap a faucet photo to replace the default, or keep it.
+            {sinkCount > 1
+              ? `Auto-Design placed a faucet on the countertop behind ${sinkLabel}. Tap a faucet photo to use it. Check “every sink” first if the other sinks should match. Keep the default to leave the one already placed.`
+              : `Auto-Design placed a faucet on the countertop behind ${sinkLabel}, centered on the sink. Tap a faucet photo to use it. This is the last choice, so the window closes and the design is shown. Keep the default if you want the one already placed.`}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
@@ -90,7 +104,7 @@ export function AutoDesignFaucetDialog({
                     key={product.id}
                     testId={`auto-design-faucet-option-${product.id}`}
                     selected={product.id === selectedId}
-                    onSelect={() => setSelectedId(product.id)}
+                    onSelect={() => chooseFaucet(product)}
                     imageUrl={product.imageUrl}
                     name={product.name}
                     code={product.pelicanCode}
@@ -104,27 +118,17 @@ export function AutoDesignFaucetDialog({
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           <Button type="button" variant="outline" data-testid="auto-design-faucet-keep" onClick={onKeepDefault}>Keep default</Button>
-          <div className="flex flex-wrap gap-2">
-            {sinkCount > 1 && (
-              <Button
-                type="button"
-                variant="outline"
+          {sinkCount > 1 && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
                 data-testid="auto-design-faucet-apply-all"
-                disabled={!selected}
-                onClick={() => selected && onChoose(selected, true)}
-              >
-                Apply to all sinks
-              </Button>
-            )}
-            <Button
-              type="button"
-              data-testid="auto-design-faucet-use"
-              disabled={!selected}
-              onClick={() => selected && onChoose(selected, false)}
-            >
-              Use this faucet
-            </Button>
-          </div>
+                checked={applyToAll}
+                onChange={(event) => setApplyToAll(event.target.checked)}
+              />
+              Use the faucet I tap on every sink
+            </label>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

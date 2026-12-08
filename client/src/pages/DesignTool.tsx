@@ -1643,14 +1643,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!builtSinkBaseUid) return;
     if (autoDesignSinkPromptedRef.current.has(builtSinkBaseUid)) return;
     autoDesignSinkPromptedRef.current.add(builtSinkBaseUid);
-    setAutoDesignSinkPrompt({ mode: "replace", sinkUid: builtSinkBaseUid });
+    setAutoDesignSinkPrompt({ mode: "replace", sinkUid: builtSinkBaseUid, followWithFaucet: true });
   }, []);
   /**
    * Sink pop-up. The auto-designer offers the catalog's sinks next to the faucet
    * option; a pick auto-places the basin in the sink base (or seats its own base
    * for a second sink). Never an inline row in the run.
    */
-  const [autoDesignSinkPrompt, setAutoDesignSinkPrompt] = useState<{ mode: "replace" | "add"; sinkUid: string | null } | null>(null);
+  const [autoDesignSinkPrompt, setAutoDesignSinkPrompt] = useState<{ mode: "replace" | "add"; sinkUid: string | null; followWithFaucet?: boolean } | null>(null);
   /** The sink the post-build question placed, shown so the setup view can state it. */
   const [autoDesignSinkPicks, setAutoDesignSinkPicks] = useState<AutoDesignSinkProduct[]>([]);
   /**
@@ -12489,9 +12489,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   }, [placed]);
   const autoDesignSinkDialogLabel = autoDesignSinkBaseCabinet?.masterCode ?? "the measured sink base";
   const autoDesignWallIds = useMemo(() => autoDesignKitchenWallIds(room), [room]);
-  const openAutoDesignSinkPicker = useCallback((mode: "replace" | "add", sinkUid: string | null = null) => {
+  const openAutoDesignSinkPicker = useCallback((mode: "replace" | "add", sinkUid: string | null = null, followWithFaucet = true) => {
     if (!autoDesignAvailable) return;
-    setAutoDesignSinkPrompt({ mode, sinkUid });
+    setAutoDesignSinkPrompt({ mode, sinkUid, followWithFaucet });
   }, [autoDesignAvailable]);
   const applyOpeningFaucetOrPrompt = (placedSinkUid: string | null) => {
     const openingFaucet = productFromOpeningPick(autoDesignFaucetProductsRef.current, fixturePickRef.current.faucetId);
@@ -12618,10 +12618,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       sellPrice: product.sellPrice ?? null,
     };
     setSelectedSurfaces((previous) => previous.some((entry) => entry.id === surface.id) ? previous : [...previous, surface]);
+    const followWithFaucet = prompt?.followWithFaucet !== false;
     setAutoDesignSinkPrompt(null);
-    // The opening pop-up faucet, if any, is applied here. Otherwise the faucet
-    // question follows on the basin just placed.
-    applyOpeningFaucetOrPrompt(placedSinkUid);
+    // The post-build sink question continues to the faucet, which is the last
+    // step. A sink opened on purpose, to change that one basin, stops here.
+    if (followWithFaucet) applyOpeningFaucetOrPrompt(placedSinkUid);
   }, [autoDesignSinkPrompt, autoDesignWallIds, liveMasterCabinets, openings, room, sinks, styleId]);
   applyOpeningSinkAfterBuildRef.current = (hostUid, product) => {
     chooseAutoDesignSink(product, false, { hostUid });
@@ -24516,7 +24517,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                               type="button"
                               className="text-[#1a2744] underline"
                               data-testid={`auto-design-sink-reopen-${s.uid}`}
-                              onClick={() => openAutoDesignSinkPicker("replace", s.uid)}
+                              onClick={() => openAutoDesignSinkPicker("replace", s.uid, false)}
                             >
                               Sink
                             </button>
