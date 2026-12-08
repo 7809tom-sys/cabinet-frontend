@@ -18,6 +18,7 @@ import { installHistoryIndex } from "./lib/browserHistoryNav";
 import { supabase } from "./lib/supabase";
 import { apiUrl } from "./lib/apiBase";
 import { installStaleChunkReload } from "./lib/staleChunkReload";
+import { isBenignWindowError } from "./lib/benignWindowError";
 import "./index.css";
 
 installStaleChunkReload();
@@ -47,7 +48,10 @@ function showFatal(message: string) {
   }
 }
 
-window.addEventListener("error", (event) => showFatal(event.message || "Unknown error"));
+window.addEventListener("error", (event) => {
+  if (isBenignWindowError(event.message)) return;
+  showFatal(event.message || "Unknown error");
+});
 window.addEventListener("unhandledrejection", (event) => {
   const reason = event.reason;
   showFatal(reason instanceof Error ? reason.message : String(reason));

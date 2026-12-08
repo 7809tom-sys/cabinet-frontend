@@ -17353,7 +17353,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       zoom: Number(camera.zoom.toFixed(4)),
     };
     const approvedMaterialUrl = (value: string | null | undefined) =>
-      absoluteApprovedMaterialUrl(value, window.location.origin);
+      absoluteApprovedMaterialUrl(value);
     const materialManifest: GeminiMaterialManifestEntry[] = [];
     // Missing swatches are resolved against the locked scene, not blockers.
     const missingMaterialInputs: string[] = [];
