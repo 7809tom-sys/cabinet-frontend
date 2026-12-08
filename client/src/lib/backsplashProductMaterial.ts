@@ -157,21 +157,22 @@ export function resolveDesignerMaterialUrl(
 }
 
 /**
- * Manifest and approved-material references. Relative `/manus-storage/...`
- * uploads, including `/manus-storage/pelican/products/<id>/<file>.webp`,
- * resolve on the permanent asset host instead of a preview origin.
+ * Manifest and approved-material references sent to the protected image
+ * service. Every relative path (including `/manus-storage/...` uploads such as
+ * `/manus-storage/pelican/products/<id>/<file>.webp` and static `/textures/...`
+ * files) resolves on the permanent asset host, never on a preview or custom
+ * storefront origin. Browser-only references (`blob:` pre-tinted textures,
+ * `data:` images) and any other non-http(s) scheme return null: the server
+ * cannot fetch them, so the entry falls back to the locked Designer JPEG.
  */
 export function absoluteApprovedMaterialUrl(
   value: string | null | undefined,
-  pageOrigin?: string | null,
 ): string | null {
   const raw = trimmed(value);
   if (!raw) return null;
   try {
-    const origin = raw.startsWith("/manus-storage/")
-      ? CABINETDEALZ_ASSET_ORIGIN
-      : (pageOrigin?.trim() || CABINETDEALZ_ASSET_ORIGIN);
-    return new URL(raw, origin).toString();
+    const url = new URL(raw, CABINETDEALZ_ASSET_ORIGIN);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
   } catch {
     return null;
   }
