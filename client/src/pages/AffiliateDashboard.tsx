@@ -388,6 +388,17 @@ export default function AffiliateDashboard() {
                 {(commissionRate * 100).toFixed(1)}% commission on confirmed orders
               </p>
             </div>
+            {affiliate.storefrontEnabled === false && affiliate.membershipStatus !== "active" ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                <p className="font-semibold">Your storefront is not public yet.</p>
+                <p className="mt-1">
+                  It opens automatically after your affiliate membership is paid. Your store name, branding, and catalog are saved.
+                </p>
+                <a href="/affiliate/membership" className="mt-3 inline-flex font-semibold underline underline-offset-4">
+                  Complete membership payment
+                </a>
+              </div>
+            ) : null}
             <AffiliateOperatorNotice compact />
             <p className="text-sm">
               <a href="/affiliate/membership" className="font-semibold underline underline-offset-4">Pay or review membership</a>
@@ -716,6 +727,8 @@ type AffiliateRow = {
   facebookUrl: string | null;
   instagramUrl: string | null;
   storefrontEnabled: boolean | null;
+  membershipStatus?: string | null;
+  membershipExpiresAt?: Date | string | null;
   template: AffiliateStorefrontTemplate | null;
   fontFamily: string | null;
   headingFont: string | null;
