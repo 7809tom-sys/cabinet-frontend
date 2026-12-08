@@ -1842,6 +1842,11 @@ export function threeDTouchTapOpensWindow(
     && threeDPointerSelectsCabinet("up", travelPx);
 }
 
+/** Touch and pen have no right-click. A stationary tap opens Backsplash Attributes; a drag does not. */
+export function threeDTouchTapOpensBacksplash(pointerType: string, travelPx: number): boolean {
+  return pointerType !== "mouse" && threeDPointerSelectsCabinet("up", travelPx);
+}
+
 export type ThreeDRightPointerGesture = "none" | "context" | "drag";
 export function threeDRightPointerGesture(button: number, travelPx: number, hasMovableCabinet: boolean): ThreeDRightPointerGesture {
   if (button !== 2 || !hasMovableCabinet) return "none";
@@ -2073,6 +2078,10 @@ interface Props {
   onOpenWindowEditor?: (uid: string) => void;
   /** Room door attributes use the same saved opening identity in plan and 3D. */
   onOpenDoorEditor?: (uid: string) => void;
+  /** Opens Backsplash Attributes for the tiled run under the pointer. */
+  onOpenBacksplashEditor?: (hit: ThreeDBacksplashHit) => void;
+  /** Selects that run so Delete removes it without opening the dialog. */
+  onSelectBacksplash?: (hit: ThreeDBacksplashHit | null) => void;
   /** Opens the host Designer's measured, catalog-backed add or edit filler choices. */
   onRequestFiller?: (uid: string) => void;
   /** Moves an eligible glass stacker flush with the front of its deeper parent cabinet. */
@@ -3405,6 +3414,96 @@ export function threeDOpeningHitFromIntersections(
     // Stop at the first tagged physical object. A visible cabinet must keep
     // its own context action rather than selecting a window behind it.
     if (threeDCabinetHitFromObject(intersection.object)?.uid) return null;
+  }
+  return null;
+}
+
+/** A backsplash field the raycaster can open, whether the plan generated it or it was placed by hand. */
+export type ThreeDBacksplashHit = {
+  id: string;
+  side: string;
+  start: number;
+  end: number;
+  bottom: number;
+  top: number;
+  source: "generated" | "manual";
+};
+
+function threeDBacksplashNumber(value: unknown): number | null {
+  const number = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Stable identity for one tiled run. Manual meshes may override it with `backsplashId`. */
+export function threeDBacksplashSegmentId(
+  segment: Pick<ThreeDBacksplashSegment, "side" | "start" | "end" | "bottom" | "top">,
+  source: ThreeDBacksplashHit["source"] = "generated",
+): string {
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  return `backsplash:${source}:${segment.side}:${round(segment.start)}:${round(segment.end)}:${round(segment.bottom)}:${round(segment.top)}`;
+}
+
+/**
+ * Walk from a decorative child (finished edge, pick slab) up to the backsplash
+ * plane. Generated tile and a hand-placed mesh share this identity.
+ */
+export function threeDBacksplashHitFromObject(object: THREE.Object3D): ThreeDBacksplashHit | null {
+  let node: THREE.Object3D | null = object;
+  while (node) {
+    const data = node.userData ?? {};
+    if (data.measuredBacksplash === true && typeof data.side === "string") {
+      const start = threeDBacksplashNumber(data.start);
+      const end = threeDBacksplashNumber(data.end);
+      const bottom = threeDBacksplashNumber(data.bottom);
+      const top = threeDBacksplashNumber(data.top);
+      if (start == null || end == null || bottom == null || top == null) return null;
+      const source: ThreeDBacksplashHit["source"] = data.backsplashSource === "manual" || data.manualBacksplash === true ? "manual" : "generated";
+      const segment = { side: data.side, start, end, bottom, top };
+      return {
+        id: typeof data.backsplashId === "string" && data.backsplashId ? data.backsplashId : threeDBacksplashSegmentId(segment, source),
+        ...segment,
+        source,
+      };
+    }
+    node = node.parent;
+  }
+  return null;
+}
+
+/** Cabinet wireframes raycast wider than they draw, so they must not cover the tile behind them. */
+function threeDHitIsDecorativeEdge(object: THREE.Object3D): boolean {
+  const data = object.userData ?? {};
+  return data.carcassEdgeLines === true || data.shakerFrameOutline === true || data.dimensionalCabinetDetail === true;
+}
+
+function threeDObjectShown(object: THREE.Object3D): boolean {
+  let node: THREE.Object3D | null = object;
+  while (node) {
+    if (node.visible === false) return false;
+    node = node.parent;
+  }
+  return true;
+}
+
+/**
+ * The nearest backsplash along the ray, but only when a real placed item is not
+ * in front of it. A visible cabinet face, window, door, or fixture keeps its own
+ * menu. Room walls, countertops, baseboards, invisible helpers, and cabinet edge
+ * lines do not hide the tile.
+ */
+export function threeDBacksplashHitFromIntersections(
+  intersections: Array<Pick<THREE.Intersection, "object">>,
+): ThreeDBacksplashHit | null {
+  for (const intersection of intersections) {
+    const object = intersection.object;
+    const backsplashPick = object.userData?.backsplashPick === true || object.name === "backsplash-pick-box";
+    if (!threeDObjectShown(object) && !backsplashPick) continue;
+    if (threeDHitIsDecorativeEdge(object)) continue;
+    if (threeDCabinetHitFromObject(object)?.uid) return null;
+    if (threeDOpeningHitFromObject(object)) return null;
+    if (threeDFurnitureHitFromObject(object)) return null;
+    const backsplash = threeDBacksplashHitFromObject(object);
+    if (backsplash) return backsplash;
   }
   return null;
 }
@@ -12946,6 +13045,13 @@ export const THREE_D_BACKSPLASH_BRIDGE_GAP_IN = 12;
 export const THREE_D_BACKSPLASH_SHORT_WALL_IN = 36;
 /** Planes sit this far off the wall face. A shared corner insets each run by the same amount so the two tiles meet without overlap. */
 export const THREE_D_BACKSPLASH_FACE_INSET_IN = 0.07;
+/**
+ * Invisible selection slab, in inches, proud of the tile into the room.
+ * The visible plane is paper-thin and easy for the raycaster to miss; this
+ * slab is still far behind a 12-inch wall cabinet, so a click on a cabinet
+ * face does not land on the backsplash.
+ */
+export const THREE_D_BACKSPLASH_PICK_DEPTH_IN = 0.5;
 
 /**
  * Backsplash follows the physical counter run, not a limited catalog subset.
@@ -13542,9 +13648,11 @@ function addThreeDBacksplash(
     mesh.position.set(transform.x * INCH, transform.y * INCH, transform.z * INCH);
     mesh.rotation.y = transform.rotation;
     mesh.receiveShadow = false;
-    mesh.userData = {
-      measuredBacksplash: true, ...segment, tileModuleIn: moduleIn, groutJointIn, backsplashPatternKind: patternKind,
+    const backsplashSource: ThreeDBacksplashHit["source"] = "generated";
+    mesh.userData = { measuredBacksplash: true, ...segment, tileModuleIn: moduleIn, groutJointIn, backsplashPatternKind: patternKind,
       continuousTileField: true, clippedAroundSavedPlan: true, cornerAnchor: anchor,
+      backsplashSource, selectableBacksplash: true,
+      backsplashId: threeDBacksplashSegmentId(segment, backsplashSource),
       mosaicUv: { segment, renderStart: render.start, renderEnd: render.end, phase, planeReversed },
     };
     const mosaicMeshes = (sourceTexture.userData.mosaicMeshes as THREE.Mesh[] | undefined) ?? [];
@@ -13573,6 +13681,21 @@ function addThreeDBacksplash(
       trim.castShadow = false;
       mesh.add(trim);
     }
+    // A paper-thin plane is a poor raycast target and can lose to the wall or a
+    // cabinet skin behind the pointer. This slab is invisible, still raycast
+    // (visible === false does not disable raycast), and sits just proud of the
+    // tile so the field itself is the hit. It carries no cabinet identity, so
+    // it cannot steal a click that actually lands on a cabinet in front of it.
+    const pickDepth = THREE_D_BACKSPLASH_PICK_DEPTH_IN * INCH;
+    const pick = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(widthIn, 0.5) * INCH, Math.max(heightIn, 0.5) * INCH, pickDepth),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    pick.position.z = pickDepth / 2;
+    pick.name = "backsplash-pick-box";
+    pick.visible = false;
+    pick.userData = { backsplashPick: true };
+    mesh.add(pick);
     root.add(mesh);
   }
 }
@@ -15128,7 +15251,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -16853,6 +16976,32 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     return threeDOpeningHitFromIntersections(raycaster.intersectObjects(root.children, true));
   };
 
+  const inspectBacksplashAtPoint = (clientX: number, clientY: number) => {
+    const renderer = rendererRef.current;
+    const camera = cameraRef.current;
+    const root = catalogRootRef.current;
+    if (!renderer || !camera || !root) return null;
+    const bounds = renderer.domElement.getBoundingClientRect();
+    const pointer = new THREE.Vector2(((clientX - bounds.left) / bounds.width) * 2 - 1, -((clientY - bounds.top) / bounds.height) * 2 + 1);
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(pointer, camera);
+    // Catalog geometry only. Room walls live on the scene, not this root, so a
+    // wall face cannot eat the click before the tile. Closer cabinets, openings,
+    // and fixtures still win inside threeDBacksplashHitFromIntersections.
+    return threeDBacksplashHitFromIntersections(raycaster.intersectObjects(root.children, true));
+  };
+
+  const openBacksplashAtPoint = (clientX: number, clientY: number): boolean => {
+    const hit = inspectBacksplashAtPoint(clientX, clientY);
+    if (!hit) return false;
+    setSelectedCabinet(null);
+    setMovePanelOpen(false);
+    setPlacedItemMenu(null);
+    onSelectBacksplash?.(hit);
+    onOpenBacksplashEditor?.(hit);
+    return true;
+  };
+
   const openDoorAtPoint = (clientX: number, clientY: number): boolean => {
     const hit = inspectOpeningAtPoint(clientX, clientY);
     if (hit?.kind !== "door" || !onOpenDoorEditor) return false;
@@ -16978,6 +17127,11 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	  if ((event.target as Element | null)?.closest?.("[data-ui-overlay]")) return;
 	  pointerStartRef.current = { x: event.clientX, y: event.clientY, button: event.button };
     if (event.button !== 2 || !onMoveCabinetTo) return;
+    // A right-click that lands on tile must not start a drag of the cabinet behind it.
+    if (inspectBacksplashAtPoint(event.clientX, event.clientY)) {
+      rightDragRef.current = null;
+      return;
+    }
     if ((onOpenDoorEditor && inspectOpeningAtPoint(event.clientX, event.clientY)?.kind === "door") || (onOpenWindowEditor && inspectOpeningAtPoint(event.clientX, event.clientY)?.kind === "window")) {
       rightDragRef.current = null;
       return;
@@ -17054,6 +17208,16 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	    if (start?.button === 2) return;
 		    const travelPx = start ? Math.hypot(event.clientX - start.x, event.clientY - start.y) : Number.POSITIVE_INFINITY;
 		    if (threeDPointerSelectsCabinet("up", travelPx)) {
+		      const backsplashSelection = inspectBacksplashAtPoint(event.clientX, event.clientY);
+		      if (backsplashSelection) {
+		        setSelectedCabinet(null);
+		        setMovePanelOpen(false);
+		        onSelectBacksplash?.(backsplashSelection);
+		        if (threeDTouchTapOpensBacksplash(event.pointerType, travelPx)) onOpenBacksplashEditor?.(backsplashSelection);
+		        event.preventDefault();
+		        event.stopPropagation();
+		        return;
+		      }
 		      const furnitureSelection = inspectFurnitureAtPoint(event.clientX, event.clientY);
 		      if (furnitureSelection) {
 		        setMovePanelOpen(false);
@@ -17796,6 +17960,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     const start = pointerStartRef.current;
     const travel = start && start.button === 2 ? Math.hypot(event.clientX - start.x, event.clientY - start.y) : 0;
     if (threeDRightPointerGesture(2, travel, true) === "drag") return;
+    if (openBacksplashAtPoint(event.clientX, event.clientY)) return;
     if (openDoorAtPoint(event.clientX, event.clientY)) return;
     const openingSelection = inspectOpeningAtPoint(event.clientX, event.clientY);
     if (openingSelection?.kind === "window" && onOpenWindowEditor) {
@@ -17913,7 +18078,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
         <div className="min-w-0"><p className="text-sm font-semibold">3D Designer</p><p className="truncate text-[11px] text-muted-foreground">{renderExistingDesign ? `${placed.length} cabinets · synchronized with your plan` : "Start placing catalog cabinets"}</p></div>
         <div className="flex shrink-0 gap-1"><Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={toggleFullscreen}>{isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</Button><Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setResetKey((current) => current + 1)}><Camera className="h-4 w-4" /></Button></div>
       </div>}
-      <div className={`relative overflow-hidden ${immersive ? "min-h-0 flex-1 rounded-none border-0 bg-[#f6f3ed] shadow-none" : "rounded-xl border bg-[#f6f3ed] shadow-inner"} transition-opacity duration-300 touch-none ${embedded ? "min-h-[300px] flex-1" : isFullscreen ? "h-[calc(100vh-9rem)] min-h-[480px]" : "h-[58dvh] min-h-[400px] sm:h-[62vh]"} ${materialTransitioning ? "opacity-75" : "opacity-100"}`} onPointerDown={handleRoomPointerDown} onPointerMove={handleRoomPointerMove} onPointerUp={handleRoomPointerUp} onPointerCancel={(event) => { pointerStartRef.current = null; finishRightDrag(event, true); }} onDoubleClick={(event) => { if (openDoorAtPoint(event.clientX, event.clientY)) return; const openingSelection = inspectOpeningAtPoint(event.clientX, event.clientY); if (openingSelection?.kind === "window" && onOpenWindowEditor) { setMovePanelOpen(false); onSelectOpening?.(openingSelection.uid); onOpenWindowEditor(openingSelection.uid); return; } const selection = inspectCabinetAtPoint(event.clientX, event.clientY); if (selection?.uid && onOpenCabinetEditor) { setMovePanelOpen(false); onOpenCabinetEditor(selection.uid); } }} onContextMenu={openPlacedItemContextMenu} onDragOver={(event) => {
+      <div className={`relative overflow-hidden ${immersive ? "min-h-0 flex-1 rounded-none border-0 bg-[#f6f3ed] shadow-none" : "rounded-xl border bg-[#f6f3ed] shadow-inner"} transition-opacity duration-300 touch-none ${embedded ? "min-h-[300px] flex-1" : isFullscreen ? "h-[calc(100vh-9rem)] min-h-[480px]" : "h-[58dvh] min-h-[400px] sm:h-[62vh]"} ${materialTransitioning ? "opacity-75" : "opacity-100"}`} onPointerDown={handleRoomPointerDown} onPointerMove={handleRoomPointerMove} onPointerUp={handleRoomPointerUp} onPointerCancel={(event) => { pointerStartRef.current = null; finishRightDrag(event, true); }} onDoubleClick={(event) => { if (openBacksplashAtPoint(event.clientX, event.clientY)) return; if (openDoorAtPoint(event.clientX, event.clientY)) return; const openingSelection = inspectOpeningAtPoint(event.clientX, event.clientY); if (openingSelection?.kind === "window" && onOpenWindowEditor) { setMovePanelOpen(false); onSelectOpening?.(openingSelection.uid); onOpenWindowEditor(openingSelection.uid); return; } const selection = inspectCabinetAtPoint(event.clientX, event.clientY); if (selection?.uid && onOpenCabinetEditor) { setMovePanelOpen(false); onOpenCabinetEditor(selection.uid); } }} onContextMenu={openPlacedItemContextMenu} onDragOver={(event) => {
         event.preventDefault();
         const key = event.dataTransfer.getData("text/plain") || draggedCatalogId || "";
         const item = catalogItems.find((candidate) => `${candidate.category}:${candidate.id}` === key) ?? catalogDragItem;
