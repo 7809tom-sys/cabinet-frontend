@@ -303,7 +303,7 @@ export function moveRangeSliversToCorner(input: {
           const wallFiller = width > 0.1 && width <= cap + EPS ? catalogFillerForGap(input.fillerCatalog, width, "wall") : null;
           if (wallFiller) {
             const start = upperShift < 0 ? edgeAt : nextEdge;
-            const spot = wallPlacementAt(start, width, 12, wallId as WallSide, room);
+            const spot = wallPlacementAt(start, width, (Number(sample.depth) > 0 && Number(sample.depth) <= 15 ? Number(sample.depth) : 12), wallId as WallSide, room);
             working.push({
               uid: input.makeUid(),
               cabinetId: wallFiller.id,
@@ -314,7 +314,7 @@ export function moveRangeSliversToCorner(input: {
               placement: "wall",
               ...spot,
               width,
-              depth: 12,
+              depth: (Number(sample.depth) > 0 && Number(sample.depth) <= 15 ? Number(sample.depth) : 12),
               height: Number(sample.height) || 30,
               mountBottom: sample.mountBottom ?? 54,
               styleId: input.styleId,

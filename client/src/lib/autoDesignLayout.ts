@@ -88,6 +88,8 @@ import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenO
 import { moveRangeSliversToCorner } from "./autoDesignRangeSliverToCorner";
 import { widenUppersBesideBridge } from "./autoDesignUpperBesideBridge";
 import { matchUpperFillersToBaseFillers } from "./autoDesignUpperFillerMatch";
+import { removeOpenEndFillers } from "./autoDesignOpenEndFillers";
+import { alignBridgeTopLines } from "./autoDesignUpperTopLine";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
@@ -2892,6 +2894,17 @@ export function runAutoDesignLayout(rawArgs: {
     notes.push(...upperFillers.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...upperFillers.findings);
   }
+  // Tom, Dec 8 2026, 8:06 PM ET (t1174u): every wall cabinet matches the run's height and top line, the bridges too.
+  // The bridge keeps its paired height (the hood or OTR microwave sits under it) but tops out on the run's line.
+  {
+    const topLine = alignBridgeTopLines({
+      placed: working, room, wallIds: gapWallIds, heightIn: upperResult.heightUsedIn,
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+    });
+    working = topLine.placed;
+    notes.push(...topLine.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...topLine.findings);
+  }
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];
   if (economyCorners.length > 0) {
@@ -2976,6 +2989,20 @@ export function runAutoDesignLayout(rawArgs: {
       notes.push(...ban.notes);
       const finding = bannedFillerFinding(ban);
       if (finding) reviewFindings.push(finding);
+    }
+  }
+  // Tom, Dec 8 2026, 7:52 PM ET (t1171u): "when a cabinet comes to the end of a run and has no wall there should never
+  // be a filler at the end." Last word on fillers, every mode: a filler chain that ends a run where there is no wall
+  // (peninsula free end, open side, a door, open floor) is dropped and named. Fillers against walls/corners/talls stay.
+  {
+    const openEnds = removeOpenEndFillers({
+      placed: working, room, openings: workingOpenings, keepUids: new Set(preExisting.map((item) => item.uid)),
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? wallNames[wallId] ?? null,
+    });
+    if (openEnds.removed.length) {
+      working = openEnds.placed;
+      notes.push(...openEnds.notes);
+      reviewFindings.push(...openEnds.findings);
     }
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));

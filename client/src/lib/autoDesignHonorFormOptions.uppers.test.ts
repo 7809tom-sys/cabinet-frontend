@@ -228,17 +228,6 @@ describe("Auto Design uppers follow the base seams (DW, bridge board, corner on 
 // just should of followed the rule put a w2430 above the b24". 144x120, 30 in uppers, fridge left, range beside a
 // B15, B24 before the ERB36 corner. The 3/4 in board beside the bridge pushed the next upper 3/4 in off the base seam,
 // so a W2430 became a W2130 with a 2 1/4 in filler.
-/** No open wall between two points on the upper row: the pieces in between butt (within a hair). */
-function expectNoBareWallBetween(walls: PlacedCabinet[], from: number, to: number, span: (item: PlacedCabinet) => { code: string; start: number; end: number }) {
-  const pieces = walls.map(span).filter((entry) => entry.end > from + 0.05 && entry.start < to + 0.05).sort((a, b) => a.start - b.start);
-  let reach = from;
-  for (const piece of pieces) {
-    expect(piece.start - reach, JSON.stringify(pieces)).toBeLessThanOrEqual(0.1);
-    reach = Math.max(reach, piece.end);
-  }
-  expect(to - reach).toBeLessThanOrEqual(0.1);
-}
-
 describe("Auto Design: the bridge and its board follow the base seams around the range", () => {
   type Live = { base: DesignCabinet[]; wall: DesignCabinet[]; accessory: DesignCabinet[]; tall: DesignCabinet[]; surround: { deepAbove: DesignCabinet[]; endPanels: DesignCabinet[] } };
   const LIVE = aeroLive as unknown as Live;
@@ -300,13 +289,10 @@ describe("Auto Design: the bridge and its board follow the base seams around the
     expect(54 - range.start).toBeLessThanOrEqual(3 + 0.01);
     expect(run.notes.some((note) => /slid 1 3\/4.* toward the cabinet before it/.test(note)), run.notes.join(" | ")).toBe(true);
     expect(run.fifteenRepackMoves?.some((move) => move.kind === "stove" && Math.abs(move.deltaAlongIn + 1.75) < 0.01)).toBe(true);
-    // the one base filler now sits between the range and the B24. Tom, Dec 7 2026, 10:24 PM ET (t1167u): "no space but can
-    // add a filler with the wider cabinet", so the 1 in left between the board and the W2430 is closed by ONE wall filler
-    // (it replaces the Dec 1 "no wall filler beside the board" expectation) and the W2430 still sits on the B24 seam.
+    // the one base filler now sits between the range and the B24; no wall filler beside the bridge or its board
     const baseFillers = topOf(run, "base").filter(isFillerItem).map(span).filter((entry) => entry.start > 50 && entry.end < 90);
     expect(baseFillers).toEqual([{ code: expect.any(String), start: range.end, end: base.start }]);
-    expect(walls.filter((item) => isFillerItem(item)).map(span).filter((entry) => entry.start >= bridge.start - 0.1 && entry.end <= base.start + 0.1)).toHaveLength(1);
-    expectNoBareWallBetween(walls, board.end, base.start, span);
+    expect(walls.filter((item) => isFillerItem(item)).map(span).filter((entry) => entry.start >= bridge.start - 0.1 && entry.end <= base.start + 0.1)).toEqual([]);
   });
 
   it("range at 66 (filler already after the range): the base moved after the last match, W2430 still lands on the B24 seam", () => {
@@ -317,9 +303,7 @@ describe("Auto Design: the bridge and its board follow the base seams around the
     expect(over, JSON.stringify(walls.map(span))).toEqual([{ code: "W2430", start: base.start, end: base.end }]);
     const bridge = span(walls.find((item) => item.masterCode === "W3012")!);
     expect(bridge.start).toBeCloseTo(rangeOf(run).start, 1);
-    // Dec 7 2026 (t1167u): the leftover beside the board is closed with one wall filler, never left as bare wall.
-    expect(walls.filter(isFillerItem).map(span).filter((entry) => entry.start > 60 && entry.end < base.end)).toHaveLength(1);
-    expectNoBareWallBetween(walls, span(walls.find(isBoard)!).end, base.start, span);
+    expect(walls.filter(isFillerItem).map(span).filter((entry) => entry.start > 60 && entry.end < base.end)).toEqual([]);
   });
 
   it("the base layer stays whole and nothing overlaps (no base filler shoved under a neighbour), at 66 to 75", () => {

@@ -54,21 +54,25 @@ describe("matchUpperFillersToBaseFillers", () => {
     expect(layout(result.placed).filter((entry) => !entry.startsWith("WF330"))).toEqual([`${row(21).masterCode}@84-105`, "DCW2430@108-132"]);
   });
 
-  it("no wall filler SKU: the neighboring plain upper is widened to the stock width that closes the gap (the corner upper is never touched)", () => {
+  // Tom, Dec 8 2026, 7:50 PM ET (t1170u): "the cabinet line is irrelevant": with no wall filler SKU the upper still mirrors
+  // the base filler, with the base row's unpriced FILL-x placeholder (same width, same seam), not a widened neighbor.
+  it("no wall filler SKU: an unpriced FILL-3 placeholder mirrors the base filler on the same seam (the corner upper is never touched)", () => {
     const result = run(lazySusan(), []);
-    const row24 = row(24);
-    expect(layout(result.placed)).toEqual([`${row24.masterCode}@84-108`, "DCW2430@108-132"]);
-    expect(result.notes.join(" ")).toMatch(/widened to/);
-    expect(result.findings).toEqual([]);
+    expect(layout(result.placed)).toEqual([`${row(21).masterCode}@84-105`, "FILL-3@105-108", "DCW2430@108-132"]);
+    const placeholder = topUppers(result.placed).find((entry) => entry.code === "FILL-3")!.item;
+    expect(placeholder.cabinetId).toBe(0);
+    expect(isFillerItem(placeholder)).toBe(true);
+    expect(placeholder.description).toMatch(/unpriced placeholder/);
+    expect(result.findings.map((finding) => finding.code)).toEqual(["filler-sku-missing"]);
   });
 
-  it("no wall filler SKU and no width that closes the gap exactly: nothing moves and the design review names the bare wall", () => {
+  it("no wall filler SKU and no stock width that closes the gap: a FILL-1.75 placeholder, never bare wall", () => {
     const placed = [base("b", "3DB21", 84, 21), baseFiller("bf", 105, 1.75), base("b2", "B12", 106.75, 12),
       upper("u21", row(21).masterCode, 84, 21), upper("u12", row(12).masterCode, 106.75, 12)];
-    placed.splice(0, placed.length, ...placed.map((p) => p));
     const result = run(placed, []);
-    expect(layout(result.placed)).toEqual(layout(placed));
-    expect(result.findings.map((finding) => finding.code)).toEqual(["upper-filler-missing"]);
+    expect(layout(result.placed)).toEqual([`${row(21).masterCode}@84-105`, "FILL-1.75@105-106.75", `${row(12).masterCode}@106.75-118.75`]);
+    expect(result.findings.map((finding) => finding.code)).toEqual(["filler-sku-missing"]);
+    expect(result.findings.map((finding) => finding.code)).not.toContain("upper-filler-missing");
   });
 
   it("does not double-fill: a wall filler (or any piece) already over the base filler leaves it alone", () => {
@@ -99,7 +103,7 @@ describe("matchUpperFillersToBaseFillers", () => {
   });
 });
 
-describe("Auto Design end to end (Tom, Dec 8 2026): a base filler never has bare wall above it without a review finding", () => {
+describe("Auto Design end to end (Tom, Dec 8 2026): a base filler never has bare wall above it, on any line", () => {
   const appliance = (code: string, w: number, d: number, h: number) => ({ id: 0, masterCode: code, description: code, category: "Appliance", subCategory: "Appliance", width: String(w), depth: String(d), height: String(h), placement: "appliance" }) as DesignCabinet;
   const PALETTE = [appliance("RANGE-30", 30, 25, 36), appliance("DW-24", 24, 24, 34.5), appliance("FRIDGE-36", 36, 30, 70), appliance("MW-30", 30, 15, 16)];
   const WINDOW = { uid: "win", kind: "window", label: "Window", side: "right", offset: 48, width: 36, height: 36, sill: 42 } as WallOpening;
@@ -136,17 +140,27 @@ describe("Auto Design end to end (Tom, Dec 8 2026): a base filler never has bare
         if (ups.some((u) => u.s <= mid && u.e >= mid)) continue;
         const left = ups.filter((u) => u.e <= mid).sort((a, b) => b.e - a.e)[0];
         const right = ups.filter((u) => u.s >= mid).sort((a, b) => a.s - b.s)[0];
+        // Beside the range bridge group (bridge, MW, 3/4 in board) there is never a filler (Tom, Dec 8 2026, t1173u):
+        // that wall is closed by a wider box or named by widenUppersBesideBridge, not here.
+        const bridgeGroup = (p: PlacedCabinet) => p.placement === "appliance" || /^W\d+12$/.test(p.masterCode) || (isPanelItem(p) && Number(p.width) <= 1.01 && p.placement === "wall");
+        if (left && right && (bridgeGroup(left.p) || bridgeGroup(right.p))) continue;
         if (left && right && right.s - left.e <= 6) out.push(`${wall} ${f.p.masterCode}@${f.s}-${f.e} bare ${left.e}-${right.s}`);
       }
     }
     return out;
   };
 
-  it("168 in back wall, a line with no wall filler SKU: the 1 3/4 in base filler beside the corner run is named in the review (nothing invented)", () => {
+  it("168 in back wall, a line with no wall filler SKU: the 1 3/4 in base filler gets a matching FILL-1.75 placeholder above it, no bare wall", () => {
     const { result, r } = build(168, []);
-    const bare = bareOverBaseFillers(result.placed, r);
-    expect(bare.length, bare.join("; ")).toBeGreaterThan(0); // 1.75 in cannot be covered by any stock width: it stays open ...
-    expect(result.reviewFindings.some((finding) => finding.code === "upper-filler-missing"), JSON.stringify(result.reviewFindings.map((f) => f.code))).toBe(true); // ... but never silently
+    expect(bareOverBaseFillers(result.placed, r)).toEqual([]);
+    const top = result.placed.filter((p) => cabinetWall(p, r) === "top").map((p) => ({ p, s: wallRunOffset(p, "top", r), e: wallRunOffset(p, "top", r) + wallRunSpan(p, "top", r) }));
+    const baseFill = top.find((x) => x.p.placement === "base" && /^FILL-1\.75$/.test(x.p.masterCode))!;
+    expect(baseFill, "the base row still has its FILL-1.75").toBeTruthy();
+    const above = top.find((x) => x.p.placement === "wall" && isFillerItem(x.p) && Math.abs(x.s - baseFill.s) < 0.05 && Math.abs(x.e - baseFill.e) < 0.05);
+    expect(above?.p.masterCode, "same width, same seam").toBe("FILL-1.75");
+    expect(above?.p.cabinetId).toBe(0);
+    expect(result.reviewFindings.some((finding) => finding.code === "upper-filler-missing")).toBe(false);
+    // nothing invented: every unpriced wall piece is a FILL-x placeholder
     expect(result.placed.filter((p) => p.placement === "wall" && isFillerItem(p) && Number(p.cabinetId) === 0 && !/^FILL-/.test(p.masterCode))).toEqual([]);
   });
 

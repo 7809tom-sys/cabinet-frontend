@@ -21,19 +21,23 @@
  * pass). Otherwise the bare wall G between the two neighbors is closed with:
  *  1. one catalog wall filler cut to G (soft 3 in cap) - at the base filler's own seam and width when G is that
  *     same span - else
- *  2. the neighboring plain upper widened to the stock width that closes G exactly (never an invented SKU),
- *  3. else a review finding names the open wall.
+ *  2. (Tom, Dec 8 7:50 PM ET, t1170u: "the cabinet line is irrelevant") the base row's own convention: an unpriced
+ *     FILL-x placeholder of the same width on the same seam, named "filler-sku-missing" for ordering, else
+ *  3. only if the placeholder would cross an opening: the neighboring plain upper widened to the exact stock width,
+ *  4. else a review finding names the open wall.
  * Nothing here moves a cabinet, the bridge, the microwave or the range.
  */
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
 import { formatFillerInches } from "./autoDesignFillerConsolidation";
 import { spanOnWall } from "./autoDesignSlideRunsToCorner";
-import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
+import { autoDesignStandardUpperRows, offHeightUppersAtWidth } from "./autoDesignWallCabinets";
 import { crossesWindowOrDoor } from "./autoDesignTightenOpenings";
 import { isThinSpacer } from "./autoDesignUpperMatch";
+import { fillersAtOpenRunEnds } from "./autoDesignOpenEndFillers";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
 import {
   WALL_OPENING_CLEARANCE_IN, cabinetWall, dim, footprintDepth, isCornerCabinet, isFillerItem, isPanelItem, isRefrigerator,
+  isRefrigeratorEndPanel,
   wallPlacementAt, wallRunFrame, type DesignCabinet, type PlacedCabinet, type RoomData, type WallOpening, type WallSide,
 } from "./design";
 
@@ -43,6 +47,11 @@ const SEAM_TOL_IN = 0.3;
 export const UPPER_FILLER_MATCH_CAP_IN = 3;
 /** A wider hole than this over a base filler is something else (a window run, a hood), not the filler's seam. */
 const MAX_GAP_IN = 6;
+
+/** Same width text as the base row's FILL-x placeholder (autoDesignFifteenRepack fmt): 1.75, 3, 2.25. */
+function fmtPlaceholderIn(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
 
 type Piece = { item: PlacedCabinet; start: number; end: number };
 
@@ -118,7 +127,11 @@ export function matchUpperFillersToBaseFillers(input: {
     const baseFillers = spans((p) => p.placement === "base" && isFillerItem(p) && !isPanelItem(p) && cabinetWall(p, room) === wallId)
       .filter((piece) => piece.end - piece.start > 0.1)
       .sort((a, b) => a.start - b.start);
+    // Tom, Dec 8 2026 (t1171u): a base filler at a wall-less run end is never placed (the open-end guard drops it),
+    // so it is never mirrored either.
+    const openEnd = new Set(fillersAtOpenRunEnds(working, room, openings).map((hit) => hit.filler.uid));
     for (const filler of baseFillers) {
+      if (openEnd.has(filler.item.uid)) continue;
       const mid = (filler.start + filler.end) / 2;
       const upperPieces = spans(blocksUpperRow).sort((a, b) => a.start - b.start);
       // Already covered above (a wall filler, a tall cabinet, the fridge bay, a box over the seam): nothing to do.
@@ -126,6 +139,8 @@ export function matchUpperFillersToBaseFillers(input: {
       const left = upperPieces.filter((piece) => piece.end <= mid).sort((a, b) => b.end - a.end)[0];
       const right = upperPieces.filter((piece) => piece.start >= mid).sort((a, b) => a.start - b.start)[0];
       if (!left || !right) continue; // no upper on one side: nothing hangs here
+      // Rich, Nov 19 2026: no board on the refrigerator panel side; that seam is the fridge bay's to close.
+      if (isRefrigeratorEndPanel(left.item) || isRefrigeratorEndPanel(right.item)) continue;
       const gapStart = left.end;
       const gapEnd = right.start;
       const gap = gapEnd - gapStart;
@@ -140,13 +155,14 @@ export function matchUpperFillersToBaseFillers(input: {
 
       const sameSeam = Math.abs(gapStart - filler.start) <= SEAM_TOL_IN && Math.abs(gapEnd - filler.end) <= SEAM_TOL_IN;
       const sample = [left.item, right.item].find((p) => p.placement === "wall" && !isCornerItem(p)) ?? left.item;
+      const fillerDepth = (Number(sample.depth) > 0 && Number(sample.depth) <= 15 ? Number(sample.depth) : 12);
       const wallFiller = gap <= cap + EPS ? catalogFillerForGap(input.fillerCatalog, gap, "wall") : null;
       if (wallFiller) {
-        const spot = wallPlacementAt(gapStart, gap, 12, wallId as WallSide, room);
+        const spot = wallPlacementAt(gapStart, gap, fillerDepth, wallId as WallSide, room);
         const piece: PlacedCabinet = {
           uid: input.makeUid(), cabinetId: wallFiller.id, masterCode: wallFiller.masterCode, description: fittedCatalogFillerDescription(wallFiller, gap),
           category: wallFiller.category ?? "Filler", subCategory: wallFiller.subCategory ?? "Filler", placement: "wall", ...spot,
-          width: gap, depth: 12, height: Number(sample.height) || height, mountBottom: sample.mountBottom ?? 54,
+          width: gap, depth: fillerDepth, height: Number(sample.height) || height, mountBottom: sample.mountBottom ?? 54,
           styleId: input.styleId, fillerBillingRole: "primary", fillerTotalWidth: gap, numberOfDoors: 0, numberOfDrawers: 0,
         } as PlacedCabinet;
         if (crossesWindowOrDoor(piece, openings, room)) continue;
@@ -155,7 +171,36 @@ export function matchUpperFillersToBaseFillers(input: {
         notes.push(`Upper filler over the ${formatFillerInches(filler.end - filler.start)} base filler on ${label}: a ${formatFillerInches(gap)} ${wallFiller.masterCode} wall filler${sameSeam ? " on the same seam" : ""} closes the bare wall between ${left.item.masterCode} and ${right.item.masterCode}.`);
         continue;
       }
-      // No wall filler SKU for this width: widen a neighboring plain upper to the stock width that closes the gap exactly.
+      // Tom, Dec 8 2026, 7:50 PM ET (t1170u): "the cabinet line is irrelevant": the upper mirrors the base filler on every
+      // line. With no wall filler SKU, the same unpriced FILL-x placeholder the base row uses (autoDesignFifteenRepack
+      // makePlaceholderFiller): same width, same seam, cabinetId 0, no SKU or price invented, named for ordering.
+      {
+        const widthText = fmtPlaceholderIn(gap);
+        const spot = wallPlacementAt(gapStart, gap, fillerDepth, wallId as WallSide, room);
+        const placeholder: PlacedCabinet = {
+          uid: input.makeUid(), cabinetId: 0, masterCode: `FILL-${widthText}`, description: `${widthText}" wall filler (unpriced placeholder)`,
+          category: "Filler", subCategory: "Filler", placement: "wall", ...spot,
+          width: gap, depth: fillerDepth, height: Number(sample.height) || height, mountBottom: sample.mountBottom ?? 54,
+          styleId: input.styleId, fillerBillingRole: "primary", fillerTotalWidth: gap, numberOfDoors: 0, numberOfDrawers: 0,
+          fieldModificationNote: `Line sells no wall filler SKU: unpriced placeholder, order a ${widthText}" filler`,
+        } as PlacedCabinet;
+        if (!crossesWindowOrDoor(placeholder, openings, room)) {
+          working = [...working, placeholder];
+          moves.push({ uid: placeholder.uid, kind: "upper-filler-match", wallId, deltaAlongIn: 0 });
+          notes.push(`Upper filler over the ${formatFillerInches(filler.end - filler.start)} base filler on ${label}: the line sells no wall filler for ${formatFillerInches(gap)}, so a FILL-${widthText} placeholder${sameSeam ? " on the same seam" : ""} mirrors the base filler between ${left.item.masterCode} and ${right.item.masterCode}.`);
+          findings.push({
+            ruleId: "auto-design-rule-10",
+            code: "filler-sku-missing",
+            severity: "warning",
+            title: `${widthText}" wall filler needs a filler SKU`,
+            detail: `No filler SKU in the line covers ${widthText}" in the upper row on ${label}. Placeholder FILL-${widthText} added (unpriced) to mirror the base filler below.`,
+            cabinetUid: placeholder.uid,
+            cabinetCode: placeholder.masterCode,
+          } as DesignerReviewFinding);
+          continue;
+        }
+      }
+      // Last resort (the placeholder would cross an opening): widen a neighboring plain upper to the exact stock width.
       const baseSeams = spans((p) => p.placement === "base" && !isFillerItem(p) && !isCornerItem(p)).flatMap((p) => [p.start, p.end]);
       const onSeam = (at: number) => baseSeams.some((seam) => Math.abs(seam - at) <= SEAM_TOL_IN);
       type Option = { piece: Piece; row: DesignCabinet; toRight: boolean; outerOnSeam: boolean };
@@ -178,7 +223,8 @@ export function matchUpperFillersToBaseFillers(input: {
         const replacement: PlacedCabinet = {
           uid: input.makeUid(), cabinetId: row.id, masterCode: row.masterCode, description: row.description, category: row.category, subCategory: row.subCategory,
           placement: "wall", ...wallPlacementAt(start, width, rowDepth, wallId as WallSide, room), width, depth: rowDepth, height: dim(row.height, height),
-          mountBottom: piece.item.mountBottom ?? 54, numberOfDoors: row.numberOfDoors, numberOfDrawers: row.numberOfDrawers,
+          // t1174u: the run's height and top line, never the old box's own height.
+          mountBottom: (Number(piece.item.mountBottom ?? 54) + (Number(piece.item.height) || height)) - dim(row.height, height), numberOfDoors: row.numberOfDoors, numberOfDrawers: row.numberOfDrawers,
           catalogImageUrl: row.catalogImageUrl ?? null, constructionMethod: row.constructionMethod ?? null, styleId: input.styleId,
         } as PlacedCabinet;
         if (crossesWindowOrDoor(replacement, openings, room)) continue;
@@ -193,6 +239,19 @@ export function matchUpperFillersToBaseFillers(input: {
         break;
       }
       if (!closed) {
+        const offHeight = [left, right].filter((piece) => isPlainUpper(piece.item))
+          .flatMap((piece) => offHeightUppersAtWidth(input.wallCatalog, height, piece.end - piece.start + gap, Number(piece.item.depth) || 12));
+        if (offHeight.length) {
+          findings.push({
+            ruleId: "uppers-match-bases",
+            code: "upper-width-not-at-run-height",
+            severity: "warning",
+            title: `No ${formatFillerInches(height)} tall upper in the width that closes ${label}'s gap`,
+            detail: `The line sells ${Array.from(new Set(offHeight.map((row) => row.masterCode))).join(", ")} only at another height; every upper in the run matches the run's height, so it was not used.`,
+            cabinetUid: left.item.uid,
+            cabinetCode: left.item.masterCode,
+          } as DesignerReviewFinding);
+        }
         findings.push({
           ruleId: "uppers-match-bases",
           code: "upper-filler-missing",

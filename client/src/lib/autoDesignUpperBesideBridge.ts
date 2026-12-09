@@ -17,11 +17,14 @@
  * upper such as a fridge cap, a window's 3 in clearance, the end of the wall), it takes the plain
  * uppers and loose upper fillers in between and, if open wall remains:
  *  1. widens one plain upper to a real stock width of the line (never an invented SKU), then
- *  2. closes whatever is left with ONE catalog wall filler cut to the gap (soft 3 in cap), on the
- *     side that keeps the most upper seams on the base seams below.
+ *  2. (Tom, Dec 8 2026, 7:57 PM ET, t1173u: NEVER a filler on either side of the bridge or its 3/4 in board)
+ *     the first upper always butts the board; whatever a stock width cannot close goes as ONE wall filler
+ *     (catalog, else the unpriced FILL-x placeholder: t1170u) between two uppers of the run, or at the far
+ *     end of the run when a wall end, a corner upper or a tall piece closes it (never a window, a door or a
+ *     wall-less end: t1171u). An upper that sat on a base seam keeps an edge on a base seam.
  * Candidates are ranked: least filler first, then most seams over base seams, then the least movement, then the wider box.
  * Everything is re-laid flush from the group's edge, so no wall shows. Nothing moves when the line
- * has neither a wide-enough box nor a filler for the rest; that is named for Tom instead. The bridge,
+ * has no legal way to close it; that is named in the review instead. The bridge,
  * the microwave and the range never move, so the microwave stays centered over the range.
  */
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
@@ -29,17 +32,20 @@ import { isBridgeHalfInchFiller } from "./bridgeHalfInchFillers";
 import { isProtectedCornerFiller, formatFillerInches } from "./autoDesignFillerConsolidation";
 import { isRequiredBlindCornerFillerGroupId } from "./blindCornerRequiredFiller";
 import { spanOnWall } from "./autoDesignSlideRunsToCorner";
-import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
+import { autoDesignStandardUpperRows, offHeightUppersAtWidth } from "./autoDesignWallCabinets";
 import { crossesWindowOrDoor } from "./autoDesignTightenOpenings";
 import { isThinSpacer } from "./autoDesignUpperMatch";
+import { runEndHasWall } from "./autoDesignOpenEndFillers";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
 import {
-  WALL_OPENING_CLEARANCE_IN, cabinetWall, dim, footprintDepth, isCornerCabinet, isFillerItem, isPanelItem, isRangeOrOven, isRefrigerator, wallPlacementAt, wallRunFrame,
+  WALL_OPENING_CLEARANCE_IN, cabinetWall, dim, footprintDepth, isCornerCabinet, isFillerItem, isPanelItem, isRangeOrOven, isRefrigerator, isRefrigeratorEndPanel, wallPlacementAt, wallRunFrame,
   type DesignCabinet, type PlacedCabinet, type RoomData, type WallOpening, type WallSide,
 } from "./design";
 
 const EPS = 0.06;
 const SEAM_TOL_IN = 0.3;
+/** Marker: the line sells no wall filler for the leftover, so the unpriced FILL-x placeholder goes in. */
+const PLACEHOLDER = { id: 0, masterCode: "FILL", width: "0" } as unknown as CatalogFillerCandidate;
 /** A bigger hole than a 12 in box plus the cap is a deliberate opening (window, hood run), not a sliver. */
 const MAX_OPEN_IN = 15;
 /** Soft filler cap (Tom, Dec 1 2026: "cap is 2.5 in", "3 in cap"; inch numbers are soft). */
@@ -152,16 +158,25 @@ export function widenUppersBesideBridge(input: {
           .sort((a, b) => (d > 0 ? a.start - b.start : b.end - a.end));
         const chain: Piece[] = [];
         let stop = d > 0 ? wallEnd : wallStart;
+        // What closes the far end of the run: only a wall end, a corner upper or a tall piece may take a filler there.
+        let farEndTakesFiller = runEndHasWall(wallId, d > 0 ? "end" : "start", room);
         for (const piece of beyond) {
           if (isPlainUpper(piece.item) || isLooseUpperFiller(piece.item, working, room)) { chain.push(piece); continue; }
           stop = d > 0 ? piece.start : piece.end;
+          const it = piece.item;
+          // A diagonal corner upper (the lazy Susan's DCW) starts its leg with a cabinet, never a filler (Nov 18 rule).
+          // Rich, Nov 19 2026: never a board on the refrigerator panel side, so the fridge bay (its panel, its
+          // upper) is not a far end that takes the leftover; a pantry or other tall cabinet is.
+          const fridgeSide = isRefrigerator(it) || Boolean(it.refrigeratorAssemblyId || it.refrigeratorAssemblyRole) || isRefrigeratorEndPanel(it);
+          farEndTakesFiller = !fridgeSide && ((isCornerItem(it) && !/diagonal|^DCW/i.test(`${it.masterCode} ${it.description ?? ""} ${it.cornerType ?? ""}`)) || it.placement === "tall"
+            || (isPanelItem(it) && (Number(it.height) || 0) > 40 && !isThinSpacer(it, piece.end - piece.start)));
           break;
         }
         for (const opening of input.openings ?? []) {
           if (opening.side !== wallId || (opening.kind !== "window" && opening.kind !== "door")) continue;
           const clearance = opening.kind === "window" ? WALL_OPENING_CLEARANCE_IN : 0;
-          if (d > 0 && opening.offset - clearance >= edge - EPS) stop = Math.min(stop, opening.offset - clearance);
-          if (d < 0 && opening.offset + opening.width + clearance <= edge + EPS) stop = Math.max(stop, opening.offset + opening.width + clearance);
+          if (d > 0 && opening.offset - clearance >= edge - EPS && opening.offset - clearance < stop) { stop = opening.offset - clearance; farEndTakesFiller = false; }
+          if (d < 0 && opening.offset + opening.width + clearance <= edge + EPS && opening.offset + opening.width + clearance > stop) { stop = opening.offset + opening.width + clearance; farEndTakesFiller = false; }
         }
         // Chain members past the stop (a window cut between them) are not ours.
         const inReach = chain.filter((p) => (d > 0 ? p.end <= stop + EPS : p.start >= stop - EPS));
@@ -173,7 +188,7 @@ export function widenUppersBesideBridge(input: {
         const open = reach - cabinetWidth; // loose fillers are re-cut, so their inches count as open
         if (open < 0.1 || open > MAX_OPEN_IN) continue;
         if (cabinets.some((p) => p.item.glassDoor)) continue; // no partial glass runs: leave them to the glass pass
-        const baseSeams = spans((p) => !isUpperLevel(p) && !isCornerItem(p) && !isFillerItem(p))
+        const baseSeams = spans((p) => !isUpperLevel(p) && !isCornerItem(p) && !isFillerItem(p) && !isPanelItem(p) && p.placement !== "tall" && !isRefrigerator(p))
           .flatMap((p) => [p.start, p.end]);
         const onBaseSeam = (at: number) => baseSeams.some((s) => Math.abs(s - at) <= SEAM_TOL_IN);
 
@@ -193,16 +208,23 @@ export function widenUppersBesideBridge(input: {
             const r = open - (width - w0);
             if (r < -EPS) continue;
             const needsFiller = r > 0.1;
-            const filler = needsFiller ? (r <= cap + EPS ? catalogFillerForGap(input.fillerCatalog, r, "wall") : null) : null;
-            if (needsFiller && !filler) continue;
-            // One filler, in the slot before any cabinet of the chain (slot 0 is beside the bridge board). Never after the
-            // last cabinet: that would put it against a corner or diagonal upper, a tall bay or the window clearance.
-            for (const slot of needsFiller ? ordered.map((_, index) => index) : [-1]) {
+            if (needsFiller && r > cap + EPS) continue;
+            // Tom, Dec 8 2026 (t1170u, "the cabinet line is irrelevant"): no wall filler SKU = the unpriced FILL-x placeholder.
+            const filler = needsFiller ? (catalogFillerForGap(input.fillerCatalog, r, "wall") ?? PLACEHOLDER) : null;
+            // Tom, Dec 8 2026, 7:57 PM ET (t1173u): NEVER a filler beside the bridge or its board, so never slot 0. The
+            // leftover goes between two cabinets of the run (slot 1..n-1) or to the far end of the run (slot n), and the
+            // far end only when a wall end, a corner upper or a tall piece closes it (never a window, a door or an open,
+            // wall-less end: t1171u).
+            const slots = needsFiller
+              ? ordered.map((_, index) => index).filter((index) => index > 0).concat(farEndTakesFiller ? [ordered.length] : [])
+              : [-1];
+            for (const slot of slots) {
               const layout: Plan["layout"] = [];
               ordered.forEach((entry, index) => {
                 if (index === slot) layout.push({ piece: null, width: r, filler: true });
                 layout.push({ piece: entry, width: index === k ? width : entry.end - entry.start });
               });
+              if (slot === ordered.length) layout.push({ piece: null, width: r, filler: true });
               // Seams between consecutive boxes that land on a base seam, and how far the cabinets move.
               let at = edge;
               let score = 0;
@@ -213,15 +235,18 @@ export function widenUppersBesideBridge(input: {
                 if (entry.piece) travel += Math.abs((d > 0 ? at : far) - entry.piece.start);
                 at = far;
               }
-              // A cabinet that sat on a base seam keeps one of its edges on a base seam (uppers follow the bases).
+              // Uppers follow the bases: a cabinet keeps as many edges on base seams as it had.
               let cursor = edge;
               let broke = false;
               for (const entry of layout) {
                 const far = cursor + d * entry.width;
                 if (entry.piece) {
-                  const beforeAligned = onBaseSeam(entry.piece.start) || onBaseSeam(entry.piece.end);
-                  const afterAligned = onBaseSeam(cursor) || onBaseSeam(far);
-                  if (beforeAligned && !afterAligned) broke = true;
+                  // As many of its edges stay on base seams as before (an upper matched to its base stays matched).
+                  const before = Number(onBaseSeam(entry.piece.start)) + Number(onBaseSeam(entry.piece.end));
+                  const after = Number(onBaseSeam(cursor)) + Number(onBaseSeam(far));
+                  // The widened box itself changes width, so it only has to keep one edge on a seam if it had one.
+                  const need = entry.piece === ordered[k] && Math.abs(entry.width - (entry.piece.end - entry.piece.start)) > EPS ? Math.min(before, 1) : before;
+                  if (after < need) broke = true;
                 }
                 cursor = far;
               }
@@ -232,6 +257,18 @@ export function widenUppersBesideBridge(input: {
         });
         if (!plans.length) {
           if (open >= 0.25) {
+            const offHeight = cabinets.flatMap((piece) => offHeightUppersAtWidth(input.wallCatalog, height, piece.end - piece.start + open, Number(piece.item.depth) || 12));
+            if (offHeight.length) {
+              findings.push({
+                ruleId: "uppers-match-bases",
+                code: "upper-width-not-at-run-height",
+                severity: "warning",
+                title: `No ${formatFillerInches(height)} tall upper in the width that closes the gap beside the bridge on ${label}`,
+                detail: `The line sells ${Array.from(new Set(offHeight.map((row) => row.masterCode))).join(", ")} only at another height; every upper in the run matches the run's height, so it was not used.`,
+                cabinetUid: cabinets[0]!.item.uid,
+                cabinetCode: cabinets[0]!.item.masterCode,
+              } as DesignerReviewFinding);
+            }
             findings.push({
               ruleId: "uppers-match-bases",
               code: "upper-beside-bridge-open",
@@ -251,19 +288,48 @@ export function widenUppersBesideBridge(input: {
         for (const plan of plans) {
           const target = ordered[plan.k]!;
           const placedNow: PlacedCabinet[] = [];
+          const placeholderFindings: DesignerReviewFinding[] = [];
+          // t1174u: a filler is going in where a box the line sells only at another height would have closed it exactly.
+          if (plan.filler) {
+            const offHeight = cabinets.flatMap((piece) => offHeightUppersAtWidth(input.wallCatalog, height, piece.end - piece.start + open, Number(piece.item.depth) || 12));
+            if (offHeight.length) {
+              placeholderFindings.push({
+                ruleId: "uppers-match-bases", code: "upper-width-not-at-run-height", severity: "warning",
+                title: `No ${formatFillerInches(height)} tall upper in the width that closes the gap beside the bridge on ${label}`,
+                detail: `The line sells ${Array.from(new Set(offHeight.map((row) => row.masterCode))).join(", ")} only at another height; every upper in the run matches the run's height, so a filler went in instead.`,
+                cabinetUid: cabinets[0]!.item.uid, cabinetCode: cabinets[0]!.item.masterCode,
+              } as DesignerReviewFinding);
+            }
+          }
           let at = edge;
           for (const entry of plan.layout) {
             const start = d > 0 ? at : at - entry.width;
             if (entry.filler) {
               const sample = cabinets[0]!.item;
               const f = plan.filler!;
-              placedNow.push({
-                uid: input.makeUid(), cabinetId: f.id, masterCode: f.masterCode, description: fittedCatalogFillerDescription(f, entry.width),
-                category: f.category ?? "Filler", subCategory: f.subCategory ?? "Filler", placement: "wall",
-                ...wallPlacementAt(start, entry.width, 12, wallId as WallSide, room),
-                width: entry.width, depth: 12, height: Number(sample.height) || height, mountBottom: sample.mountBottom ?? 54,
+              const fillerDepth = (Number(sample.depth) > 0 && Number(sample.depth) <= 15 ? Number(sample.depth) : 12);
+              const common = {
+                uid: input.makeUid(), placement: "wall", ...wallPlacementAt(start, entry.width, fillerDepth, wallId as WallSide, room),
+                width: entry.width, depth: fillerDepth, height: Number(sample.height) || height, mountBottom: sample.mountBottom ?? 54,
                 styleId: input.styleId, fillerBillingRole: "primary", fillerTotalWidth: entry.width, numberOfDoors: 0, numberOfDrawers: 0,
-              } as PlacedCabinet);
+              };
+              if (f === PLACEHOLDER) {
+                const widthText = String(Math.round(entry.width * 100) / 100);
+                placedNow.push({
+                  ...common, cabinetId: 0, masterCode: `FILL-${widthText}`, description: `${widthText}" wall filler (unpriced placeholder)`,
+                  category: "Filler", subCategory: "Filler", fieldModificationNote: `Line sells no wall filler SKU: unpriced placeholder, order a ${widthText}" filler`,
+                } as PlacedCabinet);
+                placeholderFindings.push({
+                  ruleId: "auto-design-rule-10", code: "filler-sku-missing", severity: "warning",
+                  title: `${widthText}" wall filler needs a filler SKU`,
+                  detail: `No filler SKU in the line covers ${widthText}" in the upper row on ${label}. Placeholder FILL-${widthText} added (unpriced) at the end of the run past the microwave bridge.`,
+                } as DesignerReviewFinding);
+              } else {
+                placedNow.push({
+                  ...common, cabinetId: f.id, masterCode: f.masterCode, description: fittedCatalogFillerDescription(f, entry.width),
+                  category: f.category ?? "Filler", subCategory: f.subCategory ?? "Filler",
+                } as PlacedCabinet);
+              }
             } else if (entry.piece) {
               const item = entry.piece.item;
               if (plan.row && entry.piece === target && Math.abs(entry.width - (target.end - target.start)) > EPS) {
@@ -273,7 +339,9 @@ export function widenUppersBesideBridge(input: {
                   uid: input.makeUid(), cabinetId: row.id, masterCode: row.masterCode, description: row.description, category: row.category,
                   subCategory: row.subCategory, placement: "wall",
                   ...wallPlacementAt(start, entry.width, rowDepth, wallId as WallSide, room),
-                  width: entry.width, depth: rowDepth, height: dim(row.height, height), mountBottom: item.mountBottom ?? 54,
+                  width: entry.width, depth: rowDepth, height: dim(row.height, height),
+                  // t1174u: the run's height and top line, never the old box's own height.
+                  mountBottom: (Number(item.mountBottom ?? 54) + (Number(item.height) || height)) - dim(row.height, height),
                   numberOfDoors: row.numberOfDoors, numberOfDrawers: row.numberOfDrawers, catalogImageUrl: row.catalogImageUrl ?? null,
                   constructionMethod: row.constructionMethod ?? null, styleId: input.styleId,
                 } as PlacedCabinet);
@@ -296,11 +364,12 @@ export function widenUppersBesideBridge(input: {
           if (clash) continue;
           if (placedNow.some((p) => crossesWindowOrDoor(p, input.openings ?? [], room))) continue;
           working = [...outside, ...placedNow];
+          findings.push(...placeholderFindings);
           const sideWord = d > 0 ? "right" : "left";
           const widened = plan.row && Math.abs(plan.width - (target.end - target.start)) > EPS
             ? `${target.item.masterCode} widened to ${plan.row.masterCode}`
             : `${target.item.masterCode} kept`;
-          notes.push(`Upper beside the microwave on ${label} (${sideWord} side): ${widened}${plan.filler ? `, ${formatFillerInches(plan.r)} ${plan.filler.masterCode} filler beside it` : ""}, so no wall shows (was ${formatFillerInches(open)} open).`);
+          notes.push(`Upper beside the microwave on ${label} (${sideWord} side): ${widened}${plan.filler ? `, the ${formatFillerInches(plan.r)} leftover as a ${plan.filler === PLACEHOLDER ? "FILL placeholder" : plan.filler.masterCode} filler ${plan.slot >= ordered.length ? "at the far end of the run" : "between two uppers"} (never beside the bridge)` : ""}, so no wall shows (was ${formatFillerInches(open)} open).`);
           for (const entry of plan.layout) {
             if (entry.piece) moves.push({ uid: entry.piece.item.uid, kind: "upper-beside-bridge", wallId, deltaAlongIn: 0 });
           }

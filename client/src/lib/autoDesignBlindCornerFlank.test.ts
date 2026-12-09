@@ -136,6 +136,13 @@ describe("blind corner flank rule — Nov 17 2026 demo kitchen", () => {
     expect(span(open!, "right").start).toBeCloseTo(27, 1);
     const bridge = placed.find((item) => item.placement === "wall" && item.masterCode === "W3012" && item.rotation === 90)!;
     expect(span(open!, "right").end).toBeCloseTo(span(bridge, "right").start, 1);
+    // Tom, Dec 8 2026 (t1173u): never a filler on either side of the bridge; the wider cabinet closes it on its own.
+    const besideBridge = placed.filter((item) => item.placement === "wall" && isFillerItem(item) && item.rotation === 90).filter((item) => {
+      const s = span(item, "right");
+      const b = span(bridge, "right");
+      return Math.abs(s.end - b.start) <= 0.3 || Math.abs(s.start - b.end) <= 0.3;
+    });
+    expect(besideBridge.map((item) => item.masterCode)).toEqual([]);
   });
 
   it("names the BBC36 corner when no base cabinet fits beside it, instead of leaving it silent", () => {

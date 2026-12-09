@@ -152,6 +152,21 @@ export function autoDesignStandardUpperRows(catalog: readonly DesignCabinet[], h
     && isStraightStandardUpper(source) && !rejectsSingleDoorTwentyFour(source));
 }
 
+/**
+ * Tom, Dec 8 2026, 8:06 PM ET (t1174u): "the height of the wall cabinet is irrelevant, should match the heights
+ * of the wall cabinets". A widened upper takes the run's height, so the width is picked first and only a real SKU
+ * at the run height is used. This names the straight uppers the line sells at a wanted width but only at another
+ * height, so the pass can report the missing size instead of quietly using a different height.
+ */
+export function offHeightUppersAtWidth(catalog: readonly DesignCabinet[], heightIn: number, widthIn: number, depthIn: number): DesignCabinet[] {
+  const atHeight = autoDesignStandardUpperRows(catalog, heightIn).some((row) => Math.abs(dim(row.width, 0) - widthIn) <= 0.06
+    && Math.abs(dim(row.depth, 0) - depthIn) <= 0.5);
+  if (atHeight) return [];
+  return catalog.filter((source) => source.id > 0 && source.placement === "wall" && isStraightStandardUpper(source)
+    && Math.abs(dim(source.width, 0) - widthIn) <= 0.06 && Math.abs(dim(source.depth, 0) - depthIn) <= 0.5
+    && Math.abs(dim(source.height, 0) - heightIn) > 0.5);
+}
+
 /** No 39 wide (or 39 tall) glass stacker exists in any line, so a 39 upper can never carry glass. */
 export const NO_GLASS_STACKER_UPPER_IN = 39;
 

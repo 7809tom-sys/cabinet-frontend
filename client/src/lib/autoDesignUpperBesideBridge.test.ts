@@ -50,7 +50,7 @@ const upperRow = (placed: readonly PlacedCabinet[], room: RoomData) => placed.fi
 
 describe("Tom's range wall (Dec 7 2026): no bare wall beside the microwave", () => {
   for (const [width, center] of [[144, 72], [138, 72], [132, 72], [144, 66]] as const) {
-    it(`${width} in wall, range at ${center}: the uppers butt the bridge and board on both sides (wider box, or one catalog filler)`, () => {
+    it(`${width} in wall, range at ${center}: never a filler beside the bridge or its board; what a wider box cannot close is named`, () => {
       const room = { width, depth: 120, ceilingHeight: 96 } as RoomData;
       const run = build(room, center, [WF]);
       const row = upperRow(run.placed, room);
@@ -65,10 +65,12 @@ describe("Tom's range wall (Dec 7 2026): no bare wall beside the microwave", () 
       const layout = JSON.stringify(row.map((entry) => [entry.code, entry.start, entry.end]));
       const nextRight = row.filter((entry) => entry.start >= right - 0.05).sort((a, b) => a.start - b.start)[0]!;
       const nextLeft = row.filter((entry) => entry.end <= left + 0.05).sort((a, b) => b.end - a.end)[0]!;
-      expect(nextRight.start - right, layout).toBeLessThan(0.1);
-      expect(left - nextLeft.end, layout).toBeLessThan(0.1);
-      // Every filler is a real catalog board, never a bare sliver.
-      for (const entry of row) if (isFillerItem(entry.item)) expect(entry.item.cabinetId, layout).toBeGreaterThan(0);
+      // Tom, Dec 8 2026, 7:57 PM ET (t1173u): NEVER a filler on either side of the bridge group (bridge, MW, 3/4 in board).
+      expect(isFillerItem(nextRight.item), layout).toBe(false);
+      expect(isFillerItem(nextLeft.item), layout).toBe(false);
+      // Any wall left beside the group is either closed by a wider box or named for Tom, never silent.
+      const open = Math.max(nextRight.start - right, left - nextLeft.end);
+      if (open >= 0.25) expect(run.reviewFindings.map((finding) => finding.code), layout).toContain("upper-beside-bridge-open");
     });
   }
 
@@ -121,20 +123,31 @@ describe("widenUppersBesideBridge", () => {
     expect(result.notes.join(" ")).toMatch(/widened to/);
   });
 
-  it("with 2 1/4 in left that no stock box covers, the cabinet stays and ONE catalog filler closes the rest", () => {
+  // Tom, Dec 8 2026, 7:57 PM ET (t1173u): never a filler beside the bridge or its board. The box butts the board and the
+  // leftover goes to the far end of the run, where a tall piece (or a wall end / corner) closes it.
+  it("with 2 1/4 in left that no stock box covers, the box butts the board and ONE filler goes to the far end, never beside the board", () => {
     const result = run(fixture(87, 9, 96), [WF]);
     const row2 = upperRow(result.placed, room).filter((entry) => entry.item.uid !== "tallstop" && entry.start > 84.5);
-    expect(row2.map(({ code }) => code)).toHaveLength(2);
-    expect(row2.some((entry) => isFillerItem(entry.item) && entry.item.cabinetId === 9001)).toBe(true);
-    expect(row2[0]!.start).toBeCloseTo(84.75, 2);
-    expect(row2[1]!.end).toBeCloseTo(96, 2);
-    expect(row2[0]!.end).toBeCloseTo(row2[1]!.start, 2);
+    expect(row2.map(({ code, start, end }) => `${code}@${start}-${end}`)).toEqual(["W0930@84.75-93.75", "WF330@93.75-96"]);
+    expect(row2[1]!.item.cabinetId).toBe(9001);
   });
 
-  it("with neither a wider box nor a filler it changes nothing and names the open wall", () => {
-    const placed = fixture(87, 9, 96);
-    const result = run(placed, []);
-    expect(topUppers(result.placed)).toEqual(topUppers(placed));
-    expect(result.findings.map((finding) => finding.code)).toContain("upper-beside-bridge-open");
+  it("no wall filler SKU: the far-end leftover is the unpriced FILL-x placeholder (Tom: the cabinet line is irrelevant)", () => {
+    const result = run(fixture(87, 9, 96), []);
+    const row2 = upperRow(result.placed, room).filter((entry) => entry.item.uid !== "tallstop" && entry.start > 84.5);
+    expect(row2.map(({ code, start, end }) => `${code}@${start}-${end}`)).toEqual(["W0930@84.75-93.75", "FILL-2.25@93.75-96"]);
+    expect(row2[1]!.item.cabinetId).toBe(0);
+    expect(result.findings.map((finding) => finding.code)).toEqual(["filler-sku-missing"]);
+  });
+
+  it("when the far end is a window or a door (no wall to take a filler), nothing moves and the open wall is named", () => {
+    for (const kind of ["window", "door"] as const) {
+      const placed = fixture(87, 9, 120);
+      const opening = { uid: kind, kind, label: kind, side: "top", offset: kind === "window" ? 99 : 96, width: 20, height: 36, sill: kind === "window" ? 42 : 0 } as WallOpening;
+      let uid = 0;
+      const result = widenUppersBesideBridge({ placed, room, wallIds: ["top", "right"], openings: [opening], heightIn: 30, wallCatalog: WALL_ROWS, fillerCatalog: [WF] as never, styleId: 1, makeUid: () => `n-${++uid}` });
+      expect(topUppers(result.placed), kind).toEqual(topUppers(placed));
+      expect(result.findings.map((finding) => finding.code), kind).toContain("upper-beside-bridge-open");
+    }
   });
 });
