@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { serverApi } from "@/lib/server-contract";
+import AdminOrderCountertopBilling from "@/components/admin/AdminOrderCountertopBilling";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -407,6 +408,8 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         </section>
 
         <OrderActivityTimeline order={order} events={orderEvents} loading={eventsQuery.isLoading} />
+
+        <AdminOrderCountertopBilling orderId={order.id} />
 
         <AdminOrderStripeBreakdown
           order={order}
