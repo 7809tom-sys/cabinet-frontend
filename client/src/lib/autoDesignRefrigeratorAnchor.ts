@@ -33,6 +33,7 @@ import {
   type WallLabel,
 } from "./autoDesignAutoBuild";
 import { buildMandatoryAutoDesignRefrigeratorBay } from "./autoDesignRefrigeratorBay";
+import type { DesignerReviewFinding } from "./designerReviewFindings";
 import { isRefrigeratorAppliance, type RefrigeratorLike } from "./autoDesignAvailability";
 
 /** The refrigerator this build adopts as a fixed anchor, or null. */
@@ -83,6 +84,8 @@ export type AnchoredRefrigeratorBay = {
   /** Full physical span the base and upper runs must leave for the bay. */
   reservation: { wall: string; start: number; end: number } | null;
   notes: string[];
+  /** Design-review findings from the bay (the cabinet above tops out off the run's line with no matching SKU). */
+  findings?: DesignerReviewFinding[];
 };
 
 /** The span the appliance alone occupies, used when no surround can be built. */
@@ -141,7 +144,7 @@ export function buildAnchoredRefrigeratorBay(input: {
   });
   if (!bay.ok) {
     notes.push(`The refrigerator surround was not added: ${bay.message} The refrigerator itself stays exactly where it is.`);
-    return { placed: [...input.placed], additions: [], reservation: floorReservation, notes };
+    return { placed: [...input.placed], additions: [], reservation: floorReservation, notes, findings: [] };
   }
 
   const frame = wallRunFrame(wall, room);
@@ -185,5 +188,6 @@ export function buildAnchoredRefrigeratorBay(input: {
     additions,
     reservation: end > start ? { wall, start, end } : floorReservation,
     notes,
+    findings: bay.findings,
   };
 }

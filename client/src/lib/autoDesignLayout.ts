@@ -1157,6 +1157,7 @@ export function runAutoDesignLayout(rawArgs: {
     working = anchoredBay.placed;
     refrigeratorReservation = anchoredBay.reservation;
     notes.push(...anchoredBay.notes);
+    reviewFindings.push(...(anchoredBay.findings ?? []));
   } else if (refrigerator) {
     const nominal = input.wallCabinetHeightIn ?? 30;
     // Budget friendly re-flow: with no end panels, a refrigerator a few inches off a free wall end slides
@@ -1191,6 +1192,7 @@ export function runAutoDesignLayout(rawArgs: {
     working = working.map((item) => (item.uid === refrigeratorBay.refrigerator.uid ? refrigeratorBay.refrigerator : item));
     anchorsByKind.set("refrigerator", refrigeratorBay.refrigerator);
     refrigeratorBayWarnings.push(...refrigeratorBay.warnings);
+    reviewFindings.push(...refrigeratorBay.findings);
     const fittedBay = fitExplicitRefrigeratorOptionPlacements(working, refrigeratorBay.additions, refrigerator.uid, room);
     // A gap under 1.5 inches beside the panels is filled. The refrigerator stays
     // where it was measured. A larger miss still stops the layout.
@@ -2882,18 +2884,19 @@ export function runAutoDesignLayout(rawArgs: {
     working = widened.placed;
     notes.push(...widened.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...widened.findings);
-    // Tom, Dec 8 2026, 4:54 PM ET (t1169u "yes"): wherever a base filler sits, the upper row gets a matching wall
-    // filler on the same seam (or the neighbor is widened when the line sells no wall filler) so no bare wall shows.
-    // Standard mode only: budget mode (Tom's fewer-fillers rules) keeps its own leftovers; reported for Tom's call.
-    const upperFillers = matchUpperFillersToBaseFillers({
-      placed: working, room, wallIds: gapWallIds, openings: workingOpenings, heightIn: upperResult.heightUsedIn,
-      wallCatalog: args.wallCatalog, fillerCatalog: catalogFillers, styleId: args.styleId, makeUid,
-      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
-    });
-    working = upperFillers.placed;
-    notes.push(...upperFillers.notes.filter((note) => !notes.includes(note)));
-    reviewFindings.push(...upperFillers.findings);
   }
+  // Tom, Dec 8 2026, 4:54 PM ET (t1169u "yes"): wherever a base filler sits, the upper row gets a matching wall
+  // filler on the same seam (catalog filler, else the unpriced FILL-x placeholder, widen only at a window or door) so
+  // no bare wall shows. Tom, Dec 9 2026, 9:21 AM ET: budget mode gets it too (same order, same open-end and
+  // fridge-panel skips). Budget mode still has no 1/2 in bridge board (Rich, Nov 19).
+  const upperFillers = matchUpperFillersToBaseFillers({
+    placed: working, room, wallIds: gapWallIds, openings: workingOpenings, heightIn: upperResult.heightUsedIn,
+    wallCatalog: args.wallCatalog, fillerCatalog: catalogFillers, styleId: args.styleId, makeUid,
+    wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+  });
+  working = upperFillers.placed;
+  notes.push(...upperFillers.notes.filter((note) => !notes.includes(note)));
+  reviewFindings.push(...upperFillers.findings);
   // Tom, Dec 8 2026, 8:06 PM ET (t1174u): every wall cabinet matches the run's height and top line, the bridges too.
   // The bridge keeps its paired height (the hood or OTR microwave sits under it) but tops out on the run's line.
   {

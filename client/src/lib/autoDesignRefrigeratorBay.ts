@@ -25,6 +25,8 @@ import {
   type WallSide,
 } from "./design";
 
+import type { DesignerReviewFinding } from "./designerReviewFindings";
+
 export type AutoDesignRefrigeratorBayResult =
   | {
       ok: true;
@@ -43,6 +45,8 @@ export type AutoDesignRefrigeratorBayResult =
       refrigeratorClampNote: string | null;
       /** Things that could not be made to fit inside the panels. Shown to the user instead of letting them stick out. */
       warnings: string[];
+      /** Design-review findings (Tom, Dec 9 2026: the cabinet over the fridge tops out above the run's line and no SKU matches). */
+      findings: DesignerReviewFinding[];
       /** Builds a source-priced end panel for one side of the given opening (used to add a missing panel back). */
       panelFor: (side: "left-panel" | "right-panel", opening: { openingStart: number; openingEnd: number }) => PlacedCabinet | null;
     }
@@ -73,6 +77,8 @@ type Input = {
 
 /** Depth of the cabinet over the refrigerator in a Budget friendly build. */
 export const BUDGET_REFRIGERATOR_CAP_DEPTH_IN = 12;
+/** The cap's top may sit this far above the run's top line before it is swapped or flagged (catalog noise). */
+const CAP_TOP_LINE_TOLERANCE_IN = 0.05;
 
 /** Tolerance when comparing a part's face to its end panels' faces. */
 export const PANEL_FIT_EPSILON_IN = 0.05;
@@ -313,7 +319,51 @@ export function buildMandatoryAutoDesignRefrigeratorBay({
   if (!capPick) {
     return { ok: false, message: `No source-priced ${fridgeWidthIn}-inch-wide (or narrower, fitting inside the panels), ${budget ? BUDGET_REFRIGERATOR_CAP_DEPTH_IN : REFRIGERATOR_CAP_DEPTH_IN}-inch-deep refrigerator cabinet above is available for the selected cabinet line, and the line has no bridge under 30 inches to use instead.` };
   }
-  const cap = capPick.cabinet;
+  // The run's own upper height: the source-priced class the build actually uses for its straight wall cabinets. The
+  // cabinet above the refrigerator lines up with those, not with the appliance datum.
+  const capHeightLineIn = Math.max(0, Number(wallCabinetHeightIn) || 30);
+  // The frame the cap's TOP must reach. Tom (Nov 15 2026) retired the forced 94-1/4" frameless line: the cap meets
+  // the run's own top (54 + the run's frameless class), like every other line.
+  const upperLineTopIn = isFramelessFortyWallHeight(wallCabinetHeightIn)
+    ? framelessWallTopDatumIn()
+    : framelessLine
+      ? framelessRunTopLineIn(capHeightLineIn)
+      : UPPER_RUN_BOTTOM_IN + capHeightLineIn;
+  const surroundDatumIn = refrigeratorSurroundElevation(room, refrigerator.height ?? 70, 0).mountBottom;
+  // Tom, Dec 9 2026 (answer to the Dec 8 question): the wall cabinet over the fridge comes down to the run's top line.
+  // Same width and depth only (the cap keeps its footprint): a real SKU whose top lands on the line with its bottom
+  // within 1 in of the clearance datum. With none, nothing is swapped: the cap stays and the design review says so.
+  let cap = capPick.cabinet;
+  const findings: DesignerReviewFinding[] = [];
+  let capTopNote: string | null = null;
+  {
+    const pickedHeight = Math.max(0, dim(cap.height, 0)) || 24;
+    const pickedBottom = Math.max(upperLineTopIn - pickedHeight, surroundDatumIn);
+    const pickedTop = pickedBottom + pickedHeight;
+    if (pickedTop > upperLineTopIn + CAP_TOP_LINE_TOLERANCE_IN) {
+      const sameFootprint = caps.filter((candidate) => candidate.id !== cap.id
+        && Math.abs(dim(candidate.width, 0) - dim(cap.width, 0)) <= 0.01
+        && Math.abs(dim(candidate.depth, 0) - dim(cap.depth, 0)) <= 0.01
+        && dim(candidate.height, 0) > 0
+        && upperLineTopIn - dim(candidate.height, 0) >= surroundDatumIn - 0.01
+        && upperLineTopIn - dim(candidate.height, 0) - surroundDatumIn <= 1 + 1e-6);
+      const match = sameFootprint.sort((a, b) => dim(b.height, 0) - dim(a.height, 0) || a.masterCode.localeCompare(b.masterCode))[0];
+      if (match) {
+        capTopNote = `${match.masterCode} (${inchLabel(dim(match.height, 0))}" H) over the refrigerator instead of ${cap.masterCode} (${inchLabel(pickedHeight)}" H) so its top meets the run's ${inchLabel(upperLineTopIn)}" line; the end panels are cut to match`;
+        cap = match;
+      } else {
+        const over = Math.round((pickedTop - upperLineTopIn) * 100) / 100;
+        findings.push({
+          ruleId: "uppers-match-bases",
+          code: "fridge-cap-top-off",
+          severity: "warning",
+          title: `The cabinet over the refrigerator tops out ${over}" above the run`,
+          detail: `${cap.masterCode} tops out at ${inchLabel(pickedTop)}" while the run's wall cabinets top out at ${inchLabel(upperLineTopIn)}". The line sells no ${dim(cap.width, 0)}" x ${dim(cap.depth, 0)}" cabinet of the height that lands on the run's line (about ${inchLabel(upperLineTopIn - surroundDatumIn)}" tall), so nothing was swapped; the end panels are cut to this cabinet.`,
+          cabinetCode: cap.masterCode,
+        } as DesignerReviewFinding);
+      }
+    }
+  }
   // Budget friendly (Tom, Nov 19 2026): no end panels at all. The bay is the appliance plus its
   // 1/2 inch clearances, the cabinet above is 12 inches deep, and nothing is clamped to a panel.
   const capDepthForBudget = Math.max(0, dim(cap.depth, 0)) || BUDGET_REFRIGERATOR_CAP_DEPTH_IN;
@@ -338,25 +388,11 @@ export function buildMandatoryAutoDesignRefrigeratorBay({
   const panelDepth = panelCut.cutDown ? panelCut.installedDepth : panelDimensions.installedDepth;
   const capDepth = Math.max(0, dim(cap.depth, 0)) || 24;
   const capHeight = Math.max(0, dim(cap.height, 0)) || 24;
-  // The run's own upper height: the source-priced class the build actually uses
-  // for its straight wall cabinets. The cabinet above the refrigerator lines up
-  // with those, not with the appliance datum.
-  const capHeightLineIn = Math.max(0, Number(wallCabinetHeightIn) || 30);
-  // The frame the cap's TOP must reach. On the frameless line that is the single
-  // 94-1/4" line (Tom, Nov 9 2026, issue #354 item 5); other lines keep 54 + height.
-  // Tom (Nov 15 2026) retired the forced 94-1/4" frameless line: the cap meets
-  // the run's own top (54 + the run's frameless class), like every other line.
-  const upperLineTopIn = isFramelessFortyWallHeight(wallCabinetHeightIn)
-    ? framelessWallTopDatumIn()
-    : framelessLine
-      ? framelessRunTopLineIn(capHeightLineIn)
-      : UPPER_RUN_BOTTOM_IN + capHeightLineIn;
   // Height rule, separate from the depth rule: the cabinet above lines up with
   // the other uppers, so its TOP lands on the run's line (54 + the selected
   // upper height) and its bottom is that line less its own height. Hanging it
   // from the 72-inch appliance datum instead pushed an 18-inch bridge to 90 and
   // left it above the run it belongs to.
-  const surroundDatumIn = refrigeratorSurroundElevation(room, refrigerator.height ?? 70, capHeight).mountBottom;
   const topAlignedBottomIn = upperLineTopIn - capHeight;
   // Lining up wins whenever the box still clears the appliance. A box that cannot
   // both reach the line and clear the appliance is lifted to the clearance datum
@@ -387,6 +423,7 @@ export function buildMandatoryAutoDesignRefrigeratorBay({
   const widthSubstituted = Math.abs(capWidth - fridgeWidthIn) > 0.01;
   const notes = [
     ...(capPick.substitutionNote ? [capPick.substitutionNote] : []),
+    ...(capTopNote ? [capTopNote] : []),
     ...(widthSubstituted ? [`No ${fridgeWidthIn}" cabinet above this refrigerator in the line; used ${cap.masterCode} (${capWidth}" wide), centered, with a filler gap each side`] : []),
     ...(pullForward ? [`Over-fridge ${cap.masterCode} pulled forward flush with the refrigerator end panel`] : []),
     ...(heightRuleCompromised ? [`${cap.masterCode} above the refrigerator is too tall to top out on the ${inchLabel(upperLineTopIn)}" upper line, so it sits at the ${inchLabel(mountBottom)}" clearance instead`] : []),
@@ -486,6 +523,7 @@ export function buildMandatoryAutoDesignRefrigeratorBay({
     refrigerator: placedRefrigerator,
     refrigeratorClampNote: clampNote,
     warnings,
+    findings: findings.map((finding) => ({ ...finding, cabinetUid: bridge.uid })),
   };
 }
 

@@ -82,6 +82,14 @@ describe("matchUpperFillersToBaseFillers", () => {
     expect(result.notes).toEqual([]);
   });
 
+  it("never mirrors a base filler onto the refrigerator end panel side (Rich, Nov 19: no board on the panel side)", () => {
+    const panel = upper("pnl", "TEP3096", 54, 0.75, { placement: "tall", category: "Panel", subCategory: "Refrigerator End Panel", description: "refrigerator end panel", customProfile: "refrigerator-end-panel", height: 84, depth: 24, mountBottom: 0 });
+    const placed = [base("b1", "B24", 27, 24), upper("w", "W2430", 27, 24), baseFiller("bf", 51, 3), base("b2", "B15", 54, 15), panel];
+    const result = run(placed, [WF]);
+    expect(result.placed).toHaveLength(placed.length);
+    expect(result.findings).toEqual([]);
+  });
+
   it("skips a spot with no upper on one side, a window's 3 in clearance, and the range bridge group's own gap", () => {
     // no upper after the filler (an open wall run, e.g. a window or nothing hung there)
     const noRight = [base("b", "3DB21", 84, 21), baseFiller("bf", 105, 3), upper("u21", row(21).masterCode, 84, 21)];
@@ -107,7 +115,7 @@ describe("Auto Design end to end (Tom, Dec 8 2026): a base filler never has bare
   const appliance = (code: string, w: number, d: number, h: number) => ({ id: 0, masterCode: code, description: code, category: "Appliance", subCategory: "Appliance", width: String(w), depth: String(d), height: String(h), placement: "appliance" }) as DesignCabinet;
   const PALETTE = [appliance("RANGE-30", 30, 25, 36), appliance("DW-24", 24, 24, 34.5), appliance("FRIDGE-36", 36, 30, 70), appliance("MW-30", 30, 15, 16)];
   const WINDOW = { uid: "win", kind: "window", label: "Window", side: "right", offset: 48, width: 36, height: 36, sill: 42 } as WallOpening;
-  function build(width: number, fillers: DesignCabinet[]) {
+  function build(width: number, fillers: DesignCabinet[], budget = false) {
     const r = { width, depth: 120, ceilingHeight: 96 } as RoomData;
     let uid = 0;
     const input = {
@@ -118,7 +126,7 @@ describe("Auto Design end to end (Tom, Dec 8 2026): a base filler never has bare
       refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36,
       refrigeratorPanels: "both", refrigeratorEnclosure: "cabinet-above", sinkWindowCenter: null,
       kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
-      intake: { ...emptyAutoDesignIntake(), construction: "new" },
+      intake: { ...emptyAutoDesignIntake(), construction: "new", preferences: budget ? ["budget-friendly"] : [] },
     } as unknown as AutoDesignInputs;
     const result = runAutoDesignLayout({
       input, room: r, openings: [WINDOW], baseCatalog: PACK.base, wallCatalog: PACK.wall, fillers: [...PACK.accessory, ...fillers],
@@ -169,5 +177,29 @@ describe("Auto Design end to end (Tom, Dec 8 2026): a base filler never has bare
       const { result, r } = build(width, [WF]);
       expect(bareOverBaseFillers(result.placed, r), `width ${width}`).toEqual([]);
     }
+  });
+
+  // Tom, Dec 9 2026, 9:21 AM ET: "Budget mode should also get the matching upper filler." Same order as standard mode.
+  describe("budget mode (Tom, Dec 9 2026)", () => {
+    const sweep = (fillers: DesignCabinet[]) => [132, 144, 156, 168].map((width) => ({ width, ...build(width, fillers, true) }));
+
+    it("a budget build leaves no base filler with bare wall above it, with or without a wall filler SKU in the line", () => {
+      for (const fillers of [[WF], []]) {
+        for (const { width, result, r } of sweep(fillers)) expect(bareOverBaseFillers(result.placed, r), `width ${width}, ${fillers.length ? "SKU" : "no SKU"}`).toEqual([]);
+      }
+    });
+
+    it("budget mode still has no 1/2 in bridge board (Rich, Nov 19) and keeps no filler beside the range bridge", () => {
+      for (const { width, result, r } of sweep([WF])) {
+        expect(result.placed.filter((p) => p.fillerForCabinetUid != null && Number(p.width) <= 0.51 && p.placement === "wall"), `width ${width}`).toEqual([]);
+        const bridge = result.placed.find((p) => p.placement === "wall" && /^W\d+12$/.test(p.masterCode) && cabinetWall(p, r) === "top");
+        if (!bridge) continue;
+        const s = wallRunOffset(bridge, "top", r);
+        const e = s + wallRunSpan(bridge, "top", r);
+        const beside = result.placed.filter((p) => p.placement === "wall" && isFillerItem(p) && cabinetWall(p, r) === "top"
+          && (Math.abs(wallRunOffset(p, "top", r) + wallRunSpan(p, "top", r) - s) < 0.05 || Math.abs(wallRunOffset(p, "top", r) - e) < 0.05));
+        expect(beside.map((p) => p.masterCode), `width ${width}`).toEqual([]);
+      }
+    });
   });
 });
