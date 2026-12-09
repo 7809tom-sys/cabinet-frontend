@@ -105,7 +105,7 @@ import {
   firstRestorableDraft,
   planGuestDraftAdoption,
 } from "@/lib/designDraftOwnership";
-import { sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
+import { isVerifiedPelicanVanityFaucet, sinkBaseOpeningWidthIn, verifiedPelicanFaucetProfile, verifiedPelicanPotFillerProfile, verifiedPelicanSinkProfileForProduct } from "@/lib/pelicanFixtureProfiles";
 import { pelicanSinkMeasurementFields } from "@/lib/pelicanSinkMeasurements";
 import {
   buildPelicanSinkOnCabinet,
@@ -338,7 +338,7 @@ import { AutoDesignRedrawGuard, autoDesignStepFailureText, runWithOneRetry } fro
 import { adjacentDishwasherCenterIn, anchorAlongStartIn, autoBuildStraightBaseCatalog, autoDesignWallNameByEngineId, buildAutoDesignWallGuides, canRunAutoDesign, closestDishwasherStart, isAutoBuildStraightSinkBaseCandidate, makeAutoDesignSixWallTrainingRoom, keepSingleAutoDesignSink, pickAutoDesignSinkBase, parseDishwasherSideChoice, planAutoDesignAutoBuild, resolveDishwasherSide, subtractAnchorRunReservations, wallLabelToEngineWallId, type AutoDesignInputs, type AutoDesignOriginCorner, type AutoDesignRunDirection, type DishwasherSideChoice } from "@/lib/autoDesignAutoBuild";
 import { autoDesignBlocksEmptyPlan, autoDesignControlState, isRefrigeratorAppliance, isSinkBasePlacement } from "@/lib/autoDesignAvailability";
 import { anchoredRefrigeratorOf, refrigeratorAnchorMeasurement } from "@/lib/autoDesignRefrigeratorAnchor";
-import { applyChosenAutoDesignFaucet, catalogFaucetSurface, defaultAutoDesignFaucet, ensureAutoDesignFaucet, ensureMandatorySinkFaucets, everySinkHasFaucet, fillAutoFaucet, isCatalogFaucet, sinkFaucetIsSatisfied, type AutoDesignFaucetProduct } from "@/lib/autoDesignFaucet";
+import { applyChosenAutoDesignFaucet, catalogFaucetSurface, defaultAutoDesignFaucet, ensureAutoDesignFaucet, ensureMandatorySinkFaucets, everySinkHasFaucet, fillAutoFaucet, isAutoDesignDeckFaucet, isCatalogFaucet, removeChosenFaucet, sinkFaucetIsSatisfied, type AutoDesignFaucetProduct } from "@/lib/autoDesignFaucet";
 import { clampSinkDragForFaucet, raiseWindowsForDeckFaucet, type FaucetWindowClearanceNote } from "@/lib/faucetPlacement";
 import { dropDuplicateAutoWindows, moveWindowsWithWallTops } from "@/lib/windowOpenings";
 import { useTransientNotice } from "@/components/design/useTransientNotice";
@@ -448,7 +448,7 @@ import type { WallBuilderDraft } from "@/components/design/WallBuilder";
 import { cabinetStackFor, fillerInsideOpenedGap, planGroupWallMove, toggleGroupMember, type GroupMoveGap } from "@/lib/cabinetGroupMove";
 import { describeFreeSpaceOnWall, planSwapForAdd } from "@/lib/cabinetSwapForAdd";
 import { deletedFillerRecords, dropResurrectedFillers, isSuppressedFiller, isSuppressedSeam, mergeDeletedFillerRecords, suppressedFillerGroupIds, type DeletedFillerRecord } from "@/lib/deletedFillerMemory";
-import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDBacksplashHit, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
+import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDBacksplashHit, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type ThreeDFixtureHit, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
 import { DesignerErrorBoundary, designerCrashDraftKey, useDesignerCrashFlush, useLastCommitted } from "@/components/design/DesignerErrorBoundary";
 import { crownTakeoffFromExposedSegments } from "@/lib/crownTakeoff";
 import { designWorkspaceViewParam, hasDesignedRoomGeometry, initialDesignWorkspaceView, threeDLeftCatalogDragPayload } from "./designTool3DWorkspace";
@@ -533,6 +533,9 @@ import { FillerAttributesDialog } from "@/components/design/FillerAttributesDial
 import { FloatingShelfAttributesDialog } from "@/components/design/FloatingShelfAttributesDialog";
 import { WindowAttributesDialog } from "@/components/design/WindowAttributesDialog";
 import { BacksplashAttributesDialog } from "@/components/design/BacksplashAttributesDialog";
+import { FlooringAttributesDialog, type FlooringCatalogOption } from "@/components/design/FlooringAttributesDialog";
+import { SinkAttributesDialog } from "@/components/design/SinkAttributesDialog";
+import { FaucetAttributesDialog } from "@/components/design/FaucetAttributesDialog";
 import { IslandAttributesDialog } from "@/components/design/IslandAttributesDialog";
 import { RefrigeratorOptionsDialog, type FridgeSurroundChoice } from "@/components/design/RefrigeratorOptionsDialog";
 import { RollOutTrayPicker } from "@/components/design/RollOutTrayPicker";
@@ -1831,6 +1834,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const sinksRef = useRef<SinkFixture[]>(sinks);
   sinksRef.current = sinks;
   const [selectedSinkUid, setSelectedSinkUid] = useState<string | null>(null);
+  /** Which part of a selected sink the Attributes button edits. */
+  const [fixtureFocus, setFixtureFocus] = useState<"sink" | "faucet" | null>(null);
+  const [selectedFlooring, setSelectedFlooring] = useState(false);
+  const [flooringAttrOpen, setFlooringAttrOpen] = useState(false);
+  const [sinkAttrOpen, setSinkAttrOpen] = useState(false);
+  const [faucetAttrOpen, setFaucetAttrOpen] = useState(false);
   // Wall pot fillers are distinct source-measured range fixtures. They never
   // reuse the sink-faucet route because they need an explicit mounting wall and
   // a project-documented finished-cooktop-to-mount datum.
@@ -3364,6 +3373,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    setBacksplashHeightMode(snapshot.backsplashHeightMode === "full-height" ? "full-height" : "standard");
 	    setSelectedBacksplash(null);
 	    setBacksplashAttrOpen(false);
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
+	    setFixtureFocus(null);
+	    setSinkAttrOpen(false);
+	    setFaucetAttrOpen(false);
 	    setSelectedUid(null);
 	    setSelectedOpeningUid(null);
 	    setSelectedSinkUid(null);
@@ -12181,14 +12195,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Auto-Design faucet picker. Same catalog the Products page and the Designer
   // surfaces picker already use: pelican.byCategory (Sinks & Faucets / Faucets)
   // plus surfaces.recommended role "faucet". No local product list.
-  const autoDesignFaucetCatalogEnabled = autoDesignAvailable && (
+  const autoDesignFaucetCatalogEnabled = sinkAttrOpen || faucetAttrOpen || (autoDesignAvailable && (
     autoDesignOpen
     || autoDesignCornerStage != null
     || autoDesignFaucetPrompt != null
     || fixturePickOpen
     || fixturePick.faucetId != null
     || sinks.some((sink) => sink.autoDesignFaucet)
-  );
+  ));
   const {
     data: pelicanFaucetCatalog,
     isLoading: pelicanFaucetCatalogLoading,
@@ -12426,13 +12440,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Sink catalog for the auto-designer pop-up. Same Pelican source the Products
   // page and the sink-base chooser already read: pelican.byCategory
   // (Sinks & Faucets / Sinks) plus the recommended sink role. No local list.
-  const autoDesignSinkCatalogEnabled = autoDesignAvailable && (
+  const autoDesignSinkCatalogEnabled = sinkAttrOpen || (autoDesignAvailable && (
     autoDesignOpen
     || autoDesignCornerStage != null
     || autoDesignSinkPrompt != null
     || fixturePickOpen
     || fixturePick.sinkId != null
-  );
+  ));
   const {
     data: pelicanSinkCatalog,
     isLoading: pelicanSinkCatalogLoading,
@@ -12489,6 +12503,25 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     return Array.from(merged.values()).sort((left, right) => left.name.localeCompare(right.name) || left.id - right.id);
   }, [pelicanSinkCatalog, recommendedSinkCatalog]);
   useEffect(() => { autoDesignSinkProductsRef.current = autoDesignSinkProducts; }, [autoDesignSinkProducts]);
+  const attributeSink = useMemo(
+    () => sinks.find((sink) => sink.uid === selectedSinkUid) ?? null,
+    [selectedSinkUid, sinks],
+  );
+  const attributeSinkBase = useMemo(
+    () => attributeSink?.cabinetUid ? placed.find((cabinet) => cabinet.uid === attributeSink.cabinetUid) ?? null : null,
+    [attributeSink, placed],
+  );
+  const attributeSinkChoices = useMemo(() => {
+    const fitting = attributeSinkBase ? sinksFittingExistingBase(autoDesignSinkProducts, attributeSinkBase) : autoDesignSinkProducts;
+    return fitting.length > 0 ? fitting : autoDesignSinkProducts;
+  }, [attributeSinkBase, autoDesignSinkProducts]);
+  const attributeFaucetChoices = useMemo(() => {
+    const vanity = sinkFamilyForBase(attributeSinkBase, roomType) === "vanity" || attributeSink?.bathroomVanitySink === true;
+    const vanityFaucets = autoDesignFaucetProducts.filter((product) => isVerifiedPelicanVanityFaucet(product.pelicanCode) || /vanity|bathroom faucet/i.test(product.name));
+    const deckFaucets = autoDesignFaucetProducts.filter(isAutoDesignDeckFaucet);
+    if (vanity && vanityFaucets.length > 0) return vanityFaucets;
+    return deckFaucets.length > 0 ? deckFaucets : autoDesignFaucetProducts;
+  }, [attributeSink, attributeSinkBase, autoDesignFaucetProducts, roomType]);
   const autoDesignSinkCatalogLoading = autoDesignSinkCatalogEnabled && (pelicanSinkCatalogLoading || recommendedSinkCatalogLoading);
   const autoDesignSinkCatalogUnavailable = autoDesignSinkCatalogEnabled
     && !autoDesignSinkCatalogLoading
@@ -13726,6 +13759,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      setGroupSelectionUids([]);
 	    }
 	    setSelectedUid(uid);
+	    if (!uid) {
+	      setSelectedFlooring(false);
+	      setFlooringAttrOpen(false);
+	    }
 	    if (uid) setCompassVisible(false);
 			    if (uid) {
 			      const cabinet = placed.find((candidate) => candidate.uid === uid);
@@ -13736,6 +13773,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        setActiveWall(cabinetWall(cabinet, room));
 	      }
 	      setSelectedSinkUid(null); setSelectedOpeningUid(null); setSelectedPonyWallUid(null);
+	      setFixtureFocus(null);
+	      setSinkAttrOpen(false);
+	      setFaucetAttrOpen(false);
+	      setSelectedFlooring(false);
+	      setFlooringAttrOpen(false);
 	      setSelectedBacksplash(null);
 	      setBacksplashAttrOpen(false);
 	    }
@@ -13751,15 +13793,28 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   }, [room, selectedUid]);
   const selectSink = useCallback((uid: string | null) => {
     setSelectedSinkUid(uid);
-    if (uid) { setSelectedUid(null); setSelectedOpeningUid(null); setSelectedPonyWallUid(null); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
+    setFixtureFocus(uid ? "sink" : null);
+    if (!uid) {
+      setSinkAttrOpen(false);
+      setFaucetAttrOpen(false);
+    }
+    if (uid) {
+      setSelectedUid(null);
+      setSelectedOpeningUid(null);
+      setSelectedPonyWallUid(null);
+      setSelectedBacksplash(null);
+      setBacksplashAttrOpen(false);
+      setSelectedFlooring(false);
+      setFlooringAttrOpen(false);
+    }
   }, []);
   const selectOpening = useCallback((uid: string | null) => {
     setSelectedOpeningUid(uid);
-    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setSelectedPonyWallUid(null); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
+    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setFixtureFocus(null); setSelectedPonyWallUid(null); setSelectedFlooring(false); setFlooringAttrOpen(false); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
   }, []);
   const selectPonyWall = useCallback((uid: string | null) => {
     setSelectedPonyWallUid(uid);
-    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setSelectedOpeningUid(null); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
+    if (uid) { setSelectedUid(null); setSelectedSinkUid(null); setFixtureFocus(null); setSelectedOpeningUid(null); setSelectedFlooring(false); setFlooringAttrOpen(false); setSelectedBacksplash(null); setBacksplashAttrOpen(false); }
   }, []);
 
 	  const commitIslandScene = useCallback((nextIsland: IslandZone, nextPlaced: PlacedCabinet[]) => {
@@ -15412,8 +15467,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    setSelectedUid(null);
 	    setSelectedOpeningUid(null);
 	    setSelectedSinkUid(null);
+	    setFixtureFocus(null);
 	    setSelectedPonyWallUid(null);
 	    setSelectedFurnUid(null);
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
 	  }, []);
 	  const selectBacksplash = useCallback((hit: ThreeDBacksplashHit | null) => {
 	    setSelectedBacksplash(hit);
@@ -15421,8 +15479,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    setSelectedUid(null);
 	    setSelectedOpeningUid(null);
 	    setSelectedSinkUid(null);
+	    setFixtureFocus(null);
 	    setSelectedPonyWallUid(null);
 	    setSelectedFurnUid(null);
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
 	  }, []);
 	  const removeSelectedBacksplash = useCallback(() => {
 	    setBacksplashEnabled(false);
@@ -15437,7 +15498,254 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  // Phones and tablets have no reliable right-click gesture. Route the visible
 	  // bottom-bar Attributes control to the same authoritative editors used by
 	  // desktop, based on the currently selected object or active wall.
+	  const sinkFromFixtureHit = useCallback((hit: ThreeDFixtureHit) => {
+	    if (hit.sinkUid) return sinksRef.current.find((sink) => sink.uid === hit.sinkUid) ?? null;
+	    if (hit.cabinetUid) return sinksRef.current.find((sink) => sink.cabinetUid === hit.cabinetUid) ?? null;
+	    return null;
+	  }, []);
+	  const clearOtherSelectionsForFixture = useCallback(() => {
+	    setSelectedUid(null);
+	    setSelectedOpeningUid(null);
+	    setSelectedPonyWallUid(null);
+	    setSelectedFurnUid(null);
+	    setSelectedBacksplash(null);
+	    setBacksplashAttrOpen(false);
+	  }, []);
+	  const openFlooringAttributes = useCallback(() => {
+	    setSelectedFlooring(true);
+	    setFlooringAttrOpen(true);
+	    setSelectedSinkUid(null);
+	    setFixtureFocus(null);
+	    setSinkAttrOpen(false);
+	    setFaucetAttrOpen(false);
+	    clearOtherSelectionsForFixture();
+	  }, [clearOtherSelectionsForFixture]);
+	  const selectFlooring = useCallback(() => {
+	    setSelectedFlooring(true);
+	    setSelectedSinkUid(null);
+	    setFixtureFocus(null);
+	    clearOtherSelectionsForFixture();
+	  }, [clearOtherSelectionsForFixture]);
+	  const openSinkAttributes = useCallback((hit: ThreeDFixtureHit | string) => {
+	    const sink = typeof hit === "string"
+	      ? sinksRef.current.find((candidate) => candidate.uid === hit) ?? null
+	      : sinkFromFixtureHit(hit);
+	    if (!sink) return;
+	    setSelectedSinkUid(sink.uid);
+	    setFixtureFocus("sink");
+	    setSinkAttrOpen(true);
+	    setFaucetAttrOpen(false);
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
+	    clearOtherSelectionsForFixture();
+	  }, [clearOtherSelectionsForFixture, sinkFromFixtureHit]);
+	  const selectSinkFixture = useCallback((hit: ThreeDFixtureHit) => {
+	    const sink = sinkFromFixtureHit(hit);
+	    if (!sink) return;
+	    setSelectedSinkUid(sink.uid);
+	    setFixtureFocus("sink");
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
+	    clearOtherSelectionsForFixture();
+	  }, [clearOtherSelectionsForFixture, sinkFromFixtureHit]);
+	  const openFaucetAttributes = useCallback((hit: ThreeDFixtureHit | string) => {
+	    const sink = typeof hit === "string"
+	      ? sinksRef.current.find((candidate) => candidate.uid === hit) ?? null
+	      : sinkFromFixtureHit(hit);
+	    if (!sink) return;
+	    setSelectedSinkUid(sink.uid);
+	    setFixtureFocus("faucet");
+	    setFaucetAttrOpen(true);
+	    setSinkAttrOpen(false);
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
+	    clearOtherSelectionsForFixture();
+	  }, [clearOtherSelectionsForFixture, sinkFromFixtureHit]);
+	  const selectFaucetFixture = useCallback((hit: ThreeDFixtureHit) => {
+	    const sink = sinkFromFixtureHit(hit);
+	    if (!sink) return;
+	    setSelectedSinkUid(sink.uid);
+	    setFixtureFocus("faucet");
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
+	    clearOtherSelectionsForFixture();
+	  }, [clearOtherSelectionsForFixture, sinkFromFixtureHit]);
+	  const openSelectedFixtureAttributes = useCallback(() => {
+	    if (selectedFlooring) {
+	      setFlooringAttrOpen(true);
+	      return;
+	    }
+	    if (selectedSinkUid && fixtureFocus === "faucet") {
+	      setFaucetAttrOpen(true);
+	      return;
+	    }
+	    if (selectedSinkUid) {
+	      setSinkAttrOpen(true);
+	    }
+	  }, [fixtureFocus, selectedFlooring, selectedSinkUid]);
+	  const applyFlooringFinish = useCallback((id: string) => {
+	    setFlooringMaterialId(id);
+	    toast.success(`${flooringMaterial(id).name} applied to the floor plan`);
+	  }, []);
+	  const applyFlooringCatalogOption = useCallback((option: FlooringCatalogOption) => {
+	    const item: SelectedSurface = {
+	      id: option.id,
+	      pelicanCode: option.pelicanCode ?? null,
+	      slug: option.slug ?? option.name,
+	      name: option.name,
+	      category: option.category ?? "Flooring",
+	      subCategory: option.subCategory ?? null,
+	      size: option.size ?? null,
+	      imageUrl: option.imageUrl ?? null,
+	      materialImageUrl: option.materialImageUrl ?? null,
+	      sellPrice: option.sellPrice ?? null,
+	      description: option.description ?? null,
+	      coverageSqFt: option.coverageSqFt ?? null,
+	    };
+	    setSelectedSurfaces((prev) => [...prev.filter((surface) => surfaceRole(surface) !== "flooring"), item]);
+	    const materialId = guessFlooringMaterialId(item);
+	    if (materialId) setFlooringMaterialId(materialId);
+	    setSurfacesOpen(false);
+	    if (isMosaicFloorProduct(item)) setMosaicFloorPrompt(item);
+	    else setFlooringAccessoryPromptFloor(item);
+	    toast.success(`${item.name} applied to the floor`);
+	  }, []);
+	  const browseFlooringCatalog = useCallback(() => {
+	    setFlooringAttrOpen(false);
+	    setSurfacesInitialCategory("Flooring");
+	    setSurfacesOpen(true);
+	  }, []);
+	  const removeFlooringFromAttributes = useCallback(() => {
+	    removeFlooring();
+	    setSelectedFlooring(false);
+	    setFlooringAttrOpen(false);
+	  }, [removeFlooring]);
+	  const replaceFixtureSurface = useCallback((previousId: number | null | undefined, next: SelectedSurface | null, stillUsed: (id: number) => boolean) => {
+	    setSelectedSurfaces((previous) => {
+	      const withoutOld = previousId != null && !stillUsed(previousId)
+	        ? previous.filter((surface) => surface.id !== previousId)
+	        : previous;
+	      if (!next || withoutOld.some((surface) => surface.id === next.id)) return withoutOld;
+	      return [...withoutOld, next];
+	    });
+	  }, []);
+	  const applySinkAttribute = useCallback((productId: number) => {
+	    const sink = attributeSink ?? sinksRef.current.find((candidate) => candidate.uid === selectedSinkUid) ?? null;
+	    const product = autoDesignSinkProductsRef.current.find((candidate) => candidate.id === productId);
+	    if (!sink || !product) return;
+	    const base = sink.cabinetUid ? placedRef.current.find((cabinet) => cabinet.uid === sink.cabinetUid) ?? null : null;
+	    const previousSinkId = sink.pelicanProductId ?? null;
+	    let nextSink: SinkFixture;
+	    if (base) {
+	      const faucetProduct = !sink.faucetRemoved && sink.pelicanFaucetProductId != null
+	        ? autoDesignFaucetProductsRef.current.find((candidate) => candidate.id === sink.pelicanFaucetProductId) ?? null
+	        : null;
+	      const placedSink = placeSinkOnBase({ base, room, roomType, product, faucet: faucetProduct });
+	      if (!placedSink.ok) {
+	        toast.error(placedSink.reason);
+	        return;
+	      }
+	      nextSink = sink.faucetRemoved ? removeChosenFaucet({ ...placedSink.sink, uid: sink.uid }) : { ...placedSink.sink, uid: sink.uid };
+	      setCabAttr(base.uid, {
+	        sinkTopType: "sink",
+	        sinkTopProductId: product.id,
+	        sinkImageUrl: product.imageUrl ?? null,
+	        faucetProductId: nextSink.pelicanFaucetProductId ?? null,
+	        faucetImageUrl: nextSink.pelicanFaucetProductImage ?? null,
+	      });
+	    } else {
+	      const profile = verifiedPelicanSinkProfileForProduct(product);
+	      if (!profile) {
+	        toast.error(`${product.name} is not a source-verified sink, so it cannot be drawn.`);
+	        return;
+	      }
+	      nextSink = {
+	        ...sink,
+	        pelicanProductId: product.id,
+	        pelicanProductName: product.name,
+	        pelicanProductImage: product.imageUrl ?? undefined,
+	        pelicanCode: product.pelicanCode ?? undefined,
+	        pelicanProfileId: profile.id,
+	        bowlShape: profile.basinShape,
+	        bowlWidth: profile.bowlWidthIn,
+	        bowlDepth: profile.bowlDepthIn,
+	        bowlHeight: profile.bowlHeightIn,
+	        bowlCount: profile.bowlCount ?? 1,
+	        exteriorHeight: profile.exteriorHeightIn,
+	        apronFront: profile.apronFront,
+	        surfaceFinish: profile.surfaceFinish,
+	      };
+	    }
+	    setSinks((current) => current.map((candidate) => candidate.uid === sink.uid ? nextSink : candidate));
+	    replaceFixtureSurface(previousSinkId, {
+	      id: product.id,
+	      pelicanCode: product.pelicanCode ?? null,
+	      slug: product.name,
+	      name: product.name,
+	      category: product.category ?? "Sinks & Faucets",
+	      subCategory: product.subCategory ?? "Sinks",
+	      size: product.size ?? null,
+	      imageUrl: product.imageUrl ?? null,
+	      sellPrice: product.sellPrice ?? null,
+	    }, (id) => sinksRef.current.some((candidate) => candidate.uid !== sink.uid && candidate.pelicanProductId === id));
+	    toast.success(`${product.name} applied to this sink`);
+	  }, [attributeSink, replaceFixtureSurface, room, roomType, selectedSinkUid, setCabAttr]);
+	  const applyFaucetAttribute = useCallback((productId: number) => {
+	    const sink = attributeSink ?? sinksRef.current.find((candidate) => candidate.uid === selectedSinkUid) ?? null;
+	    const product = autoDesignFaucetProductsRef.current.find((candidate) => candidate.id === productId);
+	    if (!sink || !product) return;
+	    if (!verifiedPelicanFaucetProfile(product.pelicanCode)) {
+	      toast.error(`${product.name} is not a source-verified faucet, so it cannot be drawn.`);
+	      return;
+	    }
+	    const previousId = sink.pelicanFaucetProductId ?? null;
+	    const nextSink = applyChosenAutoDesignFaucet(sink, product);
+	    setSinks((current) => current.map((candidate) => candidate.uid === sink.uid ? nextSink : candidate));
+	    if (sink.cabinetUid) {
+	      setCabAttr(sink.cabinetUid, { faucetProductId: product.id, faucetImageUrl: product.imageUrl ?? null });
+	    }
+	    autoDesignOwnedFaucetIdsRef.current.add(product.id);
+	    replaceFixtureSurface(
+	      previousId,
+	      catalogFaucetSurface(product),
+	      (id) => sinksRef.current.some((candidate) => candidate.uid !== sink.uid && candidate.pelicanFaucetProductId === id && !candidate.faucetRemoved),
+	    );
+	    toast.success(`${product.name} applied to this faucet`);
+	  }, [attributeSink, replaceFixtureSurface, selectedSinkUid, setCabAttr]);
+	  const removeFaucetFromAttributes = useCallback((uid: string) => {
+	    const sink = sinksRef.current.find((candidate) => candidate.uid === uid);
+	    if (!sink) return;
+	    const previousId = sink.pelicanFaucetProductId ?? null;
+	    setSinks((current) => current.map((candidate) => candidate.uid === uid ? removeChosenFaucet(candidate) : candidate));
+	    if (sink.cabinetUid) setCabAttr(sink.cabinetUid, { faucetProductId: null, faucetImageUrl: null });
+	    if (previousId != null) autoDesignOwnedFaucetIdsRef.current.add(previousId);
+	    replaceFixtureSurface(
+	      previousId,
+	      null,
+	      (id) => sinksRef.current.some((candidate) => candidate.uid !== uid && candidate.pelicanFaucetProductId === id && !candidate.faucetRemoved),
+	    );
+	    setFaucetAttrOpen(false);
+	    toast.success("Faucet removed. Undo puts it back.");
+	  }, [replaceFixtureSurface, setCabAttr]);
+	  const removeSinkFromAttributes = useCallback((uid: string) => {
+	    deleteSink(uid);
+	    setSinkAttrOpen(false);
+	    setFaucetAttrOpen(false);
+	    setFixtureFocus(null);
+	  }, [deleteSink]);
 	  const openMobileAttributes = useCallback(() => {
+	    if (selectedFlooring) {
+	      setFlooringAttrOpen(true);
+	      return;
+	    }
+	    if (selectedSinkUid && fixtureFocus === "faucet") {
+	      setFaucetAttrOpen(true);
+	      return;
+	    }
+	    if (selectedSinkUid) {
+	      setSinkAttrOpen(true);
+	      return;
+	    }
 	    if (selectedBacksplash) {
 	      setBacksplashAttrOpen(true);
 	      return;
@@ -15468,7 +15776,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      return;
 	    }
 	    openWallSettings(activeWall);
-	  }, [activeWall, island, openAttributes, openWallSettings, openWindowAttributes, openDoorAttributes, openings, selectedBacksplash, selectedOpeningUid, selectedUid]);
+	  }, [activeWall, fixtureFocus, island, openAttributes, openWallSettings, openWindowAttributes, openDoorAttributes, openings, selectedBacksplash, selectedFlooring, selectedOpeningUid, selectedSinkUid, selectedUid]);
 	  const requestFillerAction = useCallback((uid: string) => {
     if (!openFillerAttributes(uid)) requestSmallGapFiller(uid);
   }, [openFillerAttributes, requestSmallGapFiller]);
@@ -16388,6 +16696,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       if ((e.key === "Delete" || e.key === "Backspace") && selectedBacksplash) {
         e.preventDefault();
         removeSelectedBacksplash();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && fixtureFocus === "faucet" && selectedSinkUid) {
+        e.preventDefault();
+        removeFaucetFromAttributes(selectedSinkUid);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedFlooring) {
+        e.preventDefault();
+        removeFlooringFromAttributes();
       } else if ((e.key === "Delete" || e.key === "Backspace") && selectedOpeningUid) {
         e.preventDefault();
         deleteOpening(selectedOpeningUid);
@@ -16427,6 +16741,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         setSelectedUid(null);
         setSelectedOpeningUid(null);
         setSelectedSinkUid(null);
+        setFixtureFocus(null);
+        setSinkAttrOpen(false);
+        setFaucetAttrOpen(false);
+        setSelectedFlooring(false);
+        setFlooringAttrOpen(false);
         setSelectedPonyWallUid(null);
         setSelectedBacksplash(null);
         setBacksplashAttrOpen(false);
@@ -16435,7 +16754,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedUid, deleteCabinet, selectedOpeningUid, deleteOpening, selectedSinkUid, deleteSink, selectedPonyWallUid, selectedBacksplash, removeSelectedBacksplash, measureMode, rotateSelected, swingSelected, nudgeSelected, selectSelectedStack, cabinetsLocked]);
+  }, [selectedUid, deleteCabinet, selectedOpeningUid, deleteOpening, selectedSinkUid, deleteSink, fixtureFocus, removeFaucetFromAttributes, selectedFlooring, removeFlooringFromAttributes, selectedPonyWallUid, selectedBacksplash, removeSelectedBacksplash, measureMode, rotateSelected, swingSelected, nudgeSelected, selectSelectedStack, cabinetsLocked]);
 
   const dragDataRef = useState<{ current: DesignCabinet | null }>(() => ({ current: null }))[0];
 
@@ -18106,6 +18425,29 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }));
   }, [placed, liveMasterCabinets]);
 
+  const { data: flooringAttributeCatalog, isLoading: flooringAttributeCatalogLoading } = trpc.surfaces.recommended.useQuery(
+    { role: "flooring", limit: 24, affiliateSlug: affiliateSlug ?? undefined },
+    { enabled: flooringAttrOpen, staleTime: 60_000 },
+  );
+  const flooringAttributeOptions = useMemo<FlooringCatalogOption[]>(() => (
+    (flooringAttributeCatalog ?? []).flatMap((item) => {
+      if (!item?.id || !item.name) return [];
+      return [{
+        id: item.id,
+        name: item.name,
+        pelicanCode: item.pelicanCode ?? null,
+        slug: item.slug ?? null,
+        category: item.category ?? "Flooring",
+        subCategory: item.subCategory ?? null,
+        imageUrl: item.imageUrl ?? null,
+        materialImageUrl: item.materialImageUrl ?? null,
+        sellPrice: item.sellPrice ?? null,
+        size: item.size ?? null,
+        description: item.description ?? null,
+        coverageSqFt: item.coverageSqFt ?? null,
+      }];
+    })
+  ), [flooringAttributeCatalog]);
   const activeFlooringSurface = useMemo(
     () => [...selectedSurfaces].reverse().find((surface) => surfaceRole(surface) === "flooring") ?? null,
     [selectedSurfaces],
@@ -18340,9 +18682,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         if (uid) {
           setSelectedUid(null);
           setSelectedSinkUid(null);
+          setFixtureFocus(null);
           setSelectedOpeningUid(null);
           setSelectedBacksplash(null);
           setBacksplashAttrOpen(false);
+          setSelectedFlooring(false);
+          setFlooringAttrOpen(false);
         }
       }}
       onRemoveFurniture={(uid) => {
@@ -18380,6 +18725,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      onOpenDoorEditor={openDoorAttributes}
 	      onOpenBacksplashEditor={openBacksplashAttributes}
 	      onSelectBacksplash={selectBacksplash}
+	      onOpenFlooringEditor={openFlooringAttributes}
+	      onSelectFlooring={selectFlooring}
+	      onOpenSinkEditor={openSinkAttributes}
+	      onSelectSink={selectSinkFixture}
+	      onOpenFaucetEditor={openFaucetAttributes}
+	      onSelectFaucet={selectFaucetFixture}
+	      fixtureAttributes={selectedFlooring ? { kind: "flooring", label: activeFlooringSurface?.name ?? (flooringMaterialId ? flooringMaterial(flooringMaterialId).name : "Flooring") } : selectedSinkUid && fixtureFocus === "faucet" ? { kind: "faucet", label: attributeSink?.pelicanFaucetProductName || "Faucet" } : selectedSinkUid ? { kind: "sink", label: attributeSink?.pelicanProductName || "Sink" } : null}
+	      onOpenFixtureAttributes={openSelectedFixtureAttributes}
 	      onSnapGlassCabinetToFront={cabinetsLocked ? undefined : snapGlassCabinetToFront}
       onRotateCabinet={rotateCabinet}
       onRemoveCabinet={deleteCabinet}
@@ -20420,6 +20773,25 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           canvas space by moving cabinet editing into a bottom sheet. Canvas-only
           mode hides it: the viewer keeps its own selected-cabinet dock, and the
           selection itself is untouched. */}
+      {!isMobile && !measureMode && !canvasOnly && !selectedCab && (selectedFlooring || selectedSinkUid) && (
+        <div data-testid="fixture-selection-toolbar" className="border-b border-border bg-[#f7f5f0] px-4 py-1.5 flex items-center gap-3 shrink-0">
+          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+            Selected <span className="font-semibold text-foreground">{selectedFlooring ? "Flooring" : fixtureFocus === "faucet" ? "Faucet" : "Sink"}</span>
+            <span className="ml-1 hidden sm:inline text-foreground/70">— {selectedFlooring ? (activeFlooringSurface?.name ?? (flooringMaterialId ? flooringMaterial(flooringMaterialId).name : "Default floor")) : fixtureFocus === "faucet" ? (attributeSink?.pelicanFaucetProductName || "Faucet") : (attributeSink?.pelicanProductName || "Sink")}</span>
+          </span>
+          <Button
+            type="button"
+            data-testid="desktop-fixture-attributes-trigger"
+            variant="outline"
+            size="sm"
+            className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold"
+            onClick={openSelectedFixtureAttributes}
+            title="Open attributes for this selection"
+          >
+            <Wrench className="h-3.5 w-3.5" /> Attributes
+          </Button>
+        </div>
+      )}
       {((!isMobile && selectedCab) || selectedOpening || drawMode) && !measureMode && !canvasOnly && (
         <div className="border-b border-border bg-[#f7f5f0] px-4 py-1.5 flex items-center gap-3 flex-wrap shrink-0 max-h-[120px] overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0">
           {selectedCab && !drawMode && !isMobile && (
@@ -22402,6 +22774,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              potFillers={potFillers}
               selectedSinkUid={selectedSinkUid}
               onSelectSink={selectSink}
+              onSelectFaucet={(uid) => { setSelectedSinkUid(uid); setFixtureFocus("faucet"); setSelectedFlooring(false); setSelectedUid(null); }}
+              onOpenSinkAttributes={openSinkAttributes}
+              onOpenFaucetAttributes={openFaucetAttributes}
+              onOpenFlooringAttributes={openFlooringAttributes}
               onAutoDesignFaucetClick={openAutoDesignFaucetPicker}
               onMoveSink={moveSink}
               onDropToFloor={dropToFloor}
@@ -22738,6 +23114,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              potFillers={potFillers}
 	              selectedSinkUid={selectedSinkUid}
 	              onSelectSink={selectSink}
+	              onSelectFaucet={(uid) => { setSelectedSinkUid(uid); setFixtureFocus("faucet"); setSelectedFlooring(false); setSelectedUid(null); }}
+	              onOpenSinkAttributes={openSinkAttributes}
+	              onOpenFaucetAttributes={openFaucetAttributes}
+	              onOpenFlooringAttributes={openFlooringAttributes}
               onAutoDesignFaucetClick={openAutoDesignFaucetPicker}
               onMoveSink={moveSink}
               onDropToFloor={dropToFloor}
@@ -24601,7 +24981,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              icon={<Wrench className="h-5 w-5" />}
 	              label="Attributes"
 	              testId="mobile-designer-attributes"
-	              active={attrOpen || windowAttrOpen || islandAttributesOpen || wallSettingsOpen}
+	              active={attrOpen || windowAttrOpen || islandAttributesOpen || wallSettingsOpen || flooringAttrOpen || sinkAttrOpen || faucetAttrOpen}
 	              disabled={measureMode}
 	              onClick={openMobileAttributes}
 	            />
@@ -25142,6 +25522,40 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           onHeightModeChange={setBacksplashHeightMode}
           onChangeTile={changeBacksplashTile}
           onDelete={removeSelectedBacksplash}
+        />
+        <FlooringAttributesDialog
+          open={flooringAttrOpen}
+          onOpenChange={setFlooringAttrOpen}
+          materialName={activeFlooringSurface?.name ?? null}
+          finishId={flooringMaterialId}
+          catalog={flooringAttributeOptions}
+          catalogLoading={flooringAttributeCatalogLoading}
+          selectedCatalogId={activeFlooringSurface?.id ?? null}
+          onSelectFinish={applyFlooringFinish}
+          onSelectCatalog={applyFlooringCatalogOption}
+          onBrowseCatalog={browseFlooringCatalog}
+          onRemove={removeFlooringFromAttributes}
+          canRemove={Boolean(activeFlooringSurface || flooringMaterialId)}
+        />
+        <SinkAttributesDialog
+          open={sinkAttrOpen}
+          onOpenChange={setSinkAttrOpen}
+          currentName={attributeSink?.pelicanProductName ?? null}
+          sinks={attributeSinkChoices}
+          loading={autoDesignSinkCatalogLoading && sinkAttrOpen}
+          selectedId={attributeSink?.pelicanProductId ?? null}
+          onSelect={applySinkAttribute}
+          onRemove={() => { if (selectedSinkUid) removeSinkFromAttributes(selectedSinkUid); }}
+        />
+        <FaucetAttributesDialog
+          open={faucetAttrOpen}
+          onOpenChange={setFaucetAttrOpen}
+          currentName={attributeSink?.pelicanFaucetProductName ?? null}
+          faucets={attributeFaucetChoices}
+          loading={autoDesignFaucetCatalogLoading && faucetAttrOpen}
+          selectedId={attributeSink?.faucetRemoved ? null : attributeSink?.pelicanFaucetProductId ?? null}
+          onSelect={applyFaucetAttribute}
+          onRemove={() => { if (selectedSinkUid) removeFaucetFromAttributes(selectedSinkUid); }}
         />
         <WindowAttributesDialog
 		        opening={windowAttrUid ? openings.find((opening) => opening.uid === windowAttrUid) ?? null : null}
@@ -27298,9 +27712,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   if (uid) {
                     setSelectedUid(null);
                     setSelectedSinkUid(null);
+                    setFixtureFocus(null);
                     setSelectedOpeningUid(null);
                     setSelectedBacksplash(null);
                     setBacksplashAttrOpen(false);
+                    setSelectedFlooring(false);
+                    setFlooringAttrOpen(false);
                   }
                 }}
                 onRemoveFurniture={(uid) => {
@@ -27321,6 +27738,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                onOpenDoorEditor={openDoorAttributes}
 	                onOpenBacksplashEditor={openBacksplashAttributes}
 	                onSelectBacksplash={selectBacksplash}
+	                onOpenFlooringEditor={openFlooringAttributes}
+	                onSelectFlooring={selectFlooring}
+	                onOpenSinkEditor={openSinkAttributes}
+	                onSelectSink={selectSinkFixture}
+	                onOpenFaucetEditor={openFaucetAttributes}
+	                onSelectFaucet={selectFaucetFixture}
+	                fixtureAttributes={selectedFlooring ? { kind: "flooring", label: activeFlooringSurface?.name ?? (flooringMaterialId ? flooringMaterial(flooringMaterialId).name : "Flooring") } : selectedSinkUid && fixtureFocus === "faucet" ? { kind: "faucet", label: attributeSink?.pelicanFaucetProductName || "Faucet" } : selectedSinkUid ? { kind: "sink", label: attributeSink?.pelicanProductName || "Sink" } : null}
+	                onOpenFixtureAttributes={openSelectedFixtureAttributes}
 		                onSnapGlassCabinetToFront={cabinetsLocked ? undefined : snapGlassCabinetToFront}
 	                onSaveToAccount={() => setSaveSignal((signal) => signal + 1)}
 	                onSyncCart={syncThreeDOrderWithCart}

@@ -21,7 +21,7 @@ import { useThreeDRendererRecovery } from "./useThreeDRendererRecovery";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { DenoiseMaterial, WebGLPathTracer } from "three-gpu-pathtracer";
 import { buildPublicDesignViewUrl } from "@/lib/designShare";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, CheckCircle2, ChevronDown, Download, Eye, FileDown, Info, LoaderCircle, Magnet, Mail, Maximize2, Minimize2, Minus, Move3D, Palette, PanelTop, Plus, Printer, RefreshCw, Rotate3D, Save, Share2, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Camera, CheckCircle2, ChevronDown, Download, Eye, FileDown, Info, LoaderCircle, Magnet, Mail, Maximize2, Minimize2, Minus, Move3D, Palette, PanelTop, Plus, Printer, RefreshCw, Rotate3D, Save, Share2, Sparkles, Trash2, Wrench } from "lucide-react";
 import { immersiveToggleLabel } from "@/lib/designerImmersive";
 import {
   THREE_D_FLOATING_COLUMN_TEST_ID,
@@ -1847,6 +1847,11 @@ export function threeDTouchTapOpensBacksplash(pointerType: string, travelPx: num
   return pointerType !== "mouse" && threeDPointerSelectsCabinet("up", travelPx);
 }
 
+/** Same stationary-tap rule for a sink or faucet. A mouse click only selects. */
+export function threeDTouchTapOpensFixture(pointerType: string, travelPx: number): boolean {
+  return threeDTouchTapOpensBacksplash(pointerType, travelPx);
+}
+
 export type ThreeDRightPointerGesture = "none" | "context" | "drag";
 export function threeDRightPointerGesture(button: number, travelPx: number, hasMovableCabinet: boolean): ThreeDRightPointerGesture {
   if (button !== 2 || !hasMovableCabinet) return "none";
@@ -2082,6 +2087,21 @@ interface Props {
   onOpenBacksplashEditor?: (hit: ThreeDBacksplashHit) => void;
   /** Selects that run so Delete removes it without opening the dialog. */
   onSelectBacksplash?: (hit: ThreeDBacksplashHit | null) => void;
+  /** Right-click or double-click on empty floor. A single click does not use this. */
+  onOpenFlooringEditor?: () => void;
+  /** Selects the floor so the Attributes button can reopen Flooring attributes. */
+  onSelectFlooring?: () => void;
+  /** Opens Sink attributes for the basin under the pointer. */
+  onOpenSinkEditor?: (hit: ThreeDFixtureHit) => void;
+  /** Selects that sink without opening the dialog (mouse click). */
+  onSelectSink?: (hit: ThreeDFixtureHit) => void;
+  /** Opens Faucet attributes for the faucet under the pointer. */
+  onOpenFaucetEditor?: (hit: ThreeDFixtureHit) => void;
+  /** Selects that faucet without opening the dialog (mouse click). */
+  onSelectFaucet?: (hit: ThreeDFixtureHit) => void;
+  /** Compact Attributes control while a floor, sink, or faucet is the selection. */
+  fixtureAttributes?: { kind: "flooring" | "sink" | "faucet"; label: string } | null;
+  onOpenFixtureAttributes?: () => void;
   /** Opens the host Designer's measured, catalog-backed add or edit filler choices. */
   onRequestFiller?: (uid: string) => void;
   /** Moves an eligible glass stacker flush with the front of its deeper parent cabinet. */
@@ -3504,6 +3524,151 @@ export function threeDBacksplashHitFromIntersections(
     if (threeDFurnitureHitFromObject(object)) return null;
     const backsplash = threeDBacksplashHitFromObject(object);
     if (backsplash) return backsplash;
+  }
+  return null;
+}
+
+/** A sink basin or the faucet mounted on it. `cabinetUid` covers a farmhouse faucet drawn on the cabinet. */
+export type ThreeDFixtureHit = {
+  sinkUid: string | null;
+  cabinetUid: string | null;
+};
+
+function threeDUserDataFlag(data: Record<string, unknown>, key: string): boolean {
+  return data[key] === true;
+}
+
+/** Faucet parts, including the deck plate and a farmhouse spout drawn on the cabinet. */
+export function threeDObjectIsFaucet(object: THREE.Object3D): boolean {
+  const data = object.userData ?? {};
+  return object.name === "faucet-pick"
+    || threeDUserDataFlag(data, "faucetPick")
+    || threeDUserDataFlag(data, "sinkFaucet")
+    || threeDUserDataFlag(data, "sinkFaucetSpout")
+    || threeDUserDataFlag(data, "sinkFaucetBase")
+    || threeDUserDataFlag(data, "sinkFaucetHandle")
+    || threeDUserDataFlag(data, "sinkFaucetHandleBase")
+    || threeDUserDataFlag(data, "sinkFaucetSprayHead")
+    || threeDUserDataFlag(data, "sinkFaucetSwingJoint")
+    || threeDUserDataFlag(data, "sinkFaucetArc")
+    || threeDUserDataFlag(data, "sinkFaucetBridgeRail")
+    || threeDUserDataFlag(data, "sinkFaucetSideSprayBase")
+    || threeDUserDataFlag(data, "sinkFaucetSideSprayHead")
+    || threeDUserDataFlag(data, "sinkDeckPlate")
+    || threeDUserDataFlag(data, "farmhouseSinkFaucetPost")
+    || threeDUserDataFlag(data, "farmhouseSinkFaucetSpout")
+    || threeDUserDataFlag(data, "wallMountedSinkFaucet")
+    || threeDUserDataFlag(data, "wallMountedSinkFaucetSpout")
+    || threeDUserDataFlag(data, "wallMountedSinkFaucetEscutcheon")
+    || threeDUserDataFlag(data, "wallMountedSinkFaucetHandle")
+    || threeDUserDataFlag(data, "wallMountedSinkFaucetBridge")
+    || threeDUserDataFlag(data, "wallMountedSinkFaucetAerator")
+    || threeDUserDataFlag(data, "manufacturerFaucetMesh");
+}
+
+export function threeDFaucetHitFromObject(object: THREE.Object3D): ThreeDFixtureHit | null {
+  let node: THREE.Object3D | null = object;
+  let sinkUid: string | null = null;
+  let cabinetUid: string | null = null;
+  let faucet = false;
+  while (node) {
+    const data = node.userData ?? {};
+    if (!sinkUid && typeof data.sinkUid === "string") sinkUid = data.sinkUid;
+    if (!cabinetUid && typeof data.placedUid === "string") cabinetUid = data.placedUid;
+    if (threeDObjectIsFaucet(node)) faucet = true;
+    node = node.parent;
+  }
+  if (!faucet || (!sinkUid && !cabinetUid)) return null;
+  return { sinkUid, cabinetUid };
+}
+
+/** Basin, rim, and grid. A faucet part is not a sink hit. */
+export function threeDSinkHitFromObject(object: THREE.Object3D): ThreeDFixtureHit | null {
+  if (threeDFaucetHitFromObject(object)) return null;
+  let node: THREE.Object3D | null = object;
+  while (node) {
+    const data = node.userData ?? {};
+    const sinkUid = typeof data.sinkUid === "string" ? data.sinkUid : null;
+    if (sinkUid && (
+      data.sinkFixtureGroup === true
+      || data.sinkBowl === true
+      || data.sinkRim === true
+      || data.sinkBowlFloor === true
+      || data.sinkDrain === true
+      || data.openSinkCutout === true
+      || data.fixtureDetail === true
+      || data.sinkBottomGrid === true
+    )) {
+      return { sinkUid, cabinetUid: typeof data.placedUid === "string" ? data.placedUid : null };
+    }
+    node = node.parent;
+  }
+  return null;
+}
+
+export function threeDFloorHitFromObject(object: THREE.Object3D): boolean {
+  let node: THREE.Object3D | null = object;
+  while (node) {
+    if (node.userData?.roomFloor === true || node.name === "flooring-surface") return true;
+    node = node.parent;
+  }
+  return false;
+}
+
+function threeDHitBlocksFloor(object: THREE.Object3D): boolean {
+  if (threeDFaucetHitFromObject(object) || threeDSinkHitFromObject(object)) return true;
+  if (threeDCabinetHitFromObject(object)?.uid) return true;
+  if (threeDOpeningHitFromObject(object) || threeDFurnitureHitFromObject(object) || threeDBacksplashHitFromObject(object)) return true;
+  const data = object.userData ?? {};
+  return data.roomWall === true || data.countertop === true || data.countertopUpstand === true || data.selectedSurfaceRole === "countertop";
+}
+
+/**
+ * The floor only when the ray does not hit a cabinet, sink, faucet, opening,
+ * fixture, backsplash, wall, or counter first. Invisible plan underlays are skipped.
+ */
+export function threeDFloorHitFromIntersections(
+  intersections: Array<Pick<THREE.Intersection, "object">>,
+): boolean {
+  for (const intersection of intersections) {
+    const object = intersection.object;
+    if (!threeDObjectShown(object)) continue;
+    if (threeDHitIsDecorativeEdge(object)) continue;
+    if (object.userData?.hybridPlanUnderlay === true) continue;
+    if (threeDHitBlocksFloor(object)) return false;
+    if (threeDFloorHitFromObject(object)) return true;
+  }
+  return false;
+}
+
+export function threeDFaucetHitFromIntersections(
+  intersections: Array<Pick<THREE.Intersection, "object">>,
+): ThreeDFixtureHit | null {
+  for (const intersection of intersections) {
+    const object = intersection.object;
+    if (!threeDObjectShown(object) && object.userData?.faucetPick !== true) continue;
+    if (threeDHitIsDecorativeEdge(object)) continue;
+    const faucet = threeDFaucetHitFromObject(object);
+    if (faucet) return faucet;
+    if (threeDSinkHitFromObject(object)) return null;
+    if (threeDCabinetHitFromObject(object)?.uid) return null;
+    if (threeDOpeningHitFromObject(object) || threeDFurnitureHitFromObject(object) || threeDBacksplashHitFromObject(object)) return null;
+  }
+  return null;
+}
+
+export function threeDSinkHitFromIntersections(
+  intersections: Array<Pick<THREE.Intersection, "object">>,
+): ThreeDFixtureHit | null {
+  for (const intersection of intersections) {
+    const object = intersection.object;
+    if (!threeDObjectShown(object)) continue;
+    if (threeDHitIsDecorativeEdge(object)) continue;
+    if (threeDFaucetHitFromObject(object)) return null;
+    const sink = threeDSinkHitFromObject(object);
+    if (sink) return sink;
+    if (threeDCabinetHitFromObject(object)?.uid) return null;
+    if (threeDOpeningHitFromObject(object) || threeDFurnitureHitFromObject(object) || threeDBacksplashHitFromObject(object)) return null;
   }
   return null;
 }
@@ -12093,6 +12258,9 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   if (rotatesFixture) root.add(fixtureRoot);
   const ownedFixtureNodes: THREE.Object3D[] = [];
   const addFixtureNode = (node: THREE.Object3D) => {
+    node.traverse((child) => {
+      child.userData = { ...child.userData, sinkUid: sink.uid };
+    });
     ownedFixtureNodes.push(node);
     if (!rotatesFixture) {
       root.add(node);
@@ -15251,7 +15419,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -16086,6 +16254,8 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	      floorGeometry,
 	      floorSurfaceMaterial,
 	    );
+    floor.name = "flooring-surface";
+    floor.userData = { roomFloor: true, selectableFlooring: true };
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.08;
     floor.receiveShadow = false;
@@ -17002,6 +17172,56 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     return true;
   };
 
+  const raycastCatalogAndFloor = (clientX: number, clientY: number) => {
+    const renderer = rendererRef.current;
+    const camera = cameraRef.current;
+    const root = catalogRootRef.current;
+    const scene = sceneRef.current;
+    if (!renderer || !camera) return [];
+    const bounds = renderer.domElement.getBoundingClientRect();
+    const pointer = new THREE.Vector2(((clientX - bounds.left) / bounds.width) * 2 - 1, -((clientY - bounds.top) / bounds.height) * 2 + 1);
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(pointer, camera);
+    const hits = root ? raycaster.intersectObjects(root.children, true) : [];
+    const floor = scene?.children.find((child) => child.userData?.roomFloor === true || child.name === "flooring-surface");
+    if (floor) hits.push(...raycaster.intersectObject(floor, true));
+    hits.sort((left, right) => left.distance - right.distance);
+    return hits;
+  };
+
+  const clearCabinetPick = () => {
+    setSelectedCabinet(null);
+    setMovePanelOpen(false);
+    setPlacedItemMenu(null);
+  };
+
+  const openFaucetAtPoint = (clientX: number, clientY: number): boolean => {
+    const hit = threeDFaucetHitFromIntersections(raycastCatalogAndFloor(clientX, clientY));
+    if (!hit || !onOpenFaucetEditor) return false;
+    clearCabinetPick();
+    onSelectFaucet?.(hit);
+    onOpenFaucetEditor(hit);
+    return true;
+  };
+
+  const openSinkAtPoint = (clientX: number, clientY: number): boolean => {
+    const hit = threeDSinkHitFromIntersections(raycastCatalogAndFloor(clientX, clientY));
+    if (!hit || !onOpenSinkEditor) return false;
+    clearCabinetPick();
+    onSelectSink?.(hit);
+    onOpenSinkEditor(hit);
+    return true;
+  };
+
+  const openFlooringAtPoint = (clientX: number, clientY: number): boolean => {
+    if (!onOpenFlooringEditor) return false;
+    if (!threeDFloorHitFromIntersections(raycastCatalogAndFloor(clientX, clientY))) return false;
+    clearCabinetPick();
+    onSelectFlooring?.();
+    onOpenFlooringEditor();
+    return true;
+  };
+
   const openDoorAtPoint = (clientX: number, clientY: number): boolean => {
     const hit = inspectOpeningAtPoint(clientX, clientY);
     if (hit?.kind !== "door" || !onOpenDoorEditor) return false;
@@ -17127,8 +17347,12 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	  if ((event.target as Element | null)?.closest?.("[data-ui-overlay]")) return;
 	  pointerStartRef.current = { x: event.clientX, y: event.clientY, button: event.button };
     if (event.button !== 2 || !onMoveCabinetTo) return;
-    // A right-click that lands on tile must not start a drag of the cabinet behind it.
+    // A right-click that lands on tile, a sink, or a faucet must not start a drag of the cabinet behind it.
     if (inspectBacksplashAtPoint(event.clientX, event.clientY)) {
+      rightDragRef.current = null;
+      return;
+    }
+    if (threeDFaucetHitFromIntersections(raycastCatalogAndFloor(event.clientX, event.clientY)) || threeDSinkHitFromIntersections(raycastCatalogAndFloor(event.clientX, event.clientY))) {
       rightDragRef.current = null;
       return;
     }
@@ -17208,6 +17432,25 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	    if (start?.button === 2) return;
 		    const travelPx = start ? Math.hypot(event.clientX - start.x, event.clientY - start.y) : Number.POSITIVE_INFINITY;
 		    if (threeDPointerSelectsCabinet("up", travelPx)) {
+		      const fixtureHits = raycastCatalogAndFloor(event.clientX, event.clientY);
+		      const faucetSelection = threeDFaucetHitFromIntersections(fixtureHits);
+		      if (faucetSelection) {
+		        clearCabinetPick();
+		        onSelectFaucet?.(faucetSelection);
+		        if (threeDTouchTapOpensFixture(event.pointerType, travelPx)) onOpenFaucetEditor?.(faucetSelection);
+		        event.preventDefault();
+		        event.stopPropagation();
+		        return;
+		      }
+		      const sinkSelection = threeDSinkHitFromIntersections(fixtureHits);
+		      if (sinkSelection) {
+		        clearCabinetPick();
+		        onSelectSink?.(sinkSelection);
+		        if (threeDTouchTapOpensFixture(event.pointerType, travelPx)) onOpenSinkEditor?.(sinkSelection);
+		        event.preventDefault();
+		        event.stopPropagation();
+		        return;
+		      }
 		      const backsplashSelection = inspectBacksplashAtPoint(event.clientX, event.clientY);
 		      if (backsplashSelection) {
 		        setSelectedCabinet(null);
@@ -17960,6 +18203,9 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     const start = pointerStartRef.current;
     const travel = start && start.button === 2 ? Math.hypot(event.clientX - start.x, event.clientY - start.y) : 0;
     if (threeDRightPointerGesture(2, travel, true) === "drag") return;
+    if (openFaucetAtPoint(event.clientX, event.clientY)) return;
+    if (openSinkAtPoint(event.clientX, event.clientY)) return;
+    if (openFlooringAtPoint(event.clientX, event.clientY)) return;
     if (openBacksplashAtPoint(event.clientX, event.clientY)) return;
     if (openDoorAtPoint(event.clientX, event.clientY)) return;
     const openingSelection = inspectOpeningAtPoint(event.clientX, event.clientY);
@@ -18078,7 +18324,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
         <div className="min-w-0"><p className="text-sm font-semibold">3D Designer</p><p className="truncate text-[11px] text-muted-foreground">{renderExistingDesign ? `${placed.length} cabinets · synchronized with your plan` : "Start placing catalog cabinets"}</p></div>
         <div className="flex shrink-0 gap-1"><Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={toggleFullscreen}>{isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</Button><Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setResetKey((current) => current + 1)}><Camera className="h-4 w-4" /></Button></div>
       </div>}
-      <div className={`relative overflow-hidden ${immersive ? "min-h-0 flex-1 rounded-none border-0 bg-[#f6f3ed] shadow-none" : "rounded-xl border bg-[#f6f3ed] shadow-inner"} transition-opacity duration-300 touch-none ${embedded ? "min-h-[300px] flex-1" : isFullscreen ? "h-[calc(100vh-9rem)] min-h-[480px]" : "h-[58dvh] min-h-[400px] sm:h-[62vh]"} ${materialTransitioning ? "opacity-75" : "opacity-100"}`} onPointerDown={handleRoomPointerDown} onPointerMove={handleRoomPointerMove} onPointerUp={handleRoomPointerUp} onPointerCancel={(event) => { pointerStartRef.current = null; finishRightDrag(event, true); }} onDoubleClick={(event) => { if (openBacksplashAtPoint(event.clientX, event.clientY)) return; if (openDoorAtPoint(event.clientX, event.clientY)) return; const openingSelection = inspectOpeningAtPoint(event.clientX, event.clientY); if (openingSelection?.kind === "window" && onOpenWindowEditor) { setMovePanelOpen(false); onSelectOpening?.(openingSelection.uid); onOpenWindowEditor(openingSelection.uid); return; } const selection = inspectCabinetAtPoint(event.clientX, event.clientY); if (selection?.uid && onOpenCabinetEditor) { setMovePanelOpen(false); onOpenCabinetEditor(selection.uid); } }} onContextMenu={openPlacedItemContextMenu} onDragOver={(event) => {
+      <div className={`relative overflow-hidden ${immersive ? "min-h-0 flex-1 rounded-none border-0 bg-[#f6f3ed] shadow-none" : "rounded-xl border bg-[#f6f3ed] shadow-inner"} transition-opacity duration-300 touch-none ${embedded ? "min-h-[300px] flex-1" : isFullscreen ? "h-[calc(100vh-9rem)] min-h-[480px]" : "h-[58dvh] min-h-[400px] sm:h-[62vh]"} ${materialTransitioning ? "opacity-75" : "opacity-100"}`} onPointerDown={handleRoomPointerDown} onPointerMove={handleRoomPointerMove} onPointerUp={handleRoomPointerUp} onPointerCancel={(event) => { pointerStartRef.current = null; finishRightDrag(event, true); }} onDoubleClick={(event) => { if (openFaucetAtPoint(event.clientX, event.clientY)) return; if (openSinkAtPoint(event.clientX, event.clientY)) return; if (openFlooringAtPoint(event.clientX, event.clientY)) return; if (openBacksplashAtPoint(event.clientX, event.clientY)) return; if (openDoorAtPoint(event.clientX, event.clientY)) return; const openingSelection = inspectOpeningAtPoint(event.clientX, event.clientY); if (openingSelection?.kind === "window" && onOpenWindowEditor) { setMovePanelOpen(false); onSelectOpening?.(openingSelection.uid); onOpenWindowEditor(openingSelection.uid); return; } const selection = inspectCabinetAtPoint(event.clientX, event.clientY); if (selection?.uid && onOpenCabinetEditor) { setMovePanelOpen(false); onOpenCabinetEditor(selection.uid); } }} onContextMenu={openPlacedItemContextMenu} onDragOver={(event) => {
         event.preventDefault();
         const key = event.dataTransfer.getData("text/plain") || draggedCatalogId || "";
         const item = catalogItems.find((candidate) => `${candidate.category}:${candidate.id}` === key) ?? catalogDragItem;
@@ -18199,6 +18445,17 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	          <MobileThreeDViewerNavigation onZoom={zoomViewer} onReset={resetViewerNavigation} onShare={shareCurrentView} onPhotoRender={openPhotoRenderDialog} onPan={panViewer} quickActions={floatingQuickActions} trailing={floatingAutoDesignAction} />
 	        )}
 	      </div>
+	      {fixtureAttributes && (
+	        <div data-testid="three-d-fixture-attributes" data-fixture-kind={fixtureAttributes.kind} className={threeDSelectedCabinetDockClass()}>
+	          <div className="flex min-w-0 items-center gap-2 pr-1">
+	            <Info className="h-3.5 w-3.5 shrink-0 text-[#a87f33]" />
+	            <p className="min-w-0 flex-1 truncate text-xs font-bold" data-testid="three-d-fixture-attributes-label">{fixtureAttributes.label}</p>
+	            <button type="button" data-testid="three-d-fixture-attributes-trigger" onClick={() => onOpenFixtureAttributes?.()} className="inline-flex h-7 shrink-0 items-center gap-1 rounded border bg-white px-2 text-[11px] font-semibold text-[#1a2744] shadow-sm transition hover:bg-muted active:scale-95">
+	              <Wrench className="h-3.5 w-3.5" /> Attributes
+	            </button>
+	          </div>
+	        </div>
+	      )}
 	      {selectedCabinet && (() => {
 		        const line = threeDOrderLineForSelectedCabinet(orderLines, selectedCabinet);
 		        const masterTracItem = masterTracProduct(selectedCabinet.masterCode);
