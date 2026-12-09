@@ -31,7 +31,26 @@ function buildVersionFile(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), buildVersionFile()];
+// Marks the stylesheet links Vite injects into index.html so the inline guard in
+// client/index.html can reload the page once when one of them fails to load (for
+// example a 404 for the previous deploy's hashed CSS during a production switch).
+// Only same-origin /assets/ links are marked; Google Fonts failing never reloads.
+function markBuiltStylesheets(html: string): string {
+  return html.replace(/<link rel="stylesheet"(?=[^>]*\shref="\/assets\/)/g, '<link rel="stylesheet" data-cd-reload-on-error');
+}
+
+function stylesheetReloadGuard(): Plugin {
+  return {
+    name: "stylesheet-reload-guard",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler: markBuiltStylesheets,
+    },
+  };
+}
+
+const plugins = [react(), tailwindcss(), jsxLocPlugin(), buildVersionFile(), stylesheetReloadGuard()];
 
 export default defineConfig({
   plugins,

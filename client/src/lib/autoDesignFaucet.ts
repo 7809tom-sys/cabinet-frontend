@@ -164,8 +164,8 @@ export function ensureAutoDesignFaucet<T extends FaucetSink>(
 
 /** Replaces the auto-placed faucet with the catalog product the user picked. */
 export function applyChosenAutoDesignFaucet<T extends FaucetSink>(sink: T, product: AutoDesignFaucetProduct): T {
-  // A pick by the shopper is a real, billable choice.
-  return withCatalogFaucet(sink, product, false);
+  // A pick by the shopper is a real, billable choice, and it clears a prior removal.
+  return { ...withCatalogFaucet(sink, product, false), faucetRemoved: undefined };
 }
 
 /**
@@ -185,6 +185,39 @@ export function isAutoFilledFaucet(sink: FaucetSink | null | undefined): boolean
 /** True when this sink already carries a faucet, catalog or default. */
 export function sinkHasFaucet(sink: FaucetSink | null | undefined): boolean {
   return Boolean(sink && sink.faucet);
+}
+
+/** The shopper explicitly removed this faucet. Auto-fill must leave it off. */
+export function sinkFaucetExplicitlyRemoved(sink: FaucetSink | null | undefined): boolean {
+  return Boolean(sink && sink.faucetRemoved === true);
+}
+
+/**
+ * Clears a chosen or filled-in faucet so it is neither drawn nor billed.
+ * `faucetRemoved` keeps the mandatory faucet pass from putting one back.
+ * The sink record is what undo restores.
+ */
+export function removeChosenFaucet<T extends FaucetSink>(sink: T): T {
+  return {
+    ...sink,
+    faucet: false,
+    faucetRemoved: true,
+    autoDesignFaucet: undefined,
+    defaultFaucet: undefined,
+    faucetAutoFilled: undefined,
+    pelicanFaucetProductId: undefined,
+    pelicanFaucetProductName: undefined,
+    pelicanFaucetProductImage: undefined,
+    pelicanFaucetProfileId: undefined,
+    faucetOverallHeight: undefined,
+    faucetSpoutLength: undefined,
+    faucetSpoutHeight: undefined,
+    faucetFinish: undefined,
+    faucetForm: undefined,
+    faucetCenterSpread: undefined,
+    faucetWallMountHeightAboveCountertopIn: undefined,
+    requiresProjectSpecificMountHeight: undefined,
+  };
 }
 
 /**
@@ -211,6 +244,9 @@ export function sinkHasRenderableFaucet(sink: FaucetSink | null | undefined): bo
  * This is the "add-only" gate — anything it accepts is returned untouched.
  */
 export function sinkFaucetIsSatisfied(sink: FaucetSink | null | undefined): boolean {
+  // An explicit removal is finished work. Treating it as satisfied stops the
+  // mandatory pass from drawing a faucet the shopper just took off.
+  if (sinkFaucetExplicitlyRemoved(sink)) return true;
   return sinkHasRenderableFaucet(sink);
 }
 

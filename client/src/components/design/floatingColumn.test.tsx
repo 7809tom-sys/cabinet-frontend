@@ -5,7 +5,6 @@ import {
   THREE_D_FLOATING_COLUMN_TEST_ID,
   THREE_D_VIEWER_BUTTON_CLASS,
   THREE_D_VIEWER_COLUMN_CLASS,
-  THREE_D_VIEWER_PAN_CELL_CLASS,
   FloatingColumnButton,
   FloatingColumnLabel,
 } from "./floatingColumn";
@@ -25,8 +24,8 @@ const noop = () => {};
 
 /**
  * Mirrors the real 3D stage: one bottom-anchored column holding the viewer's
- * navigation, the page's quick adds and the Auto-Design action, with the PAN pad
- * last. The real component wires exactly these slots.
+ * navigation, the page's quick adds and the Auto-Design action. The real
+ * component wires exactly these slots. Dragging the canvas still pans.
  */
 function StageColumn() {
   return (
@@ -35,7 +34,6 @@ function StageColumn() {
         onZoom={noop}
         onReset={noop}
         onShare={noop}
-        onPan={noop}
         leading={
           <FloatingColumnButton data-testid="three-d-immersive-toggle" label="Fullscreen view">
             <span aria-hidden="true" />
@@ -53,12 +51,10 @@ function StageColumn() {
 }
 
 describe("every floating button is labelled", () => {
-  it("renders one bottom-anchored column, PAN pad last", () => {
+  it("renders one bottom-anchored column without a PAN pad", () => {
     render(<StageColumn />);
     const column = screen.getByTestId(THREE_D_FLOATING_COLUMN_TEST_ID);
-    const panPad = column.querySelector('[data-testid="three-d-pan-pad"]') as HTMLElement;
-    expect(panPad).toBeTruthy();
-    // Everything the owner listed is in the one column.
+    expect(column.querySelector('[data-testid="three-d-pan-pad"]')).toBeNull();
     const listed = [
       "three-d-immersive-toggle",
       "three-d-zoom-in",
@@ -68,25 +64,10 @@ describe("every floating button is labelled", () => {
       "three-d-floating-auto-design",
       "three-d-reset-view",
       "three-d-share-view",
-      "three-d-pan-up",
-      "three-d-pan-right",
-      "three-d-pan-down",
-      "three-d-pan-left",
     ];
     for (const id of listed) {
       expect(column.querySelector(`[data-testid="${id}"]`), id).toBeTruthy();
     }
-    // PAN is the bottom of the stack: no other control comes after it in flow.
-    const panIds = new Set(["three-d-pan-pad", "three-d-pan-up", "three-d-pan-down", "three-d-pan-left", "three-d-pan-right"]);
-    const after = Array.from(column.querySelectorAll<HTMLElement>("[data-testid]")).filter((node) => {
-      const id = node.dataset.testid ?? "";
-      if (panIds.has(id)) return false;
-      // FOLLOWING (4) means `node` comes after the pan pad in document order.
-      return Boolean(panPad.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(after.map((node) => node.dataset.testid)).toEqual([]);
-    // And it is inside the same column as the buttons above it.
-    expect(column.contains(panPad)).toBe(true);
   });
 
   it("names every button for screen readers, a long-press tooltip and a hover description", () => {
@@ -100,10 +81,6 @@ describe("every floating button is labelled", () => {
       ["three-d-floating-auto-design", "Auto-Design"],
       ["three-d-reset-view", "Reset view"],
       ["three-d-share-view", "Share view"],
-      ["three-d-pan-up", "Pan up"],
-      ["three-d-pan-down", "Pan down"],
-      ["three-d-pan-left", "Pan left"],
-      ["three-d-pan-right", "Pan right"],
     ];
     for (const [testId, name] of expected) {
       const button = screen.getByTestId(testId);
