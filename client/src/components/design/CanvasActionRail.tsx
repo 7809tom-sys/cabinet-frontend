@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Boxes, Ruler, Wrench } from "lucide-react";
 import {
   FloatingColumnButton,
@@ -50,6 +51,12 @@ export type CanvasActionRailProps = {
   inline?: boolean;
   /** Which actions to render. Defaults to all three. */
   actions?: ReadonlyArray<"cabinet" | "hardware" | "autoDesign">;
+  /**
+   * Extra column buttons rendered after Cabinet and Hardware. The designer
+   * uses this for Drop to countertop, Drop to floor, and Stackers so they
+   * sit in the same stack on the 3D column and the 2D rail.
+   */
+  extra?: ReactNode;
   /** Adds a test id prefix so the inline copy and the rail copy stay distinct. */
   testIdPrefix?: string;
 };
@@ -77,6 +84,7 @@ export function CanvasActionRail({
   hidden = false,
   inline = false,
   actions = ["cabinet", "hardware", "autoDesign"],
+  extra,
   testIdPrefix = "canvas-quick",
 }: CanvasActionRailProps) {
   if (hidden) return null;
@@ -114,6 +122,7 @@ export function CanvasActionRail({
           <FloatingColumnLabel>Hardware</FloatingColumnLabel>
         </FloatingColumnButton>
       )}
+      {extra}
       {actions.includes("autoDesign") && onAutoDesign && (
         <FloatingColumnButton
           data-testid={`${testIdPrefix}-auto-design`}

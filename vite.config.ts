@@ -65,6 +65,14 @@ export default defineConfig({
   },
   server: {
     host: true,
+    // Same path production and Vercel previews rewrite in vercel.json, so local
+    // flooring textures stay relative and do not depend on cross-origin headers.
+    proxy: {
+      "/manus-storage": {
+        target: "https://www.cabinetdealz.com",
+        changeOrigin: true,
+      },
+    },
     allowedHosts: [
       "localhost",
       "127.0.0.1",

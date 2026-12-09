@@ -34,32 +34,43 @@ describe("DesignTool island scene and glass catalog wiring", () => {
 		    expect(source).toContain('label="Undo Compass"');
 		  });
 
-		  it("exposes vendor-available 12-to-24-inch glass-stacker bulk actions without opening the island panel", () => {
+		  it("exposes vendor-available 12-to-24-inch glass-stacker bulk actions from the right-edge Stackers button", () => {
+	    const panel = fs.readFileSync(new URL("../components/design/GlassStackerPanel.tsx", import.meta.url), "utf8");
+	    const stack = fs.readFileSync(new URL("../components/design/CanvasStackExtras.tsx", import.meta.url), "utf8");
+	    const notices = fs.readFileSync(new URL("../lib/glassStackerBulkPlacement.ts", import.meta.url), "utf8");
 	    expect(source).toContain("glassStackerBulkHeightOptions(");
 	    expect(source).toContain("vendorGlassStackerHeightOptions");
-	    expect(source).toContain('data-testid="vendor-glass-stacker-controls"');
-	    expect(source).toContain('data-testid={`add-vendor-glass-stacker-${option.height}`}');
-	    expect(source).toContain("addVendorGlassStackersAtHeight(option.height)");
-	    expect(source).toContain(">Add glass stackers<");
-	    expect(source).toContain('Add ${option.height}"');
+	    expect(stack).toContain('data-testid="designer-glass-stackers"');
+	    expect(panel).toContain('data-testid="vendor-glass-stacker-controls"');
+	    expect(panel).toContain('data-testid={`add-vendor-glass-stacker-${option.height}`}');
+	    expect(source).toContain("onAddHeight={addVendorGlassStackersAtHeight}");
+	    expect(panel).toContain("onAddHeight(option.height)");
+	    expect(panel).toContain(">Add glass stackers<");
+	    expect(panel).toContain('Add ${option.height}"');
 		    expect(source).toContain("vendor-matched ${formatInches(height)} glass stacker");
 		    expect(source).toContain("glassStackerBulkCeilingBlocksAtHeight");
-		    expect(source).toContain('data-testid="glass-stacker-ceiling-blocks"');
-		    expect(source).toContain("already reaches the {formatInches(block.ceiling)} ceiling");
+		    expect(panel).toContain('data-testid="glass-stacker-ceiling-blocks"');
+		    expect(panel).toContain("already reaches the {formatInches(block.ceiling)} ceiling");
 		    expect(source).toContain("const bulkGlassStackerCatalog");
 		    expect(source).toContain("liveMasterCabinets as DesignCabinet[]");
 		    expect(source).toContain("bulkGlassStackerCatalogRef.current");
-		    expect(source).toContain("!customPlacementMode && (island || vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0)");
-		    const glassAt = source.indexOf('data-testid="vendor-glass-stacker-controls"');
-		    const expandedGate = source.indexOf("{island && islandPlacementPanelExpanded && (");
-		    expect(glassAt).toBeGreaterThan(0);
-		    expect(expandedGate).toBeGreaterThan(glassAt);
+		    expect(source).toContain("glassStackerPanelOpen && (");
+		    expect(source).toContain('notice={glassStackerNoticeState === "ready" ? null : GLASS_STACKER_PANEL_NOTICE[glassStackerNoticeState]}');
+		    expect(notices).toContain('"Place a wall cabinet first"');
+		    expect(notices).toContain('"This door line has no stacker cabinets"');
+		    // The card is no longer buried in the island aside, and it is not
+		    // omitted until a height already applies.
+		    expect(source).not.toContain("!customPlacementMode && (island || vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0)");
+		    expect(source).toContain("<CanvasStackExtras");
+		    expect(source.indexOf("{island && islandPlacementPanelExpanded && (")).toBeGreaterThan(0);
 		  });
 
 		  it("provides a scoped Placement controls action that removes stackers while preserving parent wall cabinets", () => {
+		    const panel = fs.readFileSync(new URL("../components/design/GlassStackerPanel.tsx", import.meta.url), "utf8");
 		    expect(source).toContain("glassStackerUidsForRemoval");
 		    expect(source).toContain("const removeGlassStackers");
-		    expect(source).toContain('data-testid="remove-glass-stackers"');
+		    expect(panel).toContain('data-testid="remove-glass-stackers"');
+		    expect(source).toContain("onRemove={removeGlassStackers}");
 		    expect(source).toContain("removeCabinetsAndReleaseVoid(stackerUids)");
 		    expect(source).toContain("parent wall cabinets were kept");
 		  });

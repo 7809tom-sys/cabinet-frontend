@@ -1,0 +1,205 @@
+[
+  {
+    "id": 39,
+    "pelicanCode": "Acorn",
+    "handle": "acorn",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AcornRoom_80ec0915-e31e-44d9-b698-8a7c638bc546.jpg?v=1759177240",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AcornPlanks_e8d39eb1-fc3b-4ffa-a1f5-9fd50f90e489.jpg?v=1759177240",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AcornRoom_80ec0915-e31e-44d9-b698-8a7c638bc546.jpg?v=1759177240",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AcornInstalled_efce6510-a834-4a1d-9268-8bad15d1f2b8.jpg?v=1759177240",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AcornPlankVariations_dc73583b-c912-4a78-990c-34b65a390460.jpg?v=1759177240"
+    ]
+  },
+  {
+    "id": 77,
+    "pelicanCode": "Aviles",
+    "handle": "aviles",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/Aviles_Full_Room.png?v=1759238283",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AvilesPlanks.jpg?v=1759238283",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/Aviles_Full_Room.png?v=1759238283",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AvilesInstalled_c365b488-9fd7-4309-9c7f-0255d3551d08.jpg?v=1759238283",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/AvilesPlankVariations.jpg?v=1759238283"
+    ]
+  },
+  {
+    "id": 113,
+    "pelicanCode": "Bourbon",
+    "handle": "bourbon",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BourbonRoom2.jpg?v=1759177686",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BourbonPlanks.jpg?v=1759177686",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BourbonRoom2.jpg?v=1759177686",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BourbonInstalled.jpg?v=1759177686",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BourbonPlankVariations.jpg?v=1759177686",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BourbonRoom.jpg?v=1759177613"
+    ]
+  },
+  {
+    "id": 115,
+    "pelicanCode": "Broadway",
+    "handle": "broadway",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BroadwayRoom.jpg?v=1759178087",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BroadwayPlanks.jpg?v=1759178087",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BroadwayRoom.jpg?v=1759178087",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BroadwayInstalled.jpg?v=1759178087",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/BroadwayPlankVariations.jpg?v=1759178087"
+    ]
+  },
+  {
+    "id": 124,
+    "pelicanCode": "Calden",
+    "handle": "calden",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/CaldenRoom_5a21a6d9-ac13-437f-a522-1d5ac7ca4903.png?v=1777565754",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/CaldenInstalled_6ef2618d-8923-4c04-895b-084ae97c8c87.png?v=1777565754",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/CaldenRoom_5a21a6d9-ac13-437f-a522-1d5ac7ca4903.png?v=1777565754",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/CaldenPlanks_5d94d22a-d79a-4417-b141-8722036b9c36.png?v=1777565754"
+    ]
+  },
+  {
+    "id": 212,
+    "pelicanCode": "Elfreth",
+    "handle": "elfreth",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/ElfrethRoom.jpg?v=1759178351",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/ElfrethPlanks.jpg?v=1759178351",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/ElfrethRoom.jpg?v=1759178351",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/ElfrethInstalled.jpg?v=1759178351",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/ElfrethPlankVariations.jpg?v=1759178351"
+    ]
+  },
+  {
+    "id": 235,
+    "pelicanCode": "Freemont",
+    "handle": "freemont",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/FreemontRoom.jpg?v=1759178723",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/FreemontPlanks.jpg?v=1759178723",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/FreemontRoom.jpg?v=1759178723",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/FreemontInstalled.jpg?v=1759178723",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/FreemontPlankVariations.jpg?v=1759178723"
+    ]
+  },
+  {
+    "id": 290,
+    "pelicanCode": "King",
+    "handle": "king",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/KingResized.jpg?v=1759179152",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/KingPlanks.jpg?v=1759419397",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/KingResized.jpg?v=1759179152",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/KingInstalled.jpg?v=1759179152",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/King_Plank_Variations.jpg?v=1759419397"
+    ]
+  },
+  {
+    "id": 305,
+    "pelicanCode": "Leyden",
+    "handle": "leyden",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/LeydenRoom.jpg?v=1759179573",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/LeydenPlanks.jpg?v=1759179573",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/LeydenRoom.jpg?v=1759179573",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/LeydenInstalled.jpg?v=1759179573",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/LeydenPlankVariations.jpg?v=1759179573"
+    ]
+  },
+  {
+    "id": 398,
+    "pelicanCode": "Orelle",
+    "handle": "orelle",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/OrelleRoom.png?v=1777565574",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/OrelleInstalled.png?v=1777565574",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/OrelleRoom.png?v=1777565574",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/OrellePlanks.png?v=1777565574"
+    ]
+  },
+  {
+    "id": 420,
+    "pelicanCode": "Palis",
+    "handle": "palis",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/PalisRoom.png?v=1777565550",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/PalisInstalled.png?v=1777565551",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/PalisRoom.png?v=1777565550",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/PalisPlanks.png?v=1777565551"
+    ]
+  },
+  {
+    "id": 1165,
+    "pelicanCode": "River",
+    "handle": "river",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/RiverRoom.jpg?v=1759179700",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/RiverPlanks.jpg?v=1759179700",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/RiverRoom.jpg?v=1759179700",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/RiverInstalled.jpg?v=1759179700",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/RiverPlankVariations.jpg?v=1759179700"
+    ]
+  },
+  {
+    "id": 1238,
+    "pelicanCode": "Sora",
+    "handle": "sora",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/SoraRoom.png?v=1777565727",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/SoraInstalled.png?v=1777565727",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/SoraRoom.png?v=1777565727",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/SoraPlanks.png?v=1777565727"
+    ]
+  },
+  {
+    "id": 1264,
+    "pelicanCode": "Stone",
+    "handle": "stone",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/StoneRoom.jpg?v=1759180132",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/StonePlanks.jpg?v=1759180132",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/StoneRoom.jpg?v=1759180132",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/StoneInstalled.jpg?v=1759180132",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/StonePlankVariations.jpg?v=1759180132"
+    ]
+  },
+  {
+    "id": 1313,
+    "pelicanCode": "Tressa",
+    "handle": "tressa",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/TressaRoom.png?v=1777565420",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/TressaInstalled.png?v=1777565421",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/TressaRoom.png?v=1777565420",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/TressaPlanks.png?v=1777565420"
+    ]
+  },
+  {
+    "id": 1331,
+    "pelicanCode": "Vailen",
+    "handle": "vailen",
+    "cardImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/VailenRoom.png?v=1777565199",
+    "floorImageUrl": "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/VailenInstalled.png?v=1777565198",
+    "floorImageKind": "flat-top-down-plank-field",
+    "notFloorImageUrls": [
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/VailenRoom.png?v=1777565199",
+      "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/VailenPlanks.png?v=1777565199"
+    ]
+  }
+]

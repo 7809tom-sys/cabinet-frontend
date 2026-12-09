@@ -236,7 +236,7 @@ import { suggestReadjustOptions, stockPromptOrderNote, type ReadjustOption, type
 import { useDesignerInventory } from "@/lib/useDesignerInventory";
 import { InventoryDesignStockControl, InventoryStockBadge, OutOfStockChoiceDialog, SinkBaseSubstitutionNotice } from "@/components/design/InventoryStockNotice";
 import { sessionSellableStyleIds, unavailableSavedStyleIds } from "@/lib/unavailableSavedStyles";
-import { applyGlassStackerBulkPlacement as applyBulkGlassStackerPlacements, glassStackerBulkCeilingBlocksAtHeight, glassStackerBulkHeightOptions, glassStackerBulkPlacementCandidates, glassStackerUidsForRemoval, type GlassStackerBulkPlacementCandidate } from "@/lib/glassStackerBulkPlacement";
+import { applyGlassStackerBulkPlacement as applyBulkGlassStackerPlacements, GLASS_STACKER_PANEL_NOTICE, glassStackerBulkCeilingBlocksAtHeight, glassStackerBulkHeightOptions, glassStackerBulkPlacementCandidates, glassStackerPanelState, glassStackerUidsForRemoval, type GlassStackerBulkPlacementCandidate } from "@/lib/glassStackerBulkPlacement";
 import { toast as sonnerToast } from "sonner";
 import { createPriceSafeToast, stripPriceText } from "@/lib/designerPriceVisibility";
 import { DESIGNER_ROOM_FEATURE, designerRoomOffered } from "@shared/affiliateFeaturePublish";
@@ -326,6 +326,8 @@ import { parsePullLengthIn } from "@/lib/pullLengthRule";
 import { HardwareCatalogPicker } from "@/components/design/HardwareCatalogPicker";
 import { repairVanitySinkFinishes } from "@/lib/bathroomSinkFinish";
 import { CanvasActionRail } from "@/components/design/CanvasActionRail";
+import { CanvasStackExtras } from "@/components/design/CanvasStackExtras";
+import { GlassStackerPanel } from "@/components/design/GlassStackerPanel";
 import { SampleDoorCompareDialog } from "@/components/design/SampleDoorCompareDialog";
 import { sampleDoorComparisonPhotoUrl, type SampleDoorComparisonStyle } from "@/lib/sampleDoorCompare";
 import type { DoorAuditDoorProfile } from "@/lib/doorRenderingAudit";
@@ -1385,6 +1387,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    sourceCode: string;
 	    candidates: GlassStackerBulkPlacementCandidate[];
 	  } | null>(null);
+	  const [glassStackerPanelOpen, setGlassStackerPanelOpen] = useState(false);
 	  const [materialsListOpen, setMaterialsListOpen] = useState(false);
 	  const [materialsListInitialConflictsOnly, setMaterialsListInitialConflictsOnly] = useState(false);
 	  // Manufacturer construction details remain available on demand instead of
@@ -1643,14 +1646,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!builtSinkBaseUid) return;
     if (autoDesignSinkPromptedRef.current.has(builtSinkBaseUid)) return;
     autoDesignSinkPromptedRef.current.add(builtSinkBaseUid);
-    setAutoDesignSinkPrompt({ mode: "replace", sinkUid: builtSinkBaseUid });
+    setAutoDesignSinkPrompt({ mode: "replace", sinkUid: builtSinkBaseUid, followWithFaucet: true });
   }, []);
   /**
    * Sink pop-up. The auto-designer offers the catalog's sinks next to the faucet
    * option; a pick auto-places the basin in the sink base (or seats its own base
    * for a second sink). Never an inline row in the run.
    */
-  const [autoDesignSinkPrompt, setAutoDesignSinkPrompt] = useState<{ mode: "replace" | "add"; sinkUid: string | null } | null>(null);
+  const [autoDesignSinkPrompt, setAutoDesignSinkPrompt] = useState<{ mode: "replace" | "add"; sinkUid: string | null; followWithFaucet?: boolean } | null>(null);
   /** The sink the post-build question placed, shown so the setup view can state it. */
   const [autoDesignSinkPicks, setAutoDesignSinkPicks] = useState<AutoDesignSinkProduct[]>([]);
   /**
@@ -4692,6 +4695,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    () => glassStackerUidsForRemoval(placed).length,
 	    [placed],
 	  );
+	  const glassStackerNoticeState = useMemo(() => glassStackerPanelState({
+	    overlapMode: customPlacementMode,
+	    catalogLoading: wallCabPoolLoading || (designStyleId != null && liveMasterCabinets === undefined),
+	    placed,
+	    catalog: bulkGlassStackerCatalog,
+	    optionCount: vendorGlassStackerHeightOptions.length,
+	    removableCount: removableGlassStackerCount,
+	  }), [bulkGlassStackerCatalog, customPlacementMode, designStyleId, liveMasterCabinets, placed, removableGlassStackerCount, vendorGlassStackerHeightOptions.length, wallCabPoolLoading]);
 
   // Keep every tall cabinet available when matching a reviewed imported plan,
   // regardless of the palette tab the customer currently has open.
@@ -12489,9 +12500,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   }, [placed]);
   const autoDesignSinkDialogLabel = autoDesignSinkBaseCabinet?.masterCode ?? "the measured sink base";
   const autoDesignWallIds = useMemo(() => autoDesignKitchenWallIds(room), [room]);
-  const openAutoDesignSinkPicker = useCallback((mode: "replace" | "add", sinkUid: string | null = null) => {
+  const openAutoDesignSinkPicker = useCallback((mode: "replace" | "add", sinkUid: string | null = null, followWithFaucet = true) => {
     if (!autoDesignAvailable) return;
-    setAutoDesignSinkPrompt({ mode, sinkUid });
+    setAutoDesignSinkPrompt({ mode, sinkUid, followWithFaucet });
   }, [autoDesignAvailable]);
   const applyOpeningFaucetOrPrompt = (placedSinkUid: string | null) => {
     const openingFaucet = productFromOpeningPick(autoDesignFaucetProductsRef.current, fixturePickRef.current.faucetId);
@@ -12618,10 +12629,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       sellPrice: product.sellPrice ?? null,
     };
     setSelectedSurfaces((previous) => previous.some((entry) => entry.id === surface.id) ? previous : [...previous, surface]);
+    const followWithFaucet = prompt?.followWithFaucet !== false;
     setAutoDesignSinkPrompt(null);
-    // The opening pop-up faucet, if any, is applied here. Otherwise the faucet
-    // question follows on the basin just placed.
-    applyOpeningFaucetOrPrompt(placedSinkUid);
+    // The post-build sink question continues to the faucet, which is the last
+    // step. A sink opened on purpose, to change that one basin, stops here.
+    if (followWithFaucet) applyOpeningFaucetOrPrompt(placedSinkUid);
   }, [autoDesignSinkPrompt, autoDesignWallIds, liveMasterCabinets, openings, room, sinks, styleId]);
   applyOpeningSinkAfterBuildRef.current = (hostUid, product) => {
     chooseAutoDesignSink(product, false, { hostUid });
@@ -18240,12 +18252,32 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Add cabinet / Add hardware / Auto-Design, rendered inside the 3D viewer's
   // single floating column so they line up with zoom, pan and the rest instead
   // of floating in separate rows. Same handlers, same shared enable rule.
+  // Drop and Stackers use that same column. They stay disabled until a wall
+  // cabinet is selected, which is when the old horizontal buttons appeared.
+  const canDropSelectedWallCabinet = Boolean(
+    selectedCab && selectedCab.placement === "wall" && !isClosetPart(selectedCab.masterCode),
+  );
+  const canvasStackExtras = (
+    <CanvasStackExtras
+      dropDisabled={!canDropSelectedWallCabinet}
+      dropDisabledTitle={selectedCab ? "Select a wall cabinet to drop it onto the countertop or the floor" : "Select a wall cabinet first"}
+      countertopLabel={t("dt_cx_drop_to_countertop")}
+      countertopTitle={t("dt_cx_drop_countertop")}
+      floorLabel={t("dt_cx_drop_to_floor")}
+      floorTitle={t("dt_cx_drop_island")}
+      onDropToCountertop={() => { if (selectedCab) dropToCountertop(selectedCab.uid); }}
+      onDropToFloor={() => { if (selectedCab) dropToFloor(selectedCab.uid); }}
+      stackersOpen={glassStackerPanelOpen}
+      onToggleStackers={() => setGlassStackerPanelOpen((open) => !open)}
+    />
+  );
   const threeDFloatingQuickActions = (
     <>
       <CanvasActionRail
         inline
         testIdPrefix="three-d-floating"
         actions={["cabinet", "hardware"]}
+        extra={canvasStackExtras}
         onAddCabinet={() => {
           setPaletteType(paletteType === "closetparts" ? "closetparts" : paletteType);
           setMobilePanel("catalog");
@@ -20617,19 +20649,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   </div>
                 </>
               )}
-              {selectedCab.placement === "wall" && !isClosetPart(selectedCab.masterCode) && (
-	                <>
-	                  <div className="h-4 w-px bg-border" />
-	                  <SelectedCabinetDropActions
-	                    countertopLabel={t("dt_cx_drop_to_countertop")}
-	                    countertopTitle={t("dt_cx_drop_countertop")}
-	                    floorLabel={t("dt_cx_drop_to_floor")}
-	                    floorTitle={t("dt_cx_drop_island")}
-	                    onDropToCountertop={() => dropToCountertop(selectedCab.uid)}
-	                    onDropToFloor={() => dropToFloor(selectedCab.uid)}
-	                  />
-	                </>
-	              )}
+              {/* Drop to countertop / Drop to floor live in the right-edge stack
+                  (CanvasStackExtras). This horizontal pair was the same two
+                  actions and only showed up after a wall cabinet was selected. */}
               {isBaseBlindCorner(selectedCab) && (() => {
                 const dRange = blindPullRange(selectedCab);
                 const dMin = dRange?.min ?? 3;
@@ -22015,6 +22037,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	            addCabinetDisabled={layoutLocked}
 	            addCabinetDisabledReason={layoutLocked ? t("dt_sh_unlock_to_edit_room") : undefined}
 	            addCabinetLabel={paletteType === "closetparts" ? "Add closet parts" : "Add cabinet"}
+	            extra={canvasStackExtras}
 	            // Canvas-only mode hides the toolbar, the phone top actions and the
 	            // More sheet, so this rail is the only way into Auto-Design on a
 	            // tablet in fullscreen. Same opener, same shared enabled rule.
@@ -22203,9 +22226,20 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              </div>}
 	            </div>
 	          )}
-	          {!customPlacementMode && (island || vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0) && (
-            <aside className="absolute right-3 top-14 z-40 flex max-h-[calc(100%-4.5rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain sm:top-16" aria-label={island ? "Island placement controls" : "Glass stacker controls"}>
-	              {island && <button
+	          {glassStackerPanelOpen && (
+	            <GlassStackerPanel
+	              options={customPlacementMode ? [] : vendorGlassStackerHeightOptions}
+	              ceilingBlocks={customPlacementMode ? [] : vendorGlassStackerCeilingBlocks}
+	              removableCount={removableGlassStackerCount}
+	              notice={glassStackerNoticeState === "ready" ? null : GLASS_STACKER_PANEL_NOTICE[glassStackerNoticeState]}
+	              onAddHeight={addVendorGlassStackersAtHeight}
+	              onRemove={removeGlassStackers}
+	              onClose={() => setGlassStackerPanelOpen(false)}
+	            />
+	          )}
+	          {!customPlacementMode && island && (
+            <aside className="absolute right-3 top-14 z-40 flex max-h-[calc(100%-4.5rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain sm:top-16" aria-label="Island placement controls">
+	              <button
 	                type="button"
 	                data-testid="island-placement-panel-toggle"
 	                aria-expanded={islandPlacementPanelExpanded}
@@ -22215,39 +22249,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 className="rounded-md border border-[#b98d3e]/55 bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-[#1a2744] shadow-lg backdrop-blur transition hover:bg-[#fffaf0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744] active:scale-[0.99]"
 	              >
                 {islandPlacementPanelExpanded ? "Hide Wall / Island" : "Wall / Island mode"}
-	              </button>}
-	              {(vendorGlassStackerHeightOptions.length > 0 || removableGlassStackerCount > 0) && (
-	                <div className="w-52 max-w-[calc(100vw-1.5rem)] rounded-lg border border-[#b98d3e]/45 bg-white/95 p-2.5 text-xs font-semibold text-[#1a2744] shadow-lg backdrop-blur" data-testid="glass-stacker-toolbar">
-	                  {vendorGlassStackerHeightOptions.length > 0 && <section data-testid="vendor-glass-stacker-controls">
-	                    <span className="block text-[11px] text-muted-foreground">Add glass stackers</span>
-	                    <p className="mt-0.5 text-[10px] font-normal text-muted-foreground">Add a 12, 15, or 18 in glass stacker on top of every compatible wall cabinet. Only heights this line sells are shown.</p>
-	                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-	                      {vendorGlassStackerHeightOptions.map((option) => (
-	                        <button
-	                          key={option.height}
-	                          type="button"
-	                          data-testid={`add-vendor-glass-stacker-${option.height}`}
-	                          onClick={() => addVendorGlassStackersAtHeight(option.height)}
-	                          className="rounded border border-[#b98d3e] px-2 py-1.5 text-[11px] text-[#7b5a20] hover:bg-[#fff8e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
-	                        >{`Add ${option.height}" · ${option.candidates.length}`}</button>
-	                      ))}
-	                    </div>
-	                    {vendorGlassStackerCeilingBlocks.length > 0 && <div className="mt-1.5 text-[10px] leading-snug text-amber-800" data-testid="glass-stacker-ceiling-blocks">
-	                      {vendorGlassStackerCeilingBlocks.map((block) => (
-	                        <p key={`${block.parentUid}-${block.stackerHeight}`}>
-	                          {block.parentCode} already reaches the {formatInches(block.ceiling)} ceiling; a {formatInches(block.stackerHeight)} stacker would need {formatInches(block.requiredTop)}. Choose a shorter corner cabinet or raise the room ceiling.
-	                        </p>
-	                      ))}
-	                    </div>}
-	                  </section>}
-	                  {removableGlassStackerCount > 0 && <button
-	                    type="button"
-	                    data-testid="remove-glass-stackers"
-	                    onClick={removeGlassStackers}
-	                    className="mt-2 w-full rounded border border-rose-300 px-2 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
-	                  >Remove Stackers · {removableGlassStackerCount}</button>}
-	                </div>
-	              )}
+	              </button>
 	              {island && islandPlacementPanelExpanded && (
 	                <div
 	                  id="island-placement-side-panel"
@@ -24516,7 +24518,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                               type="button"
                               className="text-[#1a2744] underline"
                               data-testid={`auto-design-sink-reopen-${s.uid}`}
-                              onClick={() => openAutoDesignSinkPicker("replace", s.uid)}
+                              onClick={() => openAutoDesignSinkPicker("replace", s.uid, false)}
                             >
                               Sink
                             </button>
