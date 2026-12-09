@@ -3,6 +3,50 @@
 
   <head>
     <meta charset="UTF-8" />
+
+    <!--
+      Stylesheet load guard. Each deploy renames the built CSS (content hash). A page whose
+      HTML came from the previous deploy can ask for a CSS file the new deploy no longer
+      serves; the 404 leaves the app rendering with no styles. The build marks its own
+      stylesheet links with data-cd-reload-on-error (vite.config.ts), and this listener runs
+      before those links are parsed. On the first failure it reloads once, cache-busted, with
+      the same sessionStorage guard and key as client/src/lib/staleChunkReload.ts, so a
+      second failure (or a chunk reload already spent) never loops. The app clears the guard
+      after it runs STALE_CHUNK_STABLE_MS without a stale chunk. CSS that Vite loads for lazy
+      routes is not marked; vite:preloadError already handles it.
+    -->
+    <script>
+      (function () {
+        var FLAG = "cabinetdealz.staleChunkReload";
+        window.addEventListener(
+          "error",
+          function (event) {
+            var el = event.target;
+            if (!el || el.tagName !== "LINK" || !el.hasAttribute || !el.hasAttribute("data-cd-reload-on-error")) return;
+            try {
+              var storage = window.sessionStorage;
+              if (!storage || storage.getItem(FLAG) != null) return;
+              storage.setItem(
+                FLAG,
+                JSON.stringify({ surface: "page-css", reason: "css-load", href: el.getAttribute("href"), at: Date.now() })
+              );
+            } catch (e) {
+              return;
+            }
+            setTimeout(function () {
+              try {
+                var url = new URL(window.location.href);
+                url.searchParams.set("_reload", String(Date.now()));
+                window.location.replace(url.toString());
+              } catch (e) {
+                window.location.reload();
+              }
+            }, 0);
+          },
+          true
+        );
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover" />
     <title>CabinetDealz — Professional Cabinet Platform</title>
     <meta name="description" content="The trade platform for kitchen cabinets. Browse door styles by finish, get member pricing, design your kitchen in 2D, and order in one place — built for distributors, dealers, and homeowners." />
