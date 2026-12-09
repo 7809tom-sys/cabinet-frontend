@@ -473,6 +473,14 @@ interface Props {
   potFillers?: PotFillerFixture[];
   selectedSinkUid?: string | null;
   onSelectSink?: (uid: string | null) => void;
+  /** Selects the faucet on this sink so Attributes can open Faucet attributes. */
+  onSelectFaucet?: (uid: string) => void;
+  /** Right-click, double-click, or tap on the basin. */
+  onOpenSinkAttributes?: (uid: string) => void;
+  /** Right-click, double-click, or tap on the faucet. */
+  onOpenFaucetAttributes?: (uid: string) => void;
+  /** Right-click or double-click on empty floor. A single click does not use this. */
+  onOpenFlooringAttributes?: () => void;
   /** Reopens the Auto-Design faucet picker for a faucet that mode attached. */
   onAutoDesignFaucetClick?: (uid: string) => void;
   onMoveSink?: (uid: string, x: number, y: number) => void;
@@ -632,7 +640,7 @@ export function PlanCanvas({
 	  drawMode = false, onDrawRoom,
 	  activeWall, onSelectWall, wallCompassStartIn = null, wallCompassVisible = false, onWallCompassDrop, onRotateDrawing, drawingRotationDisabled = false, peninsulaDraft = null, onPeninsulaDraftLengthChange, onPeninsulaAttachmentChange, onOpenWallSettings, onAddWall, onDeleteWall, onSlideHostedWall, onSlideHostedWallEnd, conflictUids, missingPriceUids,
   layoutLocked = false, lockedWalls,
-  countertopMaterialId = null, islandCountertopMaterialId = null, sinks = [], potFillers = [], selectedSinkUid = null, onSelectSink, onAutoDesignFaucetClick, onMoveSink,
+  countertopMaterialId = null, islandCountertopMaterialId = null, sinks = [], potFillers = [], selectedSinkUid = null, onSelectSink, onSelectFaucet, onOpenSinkAttributes, onOpenFaucetAttributes, onOpenFlooringAttributes, onAutoDesignFaucetClick, onMoveSink,
   finishFor,
   furniture = [], selectedFurnUid = null, onSelectFurn, onMoveFurn, onDeleteFurn, onRotateFurn,
   flooringMaterialId = null,
@@ -814,8 +822,10 @@ export function PlanCanvas({
     | { uid: string; startX: number; startY: number; origX: number; origY: number; w: number; d: number }
     | null
   >(null);
+  const sinkTap = useRef<{ uid: string; x: number; y: number } | null>(null);
   const onSinkPointerDown = (e: React.PointerEvent, s: SinkFixture) => {
     e.stopPropagation();
+    sinkTap.current = { uid: s.uid, x: e.clientX, y: e.clientY };
     onSelectSink?.(s.uid);
     // A linked standard sink is deliberately positioned by the shared 3-inch
     // setback policy. Keep it selectable, but do not offer a free drag that
@@ -846,10 +856,19 @@ export function PlanCanvas({
     onMoveSink(dgr.uid, clamped.x, clamped.y);
   };
   const onSinkPointerUp = (e: React.PointerEvent) => {
+    const tap = sinkTap.current;
+    const dragged = sinkDrag.current;
     if (sinkDrag.current) {
       try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     sinkDrag.current = null;
+    sinkTap.current = null;
+    if (!tap || e.pointerType === "mouse" || !onOpenSinkAttributes) return;
+    const travel = Math.hypot(e.clientX - tap.x, e.clientY - tap.y);
+    if (travel >= 6 || dragged && travel >= 6) return;
+    const onFaucet = (e.target as HTMLElement).closest?.(`[data-testid="plan-faucet-${tap.uid}"]`);
+    if (onFaucet) return;
+    onOpenSinkAttributes(tap.uid);
   };
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1754,6 +1773,18 @@ export function PlanCanvas({
 	        data-auto-design-guide-active={positionedAutoDesignWallGuides.length > 0 ? "true" : undefined}
 	        className="absolute shadow-inner"
         onPointerDownCapture={onRoomMeasurePointerDown}
+        onContextMenu={(event) => {
+          // Only the bare floor. A cabinet, sink, or wall keeps its own menu, and a single click is unchanged.
+          if (measureMode || drawMode || !onOpenFlooringAttributes || event.target !== event.currentTarget) return;
+          event.preventDefault();
+          onOpenFlooringAttributes();
+        }}
+        onDoubleClick={(event) => {
+          if (measureMode || drawMode || !onOpenFlooringAttributes || event.target !== event.currentTarget) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onOpenFlooringAttributes();
+        }}
         style={{
           width: roomPxW,
           height: roomPxH,
@@ -2337,9 +2368,34 @@ export function PlanCanvas({
           return (
             <div
               key={s.uid}
+              data-testid={`plan-sink-${s.uid}`}
               onPointerDown={(e) => onSinkPointerDown(e, s)}
               onPointerMove={onSinkPointerMove}
               onPointerUp={onSinkPointerUp}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const onFaucet = (event.target as HTMLElement).closest?.(`[data-testid="plan-faucet-${s.uid}"]`);
+                if (onFaucet && s.faucet && onOpenFaucetAttributes) {
+                  onSelectFaucet?.(s.uid);
+                  onOpenFaucetAttributes(s.uid);
+                  return;
+                }
+                onSelectSink?.(s.uid);
+                onOpenSinkAttributes?.(s.uid);
+              }}
+              onDoubleClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const onFaucet = (event.target as HTMLElement).closest?.(`[data-testid="plan-faucet-${s.uid}"]`);
+                if (onFaucet && s.faucet && onOpenFaucetAttributes) {
+                  onSelectFaucet?.(s.uid);
+                  onOpenFaucetAttributes(s.uid);
+                  return;
+                }
+                onSelectSink?.(s.uid);
+                onOpenSinkAttributes?.(s.uid);
+              }}
               className={`absolute z-[3] ${onMoveSink && !layoutLocked && !isAttachedStandardSink ? "cursor-move" : ""}`}
 	              style={{
 	                left: s.x * ppi,
@@ -2374,11 +2430,35 @@ export function PlanCanvas({
                   data-auto-design-faucet={s.autoDesignFaucet ? "true" : undefined}
                   title={s.autoDesignFaucet ? "Choose a faucet" : undefined}
                   onPointerDown={(event) => {
+                    if (onOpenFaucetAttributes) {
+                      event.stopPropagation();
+                      onSelectFaucet?.(s.uid);
+                      return;
+                    }
                     if (!s.autoDesignFaucet || !onAutoDesignFaucetClick) return;
                     event.stopPropagation();
                     onAutoDesignFaucetClick(s.uid);
                   }}
-                  className={s.autoDesignFaucet ? "cursor-pointer" : undefined}
+                  onPointerUp={(event) => {
+                    if (!onOpenFaucetAttributes || event.pointerType === "mouse") return;
+                    event.stopPropagation();
+                    onOpenFaucetAttributes(s.uid);
+                  }}
+                  onContextMenu={(event) => {
+                    if (!onOpenFaucetAttributes) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onSelectFaucet?.(s.uid);
+                    onOpenFaucetAttributes(s.uid);
+                  }}
+                  onDoubleClick={(event) => {
+                    if (!onOpenFaucetAttributes) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onSelectFaucet?.(s.uid);
+                    onOpenFaucetAttributes(s.uid);
+                  }}
+                  className={onOpenFaucetAttributes || s.autoDesignFaucet ? "cursor-pointer" : undefined}
                 >
                   {s.wallSide === "bottom" ? <div className="absolute bottom-[-5px] left-1/2 -translate-x-1/2" style={{ width: Math.max(4, 3 * ppi), height: Math.max(4, 4 * ppi), background: "#5b636b", borderRadius: 2 }} />
                     : s.wallSide === "left" ? <div className="absolute left-[-5px] top-1/2 -translate-y-1/2" style={{ width: Math.max(4, 4 * ppi), height: Math.max(4, 3 * ppi), background: "#5b636b", borderRadius: 2 }} />

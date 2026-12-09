@@ -15782,6 +15782,11 @@ export interface SinkFixture {
    * added to the cart or the quote.
    */
   faucetAutoFilled?: boolean;
+  /**
+   * The shopper removed this faucet from Sink/Faucet attributes. The mandatory
+   * faucet pass must not put one back. Undo restores the previous sink record.
+   */
+  faucetRemoved?: boolean;
   /** Selected Pelican faucet identity and source-verified parametric profile, when present. */
   pelicanFaucetProductId?: number;
   pelicanFaucetProductName?: string;
