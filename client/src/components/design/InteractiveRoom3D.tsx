@@ -1,7 +1,6 @@
 import { woodGrainTileForFront } from "@shared/woodGrainTiles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useTabletWorkspace } from "@/hooks/useTabletWorkspace";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -2129,8 +2128,8 @@ interface Props {
    */
   floatingQuickActions?: ReactNode;
   /**
-   * The page's Auto-Design action, rendered in the same column just above the
-   * PAN pad so it stays reachable in fullscreen on a tablet.
+   * The page's Auto-Design action, rendered in the same column so it stays
+   * reachable in fullscreen on a tablet.
    */
   floatingAutoDesignAction?: ReactNode;
   /**
@@ -3760,11 +3759,6 @@ export function threeDCameraDistanceLimits(maxSpan: number) {
 
 /** One click makes a useful close-inspection change without skipping past the selected cabinet face. */
 export const THREE_D_VIEWER_ZOOM_FACTOR = 0.76;
-
-/** Directional pan remains proportional to the active camera distance, with a comfortable control range. */
-export function threeDViewerPanStep(distance: number): number {
-  return Math.max(0.35, Math.min(1.2, distance * 0.12));
-}
 
 /** Clamps button-driven zoom to the same safe OrbitControls range used for wheel and pinch input. */
 export function threeDViewerZoomDistance(
@@ -15104,20 +15098,18 @@ type ThreeDViewerNavigationActions = {
   onReset: () => void;
   onShare: () => void | Promise<void>;
   onPhotoRender?: () => void;
-  onPan: (direction: "up" | "down" | "left" | "right") => void;
 };
 
 /**
  * The navigation half of the one floating column on the right edge of the
  * drawing surface.
  *
- * Every control is the same square button in one vertical run, and the PAN pad
- * is the last child, so it sits at the bottom of the canvas with everything else
- * stacked above it. Three optional slots let the caller put its own controls in
- * the same column — `leading` above the zoom pair, `quickActions` after it, and
- * `trailing` just above the PAN pad — and because every slot renders the same
- * `FloatingColumnButton`, none of them can drift out to the side the way the old
- * separate rails did.
+ * Every control is the same square button in one vertical run. Dragging on the
+ * canvas still pans and orbits; this column does not draw a separate PAN pad.
+ * Three optional slots let the caller put its own controls in the same column —
+ * `leading` above the zoom pair, `quickActions` after it, and `trailing` after
+ * share — and because every slot renders the same `FloatingColumnButton`, none
+ * of them can drift out to the side the way the old separate rails did.
  *
  * The wrapper is `display: contents`: it keeps the stable test id without adding
  * a second flex container inside the column.
@@ -15127,20 +15119,17 @@ export function ThreeDViewerNavigationControls({
   onReset,
   onShare,
   onPhotoRender,
-  onPan,
   testId = "three-d-viewer-navigation",
-  hidePan = false,
   leading,
   quickActions,
   trailing,
 }: ThreeDViewerNavigationActions & {
   testId?: string;
-  hidePan?: boolean;
   /** Controls that belong at the top of the column, above the zoom pair. */
   leading?: ReactNode;
   /** The page's own quick adds (Add cabinet, Add hardware). */
   quickActions?: ReactNode;
-  /** Actions that belong at the bottom of the stack, just above the PAN pad. */
+  /** Actions that belong after share, still in the same column. */
   trailing?: ReactNode;
 }) {
   return (
@@ -15164,32 +15153,6 @@ export function ThreeDViewerNavigationControls({
         <FloatingColumnButton data-testid="three-d-photo-render" label="Final preview" tooltip="Final preview — create a photo-quality image of this exact 3D view" onClick={onPhotoRender} accent>
           <Sparkles className="h-5 w-5" aria-hidden="true" />
         </FloatingColumnButton>
-      )}
-      {!hidePan && (
-        <div
-          data-testid="three-d-pan-pad"
-          role="group"
-          aria-label="Pan the 3D room view"
-          className="grid grid-cols-3 gap-0.5 rounded-md border border-slate-300 bg-white/95 p-0.5"
-        >
-          <span />
-          <FloatingColumnButton data-testid="three-d-pan-up" label="Pan up" tooltip="Pan up — move the 3D view up" onClick={() => onPan("up")} shape="cell" className="rounded-t">
-            <ArrowUp className="h-4 w-4" aria-hidden="true" />
-          </FloatingColumnButton>
-          <span />
-          <FloatingColumnButton data-testid="three-d-pan-left" label="Pan left" tooltip="Pan left — move the 3D view left" onClick={() => onPan("left")} shape="cell" className="rounded-l">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </FloatingColumnButton>
-          <span className="flex items-center justify-center text-[9px] font-bold text-slate-500">PAN</span>
-          <FloatingColumnButton data-testid="three-d-pan-right" label="Pan right" tooltip="Pan right — move the 3D view right" onClick={() => onPan("right")} shape="cell" className="rounded-r">
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </FloatingColumnButton>
-          <span />
-          <FloatingColumnButton data-testid="three-d-pan-down" label="Pan down" tooltip="Pan down — move the 3D view down" onClick={() => onPan("down")} shape="cell" className="rounded-b">
-            <ArrowDown className="h-4 w-4" aria-hidden="true" />
-          </FloatingColumnButton>
-          <span />
-        </div>
       )}
     </div>
   );
@@ -15448,7 +15411,6 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [mobileCanvasToolsOpen]);
-  const tabletTier = useTabletWorkspace();
   // Tablet overlay: the floating 3D row folds into one "Canvas" menu so the
   // page toolbar is the only bar over the room; fitted fillers collapse to a chip.
   // Every embedded size uses the compact Canvas menu so no banner sits in front of the room walls.
@@ -16896,30 +16858,6 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     setAutoRotate(false);
   };
 
-  const panViewer = (direction: "up" | "down" | "left" | "right") => {
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    if (!camera || !controls) return;
-    const step = threeDViewerPanStep(camera.position.distanceTo(controls.target));
-    const forward = new THREE.Vector3();
-    camera.getWorldDirection(forward);
-    forward.y = 0;
-    if (forward.lengthSq() < 0.000001) forward.set(0, 0, -1);
-    forward.normalize();
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-    right.y = 0;
-    if (right.lengthSq() < 0.000001) right.set(1, 0, 0);
-    right.normalize();
-    const delta = direction === "up" ? forward.multiplyScalar(step)
-      : direction === "down" ? forward.multiplyScalar(-step)
-        : direction === "left" ? right.multiplyScalar(-step)
-          : right.multiplyScalar(step);
-    camera.position.add(delta);
-    controls.target.add(delta);
-    controls.update();
-    setAutoRotate(false);
-  };
-
   const resetViewerNavigation = () => {
     setAutoRotate(false);
     setCameraPreset("presentation");
@@ -18151,8 +18089,8 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
         {renderExistingDesign && rangeHoodStatus.needs2DPlacement && <div data-testid="three-d-range-hood-status" className="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-lg border border-amber-200 bg-amber-50/95 px-3 py-2 text-xs text-amber-900 shadow-sm backdrop-blur"><span>Add a range hood in the catalog to show it above this saved range.</span>{onAddRangeHood && <button type="button" onClick={onAddRangeHood} className="ml-1 font-semibold underline underline-offset-2">Add now</button>}</div>}
 	        {/* One column, one axis. Every floating control on the right edge of
 	            the drawing surface lives here: fullscreen, the canvas controls
-	            menu, zoom, the page's quick adds, reset, share, the
-	            final preview, and the PAN pad last at the bottom. */}
+	            menu, zoom, the page's quick adds, reset, share, and the
+	            final preview. Dragging the canvas still pans the view. */}
 	        <div
 	          data-testid={THREE_D_FLOATING_COLUMN_TEST_ID}
 	          role="group"
@@ -18166,8 +18104,6 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	            onReset={resetViewerNavigation}
 	            onShare={shareCurrentView}
 	            onPhotoRender={openPhotoRenderDialog}
-	            onPan={panViewer}
-	            hidePan={tabletTier.touch}
 	            {...(tabletOverlay ? { testId: "three-d-tablet-navigation" } : {})}
 	            leading={
 	              <>
@@ -18196,7 +18132,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	          />
 	        </div>
 	        {!tabletOverlay && (
-	          <MobileThreeDViewerNavigation onZoom={zoomViewer} onReset={resetViewerNavigation} onShare={shareCurrentView} onPhotoRender={openPhotoRenderDialog} onPan={panViewer} quickActions={floatingQuickActions} trailing={floatingAutoDesignAction} />
+	          <MobileThreeDViewerNavigation onZoom={zoomViewer} onReset={resetViewerNavigation} onShare={shareCurrentView} onPhotoRender={openPhotoRenderDialog} quickActions={floatingQuickActions} trailing={floatingAutoDesignAction} />
 	        )}
 	      </div>
 	      {selectedCabinet && (() => {
