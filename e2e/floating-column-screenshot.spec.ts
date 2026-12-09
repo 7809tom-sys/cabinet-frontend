@@ -13,8 +13,8 @@
  *
  *   1. every button in the column is the same square size,
  *   2. they share ONE vertical centre axis (nothing offset to the side),
- *   3. the PAN pad is the bottom-most thing in the stack and the column is
- *      anchored to the bottom-right of the canvas,
+ *   3. the column is anchored to the bottom-right of the canvas, and the
+ *      arrow PAN pad is not in the stack,
  *   4. the stack still fits — and stays complete — on a tablet and on a short
  *      laptop, and in fullscreen (Focus 3D) mode,
  *   5. every button has an accessible name and a hover description.
@@ -50,42 +50,32 @@ async function readColumn(page: Page) {
         description: node.getAttribute("aria-describedby")
           ? document.getElementById(node.getAttribute("aria-describedby")!)?.textContent ?? null
           : null,
-        isPan: (node.getAttribute("data-testid") ?? "").startsWith("three-d-pan-"),
         isPill: (node.getAttribute("data-testid") ?? "") === "shaker-edges-toggle",
       };
     });
-    const panPad = column.querySelector('[data-testid="three-d-pan-pad"]') as HTMLElement | null;
-    // The column is `flex-col`, so document order IS visual order. Everything
-    // after the PAN pad would sit below it.
-    const afterPan = panPad
-      ? Array.from(column.querySelectorAll("button, [data-testid]")).filter(
-          (node) => !node.closest('[data-testid="three-d-pan-pad"]') && node !== panPad
-            && Boolean(panPad.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING),
-        ).length
-      : 0;
     return {
       column: { left: Math.round(box.left), right: Math.round(box.right), bottom: Math.round(box.bottom) },
       viewport: { width: window.innerWidth, height: window.innerHeight },
       buttons,
-      panPadBottom: panPad ? Math.round(panPad.getBoundingClientRect().bottom) : null,
-      panPadIsLast: afterPan === 0,
+      panPad: column.querySelector('[data-testid="three-d-pan-pad"]') != null,
     };
   }, COLUMN);
 }
 
 function expectOneUniformColumn(data: NonNullable<Awaited<ReturnType<typeof readColumn>>>) {
-  const square = data.buttons.filter((button) => !button.isPan && !button.isPill);
+  const square = data.buttons.filter((button) => !button.isPill);
   // 1. Same width and height for every button in the column.
   expect(new Set(square.map((button) => button.width)).size, "one button width").toBe(1);
   expect(new Set(square.map((button) => button.height)).size, "one button height").toBe(1);
   // 2. One centre axis: every button shares the same horizontal centre.
   const centres = new Set(square.map((button) => Math.round(button.x + button.width / 2)));
   expect(centres.size, "one vertical axis").toBe(1);
-  // 3. The PAN pad is the last thing in the stack, and nothing sits below it.
-  expect(data.panPadIsLast, "PAN pad is last").toBe(true);
-  const lowestButton = Math.max(...data.buttons.map((button) => button.bottom));
-  // The pad's own border/padding reaches the bottom; no button goes past it.
-  expect(data.panPadBottom, "PAN pad reaches the bottom").toBeGreaterThanOrEqual(lowestButton);
+  // 3. The arrow PAN pad is not part of the stack.
+  expect(data.panPad, "PAN pad is gone").toBe(false);
+  const labels = data.buttons.map((button) => button.label);
+  for (const name of ["Pan up", "Pan down", "Pan left", "Pan right"]) {
+    expect(labels, name).not.toContain(name);
+  }
   // 4. The column is anchored to the bottom-right of the drawing surface with
   //    normal padding, not floating in the middle of it.
   expect(data.viewport.height - data.column.bottom).toBeLessThanOrEqual(24);
@@ -112,23 +102,38 @@ test.beforeEach(() => {
 });
 
 test.describe("3D canvas floating buttons", () => {
-  test("stack in one uniform column with the PAN pad at the bottom (desktop)", async ({ page }) => {
+  test("stack in one uniform column with no PAN pad (desktop)", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openStage(page);
     const data = await readColumn(page);
     expect(data).not.toBeNull();
     expectOneUniformColumn(data!);
     // Every action the owner listed is present, in the one column.
-    const labels = data!.buttons.filter((button) => !button.isPan).map((button) => button.label);
+    const labels = data!.buttons.map((button) => button.label);
     for (const name of ["Fullscreen view", "Canvas controls", "Zoom in", "Zoom out", "Add cabinet", "Add hardware", "Reset view", "Share view", "Auto-Design"]) {
       expect(labels, name).toContain(name);
     }
     expect(labels, "Lighting").not.toContain("Lighting");
-    const everyLabel = data!.buttons.map((button) => button.label);
     for (const name of ["Pan up", "Pan down", "Pan left", "Pan right"]) {
-      expect(everyLabel, name).toContain(name);
+      expect(labels, name).not.toContain(name);
     }
-    await page.screenshot({ path: `${OUT_DIR}/floating-buttons-desktop.png` });
+    await page.screenshot({ path: `${OUT_DIR}/right-stack-without-pan-pad.png` });
+
+    // Right-drag is the canvas pan. The arrow pad is gone; the camera still moves.
+    const canvas = page.locator("canvas");
+    const before = await canvas.screenshot();
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    const startX = box!.x + box!.width * 0.32;
+    const startY = box!.y + box!.height * 0.72;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(startX - 220, startY - 90, { steps: 14 });
+    await page.mouse.up({ button: "right" });
+    await page.waitForTimeout(500);
+    const after = await canvas.screenshot();
+    expect(before.equals(after), "right-drag still pans the 3D view").toBe(false);
+    await page.screenshot({ path: `${OUT_DIR}/canvas-still-pans-without-pad.png` });
   });
 
   test("keeps one column in fullscreen (Focus 3D) mode", async ({ page }) => {
@@ -137,7 +142,7 @@ test.describe("3D canvas floating buttons", () => {
     const data = await readColumn(page);
     expectOneUniformColumn(data!);
     // The toggle flips to its exit label but stays the first button in the column.
-    expect(data!.buttons.filter((button) => !button.isPan)[0].label).toBe("Exit fullscreen");
+    expect(data!.buttons[0].label).toBe("Exit fullscreen");
     await page.screenshot({ path: `${OUT_DIR}/floating-buttons-focus3d.png` });
   });
 
@@ -158,7 +163,7 @@ test.describe("3D canvas floating buttons", () => {
     const data = await readColumn(page);
     expectOneUniformColumn(data!);
     // The buttons really did shrink, and the labels gave way first.
-    const width = data!.buttons.find((button) => !button.isPan)!.width;
+    const width = data!.buttons[0]!.width;
     expect(width).toBeLessThan(44);
     await page.screenshot({ path: `${OUT_DIR}/floating-buttons-short-laptop.png` });
   });

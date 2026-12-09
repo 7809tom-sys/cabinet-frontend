@@ -20,7 +20,6 @@ function renderControls(overrides: Partial<Parameters<typeof ThreeDViewerNavigat
       onReset={noop}
       onShare={noop}
       onPhotoRender={noop}
-      onPan={noop}
       {...overrides}
     />,
   );
@@ -51,33 +50,23 @@ describe("right-hand 3D toolbar", () => {
     // `contents` keeps the stable test id without adding a second flex box, so the
     // buttons are direct children of the caller's column.
     expect(column.className).toBe("contents");
-    expect(container.querySelector('[data-testid="three-d-pan-pad"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="three-d-pan-pad"]')).toBeNull();
     // The column itself hangs off the bottom-right corner of the canvas.
     expect(THREE_D_VIEWER_COLUMN_CLASS).toContain("right-3");
     expect(THREE_D_VIEWER_COLUMN_CLASS).toContain("bottom-3");
     expect(THREE_D_VIEWER_COLUMN_CLASS).toContain("flex-col");
-    // It grows upward from the PAN pad rather than being pinned under a header.
+    // It hangs from the bottom-right rather than being pinned under a header.
     expect(THREE_D_VIEWER_COLUMN_CLASS).not.toContain("top-[3.9rem]");
     expect(THREE_D_FLOATING_COLUMN_TEST_ID).toBe("three-d-floating-column");
   });
 
-  it("renders the PAN pad last so it is the bottom of the stack", () => {
+  it("ends the stack on the final preview, with no PAN pad", () => {
     const { container } = renderControls();
     const column = container.querySelector('[data-testid="three-d-viewer-navigation"]') as HTMLElement;
-    const items = Array.from(column.children).map((node) => (node as HTMLElement).dataset.testid ?? node.tagName);
-    expect(items[items.length - 1]).toBe("three-d-pan-pad");
-    // Every other control comes before it.
-    expect(items.indexOf("three-d-zoom-in")).toBeLessThan(items.length - 1);
-    expect(items.indexOf("three-d-photo-render")).toBeLessThan(items.length - 1);
-  });
-
-  it("keeps the pan arrows in the same four positions", () => {
-    const { container } = renderControls();
-    for (const direction of ["up", "left", "right", "down"]) {
-      expect(container.querySelector(`[data-testid="three-d-pan-${direction}"]`), direction).toBeTruthy();
-    }
-    const pad = container.querySelector('[data-testid="three-d-pan-pad"]') as HTMLElement;
-    expect(pad.className).toContain("grid-cols-3");
+    const items = Array.from(column.querySelectorAll("[data-testid]")).map((node) => (node as HTMLElement).dataset.testid);
+    expect(items[items.length - 1]).toBe("three-d-photo-render");
+    expect(items).not.toContain("three-d-pan-pad");
+    expect(container.textContent).not.toContain("PAN");
   });
 
   it("has no shadow or lighting control", () => {
@@ -88,12 +77,6 @@ describe("right-hand 3D toolbar", () => {
     expect(container.querySelector('[aria-label="Shadow strength"]')).toBeNull();
   });
 
-  it("still hides pan where the caller asks it to", () => {
-    const { container } = renderControls({ hidePan: true });
-    expect(container.querySelector('[data-testid="three-d-pan-pad"]')).toBeNull();
-    expect(container.querySelector('[data-testid="three-d-zoom-in"]')).toBeTruthy();
-  });
-
   it("gives every button an accessible name and a hover description", () => {
     const { container } = renderControls();
     const expected: Array<[string, string]> = [
@@ -102,10 +85,6 @@ describe("right-hand 3D toolbar", () => {
       ["three-d-reset-view", "Reset view"],
       ["three-d-share-view", "Share view"],
       ["three-d-photo-render", "Final preview"],
-      ["three-d-pan-up", "Pan up"],
-      ["three-d-pan-down", "Pan down"],
-      ["three-d-pan-left", "Pan left"],
-      ["three-d-pan-right", "Pan right"],
     ];
     for (const [testId, name] of expected) {
       const button = container.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
@@ -127,11 +106,11 @@ describe("right-hand 3D toolbar", () => {
       trailing: <button data-testid="trail-action" type="button">trail</button>,
     });
     const column = container.querySelector('[data-testid="three-d-viewer-navigation"]') as HTMLElement;
-    const items = Array.from(column.children).map((node) => (node as HTMLElement).dataset.testid ?? node.tagName);
+    const items = Array.from(column.querySelectorAll("[data-testid]")).map((node) => (node as HTMLElement).dataset.testid);
     expect(items[0]).toBe("lead-action");
     expect(items.indexOf("quick-action")).toBeGreaterThan(items.indexOf("three-d-zoom-out"));
-    expect(items.indexOf("trail-action")).toBeLessThan(items.indexOf("three-d-pan-pad"));
-    expect(items[items.length - 1]).toBe("three-d-pan-pad");
+    expect(items.indexOf("trail-action")).toBeGreaterThan(items.indexOf("three-d-share-view"));
+    expect(items[items.length - 1]).toBe("three-d-photo-render");
   });
 });
 
@@ -169,7 +148,7 @@ describe("the bathroom checklist joins the one floating column", () => {
         />
       ),
     });
-    const column = container.querySelector('[data-testid="three-d-pan-pad"]')?.parentElement;
+    const column = container.querySelector('[data-testid="three-d-viewer-navigation"]');
     expect(column).toBeTruthy();
     expect(column!.querySelector('[data-testid="bathroom-checklist-toggle"]')).toBeTruthy();
   });

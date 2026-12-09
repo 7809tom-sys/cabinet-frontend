@@ -8,8 +8,8 @@ import { createPortal } from "react-dom";
  * The owner's ask: every floating control — fullscreen, the canvas controls
  * (panels) menu, zoom, add cabinet, add hardware, auto design, reset, share,
  * lighting, final preview — sits on ONE vertical axis in ONE column, every
- * button the same size, with the PAN pad last at the bottom of the drawing
- * surface. The column hangs off the bottom-right corner of the canvas, so it
+ * button the same size. The column hangs off the bottom-right corner of the
+ * canvas, so it
  * keeps the same place in normal mode, in fullscreen (Focus 3D) mode and on a
  * tablet.
  *
@@ -21,8 +21,8 @@ export const THREE_D_FLOATING_COLUMN_TEST_ID = "three-d-floating-column";
 
 /**
  * Column container: anchored to the bottom-right corner of the drawing surface
- * with the canvas's own padding. `flex-col` plus the bottom anchor is what puts
- * the PAN pad (last child) at the bottom and stacks everything else above it.
+ * with the canvas's own padding. `flex-col` plus the bottom anchor keeps the
+ * stack on the lower right of the drawing surface.
  *
  * `max-h` + `overflow-y-auto` is the last resort on a very short canvas: the
  * buttons compress first (see `floatingColumn.css`), and only past that does the
@@ -48,14 +48,6 @@ export const THREE_D_VIEWER_BUTTON_CLASS =
 /** Auto Design and the final photo preview keep the gold accent so they read as AI actions. */
 export const THREE_D_VIEWER_ACCENT_BUTTON_CLASS =
   `${THREE_D_VIEWER_BUTTON_CLASS} border-[#d4a75a] text-[#765416] hover:bg-[#fffaf1]`;
-
-/**
- * One PAN pad arrow. Deliberately smaller than a column button: the pad is a 3x3
- * cluster, and three 44px cells plus the PAN label would be wider than the
- * column it has to sit in.
- */
-export const THREE_D_VIEWER_PAN_CELL_CLASS =
-  "three-d-floating-pan-cell flex h-7 w-7 items-center justify-center border border-slate-300 bg-white text-[#1a2744] transition hover:bg-slate-50 active:scale-95";
 
 /**
  * The hover description bubble, drawn as a fixed layer on `document.body`.
@@ -86,8 +78,6 @@ type FloatingColumnButtonProps = {
   /** Hover description when the action needs more than its name. */
   tooltip?: string;
   accent?: boolean;
-  /** "cell" is the smaller square used inside the 3x3 PAN pad. */
-  shape?: "button" | "cell";
   children: ReactNode;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "title" | "aria-label">;
 
@@ -103,7 +93,6 @@ export function FloatingColumnButton({
   label,
   tooltip,
   accent = false,
-  shape = "button",
   children,
   className = "",
   id,
@@ -115,12 +104,7 @@ export function FloatingColumnButton({
   // columns (the tablet copy and the desktop copy).
   const reactId = useId();
   const descriptionId = `${id ?? "three-d-floating"}-${reactId}-description`.replace(/[^\w-]/g, "");
-  const base =
-    shape === "cell"
-      ? THREE_D_VIEWER_PAN_CELL_CLASS
-      : accent
-        ? THREE_D_VIEWER_ACCENT_BUTTON_CLASS
-        : THREE_D_VIEWER_BUTTON_CLASS;
+  const base = accent ? THREE_D_VIEWER_ACCENT_BUTTON_CLASS : THREE_D_VIEWER_BUTTON_CLASS;
 
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const [anchor, setAnchor] = useState<{ left: number; top: number; side: "left" | "right" } | null>(null);

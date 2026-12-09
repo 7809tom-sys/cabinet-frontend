@@ -18,7 +18,7 @@ import { pathTraceCompatibleMaterial } from "./InteractiveRoom3D";
 import { threeDFittedFillerToeKickSuppressionUids } from "./InteractiveRoom3D";
 import { constrainedThreeDCameraShareView, parseThreeDCameraShareView, serializeThreeDCameraShareView, THREE_D_CAMERA_VIEW_QUERY_PARAM, threeDCameraPresetPosition, threeDCameraRoomFrameKey, threeDScreenHorizontalPlanDelta, threeDShouldRestoreCameraView } from "./InteractiveRoom3D";
 import { applyThreeDPlacementIdentity, threeDCabinetHitFromIntersections, threeDCabinetSelectionPriority, threeDCabinetWallDragText, threeDCatalogDragFitText, threeDCatalogDropPlane, threeDCatalogDropTargetFromIntersections, threeDOpeningHitFromIntersections, threeDOpeningHitFromObject, threeDRightPointerGesture, threeDRoomWallSideFromObject, threeDWallDragGhostBox } from "./InteractiveRoom3D";
-import { THREE_D_VIEWER_ZOOM_FACTOR, threeDViewerPanStep, threeDViewerZoomDistance } from "./InteractiveRoom3D";
+import { THREE_D_VIEWER_ZOOM_FACTOR, threeDViewerZoomDistance } from "./InteractiveRoom3D";
 import { threeDSceneCountertopDepthIn } from "./InteractiveRoom3D";
 import { threeDPeninsulaCountertopPhysicalDepth } from "./InteractiveRoom3D";
 import { diagonalCornerCountertopFootprintVertices } from "./InteractiveRoom3D";
@@ -3369,38 +3369,33 @@ describe("interactive 3D room scene helpers", () => {
     expect(threeDCameraDistanceLimits(8).minDistance).toBe(5.5);
   });
 
-  it("provides bounded button zoom and distance-scaled pan steps for close hardware inspection", () => {
+  it("provides bounded button zoom for close hardware inspection", () => {
     const limits = threeDCameraDistanceLimits(12);
     expect(THREE_D_VIEWER_ZOOM_FACTOR).toBeCloseTo(0.76, 12);
     expect(threeDViewerZoomDistance(12, limits, "in")).toBeCloseTo(9.12, 12);
     expect(threeDViewerZoomDistance(limits.minDistance, limits, "in")).toBe(limits.minDistance);
     expect(threeDViewerZoomDistance(limits.maxDistance, limits, "out")).toBe(limits.maxDistance);
-    expect(threeDViewerPanStep(1)).toBeCloseTo(0.35, 12);
-    expect(threeDViewerPanStep(6.6)).toBeCloseTo(0.792, 12);
-    expect(threeDViewerPanStep(40.8)).toBeCloseTo(1.2, 12);
   });
 
-  it("renders accessible zoom, pan, and reset controls without replacing existing orbit, pinch, selection, or cabinet-move gestures", () => {
+  it("renders accessible zoom and reset controls without replacing existing orbit, pinch, pan, selection, or cabinet-move gestures", () => {
     const rendererSource = readFileSync(new URL("./InteractiveRoom3D.tsx", import.meta.url), "utf8");
     expect(rendererSource).toContain('testId = "three-d-viewer-navigation"');
     expect(rendererSource).toContain('data-testid="three-d-mobile-navigation-launcher"');
     expect(rendererSource).toContain('data-testid="three-d-mobile-navigation-popup"');
     expect(rendererSource).toContain('h-[0.5in] w-[0.5in]');
     // The right-hand controls are ONE column anchored to the bottom of the
-    // drawing surface, with the PAN pad last so it sits at the very bottom.
+    // drawing surface. The arrow PAN pad is gone; dragging the canvas still pans.
     expect(rendererSource).toContain("THREE_D_VIEWER_COLUMN_CLASS");
     expect(rendererSource).toContain('className={`${THREE_D_VIEWER_COLUMN_CLASS} ${tabletOverlay ? "" : "hidden sm:flex"}`}');
     expect(rendererSource).toContain("data-testid={THREE_D_FLOATING_COLUMN_TEST_ID}");
-    expect(rendererSource).toContain('data-testid="three-d-pan-pad"');
+    expect(rendererSource).not.toContain('data-testid="three-d-pan-pad"');
+    expect(rendererSource).not.toContain("threeDViewerPanStep");
+    expect(rendererSource).toContain("controls.enablePan = true");
+    expect(rendererSource).toContain("controls.screenSpacePanning = true");
     expect(rendererSource).toContain('data-testid="three-d-zoom-in"');
     expect(rendererSource).toContain('data-testid="three-d-zoom-out"');
     expect(rendererSource).toContain('data-testid="three-d-reset-view"');
-    expect(rendererSource).toContain('data-testid="three-d-pan-up"');
-    expect(rendererSource).toContain('data-testid="three-d-pan-down"');
-    expect(rendererSource).toContain('data-testid="three-d-pan-left"');
-    expect(rendererSource).toContain('data-testid="three-d-pan-right"');
     expect(rendererSource).toContain('onClick={() => onZoom("in")}');
-    expect(rendererSource).toContain('onClick={() => onPan("left")}');
     expect(rendererSource).toContain('onClick={onReset}');
     expect(rendererSource).toContain('Pinch or scroll to zoom');
     expect(rendererSource).toContain('onPointerMove={handleRoomPointerMove}');

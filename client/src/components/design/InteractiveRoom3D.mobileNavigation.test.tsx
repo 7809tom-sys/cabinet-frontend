@@ -8,9 +8,8 @@ describe("MobileThreeDViewerNavigation", () => {
     const onZoom = vi.fn();
     const onReset = vi.fn();
     const onShare = vi.fn();
-    const onPan = vi.fn();
 
-    render(<MobileThreeDViewerNavigation onZoom={onZoom} onReset={onReset} onShare={onShare} onPan={onPan} />);
+    render(<MobileThreeDViewerNavigation onZoom={onZoom} onReset={onReset} onShare={onShare} />);
 
     const launcher = screen.getByRole("button", { name: "Open 3D view controls" });
     expect(launcher.className).toContain("h-[0.5in]");
@@ -23,11 +22,10 @@ describe("MobileThreeDViewerNavigation", () => {
     expect(screen.getByRole("dialog", { name: "3D view controls" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pan right" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
     fireEvent.click(screen.getByRole("button", { name: "Share view" }));
+    expect(screen.queryByRole("button", { name: "Pan right" })).toBeNull();
     expect(onZoom).toHaveBeenCalledWith("in");
-    expect(onPan).toHaveBeenCalledWith("right");
     expect(onReset).toHaveBeenCalledTimes(1);
     expect(onShare).toHaveBeenCalledTimes(1);
 
