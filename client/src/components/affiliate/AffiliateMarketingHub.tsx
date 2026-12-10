@@ -103,6 +103,11 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
     return utils.affiliateResources.signedFile.fetch({ id, kind });
   }
 
+  /** Library documents live in the private bucket: open them through a short-lived signed link. */
+  async function openLiterature(id: number) {
+    return utils.affiliateResources.signedLiterature.fetch({ id });
+  }
+
   return (
     <div className="space-y-6 max-w-5xl" data-testid="marketing-hub">
       <div>
@@ -144,6 +149,7 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
               onToggleComplete={(resource, completed) => saveProgress.mutate({ resourceId: resource.id, completed, progressPercent: completed ? 100 : 0 })}
               onVideoProgress={(resource, progressPercent, completed) => saveProgress.mutate({ resourceId: resource.id, completed, progressPercent })}
               onRequestFile={openFile}
+              onOpenLiterature={openLiterature}
             />
           </TabsContent>
         ))}
@@ -183,6 +189,7 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
             onToggleComplete={(resource, completed) => saveProgress.mutate({ resourceId: resource.id, completed, progressPercent: completed ? 100 : 0 })}
             onVideoProgress={(resource, progressPercent, completed) => saveProgress.mutate({ resourceId: resource.id, completed, progressPercent })}
             onRequestFile={openFile}
+            onOpenLiterature={openLiterature}
           />
         </TabsContent>
         <TabsContent value="booth" className="pt-4">

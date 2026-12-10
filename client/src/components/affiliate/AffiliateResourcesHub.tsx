@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { resourceMatchesQuery, youtubeNocookieEmbed, type AffiliateResourceMeta } from "@shared/affiliateResources";
 import { SCRIPT_SITUATIONS } from "@shared/affiliateResources";
+import { toast } from "sonner";
 
 export type EducationResource = {
   id: number;
@@ -30,8 +31,8 @@ export type LiteratureCard = {
   title: string;
   description: string | null;
   category: string;
-  url: string;
-  filename: string;
+  // No `url`: the stored path is private. Open through onOpenLiterature.
+  filename: string | null;
 };
 
 type Progress = { resourceId: number; completed: boolean; progressPercent: number };
@@ -72,6 +73,7 @@ export function AffiliateResourceBrowser({
   onToggleComplete,
   onVideoProgress,
   onRequestFile,
+  onOpenLiterature,
 }: {
   section: Section;
   items: EducationResource[];
@@ -84,6 +86,8 @@ export function AffiliateResourceBrowser({
   onToggleComplete: (resource: EducationResource, completed: boolean) => void;
   onVideoProgress: (resource: EducationResource, progressPercent: number, completed: boolean) => void;
   onRequestFile: (id: number, kind: "file" | "thumbnail") => Promise<SignedFile>;
+  /** Short-lived signed link for a published library document (affiliateResources.signedLiterature). */
+  onOpenLiterature: (id: number) => Promise<SignedFile>;
 }) {
   const visible = useMemo(
     () => items.filter((item) => resourceMatchesQuery(item, query)),
@@ -141,6 +145,7 @@ export function AffiliateResourceBrowser({
         storeName={storeName}
         logoUrl={logoUrl}
         onRequestFile={onRequestFile}
+        onOpenLiterature={onOpenLiterature}
       />
     );
   }
@@ -387,14 +392,29 @@ function Printed({
   storeName,
   logoUrl,
   onRequestFile,
+  onOpenLiterature,
 }: {
   items: EducationResource[];
   literature: LiteratureCard[];
   storeName: string;
   logoUrl: string | null;
   onRequestFile: (id: number, kind: "file" | "thumbnail") => Promise<SignedFile>;
+  onOpenLiterature: (id: number) => Promise<SignedFile>;
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [openingLiteratureId, setOpeningLiteratureId] = useState<number | null>(null);
+  // Same approach as the admin library's Open: ask for a signed link, then open it.
+  async function openLiterature(item: LiteratureCard) {
+    setOpeningLiteratureId(item.id);
+    try {
+      const file = await onOpenLiterature(item.id);
+      window.open(file.url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Could not open ${item.title}.`);
+    } finally {
+      setOpeningLiteratureId(null);
+    }
+  }
   return (
     <div className="space-y-4" data-testid="printed-materials">
       <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
@@ -441,9 +461,19 @@ function Printed({
             <h3 className="font-medium text-sm">{item.title}</h3>
             <p className="text-xs text-muted-foreground">{item.category}</p>
             {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary">
-              <ExternalLink className="h-3.5 w-3.5" /> Open published literature
-            </a>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              disabled={openingLiteratureId === item.id}
+              onClick={() => void openLiterature(item)}
+              aria-label={`Open ${item.title}`}
+              data-testid={`open-literature-${item.id}`}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              {openingLiteratureId === item.id ? "Opening…" : "Open published literature"}
+            </Button>
           </article>
         ))}
       </div>
