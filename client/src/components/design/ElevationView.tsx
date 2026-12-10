@@ -37,7 +37,7 @@ import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
 import { toeKickHeightForElevation } from "@/lib/elevationToeKick";
-import { drawerPanelInsetPx, elevationFrameInsetPx, isShakerElevationStyle, shakerFacePanelGeometry } from "@/lib/elevationFrameGeometry";
+import { drawerFrontPanelGeometry, drawerPanelInsetPx, elevationFrameInsetPx, isShakerElevationStyle, shakerFacePanelGeometry } from "@/lib/elevationFrameGeometry";
 import { isCustomCabinetProfile } from "@/lib/customCabinetProfiles";
 import { resolveCustomCabinetRender } from "@/lib/customCabinetRender";
 import { pantryDrawerFrontLayout } from "@/lib/pantryDrawerLayout";
@@ -98,6 +98,8 @@ interface Props {
   frameInsetFor?: (cab: PlacedCabinet) => number | null;
   /** Verified per-style frame dimensions in inches. Blank fields retain the neutral profile. */
   frameMetricsFor?: (cab: PlacedCabinet) => { stileInches?: number | null; railInches?: number | null } | null;
+  /** Catalog drawer front. "slab" keeps a flat drawer even when the door is framed. */
+  drawerFrontTypeFor?: (cab: PlacedCabinet) => "five-piece-raised" | "five-piece-flat" | "slab" | null;
   // When this elevation is rendered inside a horizontally-mirrored container
   // (the left half of CornerView), set `mirror` so text labels are counter-
   // flipped to stay readable. `hideSwitcher` removes the inner wall picker so
@@ -164,6 +166,7 @@ const ShakerFaceMetricsContext = createContext({
   doorCount: 1,
   drawerCount: 1,
   frameMetrics: null as { stileInches?: number | null; railInches?: number | null } | null,
+  drawerFrontType: null as "five-piece-raised" | "five-piece-flat" | "slab" | null,
 });
 
 const GlassDoorRenderContext = createContext({
@@ -283,7 +286,7 @@ export function ElevationView({
   panelKind = "shaker", mirror = false, hideSwitcher = false,
   hardwareStyleId = null, hardwarePullLengthIn = null, hardwareAccent = "#1a2744",
   finishFor, panelKindFor, doorSampleUrlFor, drawerSampleUrlFor, seamCabinets = [],
-  frameInsetFor, frameMetricsFor,
+  frameInsetFor, frameMetricsFor, drawerFrontTypeFor,
   onMove, onMoveVertical, moveLocked = false,
   flooringMaterialId = null,
   flooringPattern = null,
@@ -543,6 +546,7 @@ export function ElevationView({
     // Resolve per-style frame inset (px) for this cabinet.
     const cabFrameInset = !isAppliance && frameInsetFor ? frameInsetFor(p) : null;
     const cabFrameMetrics = !isAppliance && frameMetricsFor ? frameMetricsFor(p) : null;
+    const cabDrawerFrontType = !isAppliance && drawerFrontTypeFor ? drawerFrontTypeFor(p) : null;
 	    const kitchenCrestGenericShelfCount = kitchenCrestGenericOpenEndShelfCount(p);
 	    // KitchenCrest's OE630/OE636/OE642 line art is square-front open shelving.
 	    // Keep the existing source record and dimensions, but do not let a stale
@@ -766,6 +770,7 @@ export function ElevationView({
 	              glassDoor={isGlassDoor}
               frameInsetPx={cabFrameInset ?? undefined}
               frameMetrics={cabFrameMetrics ?? undefined}
+              drawerFrontType={cabDrawerFrontType}
               farmhouseSinkBase={Boolean(farmhouseFace)}
               wallAngleOpen={wallAngleOpen}
             />
@@ -2572,12 +2577,29 @@ export function StylePanel({ kind, edge, face, drawer = false, doorSampleUrl, dr
         />
       );
     }
-    // Shaker / framed styles preserve their shared physical profile. Slim
-    // Shaker uses its one-inch rails and stiles; ordinary Shaker remains 3-inch.
+    // Shaker / framed styles keep the door profile. A short front whose door
+    // rails would close the panel uses the drawer profile: slim stays 1 in,
+    // a regular shaker uses 1.6 in rails. A catalog slab drawer stays flat.
+    const drawerFrontType = inheritedFace.drawerFrontType;
+    if (drawerFrontType === "slab") {
+      return (
+        <div
+          className="absolute inset-[1.5px] rounded-[1.5px]"
+          data-drawer-front="slab"
+          style={{
+            ...photoStyle,
+            border: `1px solid ${edge}55`,
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 2px rgba(0,0,0,0.18)`,
+          }}
+        />
+      );
+    }
     const sideInset = drawerPanelInsetPx(elevationFrameInsetPx(kind, frameInsetPx), isShaker, kind);
     const railInset = isShaker ? sideInset : Math.max(3, Math.min(6, Math.round(sideInset * 0.5)));
+    const drawerWidthIn = faceWidthIn ?? inheritedFace.widthIn / inheritedFace.drawerCount;
+    const drawerHeightIn = faceHeightIn ?? inheritedFace.drawerHeightIn;
     const physicalGeometry = isShaker
-      ? shakerFacePanelGeometry(faceWidthIn ?? inheritedFace.widthIn / inheritedFace.drawerCount, faceHeightIn ?? inheritedFace.drawerHeightIn, inheritedFace.frameMetrics ?? undefined, kind)
+      ? drawerFrontPanelGeometry(drawerWidthIn, drawerHeightIn, kind, inheritedFace.frameMetrics ?? undefined, drawerFrontType)
       : null;
     return (
       <div
@@ -2819,7 +2841,7 @@ export function CustomProfileFace({
   );
 }
 
-export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSampleUrl, drawerSampleUrl, cabinetType, blindOnLeft, cabinetHeightIn, cabinetWidthIn, faceFillOverride, ovenType, openingType, doorHeight, drawerHeight, doorOrientation, layoutSpec, drawerLayout, masterCode, graphicType, category, placementType, description, numberOfDoors, numberOfDrawers, facePattern, shelfCount, glassDoor, frameInsetPx, frameMetrics, farmhouseSinkBase = false, wallAngleOpen = null }: { kind: DoorPanelKind; edge: string; face: string; doors?: number; drawers?: number; isWall?: boolean; doorSampleUrl?: string | null; drawerSampleUrl?: string | null; cabinetType?: CabinetDrawingType | null; blindOnLeft?: boolean; cabinetHeightIn?: number; cabinetWidthIn?: number; faceFillOverride?: string; ovenType?: "single" | "double" | null; openingType?: "top" | "middle" | "bottom" | null; doorHeight?: number | null; drawerHeight?: number | null; doorOrientation?: "side-by-side" | "stacked" | null; layoutSpec?: string | null; drawerLayout?: string | null; masterCode?: string | null; graphicType?: string | null; category?: string | null; placementType?: string | null; description?: string | null; numberOfDoors?: number | null; numberOfDrawers?: number | null; facePattern?: "slats" | "criss-cross" | "lattice" | "open" | null; shelfCount?: number | null; glassDoor?: boolean; frameInsetPx?: number; frameMetrics?: { stileInches?: number | null; railInches?: number | null }; farmhouseSinkBase?: boolean; wallAngleOpen?: "start" | "end" | null }) {
+export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSampleUrl, drawerSampleUrl, cabinetType, blindOnLeft, cabinetHeightIn, cabinetWidthIn, faceFillOverride, ovenType, openingType, doorHeight, drawerHeight, doorOrientation, layoutSpec, drawerLayout, masterCode, graphicType, category, placementType, description, numberOfDoors, numberOfDrawers, facePattern, shelfCount, glassDoor, frameInsetPx, frameMetrics, drawerFrontType = null, farmhouseSinkBase = false, wallAngleOpen = null }: { kind: DoorPanelKind; edge: string; face: string; doors?: number; drawers?: number; isWall?: boolean; doorSampleUrl?: string | null; drawerSampleUrl?: string | null; cabinetType?: CabinetDrawingType | null; blindOnLeft?: boolean; cabinetHeightIn?: number; cabinetWidthIn?: number; faceFillOverride?: string; ovenType?: "single" | "double" | null; openingType?: "top" | "middle" | "bottom" | null; doorHeight?: number | null; drawerHeight?: number | null; doorOrientation?: "side-by-side" | "stacked" | null; layoutSpec?: string | null; drawerLayout?: string | null; masterCode?: string | null; graphicType?: string | null; category?: string | null; placementType?: string | null; description?: string | null; numberOfDoors?: number | null; numberOfDrawers?: number | null; facePattern?: "slats" | "criss-cross" | "lattice" | "open" | null; shelfCount?: number | null; glassDoor?: boolean; frameInsetPx?: number; frameMetrics?: { stileInches?: number | null; railInches?: number | null }; drawerFrontType?: "five-piece-raised" | "five-piece-flat" | "slab" | null; farmhouseSinkBase?: boolean; wallAngleOpen?: "start" | "end" | null }) {
   const standardFace = standardBaseRenderedCounts({
     masterCode,
     drawerLayout,
@@ -2858,7 +2880,7 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
   // This keeps the outer cabinet container transparent (no visible box).
   const withFace = (children: React.ReactNode) => (
     <div className="absolute inset-0" style={{ background: faceBackground }}>
-      <ShakerFaceMetricsContext.Provider value={{ widthIn: faceWidth, heightIn: faceHeight, doorHeightIn: inheritedDoorHeightIn, drawerHeightIn: inheritedDrawerHeightIn, doorCount: Math.max(1, doorCount), drawerCount: Math.max(1, drawerCount), frameMetrics: frameMetrics ?? null }}>
+      <ShakerFaceMetricsContext.Provider value={{ widthIn: faceWidth, heightIn: faceHeight, doorHeightIn: inheritedDoorHeightIn, drawerHeightIn: inheritedDrawerHeightIn, doorCount: Math.max(1, doorCount), drawerCount: Math.max(1, drawerCount), frameMetrics: frameMetrics ?? null, drawerFrontType }}>
         <GlassDoorRenderContext.Provider value={{ enabled: Boolean(glassDoor), face, shelfCount: Math.max(0, Math.round(shelfCount ?? 0)) }}>
           {children}
         </GlassDoorRenderContext.Provider>

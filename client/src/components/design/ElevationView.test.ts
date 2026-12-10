@@ -428,6 +428,32 @@ describe("Shaker elevation front rendering", () => {
     expect(markup).toContain("inset:4px");
   });
 
+  it("draws a one-inch slim frame on a 6-inch drawer and a proportioned shaker rail on a short front", () => {
+    const common = { edge: "#1a2744", face: "#f7f6f3", drawer: true as const };
+    const slim = renderToStaticMarkup(createElement(StylePanel, { ...common, kind: "slim-shaker", faceWidthIn: 30, faceHeightIn: 6 }));
+    const shaker = renderToStaticMarkup(createElement(StylePanel, { ...common, kind: "shaker", faceWidthIn: 30, faceHeightIn: 6 }));
+    // 1 in / 6 in. The center panel stays open.
+    expect(slim).toContain("top:16.666666666666664%");
+    // Door rails of 3 in would close a 6 in front. The drawer uses the 1.6 in rail.
+    expect(shaker).toContain("top:26.666666666666668%");
+  });
+
+  it("draws a catalog slab drawer flat even when the door is a slim shaker", () => {
+    const markup = renderToStaticMarkup(createElement(DoorFront, {
+      kind: "slim-shaker",
+      edge: "#1a2744",
+      face: "#f7f6f3",
+      cabinetType: "standard-door",
+      cabinetWidthIn: 30,
+      cabinetHeightIn: 34.5,
+      doors: 2,
+      drawers: 1,
+      drawerFrontType: "slab",
+    }));
+    expect(markup).toContain('data-drawer-front="slab"');
+    expect(markup).toContain("inset:4px");
+  });
+
   it("draws measured 3-inch top and bottom rails on a 12-inch partial-height Shaker drawer", () => {
     const markup = renderToStaticMarkup(
       createElement(StylePanel, {

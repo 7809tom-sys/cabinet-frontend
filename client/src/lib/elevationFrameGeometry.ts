@@ -1,3 +1,5 @@
+import { dlShakerDoorBox, slimShakerDoorBox } from "@shared/doorBoxBlueprint";
+
 export const ELEVATION_PIXELS_PER_INCH = 4;
 export const SHAKER_FACE_FRAME_INCHES = 3;
 export const SHAKER_FACE_FRAME_PX = SHAKER_FACE_FRAME_INCHES * ELEVATION_PIXELS_PER_INCH;
@@ -76,4 +78,41 @@ export function elevationFrameInsetPx(kind: string, authoredInset?: number | nul
 export function drawerPanelInsetPx(frameInsetPx: number | null | undefined, isShaker = false, kind?: string): number {
   if (isShaker) return frameInsetPx ?? (kind === "slim-shaker" ? SLIM_SHAKER_FACE_FRAME_PX : SHAKER_FACE_FRAME_PX);
   return Math.min(10, Math.max(3, Math.round(frameInsetPx ?? 3)));
+}
+
+/**
+ * Drawer-front frame for the elevation. A tall shaker drawer keeps the door's
+ * rails. A short front whose door rails would close the panel uses the drawer
+ * profile instead: 1.6 in rails for a regular shaker, the 1 in slim frame for
+ * a slim shaker. A catalog slab drawer has no frame.
+ */
+export function drawerFrontPanelGeometry(
+  faceWidthInches: number,
+  faceHeightInches: number,
+  kind: string,
+  verified?: { stileInches?: number | null; railInches?: number | null },
+  drawerFrontType?: "five-piece-raised" | "five-piece-flat" | "slab" | null,
+): ShakerFacePanelGeometry | null {
+  if (kind === "slab" || drawerFrontType === "slab") return null;
+  if (!isShakerElevationStyle(kind)) return null;
+  const width = Math.max(0.1, faceWidthInches);
+  const height = Math.max(0.1, faceHeightInches);
+  const doorFrame = shakerFacePanelGeometry(width, height, verified, kind);
+  // A tall drawer keeps the door's rails and stiles. Only a short front, whose
+  // door rails would close the panel, switches to the drawer rail. Stiles stay
+  // the door's, so a wide short front does not grow a different side frame.
+  if (doorFrame.centerPanelHeightInches >= 1.25) return doorFrame;
+  const box = kind === "slim-shaker"
+    ? slimShakerDoorBox(width, height)
+    : dlShakerDoorBox(width, height, null, "drawer");
+  const stile = Math.min(doorFrame.stileInches, width / 2 - 0.05);
+  const rail = box.railIn;
+  return {
+    stileInches: stile,
+    railInches: rail,
+    centerPanelWidthInches: Math.max(0, width - stile * 2),
+    centerPanelHeightInches: Math.max(0, height - rail * 2),
+    horizontalInsetPercent: (stile / width) * 100,
+    verticalInsetPercent: (rail / height) * 100,
+  };
 }

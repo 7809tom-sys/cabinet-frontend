@@ -7852,6 +7852,22 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     },
     [displayStyleIdForCab, frameMetricsById],
   );
+  const drawerFrontTypeById = useMemo(() => {
+    const m = new Map<number, "five-piece-raised" | "five-piece-flat" | "slab">();
+    doorStyles?.forEach((d) => {
+      const merged = withAccepted(d as { id: number }) ?? d;
+      const type = (merged as { drawerFrontType?: string | null }).drawerFrontType;
+      if (type === "slab" || type === "five-piece-flat" || type === "five-piece-raised") m.set((d as { id: number }).id, type);
+    });
+    return m;
+  }, [doorStyles, withAccepted]);
+  const drawerFrontTypeForCab = useCallback(
+    (cab: PlacedCabinet) => {
+      const sid = displayStyleIdForCab(cab);
+      return sid != null ? drawerFrontTypeById.get(sid) ?? null : null;
+    },
+    [displayStyleIdForCab, drawerFrontTypeById],
+  );
   // Default fallback images shown when no door style is selected yet — gives the
   // elevation view a realistic look even before the user picks a finish.
   const DEFAULT_DOOR_SAMPLE_URL = "/manus-storage/default-door-sample_9a6c9607.png";
@@ -23046,6 +23062,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               drawerSampleUrlFor={drawerSampleForCab}
               frameInsetFor={frameInsetForCab}
               frameMetricsFor={frameMetricsForCab}
+              drawerFrontTypeFor={drawerFrontTypeForCab}
               onMove={cabinetsLocked ? undefined : moveCabinet}
 	              onMoveVertical={cabinetsLocked ? undefined : setMountBottomFor}
 	              moveLocked={cabinetsLocked}
@@ -23087,6 +23104,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 drawerSampleUrlFor={drawerSampleForCab}
                 frameInsetFor={frameInsetForCab}
                 frameMetricsFor={frameMetricsForCab}
+                drawerFrontTypeFor={drawerFrontTypeForCab}
               />
             </div>
           )}
@@ -23262,6 +23280,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   panelKindFor={panelKindForCab}
                   doorSampleUrlFor={doorSampleForCab}
                   drawerSampleUrlFor={drawerSampleForCab}
+                  drawerFrontTypeFor={drawerFrontTypeForCab}
                   onMove={cabinetsLocked ? undefined : moveCabinet}
                   onMoveVertical={cabinetsLocked ? undefined : setMountBottomFor}
                   moveLocked={cabinetsLocked}
