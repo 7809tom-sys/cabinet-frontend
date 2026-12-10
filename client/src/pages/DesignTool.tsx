@@ -18585,9 +18585,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        : role === "flooring"
 	          ? activeFlooringSurface
 	          : activeBacksplashSurface;
-      // Countertops still require an approved swatch. Flooring uses an approved
-      // swatch or a known product map, and otherwise tiles the selected
-      // product's catalog photo. Named curated assets stay in the 3D renderer.
+      // Countertops pass an approved swatch here. A slab with no swatch is dressed
+      // in 3D from its catalog photo (the reference URL), at the product's slab
+      // size. Flooring uses an approved swatch or a known product map, and
+      // otherwise tiles the selected product's catalog photo. Named curated
+      // assets stay in the 3D renderer.
       if (role === "flooring") {
         // A mosaic marked Use as floor tile uses the same picture as its wall
         // backsplash. Planks without a swatch use their catalog photo.
@@ -18888,9 +18890,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      catalogCountertopName={threeDSurfaceProductNames.countertop || (countertopMaterialId !== DEFAULT_COUNTERTOP_MATERIAL_ID ? countertopMaterial(countertopMaterialId).name : undefined)}
 	      catalogCountertopProductId={threeDSurfaceProductIds.countertop}
 	      catalogCountertopReferenceUrl={perimeterCountertopSurface?.materialImageUrl ?? perimeterCountertopSurface?.imageUrl ?? null}
+	      catalogCountertopSize={perimeterCountertopSurface?.size ?? null}
 	      catalogIslandCountertopName={threeDIslandCountertop.name}
 	      catalogIslandCountertopProductId={threeDIslandCountertop.productId}
 	      catalogIslandCountertopReferenceUrl={islandCountertopSurface?.materialImageUrl ?? islandCountertopSurface?.imageUrl ?? null}
+	      catalogIslandCountertopSize={islandCountertopSurface?.size ?? perimeterCountertopSurface?.size ?? null}
 	      catalogFlooringName={threeDSurfaceProductNames.flooring}
 	      catalogFlooringProductId={threeDSurfaceProductIds.flooring}
 	      catalogFlooringReferenceUrl={threeDSurfaceTextureUrls.flooring}
@@ -27916,9 +27920,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                catalogCountertopName={threeDSurfaceProductNames.countertop || (countertopMaterialId !== DEFAULT_COUNTERTOP_MATERIAL_ID ? countertopMaterial(countertopMaterialId).name : undefined)}
 	                catalogCountertopProductId={threeDSurfaceProductIds.countertop}
 	                catalogCountertopReferenceUrl={perimeterCountertopSurface?.materialImageUrl ?? perimeterCountertopSurface?.imageUrl ?? null}
+	                catalogCountertopSize={perimeterCountertopSurface?.size ?? null}
 	                catalogIslandCountertopName={threeDIslandCountertop.name}
 	                catalogIslandCountertopProductId={threeDIslandCountertop.productId}
 	                catalogIslandCountertopReferenceUrl={islandCountertopSurface?.materialImageUrl ?? islandCountertopSurface?.imageUrl ?? null}
+	                catalogIslandCountertopSize={islandCountertopSurface?.size ?? perimeterCountertopSurface?.size ?? null}
 	                catalogFlooringName={threeDSurfaceProductNames.flooring}
 	                catalogFlooringProductId={threeDSurfaceProductIds.flooring}
 	                catalogFlooringReferenceUrl={threeDSurfaceTextureUrls.flooring}

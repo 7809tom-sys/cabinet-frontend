@@ -72,6 +72,7 @@ import {
 } from "@/lib/designerTileMosaicCatalog";
 import { floorCapableMosaics, isMosaicCatalogItem } from "@/lib/mosaicFloorTile";
 import { flooringCardPhotoUrl, flooringRowHasVisual, flooringSuppliedTextureUrl } from "@/lib/flooringImagelessPlankPhotos";
+import { countertopFollowsCatalogPhoto, countertopHasDedicatedMaterial } from "@/lib/countertopCatalogMaterial";
 import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 import type { CountertopScope } from "@/lib/surfaceSelection";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
@@ -643,7 +644,8 @@ export function SurfacesPickerDialog({
       hasVerifiedFixtureProfile: (code) => hasVerifiedPelicanFixtureProfile(code)
         || verifiedPelicanBathroomFixtureProfile(code) != null,
       // Countertops stay selectable without a swatch. The swatch chips only
-      // narrow that full set. Catalog photography never becomes a texture.
+      // narrow that full set. A slab with no approved swatch is shown in 3D
+      // from its own catalog photo.
       matchesCountertopSwatch: (candidate) => matchesCountertopSwatchFilter(candidate, countertopSwatchFilter),
     }) && flooringRowHasVisual(item, items));
     return isBathroom && bathroomPaletteMode === "fixtures"
@@ -772,7 +774,7 @@ export function SurfacesPickerDialog({
                 <SelectContent>
                   <SelectItem value="all">All countertop options ({countertopSwatchCounts.all})</SelectItem>
                   <SelectItem value="swatch-ready">3D material swatch ready ({countertopSwatchCounts.ready})</SelectItem>
-                  <SelectItem value="swatch-pending">Neutral preview — swatch pending ({countertopSwatchCounts.pending})</SelectItem>
+                  <SelectItem value="swatch-pending">No uploaded swatch ({countertopSwatchCounts.pending})</SelectItem>
                 </SelectContent>
               </Select>
             )}
@@ -911,7 +913,7 @@ export function SurfacesPickerDialog({
                 <p data-testid="flooring-selection-availability" className="text-[10px] leading-relaxed text-muted-foreground">Every active, source-priced flooring plank and floor tile is listed. Mosaics marked Use as floor tile are included here and stay available as wall backsplash. Molding, trim, and underlayment are finishing accessories and stay out of this palette. A plank without an approved repeatable swatch is shown in 3D from its catalog photo, tiled to the floor; a plank with no catalog photo stays on the neutral preview.</p>
               )}
               {((!isBathroom && category === "Quartz Slabs (Countertops)") || (isBathroom && bathroomPaletteMode === "surfaces" && activeBathroomRole === "countertop")) && (
-                <p data-testid="countertop-selection-availability" className="text-[10px] leading-relaxed text-muted-foreground">All active, source-priced countertop products are available to select and quote. A product without an approved repeatable slab swatch remains accurately priced and is shown in 3D with the labeled neutral preview until its material swatch is supplied.</p>
+                <p data-testid="countertop-selection-availability" className="text-[10px] leading-relaxed text-muted-foreground">All active, source-priced countertop products are available to select and quote. A product without an approved repeatable slab swatch remains accurately priced. Its own catalog photo is tiled across the 3D counters. A product with no catalog photo stays on the neutral preview.</p>
               )}
               {isBathroom && bathroomPaletteMode === "fixtures" && selectedBathroomFixture && (
                 <section data-testid="selected-bathroom-fixture-preview" aria-label="Selected bathroom fixture preview" className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3 rounded-xl border border-[var(--color-gold)]/45 bg-[#fffaf0] p-2.5">
@@ -955,7 +957,9 @@ export function SurfacesPickerDialog({
                   const hasThreeDMaterialRole = /floor|tile|mosaic|backsplash|countertop|quartz|slab/i.test(`${p.category ?? ""} ${p.subCategory ?? ""}`);
                   const hasApprovedMaterialSwatch = designerMaterialRenderReady(p);
                   const suppliedFloorTexture = flooringSuppliedTextureUrl(p, items);
-                  const floorTextureReady = hasApprovedMaterialSwatch || Boolean(suppliedFloorTexture);
+                  const dedicatedCountertop = countertopHasDedicatedMaterial(p);
+                  const countertopPhotoPreview = countertopFollowsCatalogPhoto(p);
+                  const floorTextureReady = hasApprovedMaterialSwatch || Boolean(suppliedFloorTexture) || dedicatedCountertop;
                   const flooringPhotoPreview = flooringFollowsCatalogPhoto(p);
                   const cardPhoto = flooringCardPhotoUrl(p) || suppliedFloorTexture;
                   const isBacksplash = p.category === "Tile & Mosaic";
@@ -1062,8 +1066,8 @@ export function SurfacesPickerDialog({
                           <p data-testid={`surface-sibling-selected-${p.id}`} className="text-[10px] font-medium leading-snug text-[#8a6828]">In your design: {siblingSelected.label}</p>
                         )}
                         {hasThreeDMaterialRole && (
-                          <p data-testid={`surface-material-readiness-${p.id}`} className={`text-[10px] font-medium leading-snug ${floorTextureReady ? "text-emerald-700" : "text-amber-800"}`}>
-                            {floorTextureReady ? "3D material swatch ready" : flooringPhotoPreview ? "3D floor follows this product photo" : "3D material swatch pending — neutral preview"}
+                          <p data-testid={`surface-material-readiness-${p.id}`} className={`text-[10px] font-medium leading-snug ${floorTextureReady || countertopPhotoPreview || flooringPhotoPreview ? "text-emerald-700" : "text-amber-800"}`}>
+                            {floorTextureReady ? "3D material swatch ready" : countertopPhotoPreview ? "3D counter follows this product photo" : flooringPhotoPreview ? "3D floor follows this product photo" : "3D material swatch pending — neutral preview"}
                           </p>
                         )}
                         {isBathroom && (activeBathroomRole === "toilet-bidet" || activeBathroomRole === "bathtub" || activeBathroomRole === "shower-door" || activeBathroomRole === "shower-surround" || bathroomFixtureProfile?.kind === "floor-tub-filler") && (

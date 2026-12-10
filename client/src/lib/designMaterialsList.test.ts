@@ -426,6 +426,45 @@ describe("complete Designer materials list", () => {
     expect(html).toContain("@page{size:letter landscape");
   });
 
+  it("prices a selected Pietra Grey slab on the materials list", () => {
+    const slabRows = buildMaterialsListRows({
+      buildRows: [],
+      pricingLines: [{
+        masterCode: "PEL-4",
+        name: "Pietra Grey 3cm",
+        styleId: -4,
+        styleLabel: 'Quartz Slabs (Countertops) · 126" x 63"',
+        distributorId: null,
+        tier: "homeowner",
+        unitPrice: 1799.98,
+        qty: 1,
+        category: "Quartz Slabs (Countertops)",
+        qtyNote: "55.1 sq ft ÷ 55.1 sq ft/slab = 1 slab",
+      }],
+      selectedSurfaces: [{
+        id: 4,
+        slug: "pietra-grey-3cm",
+        name: "Pietra Grey 3cm",
+        category: "Quartz Slabs (Countertops)",
+        subCategory: "Quartz Slab",
+        size: '126" x 63"',
+        imageUrl: "/manus-storage/pelican/products/4/pietra-grey.webp",
+        materialImageUrl: null,
+        sellPrice: 1799.98,
+      }],
+    });
+    expect(slabRows.find((row) => row.code === "PEL-4")).toMatchObject({
+      description: "Pietra Grey 3cm",
+      category: "Quartz Slabs (Countertops)",
+      dimensions: '126" x 63"',
+      qty: 1,
+      unitPrice: 1799.98,
+      lineTotal: 1799.98,
+      notes: "55.1 sq ft ÷ 55.1 sq ft/slab = 1 slab",
+    });
+    expect(materialsListPricedTotal(slabRows)).toBe(1799.98);
+  });
+
   it("retains exact source identities so a conflict-only view can include a grouped affected cabinet without exposing unrelated materials", () => {
     const grouped = rows.find((row) => row.code === "B-24");
     const unrelated = rows.find((row) => row.code === "W-18");

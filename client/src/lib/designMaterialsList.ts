@@ -220,6 +220,10 @@ export function buildMaterialsListRows(args: MaterialsListArgs): MaterialsListRo
     const section = materialsListSectionFor({ code: line.masterCode, description: line.name, category: line.category });
     const priceStatus = priceStatusFor({ section, unitPrice });
     const fillerSources = args.fillerSourceUidsByCode?.get(line.masterCode);
+    const matchedSurface = finalSelectedSurfaces.find((surface) => line.masterCode === `PEL-${surface.id}` || line.masterCode === `PEL-${surface.id}-floor`);
+    const slabSize = matchedSurface && /countertop|quartz slab/i.test(`${line.category ?? ""} ${matchedSurface.category}`)
+      ? matchedSurface.size?.trim() || ""
+      : "";
     rows.push({
       ...(fillerSources?.length ? { sourceUids: [...fillerSources] } : {}),
       section,
@@ -228,7 +232,7 @@ export function buildMaterialsListRows(args: MaterialsListArgs): MaterialsListRo
       category: section === "cabinet" ? cabinetPartCategory({ code: line.masterCode, description: line.name, category: line.category }) : line.category?.trim() || "Parts & materials",
       supplier: supplierFor(line, names, defaultSupplier),
       styleColor: line.styleLabel?.trim() || "—",
-      dimensions: "—",
+      dimensions: slabSize || "—",
       qty: line.qty,
       unitPrice,
       lineTotal: unitPrice == null ? null : unitPrice * line.qty,

@@ -131,6 +131,7 @@ import { geminiMaterialReference, geminiInferredMaterialLabels } from "@/lib/gem
 import { buildRenderApplianceFacing } from "@/lib/renderApplianceFacing";
 import type { ApplianceFacingFacts } from "@shared/applianceFacing";
 import { GEMINI_MATERIAL_MANIFEST_WIRE_VERSION, geminiMaterialManifestWireValidationIssues, serializeGeminiImageTestProvenanceForWire, serializeGeminiMaterialManifestForWire } from "@shared/geminiMaterialManifest";
+import { countertopCatalogPhotoMaterial, countertopUsesWorldSlabCoordinates } from "@/lib/countertopCatalogMaterial";
 import { resolvePelicanDesignerMaterial } from "@/lib/pelicanQuartzMaterialMaps";
 import { resolveSinkFinish } from "@/lib/bathroomSinkFinish";
 import { applyThreeDCabinetPieceGrain, threeDPieceGrainTransform } from "@/lib/woodGrainVariation";
@@ -2020,6 +2021,9 @@ interface Props {
   /** Exact selected website product images used only as material maps. */
   catalogCountertopImageUrl?: string | null;
   catalogIslandCountertopImageUrl?: string | null;
+  /** Catalog size, such as 126" x 63", so a photo tiles at the real slab. */
+  catalogCountertopSize?: string | null;
+  catalogIslandCountertopSize?: string | null;
   catalogFlooringImageUrl?: string | null;
   /** Saved plank or tile direction for the room floor. 0 keeps the product's native direction. */
   flooringRotationDeg?: FlooringRotationDegrees;
@@ -2351,6 +2355,8 @@ export type ThreeDProductMaterialSource = {
   textureUnavailable?: boolean;
   /** Flat tint for a missing swatch. Real photos stay white so the map is not recolored. */
   materialColor?: string | null;
+  /** Catalog photo standing in for a slab that has no approved swatch. */
+  catalogPhotoFallback?: boolean;
   /** Drop the white retail field so mosaic chips fill the sheet. */
   cropRetailBackground?: boolean;
   /** Verified catalog mosaic key, so the loader finds this product's own sheet spec. */
@@ -2487,6 +2493,32 @@ export function threeDProductMaterialSource(
       staggerOffsetsIn: null,
     };
   }
+  if (role === "countertop") {
+    const catalogPhoto = countertopCatalogPhotoMaterial({
+      name: productName,
+      productId,
+      size: surfaceMetadata?.size,
+      imageUrl: surfaceMetadata?.cardImageUrl,
+      materialImageUrl: originalUrl,
+    });
+    if (catalogPhoto) {
+      return {
+        url: catalogPhoto.url,
+        key: catalogPhoto.key,
+        curated: true,
+        proceduralFallback: false,
+        catalogPhotoFallback: true,
+        cropRetailBackground: true,
+        physicalWidthIn: catalogPhoto.physicalWidthIn,
+        physicalDepthIn: catalogPhoto.physicalDepthIn,
+        sourceProductName: productName ?? null,
+        flooringPatternKind: null,
+        plankWidthIn: null,
+        plankLengthIn: null,
+        staggerOffsetsIn: null,
+      };
+    }
+  }
 	if (role === "flooring" && threeDCuratedIdentityMatches(productName, productId, "aveline 20mil vinyl flooring", 73)) {
     return {
       url: THREE_D_AVELINE_20MIL_FLOOR_URL,
@@ -2546,10 +2578,11 @@ export function threeDProductMaterialSource(
 	    };
 	  }
 	}
-	// Countertops still use a neutral preview until an approved slab swatch
-	// exists. Flooring reaches this branch only when the selected product has
-	// no swatch and no catalog photo. A selected backsplash uses its own
-	// picture; with no picture it stays unlabeled instead of becoming a generic tile.
+	// A countertop reaches this branch only when it has no approved swatch, no
+	// built-in quartz map, and no CabinetDealz/manufacturer catalog photo.
+	// Flooring reaches it when the selected product has no swatch and no catalog
+	// photo. A selected backsplash uses its own picture; with no picture it
+	// stays unlabeled instead of becoming a generic tile.
 	if ((role === "backsplash" || mosaicOnFloor) && productName?.trim()) {
 		const sheet = parseBacksplashSheetInches({
 			name: productName,
@@ -2868,11 +2901,39 @@ export function threeDCountertopSlabTextureTransform(input: {
   };
 }
 
+function publishCatalogSlabImage(root: THREE.Object3D, key: string, image: CanvasImageSource) {
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshPhysicalMaterial) || !material.map) continue;
+      if (material.map.userData?.curatedSurfaceKey !== key || material.map.image === image) continue;
+      material.map.image = image;
+      material.map.needsUpdate = true;
+    }
+  });
+}
+
+function applyCatalogSlabColorFallback(root: THREE.Object3D, key: string, tint: string | null) {
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshPhysicalMaterial)) continue;
+      if (material.map?.userData?.curatedSurfaceKey !== key && material.userData?.catalogSlabAwaitingColor !== key) continue;
+      material.map = null;
+      material.userData = { ...material.userData, catalogSlabAwaitingColor: key };
+      if (tint) material.color.set(tint);
+      material.needsUpdate = true;
+    }
+  });
+}
+
 function threeDTextureForCountertopMesh(
   source: THREE.Texture | null,
   input: Parameters<typeof threeDCountertopSlabTextureTransform>[0],
 ) {
-  if (!source || !String(source.userData?.curatedSurfaceKey ?? "").startsWith("pelican-quartz:")) return source;
+  if (!source || !countertopUsesWorldSlabCoordinates(String(source.userData?.curatedSurfaceKey ?? ""))) return source;
   const texture = source.clone();
   const transform = threeDCountertopSlabTextureTransform(input);
   texture.wrapS = THREE.RepeatWrapping;
@@ -13155,19 +13216,28 @@ export function addIslandZone(
 	  if (waterfallEnds.length > 0 && waterfallSlabs.length > 0) {
 	    const panelThickness = 1.5 * INCH;
 	    const panelHeight = transform.counterTop + 0.75 * INCH;
-	    const panelMaterial = new THREE.MeshPhysicalMaterial({
-	      color: countertopTexture ? "#ffffff" : counterColor,
-	      map: countertopTexture ?? null,
-	      ...threeDPhysicalSurfaceProfile("countertop", Boolean(countertopTexture)),
-	    });
 	    // A waterfall is an end panel of its own physical slab—not the axis-aligned
 	    // bounding box of every island slab. Resolve each end in the slab's rotated
 	    // local X axis so a 45°/90° island keeps the cascade on its actual side,
-	    // never across the cabinet fronts.
+	    // never across the cabinet fronts. The stone is the same slab map as the top.
 	    waterfallSlabs.forEach((slab, slabIndex) => {
 	      const slabRotation = threeDPlanRotation((Number(slab.rotation ?? 0) * Math.PI) / 180);
 	      const slabCenterX = (slab.x + slab.width / 2) * INCH - transform.x;
 	      const slabCenterZ = (slab.y + slab.depth / 2) * INCH - transform.z;
+	      const mappedWaterfallTexture = threeDTextureForCountertopMesh(countertopTexture ?? null, {
+	        centerXIn: slab.x + slab.width / 2,
+	        centerZIn: slab.y + slab.depth / 2,
+	        localWidthIn: slab.width,
+	        localDepthIn: slab.depth,
+	        rotation: slabRotation,
+	        slabWidthIn: Number(countertopTexture?.userData?.physicalWidthIn) || 138,
+	        slabDepthIn: Number(countertopTexture?.userData?.physicalDepthIn) || 79,
+	      });
+	      const panelMaterial = new THREE.MeshPhysicalMaterial({
+	        color: mappedWaterfallTexture ? "#ffffff" : counterColor,
+	        map: mappedWaterfallTexture,
+	        ...threeDPhysicalSurfaceProfile("countertop", Boolean(mappedWaterfallTexture)),
+	      });
 	      waterfallEnds.forEach((end) => {
 	        const panel = new THREE.Mesh(
 	          new THREE.BoxGeometry(panelThickness, panelHeight, slab.depth * INCH),
@@ -13873,6 +13943,7 @@ function addThreeDCountertopUpstands(
     const widthIn = segment.end - segment.start;
     const heightIn = segment.top - segment.bottom;
     const texture = sourceTexture?.clone() ?? null;
+    if (texture && sourceTexture) texture.userData = { ...sourceTexture.userData };
     if (texture) {
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
@@ -15382,7 +15453,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -15989,6 +16060,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	        if (node instanceof THREE.Mesh && node.userData?.measuredBacksplash) node.visible = false;
 	      });
 	    };
+	    const catalogSlabColors = new Map<string, string>();
 	    const loadSurfaceTexture = (
 	      source: ThreeDProductMaterialSource | null,
 	      role: "countertop" | "flooring" | "backsplash",
@@ -16001,6 +16073,28 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	        : resolveDesignerMaterialUrl(source.url, typeof window !== "undefined" ? window.location.origin : null);
 	      if (!source.proceduralFallback && !resolvedAsset) return null;
 	      if (resolvedAsset?.crossOrigin) textureLoader.setCrossOrigin(resolvedAsset.crossOrigin);
+	      if (source.catalogPhotoFallback && source.key && resolvedAsset && typeof Image !== "undefined") {
+	        const probe = new Image();
+	        if (resolvedAsset.crossOrigin) probe.crossOrigin = resolvedAsset.crossOrigin;
+	        const slabKey = source.key;
+	        probe.onload = () => {
+	          if (disposed) return;
+	          const sampled = sampleThreeDImageColor(probe);
+	          if (!sampled) return;
+	          catalogSlabColors.set(slabKey, sampled);
+	          threeScene.traverse((node) => {
+	            if (!(node instanceof THREE.Mesh)) return;
+	            const materials = Array.isArray(node.material) ? node.material : [node.material];
+	            for (const material of materials) {
+	              if (!(material instanceof THREE.MeshPhysicalMaterial)) continue;
+	              if (material.userData?.catalogSlabAwaitingColor !== slabKey || material.map) continue;
+	              material.color.set(sampled);
+	              material.needsUpdate = true;
+	            }
+	          });
+	        };
+	        probe.src = resolvedAsset.url;
+	      }
 	      const mosaicSurface = role === "backsplash" || (role === "flooring" && isMosaicPatternKind(source.backsplashPatternKind));
 	      const interlockSpec = mosaicSurface
 	        ? mosaicSheetSpecFor({ key: source.key, name: source.sourceProductName, widthIn: source.backsplashModuleIn ?? source.physicalWidthIn, heightIn: source.backsplashModuleHeightIn ?? source.physicalDepthIn, patternKind: source.backsplashPatternKind })
@@ -16063,7 +16157,24 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	        loadedTexture.generateMipmaps = true;
 	        loadedTexture.mipmaps.length = 0;
 	        loadedTexture.needsUpdate = true;
+	        if (source.catalogPhotoFallback && source.key) {
+	          // Studio slab photos include the room, stands, and inset discs.
+	          // The material-bearing center is the stone the card is showing.
+	          const prepared = normalizedThreeDSurfaceImage(
+	            loadedTexture.image as HTMLImageElement,
+	            "countertop",
+	            renderQuality.tier === "mobile" ? 768 : 1280,
+	          );
+	          (loadedTexture as THREE.Texture<HTMLImageElement | HTMLCanvasElement>).image = prepared;
+	          const sampled = sampleThreeDImageColor(prepared);
+	          if (sampled) catalogSlabColors.set(source.key, sampled);
+	          publishCatalogSlabImage(threeScene, source.key, prepared);
+	        }
 	      }, undefined, () => {
+	        if (role === "countertop" && source.catalogPhotoFallback && source.key) {
+	          applyCatalogSlabColorFallback(threeScene, source.key, catalogSlabColors.get(source.key) ?? null);
+	          return;
+	        }
 	        if (role === "flooring") {
 	          if (floorMaterial) {
 	            floorMaterial.map = null;
@@ -16101,7 +16212,8 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	      texture.userData = {
 	        selectedSurfaceRole: role,
 	        authoritativeWebsiteProductImage: !source.proceduralFallback,
-	        approvedMaterialSwatch: !source.proceduralFallback,
+	        approvedMaterialSwatch: !source.proceduralFallback && !source.catalogPhotoFallback,
+	        catalogPhotoMaterial: source.catalogPhotoFallback === true,
 	        representativePreview: source.proceduralFallback,
 	        curatedSurfaceKey: source.key,
 	        curatedFromManufacturerSource: source.curated,
@@ -16136,11 +16248,22 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	      cardImageUrl: catalogFlooringCardImageUrl,
 	      materialImageUrl: catalogFlooringMaterialImageUrl,
 	    });
-		    const countertopSource = threeDProductMaterialSource("countertop", catalogCountertopName, catalogCountertopImageUrl);
+		    const countertopSource = threeDProductMaterialSource("countertop", catalogCountertopName, catalogCountertopImageUrl, {
+		      productId: catalogCountertopProductId,
+		      size: catalogCountertopSize,
+		      cardImageUrl: catalogCountertopReferenceUrl,
+		      materialImageUrl: catalogCountertopImageUrl,
+		    });
 		    const islandCountertopSource = threeDProductMaterialSource(
 		      "countertop",
 		      catalogIslandCountertopName ?? catalogCountertopName,
 		      catalogIslandCountertopImageUrl ?? catalogCountertopImageUrl,
+		      {
+		        productId: catalogIslandCountertopProductId ?? catalogCountertopProductId,
+		        size: catalogIslandCountertopSize ?? catalogCountertopSize,
+		        cardImageUrl: catalogIslandCountertopReferenceUrl ?? catalogCountertopReferenceUrl,
+		        materialImageUrl: catalogIslandCountertopImageUrl ?? catalogCountertopImageUrl,
+		      },
 		    );
 	    const backsplashSource = threeDProductMaterialSource("backsplash", catalogBacksplashName, catalogBacksplashImageUrl, {
 	      productId: catalogBacksplashProductId,
@@ -16599,7 +16722,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       if (controlsRef.current === controls) controlsRef.current = null;
       if (catalogRootRef.current === catalogRoot) catalogRootRef.current = null;
     };
-  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
+  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize, catalogIslandCountertopSize, catalogCountertopReferenceUrl, catalogIslandCountertopReferenceUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
 
   // A catalog filler has already passed geometry/collision validation before this
 	  // cue runs. Animate only its visual group, so the final coordinates and the
