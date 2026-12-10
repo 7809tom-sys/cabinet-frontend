@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, Download, FileText, Lock, LockOpen, Trash2, Upload } from "lucide-react";
+import { BookOpen, Download, FileText, Lock, LockOpen, PlayCircle, Trash2, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,17 @@ import {
 import { toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
 import { cleanFilenameTitle, titleFromChosenFile, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
 import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
+import {
+  LITERATURE_FILE_ACCEPT,
+  formatLiteratureBytes,
+  isLiteratureVideo,
+  literatureChoiceMessage,
+  literatureOpenMessage,
+  literatureUploadMime,
+  readLiteratureDataUrl,
+} from "@/lib/literatureVideo";
+import { LiteratureVideo } from "@/components/library/LiteratureVideo";
+import { Progress } from "@/components/ui/progress";
 
 function formatBytes(value: number | null) {
   if (!value) return "—";
@@ -51,7 +62,13 @@ export default function AffiliateLiteratureAdmin({
   async function onFileChosen(file: File | null) {
     setSelectedFile(file);
     suggestionForRef.current = file;
-    if (!file) return;
+    if (!file) {
+      setFileError(null);
+      return;
+    }
+    const problem = literatureChoiceMessage(file);
+    setFileError(problem);
+    if (problem) toast.error(problem);
     // Picking a file sets the Title from the file, replacing what is in the box
     // (even a typed title). An edit made after the pick, including one typed
     // while the PDF is still being read, is kept.
@@ -76,8 +93,12 @@ export default function AffiliateLiteratureAdmin({
   const [reference, setReference] = useState(false);
   const [inAffiliateLibrary, setInAffiliateLibrary] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [readPercent, setReadPercent] = useState(0);
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [openingId, setOpeningId] = useState<number | null>(null);
+  const [player, setPlayer] = useState<{ id: number; title: string; url: string } | null>(null);
 
   const items = (list.data ?? []).map(toLibraryDocument);
   const literature = items.filter((item) => !isReferenceLibraryDocument(item));
@@ -103,6 +124,8 @@ export default function AffiliateLiteratureAdmin({
       setReference(false);
       setInAffiliateLibrary(false);
       setSelectedFile(null);
+      setFileError(null);
+      setReadPercent(0);
       if (fileRef.current) fileRef.current.value = "";
     },
     onError: (error) => toast.error(error.message),
@@ -154,13 +177,19 @@ export default function AffiliateLiteratureAdmin({
    * procedure itself is not a tRPC hook, and the client throws
    * `hooks[lastArg] is not a function` (minified: `e[i] is not a function`).
    */
-  async function openDocument(item: { id: number; title: string }) {
+  async function openDocument(item: { id: number; title: string; mimeType?: string | null; filename?: string | null }) {
     setOpeningId(item.id);
     try {
       const file = await utils.affiliateResources.adminSignedFile.fetch({ id: item.id });
+      if (isLiteratureVideo(file.mimeType ?? item.mimeType, file.filename ?? item.filename)) {
+        // The stored url is private. Play the signed link; do not navigate to it.
+        setPlayer({ id: item.id, title: item.title, url: file.url });
+        return;
+      }
+      setPlayer(null);
       window.open(file.url, "_blank", "noopener,noreferrer");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : `Could not open ${item.title}.`);
+      toast.error(literatureOpenMessage(error, `Could not open ${item.title}.`));
     } finally {
       setOpeningId(null);
     }
@@ -171,22 +200,31 @@ export default function AffiliateLiteratureAdmin({
       toast.error("Add a title and choose a document first.");
       return;
     }
-    const dataBase64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error("Could not read the selected file."));
-      reader.readAsDataURL(selectedFile);
-    });
-    upload.mutate({
-      title: title.trim(),
-      description: description.trim() || null,
-      category,
-      filename: selectedFile.name,
-      mimeType: selectedFile.type || "application/pdf",
-      dataBase64,
-      inAffiliateLibrary,
-      reference,
-    });
+    const problem = literatureChoiceMessage(selectedFile);
+    if (problem) {
+      setFileError(problem);
+      toast.error(problem);
+      return;
+    }
+    setPreparing(true);
+    setReadPercent(0);
+    try {
+      const dataBase64 = await readLiteratureDataUrl(selectedFile, setReadPercent);
+      upload.mutate({
+        title: title.trim(),
+        description: description.trim() || null,
+        category,
+        filename: selectedFile.name,
+        mimeType: literatureUploadMime(selectedFile),
+        dataBase64,
+        inAffiliateLibrary,
+        reference,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not read the selected file.");
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function renderItem(item: LibraryDocument) {
@@ -194,9 +232,10 @@ export default function AffiliateLiteratureAdmin({
     const isReference = isReferenceLibraryDocument(item);
     const inferred = inferredReferenceReason(item);
     const toggleNote = affiliateLibraryToggleNote(item);
+    const video = isLiteratureVideo(item.mimeType, item.filename);
     return (
       <div key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid={`library-document-${item.id}`}>
-        <FileText className="h-5 w-5 shrink-0 text-primary" />
+        {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" data-testid={`library-video-icon-${item.id}`} /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
         <div className="min-w-[240px] flex-1">
           <div className="font-medium">{item.title}</div>
           <div className="text-xs text-muted-foreground">{item.filename} · {formatBytes(item.sizeBytes)} · {item.category}</div>
@@ -242,12 +281,13 @@ export default function AffiliateLiteratureAdmin({
             type="button"
             size="sm"
             variant="outline"
-            className="gap-1.5"
+            className="h-11 w-full gap-1.5 sm:h-8 sm:w-auto"
             disabled={openingId === item.id}
             onClick={() => openDocument(item)}
-            aria-label={`Open ${item.title}`}
+            aria-label={`${video ? "Play" : "Open"} ${item.title}`}
           >
-            <Download className="h-3.5 w-3.5" />{openingId === item.id ? "Opening…" : "Open"}
+            {video ? <PlayCircle className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
+            {openingId === item.id ? "Opening…" : video ? "Play" : "Open"}
           </Button>
         ) : null}
         <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate({ id: item.id })} aria-label={`Delete ${item.title}`}><Trash2 className="h-4 w-4" /></Button>
@@ -260,7 +300,7 @@ export default function AffiliateLiteratureAdmin({
       <div>
         <h2 className="flex items-center gap-2 text-xl font-semibold"><BookOpen className="h-5 w-5 text-primary" /> Literature Library</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Every document here is internal to the admin team by default. Tick <strong className="font-medium text-foreground">{AFFILIATE_LIBRARY_SWITCH_LABEL}</strong> beside a document to also show it to signed-in affiliates in their portal library; untick it to take it back. Catalogs, cost sheets, price lists, and spec books sit in <strong className="font-medium text-foreground">Reference</strong> and are not published unless you tick {AFFILIATE_LIBRARY_SWITCH_LABEL} on that item. This checkbox never puts a document on the public site, and every tick is recorded with your name and the time.
+          Every document here is internal to the admin team by default. Tick <strong className="font-medium text-foreground">{AFFILIATE_LIBRARY_SWITCH_LABEL}</strong> beside a document to also show it to signed-in affiliates in their portal library; untick it to take it back. Catalogs, cost sheets, price lists, and spec books sit in <strong className="font-medium text-foreground">Reference</strong> and are not published unless you tick {AFFILIATE_LIBRARY_SWITCH_LABEL} on that item. This checkbox never puts a document on the public site, and every tick is recorded with your name and the time. MP4 videos up to 24 MB can be added the same way. When Affiliate library is ticked, affiliates play the video in the Marketing Hub.
         </p>
       </div>
 
@@ -273,7 +313,18 @@ export default function AffiliateLiteratureAdmin({
           </div>
           <div className="space-y-3">
             <div className="space-y-1.5"><Label htmlFor="affiliate-literature-category">Category</Label><select id="affiliate-literature-category" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(event) => onCategory(event.target.value as LibraryCategory)}>{LIBRARY_CATEGORIES.map((option) => <option key={option}>{option}</option>)}</select></div>
-            <div className="space-y-1.5"><Label htmlFor="affiliate-literature-file">Document</Label><Input id="affiliate-literature-file" ref={fileRef} type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,application/pdf" onChange={(event) => void onFileChosen(event.target.files?.[0] ?? null)} /></div>
+            <div className="space-y-1.5">
+              <Label htmlFor="affiliate-literature-file">Document</Label>
+              <Input id="affiliate-literature-file" ref={fileRef} type="file" accept={LITERATURE_FILE_ACCEPT} className="max-w-full" aria-describedby="affiliate-literature-file-hint" onChange={(event) => void onFileChosen(event.target.files?.[0] ?? null)} />
+              <p id="affiliate-literature-file-hint" className="text-xs text-muted-foreground">PDF, DOCX, XLSX, PPTX, TXT, or MP4 up to 24 MB.</p>
+              {selectedFile ? (
+                <p className="break-all text-xs text-muted-foreground" data-testid="library-selected-file">
+                  {isLiteratureVideo(selectedFile.type, selectedFile.name) ? "MP4 video · " : ""}
+                  {selectedFile.name} · {formatLiteratureBytes(selectedFile.size)}
+                </p>
+              ) : null}
+              {fileError ? <p role="alert" className="text-sm text-destructive" data-testid="library-file-error">{fileError}</p> : null}
+            </div>
             <label htmlFor="affiliate-literature-new-reference" className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
               <span>
                 <span className="block font-medium">{REFERENCE_LIBRARY_SWITCH_LABEL}</span>
@@ -288,10 +339,34 @@ export default function AffiliateLiteratureAdmin({
               </span>
               <Checkbox id="affiliate-literature-new-affiliate-library" checked={inAffiliateLibrary} onCheckedChange={(value) => setInAffiliateLibrary(value === true)} />
             </label>
-            <Button type="button" className="gap-2" onClick={handleUpload} disabled={upload.isPending || !selectedFile || !title.trim()}><Upload className="h-4 w-4" />{upload.isPending ? "Uploading…" : "Add to library"}</Button>
+            {preparing || upload.isPending ? (
+              <div role="status" aria-live="polite" data-testid="library-upload-status" className="space-y-2">
+                <Progress value={preparing ? readPercent : 100} aria-label={preparing ? "Reading the file" : "Uploading"} className={upload.isPending && !preparing ? "animate-pulse" : undefined} />
+                <p className="text-xs text-muted-foreground">
+                  {preparing ? `Reading the file… ${readPercent}%` : "Uploading… A large video can take a minute. Leave this tab open."}
+                </p>
+              </div>
+            ) : null}
+            <Button type="button" className="h-11 w-full gap-2 sm:w-auto" onClick={handleUpload} disabled={preparing || upload.isPending || !selectedFile || !title.trim() || Boolean(fileError)} aria-busy={preparing || upload.isPending}><Upload className="h-4 w-4" />{preparing ? "Reading file…" : upload.isPending ? "Uploading…" : "Add to library"}</Button>
           </div>
         </CardContent>
       </Card>
+
+      {player ? (
+        <Card data-testid="library-admin-player">
+          <CardHeader className="pb-3"><CardTitle className="text-base">Playing {player.title}</CardTitle></CardHeader>
+          <CardContent>
+            <LiteratureVideo
+              src={player.url}
+              title={player.title}
+              onRefresh={async () => {
+                const file = await utils.affiliateResources.adminSignedFile.fetch({ id: player.id });
+                return file.url;
+              }}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader className="pb-3"><CardTitle className="text-base">Affiliate literature</CardTitle></CardHeader>

@@ -93,10 +93,13 @@ describe("the internal library manifest", () => {
 
   it("stores a type the literature uploader already accepts, for every file", () => {
     // The admin uploader accepts .pdf,.docx,.xlsx,.pptx,.txt and application/pdf,
-    // so the stored pairs are the two the browser can also produce: a PDF and
-    // plain text. The guide keeps its .md name but is stored as text/plain, which
-    // is what the ".txt" half of that list carries.
-    expect(admin).toContain(".pdf,.docx,.xlsx,.pptx,.txt,application/pdf");
+    // plus MP4. The stored pairs are the two the browser can also produce for
+    // these seeded files: a PDF and plain text. The guide keeps its .md name but
+    // is stored as text/plain, which is what the ".txt" half of that list carries.
+    const accept = read("client/src/lib/literatureVideo.ts");
+    expect(admin).toContain("LITERATURE_FILE_ACCEPT");
+    expect(accept).toContain(".pdf,.docx,.xlsx,.pptx,.txt,application/pdf");
+    expect(accept).toContain(".mp4,video/mp4");
     for (const document of INTERNAL_LIBRARY_DOCUMENTS) {
       expect(["application/pdf", "text/plain"]).toContain(document.mimeType);
       expect(document.mimeType).toBe(document.file.endsWith(".pdf") ? "application/pdf" : "text/plain");

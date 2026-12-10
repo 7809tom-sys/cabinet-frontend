@@ -8,6 +8,8 @@ import {
 import { resourceMatchesQuery, youtubeNocookieEmbed, type AffiliateResourceMeta } from "@shared/affiliateResources";
 import { SCRIPT_SITUATIONS } from "@shared/affiliateResources";
 import { toast } from "sonner";
+import { LiteratureVideo } from "@/components/library/LiteratureVideo";
+import { isLiteratureVideo, literatureOpenMessage } from "@/lib/literatureVideo";
 
 export type EducationResource = {
   id: number;
@@ -31,8 +33,10 @@ export type LiteratureCard = {
   title: string;
   description: string | null;
   category: string;
-  // No `url`: the stored path is private. Open through onOpenLiterature.
+  // No `url`: the stored path is private. Open or play through onOpenLiterature.
   filename: string | null;
+  /** `video/mp4` plays in the page. Anything else opens as a document. */
+  mimeType?: string | null;
 };
 
 type Progress = { resourceId: number; completed: boolean; progressPercent: number };
@@ -403,14 +407,20 @@ function Printed({
 }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [openingLiteratureId, setOpeningLiteratureId] = useState<number | null>(null);
-  // Same approach as the admin library's Open: ask for a signed link, then open it.
+  const [playingLiterature, setPlayingLiterature] = useState<{ id: number; url: string } | null>(null);
+  // Documents open in a new tab. MP4s play here from the same signed link.
   async function openLiterature(item: LiteratureCard) {
     setOpeningLiteratureId(item.id);
     try {
       const file = await onOpenLiterature(item.id);
+      if (isLiteratureVideo(item.mimeType ?? file.mimeType, item.filename ?? file.filename)) {
+        setPlayingLiterature({ id: item.id, url: file.url });
+        return;
+      }
+      if (playingLiterature?.id === item.id) setPlayingLiterature(null);
       window.open(file.url, "_blank", "noopener,noreferrer");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : `Could not open ${item.title}.`);
+      toast.error(literatureOpenMessage(error, `Could not open ${item.title}.`));
     } finally {
       setOpeningLiteratureId(null);
     }
@@ -419,7 +429,7 @@ function Printed({
     <div className="space-y-4" data-testid="printed-materials">
       <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
         <p className="font-medium text-foreground">Printed Materials</p>
-        <p className="mt-1">No Cura catalog was found in this project. Brochures, spec sheets, and door-style cards show up here after an admin publishes them.</p>
+        <p className="mt-1">No Cura catalog was found in this project. Brochures, spec sheets, and door-style cards show up here after an admin publishes them. Published MP4 videos play on this page.</p>
         {logoUrl ? (
           <p className="mt-2">Your store logo is on file for {storeName}. Uploaded PDFs download as provided. The business card and phone strip in Share & Promote already use your store name.</p>
         ) : (
@@ -456,26 +466,44 @@ function Printed({
             </div>
           </article>
         ))}
-        {literature.map((item) => (
-          <article key={`lit-${item.id}`} className="rounded-lg border border-border p-4 space-y-3">
-            <h3 className="font-medium text-sm">{item.title}</h3>
-            <p className="text-xs text-muted-foreground">{item.category}</p>
-            {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              disabled={openingLiteratureId === item.id}
-              onClick={() => void openLiterature(item)}
-              aria-label={`Open ${item.title}`}
-              data-testid={`open-literature-${item.id}`}
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              {openingLiteratureId === item.id ? "Opening…" : "Open published literature"}
-            </Button>
-          </article>
-        ))}
+        {literature.map((item) => {
+          const video = isLiteratureVideo(item.mimeType, item.filename);
+          const playing = video && playingLiterature?.id === item.id ? playingLiterature : null;
+          return (
+            <article key={`lit-${item.id}`} className={`space-y-3 rounded-lg border border-border p-4${video ? " md:col-span-2" : ""}`} data-testid={video ? `literature-video-card-${item.id}` : undefined}>
+              <div className="flex items-center gap-2">
+                {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : null}
+                <h3 className="font-medium text-sm">{item.title}</h3>
+              </div>
+              <p className="text-xs text-muted-foreground">{item.category}{video ? " · Video" : ""}</p>
+              {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
+              {playing ? (
+                <LiteratureVideo
+                  src={playing.url}
+                  title={item.title}
+                  onRefresh={async () => {
+                    const file = await onOpenLiterature(item.id);
+                    return file.url;
+                  }}
+                />
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-11 w-full gap-1.5 sm:w-auto"
+                  disabled={openingLiteratureId === item.id}
+                  onClick={() => void openLiterature(item)}
+                  aria-label={video ? `Watch ${item.title}` : `Open ${item.title}`}
+                  data-testid={video ? `watch-literature-${item.id}` : `open-literature-${item.id}`}
+                >
+                  {video ? <PlayCircle className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                  {openingLiteratureId === item.id ? (video ? "Loading video…" : "Opening…") : video ? "Watch" : "Open published literature"}
+                </Button>
+              )}
+            </article>
+          );
+        })}
       </div>
       {!items.length && !literature.length ? <Empty label="Nothing is published in Printed Materials yet." /> : null}
       {previewUrl ? (
