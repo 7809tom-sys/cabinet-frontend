@@ -1,3 +1,4 @@
+import { COUNTERTOP_CATALOG_PHOTO_CLEARCOAT, COUNTERTOP_CATALOG_PHOTO_ROUGHNESS } from "@/lib/countertopCatalogMaterial";
 import { buildPublicDesignViewUrl } from "@/lib/designShare";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -2140,10 +2141,89 @@ describe("interactive 3D room scene helpers", () => {
 			expect(tileFloor).toMatchObject({ key: "representative-flooring", proceduralFallback: true, flooringPatternKind: "tile" });
 			const counter = threeDProductMaterialSource("countertop", "Selected Quartz", null);
 			expect(counter).toMatchObject({ key: "representative-countertop", proceduralFallback: true, physicalWidthIn: 138, physicalDepthIn: 79 });
+			const untrusted = threeDProductMaterialSource("countertop", "Pietra Grey 3cm", null, {
+				size: '126" x 63"',
+				cardImageUrl: "https://example.com/pietra.jpg",
+				productId: 4,
+			});
+			expect(untrusted).toMatchObject({ key: "representative-countertop", proceduralFallback: true });
 			const backsplash = threeDProductMaterialSource("backsplash", "Selected Tile", null);
 			expect(backsplash).toMatchObject({ key: "backsplash-image-unavailable", proceduralFallback: false, textureUnavailable: true });
 			expect(backsplash?.url).toBe("");
 			expect(threeDProductMaterialSource("flooring", null, null)).toBeNull();
+		  });
+
+		  it("tiles a swatch-pending slab from its catalog photo across every counter, including a second slab", () => {
+			const pietraPhoto = "/manus-storage/pelican/products/4/pietra-grey.webp";
+			const pietra = threeDProductMaterialSource("countertop", "Pietra Grey 3cm", null, {
+				productId: 4,
+				size: '126" x 63"',
+				cardImageUrl: pietraPhoto,
+			});
+			expect(pietra).toMatchObject({
+				url: pietraPhoto,
+				key: `catalog-slab:4:${pietraPhoto}`,
+				curated: true,
+				proceduralFallback: false,
+				catalogPhotoFallback: true,
+				cropRetailBackground: true,
+				physicalWidthIn: 126,
+				physicalDepthIn: 63,
+			});
+			expect(pietra?.url).not.toBe("");
+			const field = threeDProductSurfaceTextureTransform("countertop", pietra!, 126, 63);
+			expect(field).toMatchObject({ wrap: "repeat", repeatX: 1, repeatY: 1, offsetX: 0, offsetY: 0 });
+			expect(threeDPhysicalSurfaceProfile("countertop", true)).toMatchObject({
+				roughness: COUNTERTOP_CATALOG_PHOTO_ROUGHNESS,
+				clearcoat: COUNTERTOP_CATALOG_PHOTO_CLEARCOAT,
+			});
+			expect(COUNTERTOP_CATALOG_PHOTO_ROUGHNESS).toBeGreaterThan(0.2);
+			expect(COUNTERTOP_CATALOG_PHOTO_ROUGHNESS).toBeLessThan(0.5);
+
+			const calacattaPhoto = "https://cdn.shopify.com/s/files/1/0624/4476/5324/files/CalacattaCard.jpg";
+			const calacatta = threeDProductMaterialSource("countertop", "Calacatta Terremotto Left", null, {
+				productId: 2,
+				size: '126" x 63"',
+				cardImageUrl: calacattaPhoto,
+			});
+			expect(calacatta).toMatchObject({
+				url: calacattaPhoto,
+				key: `catalog-slab:2:${calacattaPhoto}`,
+				physicalWidthIn: 126,
+				physicalDepthIn: 63,
+				catalogPhotoFallback: true,
+			});
+			expect(threeDProductMaterialSource("countertop", "Apollo 3cm", null, { productId: 1, size: '126" x 63"', cardImageUrl: null })?.proceduralFallback).toBe(true);
+			expect(threeDProductMaterialSource("countertop", "Placeholder Slab", null, { cardImageUrl: "img", size: '126" x 63"' })?.proceduralFallback).toBe(true);
+
+			const bedrockPhoto = "/manus-storage/pelican/products/9/bedrock-card.webp";
+			expect(threeDProductMaterialSource("countertop", "Bedrock 3cm", null, { productId: 9, cardImageUrl: bedrockPhoto, size: '126" x 63"' })?.key).toBe("pelican-quartz:bedrock-3cm");
+			const uploaded = "/manus-storage/pelican/products/4/approved.webp";
+			expect(threeDProductMaterialSource("countertop", "Pietra Grey 3cm", uploaded, { productId: 4, cardImageUrl: pietraPhoto, size: '126" x 63"' })?.url).toBe(uploaded);
+
+			const island = threeDProductMaterialSource("countertop", "Pietra Grey 3cm", null, {
+				productId: 4,
+				size: '126" x 63"',
+				cardImageUrl: pietraPhoto,
+			});
+			expect(island?.key).toBe(pietra?.key);
+			expect(island?.physicalWidthIn).toBe(126);
+			const piece = threeDCountertopSlabTextureTransform({
+				centerXIn: 48,
+				centerZIn: 36,
+				localWidthIn: 48,
+				localDepthIn: 25.5,
+				rotation: 0,
+				slabWidthIn: island?.physicalWidthIn ?? 126,
+				slabDepthIn: island?.physicalDepthIn ?? 63,
+			});
+			expect(piece.repeatX).toBeCloseTo(48 / 126);
+			expect(piece.repeatY).toBeCloseTo(25.5 / 63);
+			expect(readFileSync(new URL("./InteractiveRoom3D.tsx", import.meta.url), "utf8")).toContain("countertopUsesWorldSlabCoordinates");
+			const designTool = readFileSync(new URL("../../pages/DesignTool.tsx", import.meta.url), "utf8");
+			expect(designTool).toContain("catalogCountertopSize={perimeterCountertopSurface?.size ?? null}");
+			expect(designTool).toContain("catalogIslandCountertopSize={islandCountertopSurface?.size ?? perimeterCountertopSurface?.size ?? null}");
+			expect(designTool).toContain("catalogCountertopReferenceUrl={perimeterCountertopSurface?.materialImageUrl ?? perimeterCountertopSurface?.imageUrl ?? null}");
 		  });
 
 		  it("normalizes flooring UVs without moving a single room-plan vertex", () => {

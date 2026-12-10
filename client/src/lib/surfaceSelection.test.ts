@@ -250,6 +250,31 @@ describe("verified saved surface refresh", () => {
     ]);
   });
 
+  it("keeps a swatch-pending countertop catalog photo on the saved selection", () => {
+    const pietra = {
+      id: 4,
+      pelicanCode: "Pietra Grey 3cm",
+      name: "Pietra Grey 3cm",
+      category: "Quartz Slabs (Countertops)",
+      subCategory: "Quartz Slab",
+      size: '126" x 63"',
+      imageUrl: "/manus-storage/pelican/products/4/pietra-grey.webp",
+      materialImageUrl: null,
+      sellPrice: 1799.98,
+      countertopScope: "all" as const,
+    };
+    const [refreshed] = refreshVerifiedSurfaceSelections([pietra], [pietra]);
+    expect(refreshed).toEqual(expect.objectContaining({
+      id: 4,
+      name: "Pietra Grey 3cm",
+      imageUrl: pietra.imageUrl,
+      materialImageUrl: null,
+      sellPrice: 1799.98,
+      size: '126" x 63"',
+      countertopScope: "all",
+    }));
+  });
+
   it("keeps a swatch-less mosaic product picture on the saved selection", () => {
     const [refreshed] = refreshVerifiedSurfaceSelections([{
       id: 364,

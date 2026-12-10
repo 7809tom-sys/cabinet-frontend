@@ -19,7 +19,9 @@ describe("Surfaces picker 3D material readiness", () => {
     expect(source).toContain("matchesCountertopSwatchFilter(candidate, countertopSwatchFilter)");
     expect(source).toContain('data-testid="countertop-selection-availability"');
     expect(source).toContain("All active, source-priced countertop products are available to select and quote.");
-    expect(source).toContain("Catalog photography never becomes a texture.");
+    expect(source).toContain("Its own catalog photo is tiled across the 3D counters.");
+    expect(source).toContain("A product with no catalog photo stays on the neutral preview.");
+    expect(source).toContain("3D counter follows this product photo");
   });
 
   it("loads the full storefront catalog for every category, not the pre-filtered designer scope", () => {
@@ -47,7 +49,7 @@ describe("Surfaces picker 3D material readiness", () => {
     expect(matchesCountertopSwatchFilter(swatchPending, "swatch-pending")).toBe(true);
     expect(source).toContain('data-testid="countertop-swatch-filter"');
     expect(source).toContain("3D material swatch ready ({countertopSwatchCounts.ready})");
-    expect(source).toContain("Neutral preview — swatch pending ({countertopSwatchCounts.pending})");
+    expect(source).toContain("No uploaded swatch ({countertopSwatchCounts.pending})");
   });
 
   it("resolves saved favorites through the same verified Designer source rather than stale browser data", () => {
