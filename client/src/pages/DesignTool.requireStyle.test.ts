@@ -15,7 +15,8 @@ describe("cabinets require a vendor and door style", () => {
   it("opens the vendor/color setup after the Continuous Wall Builder applies its walls", () => {
     const start = source.indexOf("const applyContinuousWallRoom = useCallback(");
     const body = source.slice(start, source.indexOf("const physicalWallSpans = useMemo(", start));
-    expect(body).toContain("if (styleId == null) window.setTimeout(() => setCatalogSetupOpen(true), 0);");
+    expect(body).toContain("if (styleId == null && colorOneIdRef.current == null) {");
+    expect(body).toContain("if (colorOneIdRef.current != null) return;");
     expect(body).toContain("styleId]);");
   });
 });

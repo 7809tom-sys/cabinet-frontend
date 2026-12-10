@@ -1141,6 +1141,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const queueRoomLayoutAfterColorRef = useRef(false);
   // Closing the style dialog to reveal the room layout is not a "Not now".
   const ignoreStyleDialogDismissRef = useRef(false);
+  // Color 1, remembered even when a layout click still sees the pre-color render.
+  const colorOneIdRef = useRef<number | null>(null);
   // The advanced wall sequence is a deliberate in-progress design artifact.
   // Keep it in the Designer so closing the modal/sheet, clicking elsewhere, or
   // switching responsive layouts never silently discards entered measurements.
@@ -1590,10 +1592,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	const openAutoDesign = useCallback(() => {
 	  // Opening it does not move anything already on the plan.
 	  if (!autoDesignControlEnabledRef.current) return;
-	  // Vendor and door style/color first. Confirming opens the existing questions,
-	  // not the room-layout popup.
 	  chainRoomLayoutAfterStyleRef.current = false;
 	  queueRoomLayoutAfterColorRef.current = false;
+	  // Color 1 is already chosen. Auto-Design goes straight to its questions
+	  // instead of asking for the vendor and door color again.
+	  if (colorOneIdRef.current != null) {
+	    setLayoutStarterOpen(false);
+	    setCatalogSetupOpen(false);
+	    setViewMode("plan");
+	    setAutoDesignOpen(true);
+	    return;
+	  }
 	  setCabinetStylePopupPurpose("auto-design");
 	  setCatalogSetupOpen(true);
 	}, []);
@@ -3956,13 +3965,26 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setSelectedLayoutPresetId(layoutPresetId);
     setLayoutStarterOpen(false);
     setBeginnerFirstCabinetGuideOpen(false);
-    // Start from scratch already asked for the door style. Ask again only when
-    // a layout is applied before any style exists. Opening two Radix dialogs in
-    // the same event can leave the responsive flow showing the inline card.
-    if (styleId == null) {
-      window.setTimeout(() => setCatalogSetupOpen(true), 0);
+    // A layout never asks for the vendor again once Color 1 exists. The check
+    // reads the ref at fire time so a click that still sees the pre-color
+    // render cannot reopen the gate over a color that just landed.
+    if (styleId == null && colorOneIdRef.current == null) {
+      window.setTimeout(() => {
+        if (colorOneIdRef.current != null) return;
+        setCatalogSetupOpen(true);
+      }, 0);
     }
   }, [styleId]);
+  // The color dialog's exit animation stays on top of whatever opens next.
+  // Close it first, then open the room layout once that layer is gone.
+  const revealRoomLayoutAfterColorDialog = useCallback(() => {
+    ignoreStyleDialogDismissRef.current = true;
+    setCatalogSetupOpen(false);
+    window.setTimeout(() => {
+      ignoreStyleDialogDismissRef.current = false;
+      setLayoutStarterOpen(true);
+    }, 240);
+  }, []);
   const finishCabinetStylePopup = useCallback((action: "confirm" | "dismiss") => {
     const followUp = followUpAfterCabinetStyle({
       action,
@@ -3974,6 +3996,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       distributorChosen: catalogDistributorId != null,
       styleChosen: styleId != null,
     });
+    if (followUp === "room-layout" && styleId != null) colorOneIdRef.current = styleId;
+    // Set before the close so the dialog's own dismiss signal is not a "Not now".
+    if (followUp === "room-layout") ignoreStyleDialogDismissRef.current = true;
     chainRoomLayoutAfterStyleRef.current = false;
     // Confirm opens the room layout itself. Not now cancels a door click that
     // has not landed yet, so neither path should also run the color watcher.
@@ -3995,8 +4020,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (panelDrawerMode) setMobilePanel("catalog");
     if (followUp === "room-layout") {
       toast.success("Cabinet style saved. Choose a room layout next.");
-      // Let this dialog finish closing before the next one opens.
-      window.setTimeout(() => setLayoutStarterOpen(true), 0);
+      window.setTimeout(() => {
+        ignoreStyleDialogDismissRef.current = false;
+        setLayoutStarterOpen(true);
+      }, 240);
       return;
     }
     toast.success("Catalog ready. Choose a cabinet to begin your design.");
@@ -4008,17 +4035,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!queueRoomLayoutAfterColorRef.current) return;
     if (cabinetStylePopupPurpose === "auto-design") return;
     if (styleA == null && styleId == null) return;
+    if (styleA != null) colorOneIdRef.current = styleA;
+    else if (styleId != null) colorOneIdRef.current = styleId;
     queueRoomLayoutAfterColorRef.current = false;
     chainRoomLayoutAfterStyleRef.current = false;
-    ignoreStyleDialogDismissRef.current = true;
-    setCatalogSetupOpen(false);
     setPaletteType("base");
     if (panelDrawerMode) setMobilePanel("catalog");
     toast.success("Cabinet style saved. Choose a room layout next.");
-    window.setTimeout(() => setLayoutStarterOpen(true), 0);
+    revealRoomLayoutAfterColorDialog();
   }, [cabinetStylePopupPurpose, panelDrawerMode, styleA, styleId]);
   const beginRoomTemplateAfterDoorStyle = useCallback((apply: () => void) => {
-    if (styleId != null) {
+    if (styleId != null || colorOneIdRef.current != null) {
       apply();
       return;
     }
@@ -4027,7 +4054,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     queueRoomLayoutAfterColorRef.current = false;
     setCabinetStylePopupPurpose(null);
     setLayoutStarterOpen(false);
-    window.setTimeout(() => setCatalogSetupOpen(true), 0);
+    window.setTimeout(() => {
+      if (colorOneIdRef.current != null) return;
+      setCatalogSetupOpen(true);
+    }, 0);
   }, [styleId]);
   const activeSceneLayoutPresetId = selectedLayoutPresetId ?? "kitchen_l_standard";
   const hasPersistedRoomLayout = hasDesignedRoomGeometry(room);
@@ -14110,7 +14140,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setSelectedLayoutPresetId(null);
     // Same next step as choosing a room layout: pick the vendor and door
     // style/color before any cabinet can be placed on the new walls.
-    if (styleId == null) window.setTimeout(() => setCatalogSetupOpen(true), 0);
+    if (styleId == null && colorOneIdRef.current == null) {
+      window.setTimeout(() => {
+        if (colorOneIdRef.current != null) return;
+        setCatalogSetupOpen(true);
+      }, 0);
+    }
     toast.success("Walls applied to design", {
       description: `${outline.customWalls.length} connected wall${outline.customWalls.length === 1 ? " is" : "s are"} now on your floor plan. Select any wall and begin placing cabinets.`,
       duration: 6000,
@@ -16381,6 +16416,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             : cabinet;
         });
       });
+      colorOneIdRef.current = newStyleId;
       setStyleA(newStyleId);
       if (activeSlot === "A" || noStyleYet) {
         if (noStyleYet) setActiveSlot("A");
@@ -18192,6 +18228,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // mobile, and post-delete flows.
     chainRoomLayoutAfterStyleRef.current = true;
     queueRoomLayoutAfterColorRef.current = false;
+    colorOneIdRef.current = null;
     setCabinetStylePopupPurpose(null);
     setLayoutStarterOpen(false);
     setCatalogSetupOpen(true);
@@ -27561,13 +27598,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                               // change to watch, so open the room layout from here.
                               // Continue still does the same when this click is skipped.
                               if (chainRoomLayoutAfterStyleRef.current && (styleA === style.id || styleId === style.id)) {
+                                colorOneIdRef.current = style.id;
                                 chainRoomLayoutAfterStyleRef.current = false;
-                                ignoreStyleDialogDismissRef.current = true;
-                                setCatalogSetupOpen(false);
                                 setPaletteType("base");
                                 if (panelDrawerMode) setMobilePanel("catalog");
                                 toast.success("Cabinet style saved. Choose a room layout next.");
-                                window.setTimeout(() => setLayoutStarterOpen(true), 0);
+                                revealRoomLayoutAfterColorDialog();
                                 return;
                               }
                               if (chainRoomLayoutAfterStyleRef.current) queueRoomLayoutAfterColorRef.current = true;
