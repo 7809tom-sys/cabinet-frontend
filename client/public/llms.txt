@@ -1,0 +1,34 @@
+# Cabinet Dealz
+
+> Cabinet Dealz is an online platform for kitchen cabinets. Visitors can browse cabinet door styles, plan a kitchen layout in the online designer, and order cabinets, hardware, countertops and fixtures in one place.
+
+## Planning guides
+
+- [Designer guide](https://www.cabinetdealz.com/designer-guide): How to design a complete kitchen step by step, from the room to the saved design.
+- [Kitchen planning guide](https://www.cabinetdealz.com/kitchen-planning): Practical answers for measuring a room and comparing kitchen layouts.
+
+## Shop
+
+- [Door styles](https://www.cabinetdealz.com/styles): Cabinet door styles and finishes.
+- [Cabinet catalog](https://www.cabinetdealz.com/catalog): Cabinets organized by door style; each style has its own cabinet lineup.
+- [Kitchen packages](https://www.cabinetdealz.com/bundles): Pre-designed kitchen layouts to customize and order.
+- [Countertops, tile and fixtures](https://www.cabinetdealz.com/surfaces): Quartz countertops, flooring, tile, sinks, faucets, showers and tubs.
+- [Hardware](https://www.cabinetdealz.com/hardware): Cabinet knobs and pulls in a choice of finishes.
+
+## Affiliate program
+
+- [Affiliate program](https://www.cabinetdealz.com/affiliate): How the affiliate program works and how to join.
+
+## Company
+
+- [About](https://www.cabinetdealz.com/about)
+- [Contact](https://www.cabinetdealz.com/contact)
+- [FAQ](https://www.cabinetdealz.com/faq)
+
+## Policies
+
+- [Shipping policy](https://www.cabinetdealz.com/shipping-policy)
+- [Return policy](https://www.cabinetdealz.com/return-policy)
+- [Warranty](https://www.cabinetdealz.com/warranty)
+- [Privacy policy](https://www.cabinetdealz.com/privacy-policy)
+- [Terms](https://www.cabinetdealz.com/terms)
