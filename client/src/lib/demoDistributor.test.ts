@@ -25,8 +25,8 @@ import { verifiedPelicanSinkProfile } from "./pelicanFixtureProfiles";
 import { DEMO_CATALOG_SOURCE_ROWS, DEMO_FIXTURE_SOURCE_ROWS } from "./demoDistributorCatalog.generated";
 
 describe("demo distributor data", () => {
-  it("uses the CabinetDealz Demo Distributor branding and designer label", () => {
-    expect(DEMO_DISTRIBUTOR.name).toBe("CabinetDealz Demo Distributor");
+  it("uses the Cabinetdealz Demo Distributor branding and designer label", () => {
+    expect(DEMO_DISTRIBUTOR.name).toBe("Cabinetdealz Demo Distributor");
     expect(DEMO_BRAND_NAME).toBe(DEMO_DISTRIBUTOR.name);
     expect(DEMO_DESIGNER_LABEL).toBe("Demo Distributor Designer");
   });

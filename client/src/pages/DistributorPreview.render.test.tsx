@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { describe, expect, it } from "vitest";
-import DistributorPreviewPage, { DEMO_NOTICE, DESIGNER_LINES_NOTE, DistributorDesignerShell, FEATURES_COPY, GUIDE_HEADING, GUIDE_STEPS, HERO_COPY, ORDER_STEPS, PITCH_COPY, PRICING_HINT, SHOP_COPY } from "./DistributorPreview";
+import DistributorPreviewPage, { DEMO_NOTICE, DESIGNER_LINES_NOTE, DistributorDesignerShell, EXAMPLE_BAR_NOTE, FEATURES_COPY, GUIDE_HEADING, GUIDE_STEPS, HERO_COPY, ORDER_STEPS, PITCH_COPY, PRICING_HINT, SHOP_COPY } from "./DistributorPreview";
 import { DEMO_FEATURES, FEATURE_SPOTLIGHTS } from "@/lib/demoDistributorFeatures";
 import { DEMO_LINES, productsForLine } from "@/lib/demoDistributor";
 
@@ -16,19 +16,32 @@ function render(section?: string, search = "") {
 describe("DistributorPreview render", () => {
   it.each(["storefront", "shop", "dashboard", "signup", "features", "auto-design", "contractors", "affiliates", "dealers", undefined, "unknown"])("renders the %s section with one demo notice and the brand", (section) => {
     const html = render(section);
-    expect(html.split(DEMO_NOTICE).length - 1).toBe(1);
+    const storefront = section === "storefront" || section === undefined || section === "unknown";
+    if (storefront) {
+      expect(html).toContain(EXAMPLE_BAR_NOTE);
+      expect(html).toContain("Collapse example note");
+      expect(html).not.toContain("Names, prices, orders and leads are placeholders");
+    } else {
+      expect(html.split(DEMO_NOTICE).length - 1).toBe(1);
+    }
     expect(html).not.toContain("Demo price, not a quote");
-    expect(html).toContain("CabinetDealz Demo Distributor");
+    expect(html).toContain("Cabinetdealz Demo Distributor");
+    expect(html).not.toMatch(/Cabinet Deals|CabinetDealz/);
     expect(html).toContain("Demo Distributor Designer");
   });
 
-  it("opens with the pitch banner, then the three-line hero", () => {
+  it("opens with a slim example note, then the hero buttons, then the pitch", () => {
     const html = render("storefront");
+    expect(HERO_COPY.body).toBe("Browse every cabinet in each line, then plan the whole kitchen in 3D.");
+    expect(html).toContain(EXAMPLE_BAR_NOTE);
     expect(html).toContain(PITCH_COPY.headline);
+    expect(html).toContain(PITCH_COPY.body);
     expect(html).toContain(PITCH_COPY.cta);
     expect(html).toContain(HERO_COPY.headline);
+    expect(html).toContain(HERO_COPY.body);
     expect(html).toContain(HERO_COPY.cta);
-    expect(html.indexOf(PITCH_COPY.headline)).toBeLessThan(html.indexOf(HERO_COPY.headline));
+    expect(html.indexOf(EXAMPLE_BAR_NOTE)).toBeLessThan(html.indexOf(HERO_COPY.headline));
+    expect(html.indexOf(HERO_COPY.cta)).toBeLessThan(html.indexOf(PITCH_COPY.headline));
     for (const line of DEMO_LINES) {
       expect(html).toContain(`Shop ${line.name}`);
       expect(html).toContain(`Design with ${line.name}`);
@@ -43,8 +56,8 @@ describe("DistributorPreview render", () => {
       for (const step of GUIDE_STEPS) expect(html).toContain(step.text);
     }
     const home = render("storefront");
-    expect(home.indexOf(PITCH_COPY.headline)).toBeLessThan(home.indexOf(HERO_COPY.headline));
-    expect(home.indexOf(HERO_COPY.headline)).toBeLessThan(home.indexOf(GUIDE_HEADING));
+    expect(home.indexOf(HERO_COPY.headline)).toBeLessThan(home.indexOf(PITCH_COPY.headline));
+    expect(home.indexOf(PITCH_COPY.headline)).toBeLessThan(home.indexOf(GUIDE_HEADING));
   });
 
   it("shows the selected line's full catalog grouped into Bases, Walls, Talls and Specialties", () => {
@@ -85,7 +98,7 @@ describe("DistributorPreview render", () => {
     for (const line of DEMO_LINES) expect(home).toContain(`href="/distributor-preview/shop?line=${line.id}"`);
     expect(home).toContain('href="/distributor-preview/shop"'); // nav "Shop" + hero link
     // Front-page order: pitch → hero/line cards → Easy upload → steps → Everything you get.
-    const order = [PITCH_COPY.headline, HERO_COPY.headline, 'id="easy-upload"', ORDER_STEPS[0].text, 'id="everything-you-get"'];
+    const order = [EXAMPLE_BAR_NOTE, HERO_COPY.headline, PITCH_COPY.headline, 'id="easy-upload"', ORDER_STEPS[0].text, 'id="everything-you-get"'];
     for (let i = 1; i < order.length; i++) expect(home.indexOf(order[i - 1])).toBeLessThan(home.indexOf(order[i]));
     // ?line= preselects the line on the shop page.
     expect(render("shop", "line=gray-shaker")).toContain('aria-selected="true"');

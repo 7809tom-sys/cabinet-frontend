@@ -13,7 +13,7 @@
 //                Faucets set with sink-base compatibility
 //   dashboard  — sample back office: orders, leads, affiliates, labor, CRM
 //   signup     — terms summary + CTA into the existing vendor application
-//   features   — "Everything you get": one card per real CabinetDealz
+//   features   — "Everything you get": one card per real Cabinetdealz
 //                feature (@/lib/demoDistributorFeatures); a compact version
 //                also sits on the storefront front page
 //   auto-design / contractors / affiliates — short spotlight sub-pages
@@ -109,13 +109,17 @@ const COMMISSION_RANGE_LABEL = `${formatPercent(DISTRIBUTOR_COMMISSION_RANGE.min
 export const PITCH_COPY = {
   eyebrow: "Example distributor website",
   headline: "We can build a site like this for your distributorship.",
-  body: "This is a working example of the website CabinetDealz can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come straight to you.",
+  body: "This is a working example of the website Cabinetdealz can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come straight to you.",
   cta: "Get a site like this",
   // Tom's selling point (Nov 25): the commission range is his figure, no other numbers.
   addOns: `Cabinetdealz is also your hub for add-on sales: cross-sell countertops and other accessories through the same platform and earn extra revenue beyond the ${COMMISSION_RANGE_LABEL} commission on cabinet sales.`,
 } as const;
 
 export const DEMO_NOTICE = "Example site with demo data. Names, prices, orders and leads are placeholders, not real records or quotes.";
+
+/** Short note on the storefront bar. The longer DEMO_NOTICE stays on the other demo pages. */
+export const EXAMPLE_BAR_NOTE = "Example site with demo data";
+export const EXAMPLE_BAR_STORAGE_KEY = "distributor-preview-example-bar-collapsed";
 
 export const ORDER_STEPS = [
   { title: "Design", text: "Lay out the kitchen in the 3D designer." },
@@ -137,7 +141,7 @@ export const EASY_UPLOAD_COPY = {
 
 export const HERO_COPY = {
   headline: "Three cabinet lines. One place to design and order.",
-  body: "Browse every base, wall, tall and specialty cabinet in each line, then plan the whole kitchen in 3D.",
+  body: "Browse every cabinet in each line, then plan the whole kitchen in 3D.",
   cta: "Start your design",
 } as const;
 
@@ -183,7 +187,7 @@ export function DistributorPreviewBanner({ active, actions }: { active: NavId | 
   );
 }
 
-/** The single demo notice shown on pages other than the front page (whose pitch banner says it). */
+/** The longer demo notice on pages other than the front page. The front page uses the slim example bar. */
 function DemoNotice() {
   return (
     <div className="border-b bg-[#fdf6ec] px-4 py-1.5 text-center text-xs text-[#7a5f10]" role="note">
@@ -201,17 +205,17 @@ export const GUIDE_STEPS = [
   {
     id: "design",
     title: DEMO_DESIGNER_LABEL,
-    text: "Your customers plan their kitchen in 3D on your site and send the cabinet list to the cart. CabinetDealz provides and maintains the designer.",
+    text: "Your customers plan their kitchen in 3D on your site and send the cabinet list to the cart. Cabinetdealz provides and maintains the designer.",
   },
   {
     id: "dashboard",
     title: "Back office",
-    text: "Your orders, leads, affiliates, labor and customer notes in one dashboard. CabinetDealz hosts it for you.",
+    text: "Your orders, leads, affiliates, labor and customer notes in one dashboard. Cabinetdealz hosts it for you.",
   },
   {
     id: "signup",
     title: "Become a Distributor",
-    text: "Review the terms and apply. CabinetDealz sets up your branded site after approval.",
+    text: "Review the terms and apply. Cabinetdealz sets up your branded site after approval.",
   },
 ] as const satisfies readonly { id: NavId; title: string; text: string }[];
 
@@ -330,7 +334,7 @@ function useScrollToHash(key: string) {
 function DemoFooter() {
   return (
     <footer className="border-t py-6 px-4 text-center text-xs text-muted-foreground">
-      {DEMO_BRAND_NAME} · an example distributor website built on CabinetDealz.
+      {DEMO_BRAND_NAME} · an example distributor website built on Cabinetdealz.
     </footer>
   );
 }
@@ -370,12 +374,13 @@ function shopHref(lineId: DemoLineId): string {
   return `${SHOP_ROUTE}?line=${lineId}`;
 }
 
-/** Front page: pitch, hero + line cards, Easy upload, steps, Everything you get. No catalog grid. */
+/** Front page: slim example note, hero + line cards, pitch, Easy upload, steps, Everything you get. No catalog grid. */
 function StorefrontSection() {
   return (
     <div>
-      <PitchBanner />
+      <ExampleNoteBar />
       <LinesHero />
+      <PitchSection />
       <EasyUploadSection />
       <ExampleKitchensStrip />
       <OrderStepsStrip />
@@ -401,16 +406,53 @@ function ShopSection() {
   );
 }
 
-function PitchBanner() {
+function readExampleBarCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(EXAMPLE_BAR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Slim storefront note. Collapse hides it for later visits on this browser. */
+function ExampleNoteBar() {
+  const [collapsed, setCollapsed] = useState(readExampleBarCollapsed);
+  if (collapsed) return null;
+  const collapse = () => {
+    setCollapsed(true);
+    try {
+      window.localStorage.setItem(EXAMPLE_BAR_STORAGE_KEY, "1");
+    } catch {
+      /* storage unavailable: the bar stays closed for this visit */
+    }
+  };
   return (
-    <section className="border-b bg-[#fdf6ec]" aria-label="About this example">
-      <div className="container flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="border-b bg-[#fdf6ec]" role="note" aria-label="About this example" data-testid="demo-example-bar">
+      <div className="container flex items-center justify-between gap-3 py-1.5">
+        <p className="text-xs text-[#7a5f10]">{EXAMPLE_BAR_NOTE}</p>
+        <button
+          type="button"
+          onClick={collapse}
+          className="shrink-0 text-xs font-medium text-[#7a5f10] underline-offset-2 hover:underline"
+          aria-label="Collapse example note"
+        >
+          Collapse
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Sales pitch sits under the hero so Shop and Design stay on screen. */
+function PitchSection() {
+  return (
+    <section className="border-b bg-white" aria-label="What Cabinetdealz can build">
+      <div className="container flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: DEMO_DISTRIBUTOR.primaryColor }}>{PITCH_COPY.eyebrow}</p>
           <h2 className="text-lg sm:text-xl font-semibold">{PITCH_COPY.headline}</h2>
           <p className="max-w-3xl text-sm text-muted-foreground">{PITCH_COPY.body}</p>
           <p className="max-w-3xl text-sm font-medium" data-testid="pitch-add-ons">{PITCH_COPY.addOns}</p>
-          <p className="text-xs text-[#7a5f10]">{DEMO_NOTICE}</p>
         </div>
         <Link href="/distributor-preview/signup">
           <Button className="shrink-0 gap-2 text-white" style={{ backgroundColor: DEMO_DISTRIBUTOR.primaryColor }}>
@@ -425,19 +467,21 @@ function PitchBanner() {
 function LinesHero() {
   const showPrices = useDemoPublicPricing();
   return (
-    <section className="py-10 sm:py-14 text-white" style={{ background: `linear-gradient(135deg, ${DEMO_DISTRIBUTOR.primaryColor}, #163b45)` }}>
+    <section className="py-6 sm:py-10 text-white" style={{ background: `linear-gradient(135deg, ${DEMO_DISTRIBUTOR.primaryColor}, #163b45)` }}>
       <div className="container space-y-8">
         <div className="space-y-3 text-center">
           <h1 className="text-2xl sm:text-4xl font-bold">{HERO_COPY.headline}</h1>
-          <p className="mx-auto max-w-2xl text-white/85">{HERO_COPY.body}</p>
-          <Link href={demoDesignerPath()}>
-            <Button size="lg" className="mt-2 gap-2 font-semibold" style={{ backgroundColor: DEMO_DISTRIBUTOR.accentColor, color: "#1a2b4a" }}>
-              {HERO_COPY.cta} <PenTool className="h-4 w-4" />
-            </Button>
-          </Link>
-          <Link href={SHOP_ROUTE} className="ml-3 inline-flex items-center gap-1 text-sm font-medium text-white underline underline-offset-4">
-            {SHOP_COPY.heroLink} <ArrowRight className="h-4 w-4" />
-          </Link>
+          <p className="mx-auto max-w-2xl text-pretty text-white/85" data-testid="hero-subheadline">{HERO_COPY.body}</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1">
+            <Link href={demoDesignerPath()} className="shrink-0">
+              <Button size="lg" className="gap-2 font-semibold" style={{ backgroundColor: DEMO_DISTRIBUTOR.accentColor, color: "#1a2b4a" }}>
+                {HERO_COPY.cta} <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link href={SHOP_ROUTE} className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-white underline underline-offset-4">
+              {SHOP_COPY.heroLink} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
         <div className="grid gap-5 md:grid-cols-3">
           {DEMO_LINES.map((line) => <LineCard key={line.id} line={line} />)}
@@ -803,7 +847,7 @@ function SignupSection() {
         <div className="space-y-2 text-center">
           <h1 className="text-3xl font-bold">Get your own branded distributor storefront</h1>
           <p className="text-muted-foreground">
-            Your logo, your colors, your cabinet lines, and the CabinetDealz 3D designer, on your own storefront address.
+            Your logo, your colors, your cabinet lines, and the Cabinetdealz 3D designer, on your own storefront address.
           </p>
         </div>
 
@@ -878,7 +922,7 @@ function SignupSection() {
 
 export const FEATURES_COPY = {
   headline: "Everything you get",
-  body: "Every feature below already runs on CabinetDealz today. Your site gets all of it under your brand.",
+  body: "Every feature below already runs on Cabinetdealz today. Your site gets all of it under your brand.",
   seeAll: "See every feature",
 } as const;
 

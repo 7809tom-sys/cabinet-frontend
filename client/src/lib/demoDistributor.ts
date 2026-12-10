@@ -21,7 +21,7 @@ import { faucetRowsForBase, sinkRowsForBase } from "./sinkBaseSelection";
 import { KITCHEN_SCENES, type KitchenSceneKey } from "./doorFamilyPhotos";
 import { DEMO_LINE_DOOR_STYLES } from "./demoDesignerCatalog";
 
-export const DEMO_BRAND_NAME = "CabinetDealz Demo Distributor";
+export const DEMO_BRAND_NAME = "Cabinetdealz Demo Distributor";
 export const DEMO_DESIGNER_LABEL = "Demo Distributor Designer";
 
 export const DEMO_DISTRIBUTOR = {
@@ -43,7 +43,7 @@ export const DEMO_SHARE = {
   url: "https://www.cabinetdealz.com/distributor-preview",
   title: `${DEMO_BRAND_NAME}: an example distributor website`,
   description:
-    "An example of the website CabinetDealz can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come to you. Demo data.",
+    "An example of the website Cabinetdealz can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come to you. Demo data.",
   image: `https://www.cabinetdealz.com${KITCHEN_SCENES["shaker-white"]}`,
 } as const;
 
