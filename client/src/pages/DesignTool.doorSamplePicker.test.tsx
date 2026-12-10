@@ -147,12 +147,15 @@ describe("designer start shows catalog door sample photos", () => {
     await act(async () => {});
     expect(photoSrcs(step)).toEqual([GRAY_DOOR]);
 
-    fireEvent.click(within(step).getByLabelText("Gray Slab door thumbnail"));
-    await act(async () => {});
-    const preview = within(step).getByTestId("fresh-room-door-style-preview");
-    expect(preview.textContent).toContain("Gray Slab");
-    expect(preview.querySelector("img")?.getAttribute("src")).toBe(GRAY_DOOR);
     expect(within(step).getByText("Not now", { hidden: true })).toBeTruthy();
+    // Changing the vendor keeps the step open. Picking a color saves Color 1,
+    // closes it, and opens the room layout without Continue.
+    expect(screen.getByTestId("fresh-room-catalog-setup")).toBeTruthy();
+    fireEvent.click(within(step).getByLabelText("Gray Slab door thumbnail"));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 280)); });
+    expect(screen.queryByTestId("fresh-room-catalog-setup")).toBeNull();
+    expect(await screen.findByTestId("room-layout-popup-picker")).toBeTruthy();
+    expect(screen.queryByText("Choose your cabinet vendor and color")).toBeNull();
   });
 
   it("Auto-Design uses the same photo grid, then opens the measured questions", { timeout: 60_000 }, async () => {
