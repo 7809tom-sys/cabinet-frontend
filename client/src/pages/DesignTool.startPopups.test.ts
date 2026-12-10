@@ -23,7 +23,9 @@ describe("Start from scratch popup chain", () => {
     expect(source).toContain('finishCabinetStylePopup("dismiss")');
     expect(source).toContain("followUpAfterCabinetStyle({");
     expect(source).toContain("queueRoomLayoutAfterColorRef");
-    expect(source).toContain('window.setTimeout(() => setLayoutStarterOpen(true), 0);');
+    expect(source).toContain("setLayoutStarterOpen(true);");
+    expect(source).toContain("colorOneIdRef");
+    expect(source).toContain("revealRoomLayoutAfterColorDialog");
     const loadStart = source.indexOf("if (!restoredDesignedKitchen && !roomLayoutHandoffAppliedRef.current)");
     const load = source.slice(loadStart, source.indexOf("// eslint-disable-next-line react-hooks/exhaustive-deps", loadStart));
     expect(load).not.toContain("setLayoutStarterOpen(true)");
