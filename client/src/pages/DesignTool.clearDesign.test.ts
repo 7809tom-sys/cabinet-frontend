@@ -88,11 +88,14 @@ describe("DesignTool authoritative Clear Design transaction", () => {
 	    expect(source).toContain("onDeleteSuccess={(designId) => startBlankAfterDeletedDesign(designId)}");
 	  });
 
-  it("prompts for a room layout after every complete new-kitchen reset", () => {
+  it("asks for a door style before the room layout after every complete new-kitchen reset", () => {
     const block = clearDesignBlock();
     expect(block).toContain("setSelectedLayoutPresetId(null)");
     expect(block).toContain("setContinuousWallDraft(null)");
-    expect(block).toContain("setLayoutStarterOpen(true)");
+    expect(block).toContain("chainRoomLayoutAfterStyleRef.current = true");
+    expect(block).toContain("setCatalogSetupOpen(true)");
+    expect(block).toContain("setLayoutStarterOpen(false)");
+    expect(block).not.toContain("setLayoutStarterOpen(true)");
     expect(source).toContain("<Dialog open={layoutStarterOpen} onOpenChange={setLayoutStarterOpen}>");
     expect(source).toContain("Start with a room layout");
     expect(source).toContain("<RoomLayoutStarter");
@@ -126,11 +129,17 @@ describe("DesignTool authoritative Clear Design transaction", () => {
     expect(block).toContain("setCatalogCollapseRequest(COLLAPSIBLE_CATALOG_TABS.has(paletteType) ? paletteType : null);");
   });
 
-  it("also prompts when verified draft restoration finds no designed kitchen", () => {
+  it("does not open the room layout on load when draft restoration finds no designed kitchen", () => {
     expect(source).toContain("let restoredDesignedKitchen = false");
     expect(source).toContain("restoredDesignedKitchen = true");
-    expect(source).toContain("if (!restoredDesignedKitchen && !roomLayoutHandoffAppliedRef.current)");
-    expect(source).toContain("setLayoutStarterOpen(true)");
+    const start = source.indexOf("if (!restoredDesignedKitchen && !roomLayoutHandoffAppliedRef.current)");
+    const block = source.slice(start, source.indexOf("// eslint-disable-next-line react-hooks/exhaustive-deps", start));
+    expect(start).toBeGreaterThan(-1);
+    expect(block).toContain("initialDesignerPopup({");
+    expect(block).toContain("restoredDesign: restoredStyleId != null");
+    expect(block).toContain("styleChosen: false");
+    expect(block).toContain("setCatalogSetupOpen(true)");
+    expect(block).not.toContain("setLayoutStarterOpen(true)");
   });
 
   it("routes both desktop and phone/tablet clear controls through the same transaction", () => {

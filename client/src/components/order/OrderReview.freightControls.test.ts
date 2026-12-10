@@ -68,7 +68,10 @@ describe("OrderReview freight accessorial controls", () => {
   });
 
   it("refreshes a stale or mismatched signed quote instead of submitting it", () => {
-    expect(source).toContain("Refreshing your verified shipping quote");
+    // The copy lives in lib/shippingQuoteRefresh.ts; both signed quotes are
+    // refreshed together (see OrderReview.quoteRefreshLoop.test.tsx).
+    expect(source).toContain("toast.info(SHIPPING_QUOTE_REFRESHING_TITLE");
     expect(source).toContain("freightEstimate.refetch()");
+    expect(source).toContain("hardwareFreightQuote.refetch()");
   });
 });

@@ -61,6 +61,15 @@ import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 import { optionalPositiveFreightId } from "@shared/freight";
 import { COUNTERTOP_PENDING_COPY, countertopAmountsForOrder, countertopTotalCents } from "@shared/countertopBilling";
 import { useCountertopAutoBill } from "@/lib/countertopBillingProcedures";
+import {
+  SHIPPING_QUOTE_REFRESHED_DESCRIPTION,
+  SHIPPING_QUOTE_REFRESHED_TITLE,
+  SHIPPING_QUOTE_REFRESH_FAILED,
+  SHIPPING_QUOTE_REFRESHING_DESCRIPTION,
+  SHIPPING_QUOTE_REFRESHING_TITLE,
+  isStaleShippingQuoteError,
+  refreshShippingQuotes,
+} from "@/lib/shippingQuoteRefresh";
 import { createdOrderAccessToken, installationEstimateQueryEnabled, orderAccessTokenInput } from "@/lib/orderCheckoutAuth";
 import {
   couponDiscountCentsForSubtotal,
@@ -877,6 +886,30 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   // Persist a manual Fix/swap so the same raw code auto-resolves next time.
   // Fire-and-forget: a failed save never blocks the local swap.
   const saveAlias = trpc.orders.saveAlias.useMutation();
+
+  // Both signed quotes Submit sends. A stale or expired one is refreshed
+  // together with the other, and Submit waits until both are back.
+  const cabinetQuoteNeeded = deliveryMethod === "ship" && !hasOnlyTemporaryFreeShippingItems && freightInput.items.length > 0;
+  const hardwareQuoteNeeded = deliveryMethod === "ship" && hasHardwareLines;
+  const shippingQuoteFetching = (cabinetQuoteNeeded && freightEstimate.isFetching)
+    || (hardwareQuoteNeeded && hardwareFreightQuote.isFetching);
+  const [quoteRefresh, setQuoteRefresh] = useState<"idle" | "refreshing" | "failed">("idle");
+  const refreshQuotes = async () => {
+    setQuoteRefresh("refreshing");
+    const { ok } = await refreshShippingQuotes([
+      { needed: cabinetQuoteNeeded, refetch: () => freightEstimate.refetch() },
+      { needed: hardwareQuoteNeeded, refetch: () => hardwareFreightQuote.refetch() },
+    ]);
+    setQuoteRefresh(ok ? "idle" : "failed");
+    if (ok) toast.success(SHIPPING_QUOTE_REFRESHED_TITLE, { description: SHIPPING_QUOTE_REFRESHED_DESCRIPTION });
+  };
+  // A quote that arrives on its own (address or cart edited) clears a failed refresh.
+  const cabinetQuoteToken = freightEstimate.data?.quoteToken ?? null;
+  const hardwareQuoteToken = hardwareFreightQuote.data?.quoteToken ?? null;
+  useEffect(() => {
+    setQuoteRefresh((current) => (current === "failed" ? "idle" : current));
+  }, [cabinetQuoteToken, hardwareQuoteToken]);
+
   const createReq = trpc.orders.createRequest.useMutation({
     onSuccess: (res) => {
       setSubmittedId(res.id);
@@ -888,12 +921,9 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
       });
     },
     onError: (e) => {
-      if (/shipping quote no longer matches|freight quote has expired/i.test(e.message)) {
-        toast.info("Refreshing your verified shipping quote", {
-          description: "Shipping or pricing details changed. Submit again when the refreshed quote appears.",
-        });
-        void freightEstimate.refetch();
-        return;
+      if (isStaleShippingQuoteError(e.message)) {
+        toast.info(SHIPPING_QUOTE_REFRESHING_TITLE, { description: SHIPPING_QUOTE_REFRESHING_DESCRIPTION });
+        return refreshQuotes();
       }
       toast.error(t("or_could_not_submit"), { description: e.message });
     },
@@ -1912,9 +1942,23 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
           </div>
         )}
         <PreviewPurchasesDisabledNotice />
+        {quoteRefresh === "refreshing" && (
+          <div role="status" className="flex items-center gap-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900" data-testid="shipping-quote-refreshing">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            <span>{SHIPPING_QUOTE_REFRESHING_TITLE}…</span>
+          </div>
+        )}
+        {quoteRefresh === "failed" && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive" data-testid="shipping-quote-refresh-failed">
+            <span>{SHIPPING_QUOTE_REFRESH_FAILED}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refreshQuotes()} data-testid="shipping-quote-retry">
+              Try again
+            </Button>
+          </div>
+        )}
         <Button
           onClick={handleSubmit}
-          disabled={previewPurchasesOff || stagingTestMode || createReq.isPending || (deliveryMethod === "ship" && freightEstimate.isFetching)}
+          disabled={previewPurchasesOff || stagingTestMode || createReq.isPending || shippingQuoteFetching || quoteRefresh !== "idle"}
           size="lg"
           className="w-full bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]/90 font-semibold"
         >

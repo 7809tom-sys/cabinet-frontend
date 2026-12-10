@@ -1136,6 +1136,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     createPhoneMeasureSession.mutate();
   }, [createPhoneMeasureSession, user]);
   const [layoutStarterOpen, setLayoutStarterOpen] = useState(false);
+  // Set when the shopper picks a door in the opening style step. The room
+  // layout waits until Color 1 is actually in state, then opens on its own.
+  const queueRoomLayoutAfterColorRef = useRef(false);
+  // Closing the style dialog to reveal the room layout is not a "Not now".
+  const ignoreStyleDialogDismissRef = useRef(false);
   // The advanced wall sequence is a deliberate in-progress design artifact.
   // Keep it in the Designer so closing the modal/sheet, clicking elsewhere, or
   // switching responsive layouts never silently discards entered measurements.
@@ -1585,8 +1590,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	const openAutoDesign = useCallback(() => {
 	  // Opening it does not move anything already on the plan.
 	  if (!autoDesignControlEnabledRef.current) return;
-	  // Vendor and door style/color first. Confirming opens the existing questions.
+	  // Vendor and door style/color first. Confirming opens the existing questions,
+	  // not the room-layout popup.
 	  chainRoomLayoutAfterStyleRef.current = false;
+	  queueRoomLayoutAfterColorRef.current = false;
 	  setCabinetStylePopupPurpose("auto-design");
 	  setCatalogSetupOpen(true);
 	}, []);
@@ -3968,6 +3975,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       styleChosen: styleId != null,
     });
     chainRoomLayoutAfterStyleRef.current = false;
+    // Confirm opens the room layout itself. Not now cancels a door click that
+    // has not landed yet, so neither path should also run the color watcher.
+    queueRoomLayoutAfterColorRef.current = false;
     setCatalogSetupOpen(false);
     if (cabinetStylePopupPurpose === "auto-design") {
       pendingRoomApplyRef.current = null;
@@ -3991,6 +4001,22 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     toast.success("Catalog ready. Choose a cabinet to begin your design.");
   }, [cabinetStylePopupPurpose, catalogDistributorId, openAutoDesignQuestions, panelDrawerMode, styleId]);
+  // A door click in the opening step sets Color 1, then this opens the room
+  // layout. Programmatic style fills (a saved draft, a ?style= preload, the
+  // frameless default) do not set the queue, so they never skip the picker.
+  useEffect(() => {
+    if (!queueRoomLayoutAfterColorRef.current) return;
+    if (cabinetStylePopupPurpose === "auto-design") return;
+    if (styleA == null && styleId == null) return;
+    queueRoomLayoutAfterColorRef.current = false;
+    chainRoomLayoutAfterStyleRef.current = false;
+    ignoreStyleDialogDismissRef.current = true;
+    setCatalogSetupOpen(false);
+    setPaletteType("base");
+    if (panelDrawerMode) setMobilePanel("catalog");
+    toast.success("Cabinet style saved. Choose a room layout next.");
+    window.setTimeout(() => setLayoutStarterOpen(true), 0);
+  }, [cabinetStylePopupPurpose, panelDrawerMode, styleA, styleId]);
   const beginRoomTemplateAfterDoorStyle = useCallback((apply: () => void) => {
     if (styleId != null) {
       apply();
@@ -3998,6 +4024,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     pendingRoomApplyRef.current = apply;
     chainRoomLayoutAfterStyleRef.current = false;
+    queueRoomLayoutAfterColorRef.current = false;
     setCabinetStylePopupPurpose(null);
     setLayoutStarterOpen(false);
     window.setTimeout(() => setCatalogSetupOpen(true), 0);
@@ -17052,7 +17079,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     if (crashRestoreChoiceRef.current === "fresh") {
       draftRestoredRef.current = true;
-      if (!roomLayoutHandoffAppliedRef.current && !latchedFreshStart.fresh) setLayoutStarterOpen(true);
+      // Start fresh is a new design: door style and Color 1 first. The room
+      // layout opens after that color is chosen, not in front of it.
+      if (!roomLayoutHandoffAppliedRef.current && !latchedFreshStart.fresh) {
+        chainRoomLayoutAfterStyleRef.current = true;
+        setCabinetStylePopupPurpose(null);
+        setLayoutStarterOpen(false);
+        setCatalogSetupOpen(true);
+      }
       return;
     }
     let restoredDesignedKitchen = false;
@@ -17278,20 +17312,22 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // not stop on the room-layout wizard. The floor plan opens directly.
     if (!restoredDesignedKitchen && !roomLayoutHandoffAppliedRef.current) {
       // A door-style preview starts on the floor plan instead of the room wizard.
-      // Start from scratch asks for the cabinet style and color first. The room
-      // layout opens after that choice is confirmed, not before, and not if the
-      // shopper skips the style popup.
+      // A new design asks for the cabinet vendor, door style, and Color 1 first.
+      // The room layout opens after that color is chosen. A draft that already
+      // has a color, and a saved plan, reopen with no extra prompt. A ?style=
+      // link is not Color 1 until it is applied, so it must not raise the room
+      // layout over the door picker.
       if (!latchedFreshStart.fresh) {
         const popup = initialDesignerPopup({
           freshEmptyStart: true,
-          restoredDesign: false,
-          styleChosen: restoredStyleId != null || preloadStyleId != null,
+          restoredDesign: restoredStyleId != null,
+          styleChosen: false,
         });
         if (popup === "cabinet-style") {
           chainRoomLayoutAfterStyleRef.current = true;
+          setCabinetStylePopupPurpose(null);
+          setLayoutStarterOpen(false);
           setCatalogSetupOpen(true);
-        } else if (popup === "room-layout") {
-          setLayoutStarterOpen(true);
         }
       }
     }
@@ -18151,9 +18187,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setActiveSavedDesignId(null);
     setSelectedLayoutPresetId(null);
     setContinuousWallDraft(null);
-    // A completely new kitchen must begin with an intentional room template.
-    // This shared reset serves desktop, tablet, mobile, and post-delete flows.
-    setLayoutStarterOpen(true);
+    // A new drawing starts with the cabinet vendor and Color 1. The room layout
+    // opens after that color is chosen. This reset serves desktop, tablet,
+    // mobile, and post-delete flows.
+    chainRoomLayoutAfterStyleRef.current = true;
+    queueRoomLayoutAfterColorRef.current = false;
+    setCabinetStylePopupPurpose(null);
+    setLayoutStarterOpen(false);
+    setCatalogSetupOpen(true);
     setMobilePanel(null);
     setMoreSheetOpen(false);
     setActiveWall("top");
@@ -27451,7 +27492,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           whole Designer that X, Escape and an outside tap could not dismiss, with
           the page still pointer-events:none behind it. Dismissing is always
           allowed; it can be reopened from the palette. */}
-      <Dialog open={catalogSetupOpen} onOpenChange={(open) => { if (!open) finishCabinetStylePopup("dismiss"); }}>
+      <Dialog open={catalogSetupOpen} onOpenChange={(open) => {
+        if (open) return;
+        if (ignoreStyleDialogDismissRef.current) {
+          ignoreStyleDialogDismissRef.current = false;
+          return;
+        }
+        finishCabinetStylePopup("dismiss");
+      }}>
         <DialogContent
           data-testid="fresh-room-catalog-setup"
           data-purpose={cabinetStylePopupPurpose ?? "catalog"}
@@ -27506,7 +27554,25 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                             data-testid="fresh-room-door-style-option"
                             aria-label={`${name} door thumbnail`}
                             aria-pressed={selected}
-                            onClick={() => setSlotStyle("A", style.id)}
+                            onClick={() => {
+                              // Color 1 is this click. The room layout follows once
+                              // the style is in state. A style that is already Color 1
+                              // (a ?style= link or the frameless default) has no state
+                              // change to watch, so open the room layout from here.
+                              // Continue still does the same when this click is skipped.
+                              if (chainRoomLayoutAfterStyleRef.current && (styleA === style.id || styleId === style.id)) {
+                                chainRoomLayoutAfterStyleRef.current = false;
+                                ignoreStyleDialogDismissRef.current = true;
+                                setCatalogSetupOpen(false);
+                                setPaletteType("base");
+                                if (panelDrawerMode) setMobilePanel("catalog");
+                                toast.success("Cabinet style saved. Choose a room layout next.");
+                                window.setTimeout(() => setLayoutStarterOpen(true), 0);
+                                return;
+                              }
+                              if (chainRoomLayoutAfterStyleRef.current) queueRoomLayoutAfterColorRef.current = true;
+                              setSlotStyle("A", style.id);
+                            }}
                             className={`flex flex-col overflow-hidden rounded-lg border bg-white text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192432] ${selected ? "border-[#a87f33] ring-2 ring-[#a87f33]" : "border-border hover:border-[#a87f33]"}`}
                           >
                             <DoorSamplePhoto url={photoUrl} alt={`${name} door sample`} className="h-36 w-full" />

@@ -13,14 +13,23 @@ describe("Start from scratch popup chain", () => {
     expect(source).not.toContain("setFixturePickOpen(true);\n  }, [autoDesignAvailable]);");
   });
 
-  it("opens the cabinet style popup on an empty start and the room layout only after it is confirmed", () => {
+  it("opens the cabinet style popup on an empty start and the room layout only after Color 1 is chosen", () => {
     expect(source).toContain("initialDesignerPopup({");
+    expect(source).toContain("restoredDesign: restoredStyleId != null");
+    expect(source).toContain("styleChosen: false");
     expect(source).toContain("chainRoomLayoutAfterStyleRef.current = true;");
     expect(source).toContain("setCatalogSetupOpen(true);");
     expect(source).toContain('finishCabinetStylePopup("confirm")');
     expect(source).toContain('finishCabinetStylePopup("dismiss")');
     expect(source).toContain("followUpAfterCabinetStyle({");
+    expect(source).toContain("queueRoomLayoutAfterColorRef");
     expect(source).toContain('window.setTimeout(() => setLayoutStarterOpen(true), 0);');
+    const loadStart = source.indexOf("if (!restoredDesignedKitchen && !roomLayoutHandoffAppliedRef.current)");
+    const load = source.slice(loadStart, source.indexOf("// eslint-disable-next-line react-hooks/exhaustive-deps", loadStart));
+    expect(load).not.toContain("setLayoutStarterOpen(true)");
+    const crashFresh = source.slice(source.indexOf('crashRestoreChoiceRef.current === "fresh"'), source.indexOf("let restoredDesignedKitchen = false"));
+    expect(crashFresh).toContain("setCatalogSetupOpen(true)");
+    expect(crashFresh).not.toContain("setLayoutStarterOpen(true)");
   });
 
   it("persists the asked sink bases in the draft and does not reopen them on refresh", () => {

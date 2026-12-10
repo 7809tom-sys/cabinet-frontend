@@ -13,12 +13,21 @@ export type OpeningPopup = "cabinet-style" | "room-layout";
 export function initialDesignerPopup(input: {
   /** Nothing was restored: no saved design and no designed draft. */
   freshEmptyStart: boolean;
-  /** A saved design or a draft that already has a plan. */
+  /**
+   * A saved design, or a draft that already has a plan or a door color.
+   * Those reopen quietly. An empty draft with no color is not restored work.
+   */
   restoredDesign: boolean;
-  /** A door style is already chosen (restored draft or a style deep link). */
+  /**
+   * Color 1 is already on the canvas. A `?style=` link does not count until
+   * that style has actually been applied — otherwise the room layout covers
+   * the door picker.
+   */
   styleChosen: boolean;
 }): OpeningPopup | null {
   if (!input.freshEmptyStart || input.restoredDesign) return null;
+  // Color 1 first. The room layout is the follow-up after that choice, never
+  // the popup that greets a design which does not have a color yet.
   return input.styleChosen ? "room-layout" : "cabinet-style";
 }
 
