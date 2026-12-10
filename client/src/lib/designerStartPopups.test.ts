@@ -73,6 +73,11 @@ describe("Start from scratch popup order", () => {
       styleChosen: false,
     })).toBeNull();
     expect(initialDesignerPopup({
+      freshEmptyStart: true,
+      restoredDesign: true,
+      styleChosen: true,
+    })).toBeNull();
+    expect(initialDesignerPopup({
       freshEmptyStart: false,
       restoredDesign: false,
       styleChosen: false,

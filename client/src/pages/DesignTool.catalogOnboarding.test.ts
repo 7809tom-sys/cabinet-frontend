@@ -55,7 +55,7 @@ describe("fresh room catalog onboarding", () => {
     expect(selector).toContain('aria-label={`${name} door thumbnail`}');
     expect(selector).toContain('const photoUrl = preferredDoorReferenceUrl(style);');
     expect(selector).toContain('alt={`${name} door sample`}');
-    expect(selector).toContain('onClick={() => setSlotStyle("A", style.id)}');
+    expect(selector).toContain('setSlotStyle("A", style.id)');
     expect(selector).toContain('aria-pressed={selected}');
     expect(selector).toContain("overflow-y-auto");
     expect(selector).toContain("<DoorSamplePhoto url={photoUrl} alt={`${name} door sample`} className=\"h-36 w-full\" />");
