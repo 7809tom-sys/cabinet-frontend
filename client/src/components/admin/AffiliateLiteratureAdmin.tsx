@@ -22,6 +22,8 @@ import {
   type LibraryCategory,
 } from "@shared/libraryVisibility";
 import { toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
+import { cleanFilenameTitle, titleFromChosenFile, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
+import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
 
 function formatBytes(value: number | null) {
   if (!value) return "—";
@@ -29,11 +31,46 @@ function formatBytes(value: number | null) {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function AffiliateLiteratureAdmin() {
+export default function AffiliateLiteratureAdmin({
+  readPdfTitle = readPdfTitleInBrowser,
+}: {
+  /**
+   * Reads a PDF's embedded Title and first line. Defaults to the in-browser
+   * pdf.js reader, which loads only when a PDF is chosen. Tests pass their own.
+   */
+  readPdfTitle?: PdfTitleReader;
+} = {}) {
   const fileRef = useRef<HTMLInputElement>(null);
+  // The title this form last set from a file (it shows the "Suggested" note),
+  // and the file being read, so a slow read of an earlier file cannot land
+  // after a newer choice.
+  const lastSuggestionRef = useRef<string | null>(null);
+  const suggestionForRef = useRef<File | null>(null);
+  const titleRef = useRef("");
+
+  async function onFileChosen(file: File | null) {
+    setSelectedFile(file);
+    suggestionForRef.current = file;
+    if (!file) return;
+    // Picking a file sets the Title from the file, replacing what is in the box
+    // (even a typed title). An edit made after the pick, including one typed
+    // while the PDF is still being read, is kept.
+    const titleAtPick = titleRef.current;
+    const fromFile = await titleFromChosenFile(file, readPdfTitle);
+    if (suggestionForRef.current !== file) return;
+    if (titleRef.current !== titleAtPick) return;
+    // An unreadable PDF keeps the title in the box; a blank box still gets the
+    // cleaned filename so the upload has a title.
+    const suggestion = fromFile ?? (titleAtPick.trim() === "" ? cleanFilenameTitle(file.name) : null);
+    if (suggestion == null) return;
+    lastSuggestionRef.current = suggestion;
+    titleRef.current = suggestion;
+    setTitle(suggestion);
+  }
   const { utils, list, upload: uploadProcedure, update: updateProcedure, remove: removeProcedure } =
     useAffiliateLiteratureAdmin();
   const [title, setTitle] = useState("");
+  titleRef.current = title;
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<LibraryCategory>("Internal");
   const [reference, setReference] = useState(false);
@@ -59,6 +96,8 @@ export default function AffiliateLiteratureAdmin() {
       );
       utils.affiliateLiterature.adminList.invalidate();
       setTitle("");
+      lastSuggestionRef.current = null;
+      suggestionForRef.current = null;
       setDescription("");
       setCategory("Internal");
       setReference(false);
@@ -229,12 +268,12 @@ export default function AffiliateLiteratureAdmin() {
         <CardHeader className="pb-3"><CardTitle className="text-base">Add literature</CardTitle></CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-3">
-            <div className="space-y-1.5"><Label htmlFor="affiliate-literature-title">Title</Label><Input id="affiliate-literature-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Website Improvement Proposal" /></div>
+            <div className="space-y-1.5"><Label htmlFor="affiliate-literature-title">Title</Label><Input id="affiliate-literature-title" value={title} onChange={(event) => { titleRef.current = event.target.value; setTitle(event.target.value); }} placeholder="Website Improvement Proposal" />{lastSuggestionRef.current != null && title === lastSuggestionRef.current ? <p className="text-xs text-muted-foreground" data-testid="library-title-suggested">Suggested from the file. Edit it if you like.</p> : null}</div>
             <div className="space-y-1.5"><Label htmlFor="affiliate-literature-description">Description</Label><Textarea id="affiliate-literature-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What this document is for, and who may read it." rows={4} /></div>
           </div>
           <div className="space-y-3">
             <div className="space-y-1.5"><Label htmlFor="affiliate-literature-category">Category</Label><select id="affiliate-literature-category" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={(event) => onCategory(event.target.value as LibraryCategory)}>{LIBRARY_CATEGORIES.map((option) => <option key={option}>{option}</option>)}</select></div>
-            <div className="space-y-1.5"><Label htmlFor="affiliate-literature-file">Document</Label><Input id="affiliate-literature-file" ref={fileRef} type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,application/pdf" onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="affiliate-literature-file">Document</Label><Input id="affiliate-literature-file" ref={fileRef} type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,application/pdf" onChange={(event) => void onFileChosen(event.target.files?.[0] ?? null)} /></div>
             <label htmlFor="affiliate-literature-new-reference" className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
               <span>
                 <span className="block font-medium">{REFERENCE_LIBRARY_SWITCH_LABEL}</span>
