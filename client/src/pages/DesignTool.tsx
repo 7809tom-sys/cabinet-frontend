@@ -344,7 +344,7 @@ import { dropDuplicateAutoWindows, moveWindowsWithWallTops } from "@/lib/windowO
 import { useTransientNotice } from "@/components/design/useTransientNotice";
 import { autoDesignSinkWindow, windowOverlapsReservation } from "@/lib/autoDesignSinkWindow";
 import { catalogSinkInstallation, isAutoDesignSinkProduct, planAutoDesignSinkPlacement, sinkBasePairing, sinksFittingExistingBase, type AutoDesignSinkProduct } from "@/lib/autoDesignSink";
-import { postBuildFixturePrompts, productFromOpeningPick, sinkWithPickBasinMark, sinkWithPickFaucetMark } from "@/lib/autoDesignOpeningFixturePick";
+import { postBuildFixturePrompts, productFromOpeningPick } from "@/lib/autoDesignOpeningFixturePick";
 import { dialogAfterFixturePick, followUpAfterCabinetStyle, initialDesignerPopup, popupsForRestoredDraft, shouldPromptFixturePick, sinkBasePlacementDialog, sinkFlowCoversSelectedCabinetSheet } from "@/lib/designerStartPopups";
 import { cabinetStyleStepCopy, followUpAfterAutoDesignStyle, styleStepVendor, type CabinetStylePopupPurpose } from "@/lib/cabinetStyleStep";
 import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRange, autoDesignRangeChoices, type AutoDesignApplianceChoice, type AutoDesignTallProduct } from "@/lib/autoDesignTallCabinets";
@@ -1698,14 +1698,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [fixturePickStep, setFixturePickStep] = useState<FixturePickStep>("sink");
   const [fixturePick, setFixturePick] = useState<FixturePick>({ sinkId: null, faucetId: null });
   const fixturePickRef = useRef<FixturePick>({ sinkId: null, faucetId: null });
-  // "Add to my order" / "I'm buying my own" for the Auto-Design sink and faucet pop-ups. The
-  // choice rides with the pick in fixturePickRef (the PR #684 path), so a choice made before the
-  // build is applied when the build places the sink and faucet. Default is Add to my order.
-  const setPickCustomerSupplied = useCallback((kind: "sink" | "faucet", next: boolean | undefined) => {
-    const pick = { ...fixturePickRef.current, [kind === "sink" ? "sinkCustomerSupplied" : "faucetCustomerSupplied"]: next ? true : undefined };
-    fixturePickRef.current = pick;
-    setFixturePick(pick);
-  }, []);
   const fixturePickTargetUidRef = useRef<string | null>(null);
   const fixturePickAllowedRef = useRef(false);
   const fixturePickPromptedUidsRef = useRef(new Set<string>());
@@ -2567,7 +2559,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // pop-up. That choice is applied here and is not asked again at the end.
     const openingFaucet = productFromOpeningPick(autoDesignFaucetProductsRef.current, fixturePickRef.current.faucetId);
     if (openingFaucet) {
-      result = { sink: sinkWithPickFaucetMark(applyChosenAutoDesignFaucet(result.sink, openingFaucet), fixturePickRef.current), attached: true };
+      result = { sink: applyChosenAutoDesignFaucet(result.sink, openingFaucet), attached: true };
       autoDesignOwnedFaucetIdsRef.current.add(openingFaucet.id);
       autoDesignFaucetPromptedRef.current.add(result.sink.uid);
       const surface = catalogFaucetSurface(openingFaucet);
@@ -12485,15 +12477,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     });
   }, [sinks]);
   const openAutoDesignFaucetPicker = useCallback((sinkUid: string) => {
-    const faucetHost = sinks.find((sink) => sink.uid === sinkUid && sink.autoDesignFaucet);
-    if (!faucetHost) return;
-    setPickCustomerSupplied("faucet", faucetHost.faucetCustomerSupplied === true);
+    if (!sinks.some((sink) => sink.uid === sinkUid && sink.autoDesignFaucet)) return;
     setSelectedSinkUid(sinkUid);
     setAutoDesignFaucetPrompt((current) => {
       if (!current || current.sinkUid === sinkUid) return { sinkUid, queue: current?.queue.filter((uid) => uid !== sinkUid) ?? [] };
       return { sinkUid, queue: [current.sinkUid, ...current.queue.filter((uid) => uid !== sinkUid)] };
     });
-  }, [setPickCustomerSupplied, sinks]);
+  }, [sinks]);
   // Owner rule (Tom, Nov 23 2026): the cart popover names the sink, faucet and countertop still to choose.
   const cartMissingFixtures = useMemo(() => designCartMissingFixtures({ roomType, placed, sinks, selectedSurfaces, countertopOn: countertop }), [countertop, placed, roomType, selectedSurfaces, sinks]);
   const cartMissingFixtureKinds = missingCartFixtureKinds(cartMissingFixtures);
@@ -12512,8 +12502,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     toast.info(`Select the sink on the plan to choose its ${kind}.`);
   };
   const keepAutoDesignFaucetDefault = useCallback(() => {
-    // Keeping the default faucet bills nothing, so "buying my own" does not apply.
-    setPickCustomerSupplied("faucet", false);
     if (autoDesignOpen) {
       ignoreAutoDesignDismissRef.current = true;
       window.setTimeout(() => { ignoreAutoDesignDismissRef.current = false; }, 500);
@@ -12523,7 +12511,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       const [next, ...rest] = current.queue;
       return { sinkUid: next, queue: rest };
     });
-  }, [autoDesignOpen, setPickCustomerSupplied]);
+  }, [autoDesignOpen]);
   const chooseAutoDesignFaucet = useCallback((product: AutoDesignFaucetProduct, applyToAll: boolean) => {
     const prompt = autoDesignFaucetPrompt;
     if (!prompt) return;
@@ -12536,7 +12524,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     autoDesignOwnedFaucetIdsRef.current.add(product.id);
     targets.forEach((uid) => autoDesignFaucetPromptedRef.current.add(uid));
-    const nextSinks = sinks.map((sink) => targets.has(sink.uid) ? sinkWithPickFaucetMark(applyChosenAutoDesignFaucet(sink, product), fixturePickRef.current) : sink);
+    const nextSinks = sinks.map((sink) => targets.has(sink.uid) ? applyChosenAutoDesignFaucet(sink, product) : sink);
     setSinks(nextSinks);
     const raised = raiseWindowsForDeckFaucet({
       sinks: nextSinks,
@@ -12675,21 +12663,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const autoDesignWallIds = useMemo(() => autoDesignKitchenWallIds(room), [room]);
   const openAutoDesignSinkPicker = useCallback((mode: "replace" | "add", sinkUid: string | null = null, followWithFaucet = true) => {
     if (!autoDesignAvailable) return;
-    // Changing one existing sink starts from that sink's own choice.
-    const host = sinkUid ? sinksRef.current.find((candidate) => candidate.uid === sinkUid) : null;
-    if (host) {
-      setPickCustomerSupplied("sink", host.customerSupplied === true);
-      setPickCustomerSupplied("faucet", host.faucetCustomerSupplied === true);
-    }
     setAutoDesignSinkPrompt({ mode, sinkUid, followWithFaucet });
-  }, [autoDesignAvailable, setPickCustomerSupplied]);
+  }, [autoDesignAvailable]);
   const applyOpeningFaucetOrPrompt = (placedSinkUid: string | null) => {
     const openingFaucet = productFromOpeningPick(autoDesignFaucetProductsRef.current, fixturePickRef.current.faucetId);
     if (openingFaucet && placedSinkUid) {
       autoDesignFaucetPromptedRef.current.add(placedSinkUid);
       autoDesignOwnedFaucetIdsRef.current.add(openingFaucet.id);
-      const openingPickNow = fixturePickRef.current;
-      setSinks((current) => current.map((sink) => sink.uid === placedSinkUid ? sinkWithPickFaucetMark(applyChosenAutoDesignFaucet(sink, openingFaucet), openingPickNow) : sink));
+      setSinks((current) => current.map((sink) => sink.uid === placedSinkUid ? applyChosenAutoDesignFaucet(sink, openingFaucet) : sink));
       const surface = catalogFaucetSurface(openingFaucet);
       setSelectedSurfaces((previous) => previous.some((item) => item.id === surface.id) ? previous : [...previous, surface]);
       setAutoDesignFaucetPrompt(null);
@@ -12704,13 +12685,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (placedSinkUid) setAutoDesignFaucetPrompt({ sinkUid: placedSinkUid, queue: [] });
   };
   const keepAutoDesignSinkDefault = useCallback(() => {
-    // Keeping the default basin bills nothing, so "buying my own" does not apply.
-    setPickCustomerSupplied("sink", false);
     const queuedUid = autoDesignFaucetQueueAfterSinkRef.current?.sinkUid ?? null;
     setAutoDesignSinkPrompt(null);
     // Keeping the opening-pop-up faucet, if any, means no second faucet question.
     applyOpeningFaucetOrPrompt(queuedUid);
-  }, [setPickCustomerSupplied]);
+  }, []);
   /**
    * Auto-place the picked sink. There is no manual placement step, including for
    * a second sink: the base is reused, swapped to its matching farmhouse base, or
@@ -12814,12 +12793,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     const rememberedSink = { ...fixturePickRef.current, sinkId: product.id };
     fixturePickRef.current = rememberedSink;
     setFixturePick(rememberedSink);
-    // "I'm buying my own" (default off): the basin stays drawn, sized and seated, but bills nothing.
-    if (placedSinkUid) {
-      const markedUid = placedSinkUid;
-      const markPick = fixturePickRef.current;
-      setSinks((current) => current.map((sink) => sink.uid === markedUid ? sinkWithPickBasinMark(sink, markPick) : sink));
-    }
     const followWithFaucet = prompt?.followWithFaucet !== false;
     setAutoDesignSinkPrompt(null);
     // The post-build sink question continues to the faucet, which is the last
@@ -25408,8 +25381,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          loading={autoDesignFaucetCatalogLoading}
 	          catalogUnavailable={autoDesignFaucetCatalogUnavailable}
 	          preferredProductId={fixturePick.faucetId}
-	          customerSupplied={fixturePick.faucetCustomerSupplied === true}
-	          onCustomerSuppliedChange={(next) => setPickCustomerSupplied("faucet", next)}
 	          duringQuestionnaire={autoDesignOpen}
 	          onKeepDefault={keepAutoDesignFaucetDefault}
 	          onChoose={chooseAutoDesignFaucet}
@@ -25435,8 +25406,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          catalogUnavailable={autoDesignSinkCatalogUnavailable}
 	          placedSinkCount={sinks.length}
 	          preferredProductId={fixturePick.sinkId}
-	          customerSupplied={fixturePick.sinkCustomerSupplied === true}
-	          onCustomerSuppliedChange={(next) => setPickCustomerSupplied("sink", next)}
 	          onKeepDefault={keepAutoDesignSinkDefault}
 	          onChoose={chooseAutoDesignSink}
 	        />

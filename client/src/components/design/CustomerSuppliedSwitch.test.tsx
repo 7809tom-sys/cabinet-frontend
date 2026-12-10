@@ -29,32 +29,3 @@ describe("I'm buying my own switch in the sink and faucet attribute dialogs", ()
     expect(screen.queryByTestId("sink-customer-supplied")).toBeNull();
   });
 });
-
-import { AutoDesignFaucetDialog } from "./AutoDesignFaucetDialog";
-import { AutoDesignSinkDialog } from "./AutoDesignSinkDialog";
-
-describe("the switch in the Auto Design sink and faucet pop-ups", () => {
-  const sinkProps = { open: true, sinkBaseLabel: "SB36", products: [], loading: false, catalogUnavailable: false, placedSinkCount: 0, onKeepDefault: () => {}, onChoose: () => {} };
-  const faucetProps = { open: true, sinkLabel: "SB36", sinkCount: 1, products: [], loading: false, catalogUnavailable: false, onKeepDefault: () => {}, onChoose: () => {} };
-
-  it("sink pop-up: Add to my order by default, and choosing my own reports true", () => {
-    const onChange = vi.fn();
-    render(<AutoDesignSinkDialog {...sinkProps} onCustomerSuppliedChange={onChange} />);
-    expect(screen.getByTestId("auto-design-sink-customer-supplied-order").getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByTestId("auto-design-sink-customer-supplied-own"));
-    expect(onChange).toHaveBeenCalledWith(true);
-  });
-
-  it("faucet pop-up: shows the customer-supplied note when chosen", () => {
-    render(<AutoDesignFaucetDialog {...faucetProps} customerSupplied onCustomerSuppliedChange={() => {}} />);
-    expect(screen.getByTestId("auto-design-faucet-customer-supplied-note").textContent).toMatch(/Customer-supplied, \$0/);
-  });
-
-  it("neither pop-up shows the switch without a handler", () => {
-    render(<AutoDesignSinkDialog {...sinkProps} />);
-    expect(screen.queryByTestId("auto-design-sink-customer-supplied")).toBeNull();
-    cleanup();
-    render(<AutoDesignFaucetDialog {...faucetProps} />);
-    expect(screen.queryByTestId("auto-design-faucet-customer-supplied")).toBeNull();
-  });
-});

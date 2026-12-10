@@ -27,18 +27,3 @@ export function productFromOpeningPick<T extends { id: number }>(
   if (productId == null) return null;
   return products.find((product) => product.id === productId) ?? null;
 }
-
-/**
- * "I'm buying my own" travels with the pick (Tom, Dec 10 2026). When the build or a pop-up
- * places the sink or faucet, these set the marks on the new sink record. The default (no
- * mark on the pick) is "Add to my order", so the mark is cleared, never left stale.
- */
-export type CustomerSuppliedPick = OpeningFixturePick & { sinkCustomerSupplied?: boolean; faucetCustomerSupplied?: boolean };
-
-export function sinkWithPickBasinMark<T extends { customerSupplied?: boolean }>(sink: T, pick: CustomerSuppliedPick | null | undefined): T {
-  return { ...sink, customerSupplied: pick?.sinkCustomerSupplied === true ? true : undefined };
-}
-
-export function sinkWithPickFaucetMark<T extends { faucetCustomerSupplied?: boolean }>(sink: T, pick: CustomerSuppliedPick | null | undefined): T {
-  return { ...sink, faucetCustomerSupplied: pick?.faucetCustomerSupplied === true ? true : undefined };
-}
