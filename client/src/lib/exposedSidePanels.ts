@@ -13,6 +13,7 @@
 import { skinsAreNeeded } from "@shared/canHaveSkins";
 import { requiresAutoEndPanels, type DoorStyleEndPanelInput } from "./autoEndPanels";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
+import { sideIsConcealed } from "./exposedPanelRule";
 import {
   cabinetPlacementCollisionDetail,
   cabinetWall,
@@ -641,7 +642,14 @@ function syncQualifiedAutoPanels(input: QualifiedSyncInput): ExposedSidePlan {
         reason = "window-side";
       } else if (panelSide === "back" && host.islandFace) {
         reason = "island-back";
-      } else if (panelSide !== "back" && runEnds.has(key) && !endAgainstWall(host, panelSide, input.room) && !coveredByNeighbor(host, panelSide, input.placed, input.room) && !applianceBlocksOpenEnd(host, panelSide, input.placed, input.room)) {
+      } else if (
+        panelSide !== "back"
+        && runEnds.has(key)
+        && !endAgainstWall(host, panelSide, input.room)
+        && !coveredByNeighbor(host, panelSide, input.placed, input.room)
+        && !applianceBlocksOpenEnd(host, panelSide, input.placed, input.room)
+        && !sideIsConcealed(host, panelSide, input.placed, input.room, openings)
+      ) {
         reason = "open-end-of-run";
       }
       if (!reason) continue;

@@ -70,6 +70,7 @@ import {
   type AefEndPanelSelection,
 } from "./aefEndPanelStock";
 import { runFitProblems, type RunFitProblem } from "./exposedSideRunAccounting";
+import { sideAgainstJoinedWall } from "./exposedPanelRule";
 
 /** A side panel is 3/4" stock, the same finished-end thickness used everywhere else. */
 export const SIDE_PANEL_THICKNESS_IN = STD.PANEL_THICKNESS;
@@ -767,6 +768,12 @@ export function setExposedSidePanel(input: {
 
   // A panel goes only on a side that is really exposed.
   const currentHost = input.placed.find((item) => item.uid === hostUid) ?? host;
+  if (sideAgainstJoinedWall(currentHost, side, room)) {
+    return {
+      ok: false,
+      reason: `${currentHost.masterCode}'s ${side === "start" ? "left" : "right"} side is against the wall, so it needs no panel.`,
+    };
+  }
   if (sideIsCovered(currentHost, side, input.placed, room)) {
     const span = spanOf(currentHost, room);
     const wallLen = span ? wallLength(span.side, room) : 0;

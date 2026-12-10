@@ -2360,9 +2360,6 @@ export function runAutoDesignLayout(rawArgs: {
     }
     reviewFindings.push(...repack.findings);
   }
-  // Rule 10: 3/4" stock on every visible side. A side the selected line cannot finish is named.
-  const panelRequirements = exposedPanelRequirements({ placed: working, room, buildWallIds: runWalls, wallEndsCovered: Boolean(input.intake) });
-  reviewFindings.push(...exposedPanelFindings(panelRequirements, new Set()));
   // Rule 8: the design-question door spec applies to every cabinet.
   const doorSpec: DesignQuestionDoorSpec | null = stage.input.designQuestionDoorStyleId == null
     ? null
@@ -2934,11 +2931,16 @@ export function runAutoDesignLayout(rawArgs: {
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
+  // Rule 10, last: only an open run end needs 3/4" stock. Judge the finished plan, so a side
+  // that ends against a wall or butts a cabinet is not listed after a later pass moves it.
+  const returnedPlaced = working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid);
+  const panelRequirements = exposedPanelRequirements({ placed: returnedPlaced, room, openings: workingOpenings });
+  reviewFindings.push(...exposedPanelFindings(panelRequirements, new Set()));
   return {
     ok: true,
     // The plan the build returns is the whole plan, including any fixed anchor
     // it was handed; only the other pre-existing obstacles are reported apart.
-    placed: working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid),
+    placed: returnedPlaced,
     sinks,
     sinkWindow,
     openings: workingOpenings,

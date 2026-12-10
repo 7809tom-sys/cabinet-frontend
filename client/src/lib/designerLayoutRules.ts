@@ -372,7 +372,7 @@ export const DESIGNER_LAYOUT_RULES: readonly DesignerLayoutRule[] = [
     id: "exposed-panel-three-quarter",
     name: "3/4 inch panel on every visible side",
     phase: "auto-design-stage",
-    summary: "Every visible side gets a 3/4 inch finished panel: an open run end, beside the refrigerator, beside the dishwasher, and a tall run end. A covered side is never double-stocked.",
+    summary: "An open run end gets a 3/4 inch finished panel. A side against a wall, including the perpendicular wall at a corner, or butted to a cabinet, tall unit, or appliance, does not.",
   },
   {
     id: "dishwasher-panel-run-end-or-turn",
