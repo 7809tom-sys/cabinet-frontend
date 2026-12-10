@@ -46,6 +46,7 @@
   --color-wood: var(--wood);
   --color-wood-foreground: var(--wood-foreground);
   --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
 }
 
 /* ─── Light theme (default) ─────────────────────────────────────────────── */
@@ -55,9 +56,11 @@
   /* Brand colors */
   --navy:          oklch(0.22 0.04 255);   /* Deep navy #1a2744 */
   --navy-foreground: oklch(0.97 0 0);
-  --wood:          oklch(0.62 0.08 55);    /* Warm walnut */
+  --wood:          oklch(0.54 0.08 55);    /* Warm walnut (0.54 keeps wood text at 4.5:1+ on light backgrounds) */
   --wood-foreground: oklch(0.97 0 0);
   --gold:          oklch(0.78 0.12 75);    /* Warm gold accent */
+  /* Gold for TEXT on light backgrounds only; --gold stays for dark backgrounds and fills. */
+  --gold-ink:      oklch(0.55 0.12 75);
 
   /* Semantic colors */
   --primary:          oklch(0.22 0.04 255);
@@ -96,6 +99,7 @@
 
 /* ─── Dark theme ─────────────────────────────────────────────────────────── */
 .dark {
+  --gold-ink:         oklch(0.78 0.12 75);
   --primary:          oklch(0.78 0.12 75);
   --primary-foreground: oklch(0.15 0.03 255);
   --secondary:        oklch(0.25 0.04 255);
