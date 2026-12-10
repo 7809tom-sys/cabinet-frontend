@@ -1577,6 +1577,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  }, [islandFace, islandPlacementMode]);
   const [islandAttributesOpen, setIslandAttributesOpen] = useState(false);
   const [autoDesignOpen, setAutoDesignOpen] = useState(false);
+  // A faucet tap inside the questionnaire must not dismiss this dialog. The
+  // faucet pop-up closes in the same click, and Radix then reports that click
+  // as outside Auto-Design. The latch covers that handoff.
+  const ignoreAutoDesignDismissRef = useRef(false);
   const [autoDesignWallGuideSelection, setAutoDesignWallGuideSelection] = useState<{ originCorner: AutoDesignOriginCorner; runDirection: AutoDesignRunDirection } | null>(null);
 	const autoDesignWallGuides = useMemo(() => {
 	  if (!autoDesignOpen || !autoDesignWallGuideSelection) return [];
@@ -12448,12 +12452,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     toast.info(`Select the sink on the plan to choose its ${kind}.`);
   };
   const keepAutoDesignFaucetDefault = useCallback(() => {
+    if (autoDesignOpen) {
+      ignoreAutoDesignDismissRef.current = true;
+      window.setTimeout(() => { ignoreAutoDesignDismissRef.current = false; }, 500);
+    }
     setAutoDesignFaucetPrompt((current) => {
       if (!current || current.queue.length === 0) return null;
       const [next, ...rest] = current.queue;
       return { sinkUid: next, queue: rest };
     });
-  }, []);
+  }, [autoDesignOpen]);
   const chooseAutoDesignFaucet = useCallback((product: AutoDesignFaucetProduct, applyToAll: boolean) => {
     const prompt = autoDesignFaucetPrompt;
     if (!prompt) return;
@@ -12479,13 +12487,26 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     const surface = catalogFaucetSurface(product);
     setSelectedSurfaces((previous) => previous.some((item) => item.id === surface.id) ? previous : [...previous, surface]);
     setCountertop(true);
+    const remembered = { ...fixturePickRef.current, faucetId: product.id };
+    fixturePickRef.current = remembered;
+    setFixturePick(remembered);
+    // Inside the questionnaire this is not the last question. Keep Auto-Design
+    // open and move on to the tall-cabinet question. The standalone picker and
+    // the post-build faucet question still close, because Auto-Design is shut.
+    if (autoDesignOpen) {
+      ignoreAutoDesignDismissRef.current = true;
+      window.setTimeout(() => { ignoreAutoDesignDismissRef.current = false; }, 500);
+      window.requestAnimationFrame(() => {
+        document.querySelector("[data-testid='auto-design-tall-option']")?.scrollIntoView({ block: "nearest" });
+      });
+    }
     if (applyToAll) {
       setAutoDesignFaucetPrompt(null);
       return;
     }
     const [next, ...rest] = prompt.queue;
     setAutoDesignFaucetPrompt(next ? { sinkUid: next, queue: rest } : null);
-  }, [announceFaucetWindowNotes, autoDesignFaucetPrompt, openings, room, sinks]);
+  }, [announceFaucetWindowNotes, autoDesignFaucetPrompt, autoDesignOpen, openings, room, sinks]);
   const autoDesignFaucetPromptSink = sinks.find((sink) => sink.uid === autoDesignFaucetPrompt?.sinkUid) ?? null;
   const autoDesignFaucetPromptCabinet = autoDesignFaucetPromptSink
     ? placed.find((cabinet) => cabinet.uid === autoDesignFaucetPromptSink.cabinetUid)
@@ -12719,6 +12740,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       sellPrice: product.sellPrice ?? null,
     };
     setSelectedSurfaces((previous) => previous.some((entry) => entry.id === surface.id) ? previous : [...previous, surface]);
+    const rememberedSink = { ...fixturePickRef.current, sinkId: product.id };
+    fixturePickRef.current = rememberedSink;
+    setFixturePick(rememberedSink);
     const followWithFaucet = prompt?.followWithFaucet !== false;
     setAutoDesignSinkPrompt(null);
     // The post-build sink question continues to the faucet, which is the last
@@ -25238,7 +25262,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      {autoDesignAvailable && (
 	        <AutoDesignDialog
 	          open={autoDesignOpen}
-	          onOpenChange={setAutoDesignOpen}
+	          onOpenChange={(next) => {
+	            if (!next && ignoreAutoDesignDismissRef.current) return;
+	            setAutoDesignOpen(next);
+	          }}
 	          onWallGuideChange={setAutoDesignWallGuideSelection}
 	          onLoadSixWallTrainingRoom={isAdmin ? loadAutoDesignSixWallTrainingRoom : undefined}
 	          dishwasherSide={dishwasherSidePreference}
@@ -25250,7 +25277,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          onOpenSinkPicker={() => openAutoDesignSinkPicker("replace")}
 	          selectedSinkName={autoDesignSinkPicks[0]?.name ?? null}
 	          onOpenRangePicker={() => setAutoDesignRangeOpen(true)}
-	          childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null}
+	          childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null || autoDesignFaucetPrompt != null}
 	          selectedRangeLabel={autoDesignRangePick ? `${autoDesignRangePick.label} (${autoDesignRangePick.widthIn}″)` : null}
 	          onOpenTallPicker={() => setAutoDesignTallOpen(true)}
 	          selectedTallSummary={autoDesignTallPicks.length > 0
@@ -25284,6 +25311,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          loading={autoDesignFaucetCatalogLoading}
 	          catalogUnavailable={autoDesignFaucetCatalogUnavailable}
 	          preferredProductId={fixturePick.faucetId}
+	          duringQuestionnaire={autoDesignOpen}
 	          onKeepDefault={keepAutoDesignFaucetDefault}
 	          onChoose={chooseAutoDesignFaucet}
 	        />

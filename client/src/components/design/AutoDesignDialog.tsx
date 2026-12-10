@@ -57,10 +57,10 @@ type Props = {
   onOpenRangePicker?: () => void;
   selectedRangeLabel?: string | null;
   /**
-   * True while the range, tall-cabinet or sink pop-up is open over this one. Those pop-ups
-   * are separate dialogs, so Radix treats focus or a click inside them as "outside" this
-   * non-modal dialog and would close it. While one is open, outside dismissal is blocked
-   * so the person can keep choosing the other appliances.
+   * True while the range, tall-cabinet, sink, or faucet pop-up is open over this one.
+   * Those pop-ups are separate dialogs, so Radix treats focus or a click inside them
+   * as "outside" this non-modal dialog and would close it. While one is open, outside
+   * dismissal is blocked so the person can finish the remaining Auto-Design questions.
    */
   childPickerOpen?: boolean;
 };
