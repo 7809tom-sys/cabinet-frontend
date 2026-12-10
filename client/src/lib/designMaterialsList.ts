@@ -57,7 +57,15 @@ export type MaterialsListArgs = {
    * matched it) still gets its placed boards as sources, so the row can be deleted (Tom, Nov 19 2026).
    */
   fillerSourceUidsByCode?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Catalog product ids the customer is buying elsewhere ("I'm buying my own" sinks and
+   * faucets). They stay on the list, drawn in the plan, as "Customer-supplied, $0".
+   */
+  customerSuppliedSurfaceIds?: ReadonlySet<number>;
 };
+
+/** Note on a materials row for a sink or faucet the customer is supplying. */
+export const CUSTOMER_SUPPLIED_NOTE = "Customer-supplied, $0";
 
 function dimensionsFor(row: Pick<BuildSheetRow, "widthIn" | "heightIn" | "depthIn">): string {
   const cell = (value: number) => Number.isFinite(value) && value > 0 ? `${Math.round(value * 100) / 100}\"` : "—";
@@ -256,6 +264,25 @@ export function buildMaterialsListRows(args: MaterialsListArgs): MaterialsListRo
     // preserve it on the plan for review, but never resurrect its historical
     // sell price into the invoice total. It stays explicitly quote-required
     // until an active, measured cart line exists.
+    // A sink or faucet the customer is buying elsewhere is not "quote required": it is
+    // listed for the drawing at $0 and never reaches the cart, quote or order.
+    if (args.customerSuppliedSurfaceIds?.has(surface.id)) {
+      rows.push({
+        section: "other",
+        code,
+        description: surface.name,
+        category: surface.category,
+        supplier: "Customer-supplied",
+        styleColor: surface.subCategory?.trim() || "—",
+        dimensions: surface.size?.trim() || "—",
+        qty: 1,
+        unitPrice: 0,
+        lineTotal: 0,
+        priceStatus: "priced",
+        notes: CUSTOMER_SUPPLIED_NOTE,
+      });
+      continue;
+    }
     const unitPrice = null;
     const priceStatus = priceStatusFor({ section: "other", unitPrice });
     rows.push({

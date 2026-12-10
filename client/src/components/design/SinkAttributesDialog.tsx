@@ -1,3 +1,4 @@
+import { CustomerSuppliedSwitch } from "./CustomerSuppliedSwitch";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +24,9 @@ export type SinkAttributesDialogProps = {
   selectedId: number | null;
   onSelect: (id: number) => void;
   onRemove: () => void;
+  /** "I'm buying my own". Hidden when no handler is given. */
+  customerSupplied?: boolean;
+  onCustomerSuppliedChange?: (next: boolean) => void;
 };
 
 const MAX_VISIBLE = 12;
@@ -41,6 +45,8 @@ export function SinkAttributesDialog({
   selectedId,
   onSelect,
   onRemove,
+  customerSupplied = false,
+  onCustomerSuppliedChange,
 }: SinkAttributesDialogProps) {
   const [showAll, setShowAll] = useState(false);
   useEffect(() => {
@@ -61,6 +67,9 @@ export function SinkAttributesDialog({
             <span className="block text-xs text-muted-foreground">This sink</span>
             <strong>{currentName?.trim() || "No catalog sink yet"}</strong>
           </div>
+          {onCustomerSuppliedChange && (
+            <CustomerSuppliedSwitch value={customerSupplied} onChange={onCustomerSuppliedChange} item="sink" testId="sink-customer-supplied" />
+          )}
           {loading ? (
             <p className="text-sm text-muted-foreground">Loading the catalog…</p>
           ) : sinks.length === 0 ? (

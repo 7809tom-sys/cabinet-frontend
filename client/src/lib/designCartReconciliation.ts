@@ -77,8 +77,16 @@ export function fixtureQuantitiesFromPlacements(input: {
   //    shopper actually chose one. A filled-in default faucet is drawn, never
   //    billed — `faucetCartQuantities` encodes that rule and returns zero for it.
   for (const sink of input.sinks ?? []) {
+    const basinId = (sink as { pelicanProductId?: number | null }).pelicanProductId;
+    // "I'm buying my own": the basin stays drawn but is seeded at zero and never
+    // bumped, so a stale selection row cannot bill it. Another sink that does
+    // order the same model still bumps it below.
+    if ((sink as { customerSupplied?: boolean }).customerSupplied === true) {
+      if (basinId != null && !quantities.has(basinId)) quantities.set(basinId, 0);
+      continue;
+    }
     // The basin is billed by its own product id, which the sink placement owns.
-    bump((sink as { pelicanProductId?: number | null }).pelicanProductId);
+    bump(basinId);
   }
   faucetCartQuantities((input.sinks ?? []) as SinkFixture[]).forEach((quantity, productId) => {
     quantities.set(productId, (quantities.get(productId) ?? 0) + quantity);
@@ -92,6 +100,25 @@ export function fixtureQuantitiesFromPlacements(input: {
   });
 
   return quantities;
+}
+
+/**
+ * Product ids the customer is buying elsewhere, from the sinks' "I'm buying my own" marks.
+ * An id that another sink still orders is left out, so that sink's line is not hidden.
+ */
+export function customerSuppliedSurfaceIdsFromSinks(
+  sinks: readonly Pick<SinkFixture, "pelicanProductId" | "pelicanFaucetProductId" | "customerSupplied" | "faucetCustomerSupplied" | "faucet">[],
+): Set<number> {
+  const supplied = new Set<number>();
+  const ordered = new Set<number>();
+  for (const sink of sinks) {
+    if (sink.pelicanProductId != null) (sink.customerSupplied === true ? supplied : ordered).add(sink.pelicanProductId);
+    if (sink.pelicanFaucetProductId != null && sink.faucet !== false) {
+      (sink.faucetCustomerSupplied === true ? supplied : ordered).add(sink.pelicanFaucetProductId);
+    }
+  }
+  ordered.forEach((id) => supplied.delete(id));
+  return supplied;
 }
 
 /**

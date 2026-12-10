@@ -404,18 +404,21 @@ export function autoSeedSinkForBase(input: {
 export function faucetCartQuantities(sinks: readonly SinkFixture[]): Map<number, number> {
   const quantities = new Map<number, number>();
   const chosenIds = new Set<number>();
+  // A faucet the customer is buying elsewhere is drawn but never billed, exactly
+  // like one the Designer filled in. It does not depend on the basin's mark.
+  const unbilled = (sink: SinkFixture) => isAutoFilledFaucet(sink) || sink.faucetCustomerSupplied === true;
   for (const sink of sinks) {
-    if (sink.pelicanFaucetProductId == null || isAutoFilledFaucet(sink)) continue;
+    if (sink.pelicanFaucetProductId == null || unbilled(sink)) continue;
     chosenIds.add(sink.pelicanFaucetProductId);
   }
   for (const sink of sinks) {
     if (sink.pelicanFaucetProductId == null) continue;
-    if (isAutoFilledFaucet(sink) && !chosenIds.has(sink.pelicanFaucetProductId) && !quantities.has(sink.pelicanFaucetProductId)) {
+    if (unbilled(sink) && !chosenIds.has(sink.pelicanFaucetProductId) && !quantities.has(sink.pelicanFaucetProductId)) {
       quantities.set(sink.pelicanFaucetProductId, 0);
     }
   }
   for (const sink of sinks) {
-    if (sink.pelicanFaucetProductId == null || isAutoFilledFaucet(sink)) continue;
+    if (sink.pelicanFaucetProductId == null || unbilled(sink)) continue;
     quantities.set(sink.pelicanFaucetProductId, (quantities.get(sink.pelicanFaucetProductId) ?? 0) + 1);
   }
   return quantities;

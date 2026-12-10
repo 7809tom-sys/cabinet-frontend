@@ -554,6 +554,7 @@ const noSelectedPelicanIds: ReadonlySet<number> = new Set<number>();
 
 
 import { buildSurfaceCartLines } from "@/lib/surfaceCartLines";
+import { customerSuppliedSurfaceIdsFromSinks } from "@/lib/designCartReconciliation";
 import { designCartMissingFixtures, missingCartFixtureKinds, missingCartFixturesLabel, type MissingCartFixtureKind } from "@/lib/designCartMissingFixtures";
 import { fixtureQuantitiesFromPlacements } from "@/lib/designCartReconciliation";
 import { mosaicBacksplashWasteInNote } from "@/lib/mosaicBacksplashWaste";
@@ -9302,6 +9303,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     return out;
   }, [designStyleName, activeTrims, cartableLines, distributorNameById, lockedDistributorId, openings, pullLengthWarnings, trimPriceByCode]);
 
+  // Sinks and faucets the customer is buying elsewhere: listed as "Customer-supplied, $0".
+  const customerSuppliedSurfaceIds = useMemo(() => customerSuppliedSurfaceIdsFromSinks(sinks), [sinks]);
   const materialsListRows = useMemo(() => buildMaterialsListRows({
     buildRows,
     pricingLines: cartableLines,
@@ -9311,12 +9314,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     defaultDistributorId: lockedDistributorId,
     defaultDistributorName: lockedDistributorId != null ? distributorNameById.get(lockedDistributorId) ?? null : null,
     defaultStyleName: designStyleName,
+    customerSuppliedSurfaceIds: customerSuppliedSurfaceIds,
     // A filler priced only as a cart line still points at its placed boards, so its row can be deleted.
     fillerSourceUidsByCode: placed.reduce((map, item) => {
       if (isFillerItem(item)) map.set(item.masterCode, [...(map.get(item.masterCode) ?? []), item.uid]);
       return map;
     }, new Map<string, string[]>()),
-  }), [designStyleName, buildRows, cartableLines, distributorNameById, lockedDistributorId, materialsListSupplements, selectedPlanSurfaces, placed]);
+  }), [designStyleName, buildRows, cartableLines, customerSuppliedSurfaceIds, distributorNameById, lockedDistributorId, materialsListSupplements, selectedPlanSurfaces, placed]);
   // The Materials button repeats the same exact affected-placement count used by
   // the canvas notice and the conflict-only Materials filter. It is advisory;
   // existing cart and secure-order safeguards remain authoritative.
@@ -15779,6 +15783,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        return;
 	      }
 	      nextSink = sink.faucetRemoved ? removeChosenFaucet({ ...placedSink.sink, uid: sink.uid }) : { ...placedSink.sink, uid: sink.uid };
+	      // A swap keeps "I'm buying my own" for the basin and the faucet.
+	      nextSink = { ...nextSink, customerSupplied: sink.customerSupplied, faucetCustomerSupplied: sink.faucetRemoved ? undefined : sink.faucetCustomerSupplied };
 	      setCabAttr(base.uid, {
 	        sinkTopType: "sink",
 	        sinkTopProductId: product.id,
@@ -15845,6 +15851,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    );
 	    toast.success(`${product.name} applied to this faucet`);
 	  }, [attributeSink, replaceFixtureSurface, selectedSinkUid, setCabAttr]);
+	  // "Add to my order" / "I'm buying my own" for the selected sink's basin or faucet. The
+	  // fixture stays drawn; only billing changes (designCartReconciliation, faucetCartQuantities).
+	  const setFixtureCustomerSupplied = useCallback((kind: "sink" | "faucet", next: boolean) => {
+	    const uid = attributeSink?.uid ?? selectedSinkUid;
+	    if (!uid) return;
+	    const key = kind === "sink" ? "customerSupplied" : "faucetCustomerSupplied";
+	    setSinks((current) => current.map((candidate) => candidate.uid === uid ? { ...candidate, [key]: next ? true : undefined } : candidate));
+	    toast.success(next ? `The ${kind} is customer-supplied: still drawn, $0, off the order.` : `The ${kind} is back on your order.`);
+	  }, [attributeSink, selectedSinkUid]);
 	  const removeFaucetFromAttributes = useCallback((uid: string) => {
 	    const sink = sinksRef.current.find((candidate) => candidate.uid === uid);
 	    if (!sink) return;
@@ -25706,6 +25721,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           loading={autoDesignSinkCatalogLoading && sinkAttrOpen}
           selectedId={attributeSink?.pelicanProductId ?? null}
           onSelect={applySinkAttribute}
+          customerSupplied={attributeSink?.customerSupplied === true}
+          onCustomerSuppliedChange={(next) => setFixtureCustomerSupplied("sink", next)}
           onRemove={() => { if (selectedSinkUid) removeSinkFromAttributes(selectedSinkUid); }}
         />
         <FaucetAttributesDialog
@@ -25716,6 +25733,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           loading={autoDesignFaucetCatalogLoading && faucetAttrOpen}
           selectedId={attributeSink?.faucetRemoved ? null : attributeSink?.pelicanFaucetProductId ?? null}
           onSelect={applyFaucetAttribute}
+          customerSupplied={attributeSink?.faucetCustomerSupplied === true}
+          onCustomerSuppliedChange={(next) => setFixtureCustomerSupplied("faucet", next)}
           onRemove={() => { if (selectedSinkUid) removeFaucetFromAttributes(selectedSinkUid); }}
         />
         <WindowAttributesDialog
