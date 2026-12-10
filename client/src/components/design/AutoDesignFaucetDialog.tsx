@@ -18,6 +18,12 @@ type Props = {
   catalogUnavailable: boolean;
   /** The faucet the customer picked in the designer-open pop-up (rule 1); offered first. */
   preferredProductId?: number | null;
+  /**
+   * True while this pop-up is a question inside the open Auto-Design form.
+   * A tap still saves the faucet, then returns to the remaining questions.
+   * False for the standalone picker and the post-build question, which close.
+   */
+  duringQuestionnaire?: boolean;
   onKeepDefault: () => void;
   onChoose: (product: AutoDesignFaucetProduct, applyToAll: boolean) => void;
 };
@@ -30,6 +36,7 @@ export function AutoDesignFaucetDialog({
   loading,
   catalogUnavailable,
   preferredProductId,
+  duringQuestionnaire = false,
   onKeepDefault,
   onChoose,
 }: Props) {
@@ -50,9 +57,9 @@ export function AutoDesignFaucetDialog({
   const brands = groups.map((group) => group.brand);
   const visible = brand === "All" ? groups : groups.filter((group) => group.brand === brand);
 
-  // The faucet question is the last step before the design is uncovered.
-  // A tap applies that faucet (and closes, or advances when more sinks are queued).
-  // It does not wait for a second "Use this faucet" click.
+  // A tap applies the faucet. Inside the Auto-Design questionnaire that returns
+  // to the remaining questions. Outside it, this is the last step and the
+  // picker closes. Either way there is no second "Use this faucet" click.
   const chooseFaucet = (product: AutoDesignFaucetProduct) => {
     setSelectedId(product.id);
     onChoose(product, sinkCount > 1 && applyToAll);
@@ -64,9 +71,11 @@ export function AutoDesignFaucetDialog({
         <DialogHeader>
           <DialogTitle>Choose a faucet</DialogTitle>
           <DialogDescription>
-            {sinkCount > 1
-              ? `Auto-Design placed a faucet on the countertop behind ${sinkLabel}. Tap a faucet photo to use it. Check “every sink” first if the other sinks should match. Keep the default to leave the one already placed.`
-              : `Auto-Design placed a faucet on the countertop behind ${sinkLabel}, centered on the sink. Tap a faucet photo to use it. This is the last choice, so the window closes and the design is shown. Keep the default if you want the one already placed.`}
+            {duringQuestionnaire
+              ? `Tap a faucet photo to use it on ${sinkLabel}. Auto-Design stays open so you can finish the remaining questions, then build the full kitchen.`
+              : sinkCount > 1
+                ? `Auto-Design placed a faucet on the countertop behind ${sinkLabel}. Tap a faucet photo to use it. Check “every sink” first if the other sinks should match. Keep the default to leave the one already placed.`
+                : `Auto-Design placed a faucet on the countertop behind ${sinkLabel}, centered on the sink. Tap a faucet photo to use it. This is the last choice, so the window closes and the design is shown. Keep the default if you want the one already placed.`}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">

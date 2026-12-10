@@ -53,6 +53,8 @@ describe("auto-designer fixture pop-ups", () => {
   });
 
   it("keeps the Auto-Design pop-up open while the range, tall or sink pop-up is open", () => {
-    expect(source).toContain("childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null}");
+    expect(source).toContain("childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null || autoDesignFaucetPrompt != null}");
+    expect(source).toContain("ignoreAutoDesignDismissRef");
+    expect(source).toContain("duringQuestionnaire={autoDesignOpen}");
   });
 });
