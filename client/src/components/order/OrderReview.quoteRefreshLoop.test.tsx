@@ -69,6 +69,7 @@ vi.mock("@/lib/trpc", () => ({
         confirm: { useMutation: () => h.mutate },
       },
       pantry: { listBottoms: { useQuery: useQuery([]) } },
+      countertopBilling: { forState: { useQuery: useQuery({ state: null, autoBill: false }) } },
       storefront: { brandingForSlug: { useQuery: useQuery(null) } },
       shippingQuotes: {
         requestEstimate: { useMutation: () => h.mutate },

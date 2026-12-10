@@ -31,6 +31,7 @@ vi.mock("@/lib/trpc", () => ({
       confirm: { useMutation: () => mutate },
     },
     pantry: { listBottoms: { useQuery: useQuery([]) } },
+    countertopBilling: { forState: { useQuery: useQuery({ state: null, autoBill: false }) } },
     storefront: { brandingForSlug: { useQuery: useQuery({ styleNames: { 330007: "Reeves Vitest Checkout Alias" } }) } },
     shippingQuotes: {
       requestEstimate: { useMutation: () => mutate },
