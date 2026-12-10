@@ -2,11 +2,11 @@
  * Auto-Design asks for the cabinet vendor and the door style/color first.
  *
  * Every Auto-Design opener (room layout popup, phone/tablet top actions, the
- * fullscreen canvas buttons) goes through the same step: the existing
- * "Choose your cabinet vendor and color" popup opens with the plan's current
- * vendor and door style already selected, so continuing is one click. Only a
- * confirmed choice opens the Auto-Design questions. Cancel, Escape, the X or
- * an outside tap close it without opening Auto-Design.
+ * fullscreen canvas buttons) uses the same step when Color 1 is not set yet:
+ * the existing "Choose your cabinet vendor and color" popup. Once Color 1 is
+ * already chosen, Auto-Design opens its questions directly and does not ask
+ * again. Cancel, Escape, the X or an outside tap close the color step without
+ * opening Auto-Design.
  *
  * The Auto-Design build already draws its base and wall cabinet pools from the
  * selected door style (Color 1), so the line chosen here is the line it builds.

@@ -3747,6 +3747,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // color new cabinets are placed in. Switching the active slot swaps styleId
   // to that slot's style so the whole existing palette/pricing chain follows.
   const [styleA, setStyleA] = useState<number | null>(null);
+  // Any Color 1 already on the design, including one restored from a draft.
+  // Auto-Design and room-layout follow-ups read this so they cannot ask again.
+  colorOneIdRef.current = styleA ?? styleId;
   const [styleB, setStyleB] = useState<number | null>(null);
   const [activeSlot, setActiveSlot] = useState<"A" | "B">("A");
   // What cabinets without their own finish inherit: always Color 1, never the

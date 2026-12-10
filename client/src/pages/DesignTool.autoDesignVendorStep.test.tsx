@@ -218,32 +218,14 @@ afterEach(cleanup);
 
 describe("Auto-Design asks for the vendor and door style/color first", () => {
   for (const width of [375, 768, 1024, 1280]) {
-    it(`opens the vendor step with the current choice preselected, then Auto-Design, at ${width}px`, { timeout: 60_000 }, async () => {
+    it(`goes straight to Auto-Design when Color 1 is already set, at ${width}px`, { timeout: 60_000 }, async () => {
       seedDraft(21);
       await renderDesigner(width);
 
-      const step = await openStep(width);
-      // Not the Auto-Design questions yet.
-      expect(screen.queryByTestId("auto-design-auto-build-dialog")).toBeNull();
-      // The vendor list and the door-style grid are both in the step.
-      expect(within(step).getByRole("combobox", { name: "Choose cabinet distributor" }).textContent).toContain("Line Two");
-      const options = within(step).getAllByTestId("fresh-room-door-style-option");
-      const selected = options.filter((option) => option.getAttribute("aria-pressed") === "true");
-      expect(selected).toHaveLength(1);
-      expect(selected[0].textContent).toContain("Gray Slab");
-      // The popup stays inside the viewport. The vendor list, door grid, and
-      // preview scroll; Continue and Cancel stay pinned.
-      expect(step.className).toContain("overflow-hidden");
-      expect(step.className).toContain("max-h-[min(92dvh,900px)]");
-      expect(step.querySelector(".overflow-y-auto")).toBeTruthy();
-      expect(options[0].parentElement?.className).toContain("grid-cols-2");
-      expect(within(step).getByRole("button", { name: "Cancel" })).toBeTruthy();
-
-      // One click to continue with the preselected line.
-      const go = continueButton(step);
-      expect(go.disabled).toBe(false);
-      fireEvent.click(go);
-      await flushTimers();
+      const trigger = await autoDesignTrigger(width);
+      expect(trigger.disabled).toBe(false);
+      fireEvent.click(trigger);
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
       expect(screen.queryByTestId("fresh-room-catalog-setup")).toBeNull();
       expect(await screen.findByTestId("auto-design-auto-build-dialog")).toBeTruthy();
       expect(lastBasePoolInput()?.styleId).toBe(21);
@@ -251,7 +233,7 @@ describe("Auto-Design asks for the vendor and door style/color first", () => {
   }
 
   it("Cancel closes the step without opening Auto-Design", { timeout: 60_000 }, async () => {
-    seedDraft(21);
+    seedDraft(null);
     await renderDesigner(1280);
     const step = await openStep(1280);
     expect(within(step).queryByRole("button", { name: "Not now" })).toBeNull();
@@ -267,41 +249,37 @@ describe("Auto-Design asks for the vendor and door style/color first", () => {
     expect(screen.queryByTestId("auto-design-auto-build-dialog")).toBeNull();
   });
 
-  it("shows the step every time Auto-Design is chosen", { timeout: 60_000 }, async () => {
+  it("does not show the vendor step again after Color 1 is chosen", { timeout: 60_000 }, async () => {
     seedDraft(21);
     await renderDesigner(1280);
-    let step = await openStep(1280);
-    fireEvent.click(continueButton(step));
-    await flushTimers();
+    const trigger = await autoDesignTrigger(1280);
+    fireEvent.click(trigger);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
+    expect(screen.queryByTestId("fresh-room-catalog-setup")).toBeNull();
     expect(await screen.findByTestId("auto-design-auto-build-dialog")).toBeTruthy();
     fireEvent.keyDown(screen.getByTestId("auto-design-auto-build-dialog"), { key: "Escape" });
     await flushTimers();
     expect(screen.queryByTestId("auto-design-auto-build-dialog")).toBeNull();
 
-    step = await openStep(1280);
-    expect(screen.queryByTestId("auto-design-auto-build-dialog")).toBeNull();
-    expect(continueButton(step).disabled).toBe(false);
+    fireEvent.click(await autoDesignTrigger(1280));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
+    expect(screen.queryByTestId("fresh-room-catalog-setup")).toBeNull();
+    expect(await screen.findByTestId("auto-design-auto-build-dialog")).toBeTruthy();
   });
 
   it("builds with a vendor and door style chosen in the step", { timeout: 60_000 }, async () => {
-    seedDraft(21);
+    seedDraft(null);
     await renderDesigner(1280);
     const step = await openStep(1280);
 
-    // Switching vendor clears the other line's door, so Continue waits for a new one.
-    fireEvent.keyDown(within(step).getByRole("combobox", { name: "Choose cabinet distributor" }), { key: "ArrowDown" });
-    await act(async () => {});
-    fireEvent.click(await screen.findByRole("option", { name: "Line One" }));
-    await act(async () => {});
+    // No color yet, so the step shows the first line and waits for a door.
     expect(continueButton(step).disabled).toBe(true);
-    const names = within(step).getAllByTestId("fresh-room-door-style-option").map((option) => option.getAttribute("aria-label"));
-    expect(names.sort()).toEqual(["Espresso Shaker door thumbnail", "White Shaker door thumbnail"]);
-
     fireEvent.click(within(step).getByLabelText("White Shaker door thumbnail"));
     await act(async () => {});
     expect(continueButton(step).disabled).toBe(false);
     fireEvent.click(continueButton(step));
     await flushTimers();
+    expect(screen.queryByTestId("fresh-room-catalog-setup")).toBeNull();
     expect(await screen.findByTestId("auto-design-auto-build-dialog")).toBeTruthy();
     expect(lastBasePoolInput()?.styleId).toBe(11);
   });
