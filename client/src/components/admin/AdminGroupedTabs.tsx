@@ -123,6 +123,7 @@ import { AdminHelperRequests } from "@/components/admin/AdminHelperRequests";
 import { AdminTabErrorBoundary } from "@/components/admin/AdminTabErrorBoundary";
 import FabricationShopsAdmin from "@/components/admin/FabricationShopsAdmin";
 import { CountertopQuoteFabShops, CountertopQuoteLineArt, useQuoteFabShops } from "@/components/admin/CountertopQuoteFabPanel";
+import { CountertopQuoteMeasurements } from "@/components/admin/CountertopQuoteMeasurements";
 
 // ─── Group definitions ────────────────────────────────────────────────────────
 const GROUPS = [
@@ -427,6 +428,8 @@ function CountertopQuotes() {
                 {q.zip ? ` · ZIP ${q.zip}` : ""}
               </div>
             </div>
+            {/* Order quotes start at 0 sq ft: save the design's footage or enter it by hand. */}
+            <CountertopQuoteMeasurements quote={q} onSaved={() => utils.design.listCountertopQuotes.invalidate()} />
             {/* Cost and sales side by side, so the spread is visible before quoting. */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`countertop-quote-prices-${q.id}`}>
               <span><span className="text-muted-foreground">Cost / slab:</span> <strong>{q.fabricatorCost ? `$${Number(q.fabricatorCost).toFixed(2)}` : "—"}</strong></span>
