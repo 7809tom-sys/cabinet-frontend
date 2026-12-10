@@ -435,10 +435,10 @@ describe("per-cabinet Left / Right panel toggles", () => {
   });
 
   it("keeps the two sides independent", () => {
-    // 3/4" of free run on each side, and not against the wall, so both toggles
+    // Free run on each side, and not against the wall, so both toggles
     // can be satisfied without moving anything.
-    const host = base("host", 6, 24);
-    expect(host.wallOffset).toBe(6);
+    const host = base("host", 18, 24);
+    expect(host.wallOffset).toBe(18);
     const left = setExposedSidePanel({ placed: [host], hostUid: "host", side: "start", enabled: true, room, catalog: panelCatalog, styleId: 1, makeUid: () => "x" });
     expect(left.ok).toBe(true);
     if (!left.ok) return;
@@ -452,6 +452,23 @@ describe("per-cabinet Left / Right panel toggles", () => {
     if (!removedLeft.ok) return;
     expect(exposedSidePanelFor("host", "start", removedLeft.placed)).toBeNull();
     expect(exposedSidePanelFor("host", "end", removedLeft.placed)).not.toBeNull();
+  });
+
+  it("refuses a panel on a side that sits against the wall", () => {
+    const host = base("host", 2, 24);
+    const result = setExposedSidePanel({
+      placed: [host],
+      hostUid: "host",
+      side: "start",
+      enabled: true,
+      room,
+      catalog: panelCatalog,
+      styleId: 1,
+      makeUid: () => "x",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toMatch(/against the wall/);
   });
 
   it("refuses a panel on a side that is not exposed", () => {

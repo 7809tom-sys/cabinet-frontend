@@ -8,7 +8,6 @@ import {
   isRefrigerator,
   placedHeight,
   rotatedSize,
-  wallLength,
   wallRunOffset,
   wallRunSpan,
   type PlacedCabinet,
@@ -20,6 +19,7 @@ import {
   type AefEndPanelCatalogItem,
   type AefEndPanelSelection,
 } from "./aefEndPanelStock";
+import { CONCEALED_SIDE_GAP_IN, sideAgainstJoinedWall } from "./exposedPanelRule";
 
 /**
  * A side is exposed when a customer can see it.
@@ -93,9 +93,9 @@ function meetsEnd(
   end: AefExposedEnd,
 ): boolean {
   if (end === "start") {
-    return neighborEnd >= ownerStart - FLUSH_GAP_IN && neighborStart < ownerStart + FLUSH_GAP_IN;
+    return neighborEnd >= ownerStart - CONCEALED_SIDE_GAP_IN && neighborStart < ownerStart + FLUSH_GAP_IN;
   }
-  return neighborStart <= ownerEnd + FLUSH_GAP_IN && neighborEnd > ownerEnd - FLUSH_GAP_IN;
+  return neighborStart <= ownerEnd + CONCEALED_SIDE_GAP_IN && neighborEnd > ownerEnd - FLUSH_GAP_IN;
 }
 
 function coversLayer(owner: PlacedCabinet, neighbor: PlacedCabinet): boolean {
@@ -142,12 +142,10 @@ export function aefExposedEndRequirements(
   for (const cabinet of placed) {
     if (!isOwnedCabinet(cabinet)) continue;
     const ownerSpan = spans(cabinet, room);
-    const wallLen = wallLength(ownerSpan.side, room);
     for (const end of ["start", "end"] as const) {
       const key = `${cabinet.uid}:${end}`;
       if (seen.has(key)) continue;
       const edge = end === "start" ? ownerSpan.start : ownerSpan.end;
-      const wallGap = end === "start" ? ownerSpan.start : wallLen - ownerSpan.end;
       const window = windowFacing(edge, end, ownerSpan.side, openings);
       const coveringNeighbor = placed.some((neighbor) => {
         if (neighbor.uid === cabinet.uid || neighbor.islandFace) return false;
@@ -156,7 +154,7 @@ export function aefExposedEndRequirements(
         return meetsEnd(ownerSpan.start, ownerSpan.end, neighborSpan.start, neighborSpan.end, end)
           && neighborHides(cabinet, neighbor, room);
       });
-      const flushToWall = wallGap <= FLUSH_GAP_IN && window == null;
+      const flushToWall = sideAgainstJoinedWall(cabinet, end, room, openings) && window == null;
       if (coveringNeighbor || flushToWall) continue;
       seen.add(key);
       const selection = selectAefEndPanel(cabinet.placement, rotatedSize(cabinet).d, placedHeight(cabinet), panelCatalog);
