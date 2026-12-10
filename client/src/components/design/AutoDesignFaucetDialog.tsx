@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { CustomerSuppliedSwitch } from "./CustomerSuppliedSwitch";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatPrice } from "@/lib/pelican";
@@ -25,6 +26,9 @@ type Props = {
    */
   duringQuestionnaire?: boolean;
   onKeepDefault: () => void;
+  /** "I'm buying my own" for the product tapped next. Hidden when no handler is given. */
+  customerSupplied?: boolean;
+  onCustomerSuppliedChange?: (next: boolean) => void;
   onChoose: (product: AutoDesignFaucetProduct, applyToAll: boolean) => void;
 };
 
@@ -39,6 +43,8 @@ export function AutoDesignFaucetDialog({
   duringQuestionnaire = false,
   onKeepDefault,
   onChoose,
+  customerSupplied = false,
+  onCustomerSuppliedChange,
 }: Props) {
   const [brand, setBrand] = useState("All");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -79,6 +85,9 @@ export function AutoDesignFaucetDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
+          {onCustomerSuppliedChange && (
+            <CustomerSuppliedSwitch value={customerSupplied} onChange={onCustomerSuppliedChange} item="faucet" testId="auto-design-faucet-customer-supplied" />
+          )}
           {brands.length > 1 && (
             <div className="flex flex-wrap gap-1.5" data-testid="auto-design-faucet-brands">
               {["All", ...brands].map((name) => (

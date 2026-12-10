@@ -17,7 +17,14 @@ import { formatPrice } from "@/lib/pelican";
 import { formatSinkPickerMeasurement } from "@/lib/sinkPickerMeasurements";
 import { ProductPhotoGrid, ProductPhotoTile } from "./ProductPhotoGrid";
 
-export type FixturePick = { sinkId: number | null; faucetId: number | null };
+export type FixturePick = {
+  sinkId: number | null;
+  faucetId: number | null;
+  /** "I'm buying my own" chosen with the sink pick; the build sets `customerSupplied` on the sink. */
+  sinkCustomerSupplied?: boolean;
+  /** Same, for the faucet pick: sets `faucetCustomerSupplied`. */
+  faucetCustomerSupplied?: boolean;
+};
 export type FixturePickStep = "sink" | "faucet";
 
 const MAX_VISIBLE = 12;

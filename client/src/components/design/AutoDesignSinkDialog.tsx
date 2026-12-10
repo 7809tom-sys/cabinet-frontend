@@ -13,6 +13,7 @@
  * minimum cabinet width for an undermount/drop-in), so nobody has to guess.
  */
 import { useMemo, useState } from "react";
+import { CustomerSuppliedSwitch } from "./CustomerSuppliedSwitch";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { groupPelicanConfigurations } from "@shared/pelicanConfigurationGrouping";
@@ -36,6 +37,9 @@ type Props = {
   /** The sink the customer picked in the designer-open pop-up (rule 1); offered first. */
   preferredProductId?: number | null;
   onKeepDefault: () => void;
+  /** "I'm buying my own" for the product tapped next. Hidden when no handler is given. */
+  customerSupplied?: boolean;
+  onCustomerSuppliedChange?: (next: boolean) => void;
   onChoose: (product: AutoDesignSinkProduct, applyToAllSinks: boolean) => void;
 };
 
@@ -56,6 +60,8 @@ export function AutoDesignSinkDialog({
   preferredProductId,
   onKeepDefault,
   onChoose,
+  customerSupplied = false,
+  onCustomerSuppliedChange,
 }: Props) {
   const [filter, setFilter] = useState<InstallationFilter>("All");
   const preferredProduct = preferredProductId != null
@@ -81,6 +87,9 @@ export function AutoDesignSinkDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
+          {onCustomerSuppliedChange && (
+            <CustomerSuppliedSwitch value={customerSupplied} onChange={onCustomerSuppliedChange} item="sink" testId="auto-design-sink-customer-supplied" />
+          )}
           {preferredProduct && (
             <div
               data-testid="auto-design-sink-preferred"
