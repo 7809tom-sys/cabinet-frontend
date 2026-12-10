@@ -60,26 +60,26 @@ function isPdf(file: Pick<File, "name" | "type">): boolean {
   return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 }
 
-/** The suggested title for a chosen file. A reader failure never throws. */
-export async function suggestLibraryTitle(file: File, readPdf?: PdfTitleReader): Promise<string> {
+/**
+ * The title for a chosen file: a PDF's embedded Title, else its first line,
+ * else the cleaned filename. Null means the PDF could not be read at all, so
+ * the caller keeps whatever title is already in the form. Never throws.
+ */
+export async function titleFromChosenFile(file: File, readPdf?: PdfTitleReader): Promise<string | null> {
   const fallback = cleanFilenameTitle(file.name);
   if (!isPdf(file) || !readPdf) return fallback;
   let facts: PdfTitleFacts;
   try {
     facts = await readPdf(file);
   } catch {
-    return fallback;
+    return null;
   }
   const metadata = tidyLibraryTitle(facts?.metadataTitle);
   if (!looksLikeFilename(metadata)) return metadata;
   return usableFirstLine(facts?.firstLine) ?? fallback;
 }
 
-/**
- * Apply a suggestion only while the admin has not typed a title of their own:
- * the field is blank, or still holds the previous suggestion untouched.
- */
-export function shouldApplyTitleSuggestion(currentTitle: string, previousSuggestion: string | null): boolean {
-  const current = currentTitle.trim();
-  return current === "" || (previousSuggestion != null && current === previousSuggestion.trim());
+/** Like titleFromChosenFile, but an unreadable PDF gets the cleaned filename. */
+export async function suggestLibraryTitle(file: File, readPdf?: PdfTitleReader): Promise<string> {
+  return (await titleFromChosenFile(file, readPdf)) ?? cleanFilenameTitle(file.name);
 }

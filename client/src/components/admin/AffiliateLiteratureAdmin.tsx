@@ -22,7 +22,7 @@ import {
   type LibraryCategory,
 } from "@shared/libraryVisibility";
 import { toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
-import { shouldApplyTitleSuggestion, suggestLibraryTitle, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
+import { cleanFilenameTitle, titleFromChosenFile, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
 import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
 
 function formatBytes(value: number | null) {
@@ -41,9 +41,9 @@ export default function AffiliateLiteratureAdmin({
   readPdfTitle?: PdfTitleReader;
 } = {}) {
   const fileRef = useRef<HTMLInputElement>(null);
-  // The last title this form suggested, so a later suggestion only replaces a
-  // title the admin has not touched; and which file it belongs to, so a slow
-  // read of an earlier file cannot land after a newer choice.
+  // The title this form last set from a file (it shows the "Suggested" note),
+  // and the file being read, so a slow read of an earlier file cannot land
+  // after a newer choice.
   const lastSuggestionRef = useRef<string | null>(null);
   const suggestionForRef = useRef<File | null>(null);
   const titleRef = useRef("");
@@ -52,9 +52,17 @@ export default function AffiliateLiteratureAdmin({
     setSelectedFile(file);
     suggestionForRef.current = file;
     if (!file) return;
-    const suggestion = await suggestLibraryTitle(file, readPdfTitle);
+    // Picking a file sets the Title from the file, replacing what is in the box
+    // (even a typed title). An edit made after the pick, including one typed
+    // while the PDF is still being read, is kept.
+    const titleAtPick = titleRef.current;
+    const fromFile = await titleFromChosenFile(file, readPdfTitle);
     if (suggestionForRef.current !== file) return;
-    if (!shouldApplyTitleSuggestion(titleRef.current, lastSuggestionRef.current)) return;
+    if (titleRef.current !== titleAtPick) return;
+    // An unreadable PDF keeps the title in the box; a blank box still gets the
+    // cleaned filename so the upload has a title.
+    const suggestion = fromFile ?? (titleAtPick.trim() === "" ? cleanFilenameTitle(file.name) : null);
+    if (suggestion == null) return;
     lastSuggestionRef.current = suggestion;
     titleRef.current = suggestion;
     setTitle(suggestion);

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Choosing a file suggests a title: the PDF's embedded Title, then its first
- * line of text, then the cleaned filename. A title the admin typed is never
- * replaced, and a PDF that cannot be read still uploads.
+ * Choosing a file sets the Title: the PDF's embedded Title, then its first line
+ * of text, then the cleaned filename. It replaces a title typed before the pick;
+ * an edit made after the pick is kept. A PDF that cannot be read keeps the typed
+ * title and still uploads.
  */
 import React from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -10,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanFilenameTitle,
   looksLikeFilename,
-  shouldApplyTitleSuggestion,
+  titleFromChosenFile,
   suggestLibraryTitle,
   tidyLibraryTitle,
   type PdfTitleReader,
@@ -77,11 +78,10 @@ describe("title suggestion rules", () => {
     expect(looksLikeFilename("Kitchen Guide")).toBe(false);
   });
 
-  it("only applies a suggestion to a blank title or an untouched earlier suggestion", () => {
-    expect(shouldApplyTitleSuggestion("", null)).toBe(true);
-    expect(shouldApplyTitleSuggestion("Old Suggestion", "Old Suggestion")).toBe(true);
-    expect(shouldApplyTitleSuggestion("My own title", null)).toBe(false);
-    expect(shouldApplyTitleSuggestion("My own title", "Old Suggestion")).toBe(false);
+  it("reports an unreadable PDF as null instead of guessing from the filename", async () => {
+    await expect(titleFromChosenFile(pdf("broken_file.pdf"), async () => { throw new Error("bad xref"); })).resolves.toBeNull();
+    await expect(titleFromChosenFile(pdf("guide.pdf"), reader({ metadataTitle: "", firstLine: "" }))).resolves.toBe("Guide");
+    await expect(titleFromChosenFile(new File(["x"], "price_sheet.xlsx"))).resolves.toBe("Price Sheet");
   });
 });
 
@@ -108,11 +108,48 @@ describe("upload form", () => {
     expect(screen.queryByTestId("library-title-suggested")).toBeNull();
   });
 
-  it("never replaces a title the admin already typed", async () => {
+  it("replaces a title the admin typed before picking the file", async () => {
     render(<AffiliateLiteratureAdmin readPdfTitle={reader({ metadataTitle: "Showroom Sales Guide" })} />);
     fireEvent.change(titleInput(), { target: { value: "My title" } });
     await choose(pdf("guide.pdf"));
-    expect(titleInput().value).toBe("My title");
+    expect(titleInput().value).toBe("Showroom Sales Guide");
+    expect(screen.getByTestId("library-title-suggested")).toBeTruthy();
+  });
+
+  it("keeps an edit made after the pick, until a different file is picked", async () => {
+    let titleFor = "Showroom Sales Guide";
+    render(<AffiliateLiteratureAdmin readPdfTitle={async () => ({ metadataTitle: titleFor })} />);
+    await choose(pdf("guide.pdf"));
+    fireEvent.change(titleInput(), { target: { value: "Showroom Guide 2027" } });
+    expect(titleInput().value).toBe("Showroom Guide 2027");
+    titleFor = "Kitchen Design Checklist";
+    await choose(pdf("checklist.pdf"));
+    expect(titleInput().value).toBe("Kitchen Design Checklist");
+  });
+
+  it("keeps an edit typed while the PDF is still being read", async () => {
+    let finish: (facts: { metadataTitle: string }) => void = () => {};
+    render(<AffiliateLiteratureAdmin readPdfTitle={() => new Promise((resolve) => { finish = resolve; })} />);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Document"), { target: { files: [pdf("guide.pdf")] } });
+    });
+    fireEvent.change(titleInput(), { target: { value: "Typed while reading" } });
+    await act(async () => { finish({ metadataTitle: "Showroom Sales Guide" }); });
+    expect(titleInput().value).toBe("Typed while reading");
+  });
+
+  it("keeps the typed title when the PDF cannot be read, and still allows upload", async () => {
+    render(<AffiliateLiteratureAdmin readPdfTitle={async () => { throw new Error("bad xref"); }} />);
+    fireEvent.change(titleInput(), { target: { value: "My typed title" } });
+    await choose(pdf("1733840000000_damaged_brochure.pdf"));
+    expect(titleInput().value).toBe("My typed title");
+    expect(screen.queryByTestId("library-title-suggested")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Add to library/ }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(h.uploads).toHaveLength(1);
+    expect(h.uploads[0]).toMatchObject({ title: "My typed title", filename: "1733840000000_damaged_brochure.pdf" });
   });
 
   it("replaces its own untouched suggestion when a different file is chosen", async () => {
@@ -123,7 +160,7 @@ describe("upload form", () => {
     expect(titleInput().value).toBe("Second File");
   });
 
-  it("still lets a corrupt PDF be chosen, titled from its filename", async () => {
+  it("an unreadable PDF with a blank Title box is titled from its filename", async () => {
     render(<AffiliateLiteratureAdmin readPdfTitle={async () => { throw new Error("bad xref"); }} />);
     await choose(pdf("1733840000000_damaged_brochure.pdf"));
     expect(titleInput().value).toBe("Damaged Brochure");
