@@ -121,6 +121,7 @@ async function serverRejects(message: string) {
 const STALE_HARDWARE = "The Hardware Resources shipping quote no longer matches this order. Request a new quote.";
 const STALE_CABINET = "The shipping quote no longer matches this order. Request a new quote.";
 const EXPIRED = "Freight quote has expired. Request a new live shipping quote.";
+const MISSING_HARDWARE = "Request the current consolidated Hardware Resources shipping quote before submitting this order.";
 
 const fresh = (token: string) => ({ data: { quoteToken: token }, isError: false });
 
@@ -154,6 +155,23 @@ describe("checkout shipping quote refresh (Submit loop)", () => {
     await serverRejects(EXPIRED);
     expect(h.hardwareRefetch).toHaveBeenCalledTimes(2);
     expect(h.freightRefetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("fetches the hardware quote again when the server says none was sent", async () => {
+    renderCheckout();
+    await serverRejects(MISSING_HARDWARE);
+    expect(h.hardwareRefetch).toHaveBeenCalledTimes(1);
+    expect(h.toast.info).toHaveBeenCalledWith("Refreshing your verified shipping quote", expect.anything());
+    expect(h.toast.error).not.toHaveBeenCalled();
+    expect(submitButton().disabled).toBe(false);
+  });
+
+  it("shows the retry message when the missing hardware quote still cannot be fetched", async () => {
+    h.hardwareRefetch.mockResolvedValueOnce({ data: { quoteToken: null }, isError: false });
+    renderCheckout();
+    await serverRejects(MISSING_HARDWARE);
+    expect(screen.getByTestId("shipping-quote-refresh-failed")).toBeTruthy();
+    expect(submitButton().disabled).toBe(true);
   });
 
   it("shows the refreshing message and keeps Submit disabled until both quotes are back", async () => {
@@ -210,6 +228,7 @@ describe("shipping quote refresh helper", () => {
     expect(isStaleShippingQuoteError(STALE_HARDWARE)).toBe(true);
     expect(isStaleShippingQuoteError(STALE_CABINET)).toBe(true);
     expect(isStaleShippingQuoteError(EXPIRED)).toBe(true);
+    expect(isStaleShippingQuoteError(MISSING_HARDWARE)).toBe(true);
     expect(isStaleShippingQuoteError("A current approved Hardware Resources price is unavailable for PULL-1.")).toBe(false);
   });
 

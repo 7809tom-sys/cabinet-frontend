@@ -19,9 +19,13 @@ export const SHIPPING_QUOTE_REFRESH_FAILED =
  * - "The shipping quote no longer matches this order. Request a new quote."
  * - "The Hardware Resources shipping quote no longer matches this order. Request a new quote."
  * - "Freight quote has expired. Request a new live shipping quote." (either quote)
+ * - "Request the current consolidated Hardware Resources shipping quote before
+ *   submitting this order." (no hardware token was sent; fetching it again is
+ *   the fix, and if it still has none the customer sees the retry message)
  */
 export function isStaleShippingQuoteError(message: string | null | undefined): boolean {
-  return /shipping quote no longer matches|freight quote has expired/i.test(message ?? "");
+  return /shipping quote no longer matches|freight quote has expired|request the current consolidated hardware resources shipping quote/i
+    .test(message ?? "");
 }
 
 type RefetchResult = {
