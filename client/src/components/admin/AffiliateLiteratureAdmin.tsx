@@ -23,6 +23,7 @@ import {
 } from "@shared/libraryVisibility";
 import { toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
 import { shouldApplyTitleSuggestion, suggestLibraryTitle, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
+import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
 
 function formatBytes(value: number | null) {
   if (!value) return "—";
@@ -31,9 +32,12 @@ function formatBytes(value: number | null) {
 }
 
 export default function AffiliateLiteratureAdmin({
-  readPdfTitle,
+  readPdfTitle = readPdfTitleInBrowser,
 }: {
-  /** Reads a PDF's embedded Title and first line. Without one, the cleaned filename is suggested. */
+  /**
+   * Reads a PDF's embedded Title and first line. Defaults to the in-browser
+   * pdf.js reader, which loads only when a PDF is chosen. Tests pass their own.
+   */
   readPdfTitle?: PdfTitleReader;
 } = {}) {
   const fileRef = useRef<HTMLInputElement>(null);
