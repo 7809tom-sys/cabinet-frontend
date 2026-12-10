@@ -1139,6 +1139,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [layoutStarterOpen, setLayoutStarterOpen] = useState(false);
   const [layoutStarterRoom, setLayoutStarterRoom] = useState<RoomLayoutPopupRoom | null>(null);
   const [roomSizePromptOpen, setRoomSizePromptOpen] = useState(false);
+  const [roomSizeOffersAutoDesign, setRoomSizeOffersAutoDesign] = useState(false);
+  const [roomSizeStarterLayouts, setRoomSizeStarterLayouts] = useState<Array<{ id: string; name: string }>>([]);
   // Set only when a room layout was actually applied. Color, when still missing,
   // stays in front. Auto-Design never sets this, so it cannot open room size.
   const roomSizeAfterLayoutRef = useRef(false);
@@ -14155,6 +14157,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setMeasureMode(false);
     setLayoutStarterOpen(false);
     setMobilePanel(null);
+    setRoomSizeOffersAutoDesign(false);
+    setRoomSizeStarterLayouts([]);
     revealRoomSizePrompt();
     toast.success(`Blank bathroom room ready. Add cabinets or source-priced ${bathroomFixtureCatalogVendorLabel()} fixtures from Bathroom Fixtures.`);
   }, [annotations.length, applyRoom, furniture.length, island, layoutLocked, openings.length, placed.length, ponyWalls.length, revealRoomSizePrompt, sinks.length]);
@@ -26606,11 +26610,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     onApplyContinuousRoom={continuousWallsEnabled ? applyContinuousWallRoom : undefined}
                     onApplyRoom={(next) => {
                       applyRoom(next);
+                      setRoomType("kitchen");
                       setPolygonEditMode(Boolean(next.vertices?.length));
                       setDrawMode(false);
                       setMeasureMode(false);
+                      setRoomSizeOffersAutoDesign(true);
                       roomSizeAfterLayoutRef.current = true;
                     }}
+                    onShapeLayouts={setRoomSizeStarterLayouts}
               onLayoutSelected={handleRoomLayoutSelected}
               onBeginnerRoomApplied={() => setBeginnerFirstCabinetGuideOpen(false)}
 	                  />
@@ -27564,6 +27571,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                        setDrawMode(false);
 	                        setMeasureMode(false);
 	                        setLayoutStarterOpen(false);
+	                        setRoomSizeOffersAutoDesign(false);
+	                        setRoomSizeStarterLayouts([]);
 	                        revealRoomSizePrompt();
 	                        toast.success(`${preset.label} applied. Measure your actual closet and door opening before ordering.`);
 	                      });
@@ -27592,11 +27601,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               onApplyRoom={(next) => {
                 if (layoutLocked) return;
                 applyRoom(next);
+                setRoomType("kitchen");
                 setPolygonEditMode(Boolean(next.vertices?.length));
                 setDrawMode(false);
                 setMeasureMode(false);
+                setRoomSizeOffersAutoDesign(true);
                 roomSizeAfterLayoutRef.current = true;
               }}
+              onShapeLayouts={setRoomSizeStarterLayouts}
 	              onLayoutSelected={handleRoomLayoutSelected}
 	              onBeginnerRoomApplied={() => setBeginnerFirstCabinetGuideOpen(false)}
 	            />
@@ -27774,6 +27786,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         open={roomSizePromptOpen}
         room={room}
         minimumDepthIn={roomType === "closet" ? 24 : undefined}
+        starterLayouts={roomSizeOffersAutoDesign ? roomSizeStarterLayouts : []}
+        selectedLayoutId={selectedLayoutPresetId}
+        onLayoutChange={setSelectedLayoutPresetId}
+        autoDesign={roomSizeOffersAutoDesign ? {
+          enabled: autoDesignControl.enabled,
+          title: autoDesignControl.title,
+          note: autoDesignBlockedNote,
+          onClick: openAutoDesign,
+        } : undefined}
         onOpenChange={setRoomSizePromptOpen}
         onApply={(next) => {
           applyRoom(next);
