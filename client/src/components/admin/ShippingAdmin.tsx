@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { Plus, Trash2, Truck, Plug, ShieldCheck, Activity, X, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, PackageSearch, Search } from "lucide-react";
 import FreightTestLab from "./FreightTestLab";
+import CountertopBillingStatesCard from "./CountertopBillingStatesCard";
 import { PelicanCatalogWeightCompare } from "@/components/shipping/ShippingQuoteBox";
 import { isValidZipPrefix, normalizeZipPrefix, parseZipPrefixes, serializeZipPrefixes } from "@/lib/shippingZipPrefixes";
 import { pagedRows } from "@/lib/vendorCatalogFilter";
@@ -435,6 +436,7 @@ export default function ShippingAdmin() {
   return (
     <div className="space-y-6">
       <HardwareResourcesShippingProfile />
+      <CountertopBillingStatesCard />
       {/* ── Shipping mode + live provider ─────────────────────────────── */}
       <Card id="shipping-live-provider">
         <CardHeader>

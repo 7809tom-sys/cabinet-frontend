@@ -59,6 +59,8 @@ import { isStagingTestHost } from "@shared/stagingTestMode";
 import { PreviewPurchasesDisabledNotice } from "@/components/order/PreviewPurchasesDisabledNotice";
 import { purchasesDisabled } from "@/lib/previewPurchaseGuard";
 import { optionalPositiveFreightId } from "@shared/freight";
+import { COUNTERTOP_PENDING_COPY, countertopAmountsForOrder, countertopTotalCents } from "@shared/countertopBilling";
+import { useCountertopAutoBill } from "@/lib/countertopBillingProcedures";
 import {
   SHIPPING_QUOTE_REFRESHED_DESCRIPTION,
   SHIPPING_QUOTE_REFRESHED_TITLE,
@@ -757,6 +759,31 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   const taxInfo = taxRateQuery.data ?? null;
   const taxAmount = taxInfo && discountedTotal > 0 ? Number((discountedTotal * taxInfo.rate).toFixed(2)) : 0;
   const grandTotal = discountedTotal + taxAmount + knownShippingCents / 100;
+
+  // Countertop billing by delivery state. Unless an admin has ticked the
+  // delivery state, the countertop is an estimate: the order payment leaves out
+  // the countertop, its shipping and the tax on it until the price is confirmed.
+  // The server makes the same calculation and is what Stripe actually charges.
+  const countertopAutoBill = useCountertopAutoBill(taxState);
+  const countertopEstimate = useMemo(() => countertopAmountsForOrder({
+    lineItems: pricedLines.map((line) => ({
+      productKind: line.cartProductKind ?? null,
+      category: line.cartCategory ?? null,
+      description: line.description,
+      qty: line.qty,
+      linePrice: line.linePrice,
+    })),
+    totalAmount: total,
+    discountCents: couponDiscountCents,
+    taxAmount,
+    taxState: taxState || null,
+    deliveryMethod,
+    shippingState: taxState || null,
+    zip: zipDebounced,
+  }), [pricedLines, total, couponDiscountCents, taxAmount, taxState, deliveryMethod, zipDebounced]);
+  const countertopPending = countertopEstimate != null && !countertopAutoBill;
+  const countertopPendingCents = countertopPending && countertopEstimate ? countertopTotalCents(countertopEstimate) : 0;
+  const dueNowTotal = Math.max(0, grandTotal - countertopPendingCents / 100);
 
   // A cart edit can take the subtotal below the coupon minimum. Drop the
   // preview rather than showing a discount the server will refuse.
@@ -1530,6 +1557,26 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
           </div>
         )}
 
+        {/* Countertop pending confirmation: shown as an estimate, not billed now. */}
+        {countertopPending && countertopEstimate && (
+          <div className="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-200" data-testid="countertop-pending-notice">
+            <p>{COUNTERTOP_PENDING_COPY}</p>
+            <div className="flex items-center justify-between">
+              <span>Countertop estimate, not billed now</span>
+              <span className="tabular-nums">-${(countertopPendingCents / 100).toFixed(2)}</span>
+            </div>
+            {taxInfo && discountedTotal > 0 && (
+              <div className="flex items-center justify-between font-semibold" data-testid="countertop-due-now">
+                <span>Due now</span>
+                <span className="tabular-nums">${dueNowTotal.toFixed(2)}</span>
+              </div>
+            )}
+          </div>
+        )}
+        {countertopEstimate && countertopAutoBill && (
+          <p className="text-xs text-muted-foreground" data-testid="countertop-billed-note">The countertop and its shipping are billed with this order.</p>
+        )}
+
         {/* No state selected — merchandise plus any live shipping already returned. */}
         {!taxInfo && discountedTotal > 0 && (
           <div className="flex items-center justify-between border-t border-border pt-3">
@@ -1915,7 +1962,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
           size="lg"
           className="w-full bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]/90 font-semibold"
         >
-          {createReq.isPending ? t("or_submitting") : `${t("or_submit_request")}${grandTotal > 0 ? ` · $${grandTotal.toFixed(2)}` : ""}`}
+          {createReq.isPending ? t("or_submitting") : `${t("or_submit_request")}${dueNowTotal > 0 ? ` · $${dueNowTotal.toFixed(2)}` : ""}`}
         </Button>
       </div>
     </div>
