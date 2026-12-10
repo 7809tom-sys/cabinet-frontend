@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GUIDED_ROOM_WORKFLOW_STEPS, guidedRoomWorkflowStepState, numberedLayoutTile, RoomLayoutStarter, roomFromSeededShape, type SeededLayout } from "./RoomLayoutStarter";
+import { GUIDED_ROOM_WORKFLOW_STEPS, guidedRoomWorkflowStepState, missingLayoutZoneNote, numberedLayoutTile, RoomLayoutStarter, roomFromSeededShape, type SeededLayout } from "./RoomLayoutStarter";
 
 const usePresetsQuery = vi.fn();
 const useEligibleCatalogQuery = vi.fn();
@@ -55,11 +55,45 @@ describe("roomFromSeededShape", () => {
     expect(room.openWallPath).toBeUndefined();
   });
 
-  it("keeps the guided flow in floorplan, layout, design, summary order", () => {
+  it("keeps the public room-planner step labels, and does not render that bar in the designer starter", () => {
+    // The public /room-layouts page still uses these labels. The designer popup does not.
     expect(GUIDED_ROOM_WORKFLOW_STEPS.map(({ label }) => label)).toEqual(["Floorplan", "Pick a layout", "Design your kitchen", "Summary"]);
     expect(guidedRoomWorkflowStepState(3, 2)).toEqual({ active: false, complete: true });
     expect(guidedRoomWorkflowStepState(3, 3)).toEqual({ active: true, complete: false });
     expect(guidedRoomWorkflowStepState(3, 4)).toEqual({ active: false, complete: false });
+
+    usePresetsQuery.mockReturnValue({
+      data: {
+        roomShapes: [{
+          id: "rectangle",
+          name: "Rectangle",
+          description: "A simple four-wall room.",
+          roomType: "kitchen",
+          geometryTemplate: {},
+          defaultDimensions: { width: 144, depth: 120, ceilingHeight: 96 },
+        }],
+        layouts: [{
+          id: "one-wall",
+          roomShapePresetId: "rectangle",
+          name: "One wall",
+          description: "A beginner layout.",
+          minimumWidth: 96,
+          minimumDepth: 96,
+        }],
+      },
+      isLoading: false,
+      error: null,
+    });
+    useEligibleCatalogQuery.mockReturnValue({ data: undefined, isFetching: false });
+    render(createElement(RoomLayoutStarter, {
+      selectedStyleId: null,
+      selectedDistributorId: null,
+      onApplyRoom: vi.fn(),
+    }));
+    expect(screen.queryByLabelText("Guided kitchen design progress")).toBeNull();
+    expect(screen.queryByRole("button", { name: /floorplan/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /design your kitchen/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /apply room shape and continue/i })).toBeTruthy();
   });
 
   it("gives real layouts stable one-based tile numbers", () => {
@@ -191,5 +225,103 @@ describe("roomFromSeededShape", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /apply room shape and continue/i }));
     expect(onBeginnerRoomApplied).toHaveBeenCalledTimes(1);
+  });
+
+  const kitchenPresets = {
+    data: {
+      roomShapes: [{
+        id: "rectangle",
+        name: "Rectangle",
+        description: "A simple four-wall room.",
+        roomType: "kitchen",
+        geometryTemplate: {},
+        defaultDimensions: { width: 144, depth: 120, ceilingHeight: 96 },
+      }],
+      layouts: [{
+        id: "one-wall",
+        roomShapePresetId: "rectangle",
+        name: "One-Wall Kitchen",
+        description: "Cabinets on a single wall.",
+        minimumWidth: 96,
+        minimumDepth: 96,
+      }],
+    },
+    isLoading: false,
+    error: null,
+  };
+
+  it("names only the zones with no catalog match, and stays quiet otherwise", () => {
+    expect(missingLayoutZoneNote([
+      { label: "Base cabinet run", candidateCount: 4 },
+      { label: "Sink base", candidateCount: 0 },
+      { label: "Wall cabinet", candidateCount: 2 },
+    ])).toBe("No sink base in this style, you'll pick one manually.");
+    expect(missingLayoutZoneNote([
+      { label: "Sink base", candidateCount: 0 },
+      { label: "Wall cabinet", candidateCount: 0 },
+    ])).toBe("No sink base or wall cabinet in this style, you'll pick one manually.");
+    expect(missingLayoutZoneNote([
+      { label: "Base cabinet run", candidateCount: 0 },
+      { label: "Sink base", candidateCount: 0 },
+      { label: "Wall cabinet", candidateCount: 0 },
+    ])).toBe("No base cabinet run, sink base, or wall cabinet in this style, you'll pick one manually.");
+    expect(missingLayoutZoneNote([
+      { label: "Sink base", candidateCount: 4 },
+      { label: "Wall cabinet", candidateCount: 1 },
+    ])).toBeNull();
+
+    usePresetsQuery.mockReturnValue(kitchenPresets);
+    useEligibleCatalogQuery.mockReturnValue({
+      data: {
+        zones: [
+          { zoneKey: "base", label: "Base cabinet run" },
+          { zoneKey: "sink", label: "Sink base" },
+          { zoneKey: "wall", label: "Wall cabinet" },
+        ],
+        candidatesByZone: { base: [1, 2, 3, 4], sink: [], wall: [1] },
+      },
+      isFetching: false,
+    });
+    render(createElement(RoomLayoutStarter, {
+      selectedStyleId: 1,
+      selectedDistributorId: 1,
+      onApplyRoom: vi.fn(),
+    }));
+    expect(useEligibleCatalogQuery).toHaveBeenCalled();
+    expect(useEligibleCatalogQuery.mock.calls.some((call) => (call[1] as { enabled?: boolean } | undefined)?.enabled === true)).toBe(true);
+    expect(screen.getByTestId("room-layout-missing-zones").textContent).toBe("No sink base in this style, you'll pick one manually.");
+    expect(screen.queryByText("Design summary")).toBeNull();
+    expect(screen.queryByText(/real SKU/i)).toBeNull();
+    expect(screen.queryByText(/choose a door style/i)).toBeNull();
+
+    cleanup();
+    usePresetsQuery.mockReturnValue(kitchenPresets);
+    useEligibleCatalogQuery.mockReturnValue({
+      data: {
+        zones: [
+          { zoneKey: "base", label: "Base cabinet run" },
+          { zoneKey: "sink", label: "Sink base" },
+        ],
+        candidatesByZone: { base: [1], sink: [1, 2] },
+      },
+      isFetching: false,
+    });
+    render(createElement(RoomLayoutStarter, {
+      selectedStyleId: 1,
+      selectedDistributorId: 1,
+      onApplyRoom: vi.fn(),
+    }));
+    expect(screen.queryByTestId("room-layout-missing-zones")).toBeNull();
+
+    cleanup();
+    usePresetsQuery.mockReturnValue(kitchenPresets);
+    useEligibleCatalogQuery.mockReturnValue({ data: undefined, isFetching: true });
+    render(createElement(RoomLayoutStarter, {
+      selectedStyleId: 1,
+      selectedDistributorId: 1,
+      onApplyRoom: vi.fn(),
+    }));
+    expect(screen.queryByTestId("room-layout-missing-zones")).toBeNull();
+    expect(screen.queryByText(/choose a door style/i)).toBeNull();
   });
 });

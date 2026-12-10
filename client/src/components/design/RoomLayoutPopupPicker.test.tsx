@@ -25,16 +25,22 @@ function rendersAfter(later: Element, earlier: Element) {
   return Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
+function buttonLabels() {
+  return screen.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim());
+}
+
 describe("RoomLayoutPopupPicker", () => {
   it("opens collapsed with only the three room buttons", () => {
     setup();
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Bathroom", "Kitchen", "Closet"]);
+    expect(buttonLabels()).toEqual(["Bathroom", "Kitchen", "Closet"]);
     expect(screen.getByTestId("room-layout-popup-kitchen").getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByTestId("kitchen-body")).toBeNull();
     expect(screen.queryByTestId("room-layout-popup-auto-design")).toBeNull();
+    expect(screen.queryByTestId("room-layout-popup-back")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
   });
 
-  it("Kitchen shows the kitchen layouts and then the Auto-Design last step; switching and back work", () => {
+  it("Kitchen shows the kitchen layouts and then the Auto-Design last step; switching rooms works", () => {
     setup();
     fireEvent.click(screen.getByTestId("room-layout-popup-kitchen"));
     expect(screen.getByTestId("room-layout-popup-kitchen").getAttribute("aria-expanded")).toBe("true");
@@ -43,14 +49,16 @@ describe("RoomLayoutPopupPicker", () => {
     expect(trigger).toBeTruthy();
     // The room shapes and starter layouts come first; Auto-Design is the last step.
     expect(rendersAfter(trigger, screen.getByTestId("kitchen-body"))).toBe(true);
-    expect(screen.getByTestId("room-layout-popup-auto-design-wrap").textContent).toContain("Last step");
+    const banner = screen.getByTestId("room-layout-popup-auto-design-wrap").textContent ?? "";
+    expect(banner).toContain("Last step");
+    expect(banner).toContain("Fills this plan once your door style is set.");
+    expect(banner).not.toContain("Your room shape above");
+    expect(screen.queryByTestId("room-layout-popup-back")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     fireEvent.click(screen.getByTestId("room-layout-popup-closet"));
     expect(screen.getByTestId("closet-body")).toBeTruthy();
     expect(screen.queryByTestId("kitchen-body")).toBeNull();
     expect(screen.queryByTestId("room-layout-popup-auto-design")).toBeNull();
-    fireEvent.click(screen.getByTestId("room-layout-popup-back"));
-    expect(screen.queryByTestId("closet-body")).toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(3);
   });
 
   it("never puts Auto-Design above the room plan it is meant to design", () => {
@@ -80,5 +88,11 @@ describe("RoomLayoutPopupPicker", () => {
     expect(src).toContain("<RoomLayoutPopupPicker");
     expect(src).toContain("setTimeout(openAutoDesign, 120)");
     expect(src).toContain("enabled: autoDesignControl.enabled");
+    expect(src).toContain("onRoomChange={setLayoutStarterRoom}");
+    expect(src).toContain("Pick a room type to get started.");
+    expect(src).toContain("max-w-[min(600px,calc(100%-1.5rem))]");
+    expect(src).toContain("max-w-[min(720px,calc(100%-1.5rem))]");
+    expect(src).not.toContain("Choose an existing room shape or build every connected wall");
+    expect(src).not.toContain("sm:max-w-6xl");
   });
 });

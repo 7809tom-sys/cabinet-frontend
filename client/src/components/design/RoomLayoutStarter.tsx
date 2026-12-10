@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, LayoutPanelTop, Loader2, Ruler, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { trpc } from "@/lib/trpc";
@@ -41,6 +40,21 @@ export function guidedRoomWorkflowStepState(activeStep: number, step: number) {
 export function numberedLayoutTile(layouts: SeededLayout[], layoutId: string) {
   const index = layouts.findIndex((layout) => layout.id === layoutId);
   return index < 0 ? null : index + 1;
+}
+
+/** One sentence for zones the selected style cannot fill. Null when every zone has a candidate. */
+export function missingLayoutZoneNote(zones: Array<{ label: string; candidateCount: number }>): string | null {
+  const missing = zones
+    .filter((zone) => zone.candidateCount === 0)
+    .map((zone) => zone.label.trim().toLowerCase())
+    .filter(Boolean);
+  if (!missing.length) return null;
+  const list = missing.length === 1
+    ? missing[0]
+    : missing.length === 2
+      ? `${missing[0]} or ${missing[1]}`
+      : `${missing.slice(0, -1).join(", ")}, or ${missing[missing.length - 1]}`;
+  return `No ${list} in this style, you'll pick one manually.`;
 }
 
 type NormalizedVertex = { x: number; y: number };
@@ -119,7 +133,6 @@ export function RoomLayoutStarter({
   const { data, isLoading, error } = trpc.roomLayouts.presets.useQuery({ roomType: "kitchen" });
   const [shapeId, setShapeId] = useState<string | null>(null);
   const [layoutId, setLayoutId] = useState<string | null>(null);
-  const [workflowStage, setWorkflowStage] = useState<1 | 2 | 3 | 4>(1);
   const [startMode, setStartMode] = useState<"starter" | "continuous">("starter");
   const showContinuousWallComingSoon = !onApplyContinuousRoom && Boolean(continuousWallComingSoonMessage?.trim());
 
@@ -151,6 +164,13 @@ export function RoomLayoutStarter({
     { enabled: canResolveCatalog },
   );
 
+  const missingZoneNote = !catalogLoading && canResolveCatalog && catalogData
+    ? missingLayoutZoneNote((catalogData.zones ?? []).map((zone: { zoneKey: string; label: string }) => {
+      const candidatesByZone = catalogData.candidatesByZone as Record<string, unknown[]>;
+      return { label: zone.label, candidateCount: (candidatesByZone[zone.zoneKey] ?? []).length };
+    }))
+    : null;
+
   if (isLoading) {
     return <div className="flex items-center gap-2 rounded-xl border bg-muted/30 px-4 py-5 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading room layouts…</div>;
   }
@@ -159,22 +179,14 @@ export function RoomLayoutStarter({
   }
 
   return (
-    <Card className="border-primary/20 bg-card shadow-none">
-      <CardHeader className="space-y-1 px-3 py-2">
-        <div className="flex items-center gap-2 text-primary"><Sparkles className="h-3.5 w-3.5" /><span className="text-[11px] font-semibold uppercase tracking-[0.14em]">Fast start</span></div>
-        <div className="grid grid-cols-4 gap-1 rounded-md border bg-muted/35 p-0.5" aria-label="Guided kitchen design progress">
-          {GUIDED_ROOM_WORKFLOW_STEPS.map(({ step, label }) => {
-            const { active, complete } = guidedRoomWorkflowStepState(workflowStage, step);
-            return <button key={step} type="button" onClick={() => setWorkflowStage(step)} className={`min-w-0 truncate rounded px-1 py-1 text-center text-[11px] font-semibold leading-tight transition-colors ${active ? "bg-primary text-primary-foreground shadow-sm" : complete ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-background"}`}>
-              {complete ? "✓ " : `${step}. `}{label}
-            </button>;
-          })}
-        </div>
+    <Card className="gap-0 border-primary/20 bg-card py-0 shadow-none">
+      <CardHeader className="gap-0 space-y-0 px-2.5 py-2">
+        <div className="flex items-center gap-1.5 text-primary"><Sparkles className="h-3.5 w-3.5" /><span className="text-[11px] font-semibold uppercase leading-4 tracking-[0.14em]">Fast start</span></div>
       </CardHeader>
-      <CardContent className="space-y-2 px-3 pb-3 pt-0">
+      <CardContent className="space-y-1.5 px-2.5 pb-2.5 pt-0">
         {onApplyContinuousRoom ? (
-          <section className="flex items-center gap-2 rounded-md border bg-background px-2 py-1.5" aria-label="Room design mode">
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{startMode === "continuous" ? "Advanced continuous walls" : "Easy room shapes"}</span>
+          <section className="flex items-center gap-2 rounded-md border bg-background px-2 py-1" aria-label="Room design mode">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold leading-4">{startMode === "continuous" ? "Advanced continuous walls" : "Easy room shapes"}</span>
             <span className={`shrink-0 text-[10px] font-bold uppercase tracking-wide ${startMode === "continuous" ? "text-[#9a6717]" : "text-primary"}`}>{startMode === "continuous" ? "Advanced" : "Beginner"}</span>
             <Switch
               checked={startMode === "continuous"}
@@ -183,24 +195,24 @@ export function RoomLayoutStarter({
             />
           </section>
         ) : showContinuousWallComingSoon ? (
-          <section className="rounded-xl border border-amber-300/80 bg-amber-50/70 p-3 shadow-sm" aria-label="Continuous walls availability">
-            <div className="flex items-start gap-3">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-[#9a6717]"><Ruler className="h-4 w-4" /></div>
+          <section className="rounded-lg border border-amber-300/80 bg-amber-50/70 px-2 py-1.5" aria-label="Continuous walls availability">
+            <div className="flex items-start gap-2">
+              <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-amber-100 text-[#9a6717]"><Ruler className="h-3.5 w-3.5" /></div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-sm font-semibold text-amber-950">Continuous walls are coming soon</span>
+                  <span className="text-sm font-semibold leading-4 text-amber-950">Continuous walls are coming soon</span>
                   <span className="text-[10px] font-bold uppercase tracking-wide text-[#9a6717]">Coming soon</span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-amber-900">{continuousWallComingSoonMessage}</p>
+                <p className="text-xs leading-4 text-amber-900">{continuousWallComingSoonMessage}</p>
               </div>
             </div>
           </section>
         ) : null}
         <div key={startMode} className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200">
         {startMode === "continuous" && onApplyContinuousRoom ? (
-          <section className="space-y-2 rounded-xl border border-[#b98d3e]/40 bg-amber-50/40 p-3">
-            <div className="flex items-center gap-2 text-sm font-semibold"><Ruler className="h-4 w-4 text-[#b98d3e]" /> Build walls continuously</div>
-            <p className="text-xs leading-relaxed text-muted-foreground">Advanced measured-wall mode. Use the wall attributes and exact turns here; beginner room shapes remain unchanged.</p>
+          <section className="space-y-1.5 rounded-lg border border-[#b98d3e]/40 bg-amber-50/40 p-2">
+            <div className="flex items-center gap-1.5 text-sm font-semibold leading-4"><Ruler className="h-3.5 w-3.5 text-[#b98d3e]" /> Build walls continuously</div>
+            <p className="text-xs leading-4 text-muted-foreground">Advanced measured-wall mode. Use the wall attributes and exact turns here; beginner room shapes remain unchanged.</p>
             <WallBuilder
               wallHeightIn={wallHeightIn}
               blockedReason={continuousWallBlockedReason}
@@ -217,7 +229,7 @@ export function RoomLayoutStarter({
             {roomShapes.map((shape) => {
               const active = shape.id === shapeId;
               return (
-                <button key={shape.id} type="button" onClick={() => { setShapeId(shape.id); setWorkflowStage(2); }}
+                <button key={shape.id} type="button" onClick={() => setShapeId(shape.id)}
                   className={`rounded-md border px-2 py-1.5 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-background hover:border-primary/50"}`}>
                   <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{shape.name}</span>{active ? <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> : null}</div>
                   {shape.description ? <p className="truncate text-[11px] leading-4 text-muted-foreground">{shape.description}</p> : null}
@@ -234,7 +246,7 @@ export function RoomLayoutStarter({
               const active = layout.id === layoutId;
               const layoutNumber = numberedLayoutTile(availableLayouts, layout.id) ?? 1;
               return (
-                <button key={layout.id} type="button" onClick={() => { setLayoutId(layout.id); setWorkflowStage(3); }}
+                <button key={layout.id} type="button" onClick={() => setLayoutId(layout.id)}
                   className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-background hover:border-primary/50"}`}>
                   <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{layoutNumber}</span>
                   <span className="shrink-0 text-sm font-semibold">{layout.name}</span>
@@ -246,26 +258,13 @@ export function RoomLayoutStarter({
           </div>
         </section>
 
-        <section className="rounded-md border bg-background/80 px-2 py-1.5">
-          <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold">Design summary</span>{catalogLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" /> : null}</div>
-          {!canResolveCatalog ? <p className="text-[11px] leading-4 text-muted-foreground">Choose a door style first to view real orderable SKU options for this layout.</p> : null}
-          {canResolveCatalog && catalogData ? (
-            <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-3">
-              {catalogData.zones.map((zone) => {
-                const candidatesByZone = catalogData.candidatesByZone as Record<string, unknown[]>;
-                const candidates = candidatesByZone[zone.zoneKey] ?? [];
-                return <div key={zone.zoneKey} className="flex items-center justify-between gap-2 text-[11px]"><span className="font-medium">{zone.label}</span><Badge variant={candidates.length ? "secondary" : "outline"} className="px-1.5 py-0 text-[10px]">{candidates.length ? `${candidates.length} real SKU option${candidates.length === 1 ? "" : "s"}` : "Choose manually"}</Badge></div>;
-              })}
-            </div>
-          ) : null}
-        </section>
+        {missingZoneNote ? <p data-testid="room-layout-missing-zones" className="text-xs leading-4 text-amber-900">{missingZoneNote}</p> : null}
 
-        <Button className="sticky bottom-0 z-10 w-full" disabled={!selectedShape || !selectedLayout} onClick={() => {
+        <Button className="sticky bottom-0 z-10 h-9 w-full" disabled={!selectedShape || !selectedLayout} onClick={() => {
           if (!selectedShape || !selectedLayout) return;
           onApplyRoom(roomFromSeededShape(selectedShape));
           onLayoutSelected?.(selectedLayout.id);
           onBeginnerRoomApplied?.();
-          setWorkflowStage(4);
         }}>
           Apply room shape and continue
         </Button>
