@@ -21,6 +21,7 @@ import {
   dim,
   isCornerCabinet,
   isFillerItem,
+  isOverRangeMicrowave,
   isPanelItem,
   isRangeOrOven,
   isSinkBaseCabinet,
@@ -137,7 +138,9 @@ function fillerTouchesCornerJoin(item: PlacedCabinet, room: RoomData): boolean {
 function blocksLayer(item: PlacedCabinet, layer: FillerLayer): boolean {
   if (item.placement === "tall") return true;
   if (layer === "base") return item.placement === "base" || item.placement === "appliance";
-  return item.placement === "wall" || /hood/i.test(item.masterCode ?? "");
+  // The microwave is a fixed member of the upper run. A filler beside it closes
+  // that seam; it is not a second board on the run past the appliance.
+  return item.placement === "wall" || /hood/i.test(item.masterCode ?? "") || isOverRangeMicrowave(item);
 }
 
 /**

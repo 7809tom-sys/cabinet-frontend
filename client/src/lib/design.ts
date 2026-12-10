@@ -9582,7 +9582,16 @@ export function freeSegmentsOnWall(
     // A refrigerator occupies the standard upper-cabinet elevation band. Normal
     // wall-run sequencing must reserve that span, while a dedicated refrigerator
     // wall cabinet may deliberately share it above the appliance.
-    if (layer === "wall") return pl === "wall" || isRangeHoodPlacement(item) || (reserveUpperZone && isRefrigerator(item));
+    if (layer === "wall") {
+      if (pl === "wall" || isRangeHoodPlacement(item) || (reserveUpperZone && isRefrigerator(item))) return true;
+      // An over-the-range microwave hangs in the upper band. A full-height wall
+      // cabinet shares that band, so the microwave is a run member: the gap
+      // beside it is a real seam, not open wall the run can tile through.
+      // A short bridge sits on the microwave and does not share its elevation,
+      // so it can still occupy the same plan span.
+      if (candidate != null && isOverRangeMicrowave(item) && verticalEnvelopesOverlap(candidate, item)) return true;
+      return false;
+    }
     // base/appliance share the floor layer
     return pl === "base" || pl === "appliance";
   };
