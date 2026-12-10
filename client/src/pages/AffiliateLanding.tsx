@@ -80,7 +80,7 @@ export default function AffiliateLanding() {
               </div>
             </div>
             <div className="mt-8 max-w-xl text-white">
-              <AffiliateOperatorNotice />
+              <AffiliateOperatorNotice onDark />
               <p className="mt-3 text-sm text-white/70">
                 Read the <a href="/affiliate-agreement" className="underline underline-offset-4">Affiliate Agreement</a> before you pay. Applying stays free.
               </p>
@@ -171,7 +171,7 @@ export default function AffiliateLanding() {
               <div className="text-sm text-muted-foreground mt-2">Average kitchen order margin</div>
             </div>
             <div className="text-center">
-              <div className="font-serif text-4xl md:text-5xl font-bold text-[var(--color-gold)]">
+              <div className="font-serif text-4xl md:text-5xl font-bold text-[var(--color-gold-ink)]">
                 $0
               </div>
               <div className="text-sm text-muted-foreground mt-2">Inventory or shipping costs</div>

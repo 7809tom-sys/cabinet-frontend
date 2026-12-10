@@ -245,7 +245,7 @@ export function TopNav() {
               CD
             </div>
             <span className="font-serif text-xl font-bold text-[var(--color-navy)] dark:text-foreground">
-              Cabinet<span className="text-[var(--color-gold)]">Dealz</span>
+              Cabinet<span className="text-[var(--color-gold-ink)]">Dealz</span>
             </span>
           </Link>
         )}
@@ -437,10 +437,10 @@ export function TopNav() {
               </Button>
             </div>
           ) : (
-            <Link href="/signin">
+            <Link href="/signin" className="hidden xl:flex">
               <Button
                 size="sm"
-                className="hidden xl:flex bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
+                className="bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
               >
                 {t("nav_sign_in")}
               </Button>

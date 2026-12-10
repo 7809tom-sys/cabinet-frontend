@@ -50,7 +50,7 @@ export function SiteFooter() {
 
           {/* Tools */}
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-3">{t("home_footer_col_tools")}</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">{t("home_footer_col_tools")}</div>
             <ul className="space-y-2 text-sm">
               {[
                 { label: t("nav_all_cabinets"), href: "/catalog" },
@@ -77,7 +77,7 @@ export function SiteFooter() {
 
           {/* Portals */}
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-3">{t("home_footer_col_portals")}</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">{t("home_footer_col_portals")}</div>
             <ul className="space-y-2 text-sm">
               {[
                 { label: t("nav_supplier_portal"), href: "/distributor" },
@@ -102,7 +102,7 @@ export function SiteFooter() {
 
           {/* Legal */}
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/40 mb-3">Legal</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">Legal</div>
             <ul className="space-y-2 text-sm">
               {[
                 { label: "Shipping Policy", href: "/shipping-policy" },
@@ -123,7 +123,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/40">
+        <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/60">
           <span>&copy; {new Date().getFullYear()} CabinetDealz. {t("footer_rights")}</span>
           <span>{t("home_footer_members_only")}</span>
         </div>
