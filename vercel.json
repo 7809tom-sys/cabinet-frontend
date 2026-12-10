@@ -33,7 +33,7 @@
     { "source": "/sitemap.xml", "destination": "https://cabinet-backend-production-2670.up.railway.app/sitemap.xml" },
     { "source": "/store/:path*", "destination": "https://cabinet-backend-production-2670.up.railway.app/_shell/store/:path*" },
     { "source": "/3d/:token", "destination": "https://cabinet-backend-production-2670.up.railway.app/_shell/3d/:token" },
-    { "source": "/:path((?!assets/|api/|manus-storage/).*)", "destination": "/index.html" }
+    { "source": "/:path((?!assets/|api/|manus-storage/|\\.well-known/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
