@@ -49,6 +49,7 @@ import { normalizeBridgeBoards } from "./bridgeHalfInchFillers";
 import { fillGapsUnderOneAndAHalf } from "./subOneAndHalfFiller";
 import { planAutoDesignBaseSegment } from "./autoDesignSeamFillers";
 import { removeIllegalFillers } from "./fillerPlacementRule";
+import { closeOverRangeMicrowaveSideGaps } from "./overRangeMicrowaveFiller";
 import { applyFramelessDoorClearanceFillers } from "./framelessDoorClearance";
 import {
   effectiveSmallGapFillerMaxIn,
@@ -1103,6 +1104,11 @@ export function applyDesignerLayoutRules(input: {
     });
   }
   placed = normalizeInstalledFillersToAdjacentCabinets(placed, input.room);
+  // The upper run beside an over-the-range microwave closes on whichever side
+  // is open. This is a seam against the appliance, not a filler at a run end.
+  placed = closeOverRangeMicrowaveSideGaps({
+    placed, room: input.room, fillers: input.fillers, styleId: input.styleId, makeUid: input.makeUid,
+  }).placed;
   // Owner rule: a filler is only ever a front-face board closing a cabinet-to-
   // cabinet, cabinet-to-wall, or cabinet-to-appliance gap. A board cut against a
   // refrigerator end panel, on a run's open outside face, or straight through a

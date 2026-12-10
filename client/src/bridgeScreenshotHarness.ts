@@ -18,10 +18,16 @@ import {
   type AutoDesignLayoutSuccess,
 } from "@/lib/autoDesignLayout";
 import type { AutoDesignInputs } from "@/lib/autoDesignAutoBuild";
+import { emptyAutoDesignIntake } from "@/lib/autoDesignFifteenRules";
 import {
   DEFAULT_ROOM,
+  cabinetWall,
   clampCabinetsToRoom,
+  isFillerItem,
+  isOverRangeMicrowave,
   isRangeOrOven,
+  wallRunOffset,
+  wallRunSpan,
   normalizeBlindCornerDoorSides,
   normalizeLCornerDepths,
   normalizeRefrigeratorBayUppers,
@@ -329,9 +335,116 @@ function cabinetWallOrTop(cabinet: PlacedCabinet): string {
   return cabinet.wallId ?? "top";
 }
 
+/** Galley: refrigerator on the left, 30" range and over-range microwave to its right. */
+function buildMicrowaveGapKitchen(): { run: AutoDesignLayoutSuccess; room: RoomData } {
+  const styleId = "330014";
+  const pack = catalog[styleId]!;
+  const room: RoomData = { width: 132, depth: 108, ceilingHeight: 96 };
+  let uid = 0;
+  const appliance = (code: string, w: number, d: number, h: number) => ({
+    id: 0, masterCode: code, description: code, category: "Appliance", subCategory: "Appliance",
+    width: String(w), depth: String(d), height: String(h), placement: "appliance",
+  }) as DesignCabinet;
+  const run = runAutoDesignLayout({
+    input: {
+      layoutType: "galley",
+      originCorner: "left",
+      runDirection: "right",
+      wallCabinetHeightIn: 30,
+      sink: { wallLabel: "Wall 3", centerOffsetIn: 66 },
+      sinkBaseWidthIn: 36,
+      sinkBaseKind: "regular",
+      stove: { wallLabel: "Wall 1", centerOffsetIn: 66 },
+      dishwasher: null,
+      skipDishwasher: true,
+      refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 24 },
+      refrigeratorWidthIn: 36,
+      refrigeratorPanels: "both",
+      refrigeratorEnclosure: "cabinet-above",
+      overRangeAnswer: "microwave-bridge",
+      intake: { ...emptyAutoDesignIntake(), construction: "new", islandOrPeninsula: "none", preferences: [] },
+      kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
+    } as AutoDesignInputs,
+    room,
+    openings: [],
+    baseCatalog: pack.base,
+    wallCatalog: pack.wall,
+    fillers: pack.accessory,
+    appliancePalette: [
+      appliance("RANGE-30", 30, 25, 36),
+      appliance("FRIDGE-36", 36, 30, 70),
+      appliance("MW-30", 30, 15, 16),
+    ],
+    refrigeratorCaps: mergeAutoDesignRefrigeratorCaps(pack.wall, []),
+    refrigeratorEndPanels: (pack as { surround?: { endPanels?: DesignCabinet[] } }).surround?.endPanels ?? [],
+    panelCatalog: [...pack.accessory, ...((pack as { surround?: { endPanels?: DesignCabinet[] } }).surround?.endPanels ?? [])],
+    styleId: Number(styleId),
+    makeUid: () => `otr-shot-${++uid}`,
+  } as never);
+  if (!run.ok) throw new Error(run.message);
+  return { run, room };
+}
+
+function withoutMicrowaveSideFillers(placed: PlacedCabinet[], room: RoomData): PlacedCabinet[] {
+  const microwave = placed.find((item) => isOverRangeMicrowave(item));
+  if (!microwave) return placed;
+  const wall = cabinetWall(microwave, room);
+  const start = wallRunOffset(microwave, wall, room);
+  const end = start + wallRunSpan(microwave, wall, room);
+  return placed.filter((item) => {
+    if (!isFillerItem(item) || item.placement !== "wall" || cabinetWall(item, room) !== wall) return true;
+    const at = wallRunOffset(item, wall, room);
+    const itemEnd = at + wallRunSpan(item, wall, room);
+    const besideMicrowave = Math.abs(at - end) < 6 || Math.abs(itemEnd - start) < 6;
+    return !besideMicrowave;
+  });
+}
+
+async function runMicrowaveGapShot(caption: HTMLElement, root: HTMLElement) {
+  const before = new URLSearchParams(window.location.search).get("view") === "before";
+  const { run: built, room } = buildMicrowaveGapKitchen();
+  const placed = before ? withoutMicrowaveSideFillers(built.placed, room) : built.placed;
+  const microwave = placed.find((item) => isOverRangeMicrowave(item));
+  if (!microwave) throw new Error("The layout has no over-range microwave");
+  const view = mount(root, placed, room, [], []);
+  const wall = cabinetWall(microwave, room);
+  const edge = wallRunOffset(microwave, wall, room) + wallRunSpan(microwave, wall, room);
+  const filler = placed.find((item) => isFillerItem(item) && item.placement === "wall" && cabinetWall(item, room) === wall
+    && Math.abs(wallRunOffset(item, wall, room) - edge) < 6);
+  // Pull the camera onto the microwave's right edge, where the open strip was.
+  const INCH = 1 / 12;
+  const focusX = (Number(microwave.x) + Number(microwave.width)) * INCH;
+  const focusZ = (Number(microwave.y) + Number(microwave.depth) / 2) * INCH;
+  view.camera.fov = 32;
+  view.camera.updateProjectionMatrix();
+  // Eye height is the microwave band (about 62"), aimed at its right edge.
+  view.camera.position.set(focusX + 0.85, 5.45, focusZ + 4.6);
+  view.camera.lookAt(focusX, 5.15, focusZ);
+  caption.innerHTML = before
+    ? `<strong>Before</strong><br />Open gap on the right of the microwave. No wall filler.`
+    : `<strong>After</strong><br />${filler ? `${filler.masterCode} closes the ${filler.width}″ gap beside the microwave.` : "The upper run beside the microwave is closed."}`;
+  (window as unknown as { __bridgeShot?: string }).__bridgeShot = "ok";
+  let frames = 0;
+  const tick = () => {
+    view.renderer.render(view.scene, view.camera);
+    frames += 1;
+    if (frames < 30) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 async function run() {
   const caption = document.getElementById("caption")!;
   const root = document.getElementById("root")!;
+  if (new URLSearchParams(window.location.search).get("scene") === "otr") {
+    try {
+      await runMicrowaveGapShot(caption, root);
+    } catch (error) {
+      caption.textContent = `Render failed: ${(error as Error).message}`;
+      (window as unknown as { __bridgeShot?: string }).__bridgeShot = `error: ${(error as Error).message}`;
+    }
+    return;
+  }
   try {
     const { run: built, room } = buildKitchen();
 

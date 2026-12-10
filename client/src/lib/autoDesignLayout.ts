@@ -82,6 +82,7 @@ import { raiseWindowsForDeckFaucet } from "./faucetPlacement";
 import { ensureBlindCornerFlankCabinets } from "./autoDesignBlindCornerFlank";
 import { buildAutoDesignWallCabinets, catalogMatchingWallDesignHeight, enforceFortyTwoWallCabinets, resolveWallHeightClass, withoutNoGlassUppers, type AutoDesignUpperCorner } from "./autoDesignWallCabinets";
 import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRangeFill";
+import { closeOverRangeMicrowaveSideGaps } from "./overRangeMicrowaveFiller";
 import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
@@ -2846,6 +2847,16 @@ export function runAutoDesignLayout(rawArgs: {
   notes.push(...matchedLast.notes.filter((note) => !notes.includes(note)));
   reviewFindings.push(...matchedLast.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
     && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
+  const besideMicrowave = closeOverRangeMicrowaveSideGaps({
+    placed: working,
+    room,
+    fillers: catalogFillers,
+    styleId: args.styleId,
+    makeUid,
+    wallHeightIn: upperResult.heightUsedIn ?? stage.input.wallCabinetHeightIn ?? 30,
+  });
+  working = besideMicrowave.placed;
+  notes.push(...besideMicrowave.notes.filter((note) => !notes.includes(note)));
   // Economy corner (Tom, voice, Nov 19 2026, 8:44 + 9:01 AM CT): claim the 3" filler first, then size the base.
   const economyWarnings: string[] = [];
   if (economyCorners.length > 0) {

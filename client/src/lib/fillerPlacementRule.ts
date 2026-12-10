@@ -33,7 +33,9 @@ import {
   formatEighthInches,
   insideCornerHoldIn,
   isFillerItem,
+  isOverRangeMicrowave,
   isPanelItem,
+  isRangeHoodPlacement,
   isRefrigeratorEndPanel,
   wallRunFrame,
   wallRunJoinAt,
@@ -68,6 +70,23 @@ function runInterval(item: PlacedCabinet, wallId: string, room: RoomData) {
   return { start, end: start + wallRunSpan(item, wallId, room) };
 }
 
+/** The 3/4" finished board seated against an over-range bridge, not a refrigerator skin. */
+function isThinBridgeBoard(panel: PlacedCabinet, placed: readonly PlacedCabinet[], room: RoomData): boolean {
+  if (isRefrigeratorEndPanel(panel) || !isPanelItem(panel)) return false;
+  const wall = cabinetWall(panel, room);
+  const start = wallRunOffset(panel, wall, room);
+  const end = start + wallRunSpan(panel, wall, room);
+  if (end - start > 1.05) return false;
+  return placed.some((item) => {
+    if (cabinetWall(item, room) !== wall) return false;
+    const otherStart = wallRunOffset(item, wall, room);
+    const otherEnd = otherStart + wallRunSpan(item, wall, room);
+    const touches = Math.abs(otherEnd - start) <= FILLER_SEAM_TOLERANCE_IN || Math.abs(otherStart - end) <= FILLER_SEAM_TOLERANCE_IN;
+    if (!touches) return false;
+    return isOverRangeMicrowave(item) || item.overRangeMicrowaveBridge === true;
+  });
+}
+
 function isSameLayerPiece(item: PlacedCabinet, filler: PlacedCabinet): boolean {
   if (item.placement === filler.placement) return true;
   // A tall box (a refrigerator end panel, a pantry) runs floor to ceiling and
@@ -75,6 +94,8 @@ function isSameLayerPiece(item: PlacedCabinet, filler: PlacedCabinet): boolean {
   // alike. A base-height appliance stands in the floor run beside a base board.
   if (item.placement === "tall") return true;
   if (filler.placement === "base" && item.placement === "appliance") return true;
+  // A wall filler may close against an over-the-range microwave or hood.
+  if (filler.placement === "wall" && (isOverRangeMicrowave(item) || isRangeHoodPlacement(item))) return true;
   return false;
 }
 
@@ -145,7 +166,9 @@ export function seamBoundariesFor(input: {
     if (item.placement === cabinet.placement) return true;
     // A tall box spans floor to ceiling, so it bounds both layers of a run.
     if (item.placement === "tall") return true;
-    if (cabinet.placement === "wall") return false;
+    // The upper run stops at an over-the-range microwave or hood. A gap between
+    // that appliance and the next wall cabinet is a seam a filler can close.
+    if (cabinet.placement === "wall") return isOverRangeMicrowave(item) || isRangeHoodPlacement(item);
     return item.placement === "appliance" || item.placement === "base";
   };
   const pieces = placed.filter((item) => item.uid !== cabinet.uid
@@ -287,8 +310,11 @@ export function fillerRuleViolation(input: {
     && (isRefrigeratorEndPanel(bound.item) || isPanelItem(bound.item)));
   // A gap under 1.5 inches between a cabinet and a refrigerator panel is closed
   // with a filler. The board must still not run through the panel (caught above).
+  // The 3/4" board on an over-range bridge is that bridge's finished edge. The
+  // filler on its other side closes the microwave-to-cabinet seam, not a panel face.
   const narrowCabinetToPanel = (Number(filler.width) || 0) <= 1.5 + FILLER_SEAM_TOLERANCE_IN;
-  if (panelBound?.item && !narrowCabinetToPanel) {
+  const bridgeBoard = panelBound?.item != null && !isRefrigeratorEndPanel(panelBound.item) && isThinBridgeBoard(panelBound.item, placed, room);
+  if (panelBound?.item && !narrowCabinetToPanel && !bridgeBoard) {
     return {
       code: "against-refrigerator-panel",
       detail: `${filler.masterCode} is cut against the ${panelBound.item.masterCode} panel. A filler closes a cabinet-to-cabinet, cabinet-to-wall, or cabinet-to-appliance gap, never a panel side.`,
