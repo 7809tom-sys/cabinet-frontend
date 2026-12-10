@@ -27,14 +27,14 @@ import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn } from "@/componen
 import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { RAISED_PANEL_BEVEL_DEPTH_IN, RAISED_PANEL_BEVEL_WIDTH_IN } from "@shared/doorStyleAppearance";
 import { ColorGateBlock, runBestEffortColorGate, runColorGate } from "@shared/colorGate";
-import { DL_SHAKER_GEOMETRY as SHAKER_GENERIC_IMAGE_GEOMETRY } from "@shared/shakerDoorBlueprint";
+import { DL_SHAKER_GEOMETRY as SHAKER_GENERIC_IMAGE_GEOMETRY, shakerDoorFamily } from "@shared/shakerDoorBlueprint";
 import { DLC_FRAME_DETAIL as SHAKER_GENERIC_IMAGE_FRAME } from "@shared/dlcFr26Textures";
 import { doorLightsForFinish, type DoorLightRig } from "@shared/doorRenderLights";
 import { hexFromCanvas } from "@/lib/doorColorProbe";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { applyThreeDCabinetPieceGrain } from "@/lib/woodGrainVariation";
 import { outlineEdges } from "@/lib/shakerFrameOutline";
-import { shakerDrawerStileIn, shakerDrawerTopBottomRailIn } from "@shared/shakerFrameRule";
+import { shakerDrawerStileIn, shakerDrawerTopBottomRailIn, shakerFrameWidthIn } from "@shared/shakerFrameRule";
 import { parseDoorDescriptionSpec } from "@shared/doorDescriptionSpec";
 import {
   AUDIT_RENDER_SNAPSHOT_VERSION,
@@ -133,15 +133,23 @@ export function auditDoorConstruction(
   // A five-piece-flat shaker drawer: Tom's standing rule, 1.6 in top and bottom
   // rails (the constant) and 2.75 in stiles. No stored width or description overrides it.
   const shakerDrawer = role === "drawer" && kind === "shaker";
+  // Slim shaker drawers keep the one-inch slim frame, scaled so a short front
+  // still has an opening. They are not the 1.6 in regular-shaker drawer rail.
+  const slimDrawer = shakerDrawer && shakerDoorFamily(door.doorStyle) === "slim-shaker";
+  const slimFrameIn = slimDrawer ? shakerFrameWidthIn(doorWidthIn, doorHeightIn, 1) : 0;
   const stated = (value: number | null | undefined) => (value != null && Number.isFinite(value) && value > 0
     ? Math.max(0, Math.min(value, doorWidthIn / 2 - 0.12, doorHeightIn / 2 - 0.12)) * INCH
     : null);
   const statedRail = role === "drawer" ? null : stated(front.frameIn?.rail);
   const statedStile = role === "drawer" ? null : stated(front.frameIn?.stile);
-  const railFt = !wantsFrame ? 0 : shakerDrawer
+  const railFt = !wantsFrame ? 0 : slimDrawer
+    ? slimFrameIn * INCH
+    : shakerDrawer
     ? shakerDrawerTopBottomRailIn(doorHeightIn) * INCH
     : statedRail ?? threeDShakerRailThickness(widthFt, heightFt, door.railWidth);
-  const stileFt = !wantsFrame ? 0 : shakerDrawer
+  const stileFt = !wantsFrame ? 0 : slimDrawer
+    ? slimFrameIn * INCH
+    : shakerDrawer
     ? shakerDrawerStileIn(doorWidthIn) * INCH
     : statedStile ?? threeDShakerRailThickness(widthFt, heightFt, door.stileWidth);
   const framed = wantsFrame && railFt > 0 && stileFt > 0;

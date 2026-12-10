@@ -101,7 +101,7 @@ import { searchCatalogItems } from "@shared/catalogCodeSearch";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import { DLC_FRAME_DETAIL, dlcFaceGrainRepeat, dlcFaceTextureWindow, dlcFrameStrips, dlcPhotoCompensationApplies, dlcPhotoLightCompensation, type DlcFaceCrop } from "@shared/dlcFr26Textures";
 import { isDlStyle } from "@shared/dlcFr26Mapping";
-import { dlShakerDoorBox } from "@shared/doorBoxBlueprint";
+import { dlShakerDoorBox, slimShakerDoorBox } from "@shared/doorBoxBlueprint";
 import { shakerDoorFamily } from "@shared/shakerDoorBlueprint";
 import { SHAKER_NOTCH_THICKNESS, shakerNotchMaterial, shakerNotchPieces } from "./shakerNotch";
 import { attachShakerFrameOutline } from "@/lib/shakerFrameOutline";
@@ -8303,13 +8303,29 @@ export function addCabinet(
     // a frame the blueprint does not describe. Raised panels and glass frames keep
     // their own geometry. A door under 7 inches is a plain slab. A five-piece-flat
     // shaker drawer front (Tom, Dec 2 2026) uses 1.6 in top and bottom rails and 2.75 in stiles.
+    // A slim shaker drawer keeps the slim frame, including a 4–6 in top drawer.
+    // The under-7 in slab rule is for doors only. A catalog drawerFrontType of
+    // "slab" stays a slab, except a native DL regular shaker, which stays five-piece.
+    const drawerFamily = shakerDoorFamily(doorProfile?.doorStyle);
+    const catalogSlabDrawer = faceRole === "drawer"
+      && !forceGlassFrame
+      && doorProfile?.drawerFrontType === "slab"
+      && !(nativeDlShaker && drawerFamily !== "slim-shaker");
+    if (catalogSlabDrawer) return;
+    const slimDrawer = faceRole === "drawer"
+      && !forceGlassFrame
+      && !raisedProfile
+      && drawerFamily === "slim-shaker";
     const drawerRails = faceRole === "drawer"
       && !forceGlassFrame
-      && shakerDoorFamily(doorProfile?.doorStyle) !== "slim-shaker"
+      && !slimDrawer
+      && drawerFamily !== "slim-shaker"
       && (nativeDlShaker || doorProfile?.drawerFrontType !== "slab");
-    const shakerBox = frameKind === "shaker"
-      ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth, drawerRails ? "drawer" : "door")
-      : null;
+    const shakerBox = slimDrawer
+      ? slimShakerDoorBox(faceWidth * 12, faceHeight * 12)
+      : frameKind === "shaker"
+        ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth, drawerRails ? "drawer" : "door")
+        : null;
     if (shakerBox?.smallFrontSlab) return;
     const rail = shakerBox
       ? shakerBox.railIn / 12

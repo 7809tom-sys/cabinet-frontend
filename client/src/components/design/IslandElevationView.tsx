@@ -41,6 +41,7 @@ import {
   STANDARD_BASE_DRAWER_ROW_PCT,
 } from "@/lib/hardware";
 import { catalogPullIsBlocked } from "@/lib/pullLengthRule";
+import { drawerFrontPanelGeometry } from "@/lib/elevationFrameGeometry";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, type CabinetDrawingType } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
@@ -80,7 +81,7 @@ function RecessedPanel({
 }
 
 function DoorFront({
-  kind, edge, face, doors, drawers, isWall, doorSampleUrl, drawerSampleUrl, cabinetType, blindOnLeft, cabinetHeightIn, facePattern, frameInsetPx, farmhouseSinkBase = false, cabinetWidthIn, masterCode,
+  kind, edge, face, doors, drawers, isWall, doorSampleUrl, drawerSampleUrl, cabinetType, blindOnLeft, cabinetHeightIn, facePattern, frameInsetPx, farmhouseSinkBase = false, cabinetWidthIn, masterCode, drawerFace = false, drawerFrontType = null,
 }: {
   kind: DoorPanelKind; edge: string; face: string;
   doors: number; drawers: number; isWall: boolean;
@@ -94,8 +95,10 @@ function DoorFront({
   farmhouseSinkBase?: boolean;
   cabinetWidthIn?: number;
   masterCode?: string | null;
+  /** This call is one drawer front, not a door. */
+  drawerFace?: boolean;
+  drawerFrontType?: "five-piece-raised" | "five-piece-flat" | "slab" | null;
 }) {
-  void drawerSampleUrl; // reserved for future drawer-front photo rendering in island view
   // A real farmhouse (apron-front) sink base has no top rail and no false drawer
   // front: the apron fills the top of the face (drawn as an overlay) and two
   // doors fill the lower face beneath it.
@@ -172,7 +175,32 @@ function DoorFront({
       </div>
     );
   }
-  if (drawers > 0 && doors === 0) {
+  if (!isWall && drawers > 0 && doors > 0 && !drawerFace) {
+    const drawerPct = STANDARD_BASE_DRAWER_ROW_PCT;
+    return (
+      <div className="absolute inset-0" data-island-base-drawer="true">
+        <div className="absolute left-0 right-0 top-0" style={{ height: `${drawerPct}%` }}>
+          <DoorFront
+            kind={kind} edge={edge} face={face} doors={0} drawers={1} isWall={false}
+            doorSampleUrl={doorSampleUrl} drawerSampleUrl={drawerSampleUrl} cabinetType={null}
+            blindOnLeft={blindOnLeft} cabinetHeightIn={cabinetHeightIn * drawerPct / 100}
+            cabinetWidthIn={cabinetWidthIn} frameInsetPx={frameInsetPx} masterCode={masterCode}
+            drawerFace drawerFrontType={drawerFrontType}
+          />
+        </div>
+        <div className="absolute left-0 right-0" style={{ top: `${drawerPct}%`, bottom: 0 }}>
+          <DoorFront
+            kind={kind} edge={edge} face={face} doors={doors} drawers={0} isWall={false}
+            doorSampleUrl={doorSampleUrl} drawerSampleUrl={drawerSampleUrl} cabinetType={null}
+            blindOnLeft={blindOnLeft} cabinetHeightIn={cabinetHeightIn * (100 - drawerPct) / 100}
+            cabinetWidthIn={cabinetWidthIn} frameInsetPx={frameInsetPx} masterCode={masterCode}
+            drawerFrontType={drawerFrontType}
+          />
+        </div>
+      </div>
+    );
+  }
+  if (drawers > 0 && doors === 0 && !drawerFace) {
     const available = Math.max(1, cabinetHeightIn - (isWall ? 0 : 4.5));
     const heights = drawerOnlyFrontRowHeightsIn({ masterCode, numberOfDrawers: drawers }, available, drawers);
     const total = heights.reduce((sum, height) => sum + height, 0) || 1;
@@ -189,15 +217,48 @@ function DoorFront({
               style={{ top: `${top}%`, height: `${pct}%` }}
             >
               <DoorFront
-                kind={kind} edge={edge} face={face} doors={1} drawers={0} isWall={isWall}
+                kind={kind} edge={edge} face={face} doors={0} drawers={1} isWall={isWall}
                 doorSampleUrl={doorSampleUrl} drawerSampleUrl={drawerSampleUrl} cabinetType={null}
-                blindOnLeft={blindOnLeft} cabinetHeightIn={height} frameInsetPx={frameInsetPx}
+                blindOnLeft={blindOnLeft} cabinetHeightIn={height} cabinetWidthIn={cabinetWidthIn}
+                frameInsetPx={frameInsetPx} masterCode={masterCode}
+                drawerFace drawerFrontType={drawerFrontType}
               />
             </div>
           );
           top += pct;
           return row;
         })}
+      </div>
+    );
+  }
+  if (drawerFace) {
+    const widthIn = cabinetWidthIn ?? 18;
+    const frame = drawerFrontPanelGeometry(widthIn, cabinetHeightIn, kind, undefined, drawerFrontType);
+    if (!frame) {
+      return (
+        <div
+          className="absolute inset-[1.5px] rounded-[2px]"
+          data-drawer-front="slab"
+          style={{
+            ...(drawerSampleUrl || doorSampleUrl ? { backgroundImage: `url(${drawerSampleUrl || doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
+            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 3px rgba(0,0,0,0.14), 0 0 0 1px ${edge}44`,
+          }}
+        />
+      );
+    }
+    return (
+      <div className="absolute inset-0" data-drawer-front={kind} style={{ boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 ${edge}55` }}>
+        <div
+          className="absolute"
+          style={{
+            left: `${frame.horizontalInsetPercent}%`,
+            right: `${frame.horizontalInsetPercent}%`,
+            top: `${frame.verticalInsetPercent}%`,
+            bottom: `${frame.verticalInsetPercent}%`,
+            boxShadow: `inset 0 2px 4px rgba(0,0,0,0.24), 0 0 0 0.5px ${edge}66`,
+            ...(drawerSampleUrl || doorSampleUrl ? { backgroundImage: `url(${drawerSampleUrl || doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
+          }}
+        />
       </div>
     );
   }
@@ -449,6 +510,7 @@ interface Props {
   drawerSampleUrlFor?: (cab: PlacedCabinet) => string | null;
   frameInsetFor?: (cab: PlacedCabinet) => number | null;
   frameMetricsFor?: (cab: PlacedCabinet) => { stileInches?: number | null; railInches?: number | null } | null;
+  drawerFrontTypeFor?: (cab: PlacedCabinet) => "five-piece-raised" | "five-piece-flat" | "slab" | null;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -469,7 +531,7 @@ export function IslandElevationView({
   finish = DEFAULT_FINISH_COLORS,
   crown = false, toeKick = false, batten = false, lightRail = false,
   panelKind = "shaker", hardwareStyleId = null, hardwarePullLengthIn = null, hardwareAccent = "#1a2744",
-  finishFor, panelKindFor, doorSampleUrlFor, drawerSampleUrlFor, frameInsetFor, frameMetricsFor,
+  finishFor, panelKindFor, doorSampleUrlFor, drawerSampleUrlFor, frameInsetFor, frameMetricsFor, drawerFrontTypeFor,
 }: Props) {
   const { t } = useLanguage();
   const hw = resolveHardwareStyle(hardwareStyleId);
@@ -551,6 +613,7 @@ export function IslandElevationView({
     const cabDrawerSampleUrl = !isAppliance && drawerSampleUrlFor ? (drawerSampleUrlFor(p) ?? cabDoorSampleUrl) : cabDoorSampleUrl;
     const cabFrameInset = !isAppliance && frameInsetFor ? frameInsetFor(p) : null;
     const cabFrameMetrics = !isAppliance && frameMetricsFor ? frameMetricsFor(p) : null;
+    const cabDrawerFrontType = !isAppliance && drawerFrontTypeFor ? drawerFrontTypeFor(p) : null;
     const cabFrameStileIn = cabPanelKind === "slim-shaker"
       ? cabFrameMetrics?.stileInches ?? 1
       : undefined;
@@ -643,6 +706,7 @@ export function IslandElevationView({
               facePattern={p.facePattern ?? null}
               frameInsetPx={cabPanelKind === "slim-shaker" ? cabFrameInset ?? 4 : undefined}
               farmhouseSinkBase={Boolean(farmhouseFace)}
+              drawerFrontType={cabDrawerFrontType}
             />
           )}
           {!isAppliance && hw.id !== "none" && (() => {
