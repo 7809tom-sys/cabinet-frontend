@@ -92,6 +92,13 @@ const defaultFieldValue = (measurement: AutoDesignDefaultMeasurement | null, fal
   ? { wallLabel: measurement.wallLabel, centerOffsetIn: String(measurement.centerOffsetIn) }
   : fallback);
 
+/** True when the event target sits inside another dialog layered over the Auto-Design one. */
+export function isInsideAnotherDialog(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== "function") return false;
+  const host = (target as Element).closest('[role="dialog"], [role="alertdialog"]');
+  return host != null && host.getAttribute("data-testid") !== "auto-design-auto-build-dialog";
+}
+
 export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading = false, wallCount = 4, room, onWallGuideChange, onLoadSixWallTrainingRoom, dishwasherSide: dishwasherSidePreference = null, onDishwasherSideChange, onOpenSinkPicker, selectedSinkName = null, onOpenTallPicker, selectedTallSummary = null, onOpenRangePicker, selectedRangeLabel = null, childPickerOpen = false }: Props) {
   const [layoutType, setLayoutType] = useState<AutoDesignLayoutType>("single-wall");
   const [originCorner, setOriginCorner] = useState<AutoDesignOriginCorner>("left");
@@ -260,8 +267,14 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
     if (!result.ok) setSubmitError(result.message);
   };
 
-  const keepOpenForChildPicker = (event: { preventDefault: () => void }) => {
-    if (childPickerOpen) event.preventDefault();
+  // A pop-up stacked over this non-modal dialog (sink, faucet, range, tall, or any
+  // later one) is a separate dialog, so Radix reports focus or a click inside it as
+  // "outside" and would close the Auto-Design questions mid-way (Tom, Dec 9 2026:
+  // "when i choose a sink and a faucet in auto design it goes to the drawing").
+  // Stay open whenever the event lands inside another dialog; a real click on the
+  // plan or canvas still closes it as before.
+  const keepOpenForChildPicker = (event: { preventDefault: () => void; target?: EventTarget | null }) => {
+    if (childPickerOpen || isInsideAnotherDialog(event.target ?? null)) event.preventDefault();
   };
 
   return (
