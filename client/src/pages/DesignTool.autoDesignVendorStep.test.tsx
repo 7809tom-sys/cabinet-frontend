@@ -298,10 +298,8 @@ describe("Auto-Design asks for the vendor and door style/color first", () => {
     expect(names.sort()).toEqual(["Espresso Shaker door thumbnail", "White Shaker door thumbnail"]);
 
     fireEvent.click(within(step).getByLabelText("White Shaker door thumbnail"));
-    await act(async () => {});
-    expect(continueButton(step).disabled).toBe(false);
-    fireEvent.click(continueButton(step));
     await flushTimers();
+    expect(screen.queryByTestId("fresh-room-catalog-setup")).toBeNull();
     expect(await screen.findByTestId("auto-design-auto-build-dialog")).toBeTruthy();
     expect(lastBasePoolInput()?.styleId).toBe(11);
   });

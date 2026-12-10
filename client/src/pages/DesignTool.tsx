@@ -16613,7 +16613,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Assign a door style to a slot (from the picker). Existing cabinet boxes
   // first pass a server-enforced priced-alternative review; a plan never changes
   // silently into an unpriced configuration.
-  const setSlotStyle = useCallback((slot: "A" | "B", newStyleId: number) => {
+  const setSlotStyle = useCallback((slot: "A" | "B", newStyleId: number): boolean => {
     const source = (doorStyles ?? []) as Array<{ id: number; distributorId?: number }>;
     const distNew = source.find((d) => d.id === newStyleId)?.distributorId ?? null;
     const requiresDistributorOverride = lockedDistributorId != null && distNew != null && distNew !== lockedDistributorId;
@@ -16621,7 +16621,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       const distA = source.find((d) => d.id === styleA)?.distributorId ?? null;
       if (distA != null && distNew != null && distA !== distNew) {
         toast.error("Color 2 must be from the same supplier as Color 1. Please choose a style from the same line.");
-        return;
+        return false;
       }
     }
     const formerStyleId = slot === "A" ? (styleA ?? styleId) : styleB;
@@ -16629,9 +16629,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (affectedCabinets.length > 0) {
       setPlanSwitchAlternativeChoices({});
       setPendingPlanStyleSwitch({ slot, newStyleId, distributorId: distNew, requiresDistributorOverride });
-      return;
+      return false;
     }
     commitPlanStyleSwitch(slot, newStyleId, requiresDistributorOverride);
+    return true;
   }, [doorStyles, lockedDistributorId, styleA, styleB, styleId, designStyleId, placed, commitPlanStyleSwitch]);
 
   // Snap the currently-selected cabinet flush to the chosen outer wall or a
@@ -27675,22 +27676,48 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                             aria-label={`${name} door thumbnail`}
                             aria-pressed={selected}
                             onClick={() => {
-                              // Color 1 is this click. The room layout follows once
-                              // the style is in state. A style that is already Color 1
-                              // (a ?style= link or the frameless default) has no state
-                              // change to watch, so open the room layout from here.
-                              // Continue still does the same when this click is skipped.
-                              if (chainRoomLayoutAfterStyleRef.current && (styleA === style.id || styleId === style.id)) {
-                                colorOneIdRef.current = style.id;
-                                chainRoomLayoutAfterStyleRef.current = false;
+                              // Color 1 is this click. The popup closes once that
+                              // color is saved. Continue is only a fallback when
+                              // the tile was not clicked. A vendor change does not
+                              // come through here, so it leaves the popup open.
+                              const alreadyChosen = styleA === style.id || styleId === style.id;
+                              if (!alreadyChosen && !setSlotStyle("A", style.id)) return;
+                              colorOneIdRef.current = style.id;
+                              const chainRoom = chainRoomLayoutAfterStyleRef.current;
+                              const pendingRoom = pendingRoomApplyRef.current;
+                              const purpose = cabinetStylePopupPurpose;
+                              chainRoomLayoutAfterStyleRef.current = false;
+                              queueRoomLayoutAfterColorRef.current = false;
+                              pendingRoomApplyRef.current = null;
+                              if (purpose === "auto-design") {
+                                ignoreStyleDialogDismissRef.current = true;
+                                setCatalogSetupOpen(false);
+                                setLayoutStarterOpen(false);
+                                setViewMode("plan");
+                                window.setTimeout(() => {
+                                  ignoreStyleDialogDismissRef.current = false;
+                                  openAutoDesignQuestions();
+                                }, 0);
+                                return;
+                              }
+                              if (pendingRoom) {
+                                ignoreStyleDialogDismissRef.current = true;
+                                setCatalogSetupOpen(false);
+                                window.setTimeout(() => { ignoreStyleDialogDismissRef.current = false; }, 0);
+                                pendingRoom();
+                                return;
+                              }
+                              if (chainRoom) {
                                 setPaletteType("base");
                                 if (panelDrawerMode) setMobilePanel("catalog");
                                 toast.success("Cabinet style saved. Choose a room layout next.");
                                 revealRoomLayoutAfterColorDialog();
                                 return;
                               }
-                              if (chainRoomLayoutAfterStyleRef.current) queueRoomLayoutAfterColorRef.current = true;
-                              setSlotStyle("A", style.id);
+                              ignoreStyleDialogDismissRef.current = true;
+                              setCatalogSetupOpen(false);
+                              window.setTimeout(() => { ignoreStyleDialogDismissRef.current = false; }, 0);
+                              toast.success("Cabinet style saved.");
                             }}
                             className={`flex flex-col overflow-hidden rounded-lg border bg-white text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192432] ${selected ? "border-[#a87f33] ring-2 ring-[#a87f33]" : "border-border hover:border-[#a87f33]"}`}
                           >
