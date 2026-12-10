@@ -413,7 +413,8 @@ import { CornerView, type CornerId } from "@/components/design/CornerView";
 import { IslandElevationView } from "@/components/design/IslandElevationView";
 import { CsvImportDialog } from "@/components/design/CsvImportDialog";
 import { PlanImageImportDialog, type ReviewedPlan } from "@/components/design/PlanImageImportDialog";
-import { RoomLayoutPopupPicker } from "@/components/design/RoomLayoutPopupPicker";
+import { RoomLayoutPopupPicker, type RoomLayoutPopupRoom } from "@/components/design/RoomLayoutPopupPicker";
+import { RoomSizePromptDialog } from "@/components/design/RoomSizePromptDialog";
 import { AutoDesignDialog, type AutoDesignSubmitResult } from "@/components/design/AutoDesignDialog";
 import { AutoDesignAccessDialog } from "@/components/design/AutoDesignAccessDialog";
 import { useAutoDesignAccess } from "@/hooks/useAutoDesignAccess";
@@ -1136,6 +1137,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     createPhoneMeasureSession.mutate();
   }, [createPhoneMeasureSession, user]);
   const [layoutStarterOpen, setLayoutStarterOpen] = useState(false);
+  const [layoutStarterRoom, setLayoutStarterRoom] = useState<RoomLayoutPopupRoom | null>(null);
+  const [roomSizePromptOpen, setRoomSizePromptOpen] = useState(false);
+  // Set only when a room layout was actually applied. Color, when still missing,
+  // stays in front. Auto-Design never sets this, so it cannot open room size.
+  const roomSizeAfterLayoutRef = useRef(false);
+  useEffect(() => {
+    if (!layoutStarterOpen) setLayoutStarterRoom(null);
+  }, [layoutStarterOpen]);
   // Set when the shopper picks a door in the opening style step. The room
   // layout waits until Color 1 is actually in state, then opens on its own.
   const queueRoomLayoutAfterColorRef = useRef(false);
@@ -3965,20 +3974,31 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // picks in the dropdown replaces this; closing the step does not.
     if (vendor != null && vendor !== catalogDistributorId) setCatalogDistributorId(vendor);
   }, [catalogDistributorId, catalogSetupOpen, distributorLabels, lockedDistributorId, selectedStyleDistributorId]);
+  const revealRoomSizePrompt = useCallback(() => {
+    roomSizeAfterLayoutRef.current = false;
+    setMobilePanel(null);
+    window.setTimeout(() => setRoomSizePromptOpen(true), 240);
+  }, []);
   const handleRoomLayoutSelected = useCallback((layoutPresetId: string) => {
     setSelectedLayoutPresetId(layoutPresetId);
     setLayoutStarterOpen(false);
     setBeginnerFirstCabinetGuideOpen(false);
+    const wantsSize = roomSizeAfterLayoutRef.current;
     // A layout never asks for the vendor again once Color 1 exists. The check
     // reads the ref at fire time so a click that still sees the pre-color
     // render cannot reopen the gate over a color that just landed.
     if (styleId == null && colorOneIdRef.current == null) {
       window.setTimeout(() => {
-        if (colorOneIdRef.current != null) return;
+        if (colorOneIdRef.current != null) {
+          if (roomSizeAfterLayoutRef.current) revealRoomSizePrompt();
+          return;
+        }
         setCatalogSetupOpen(true);
       }, 0);
+      return;
     }
-  }, [styleId]);
+    if (wantsSize) revealRoomSizePrompt();
+  }, [revealRoomSizePrompt, styleId]);
   // The color dialog's exit animation stays on top of whatever opens next.
   // Close it first, then open the room layout once that layer is gone.
   const revealRoomLayoutAfterColorDialog = useCallback(() => {
@@ -4015,9 +4035,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     const pendingRoom = pendingRoomApplyRef.current;
     pendingRoomApplyRef.current = null;
-    if (action !== "confirm") return;
+    if (action !== "confirm") {
+      // A layout applied before this gate still needs its size step. Dismissing
+      // the color dialog must not reopen the layout or the color step.
+      if (roomSizeAfterLayoutRef.current) revealRoomSizePrompt();
+      return;
+    }
     if (pendingRoom) {
       pendingRoom();
+      return;
+    }
+    if (roomSizeAfterLayoutRef.current) {
+      revealRoomSizePrompt();
+      toast.success("Cabinet style saved. Set the room size next.");
       return;
     }
     setPaletteType("base");
@@ -4031,7 +4061,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       return;
     }
     toast.success("Catalog ready. Choose a cabinet to begin your design.");
-  }, [cabinetStylePopupPurpose, catalogDistributorId, openAutoDesignQuestions, panelDrawerMode, styleId]);
+  }, [cabinetStylePopupPurpose, catalogDistributorId, openAutoDesignQuestions, panelDrawerMode, revealRoomSizePrompt, styleId]);
   // A door click in the opening step sets Color 1, then this opens the room
   // layout. Programmatic style fills (a saved draft, a ?style= preload, the
   // frameless default) do not set the queue, so they never skip the picker.
@@ -14125,8 +14155,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setMeasureMode(false);
     setLayoutStarterOpen(false);
     setMobilePanel(null);
+    revealRoomSizePrompt();
     toast.success(`Blank bathroom room ready. Add cabinets or source-priced ${bathroomFixtureCatalogVendorLabel()} fixtures from Bathroom Fixtures.`);
-  }, [annotations.length, applyRoom, furniture.length, island, layoutLocked, openings.length, placed.length, ponyWalls.length, sinks.length]);
+  }, [annotations.length, applyRoom, furniture.length, island, layoutLocked, openings.length, placed.length, ponyWalls.length, revealRoomSizePrompt, sinks.length]);
 
   const openBathroomFixtureChecklistPicker = useCallback((stepId?: string) => {
     setRoomType("bathroom");
@@ -26577,6 +26608,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       setPolygonEditMode(Boolean(next.vertices?.length));
                       setDrawMode(false);
                       setMeasureMode(false);
+                      roomSizeAfterLayoutRef.current = true;
                     }}
               onLayoutSelected={handleRoomLayoutSelected}
               onBeginnerRoomApplied={() => setBeginnerFirstCabinetGuideOpen(false)}
@@ -27472,43 +27504,41 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
       <Dialog open={layoutStarterOpen} onOpenChange={setLayoutStarterOpen}>
         <DialogContent
-          className="flex max-h-[calc(100dvh-1rem)] w-full max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl"
+          className={`flex max-h-[min(92dvh,900px)] w-full flex-col gap-0 overflow-hidden p-0 ${layoutStarterRoom ? "max-w-[min(720px,calc(100%-1.5rem))] sm:max-w-[min(720px,calc(100%-1.5rem))]" : "max-w-[min(600px,calc(100%-1.5rem))] sm:max-w-[min(600px,calc(100%-1.5rem))]"}`}
           onPointerDownOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
         >
-	          <DialogHeader className="shrink-0 border-b px-4 py-2 text-left">
-	            <DialogTitle className="font-serif text-lg">Start with a room layout</DialogTitle>
-	            <DialogDescription className="text-xs leading-4">{roomType === "closet"
-	              ? "Start with an editable reach-in bedroom closet and a generic bi-fold room opening, or use the room shapes below. Measure your actual finished opening before ordering doors."
-	              : "Choose an existing room shape or build every connected wall continuously from exact measurements. Your advanced wall draft stays here until you explicitly clear it or apply it."}
-	            </DialogDescription>
+	          <DialogHeader className="shrink-0 gap-0.5 border-b px-4 py-2.5 pr-10 text-left">
+	            <DialogTitle className="font-serif text-base leading-5">Start with a room layout</DialogTitle>
+	            <DialogDescription className="text-xs leading-4">Pick a room type to get started.</DialogDescription>
 	          </DialogHeader>
-	          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-2 sm:px-4">
+	          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 sm:px-3.5">
 	            <RoomLayoutPopupPicker
+	              onRoomChange={setLayoutStarterRoom}
 	              autoDesign={{ onClick: () => { setLayoutStarterOpen(false); setTimeout(openAutoDesign, 120); }, enabled: autoDesignControl.enabled, title: autoDesignControl.title, note: autoDesignBlockedNote, anchorNote: autoDesignAnchorNote }}
 	              bathroom={(
 	            <section data-testid="bathroom-room-template" className="rounded-lg border border-sky-300/70 bg-sky-50/60 p-2">
-	              <div className="mb-0.5 text-sm font-semibold text-[#192432]">Bathroom · empty room template</div>
-	              <p className="mb-2 text-xs leading-4 text-slate-600">Starts a blank 10 ft × 8 ft bathroom plan. Add cabinets and source-priced {bathroomFixtureCatalogVendorLabel()} fixtures yourself; every item moves and rotates freely on the plan. It does not add a product, price, or installation claim.</p>
+	              <div className="text-sm font-semibold leading-4 text-[#192432]">Bathroom</div>
+	              <p className="mt-0.5 text-xs leading-4 text-slate-600">Blank 10×8 ft plan. You add every cabinet and fixture.</p>
 	              <button
 	                type="button"
 	                data-testid="bathroom-template-empty-room"
 	                disabled={layoutLocked || Boolean(placed.length || openings.length || island || sinks.length || furniture.length || ponyWalls.length || annotations.length)}
 	                onClick={() => beginRoomTemplateAfterDoorStyle(applyBathroomStarterTemplate)}
-	                className="w-full rounded-lg border border-sky-400 bg-white p-3 text-left shadow-sm transition-colors hover:border-sky-600 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192432] disabled:cursor-not-allowed disabled:opacity-50"
+	                className="mt-1.5 w-full rounded-md border border-sky-400 bg-white px-2.5 py-2 text-left transition-colors hover:border-sky-600 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192432] disabled:cursor-not-allowed disabled:opacity-50"
 	              >
-	                <span className="block text-sm font-semibold text-[#192432]">{BATHROOM_STARTER_TEMPLATE.label}</span>
-	                <span className="mt-1 block text-xs leading-5 text-slate-600">{BATHROOM_STARTER_TEMPLATE.description}</span>
+	                <span className="block text-sm font-semibold leading-4 text-[#192432]">{BATHROOM_STARTER_TEMPLATE.label}</span>
+	                <span className="mt-0.5 block text-[11px] leading-4 text-slate-600">Empty room. Nothing is priced until you add it.</span>
 	              </button>
-	              {(placed.length > 0 || openings.length > 0 || Boolean(island) || sinks.length > 0 || furniture.length > 0 || ponyWalls.length > 0 || annotations.length > 0) && <p className="mt-2 text-xs font-medium text-amber-800">Templates start a blank room. Save this design and start a new one before choosing a template; existing work will not be moved or erased.</p>}
-	              {layoutLocked && <p className="mt-2 text-xs font-medium text-amber-800">Unlock the room layout before choosing a template.</p>}
+	              {(placed.length > 0 || openings.length > 0 || Boolean(island) || sinks.length > 0 || furniture.length > 0 || ponyWalls.length > 0 || annotations.length > 0) && <p className="mt-1.5 text-xs font-medium leading-4 text-amber-800">Templates start a blank room. Save this design and start a new one before choosing a template; existing work will not be moved or erased.</p>}
+	              {layoutLocked && <p className="mt-1.5 text-xs font-medium leading-4 text-amber-800">Unlock the room layout before choosing a template.</p>}
 	            </section>
 	              )}
 	              closet={(
 	            <section data-testid="closet-room-templates" className="rounded-lg border border-[#c8a972]/60 bg-[#faf7f0] p-2">
-	              <div className="mb-0.5 text-sm font-semibold text-[#192432]">Bedroom closet · one-click room templates</div>
-	              <p className="mb-2 text-xs leading-4 text-stone-600">Room width × interior depth. Bi-fold dimensions are nominal planning openings, not an orderable door or a rough-opening specification.</p>
-	              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-5">
+	              <div className="text-sm font-semibold leading-4 text-[#192432]">Closet</div>
+	              <p className="mt-0.5 text-xs leading-4 text-stone-600">Planning sizes only. Measure the opening before ordering doors.</p>
+	              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
 	                {([...REACH_IN_CLOSET_PRESETS, ...WALK_IN_CLOSET_PRESETS] as const).map((preset) => (
 	                  <button
 	                    key={preset.id}
@@ -27533,6 +27563,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                        setDrawMode(false);
 	                        setMeasureMode(false);
 	                        setLayoutStarterOpen(false);
+	                        revealRoomSizePrompt();
 	                        toast.success(`${preset.label} applied. Measure your actual closet and door opening before ordering.`);
 	                      });
 	                    }}
@@ -27563,6 +27594,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 setPolygonEditMode(Boolean(next.vertices?.length));
                 setDrawMode(false);
                 setMeasureMode(false);
+                roomSizeAfterLayoutRef.current = true;
               }}
 	              onLayoutSelected={handleRoomLayoutSelected}
 	              onBeginnerRoomApplied={() => setBeginnerFirstCabinetGuideOpen(false)}
@@ -27710,6 +27742,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <RoomSizePromptDialog
+        open={roomSizePromptOpen}
+        room={room}
+        minimumDepthIn={roomType === "closet" ? 24 : undefined}
+        onOpenChange={setRoomSizePromptOpen}
+        onApply={(next) => {
+          applyRoom(next);
+          setPolygonEditMode(Boolean(next.vertices?.length));
+          setDrawMode(false);
+          setMeasureMode(false);
+        }}
+      />
 
       <Dialog open={beginnerFirstCabinetGuideOpen} onOpenChange={setBeginnerFirstCabinetGuideOpen}>
         <DialogContent data-testid="beginner-first-cabinet-guide" className="max-w-lg overflow-hidden p-0">
