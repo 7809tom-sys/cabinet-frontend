@@ -40,6 +40,7 @@ import {
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
 import { fortyFiveCornerSeat } from "./autoDesignFortyFiveCornerSeat";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
+import { isBridgeAreaFiller } from "./bridgeHalfInchFillers";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
 import { isSingleDoorTwentyFourRow } from "./singleDoorTwentyFour";
 
@@ -158,6 +159,9 @@ export function runStretches(input: {
   if (!wallRunFrame(wallId, room)) return [];
   const items = input.placed
     .filter((item) => !isProtectedCornerFiller(item, input.placed, room))
+    // The bridge's own 1/2" boards (and the boards beside it) are seated by the bridge rule
+    // at fixed spots. They are never merged, moved or counted as a run's seam filler.
+    .filter((item) => !isBridgeAreaFiller(item))
     .filter((item) => blocksLayer(item, layer) && cabinetWall(item, room) === wallId)
     .map((item) => {
       const start = wallRunOffset(item, wallId, room);

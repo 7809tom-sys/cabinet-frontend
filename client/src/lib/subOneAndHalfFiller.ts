@@ -28,9 +28,27 @@ export const SUB_ONE_AND_HALF_MAX_IN = 1.5;
 /** Narrower than this is tape-measure noise, not a board. */
 const SUB_ONE_AND_HALF_MIN_IN = 0.05;
 
+export type SubOneAndHalfSkippedSeam = {
+  wall: string;
+  layer: "base" | "wall";
+  gapIn: number;
+  leftUid: string;
+  leftCode: string;
+  rightUid: string;
+  rightCode: string;
+  /** Plain sentence for the Auto Design report or the design review. */
+  note: string;
+};
+
 export type SubOneAndHalfFillerResult = {
   placed: PlacedCabinet[];
   notes: string[];
+  /**
+   * Seams this rule owns that it could not close because the cut filler would
+   * collide with something already placed (Tom, Dec 10 2026: never drop a seam
+   * silently). A seam the person refused or deleted is not listed.
+   */
+  skipped: SubOneAndHalfSkippedSeam[];
 };
 
 type Edge = {
@@ -41,6 +59,38 @@ type Edge = {
 
 function isPanelOrFridge(item: PlacedCabinet): boolean {
   return isRefrigerator(item) || isRefrigeratorEndPanel(item);
+}
+
+/**
+ * Height and hang of the filler board for one layer (Tom, Dec 10 2026, 9:59 PM ET:
+ * "the base filler should only be 34.5 inch tall"). The board takes the height of the
+ * neighbour that sits on the same layer (a base cabinet for a base filler, a wall
+ * cabinet for a wall filler). A refrigerator end panel, the refrigerator or a range
+ * is never the height source; when no neighbour is on the layer the board uses the
+ * layer's standard: 34.5" from the floor for base, the standard wall box for wall.
+ * Only a seam between two tall pieces (a tall cabinet and a panel) stays full height.
+ */
+export function subOneAndHalfFillerElevation(
+  left: PlacedCabinet,
+  right: PlacedCabinet,
+  layer: "base" | "wall",
+): { height: number; mountBottom: number } {
+  const heightOf = (item: PlacedCabinet | undefined, fallback: number) => {
+    const value = Number(item?.height);
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  };
+  const sameLayer = [left, right].find((item) => !isPanelOrFridge(item) && item.placement === layer);
+  if (layer === "base") {
+    if (sameLayer) return { height: heightOf(sameLayer, STD.BASE_HEIGHT), mountBottom: 0 };
+    const onFloor = [left, right].some((item) => item.placement === "base" || item.placement === "appliance" || isRefrigerator(item));
+    const tall = [left, right].find((item) => !isPanelOrFridge(item) && item.placement === "tall");
+    if (tall && !onFloor) return { height: heightOf(tall, STD.BASE_HEIGHT), mountBottom: 0 };
+    return { height: STD.BASE_HEIGHT, mountBottom: 0 };
+  }
+  if (sameLayer) {
+    return { height: heightOf(sameLayer, STD.WALL_HEIGHT), mountBottom: sameLayer.mountBottom ?? STD.WALL_MOUNT_BOTTOM };
+  }
+  return { height: STD.WALL_HEIGHT, mountBottom: STD.WALL_MOUNT_BOTTOM };
 }
 
 function occupies(item: PlacedCabinet, layer: "base" | "wall"): boolean {
@@ -85,6 +135,7 @@ export function fillGapsUnderOneAndAHalf(input: {
 }): SubOneAndHalfFillerResult {
   let placed = [...input.placed];
   const notes: string[] = [];
+  const skipped: SubOneAndHalfSkippedSeam[] = [];
   const walls = new Set<string>();
   for (const item of placed) {
     const wall = item.wallId ?? cabinetWall(item, input.room);
@@ -109,16 +160,20 @@ export function fillGapsUnderOneAndAHalf(input: {
         if (gap <= SUB_ONE_AND_HALF_MIN_IN || gap > SUB_ONE_AND_HALF_MAX_IN + 1e-6) continue;
         if (gap > 3 + 1e-6) continue;
         if (!qualifies(left.item, right.item)) continue;
+        // A wall-layer board needs a wall cabinet beside it. Two tall pieces (a tall
+        // cabinet and a refrigerator panel) share one full-height seam, closed on the base pass.
+        if (layer === "wall" && ![left.item, right.item].some((item) => item.placement === "wall" && !isPanelOrFridge(item))) continue;
         const filler = catalogFillerForGap(input.fillers, gap, layer);
         if (!filler) {
           notes.push(`A ${gap.toFixed(3)}" gap between ${left.item.masterCode} and ${right.item.masterCode} needs a filler, and this line has no 3" ${layer} filler to cut.`);
           continue;
         }
-        const cabinet = [left.item, right.item].find((item) => !isPanelOrFridge(item) && !isRefrigerator(item)) ?? left.item;
         // A corner cabinet's stored depth is its square plan box (36 for an ERB36).
         // The filler board follows the run, never that square and never a 42-inch stock height.
         const depth = installedRunDepth(left.item, right.item, layer);
-        const height = Math.max(0, Number(cabinet.height) || (layer === "wall" ? STD.WALL_HEIGHT : STD.BASE_HEIGHT));
+        // Never the end panel's 84-96" or the refrigerator's height: the board is cut to its layer.
+        const elevation = subOneAndHalfFillerElevation(left.item, right.item, layer);
+        const height = elevation.height;
         const spot = wallPlacementAt(left.end, gap, depth, wall as WallSide, input.room);
         const piece: PlacedCabinet = {
           uid: input.makeUid(),
@@ -142,16 +197,26 @@ export function fillGapsUnderOneAndAHalf(input: {
           fillerPieceGroupId: `sub-1-5-${left.item.uid}-${right.item.uid}`,
           fillerBillingRole: "primary",
           fillerTotalWidth: gap,
-          mountBottom: layer === "wall" ? (cabinet.mountBottom ?? STD.WALL_MOUNT_BOTTOM) : 0,
+          mountBottom: elevation.mountBottom,
         };
         if (input.suppress?.(piece)) continue;
         const accepted = appendCollisionFreePlacements(placed, [piece], input.room);
-        if (accepted.rejected.length > 0) continue;
+        if (accepted.rejected.length > 0) {
+          const note = `The ${gap.toFixed(3)}" ${layer} gap between ${left.item.masterCode} and ${right.item.masterCode} on ${wall} was left open: a ${filler.masterCode} filler cut to fit would collide with another piece. Close it by hand or move a cabinet.`;
+          notes.push(note);
+          skipped.push({
+            wall, layer, gapIn: gap,
+            leftUid: left.item.uid, leftCode: left.item.masterCode,
+            rightUid: right.item.uid, rightCode: right.item.masterCode,
+            note,
+          });
+          continue;
+        }
         placed = accepted.placed;
         notes.push(`${filler.masterCode} cut to ${gap.toFixed(3)}" closes the gap between ${left.item.masterCode} and ${right.item.masterCode}. The refrigerator was not moved.`);
         edges.splice(index + 1, 0, { item: piece, start: left.end, end: right.start });
       }
     }
   }
-  return { placed, notes };
+  return { placed, notes, skipped };
 }

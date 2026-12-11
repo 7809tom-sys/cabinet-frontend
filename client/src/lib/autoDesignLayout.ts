@@ -100,6 +100,7 @@ import { slideRunsTowardInsideCorners } from "./autoDesignSlideRunsToCorner";
 import { isBannedAutoDesignFiller } from "./catalogFiller";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "./autoDesignBannedFillerGuard";
 import { trimRefrigeratorWallSide } from "./autoDesignRefrigeratorWallSide";
+import { fillGapsUnderOneAndAHalf } from "./subOneAndHalfFiller";
 import { cornerFirstWasPulled, describeCornerFirst, pickCornerFirst } from "./cornerFirst";
 import {
   autoDesignInsideCornerReservations,
@@ -164,6 +165,7 @@ import {
   type SinkFixture,
   type WallOpening,
   type WallSide,
+  formatInches,
 } from "./design";
 
 export type AutoDesignSeatedCorner = {
@@ -2974,6 +2976,24 @@ export function runAutoDesignLayout(rawArgs: {
       severity: "warning",
       title: `${tall.masterCode} was not placed`,
       detail: `${tall.masterCode} would have overlapped ${hit.cabinet.masterCode}, so it was left off the plan. A tall cabinet needs a free span of its own; nothing was hidden behind the refrigerator.`,
+    });
+  }
+  // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
+  // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
+  // review list instead of being dropped silently. The fillers it can place are left to the commit.
+  let dryRunUid = 0;
+  const narrowSeams = fillGapsUnderOneAndAHalf({ placed: working, room, fillers: catalogFillers, makeUid: () => `narrow-seam-dry-run-${++dryRunUid}`, styleId: args.styleId });
+  for (const seam of narrowSeams.skipped) {
+    if (!notes.includes(seam.note)) notes.push(seam.note);
+    reviewFindings.push({
+      ruleId: "sub-one-and-half-filler",
+      code: "narrow-seam-left-open",
+      severity: "warning",
+      title: `A ${formatInches(seam.gapIn)} gap beside ${seam.leftCode} and ${seam.rightCode} was left open`,
+      detail: seam.note,
+      wallLabel: (wallNames[seam.wall] as WallLabel | undefined) ?? null,
+      cabinetUid: seam.leftUid,
+      cabinetCode: seam.leftCode,
     });
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));

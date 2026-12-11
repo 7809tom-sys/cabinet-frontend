@@ -488,6 +488,34 @@ function refrigeratorAdjacentToFiller(
 }
 
 /**
+ * The base cabinet (or base-height appliance such as a dishwasher or range) directly beside
+ * a floor filler, ignoring the refrigerator and its end panels. Null when the filler only
+ * touches the refrigerator bay or tall cabinets.
+ */
+function baseLevelNeighbourForFiller(
+  filler: PlacedCabinet,
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+): PlacedCabinet | null {
+  if (!isFillerItem(filler) || fillerLayer(filler.placement) !== "floor") return null;
+  const wall = cabinetWall(filler, room);
+  const fillerStart = wallRunOffset(filler, wall, room);
+  const fillerEnd = fillerStart + wallRunSpan(filler, wall, room);
+  return placed
+    .filter((item) => item.uid !== filler.uid && !isFillerItem(item) && !item.islandFace)
+    .filter((item) => !isRefrigerator(item) && !isRefrigeratorEndPanel(item) && !isPanelItem(item))
+    .filter((item) => (item.placement === "base" || (item.placement === "appliance" && (Number(item.mountBottom) || 0) < 20)) && cabinetWall(item, room) === wall)
+    .map((item) => {
+      const start = wallRunOffset(item, wall, room);
+      const end = start + wallRunSpan(item, wall, room);
+      return { item, separation: runIntervalSeparation(fillerStart, fillerEnd, start, end) };
+    })
+    .filter(({ separation }) => separation <= FILLER_ADJACENCY_TOLERANCE_IN)
+    .sort((left, right) => left.separation - right.separation
+      || (left.item.placement === "appliance" ? 1 : 0) - (right.item.placement === "appliance" ? 1 : 0))[0]?.item ?? null;
+}
+
+/**
  * A required blind-corner filler is trim, not a second cabinet body. Its
  * installed face is capped at the trade-standard 3 inches and may touch the
  * owning BBC/WBC at the intended return. Unrelated fillers remain collisions.
@@ -590,6 +618,38 @@ export function normalizeInstalledFillersToAdjacentCabinets(
     // the refrigerator's floor-to-top side-filler envelope.
     const owner = bridgeOwner ?? refrigeratorOwner ?? adjacentCabinetForFiller(item, placements, room);
     if (!owner) return item;
+    // Tom, Dec 10 2026, 9:59 PM ET: "the base filler should only be 34.5 inch tall". A floor
+    // filler that belongs to the refrigerator or its end panel keeps that owner, but its board
+    // is never stretched to the appliance's or the panel's height: it takes the base cabinet
+    // beside it, or the standard 34.5" base board when nothing else is beside it.
+    if (!bridgeOwner && !item.fillerTransitionKind && fillerLayer(item.placement) === "floor"
+      && (isRefrigerator(owner) || isRefrigeratorEndPanel(owner))) {
+      const baseNeighbour = baseLevelNeighbourForFiller(item, placements, room);
+      const envelope = baseNeighbour ? elevationBox(baseNeighbour, room) : { bottom: 0, height: STD.BASE_HEIGHT };
+      const depthSource = Number(baseNeighbour?.depth) > 0 ? Number(baseNeighbour?.depth) : (Number(item.depth) > 0 ? Number(item.depth) : STD.BASE_DEPTH);
+      const based: PlacedCabinet = {
+        ...item,
+        placement: "base",
+        depth: clampFillerExtensionIn(depthSource, "base"),
+        height: envelope.height,
+        mountBottom: envelope.bottom,
+        fillerForCabinetUid: owner.uid,
+        fillerMatchesFullOwnerEnvelope: false,
+        styleId: (baseNeighbour ?? owner).styleId ?? null,
+      };
+      delete based.fillerContinuousVertical;
+      const differs = item.placement !== "base"
+        || Math.abs(Number(item.height) - envelope.height) > 0.001
+        || Number(item.mountBottom ?? 0) !== envelope.bottom
+        || Math.abs(Number(item.depth) - Number(based.depth)) > 0.001
+        || item.fillerMatchesFullOwnerEnvelope === true
+        || item.fillerContinuousVertical === true
+        || item.fillerForCabinetUid !== owner.uid
+        || (item.styleId ?? null) !== (based.styleId ?? null);
+      if (!differs) return item;
+      changed = true;
+      return based;
+    }
     // Front-miter pairs retain their deliberately shallow physical board and
     // measured plan footprint. Their vertical band still belongs exactly to
     // the cabinet face they butt, including raised uppers and tall cabinets.

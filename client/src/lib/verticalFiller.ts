@@ -137,6 +137,19 @@ export function asContinuousVerticalFiller(
   };
 }
 
+function underBridgeBoard(filler: PlacedCabinet, placed: readonly PlacedCabinet[], room: RoomData): boolean {
+  const wallId = filler.wallId;
+  if (!wallId) return false;
+  const start = wallRunOffset(filler, wallId, room);
+  const end = start + wallRunSpan(filler, wallId, room);
+  return placed.some((item) => {
+    if (item.uid === filler.uid || item.wallId !== wallId || !isBridgeAreaFiller(item)) return false;
+    const itemStart = wallRunOffset(item, wallId, room);
+    const itemEnd = itemStart + wallRunSpan(item, wallId, room);
+    return itemStart < end - 0.05 && itemEnd > start + 0.05;
+  });
+}
+
 /** Applies the one continuous-board contract to every filler on the plan. */
 export function normalizeContinuousVerticalFillers(
   placed: readonly PlacedCabinet[],
@@ -147,6 +160,10 @@ export function normalizeContinuousVerticalFillers(
     if (!isFillerItem(item) || item.islandFace) return item;
     // Rich's bridge rule: the bridge's 1/2" boards stay the bridge's own height; they are not full-height boards.
     if (isBridgeAreaFiller(item)) return item;
+    // Tom, Dec 10 2026, 9:59 PM ET: "the base filler should only be 34.5 inch tall". A base
+    // filler under one of the bridge's own 1/2" boards (the slot between the refrigerator and
+    // its end panel) stays a 34.5" board; it is never stretched up into that board.
+    if (item.placement === "base" && underBridgeBoard(item, placed, room)) return item;
     const owner = item.fillerForCabinetUid
       ? placed.find((candidate) => candidate.uid === item.fillerForCabinetUid) ?? null
       : null;

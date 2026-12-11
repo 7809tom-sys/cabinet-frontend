@@ -115,3 +115,51 @@ describe("gaps under 1.5 inches", () => {
     expect(filler?.depth).toBeLessThanOrEqual(24);
   });
 });
+
+describe("filler height beside a refrigerator end panel (Tom, Dec 10 2026: base filler only 34.5 in tall)", () => {
+  const panelAt = (along: number, height = 84) => box({
+    uid: "panel", masterCode: "REPV2496", width: 0.75, placement: "tall", height,
+    refrigeratorAssemblyRole: "left-panel", refrigeratorAssemblyId: "fridge",
+    customProfile: "refrigerator-end-panel",
+  }, along);
+
+  it("cuts a base filler between a base cabinet and the REPV panel to 34.5 in, not the panel height", () => {
+    const cabinet = box({ uid: "cab", masterCode: "B12", width: 12 }, 0);
+    const panel = panelAt(12.5);
+    const fridge = box({ uid: "fridge", masterCode: "FRIDGE-36", width: 36, placement: "appliance", category: "Appliance", height: 70 }, 13.75);
+    const result = fillGapsUnderOneAndAHalf({ placed: [cabinet, panel, fridge], room, fillers: fillerStock, makeUid: () => "fill-h", styleId: 1 });
+    const filler = result.placed.find((item) => item.uid === "fill-h");
+    expect(filler?.placement).toBe("base");
+    expect(filler?.height).toBe(34.5);
+    expect(filler?.mountBottom ?? 0).toBe(0);
+    expect(result.skipped).toHaveLength(0);
+  });
+
+  it("cuts the 1/2 in board between the panel and the refrigerator to 34.5 in so it clears the bridge board above", () => {
+    const panel = panelAt(0);
+    const fridge = box({ uid: "fridge", masterCode: "FRIDGE-36", width: 36, placement: "appliance", category: "Appliance", height: 70 }, 1.25);
+    const boardSpot = wallPlacementAt(0.75, 0.5, 24, "top", room);
+    const bridgeBoard = {
+      uid: "board", cabinetId: 9, masterCode: "F342", description: "bridge board", category: "Filler", subCategory: "Filler",
+      placement: "wall", ...boardSpot, width: 0.5, depth: 24, height: 24, mountBottom: 72, rotation: boardSpot.rotation,
+      refrigeratorAssemblyRole: "bridge-left-filler", refrigeratorAssemblyId: "fridge",
+    } as PlacedCabinet;
+    const result = fillGapsUnderOneAndAHalf({ placed: [panel, fridge, bridgeBoard], room, fillers: fillerStock, makeUid: () => "fill-seam", styleId: 1 });
+    const filler = result.placed.find((item) => item.uid === "fill-seam");
+    expect(filler).toBeTruthy();
+    expect(filler?.height).toBe(34.5);
+    expect(result.skipped).toHaveLength(0);
+  });
+
+  it("names a seam it cannot close instead of dropping it silently", () => {
+    const cabinet = box({ uid: "cab", masterCode: "B12", width: 12 }, 0);
+    const panel = panelAt(12.5);
+    // Something already stands in the base slot (a stray box from the floor to 20 in).
+    const blocker = box({ uid: "block", masterCode: "BLOCK", width: 0.5, placement: "wall", height: 20, mountBottom: 0 }, 12, 24);
+    const result = fillGapsUnderOneAndAHalf({ placed: [cabinet, panel, blocker], room, fillers: fillerStock, makeUid: () => "fill-x", styleId: 1 });
+    expect(result.placed.some((item) => item.uid === "fill-x")).toBe(false);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped[0]!.note).toMatch(/left open/);
+    expect(result.notes.join(" ")).toMatch(/B12 and REPV2496/);
+  });
+});
