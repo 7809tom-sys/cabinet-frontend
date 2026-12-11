@@ -9,6 +9,7 @@ import {
   designerWorkspaceHref,
   freshDesignDraftStorageKey,
   readFreshDesignRequest,
+  showsDesignerRuleChecks,
   skipsDesignerLeadGate,
 } from "./designerFreshStart";
 
@@ -112,6 +113,17 @@ describe("staff lead gate", () => {
     expect(skipsDesignerLeadGate(null)).toBe(false);
     expect(skipsDesignerLeadGate(undefined)).toBe(false);
   });
+
+  it("shows plan-check and exposed-side notices only to the same staff roles", () => {
+    for (const role of ["admin", "designer", "sales_rep", "distributor"]) {
+      expect(showsDesignerRuleChecks(role)).toBe(true);
+    }
+    expect(showsDesignerRuleChecks("user")).toBe(false);
+    expect(showsDesignerRuleChecks("contractor")).toBe(false);
+    expect(showsDesignerRuleChecks("partner")).toBe(false);
+    expect(showsDesignerRuleChecks(null)).toBe(false);
+    expect(showsDesignerRuleChecks(undefined)).toBe(false);
+  });
 });
 
 describe("Designer wires the fresh start without replacing the saved draft", () => {
@@ -136,5 +148,10 @@ describe("Designer wires the fresh start without replacing the saved draft", () 
 
   it("does not record a lead when a signed-in staff, admin, or vendor opens the Designer", () => {
     expect(source).toContain("if (skipsDesignerLeadGate(signedInRole)) return;");
+  });
+
+  it("keeps the exposed-sides banner for staff and off the customer screen", () => {
+    expect(source).toContain("showsDesignerRuleChecks(signedInRole) && designCheckNotice.visible");
+    expect(source).toContain("const preSavePlanReview = useMemo(");
   });
 });

@@ -22,6 +22,10 @@
  *
  * A 90° corner is a flush corner already closed by the adjoining run, so a
  * dishwasher seated at one only gets this panel when its side is truly open.
+ *
+ * A side is closed when it meets a base, a tall cabinet (pantry, oven or
+ * utility), a refrigerator or refrigerator panel, a filler, or the wall,
+ * within the gap one filler can cover. Only a side with nothing there is open.
  */
 import {
   STD,
@@ -32,7 +36,10 @@ import {
   DISHWASHER_RUN_END_PANEL_REASON,
   insideCornerHoldIn,
   isBaseHeightAppliance,
+  isFillerItem,
   isPanelItem,
+  isRefrigerator,
+  isRefrigeratorEndPanel,
   roomWallRunFrames,
   wallPlacementAt,
   wallRunJoinAt,
@@ -44,6 +51,7 @@ import {
   type WallSide,
 } from "./design";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
+import { CONCEALED_SIDE_GAP_IN, sideIsConcealed } from "./exposedPanelRule";
 
 /** Panel-stock fields this rule needs; the Designer passes its accessory catalog. */
 export type DishwasherPanelStock = {
@@ -119,11 +127,20 @@ export function isDishwasherItem(item: PlacedCabinet): boolean {
   return isBaseHeightAppliance(item);
 }
 
-/** Runs that continue over a dishwasher: base boxes and counter-bearing appliances. */
-function isRunPiece(item: PlacedCabinet): boolean {
-  if (isPanelItem(item)) return false;
-  if (item.placement === "base") return true;
+/**
+ * A side is finished when a base, tall cabinet, refrigerator, refrigerator
+ * panel, filler, or other base-height appliance stands there. A wall cabinet
+ * does not finish the dishwasher's side.
+ */
+function closesDishwasherSide(item: PlacedCabinet): boolean {
+  if (isFillerItem(item) || isPanelItem(item) || isRefrigeratorEndPanel(item) || isRefrigerator(item)) return true;
+  if (item.placement === "tall" || item.placement === "base") return true;
   return item.placement === "appliance" && isBaseHeightAppliance(item);
+}
+
+/** A seam no wider than a filler is still a closed side, on a straight run and at a corner. */
+function closedSideGapIn(): number {
+  return Math.max(EPS, CONCEALED_SIDE_GAP_IN);
 }
 
 /**
@@ -218,7 +235,7 @@ function adjoiningRunReachesVertex(
   return framesMeetingAt(room, frame, edge).some((other) => {
     const atOtherStart = Math.hypot(other.start.x - point.x, other.start.y - point.y) <= 0.5;
     return placed.some((item) => {
-      if (!isRunPiece(item) || cabinetWall(item, room) !== other.id) return false;
+      if (!closesDishwasherSide(item) || cabinetWall(item, room) !== other.id) return false;
       const span = runSpanOf(item, other.id, room);
       const distance = atOtherStart ? Math.abs(span.start) : Math.abs(other.length - span.end);
       return distance <= insideCornerHoldIn(45, Number(item.depth) || STD.BASE_DEPTH) + DISHWASHER_PANEL_MAX_WIDTH_IN;
@@ -256,10 +273,11 @@ function sameSignature(left: readonly PlacedCabinet[], right: readonly PlacedCab
 }
 
 /**
- * Places one dishwasher panel per open dishwasher end. An end is open when no
- * counter-bearing run piece continues past it and no adjoining run closes onto
- * it. A 45° join at that end uses the angled-turn reason; every other open end
- * is the end-of-run reason.
+ * Places one dishwasher panel per open dishwasher end. An end is open when
+ * nothing that finishes a side — a base, tall cabinet, refrigerator, panel,
+ * filler, or the wall — stands within a filler gap, and no adjoining run
+ * closes the corner. A 45° join at that end uses the angled-turn reason;
+ * every other open end is the end-of-run reason.
  */
 export function syncDishwasherPanels(input: {
   placed: readonly PlacedCabinet[];
@@ -308,15 +326,16 @@ export function syncDishwasherPanels(input: {
     if (dishwasher.wallOffset == null || !Number.isFinite(Number(dishwasher.wallOffset))) continue;
 
     const own = runSpanOf(dishwasher, wallId, room);
+    const closeGap = closedSideGapIn();
     const peers = withoutPanels.filter((other) => (
-      other.uid !== dishwasher.uid && isRunPiece(other) && cabinetWall(other, room) === wallId
+      other.uid !== dishwasher.uid && closesDishwasherSide(other) && cabinetWall(other, room) === wallId
     ));
     const neighbourAt = (edge: RunEdge): boolean => {
       const position = edge === "end" ? own.end : own.start;
       return peers.some((peer) => {
         const span = runSpanOf(peer, wallId, room);
         const gap = edge === "end" ? span.start - position : position - span.end;
-        return Math.abs(gap) <= EPS;
+        return gap >= -closeGap && gap <= closeGap;
       });
     };
 
@@ -326,10 +345,12 @@ export function syncDishwasherPanels(input: {
       const hold = insideCornerHoldIn(45, Number(dishwasher.depth) || STD.BASE_DEPTH);
       const distanceToVertex = edge === "start" ? own.start : Math.max(0, frame.length - own.end);
       const turn = turnAtEdge(room, frame, edge, distanceToVertex, hold);
-      // The run ends here: it simply stops, or it turns onto another run. A
-      // square corner closed by the adjoining run needs nothing. A square
-      // corner with no cabinet on the return is an open side, not a closed one.
-      if (turn != null && turn !== 45 && adjoiningRunReachesVertex(room, frame, edge, withoutPanels)) continue;
+      // Same rule as the exposed-side check: a wall, a tall cabinet, a
+      // refrigerator, a panel, a base, or a filler closes this side, including
+      // around a square corner. A 45° turn keeps its fitted return panel.
+      if (turn !== 45 && sideIsConcealed(dishwasher, edge, withoutPanels, room)) continue;
+      if (turn !== 45 && adjoiningRunReachesVertex(room, frame, edge, withoutPanels)) continue;
+      if (turn !== 45 && distanceToVertex <= closeGap) continue;
       // The owner's switches unpublish a rule without disturbing any other panel.
       // The run-end and the 45 degree turn are separate rules, so one can be
       // turned off without losing the other.

@@ -13,7 +13,7 @@
 import { skinsAreNeeded } from "@shared/canHaveSkins";
 import { requiresAutoEndPanels, type DoorStyleEndPanelInput } from "./autoEndPanels";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
-import { sideIsConcealed } from "./exposedPanelRule";
+import { CONCEALED_SIDE_GAP_IN, sideIsConcealed } from "./exposedPanelRule";
 import {
   cabinetPlacementCollisionDetail,
   cabinetWall,
@@ -259,9 +259,8 @@ function layerMatches(owner: PlacedCabinet, other: PlacedCabinet): boolean {
   return !otherWall;
 }
 
-function intervalsMeet(ownerStart: number, ownerEnd: number, otherStart: number, otherEnd: number, side: Side): boolean {
+function intervalsMeet(ownerStart: number, ownerEnd: number, otherStart: number, otherEnd: number, side: Side, tolerance = EXPOSED_NEIGHBOR_TOLERANCE_IN): boolean {
   if (side === "back") return false;
-  const tolerance = EXPOSED_NEIGHBOR_TOLERANCE_IN;
   if (side === "start") return otherEnd >= ownerStart - tolerance && otherStart <= ownerStart + tolerance;
   return otherStart <= ownerEnd + tolerance && otherEnd >= ownerEnd - tolerance;
 }
@@ -291,17 +290,19 @@ function coveredByNeighbor(owner: PlacedCabinet, side: Side, placed: readonly Pl
   return placed.some((other) => {
     if (other.uid === owner.uid || isAutoPanel(other)) return false;
     if (!isRunFiller(other) && !isPanelItem(other) && !isCornerCabinet(other.masterCode, other.description) && other.placement !== "base" && other.placement !== "wall" && other.placement !== "tall" && other.placement !== "appliance") return false;
+    const closesFloor = other.placement === "tall" || other.placement === "base" || isRunFiller(other) || isPanelItem(other) || isRefrigerator(other) || isRefrigeratorEndPanel(other);
+    const tolerance = closesFloor ? Math.max(EXPOSED_NEIGHBOR_TOLERANCE_IN, CONCEALED_SIDE_GAP_IN) : EXPOSED_NEIGHBOR_TOLERANCE_IN;
     if (owner.islandFace) {
       if (other.islandFace !== owner.islandFace || !layerMatches(owner, other)) return false;
       const otherSpan = span(other, room);
-      return intervalsMeet(ownerSpan.start, ownerSpan.end, otherSpan.start, otherSpan.end, side);
+      return intervalsMeet(ownerSpan.start, ownerSpan.end, otherSpan.start, otherSpan.end, side, tolerance);
     }
     if (cabinetWall(other, room) === ownerSpan.side && layerMatches(owner, other)) {
       const otherSpan = span(other, room);
-      if (intervalsMeet(ownerSpan.start, ownerSpan.end, otherSpan.start, otherSpan.end, side)) return true;
+      if (intervalsMeet(ownerSpan.start, ownerSpan.end, otherSpan.start, otherSpan.end, side, tolerance)) return true;
     }
     const corner = cornerReturnOnWall(ownerSpan.side, other, room);
-    return corner != null && layerMatches(owner, other) && intervalsMeet(ownerSpan.start, ownerSpan.end, corner.start, corner.end, side);
+    return corner != null && layerMatches(owner, other) && intervalsMeet(ownerSpan.start, ownerSpan.end, corner.start, corner.end, side, tolerance);
   });
 }
 
@@ -426,7 +427,8 @@ function endAgainstWall(owner: PlacedCabinet, side: Side, room: RoomData): boole
   if (side === "back" || owner.islandFace) return false;
   const ownerSpan = span(owner, room);
   const wallGap = side === "start" ? ownerSpan.start : wallLength(ownerSpan.side, room) - ownerSpan.end;
-  return wallGap <= EXPOSED_NEIGHBOR_TOLERANCE_IN && wallGap >= -EXPOSED_NEIGHBOR_TOLERANCE_IN;
+  const limit = Math.max(EXPOSED_NEIGHBOR_TOLERANCE_IN, CONCEALED_SIDE_GAP_IN);
+  return wallGap <= limit && wallGap >= -limit;
 }
 
 function facesWindow(owner: PlacedCabinet, side: Side, room: RoomData, openings: readonly WallOpening[]): boolean {

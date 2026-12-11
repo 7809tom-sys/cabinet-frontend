@@ -152,6 +152,7 @@ import {
   freshDesignDraftStorageKey,
   readFreshDesignRequest,
   skipsDesignerLeadGate,
+  showsDesignerRuleChecks,
 } from "@/lib/designerFreshStart";
 import { defaultPaletteTabForRoom, requestedDesignerRoom } from "@/lib/designerRoomEntry";
 import { DESIGNER_CANVAS_CONTAINER_CLASS } from "@/lib/designerLayout";
@@ -19140,7 +19141,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         data-canvas-only={canvasOnly ? "true" : undefined}
         className={canvasOnly ? "fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-background" : "flex flex-col h-full min-h-0"}
       >
-      {designCheckNotice.visible && designCheckWarnings.length > 0 && !canvasOnly && (
+      {showsDesignerRuleChecks(signedInRole) && designCheckNotice.visible && designCheckWarnings.length > 0 && !canvasOnly && (
         <div data-testid="design-check-panel" role="status" className="flex items-start justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950">
           <div>
             <p className="font-semibold">Exposed sides · design check ({designCheckWarnings.length})</p>

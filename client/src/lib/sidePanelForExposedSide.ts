@@ -55,6 +55,8 @@ import {
   isFillerItem,
   isPanelItem,
   isRangeOrOven,
+  isRefrigerator,
+  isRefrigeratorEndPanel,
   placedHeight,
   wallLength,
   wallPlacementAt,
@@ -70,7 +72,7 @@ import {
   type AefEndPanelSelection,
 } from "./aefEndPanelStock";
 import { runFitProblems, type RunFitProblem } from "./exposedSideRunAccounting";
-import { sideAgainstJoinedWall } from "./exposedPanelRule";
+import { CONCEALED_SIDE_GAP_IN, sideAgainstJoinedWall } from "./exposedPanelRule";
 
 /** A side panel is 3/4" stock, the same finished-end thickness used everywhere else. */
 export const SIDE_PANEL_THICKNESS_IN = STD.PANEL_THICKNESS;
@@ -310,7 +312,9 @@ function sideIsCovered(
 ): boolean {
   return placed.some((other) => {
     if (other.uid === host.uid) return false;
-    if (!neighbourAt(host, other, side, room)) return false;
+    const closesSide = isTallUnitCabinet(other) || isFillerItem(other) || isPanelItem(other)
+      || isRefrigerator(other) || isRefrigeratorEndPanel(other) || other.placement === "base";
+    if (!neighbourAt(host, other, side, room, closesSide ? CONCEALED_SIDE_GAP_IN : SEAM_IN)) return false;
     // A panel or filler only "covers" the side when it actually stands in this
     // side's 3/4" slot. A panel on the opposite side must not block this one.
     const hostSpan = spanOf(host, room);
@@ -325,8 +329,8 @@ function sideIsCovered(
       if (other.placement !== host.placement) return false;
       return inThisSlot;
     }
-    // A tall unit always finishes the side it stands against.
-    if (isTallUnitCabinet(other)) return true;
+    // A tall unit, a refrigerator, or its panel finishes the side it stands against.
+    if (isTallUnitCabinet(other) || isRefrigerator(other) || isRefrigeratorEndPanel(other)) return true;
     // Appliances never finish a cabinet's side: a range, oven, microwave or hood
     // is exactly the case where a panel IS required.
     if (other.placement === "appliance") return false;

@@ -191,6 +191,57 @@ describe("dishwasher at the end of a run", () => {
     expect(covered({ x: 49.5, y: 12 })).toBe(true);
   });
 
+  it("does not flag DW-24 when a tall pantry closes its side, including a filler gap", () => {
+    const room = { ...DEFAULT_ROOM, width: 180 } as RoomData;
+    const pantry = {
+      masterCode: "U249624",
+      description: "Utility pantry",
+      category: "Tall",
+      placement: "tall" as const,
+      height: 96,
+      width: 24,
+    };
+    const flush = [
+      piece(room, "b1", "top", 0),
+      dishwasher(room, "dw", "top", 24),
+      piece(room, "pantry", "top", 48, pantry),
+    ];
+    const flushResult = syncDishwasherPanels({ placed: flush, room, catalog: [] });
+    expect(panels(flushResult.placed)).toHaveLength(0);
+    expect(flushResult.warnings).toEqual([]);
+    expect(flushResult.placed).toBe(flush);
+
+    const gapped = [
+      piece(room, "b1", "top", 0),
+      dishwasher(room, "dw", "top", 24),
+      piece(room, "filler", "top", 48, { masterCode: "F342", description: "Filler", category: "Filler", width: 3, placement: "base" }),
+      piece(room, "pantry", "top", 51, pantry),
+    ];
+    const gapResult = syncDishwasherPanels({ placed: gapped, room, catalog: [DWR_STOCK] });
+    expect(panels(gapResult.placed)).toHaveLength(0);
+    expect(gapResult.warnings).toEqual([]);
+  });
+
+  it("treats a refrigerator, its panel, and the wall as a closed dishwasher side", () => {
+    const room = { ...DEFAULT_ROOM, width: 180 } as RoomData;
+    const besideFridge = [
+      dishwasher(room, "dw", "top", 0),
+      piece(room, "fridge", "top", 24, { masterCode: "FRIDGE-36", description: "Refrigerator", category: "Appliance", placement: "appliance", height: 70, width: 36 }),
+    ];
+    expect(syncDishwasherPanels({ placed: besideFridge, room, catalog: [] }).warnings.map((warning) => warning.id)).toEqual([]);
+
+    const besidePanel = [
+      piece(room, "rep", "top", 0, { masterCode: "REPV2496", description: "Refrigerator end panel", category: "Panels", placement: "tall", height: 96, width: 0.75 }),
+      dishwasher(room, "dw", "top", 0.75),
+      piece(room, "b1", "top", 24.75),
+    ];
+    expect(syncDishwasherPanels({ placed: besidePanel, room, catalog: [DWR_STOCK] }).warnings).toEqual([]);
+    expect(panels(syncDishwasherPanels({ placed: besidePanel, room, catalog: [DWR_STOCK] }).placed)).toHaveLength(0);
+
+    const atWall = syncDishwasherPanels({ placed: [dishwasher(room, "dw", "top", 0)], room, catalog: [] });
+    expect(atWall.warnings.map((warning) => warning.id)).toEqual(["missing-price:dw-panel:dw:end"]);
+  });
+
   it("does not panel a dishwasher that is closed by cabinets on both sides", () => {    const room = { ...DEFAULT_ROOM, width: 156 } as RoomData;
     const placed = [
       piece(room, "b1", "top", 0),

@@ -98,3 +98,13 @@ export function defaultFreshKitchenFootprint(): RoomData {
 export function skipsDesignerLeadGate(role: string | null | undefined): boolean {
   return role != null && STAFF_DESIGNER_ROLES.has(role);
 }
+
+/**
+ * Plan-check and exposed-side notices are the designer's own rules. Staff,
+ * admins, and vendor accounts still see them. A customer save goes straight
+ * through, and the banner stays off their screen. The rules themselves keep
+ * running either way.
+ */
+export function showsDesignerRuleChecks(role: string | null | undefined): boolean {
+  return skipsDesignerLeadGate(role);
+}
