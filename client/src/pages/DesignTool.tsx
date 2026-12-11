@@ -244,6 +244,7 @@ import { createPriceSafeToast, stripPriceText } from "@/lib/designerPriceVisibil
 import { DESIGNER_ROOM_FEATURE, designerRoomOffered } from "@shared/affiliateFeaturePublish";
 import { useAffiliateFeaturePublish } from "@/lib/useAffiliateFeaturePublish";
 import { cn } from "@/lib/utils";
+import { ToolbarOverflowGroup, useToolbarOverflow, type ToolbarOverflowGroupId } from "@/lib/toolbarOverflow";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import {
           PlacedCabinet, RoomData, DEFAULT_ROOM, DesignCabinet, type WallCabinetFitMeasure, type PeninsulaRun, type PeninsulaTurn, type PeninsulaDirection, type PeninsulaCabinetSide,
@@ -1095,6 +1096,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Width only: a wide touch screen (1440 px and up) keeps the normal desktop
   // layout with the always-open catalog column — owner preference.
   const isTabletWorkspace = !isMobile && isCompactWorkspace && tabletTier.tablet;
+  const designerToolbarRef = useRef<HTMLDivElement>(null);
+  const [toolbarOverflowMenu, setToolbarOverflowMenu] = useState<HTMLElement | null>(null);
+  const [toolbarOverflowOpen, setToolbarOverflowOpen] = useState(false);
+  const toolbarOverflowHidden = useToolbarOverflow(designerToolbarRef, !isMobile && !isTabletWorkspace);
+  const toolbarParked = (id: ToolbarOverflowGroupId) => toolbarOverflowHidden.includes(id);
   const isTabletPortrait = isTabletWorkspace && tabletTier.portrait;
   const insideTabletPreview = (() => {
     const flag = new URLSearchParams(search).get("tabletPreview");
@@ -19215,7 +19221,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       {/* Toolbar. Canvas-only mode hides it instead of unmounting it, so open
           popovers/sheets keep their state and edit mode returns exactly as it
           was. */}
-      <div data-testid="designer-toolbar" data-tablet-workspace={isTabletWorkspace ? "true" : undefined} data-canvas-only-hidden={canvasOnly ? "true" : undefined} className={`designer-top-toolbar border-b border-border bg-card px-2 py-1 flex flex-wrap items-center gap-1 shrink-0 overflow-visible ${canvasOnly ? "hidden" : ""} ${isTabletWorkspace ? `${isTabletPortrait ? "order-last border-b-0 border-t" : tabletImmersiveHeader ? "pl-16" : ""}` : ""}`} style={affiliateBrand ? { borderTop: `3px solid ${affiliateAccent}` } : undefined}>
+      <div ref={designerToolbarRef} data-testid="designer-toolbar" data-tablet-workspace={isTabletWorkspace ? "true" : undefined} data-canvas-only-hidden={canvasOnly ? "true" : undefined} className={`designer-top-toolbar border-b border-border bg-card px-2 py-1 flex flex-wrap items-center gap-1 shrink-0 overflow-visible ${canvasOnly ? "hidden" : ""} ${isTabletWorkspace ? `${isTabletPortrait ? "order-last border-b-0 border-t" : tabletImmersiveHeader ? "pl-16" : ""}` : ""}`} style={affiliateBrand ? { borderTop: `3px solid ${affiliateAccent}` } : undefined}>
         {/* Title + badge — desktop only */}
         <div className={`designer-toolbar-title ${isCompactWorkspace ? "hidden" : "hidden lg:flex"} items-center gap-2`}>
           {affiliateBrand ? (
@@ -19736,6 +19742,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             <button type="button" onClick={automaticSaveNotice.dismiss} className="ml-1 font-bold leading-none" aria-label="Dismiss saved notice">×</button>
           </span>
         )}
+        <ToolbarOverflowGroup id="exports" label="Export & clear" parked={toolbarParked("exports")} menu={toolbarOverflowMenu}>
         {/* Start New / Clear Design — desktop only */}
 	        <button
 	          type="button"
@@ -19779,6 +19786,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         >
           <FileText className="h-3.5 w-3.5" />
         </button>
+        </ToolbarOverflowGroup>
 	        {/* Mobile: icon-only compact buttons in top bar. The Auto-Design trio comes
 	            first so a phone gets the trigger, dishwasher-side picker, and blocked
 	            note beside it; the tablet and desktop toolbar keep the one Auto-Design
@@ -20565,6 +20573,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         {/* Desktop action cluster */}
 	        <div className={`${isTabletWorkspace ? "hidden" : "hidden lg:flex"} items-center gap-1`}>
 	          {/* Undo / Redo */}
+	          <ToolbarOverflowGroup id="history" label="Undo" parked={toolbarParked("history")} menu={toolbarOverflowMenu}>
 	          {!isMobile && !isTabletWorkspace && (
 	            <DesignerHistoryNav affiliateSlug={affiliateSlug} size="toolbar" />
 	          )}
@@ -20574,6 +20583,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          <Button variant="outline" size="icon" data-testid="designer-redo" aria-label="Redo cabinet or wall change" onClick={handleRedo} disabled={!canRedo} className="h-7 w-7" title={canRedo ? `${t("dt_sh_redo")} cabinet or wall change` : "Nothing to redo"}>
             <Redo2 className="h-3.5 w-3.5" />
 	          </Button>
+	          </ToolbarOverflowGroup>
 	          {compassSplitUndo && (
 	            <Button
 	              variant="outline"
@@ -20588,6 +20598,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	            </Button>
 	          )}
           <div className="h-5 w-px bg-border mx-0.5" />
+	          <ToolbarOverflowGroup id="snap" label="Snapping" parked={toolbarParked("snap")} menu={toolbarOverflowMenu}>
 	          {/* Automatic snapping */}
 	          <Button
 	            variant="outline"
@@ -20601,6 +20612,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	            <Magnet className="h-3.5 w-3.5" />
 	            <span className="sr-only">Automatic snapping {automaticSnapping ? "on" : "off"}</span>
 	          </Button>
+	          </ToolbarOverflowGroup>
+	          <ToolbarOverflowGroup id="dimensions" label="Measure & dimensions" parked={toolbarParked("dimensions")} menu={toolbarOverflowMenu}>
 	          {/* Measure / Dimensions */}
           <Button
             variant="outline"
@@ -20706,7 +20719,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           >
             <StickyNote className="h-3.5 w-3.5" />
           </Button>
+	          </ToolbarOverflowGroup>
 	          <div className="h-5 w-px bg-border mx-0.5" />
+	          <ToolbarOverflowGroup id="lock" label="Selection & lock" parked={toolbarParked("lock")} menu={toolbarOverflowMenu}>
           {/* Selected-item actions */}
           <Button variant="outline" size="icon" disabled={!selectedUid || measureMode} onClick={rotateSelected} className="h-7 w-7" title={`${t("dt_sh_rotate")} (R)`}>
             <RotateCw className="h-3.5 w-3.5" />
@@ -20734,6 +20749,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               setCabinetsLocked((v) => !v);
               toast.success(!cabinetsLocked ? "Cabinets locked — positions are frozen" : "Cabinets unlocked — you can move them again");
             }}
+            data-testid="designer-lock-cabinets"
             title={cabinetsLocked ? "Unlock cabinets (allow moving)" : "Lock cabinets (freeze positions)"}
             className={`relative h-7 w-7 ${
               cabinetsLocked ? "bg-amber-500 text-white border-amber-500 hover:bg-amber-600" : ""
@@ -20741,6 +20757,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           >
             {cabinetsLocked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
           </Button>
+	          </ToolbarOverflowGroup>
 	          {/* This single desktop menu is rendered beside the cabinet distributor selector. */}
 	          {!isCompactWorkspace && moreToolsPortalElement && createPortal(
 	          <DropdownMenu>
@@ -20854,6 +20871,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          moreToolsPortalElement
 	          )}
 
+	          <ToolbarOverflowGroup id="files" label="Saved designs & files" parked={toolbarParked("files")} menu={toolbarOverflowMenu}>
 	          <div className="h-5 w-px bg-border" />
 
           {/* Save / Load / Export */}
@@ -21012,6 +21030,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             <FileText className="h-4 w-4" />
           </Button>
           <CsvImportDialog open={csvImportOpen} onOpenChange={setCsvImportOpen} />
+          <PlanImageImportDialog
+            open={planImportOpen}
+            onOpenChange={setPlanImportOpen}
+            onApply={applyPlanImageImport}
+          />
+	          </ToolbarOverflowGroup>
+	          <ToolbarOverflowGroup id="delivery" label="Delivery" parked={toolbarParked("delivery")} menu={toolbarOverflowMenu}>
           {/* Delivery is a shipping + price quote: the demo designer (hidePrices) leaves it out. */}
           {!hidePrices && <Button
             variant="outline"
@@ -21034,15 +21059,36 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             defaultEmail={verifiedEmail}
             defaultPhone={verifiedPhone}
           />
-          <PlanImageImportDialog
-            open={planImportOpen}
-            onOpenChange={setPlanImportOpen}
-            onApply={applyPlanImageImport}
-          />
+	          </ToolbarOverflowGroup>
+	          <ToolbarOverflowGroup id="help" label="Help" parked={toolbarParked("help")} menu={toolbarOverflowMenu}>
           <div className="h-5 w-px bg-border" />
           <DesignHelp />
+	          </ToolbarOverflowGroup>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-toolbar-more
+          data-testid="desktop-toolbar-more"
+          aria-expanded={toolbarOverflowOpen}
+          aria-controls="desktop-toolbar-overflow-menu"
+          className={cn("hidden h-8 shrink-0 gap-1 lg:inline-flex", toolbarOverflowHidden.length === 0 && "lg:hidden")}
+          onClick={() => setToolbarOverflowOpen((open) => !open)}
+        >
+          <MoreHorizontal className="h-3.5 w-3.5" /> More tools
+        </Button>
       </div>
+      <div
+        id="desktop-toolbar-overflow-menu"
+        ref={setToolbarOverflowMenu}
+        data-testid="desktop-toolbar-overflow-menu"
+        className={cn(
+          "fixed z-[60] max-h-[70vh] w-72 overflow-y-auto rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-lg",
+          (!toolbarOverflowOpen || toolbarOverflowHidden.length === 0) && "hidden",
+        )}
+        style={{ top: 56, right: 12 }}
+      />
 
       {showOptionalContactNudge && !verifiedName && !verifiedPhone && !canvasOnly && (
         <OptionalContactNudge
@@ -21079,7 +21125,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         </div>
       )}
       {((!isMobile && selectedCab) || selectedOpening || drawMode) && !measureMode && !canvasOnly && (
-        <div data-testid="selected-cabinet-toolbar" className="border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-1 flex items-center gap-1.5 flex-wrap shrink-0 max-h-16 overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0">
+        <div data-testid="selected-cabinet-toolbar" className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-1">
           {selectedCab && !drawMode && !isMobile && (
             <>
               {/* Cabinet image — click to open the Door & Drawer Layout popover */}
@@ -21216,18 +21262,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   <Wrench className="h-3.5 w-3.5" /> Attributes
                 </Button>
               )}
-              <Button
-                type="button"
-                size="sm"
-                data-testid="selected-cabinet-save-design"
-                className="h-8 shrink-0 gap-1 bg-[#1a2744] px-2.5 text-xs font-semibold text-white hover:bg-[#24375f]"
-                title={currentSavedDesignId != null ? "Update this saved design" : "Save this design"}
-                aria-label={currentSavedDesignId != null ? "Update design" : "Save design"}
-                disabled={placed.length === 0}
-                onClick={() => setSaveSignal((n) => n + 1)}
-              >
-                <Save className="h-3.5 w-3.5" /> {currentSavedDesignId != null ? "Update design" : "Save design"}
-              </Button>
               {selectedCab.masterTracTowerId && (
                 <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold" data-testid="edit-mastertrac-tower" onClick={() => {
                   const current = towerConfigFromPlacements(placedRef.current, selectedCab.masterTracTowerId!);
@@ -21421,7 +21455,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 </>
               )}
               {!isMobile && (
-                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="ml-auto flex min-w-0 max-w-full basis-full items-center overflow-x-auto lg:basis-auto lg:!shrink" />
+                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="flex w-full min-w-0 basis-full flex-wrap items-center gap-1" />
               )}
             </>
           )}
@@ -21444,7 +21478,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
       {isMobile && selectedCab && !drawMode && !measureMode && !canvasOnly && (
         <div data-testid="mobile-selected-cabinet-toolbar" className="flex shrink-0 items-center border-b border-[#d4a75a]/40 bg-[#f7f5f0] px-1 py-0.5">
-          <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="min-w-0 flex-1 overflow-x-auto" />
+          <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="flex min-w-0 flex-1 flex-wrap items-center gap-1" />
         </div>
       )}
 

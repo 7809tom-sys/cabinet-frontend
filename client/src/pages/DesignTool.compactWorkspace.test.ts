@@ -115,18 +115,17 @@ describe("Designer Compact Workspace", () => {
     expect(source).toContain("if (current.locked)");
   });
 
-  it("keeps a text-labeled Save or Update action visible in the selected-cabinet row and main Designer toolbar", () => {
+  it("keeps Save design on the main toolbar and does not repeat it on the selected cabinet", () => {
     const contextualStart = source.indexOf("{/* Contextual row:");
     const contextualEnd = source.indexOf("{isBaseBlindCorner(selectedCab)", contextualStart);
     const contextualRow = source.slice(contextualStart, contextualEnd);
 
     expect(contextualStart).toBeGreaterThan(-1);
     expect(contextualEnd).toBeGreaterThan(contextualStart);
-    expect(contextualRow).toContain('data-testid="selected-cabinet-save-design"');
-    expect(contextualRow).toContain('currentSavedDesignId != null ? "Update design" : "Save design"');
-    expect(contextualRow).toContain("onClick={() => setSaveSignal((n) => n + 1)}");
-    expect(contextualRow).toContain("disabled={placed.length === 0}");
+    expect(contextualRow).not.toContain('data-testid="selected-cabinet-save-design"');
+    expect(contextualRow).not.toContain("Save design");
     expect(source).toContain('data-testid="designer-save-design"');
+    expect(source).toContain('title="Save design"');
   });
 
   it("shows the exact live placement-conflict count on every Materials launcher without hiding the action", () => {

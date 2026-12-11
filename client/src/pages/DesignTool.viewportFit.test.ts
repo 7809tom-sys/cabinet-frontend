@@ -12,8 +12,15 @@ describe("Designer desktop viewport fit", () => {
     expect(toolbarRoot).not.toContain('overflow-x-auto');
   });
 
-  it("keeps contextual desktop cabinet controls in one horizontal scroll strip", () => {
-    expect(source).toContain('lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none');
+  it("wraps the selected-cabinet row so nothing sits past the right edge", () => {
+    const rowStart = source.indexOf('data-testid="selected-cabinet-toolbar"');
+    const row = source.slice(rowStart, rowStart + 280);
+    expect(row).toContain("flex-wrap");
+    expect(row).not.toContain("lg:flex-nowrap");
+    expect(row).not.toContain("overflow-x-auto");
+    expect(source).not.toContain('data-testid="selected-cabinet-save-design"');
+    expect(source).toContain('data-testid="designer-save-design"');
+    expect(source).toContain('title="Save design"');
   });
 
   it("contains the peninsula builder inside the canvas with a scrollable body and persistent creation action", () => {
