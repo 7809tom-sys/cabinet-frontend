@@ -468,7 +468,7 @@ export function planAutoDesignTallFit(input: AutoDesignTallFitInput): AutoDesign
   return {
     ok: false,
     code: "tall-cabinet-blocked",
-    reason: `No free ${product.widthIn}″ span on the kitchen walls for ${product.masterCode}. A tall box goes at the end of a run, and no run has a clear end that wide. Shorten a run or remove a cabinet to make room; nothing was placed.`,
+    reason: `No free ${product.widthIn}″ span on the kitchen walls for ${product.masterCode}. A tall box goes at the end of a run, and no run has a clear end that wide. It was not hidden behind the refrigerator or another cabinet. Shorten a run or remove a cabinet to make room; nothing was placed.`,
   };
 }
 
