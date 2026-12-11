@@ -58,7 +58,8 @@ describe("farmhouse sink base elevation geometry", () => {
     // rather than at the floor, and ends at the countertop top (37.5").
     expect(markup).toContain('data-farm-sink-apron="true"');
     expect(markup).toContain('data-farm-sink-mounted="countertop"');
-    expect(markup).toContain(`url(${doorSampleUrl})`);
+    expect(markup).not.toContain(doorSampleUrl);
+    expect(markup).toContain('data-elevation-door-face="finish-wash"');
     // The white-quartz slab remains in the elevation at 34.5" while the apron
     // overlays it from 26" through 37.5", as a real apron sink does.
     expect(markup).toContain("bottom:138px");

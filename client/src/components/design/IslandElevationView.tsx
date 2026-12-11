@@ -14,6 +14,7 @@
  * ElevationView (same colors, same door/drawer logic) without touching the
  * 4-wall model.
  */
+import { ELEVATION_RECESS_EDGE, elevationDoorPaint } from "@/lib/elevationDoorFace";
 import {
   PlacedCabinet, RoomData, STD, elevationBox,
   FinishColors, DEFAULT_FINISH_COLORS,
@@ -64,17 +65,19 @@ export function islandFarmhouseSinkElevationGeometry(cabinetWidthIn: number) {
 function RecessedPanel({
   inset, face, edge, raised, doorSampleUrl,
 }: { inset: number; face: string; edge: string; raised?: boolean; doorSampleUrl?: string | null }) {
+  void edge;
+  const paint = elevationDoorPaint(face, doorSampleUrl);
   return (
     <div
       className="absolute"
+      data-elevation-recess="single"
+      data-framed-door-photo={paint.framedPhotoOmitted ? "omitted" : undefined}
       style={{
         inset,
-        boxShadow: raised
-          ? `0 1px 0 rgba(255,255,255,0.5), 0 -1px 0 ${edge}55, inset 0 1px 2px rgba(0,0,0,0.18)`
-          : `inset 0 2px 4px rgba(0,0,0,0.24), 0 0 0 0.5px ${edge}66`,
-        ...(doorSampleUrl
-          ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-          : {}),
+        backgroundColor: raised ? paint.rail : paint.panel,
+        backgroundImage: raised ? paint.railGrain : paint.grainImage,
+        ...(paint.grainSample ? { backgroundSize: "auto, auto, cover" } : {}),
+        boxShadow: ELEVATION_RECESS_EDGE,
       }}
     />
   );
@@ -234,45 +237,55 @@ function DoorFront({
   if (drawerFace) {
     const widthIn = cabinetWidthIn ?? 18;
     const frame = drawerFrontPanelGeometry(widthIn, cabinetHeightIn, kind, undefined, drawerFrontType);
+    const paint = elevationDoorPaint(face, drawerSampleUrl || doorSampleUrl);
     if (!frame) {
       return (
         <div
           className="absolute inset-[1.5px] rounded-[2px]"
           data-drawer-front="slab"
+          data-elevation-door-face="finish-wash"
           style={{
-            ...(drawerSampleUrl || doorSampleUrl ? { backgroundImage: `url(${drawerSampleUrl || doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 3px rgba(0,0,0,0.14), 0 0 0 1px ${edge}44`,
+            backgroundColor: paint.panel,
+            backgroundImage: paint.grainImage,
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       );
     }
     return (
-      <div className="absolute inset-0" data-drawer-front={kind} style={{ boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 ${edge}55` }}>
+      <div className="absolute inset-0" data-drawer-front={kind} data-elevation-door-face="finish-wash" style={{ backgroundColor: paint.rail, backgroundImage: paint.railGrain }}>
         <div
           className="absolute"
+          data-elevation-recess="single"
           style={{
             left: `${frame.horizontalInsetPercent}%`,
             right: `${frame.horizontalInsetPercent}%`,
             top: `${frame.verticalInsetPercent}%`,
             bottom: `${frame.verticalInsetPercent}%`,
-            boxShadow: `inset 0 2px 4px rgba(0,0,0,0.24), 0 0 0 0.5px ${edge}66`,
-            ...(drawerSampleUrl || doorSampleUrl ? { backgroundImage: `url(${drawerSampleUrl || doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
+            backgroundColor: paint.panel,
+            backgroundImage: paint.grainImage,
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       </div>
     );
   }
+  const doorPaint = elevationDoorPaint(face, doorSampleUrl);
   const railBevel: React.CSSProperties = {
-    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 0 ${edge}55, inset 1px 0 0 rgba(255,255,255,0.2), inset -1px 0 0 ${edge}44`,
+    backgroundColor: doorPaint.rail,
+    backgroundImage: doorPaint.railGrain,
+    boxShadow: "none",
   };
   switch (kind) {
     case "slab":
       return (
         <div
           className="absolute inset-[1.5px] rounded-[2px]"
+          data-elevation-door-face="finish-wash"
           style={{
-            ...(doorSampleUrl ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 3px rgba(0,0,0,0.14), 0 0 0 1px ${edge}44`,
+            backgroundColor: doorPaint.panel,
+            backgroundImage: doorPaint.grainImage,
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       );
@@ -298,11 +311,11 @@ function DoorFront({
         <div className="absolute inset-0" style={railBevel}>
           <div
             className="absolute inset-[5px] rounded-[1px]"
+            data-elevation-recess="single"
             style={{
-              boxShadow: `inset 0 2px 4px rgba(0,0,0,0.24), 0 0 0 0.5px ${edge}66`,
-              ...(doorSampleUrl
-                ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-                : { backgroundImage: `repeating-linear-gradient(90deg, color-mix(in srgb, ${face} 90%, #000) 0px, color-mix(in srgb, ${face} 90%, #000) 2px, color-mix(in srgb, ${face} 78%, #000) 2.5px, color-mix(in srgb, ${face} 90%, #000) 3px, color-mix(in srgb, ${face} 90%, #000) 4px)` }),
+              backgroundColor: doorPaint.panel,
+              backgroundImage: doorPaint.grainImage,
+              boxShadow: ELEVATION_RECESS_EDGE,
             }}
           />
         </div>
@@ -311,7 +324,7 @@ function DoorFront({
       return (
         <div
           className="absolute inset-[2px] rounded-[2px]"
-          style={{ boxShadow: `0 0 0 1px ${edge}77, inset 1px 1px 0 rgba(255,255,255,0.22), inset -1px -1px 1px rgba(0,0,0,0.18)` }}
+          style={{ backgroundColor: doorPaint.rail, backgroundImage: doorPaint.railGrain, boxShadow: ELEVATION_RECESS_EDGE }}
         >
           <RecessedPanel inset={5} face={face} edge={edge} doorSampleUrl={doorSampleUrl} />
         </div>

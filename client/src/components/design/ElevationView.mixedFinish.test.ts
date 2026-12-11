@@ -33,8 +33,9 @@ describe("mixed cabinet selected-style sample rendering", () => {
         }),
       );
 
-      if (cabinet.doors > 0) expect(markup).toContain(`url(${activeSample.door})`);
-      if (cabinet.drawers > 0) expect(markup).toContain(`url(${activeSample.drawer})`);
+      expect(markup).not.toContain(activeSample.door);
+      expect(markup).not.toContain(activeSample.drawer);
+      expect(markup).toContain('data-elevation-door-face="finish-wash"');
       expect(markup).not.toContain("caramel-door.webp");
       expect(markup).not.toContain("black-door.webp");
     }
