@@ -41,7 +41,6 @@ import { useDoorImageHexVersion } from "@/lib/doorImageHexCache";
 import { designStyleIds, designerGateRenderHex, doorImageUrlsForStyles, kitchenAcceptedFaceImage, resolveKitchenDoorColor, withAcceptedAppearance, type AcceptedAppearanceRow } from "@/lib/acceptedDoorAppearance";
 import { useAcceptedDoorAppearance } from "@/lib/acceptedAppearanceQuery";
 import { useStableFaceCrop } from "@/lib/stableFaceCrop";
-import { DoorStyleEditButton } from "@/components/design/DoorStyleEditButton";
 import { doorStyleEditUrl } from "@/lib/doorStyleEditLink";
 import { colorTraceEnabled, createColorTraceRecorder, type ColorTrace } from "@/lib/colorTrace";
 import { brewersTestDecision, brewersTestEnabled } from "@/lib/brewersColorTest";
@@ -21161,21 +21160,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   />
                 ) : null;
               })()}
-		              {/* Edit jumps straight to the door style coloring this cabinet
-		                  (its color and its style) and comes back to this exact
-		                  cabinet after saving. Admin only; nothing for a shopper. */}
-		              <DoorStyleEditButton
-		                isAdmin={isAdmin}
-		                styleId={pricingStyleIdFor(selectedCab) ?? designStyleId}
-		                styleCode={(doorStyles ?? []).find((entry: { id: number; styleCode?: string | null }) => entry.id === (pricingStyleIdFor(selectedCab) ?? designStyleId))?.styleCode ?? null}
-		                styleName={styleNameById.get(pricingStyleIdFor(selectedCab) ?? designStyleId ?? -1) ?? null}
-		                cabinetUid={selectedCab.uid}
-		                cabinetCode={selectedCab.masterCode}
-		                returnTo={designerEditReturnUrl}
-		                hrefFor={doorStyleEditUrl}
-		                variant="button"
-		                testId="selected-cabinet-edit-door-style"
-		              />
 		              <InventoryStockBadge
 		                notice={inventory.noticeFor(selectedCab.uid)}
 		                disabled={cabinetsLocked}
@@ -21598,18 +21582,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 >
                   <X className="mr-1.5 h-4 w-4" /> Close
                 </Button>
-                {/* Same Edit as desktop: this cabinet's door style (admin only), and Save comes back here. */}
-                <DoorStyleEditButton
-                  isAdmin={isAdmin}
-                  styleId={pricingStyleIdFor(selectedCab) ?? designStyleId}
-                  styleName={styleNameById.get(pricingStyleIdFor(selectedCab) ?? designStyleId ?? -1) ?? null}
-                  cabinetUid={selectedCab.uid}
-                  cabinetCode={selectedCab.masterCode}
-                  returnTo={designerEditReturnUrl}
-                  hrefFor={doorStyleEditUrl}
-                  variant="button"
-                  testId="selected-cabinet-edit-door-style-mobile"
-                />
               </div>
             </SheetHeader>
             <div className="overflow-y-auto px-4 pb-6 pt-4">

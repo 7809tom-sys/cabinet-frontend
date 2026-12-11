@@ -56,9 +56,10 @@ describe("the 3D designer has one Edit control, not two approve buttons", () => 
   });
 
   it("has exactly one door-edit entry point in the designer toolbar area", () => {
-    // One control, reachable from the selected cabinet's header.
-    expect(designToolSource.match(/data-testid="selected-cabinet-edit-door-style"/g) ?? []).toHaveLength(0);
-    expect(designToolSource).toContain("<DoorStyleEditButton");
-    expect(designToolSource).toContain('testId="selected-cabinet-edit-door-style"');
+    // Tom, Dec 11 2026: "edit door style can go away". The selected-cabinet
+    // header button is gone; the toolbar "Edit door" (ApproveDoorButton) stays.
+    expect(designToolSource).not.toContain("<DoorStyleEditButton");
+    expect(designToolSource).not.toContain('testId="selected-cabinet-edit-door-style"');
+    expect(designToolSource).toContain('place="designer"');
   });
 });
