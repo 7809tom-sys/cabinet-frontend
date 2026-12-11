@@ -345,7 +345,7 @@ import { dropDuplicateAutoWindows, moveWindowsWithWallTops } from "@/lib/windowO
 import { useTransientNotice } from "@/components/design/useTransientNotice";
 import { autoDesignSinkWindow, windowOverlapsReservation } from "@/lib/autoDesignSinkWindow";
 import { catalogSinkInstallation, isAutoDesignSinkProduct, planAutoDesignSinkPlacement, sinkBasePairing, sinksFittingExistingBase, type AutoDesignSinkProduct } from "@/lib/autoDesignSink";
-import { postBuildFixturePrompts, productFromOpeningPick } from "@/lib/autoDesignOpeningFixturePick";
+import { postBuildFixturePrompts, productFromOpeningPick, savedSinkLabel, withPreBuildFaucet, withPreBuildSink } from "@/lib/autoDesignOpeningFixturePick";
 import { dialogAfterFixturePick, followUpAfterCabinetStyle, initialDesignerPopup, popupsForRestoredDraft, shouldPromptFixturePick, sinkBasePlacementDialog, sinkFlowCoversSelectedCabinetSheet } from "@/lib/designerStartPopups";
 import { applySinkFlankingWallHinges } from "@/lib/designerFaceRules";
 import { cabinetStyleStepCopy, followUpAfterAutoDesignStyle, styleStepVendor, type CabinetStylePopupPurpose } from "@/lib/cabinetStyleStep";
@@ -1689,7 +1689,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
    * option; a pick auto-places the basin in the sink base (or seats its own base
    * for a second sink). Never an inline row in the run.
    */
-  const [autoDesignSinkPrompt, setAutoDesignSinkPrompt] = useState<{ mode: "replace" | "add"; sinkUid: string | null; followWithFaucet?: boolean } | null>(null);
+  const [autoDesignSinkPrompt, setAutoDesignSinkPrompt] = useState<{ mode: "replace" | "add"; sinkUid: string | null; followWithFaucet?: boolean; preBuild?: boolean } | null>(null);
+  /** Faucet pop-up opened from the Auto-Design dialog before Build: the pick is saved, not placed. */
+  const [autoDesignPreBuildFaucetOpen, setAutoDesignPreBuildFaucetOpen] = useState(false);
   /** The sink the post-build question placed, shown so the setup view can state it. */
   const [autoDesignSinkPicks, setAutoDesignSinkPicks] = useState<AutoDesignSinkProduct[]>([]);
   /**
@@ -12541,6 +12543,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     toast.info(`Select the sink on the plan to choose its ${kind}.`);
   };
+  const savePreBuildFaucet = useCallback((product: AutoDesignFaucetProduct) => {
+    const pick = withPreBuildFaucet(fixturePickRef.current, product.id);
+    fixturePickRef.current = pick;
+    setFixturePick(pick);
+    setAutoDesignPreBuildFaucetOpen(false);
+  }, []);
   const keepAutoDesignFaucetDefault = useCallback(() => {
     if (autoDesignOpen) {
       ignoreAutoDesignDismissRef.current = true;
@@ -12738,6 +12746,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
    */
   const chooseAutoDesignSink = useCallback((product: AutoDesignSinkProduct, applyToAllSinks: boolean, options?: { hostUid?: string | null }) => {
     const prompt = autoDesignSinkPrompt;
+    if (prompt?.preBuild && !options?.hostUid) {
+      // Picked in the Auto-Design dialog before Build (Tom, Dec 9 2026): save it, place
+      // nothing, and go on to the faucet; the build applies both through fixturePickRef.
+      const pick = withPreBuildSink(fixturePickRef.current, product.id);
+      fixturePickRef.current = pick;
+      setFixturePick(pick);
+      setAutoDesignSinkPrompt(null);
+      setAutoDesignPreBuildFaucetOpen(true);
+      return;
+    }
     let placedSinkUid: string | null = null;
     setAutoDesignSinkPicks((previous) => previous.some((entry) => entry.id === product.id) ? previous : [...previous, product]);
     // The pop-up is opened either from the auto-designer setup (replace the
@@ -25442,10 +25460,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          catalogLoading={autoFillCabinetsLoading || wallCabPoolLoading}
 	          wallCount={Math.min(6, Math.max(1, room.preserveCardinalWalls ? 4 : (room.customWalls?.length ?? 4)))}
 	          room={room}
-	          onOpenSinkPicker={() => openAutoDesignSinkPicker("replace")}
-	          selectedSinkName={autoDesignSinkPicks[0]?.name ?? null}
+	          onOpenSinkPicker={() => { if (autoDesignAvailable) setAutoDesignSinkPrompt({ mode: "replace", sinkUid: null, followWithFaucet: true, preBuild: true }); }}
+	          selectedSinkName={savedSinkLabel(autoDesignSinkProducts, fixturePick, autoDesignSinkPicks[0]?.name ?? null)}
 	          onOpenRangePicker={() => setAutoDesignRangeOpen(true)}
-	          childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null || autoDesignFaucetPrompt != null}
+	          childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null || autoDesignFaucetPrompt != null || autoDesignPreBuildFaucetOpen}
 	          selectedRangeLabel={autoDesignRangePick ? `${autoDesignRangePick.label} (${autoDesignRangePick.widthIn}″)` : null}
 	          onOpenTallPicker={() => setAutoDesignTallOpen(true)}
 	          selectedTallSummary={autoDesignTallPicks.length > 0
@@ -25472,7 +25490,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      )}
 	      {autoDesignAvailable && (
 	        <AutoDesignFaucetDialog
-	          open={autoDesignFaucetPrompt != null && !threeDGraphicsPaused}
+	          open={(autoDesignFaucetPrompt != null || autoDesignPreBuildFaucetOpen) && !threeDGraphicsPaused}
 	          sinkLabel={autoDesignFaucetPromptCabinet?.masterCode ?? "this sink"}
 	          sinkCount={autoDesignFaucetSinkCount}
 	          products={autoDesignFaucetProducts}
@@ -25480,8 +25498,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          catalogUnavailable={autoDesignFaucetCatalogUnavailable}
 	          preferredProductId={fixturePick.faucetId}
 	          duringQuestionnaire={autoDesignOpen}
-	          onKeepDefault={keepAutoDesignFaucetDefault}
-	          onChoose={chooseAutoDesignFaucet}
+	          onKeepDefault={autoDesignPreBuildFaucetOpen ? () => setAutoDesignPreBuildFaucetOpen(false) : keepAutoDesignFaucetDefault}
+	          onChoose={autoDesignPreBuildFaucetOpen ? savePreBuildFaucet : chooseAutoDesignFaucet}
 	        />
 	      )}
 	      {autoDesignAvailable && autoDesignCornerStage && (
