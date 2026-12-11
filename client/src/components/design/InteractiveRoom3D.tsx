@@ -115,7 +115,7 @@ import { buildAuditFront, cachedAuditSampleTexture, type AuditDoorRole } from "@
 import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
-import { drawerGrainPositionUvs, evenStainGrainCanvas, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFaceGrainCanvas, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -992,8 +992,6 @@ export function applyLoadedWoodPanelGrain(
   options?: { drawersOnly?: boolean },
 ): boolean {
   const sample = woodPanelSampleInches(image.width, image.height);
-  const largeBoard = largeFaceGrainCanvas(image);
-  const largeMap = largeBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(largeBoard)) : null;
   const evenBoard = evenStainGrainCanvas(image);
   const evenMap = evenBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(evenBoard)) : null;
   const flatBoards = {
@@ -1027,7 +1025,10 @@ export function applyLoadedWoodPanelGrain(
     const slabFront = Boolean(userData.cabinetFront) && !userData.cabinetDrawerFront && !userData.raisedDoorBacking && !userData.raisedCenterPanel && !userData.grainPiece;
     const drawerFace = Boolean(userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter);
     const plain = doorCenter || drawerFace || slabFront ? null : plainWoodMemberGrain(userData);
-    if (!plain && !doorCenter && !drawerFace && !slabFront && !material.userData?.centerPanelGrain) return;
+    // Sides, end panels, and the carcass are large faces. They are painted even
+    // when the door photograph was never assigned, so a rail crop cannot remain.
+    const sideGrain = material.userData?.dlcSideGrain ? null : exposedCabinetSideGrain(userData);
+    if (!plain && !doorCenter && !drawerFace && !slabFront && !sideGrain && !material.userData?.centerPanelGrain) return;
     if (drawerFace && evenMap) {
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9) % 1;
       index += 1;
@@ -1082,25 +1083,31 @@ export function applyLoadedWoodPanelGrain(
       applied = true;
       return;
     }
-    const largeGrain = largeWoodFaceGrain(userData);
-    if (largeGrain && largeMap && !options?.drawersOnly) {
+    if (sideGrain && !options?.drawersOnly) {
+      // The door photograph's center still contains the pantry rails. A side
+      // copies none of those pixels: fine straight grain in the panel color.
+      const direction = sideGrain;
+      const map = flatMapFor(direction);
+      if (!map) return;
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9 + mesh.position.z * 1.3) % 1;
       index += 1;
       const previousGeometry = mesh.geometry;
-      mesh.geometry = applyLargeFaceWoodUv(previousGeometry, largeGrain, sample, salt);
+      mesh.geometry = applyFlatWoodUv(previousGeometry, direction, salt);
       if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
       const next = material.clone();
-      next.map = largeMap;
+      next.map = map;
       next.userData = {
         ...material.userData,
         centerPanelGrain: true,
-        largeFaceWoodUv: true,
-        woodPanelGrain: largeGrain,
-        woodPanelSampleIn: sample,
-        woodPanelGrainSalt: salt,
+        plainSideGrain: true,
+        plainWoodGrain: direction,
+        largeFaceWoodUv: false,
+        usesDoorImage: false,
+        usesDoorSample: false,
       };
-      applyWoodDoorPhotoFidelity(next);
+      applyCleanWoodSurface(next);
       mesh.material = next;
+      mesh.userData = { ...mesh.userData, plainSideGrain: true, usesDoorImage: false };
       applied = true;
       return;
     }
@@ -7867,9 +7874,10 @@ export function addCabinet(
       structuralSampleTexture = applied.texture;
       return;
     }
-    // The shared door appearance to shade structural surfaces from, when there is
-    // one. `sampleTexture` is the loaded door image the fronts use.
-    const sharedAppearance = sampleTexture ?? doorTexture;
+    // A framed door photograph stays on the fronts. Putting that picture on a
+    // side reprints its rails as horizontal grooves. Sides take the finish
+    // color here; the loaded image then adds fine straight grain only.
+    const sharedAppearance = woodDoorPhotograph ? null : (sampleTexture ?? doorTexture);
     // When there is no usable sample, the structural surfaces still prefer the
     // door record's own panel colour over an unrelated catalog/keyword value. PR
     // #234 hardcoded this to `null`, which silently dropped that layer.

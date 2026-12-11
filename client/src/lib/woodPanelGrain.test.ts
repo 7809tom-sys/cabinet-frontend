@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, drawerGrainPositionUvs, evenStainPixels, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
   it("keeps the full-height center strip inside the frame", () => {
@@ -92,6 +92,15 @@ describe("wood panel grain", () => {
     expect(largeWoodFaceGrain({ cabinetFaceFrame: true, faceFrameEdge: "left" })).toBeNull();
     expect(largeWoodFaceGrain({ baseFillerFace: true })).toBeNull();
     expect(largeWoodFaceGrain({ decorativeEndPanel: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ selectedFinishSideSkin: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ carcassShell: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ cabinetSideToFloor: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ decorativeEndPanel: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ refrigeratorEndPanel: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ baseToeKick: true })).toBe("horizontal");
+    expect(exposedCabinetSideGrain({ cabinetFront: true })).toBeNull();
+    expect(exposedCabinetSideGrain({ cabinetDrawerFront: true })).toBeNull();
+    expect(exposedCabinetSideGrain({ grainPiece: "rail" })).toBeNull();
     expect(largeWoodFaceGrain({ baseToeKick: true })).toBe("along-length");
     expect(largeWoodFaceGrain({ carcassShell: true, selectedStyleSideSkin: true })).toBe("vertical");
     expect(plainWoodMemberGrain({ cabinetFaceFrame: true, faceFrameEdge: "left" })).toBe("vertical");
