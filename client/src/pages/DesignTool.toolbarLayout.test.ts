@@ -115,7 +115,28 @@ describe("designer toolbar layout", () => {
 	  expect(source).toContain("<RoomSizeControl");
 	});
 
-	it("gives every compact top-toolbar icon a hover label and accessible name", () => {
+	  it("keeps Plan, 3D, front view, and split together in the desktop view switch", () => {
+	    const viewSwitch = source.indexOf('data-testid="primary-floor-plan-3d-switch"');
+	    const colorPicker = source.indexOf("<ColorStyleQuickPicker", viewSwitch);
+	    const group = source.slice(viewSwitch, colorPicker);
+	    const plan = group.indexOf('data-testid="switch-to-floor-plan"');
+	    const threeD = group.indexOf('data-testid="switch-to-3d-view"');
+	    const front = group.indexOf('aria-label={t("dt_sh_front_view")}');
+	    const split = group.indexOf('aria-label={t("dt_sh_split")}');
+	    expect(viewSwitch).toBeGreaterThan(-1);
+	    expect(colorPicker).toBeGreaterThan(viewSwitch);
+	    expect(plan).toBeGreaterThan(-1);
+	    expect(threeD).toBeGreaterThan(plan);
+	    expect(front).toBeGreaterThan(threeD);
+	    expect(split).toBeGreaterThan(front);
+	    expect(group).toContain('title={t("dt_sh_front_view")}');
+	    expect(group).toContain('title={t("dt_sh_split")}');
+	    expect(group).toContain("designer-toolbar-short-label\">Front");
+	    expect(group).toContain("designer-toolbar-short-label\">Split");
+	    expect(source).not.toContain("bg-muted/30 p-0.5 gap-0.5");
+	  });
+
+	  it("gives every compact top-toolbar icon a hover label and accessible name", () => {
 	  const iconControlsStart = source.indexOf("{/* Elevation, split, and island-only precision views. */}");
 	  const iconControlsEnd = source.indexOf("{/* Mobile: icon-only compact buttons in top bar */}", iconControlsStart);
 	  const iconControls = source.slice(iconControlsStart, iconControlsEnd);
@@ -156,7 +177,7 @@ describe("designer toolbar layout", () => {
 	  });
 
 	  it("keeps mobile Door & hardware editing direct without a large layout graphic", () => {
-    const sheetStart = source.indexOf("{isMobile && selectedCab && !drawMode && !measureMode && (");
+    const sheetStart = source.indexOf("{isMobile && selectedCab && !drawMode && !measureMode && !sinkFlowCoversSelectedCabinetSheet(");
     const sheetEnd = source.indexOf("<WallPicker", sheetStart);
     const mobileCabinetSheet = source.slice(sheetStart, sheetEnd);
 
