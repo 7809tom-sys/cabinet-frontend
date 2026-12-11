@@ -90,7 +90,7 @@ import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenO
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
-import { ensureSingleDoorBase, pairAdjacentSingleDoorHandles, normalizeUpperHeights } from "./designerFaceRules";
+import { applySinkFlankingWallHinges, ensureSingleDoorBase, pairAdjacentSingleDoorHandles, normalizeUpperHeights } from "./designerFaceRules";
 import { buildDesignerReviewList, type DesignerReviewFinding } from "./designerReviewFindings";
 import { applyDesignQuestionDoorSpec, verifyDesignQuestionDoorSpec, type DesignQuestionDoorSpec } from "./designQuestionDoorSpec";
 import { exposedPanelFindings, exposedPanelRequirements } from "./exposedPanelRule";
@@ -2978,7 +2978,12 @@ export function runAutoDesignLayout(rawArgs: {
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   // Rule 10, last: only an open run end needs 3/4" stock. Judge the finished plan, so a side
   // that ends against a wall or butts a cabinet is not listed after a later pass moves it.
-  const returnedPlaced = working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid);
+  const returnedPlaced = applySinkFlankingWallHinges({
+    placed: working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid),
+    room,
+    openings: workingOpenings,
+    sinks,
+  }).placed;
   const panelRequirements = exposedPanelRequirements({ placed: returnedPlaced, room, openings: workingOpenings });
   reviewFindings.push(...exposedPanelFindings(panelRequirements, new Set()));
   return {
