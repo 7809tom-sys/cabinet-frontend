@@ -20,9 +20,10 @@ import {
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useZhCopy } from "@/hooks/useZhCopy";
 import { useSeo } from "@/hooks/useSeo";
 import { buildMainSiteJsonLd } from "@/lib/seo/jsonLd";
-import { membershipOptionsLabel } from "@shared/affiliate";
+import { membershipOptionsLabel, AFFILIATE_MEMBERSHIP, formatMembershipPrice } from "@shared/affiliate";
 import { EditableText } from "@/components/admin/EditableText";
 import { HomepageWelcomeBanner } from "@/components/home/HomepageWelcomeBanner";
 import { PublicRoomSceneLightbox, type PublicSceneGroup } from "@/components/PublicRoomScenes";
@@ -76,6 +77,7 @@ function AuthenticatedWelcomeBanner() {
 
 function Hero() {
   const { t } = useLanguage();
+  const { copy: z } = useZhCopy();
   return (
     <section className="relative overflow-hidden bg-[var(--color-navy)] text-white">
       {/* Background texture */}
@@ -102,19 +104,19 @@ function Hero() {
 
             <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mb-6">
               <EditableText pageKey="home" field="hero_title_line1" defaultValue="Plan Your Complete">
-                {(v) => <>{v}</>}
+                {(v) => <>{z(v)}</>}
               </EditableText>
               <br />
               <span className="text-[var(--color-gold)]">
                 <EditableText pageKey="home" field="hero_title_line2" defaultValue="Kitchen & Bath.">
-                  {(v) => <>{v}</>}
+                  {(v) => <>{z(v)}</>}
                 </EditableText>
               </span>
             </h1>
 
             <p className="text-lg md:text-xl text-white/75 mb-8 leading-relaxed">
               <EditableText pageKey="home" field="hero_subtitle" defaultValue="Start with a complete kitchen idea, select a style and package, then customize the layout, surfaces, fixtures, and quote for your space." multiline>
-                {(v) => <>{v}</>}
+                {(v) => <>{z(v)}</>}
               </EditableText>
             </p>
 
@@ -122,32 +124,32 @@ function Hero() {
             <div className="flex flex-col sm:flex-row flex-wrap gap-3">
               <Link href="/styles">
                 <Button size="lg" className="bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]/90 font-semibold gap-2">
-                  Shop by Style
+                  {z("Shop by Style")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/kitchens">
                 <Button size="lg" variant="outline" className="border-white/80 text-white bg-white/5 hover:bg-white/15 hover:border-white gap-2">
-                  Plan a Complete Kitchen
+                  {z("Plan a Complete Kitchen")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/bundles">
                 <Button size="lg" variant="outline" className="border-white/80 text-white bg-white/5 hover:bg-white/15 hover:border-white gap-2">
                   <PackageOpen className="h-4 w-4" />
-                  Kitchen Packages
+                  {z("Kitchen Packages")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/design">
                 <Button size="lg" variant="outline" className="border-white/80 text-white bg-white/5 hover:bg-white/15 hover:border-white gap-2">
-                  Start from Scratch
+                  {z("Start from Scratch")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/closet">
                 <Button size="lg" variant="outline" className="border-white/80 text-white bg-white/5 hover:bg-white/15 hover:border-white gap-2">
-                  Plan a Closet
+                  {z("Plan a Closet")}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -159,7 +161,7 @@ function Hero() {
             <div className="overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/10">
               <img
                 src={KITCHEN_SCENES["shaker-white"]}
-                alt="Beautiful white shaker kitchen"
+                alt={z("Beautiful white shaker kitchen")}
                 className="aspect-[4/3] w-full object-cover"
                 width={1200}
                 height={900}
@@ -170,7 +172,7 @@ function Hero() {
             <div className="absolute -bottom-6 -left-6 hidden w-40 overflow-hidden rounded-xl shadow-xl ring-4 ring-[var(--color-navy)] xl:block">
               <img
                 src={`${CDN}/stonecreek-bath-hero-fCp9GA4H5XXQNmpgUdMiWg.webp`}
-                alt="StoneCreek bathroom fixtures"
+                alt={z("StoneCreek bathroom fixtures")}
                 className="aspect-square w-full object-cover"
                 width={160}
                 height={160}
@@ -181,7 +183,7 @@ function Hero() {
             <div className="absolute -right-5 -top-5 hidden w-32 overflow-hidden rounded-xl shadow-xl ring-4 ring-[var(--color-navy)] xl:block">
               <img
                 src={KITCHEN_SCENES["raised-cherry"]}
-                alt="Cherry kitchen"
+                alt={z("Cherry kitchen")}
                 className="aspect-square w-full object-cover"
                 width={128}
                 height={128}
@@ -195,10 +197,10 @@ function Hero() {
         {/* Value props row */}
           <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6 border-t border-white/15 pt-10">
           {[
-            { value: "Cabinets", label: "Full catalog, every door style" },
-            { value: "Surfaces", label: "Quartz, tile, flooring & more" },
-            { value: "Fixtures", label: "Sinks, faucets, showers, toilets" },
-            { value: "Design", label: "3D kitchen designer included" },
+            { value: z("Cabinets"), label: z("Full catalog, every door style") },
+            { value: z("Surfaces"), label: z("Quartz, tile, flooring & more") },
+            { value: z("Fixtures"), label: z("Sinks, faucets, showers, toilets") },
+            { value: z("Design"), label: z("3D kitchen designer included") },
           ].map((stat) => (
             <div key={stat.label}>
               <div className="text-3xl md:text-4xl font-bold text-[var(--color-gold)]">{stat.value}</div>
@@ -214,20 +216,21 @@ function Hero() {
 // ─── About Your Kitchen ───────────────────────────────────────────────────────
 
 function AboutYourKitchen() {
+  const { copy: z } = useZhCopy();
   const questions = [
-    { icon: Ruler, question: "Where do I start?", answer: "Start with how you use your kitchen: prep, cook, clean up, and store. Then lay those work areas onto your walls before choosing finishes." },
-    { icon: Grid3X3, question: "What layout fits my space?", answer: "Try a single-wall, galley, L-shape, U-shape, or island layout in the designer and compare the options side by side." },
-    { icon: FileSpreadsheet, question: "What should I measure?", answer: "Measure each wall, the ceiling height, and every window, door, and opening from the corner. Rough measurements are enough to begin." },
-    { icon: CircleCheck, question: "When will I know the price?", answer: "Your quote and materials list update as you build, including cabinets, fillers, and trim, so you can see the cost from the first cabinet onward." },
+    { icon: Ruler, question: z("Where do I start?"), answer: z("Start with how you use your kitchen: prep, cook, clean up, and store. Then lay those work areas onto your walls before choosing finishes.") },
+    { icon: Grid3X3, question: z("What layout fits my space?"), answer: z("Try a single-wall, galley, L-shape, U-shape, or island layout in the designer and compare the options side by side.") },
+    { icon: FileSpreadsheet, question: z("What should I measure?"), answer: z("Measure each wall, the ceiling height, and every window, door, and opening from the corner. Rough measurements are enough to begin.") },
+    { icon: CircleCheck, question: z("When will I know the price?"), answer: z("Your quote and materials list update as you build, including cabinets, fillers, and trim, so you can see the cost from the first cabinet onward.") },
   ];
 
   return (
     <section className="border-y border-border bg-muted/30 py-14 md:py-18" aria-labelledby="about-your-kitchen-title">
       <div className="container">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-wood)]">About Your Kitchen</p>
-          <h2 id="about-your-kitchen-title" className="mt-2 font-serif text-3xl font-bold text-foreground md:text-4xl">The four questions to answer first</h2>
-          <p className="mt-3 text-muted-foreground">A simple starting point for planning a kitchen that works for your space and your life.</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-wood)]">{z("About Your Kitchen")}</p>
+          <h2 id="about-your-kitchen-title" className="mt-2 font-serif text-3xl font-bold text-foreground md:text-4xl">{z("The four questions to answer first")}</h2>
+          <p className="mt-3 text-muted-foreground">{z("A simple starting point for planning a kitchen that works for your space and your life.")}</p>
         </div>
         <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {questions.map(({ icon: Icon, question, answer }) => (
@@ -239,19 +242,19 @@ function AboutYourKitchen() {
           ))}
         </div>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-end">
-          <Link href="/design"><Button className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">Start Designing <ArrowRight className="h-4 w-4" /></Button></Link>
-          <Link href="/kitchen-planning"><Button variant="outline" className="gap-2 bg-background">Read the Kitchen Planning Guide <ArrowRight className="h-4 w-4" /></Button></Link>
+          <Link href="/design"><Button className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">{z("Start Designing")} <ArrowRight className="h-4 w-4" /></Button></Link>
+          <Link href="/kitchen-planning"><Button variant="outline" className="gap-2 bg-background">{z("Read the Kitchen Planning Guide")} <ArrowRight className="h-4 w-4" /></Button></Link>
           <div className="flex flex-col items-center gap-2">
             <img
               src={KITCHEN_SCENES["shaker-white"]}
-              alt="Kitchen package preview"
+              alt={z("Kitchen package preview")}
               className="h-16 w-28 rounded-lg border border-border object-cover shadow-sm"
               width={112}
               height={64}
               loading="lazy"
               decoding="async"
             />
-            <Link href="/bundles"><Button variant="outline" className="gap-2 bg-background">Browse Kitchen Packages <ArrowRight className="h-4 w-4" /></Button></Link>
+            <Link href="/bundles"><Button variant="outline" className="gap-2 bg-background">{z("Browse Kitchen Packages")} <ArrowRight className="h-4 w-4" /></Button></Link>
           </div>
         </div>
       </div>
@@ -299,6 +302,7 @@ function publicScenesForStyle(style: FeaturedDoorStyle): PublicSceneGroup[] {
 }
 
 function FeaturedCabinetPhotos({ style, displayName }: { style: FeaturedDoorStyle; displayName: string }) {
+  const { copy: z } = useZhCopy();
   const [open, setOpen] = useState(false);
   const scenes = publicScenesForStyle(style);
   if (scenes.length === 0) return null;
@@ -309,14 +313,16 @@ function FeaturedCabinetPhotos({ style, displayName }: { style: FeaturedDoorStyl
         className="mt-2 inline-flex rounded-full border border-white/40 bg-black/30 px-2.5 py-1 text-xs font-semibold text-white hover:bg-black/50"
         onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(true); }}
       >
-        Photos
+        {z("Photos")}
       </button>
-      <PublicRoomSceneLightbox open={open} onOpenChange={setOpen} title={`${displayName} room scenes`} scenes={scenes} />
+      <PublicRoomSceneLightbox open={open} onOpenChange={setOpen} title={`${displayName} ${z("room scenes")}`} scenes={scenes} />
     </>
   );
 }
 
 function FeaturedStyles() {
+  const { lang } = useLanguage();
+  const { copy: z, product } = useZhCopy();
   const { data: featured, isLoading } = trpc.doorStyles.featured.useQuery();
   const [page, setPage] = useState(0);
   const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
@@ -382,11 +388,11 @@ function FeaturedStyles() {
           <div className="mb-8 text-center md:mb-12">
             <div className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--color-wood)]">
               <span className="h-px w-8 bg-[var(--color-wood)]" />
-              <span>Featured cabinet lines</span>
+              <span>{z("Featured cabinet lines")}</span>
               <span className="h-px w-8 bg-[var(--color-wood)]" />
             </div>
-            <h2 className="font-serif text-3xl font-bold text-foreground md:text-4xl">Loading cabinet colors and featured displays</h2>
-            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">Preparing the door samples and finished cabinet displays.</p>
+            <h2 className="font-serif text-3xl font-bold text-foreground md:text-4xl">{z("Loading cabinet colors and featured displays")}</h2>
+            <p className="mx-auto mt-3 max-w-xl text-muted-foreground">{z("Preparing the door samples and finished cabinet displays.")}</p>
           </div>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6" aria-hidden="true">
             {[1, 2, 3, 4, 5, 6].map((index) => (
@@ -407,45 +413,49 @@ function FeaturedStyles() {
           <div className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--color-wood)]">
             <span className="h-px w-8 bg-[var(--color-wood)]" />
             <EditableText pageKey="home" field="featured_eyebrow" defaultValue="Featured Door Styles">
-              {(value) => <>{value}</>}
+              {(value) => <>{z(value)}</>}
             </EditableText>
             <span className="h-px w-8 bg-[var(--color-wood)]" />
           </div>
           <h2 className="mb-3 font-serif text-3xl font-bold text-foreground md:text-4xl">
             <EditableText pageKey="home" field="featured_title" defaultValue="Choose Your Cabinet Color">
-              {(value) => <>{value}</>}
+              {(value) => <>{z(value)}</>}
             </EditableText>
           </h2>
           <p className="mx-auto max-w-2xl text-lg text-muted-foreground">
             <EditableText pageKey="home" field="featured_subtitle" defaultValue="Start with a real door sample. Move from bright white through natural tones and colors to deep black, six cabinet lines at a time." multiline>
-              {(value) => <>{value}</>}
+              {(value) => <>{z(value)}</>}
             </EditableText>
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
           <div className="mb-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-            <span>Light</span>
+            <span>{z("Light")}</span>
             <div
               className="h-2 flex-1 rounded-full ring-1 ring-black/10"
               style={{ backgroundImage: doorColorSpectrumGradient(orderedStyles) }}
-              aria-label="Door color spectrum from light to dark"
+              aria-label={z("Door color spectrum from light to dark")}
               role="img"
             />
-            <span>Deep</span>
+            <span>{z("Deep")}</span>
           </div>
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
-              Showing <strong className="text-foreground">{firstStyleNumber}–{lastStyleNumber}</strong> of {orderedStyles.length} cabinet color lines
+              {lang === "zh" ? (
+                <>显示第 <strong className="text-foreground">{firstStyleNumber}–{lastStyleNumber}</strong> 个，共 {orderedStyles.length} 个橱柜颜色系列</>
+              ) : (
+                <>Showing <strong className="text-foreground">{firstStyleNumber}–{lastStyleNumber}</strong> of {orderedStyles.length} cabinet color lines</>
+              )}
             </p>
-            <div className="flex items-center gap-2" aria-label="Door color line pages">
+            <div className="flex items-center gap-2" aria-label={z("Door color line pages")}>
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 className="h-9 w-9 bg-background"
-                aria-label="Show previous six cabinet color lines"
+                aria-label={z("Show previous six cabinet color lines")}
                 disabled={page === 0 || isSliding}
                 onClick={() => moveColorLine(-1)}
               >
@@ -459,7 +469,7 @@ function FeaturedStyles() {
                 variant="outline"
                 size="icon"
                 className="h-9 w-9 bg-background"
-                aria-label="Show next six cabinet color lines"
+                aria-label={z("Show next six cabinet color lines")}
                 disabled={page >= pageCount - 1 || isSliding}
                 onClick={() => moveColorLine(1)}
               >
@@ -488,13 +498,13 @@ function FeaturedStyles() {
                 className="grid grid-cols-2 gap-3 will-change-transform md:grid-cols-3 md:gap-4 lg:grid-cols-6"
               >
                 {visibleStyles.map((style) => {
-                  const displayName = style.featuredLabel ?? style.aliasName ?? style.ourName ?? style.styleCode ?? "Cabinet line";
-                  const detail = visibleStyleDetail(style);
+                  const displayName = product(style.featuredLabel ?? style.aliasName ?? style.ourName ?? style.styleCode ?? "Cabinet line");
+                  const detail = product(visibleStyleDetail(style));
                   return (
                     <Link
                       key={style.id}
                       href={`/family/${encodeURIComponent(style.styleCode ?? String(style.id))}`}
-                      aria-label={`View ${displayName} cabinets`}
+                      aria-label={`${z("View")} ${displayName} ${z("cabinets")}`}
                       className="group rounded-xl border border-border bg-background p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--color-gold)]/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="relative aspect-[4/5] overflow-hidden rounded-lg border border-black/10 bg-muted">
@@ -508,7 +518,7 @@ function FeaturedStyles() {
                       <h3 className="mt-3 truncate text-sm font-semibold text-foreground" title={displayName}>{displayName}</h3>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground" title={detail}>{detail}</p>
                       <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-wood)] transition-all group-hover:gap-1.5">
-                        View Cabinets <ArrowRight className="h-3.5 w-3.5" />
+                        {z("View Cabinets")} <ArrowRight className="h-3.5 w-3.5" />
                       </span>
                     </Link>
                   );
@@ -522,18 +532,18 @@ function FeaturedStyles() {
           <div className="mt-12 border-t border-border pt-10 md:mt-16 md:pt-14">
             <div className="mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-wood)]">Featured cabinet displays</p>
-                <h3 className="mt-2 font-serif text-2xl font-bold text-foreground md:text-3xl">See the featured cabinets in a finished kitchen</h3>
-                <p className="mt-2 max-w-2xl text-sm text-muted-foreground md:text-base">Browse the room displays after choosing a color, then open the matching cabinet line to build your own layout.</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--color-wood)]">{z("Featured cabinet displays")}</p>
+                <h3 className="mt-2 font-serif text-2xl font-bold text-foreground md:text-3xl">{z("See the featured cabinets in a finished kitchen")}</h3>
+                <p className="mt-2 max-w-2xl text-sm text-muted-foreground md:text-base">{z("Browse the room displays after choosing a color, then open the matching cabinet line to build your own layout.")}</p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/50 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-                <CircleCheck className="h-3.5 w-3.5" /> Active cabinet lines
+                <CircleCheck className="h-3.5 w-3.5" /> {z("Active cabinet lines")}
               </span>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 md:gap-6">
               {featuredCabinetDisplays.map((style, index) => {
-                const displayName = style.featuredLabel ?? style.aliasName ?? style.ourName ?? style.styleCode ?? "Featured cabinet line";
+                const displayName = product(style.featuredLabel ?? style.aliasName ?? style.ourName ?? style.styleCode ?? "Featured cabinet line");
                 const isLead = index === 0;
                 return (
                   <Link
@@ -543,7 +553,7 @@ function FeaturedStyles() {
                   >
                     <img
                       src={style.roomSceneImageUrl}
-                      alt={`${displayName} finished kitchen cabinet display`}
+                      alt={`${displayName} ${z("finished kitchen cabinet display")}`}
                       className={`w-full object-cover transition-transform duration-500 group-hover:scale-105 ${isLead ? "h-60 md:h-full" : "h-48"}`}
                       loading="lazy"
                       decoding="async"
@@ -551,7 +561,7 @@ function FeaturedStyles() {
                     {style.cornerSwatchImageUrl && (
                       <img
                         src={style.cornerSwatchImageUrl}
-                        alt={`${displayName} door sample`}
+                        alt={`${displayName} ${z("door sample")}`}
                         className="absolute left-3 top-3 h-14 w-14 rounded-lg border-2 border-white/50 object-cover shadow-lg ring-1 ring-black/10"
                         width={56}
                         height={56}
@@ -562,12 +572,12 @@ function FeaturedStyles() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
                     <div className={`absolute bottom-0 left-0 right-0 ${isLead ? "p-5 md:p-6" : "p-4"}`}>
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-100">
-                        <CircleCheck className="h-3 w-3" /> Active cabinet line
+                        <CircleCheck className="h-3 w-3" /> {z("Active cabinet line")}
                       </span>
                       <h4 className={`mt-2 font-serif font-bold text-white ${isLead ? "text-xl md:text-2xl" : "text-lg"}`}>{displayName}</h4>
-                      <p className="mt-0.5 text-sm text-white/75">{[style.doorStyle, style.woodSpecies].filter(Boolean).join(" · ") || "Featured cabinet display"}</p>
+                      <p className="mt-0.5 text-sm text-white/75">{product([style.doorStyle, style.woodSpecies].filter(Boolean).join(" · ")) || z("Featured cabinet display")}</p>
                       <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-gold)] transition-all group-hover:gap-2.5">
-                        View These Cabinets <ArrowRight className="h-4 w-4" />
+                        {z("View These Cabinets")} <ArrowRight className="h-4 w-4" />
                       </span>
                       <FeaturedCabinetPhotos style={style} displayName={displayName} />
                     </div>
@@ -581,12 +591,12 @@ function FeaturedStyles() {
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/styles">
             <Button size="lg" variant="outline" className="gap-2 bg-card">
-              Browse All Door Styles <ArrowRight className="h-4 w-4" />
+              {z("Browse All Door Styles")} <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
           <Link href="/design">
             <Button size="lg" className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">
-              Start Designing Your Kitchen <ChevronRight className="h-4 w-4" />
+              {z("Start Designing Your Kitchen")} <ChevronRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>
@@ -598,29 +608,30 @@ function FeaturedStyles() {
 // ─── Product Category Showcase ───────────────────────────────────────────────
 
 function ProductShowcase() {
+  const { copy: z } = useZhCopy();
   const categories = [
     {
-      title: "Countertops & Tile",
-      description: "Premium quartz slabs, porcelain tile, mosaic backsplash, and luxury flooring options.",
+      title: z("Countertops & Tile"),
+      description: z("Premium quartz slabs, porcelain tile, mosaic backsplash, and luxury flooring options."),
       image: KITCHEN_SCENES["slab-natural"],
       href: "/surfaces",
-      cta: "Browse Surfaces",
+      cta: z("Browse Surfaces"),
       accent: "from-slate-600/80 to-slate-900/90",
     },
     {
-      title: "StoneCreek Fixtures",
-      description: "Exclusive sinks, faucets, and kitchen accessories. Modern designs at wholesale pricing.",
+      title: z("StoneCreek Fixtures"),
+      description: z("Exclusive sinks, faucets, and kitchen accessories. Modern designs at wholesale pricing."),
       image: `${CDN}/stonecreek-kitchen-hero-GNgNkcBRXKeBwSEoXrBMBg.webp`,
       href: "/stonecreek",
-      cta: "StoneCreek Collection",
+      cta: z("StoneCreek Collection"),
       accent: "from-emerald-600/80 to-emerald-900/90",
     },
     {
-      title: "Plumber's Choice",
-      description: "Complete bathroom install kits — showers, toilets, and bidets. Everything a plumber needs.",
+      title: z("Plumber's Choice"),
+      description: z("Complete bathroom install kits — showers, toilets, and bidets. Everything a plumber needs."),
       image: `${CDN}/stonecreek-bath-hero-fCp9GA4H5XXQNmpgUdMiWg.webp`,
       href: "/plumbers-choice",
-      cta: "Shop Plumber's Choice",
+      cta: z("Shop Plumber's Choice"),
       accent: "from-blue-600/80 to-blue-900/90",
     },
   ];
@@ -631,17 +642,17 @@ function ProductShowcase() {
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-wood)] mb-3">
             <span className="h-px w-8 bg-[var(--color-wood)]" />
-            Everything You Need
+            {z("Everything You Need")}
             <span className="h-px w-8 bg-[var(--color-wood)]" />
           </div>
           <h2 className="font-serif text-3xl md:text-4xl font-bold text-foreground mb-3">
             <EditableText pageKey="home" field="showcase_title" defaultValue="One Platform, Every Product">
-              {(v) => <>{v}</>}
+              {(v) => <>{z(v)}</>}
             </EditableText>
           </h2>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
             <EditableText pageKey="home" field="showcase_subtitle" defaultValue="From countertops to complete bathroom kits — shop everything for your next kitchen or bath project at trade pricing." multiline>
-              {(v) => <>{v}</>}
+              {(v) => <>{z(v)}</>}
             </EditableText>
           </p>
         </div>
@@ -677,6 +688,7 @@ function ProductShowcase() {
 
 function DistributorsStrip() {
   const { t } = useLanguage();
+  const { product } = useZhCopy();
   const styles = ["Shaker", "Raised Panel", "Slim Shaker", "Slab"];
   return (
     <section className="py-10 border-y border-border bg-muted/20">
@@ -692,7 +704,7 @@ function DistributorsStrip() {
                 href={`/styles?door=${encodeURIComponent(name)}`}
                 className="inline-flex items-center rounded-full border border-border bg-card px-4 py-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
               >
-                {name}
+                {product(name)}
               </Link>
             ))}
           </div>
@@ -706,16 +718,17 @@ function DistributorsStrip() {
 
 function StyleShowcase() {
   const { t } = useLanguage();
+  const { product } = useZhCopy();
   const { data: styles } = trpc.doorStyles.list.useQuery();
   const fallback = useMemo(
     () => [
-      { name: "White Shaker", blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["shaker-white"], href: "/styles" },
-      { name: "Gray Shaker", blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["shaker-gray"], href: "/styles" },
-      { name: "Cherry Raised Panel", blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["raised-cherry"], href: "/styles" },
-      { name: "Natural Slab", blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["slab-natural"], href: "/styles" },
-      { name: "Espresso Shaker", blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["shaker-espresso"], href: "/styles" },
+      { name: product("White Shaker"), blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["shaker-white"], href: "/styles" },
+      { name: product("Gray Shaker"), blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["shaker-gray"], href: "/styles" },
+      { name: product("Cherry Raised Panel"), blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["raised-cherry"], href: "/styles" },
+      { name: product("Natural Slab"), blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["slab-natural"], href: "/styles" },
+      { name: product("Espresso Shaker"), blurb: t("home_showcase_blurb_fallback"), scene: KITCHEN_SCENES["shaker-espresso"], href: "/styles" },
     ],
-    [t]
+    [t, product]
   );
   const looks = useMemo(() => {
     type S = { id: number; styleCode: string; ourName: string | null; doorStyle: string | null; color: string | null; woodSpecies: string | null; roomSceneImageUrl?: string | null };
@@ -744,13 +757,13 @@ function StyleShowcase() {
       picked.push(s);
     }
     return picked.map((s) => ({
-      name: s.ourName || s.styleCode,
-      blurb: [s.doorStyle, s.woodSpecies].filter(Boolean).join(" · ") || t("home_showcase_blurb_fallback"),
+      name: product(s.ourName || s.styleCode),
+      blurb: product([s.doorStyle, s.woodSpecies].filter(Boolean).join(" · ")) || t("home_showcase_blurb_fallback"),
       scene: s.roomSceneImageUrl as string,
       href: `/family/${encodeURIComponent(s.styleCode)}`,
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [styles, fallback, t]);
+  }, [styles, fallback, t, product]);
   return (
     <section className="py-16 md:py-20 bg-muted/30">
       <div className="container">
@@ -811,38 +824,41 @@ function StyleShowcase() {
 // ─── Become an Affiliate ──────────────────────────────────────────────────────
 
 function AffiliatePromo() {
-  const { t } = useLanguage();
-  const membershipPrice = membershipOptionsLabel();
+  const { t, lang } = useLanguage();
+  const { copy: z } = useZhCopy();
+  const membershipPrice = lang === "zh"
+    ? `每月 ${formatMembershipPrice(AFFILIATE_MEMBERSHIP.monthlyPriceUsd)}（至少 ${AFFILIATE_MEMBERSHIP.monthlyMinimumMonths} 个月）或每年 ${formatMembershipPrice()}`
+    : membershipOptionsLabel();
   const advantages = [
     {
       icon: Star,
-      title: "Your Own Branded Storefront",
-      description: "Get a custom-branded storefront powered by the full CabinetDealz catalog. Your name, your brand, our backend.",
+      title: z("Your Own Branded Storefront"),
+      description: z("Get a custom-branded storefront powered by the full CabinetDealz catalog. Your name, your brand, our backend."),
     },
     {
       icon: Sparkles,
-      title: "Earn on Every Order",
+      title: z("Earn on Every Order"),
       description: t("home_aff_earn"),
     },
     {
       icon: Grid3X3,
-      title: "Thousands of Products",
-      description: "Cabinets, countertops, tile, flooring, sinks, faucets, showers, toilets — your customers get access to everything.",
+      title: z("Thousands of Products"),
+      description: z("Cabinets, countertops, tile, flooring, sinks, faucets, showers, toilets — your customers get access to everything."),
     },
     {
       icon: Users,
-      title: "Trade Pricing Built In",
-      description: "Your customers see competitive trade pricing automatically. You don't negotiate — the platform handles it.",
+      title: z("Trade Pricing Built In"),
+      description: z("Your customers see competitive trade pricing automatically. You don't negotiate — the platform handles it."),
     },
     {
       icon: Palette,
-      title: "3D Designer Included",
-      description: "Your customers can build their kitchen in 3D right on your storefront. No extra software.",
+      title: z("3D Designer Included"),
+      description: z("Your customers can build their kitchen in 3D right on your storefront. No extra software."),
     },
     {
       icon: FileSpreadsheet,
-      title: "We Handle Fulfillment",
-      description: "Orders ship direct from the supply network. You focus on sales and relationships — we handle the logistics.",
+      title: z("We Handle Fulfillment"),
+      description: z("Orders ship direct from the supply network. You focus on sales and relationships — we handle the logistics."),
     },
   ];
 
@@ -879,7 +895,7 @@ function AffiliatePromo() {
         <div className="text-center">
           <Link href="/affiliate">
             <Button size="lg" className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold gap-2 px-8 py-6 text-base">
-              Start Your Affiliate Storefront
+              {z("Start Your Affiliate Storefront")}
               <ArrowRight className="h-5 w-5" />
             </Button>
           </Link>
@@ -896,6 +912,7 @@ function AffiliatePromo() {
 
 function PlatformFeatures() {
   const { t } = useLanguage();
+  const { copy: z, product } = useZhCopy();
   const features = [
     { icon: Palette, title: t("home_feat_switcher_t"), description: t("home_feat_switcher_d") },
     { icon: Ruler, title: t("home_feat_design_t"), description: t("home_feat_design_d") },
@@ -949,12 +966,12 @@ function PlatformFeatures() {
           {/* Visual mockup */}
           <div className="relative">
             <div className="rounded-2xl bg-[var(--color-navy)] p-6 text-white">
-              <div className="text-xs text-white/50 mb-3 font-mono">PRICE BY DOOR STYLE</div>
+              <div className="text-xs text-white/50 mb-3 font-mono">{z("PRICE BY DOOR STYLE")}</div>
               <div className="space-y-3">
                 {[
-                  { name: "Shaker White", style: "Shaker", price: "$194.50" },
-                  { name: "Frost White", style: "Raised Panel", price: "$218.40" },
-                  { name: "Graphite", style: "Contemporary Slab", price: "$249.94" },
+                  { name: product("Shaker White"), style: product("Shaker"), price: "$194.50" },
+                  { name: product("Frost White"), style: product("Raised Panel"), price: "$218.40" },
+                  { name: product("Graphite"), style: product("Contemporary Slab"), price: "$249.94" },
                 ].map((item, i) => (
                   <div key={i} className={`flex items-center justify-between rounded-lg p-3 ${i === 0 ? "bg-[var(--color-gold)]/20 border border-[var(--color-gold)]/30" : "bg-white/5"}`}>
                     <div>
@@ -967,7 +984,7 @@ function PlatformFeatures() {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 text-xs text-white/40 text-center">B24 — 24" Double Door Base Cabinet · {t("home_stat_trade")}</div>
+              <div className="mt-4 text-xs text-white/40 text-center">{z('B24 — 24" Double Door Base Cabinet')} · {t("home_stat_trade")}</div>
             </div>
           </div>
         </div>
@@ -980,6 +997,7 @@ function PlatformFeatures() {
 
 function Footer() {
   const { t } = useLanguage();
+  const { copy: z } = useZhCopy();
   return (
     <footer className="bg-[var(--color-navy)] text-white/70">
       <div className="container py-12">
@@ -1004,13 +1022,13 @@ function Footer() {
             <ul className="space-y-2 text-sm">
               {[
                 { label: t("nav_shop_by_style"), href: "/styles" },
-                { label: "FAQ", href: "/faq" },
+                { label: z("FAQ"), href: "/faq" },
                 { label: t("nav_design_tool"), href: "/design" },
                 { label: t("nav_build_an_order"), href: "/bulk-order" },
                 { label: t("nav_photo_to_cart"), href: "/photo-to-cart" },
-                { label: "Surfaces & Fixtures", href: "/surfaces" },
-                { label: "Plumber's Choice", href: "/plumbers-choice" },
-                { label: "StoneCreek", href: "/stonecreek" },
+                { label: z("Surfaces & Fixtures"), href: "/surfaces" },
+                { label: z("Plumber's Choice"), href: "/plumbers-choice" },
+                { label: z("StoneCreek"), href: "/stonecreek" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="hover:text-white transition-colors">
@@ -1037,7 +1055,7 @@ function Footer() {
                 </li>
               ))}
               <li>
-                <a href="/careers" className="hover:text-white transition-colors">Career Opportunities</a>
+                <a href="/careers" className="hover:text-white transition-colors">{z("Career Opportunities")}</a>
               </li>
             </ul>
           </div>
@@ -1056,6 +1074,7 @@ function Footer() {
 
 export default function Home() {
   const { t, lang } = useLanguage();
+  const { copy: z } = useZhCopy();
   const seoOrigin = typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin;
   useSeo({
     title: t("seo_home_t"),
@@ -1067,12 +1086,12 @@ export default function Home() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("auth_error")) {
-      toast.error("Sign-in didn't complete. Please try again.");
+      toast.error(z("Sign-in didn't complete. Please try again."));
       params.delete("auth_error");
       const qs = params.toString();
       window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
     }
-  }, []);
+  }, [z]);
 
   return (
     <div className="min-h-screen flex flex-col">

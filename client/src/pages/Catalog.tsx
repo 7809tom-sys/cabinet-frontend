@@ -25,6 +25,7 @@ import {
   type CatalogStyleFacet,
 } from "@/lib/catalogBrowsing";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useZhCopy } from "@/hooks/useZhCopy";
 import { useSeo } from "@/hooks/useSeo";
 import { translateSpec } from "@/lib/i18n/specPhrases";
 import { canonicalMouldingLabel, isCatalogMouldingCategory } from "@shared/catalogCategorySpelling";
@@ -122,6 +123,9 @@ interface CabinetItem extends CabinetLike {
 
 function CabinetCard({ cabinet, styleId, distributorLabel, affiliateSlug, onQuickView }: { cabinet: CabinetItem; styleId?: number | null; distributorLabel?: string | null; affiliateSlug?: string; onQuickView: (cabinet: CabinetItem) => void }) {
   const { t, lang } = useLanguage();
+  const { copy: z, product } = useZhCopy();
+  const rawName = designerCabinetName(cabinet);
+  const displayName = lang === "zh" ? product(rawName) : translateSpec(rawName, lang);
   const href = styleId
     ? affiliateCabinetDetailHref({ slug: affiliateSlug, masterCode: cabinet.masterCode, styleId, cabinetId: cabinet.id })
     : affiliateSlug
@@ -147,10 +151,10 @@ function CabinetCard({ cabinet, styleId, distributorLabel, affiliateSlug, onQuic
             </span>
             <span className="flex shrink-0 items-center gap-1">
               {isCatalogFreeShippingFlag(cabinet.freeShipping) && (
-                <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">Free shipping</Badge>
+                <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">{z("Free shipping")}</Badge>
               )}
               <Badge variant="secondary" className="shrink-0 text-xs">
-                {cabinetTypeLabel(cabinet)}
+                {product(cabinetTypeLabel(cabinet))}
               </Badge>
             </span>
           </div>
@@ -162,7 +166,7 @@ function CabinetCard({ cabinet, styleId, distributorLabel, affiliateSlug, onQuic
           />
 
           <p className="mt-2 line-clamp-2 text-sm font-medium leading-snug text-foreground">
-            {translateSpec(designerCabinetName(cabinet), lang)}
+            {displayName}
           </p>
 
           {(cabinet.width || cabinet.height || cabinet.depth) && (
@@ -197,10 +201,10 @@ function CabinetCard({ cabinet, styleId, distributorLabel, affiliateSlug, onQuic
           className="w-full gap-2 bg-background"
           onClick={() => onQuickView(cabinet)}
           data-testid="catalog-quick-view-trigger"
-          aria-label={`Quick view ${cabinet.masterCode}`}
+          aria-label={`${z("Quick view")} ${cabinet.masterCode}`}
         >
           <Eye className="h-4 w-4" />
-          Quick view
+          {z("Quick view")}
         </Button>
       </div>
     </article>
@@ -221,6 +225,7 @@ function CategoryLanding({
   familiesReady?: boolean;
 }) {
   const { t } = useLanguage();
+  const { copy: z, product } = useZhCopy();
   const [term, setTerm] = useState("");
 
   // Pull real door styles so the "Shop by Door Style" tiles each link into that
@@ -258,7 +263,7 @@ function CategoryLanding({
       <div className="relative overflow-hidden rounded-2xl border border-border">
         <img
           src={HERO_IMAGE}
-          alt="Modern kitchen with full cabinetry — base, wall and tall cabinets"
+          alt={z("Modern kitchen with full cabinetry — base, wall and tall cabinets")}
           className="absolute inset-0 h-full w-full object-cover"
           fetchPriority="high"
           decoding="async"
@@ -310,12 +315,12 @@ function CategoryLanding({
           {featuredStyles.map((s) => ({
             // Prefer aliasName (CD_STANDARDS white-label), then the authored
             // feature label and code. No generic family or finish name is added.
-            label: styleDisplayName(s) || s.featuredLabel || s.styleCode,
+            label: product(styleDisplayName(s) || s.featuredLabel || s.styleCode),
             href: affiliateFamilyPath(affiliateSlug, s.styleCode),
             // A tile is allowed only when the supplied record includes this
             // style's actual room scene—never a stock substitute.
             image: s.roomSceneImageUrl as string,
-            blurb: [s.doorStyle, s.woodSpecies].filter(Boolean).join(" · ") || null,
+            blurb: product([s.doorStyle, s.woodSpecies].filter(Boolean).join(" · ")) || null,
           })).map((tile) => (
           <Link
             key={tile.label}
@@ -324,7 +329,7 @@ function CategoryLanding({
           >
             <img
               src={tile.image}
-              alt={`${tile.label} kitchen room scene`}
+              alt={`${tile.label} ${z("kitchen room scene")}`}
               className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
               decoding="async"
@@ -342,7 +347,7 @@ function CategoryLanding({
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-5 py-8 text-sm text-muted-foreground">
-          Feature styles appear here after their Cabinet Config information and verified room scene are provided.
+          {z("Feature styles appear here after their Cabinet Config information and verified room scene are provided.")}
         </div>
       )}
 
@@ -377,47 +382,48 @@ function CatalogBrowseSidebar({
   onClear: () => void;
   idPrefix: string;
 }) {
+  const { copy: z } = useZhCopy();
   const activeCount = Number(Boolean(filters.color)) + Number(filters.construction !== "all") + Number(filters.adaOnly);
   const selectClass = "mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
   return (
-    <aside aria-label="Cabinet filters and sorting" data-testid="catalog-browse-sidebar" className="rounded-xl border border-border bg-card p-4 shadow-sm">
+    <aside aria-label={z("Cabinet filters and sorting")} data-testid="catalog-browse-sidebar" className="rounded-xl border border-border bg-card p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 text-primary" />
-          <h2 className="font-serif text-lg font-bold text-foreground">Filters & sorting</h2>
+          <h2 className="font-serif text-lg font-bold text-foreground">{z("Filters & sorting")}</h2>
         </div>
         {activeCount > 0 && (
           <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={onClear}>
-            Clear ({activeCount})
+            {z("Clear")} ({activeCount})
           </Button>
         )}
       </div>
 
       <div className="mt-4 space-y-5">
         <div>
-          <label htmlFor={`${idPrefix}-color`} className="text-sm font-semibold text-foreground">Color</label>
+          <label htmlFor={`${idPrefix}-color`} className="text-sm font-semibold text-foreground">{z("Color")}</label>
           <select
             id={`${idPrefix}-color`}
             value={filters.color ?? ""}
             onChange={(event) => onChange({ ...filters, color: event.target.value || null })}
             className={selectClass}
           >
-            <option value="">All stocked colors</option>
+            <option value="">{z("All stocked colors")}</option>
             {colors.map((color) => <option key={color} value={color}>{color}</option>)}
           </select>
         </div>
 
         <div>
-          <label htmlFor={`${idPrefix}-construction`} className="text-sm font-semibold text-foreground">Construction</label>
+          <label htmlFor={`${idPrefix}-construction`} className="text-sm font-semibold text-foreground">{z("Construction")}</label>
           <select
             id={`${idPrefix}-construction`}
             value={filters.construction}
             onChange={(event) => onChange({ ...filters, construction: event.target.value as CatalogConstructionFilter })}
             className={selectClass}
           >
-            {CATALOG_CONSTRUCTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {CATALOG_CONSTRUCTION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{z(option.label)}</option>)}
           </select>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">Uses the selected line’s documented box, drawer, and hardware construction.</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{z("Uses the selected line’s documented box, drawer, and hardware construction.")}</p>
         </div>
 
         <label htmlFor={`${idPrefix}-ada`} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-muted/30 p-3 text-sm transition-colors hover:bg-muted/50">
@@ -429,26 +435,28 @@ function CatalogBrowseSidebar({
             className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-ring"
           />
           <span>
-            <span className="block font-semibold text-foreground">ADA-compliant options</span>
-            <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">Show accessible-height cabinets and ADA-coded models only.</span>
+            <span className="block font-semibold text-foreground">{z("ADA-compliant options")}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{z("Show accessible-height cabinets and ADA-coded models only.")}</span>
           </span>
         </label>
 
         <div className="border-t border-border pt-5">
-          <label htmlFor={`${idPrefix}-sort`} className="text-sm font-semibold text-foreground">Sort cabinets</label>
+          <label htmlFor={`${idPrefix}-sort`} className="text-sm font-semibold text-foreground">{z("Sort cabinets")}</label>
           <select
             id={`${idPrefix}-sort`}
             value={filters.sort}
             onChange={(event) => onChange({ ...filters, sort: event.target.value as CatalogSort })}
             className={selectClass}
           >
-            {CATALOG_SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {CATALOG_SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{z(option.label)}</option>)}
           </select>
         </div>
       </div>
 
       <div className="mt-5 border-t border-border pt-4 text-xs text-muted-foreground" aria-live="polite">
-        {resultCount == null ? "Choose a door style to see stocked cabinet results." : `${resultCount.toLocaleString()} cabinet${resultCount === 1 ? "" : "s"} match these selections.`}
+        {resultCount == null
+          ? z("Choose a door style to see stocked cabinet results.")
+          : z("{count} cabinets match these selections.").replace("{count}", resultCount.toLocaleString())}
       </div>
     </aside>
   );
@@ -476,6 +484,7 @@ function CategoryView({
   familiesReady?: boolean;
 }) {
   const { t } = useLanguage();
+  const { copy: z, product } = useZhCopy();
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [offset, setOffset] = useState(0);
   // Cabinet availability is per door style. The selected line lives in the
@@ -650,15 +659,15 @@ function CategoryView({
         <div className="relative overflow-hidden rounded-xl border border-border mb-6 h-28">
           <img
             src={tileFor(category).image}
-            alt={`${category} cabinets`}
+            alt={`${product(canonicalMouldingLabel(category))} ${z("cabinets")}`}
             className="absolute inset-0 h-full w-full object-cover"
             fetchPriority="high"
             decoding="async"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[var(--color-navy)]/90 to-transparent" />
           <div className="relative px-6 py-5">
-            <h1 className="font-serif text-2xl font-bold text-white">{canonicalMouldingLabel(category)}</h1>
-            <p className="text-white/80 text-xs mt-0.5">{tileFor(category).blurb}</p>
+            <h1 className="font-serif text-2xl font-bold text-white">{product(canonicalMouldingLabel(category))}</h1>
+            <p className="text-white/80 text-xs mt-0.5">{z(tileFor(category).blurb)}</p>
           </div>
         </div>
       )}
@@ -669,7 +678,7 @@ function CategoryView({
 
       <div className="mb-4 lg:hidden">
         <Button type="button" variant="outline" className="w-full justify-between bg-card" onClick={() => setMobileFiltersOpen(true)}>
-          <span className="inline-flex items-center gap-2"><SlidersHorizontal className="h-4 w-4" /> Filter & sort cabinets</span>
+          <span className="inline-flex items-center gap-2"><SlidersHorizontal className="h-4 w-4" /> {z("Filter & sort cabinets")}</span>
           {activeBrowseFilterCount > 0 && <Badge className="rounded-full">{activeBrowseFilterCount}</Badge>}
         </Button>
       </div>
@@ -677,7 +686,7 @@ function CategoryView({
       <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
         <SheetContent side="left" className="w-[min(92vw,23rem)] overflow-y-auto p-4 sm:max-w-sm">
           <SheetHeader className="mb-4 text-left">
-            <SheetTitle>Filter cabinets</SheetTitle>
+            <SheetTitle>{z("Filter cabinets")}</SheetTitle>
           </SheetHeader>
           <CatalogBrowseSidebar
             filters={browseFilters}
@@ -713,7 +722,7 @@ function CategoryView({
         </p>
           <select
           id="catalog-door-style"
-          aria-label={styleId ? "Change line" : t("cat_door_style_label")}
+          aria-label={styleId ? z("Change line") : t("cat_door_style_label")}
           value={styleId ?? ""}
           onChange={(e) => onStyleChange(e.target.value ? Number(e.target.value) : null)}
           className="w-full max-w-md rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -721,14 +730,14 @@ function CategoryView({
           <option value="">{t("cat_select_style_option")}</option>
           {styleOptions.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.label}
+              {product(s.label)}
             </option>
           ))}
         </select>
         {selectedStyleLabel && (
           <p className="text-xs text-muted-foreground mt-2">
             {t("cat_showing_in")}{" "}
-            <span className="font-medium text-foreground">{selectedStyleLabel}</span>.
+            <span className="font-medium text-foreground">{product(selectedStyleLabel)}</span>.
           </p>
         )}
       </div>
@@ -739,7 +748,7 @@ function CategoryView({
           placeholder={styleId != null ? t("cat_search_within") : t("cat_search_placeholder")}
           className="pl-9"
           value={search}
-          aria-label="Search cabinets"
+          aria-label={z("Search cabinets")}
           data-testid="catalog-search-input"
           onChange={(e) => onSearchChange(e.target.value)}
         />

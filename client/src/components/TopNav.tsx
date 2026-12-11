@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useZhCopy } from "@/hooks/useZhCopy";
 import type { SiteStringKey } from "@/lib/i18n/site";
 import { ChatTrigger } from "@/components/ChatWidget";
 import { trpc } from "@/lib/trpc";
@@ -63,10 +64,13 @@ const ALL_LINKS: NavLink[] = [...PRIMARY_LINKS, ...MORE_LINKS];
 /** Compact EN | ES | 中文 selector reused on desktop + mobile. */
 function LangToggle({ className = "" }: { className?: string }) {
   const { lang, setLang, t } = useLanguage();
+  const labels = lang === "zh"
+    ? { en: "英", es: "西", zh: "中" }
+    : { en: "EN", es: "ES", zh: "中文" };
   const langs: { code: "en" | "es" | "zh"; label: string }[] = [
-    { code: "en", label: "EN" },
-    { code: "es", label: "ES" },
-    { code: "zh", label: "中文" },
+    { code: "en", label: labels.en },
+    { code: "es", label: labels.es },
+    { code: "zh", label: labels.zh },
   ];
   return (
     <div
@@ -100,6 +104,7 @@ export function TopNav() {
   const { user, logout } = useAuth();
   const { count: cartCount } = useCart();
   const { t } = useLanguage();
+  const { copy: z } = useZhCopy();
   const isDesignerMobile = useIsMobile(1024) && location.startsWith("/design");
   // Tablet full-screen design mode: the header collapses to a small CD button
   // so the kitchen gets the whole screen. Tapping CD brings the header back.
@@ -204,8 +209,8 @@ export function TopNav() {
           type="button"
           data-testid="designer-immersive-restore"
           onClick={() => setImmersive(false)}
-          aria-label="Show site menu"
-          title="Show site menu"
+          aria-label={z("Show site menu")}
+          title={z("Show site menu")}
           className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-navy)] font-serif text-sm font-bold text-white shadow-md active:scale-95"
         >
           CD
@@ -256,7 +261,7 @@ export function TopNav() {
         </div>
 
         {/* Desktop nav */}
-        <nav data-testid="site-toolbar-navigation" className="hidden xl:flex items-center gap-0" aria-label="Shopping navigation">
+        <nav data-testid="site-toolbar-navigation" className="hidden xl:flex items-center gap-0" aria-label={z("Shopping navigation")}>
           {PRIMARY_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -278,7 +283,7 @@ export function TopNav() {
                 : "text-foreground/70 hover:text-foreground hover:bg-muted"
             }`}
           >
-            Hardware
+            {z("Hardware")}
           </Link>
 
           {/* More dropdown (secondary links + portals) */}
@@ -340,8 +345,8 @@ export function TopNav() {
         <div data-testid="site-toolbar-actions" className="flex items-center gap-1 shrink-0">
           <DesignerHelperNotice />
           {isDesignerTablet && (
-            <Button variant="ghost" size="sm" data-testid="designer-immersive-hide" className="h-11 px-3 text-xs font-semibold" onClick={() => setImmersive(true)} aria-label="Hide site menu for full-screen design">
-              Full screen
+            <Button variant="ghost" size="sm" data-testid="designer-immersive-hide" className="h-11 px-3 text-xs font-semibold" onClick={() => setImmersive(true)} aria-label={z("Hide site menu for full-screen design")}>
+              {z("Full screen")}
             </Button>
           )}
           {/* Language toggle (desktop) */}
@@ -352,7 +357,7 @@ export function TopNav() {
               variant="ghost"
               size="icon"
               className="relative"
-              aria-label="Open Designer cart"
+              aria-label={z("Open Designer cart")}
               onClick={() => {
                 if (!requestDesignerMobileCartOpen()) window.location.assign("/cart");
               }}
@@ -396,7 +401,7 @@ export function TopNav() {
               )}
               {(user.role === "designer" || user.role === "sales_rep") && (
                 <Link href="/admin?tab=sales-forecast">
-                  <Button size="sm" variant="outline">Sales Forecast</Button>
+                  <Button size="sm" variant="outline">{z("Sales Forecast")}</Button>
                 </Link>
               )}
               {isAffiliate && (
@@ -405,9 +410,9 @@ export function TopNav() {
                     size="sm"
                     variant="outline"
                     className="border-[var(--color-gold)] text-[var(--color-gold)] hover:bg-[var(--color-gold)]/10"
-                    title="Manage this affiliate storefront"
+                    title={z("Manage this affiliate storefront")}
                   >
-                    Affiliate Portal
+                    {z("Affiliate Portal")}
                   </Button>
                 </Link>
               )}
@@ -422,18 +427,18 @@ export function TopNav() {
                 </Link>
               )}
               <Link href="/account">
-                <Button variant="outline" size="sm" title="Manage your personal sign-in and profile">My Account</Button>
+                <Button variant="outline" size="sm" title={z("Manage your personal sign-in and profile")}>{z("My Account")}</Button>
               </Link>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleLogout}
-                title="Sign out"
-                aria-label="Sign out"
+                title={z("Sign out")}
+                aria-label={z("Sign out")}
                 className="text-muted-foreground hover:text-destructive"
               >
                 <LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Sign out
+                {z("Sign out")}
               </Button>
             </div>
           ) : (
@@ -453,7 +458,7 @@ export function TopNav() {
             size="icon"
             className="xl:hidden"
             onClick={() => setMobileOpen(!mobileOpen)}
-            aria-label="Toggle menu"
+            aria-label={z("Toggle menu")}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
@@ -487,7 +492,7 @@ export function TopNav() {
                   : "text-foreground/70 hover:text-foreground hover:bg-muted"
               }`}
             >
-              Hardware
+              {z("Hardware")}
             </Link>
             <div className="border-t border-border my-2" />
             {visiblePortalLinks.map((link) => (
@@ -514,7 +519,7 @@ export function TopNav() {
             )}
             {(user?.role === "designer" || user?.role === "sales_rep") && (
               <Link href="/admin?tab=sales-forecast" onClick={() => setMobileOpen(false)} className="px-3">
-                <Button variant="outline" className="w-full">Sales Forecast</Button>
+                <Button variant="outline" className="w-full">{z("Sales Forecast")}</Button>
               </Link>
             )}
             {isAffiliate && (
@@ -527,7 +532,7 @@ export function TopNav() {
                     Affiliate button on a narrow window: the control existed, but
                     nothing on screen said Affiliate.
                   */}
-                  Affiliate Portal
+                  {z("Affiliate Portal")}
                 </Button>
               </Link>
             )}
@@ -549,10 +554,10 @@ export function TopNav() {
                   variant="ghost"
                   className="w-full justify-start text-muted-foreground hover:text-destructive"
                   onClick={handleLogout}
-                  aria-label="Sign out"
+                  aria-label={z("Sign out")}
                 >
                   <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Sign out
+                  {z("Sign out")}
                 </Button>
               </div>
             )}

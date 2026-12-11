@@ -1,4 +1,6 @@
 import siteFaq from "./siteFaq.json";
+import siteFaqZh from "./siteFaq.zh.json";
+import type { Lang } from "@/lib/storefrontI18n";
 
 export type FaqLink = { label: string; href: string };
 
@@ -12,6 +14,14 @@ export type FaqSection = {
   id: string;
   title: string;
   entries: FaqEntry[];
+};
+
+export type FaqSeo = {
+  title: string;
+  description: string;
+  canonical: string;
+  h1: string;
+  intro: string;
 };
 
 export const FAQ_SEO = {
@@ -29,6 +39,29 @@ export const FAQ_ENTRIES: readonly FaqEntry[] = FAQ_SECTIONS.flatMap(
   (section) => section.entries,
 );
 
+const FAQ_SEO_ZH: FaqSeo = {
+  title: siteFaqZh.title,
+  description: siteFaqZh.description,
+  canonical: siteFaqZh.canonical,
+  h1: siteFaqZh.h1,
+  intro: siteFaqZh.intro,
+};
+
+const FAQ_SECTIONS_ZH: readonly FaqSection[] = siteFaqZh.sections;
+
+/** Language-aware FAQ content. English remains the source of truth. */
+export function getFaqSeo(lang: Lang | string): FaqSeo {
+  return lang === "zh" ? FAQ_SEO_ZH : FAQ_SEO;
+}
+
+export function getFaqSections(lang: Lang | string): readonly FaqSection[] {
+  return lang === "zh" ? FAQ_SECTIONS_ZH : FAQ_SECTIONS;
+}
+
+export function getFaqEntries(lang: Lang | string): readonly FaqEntry[] {
+  return getFaqSections(lang).flatMap((section) => section.entries);
+}
+
 export function answerWithLinks(entry: FaqEntry, origin = "https://www.cabinetdealz.com"): string {
   if (!entry.links?.length) return entry.answer;
   const seen = new Set<string>();
@@ -42,11 +75,14 @@ export function answerWithLinks(entry: FaqEntry, origin = "https://www.cabinetde
   return extras.length ? `${entry.answer} ${extras.join(" ")}` : entry.answer;
 }
 
-export function buildFaqPageJsonLd(origin = "https://www.cabinetdealz.com") {
+export function buildFaqPageJsonLd(
+  origin = "https://www.cabinetdealz.com",
+  lang: Lang | string = "en",
+) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: FAQ_ENTRIES.map((entry) => ({
+    mainEntity: getFaqEntries(lang).map((entry) => ({
       "@type": "Question",
       name: entry.question,
       acceptedAnswer: {

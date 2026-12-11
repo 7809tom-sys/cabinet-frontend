@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { KITCHEN_SCENES } from "@/lib/doorFamilyPhotos";
 import { useSeo } from "@/hooks/useSeo";
+import { useZhCopy } from "@/hooks/useZhCopy";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { buildKitchenDiscoveryJsonLd } from "@/lib/seo/jsonLd";
 
 const PLANNING_FAQS = [
@@ -95,23 +97,30 @@ function publicOrigin(): string {
 }
 
 export default function KitchenPlanningGuide() {
+  const { copy: z } = useZhCopy();
+  const { lang } = useLanguage();
   const origin = publicOrigin();
-  const title = "Kitchen Planning Guide";
-  const description = "Plan your kitchen with practical answers about measurements, layouts, work triangles, clearances, corners, storage, and the next steps in the CabinetDealz designer.";
+  const title = z("Kitchen Planning Guide");
+  const description = z("Plan your kitchen with practical answers about measurements, layouts, work triangles, clearances, corners, storage, and the next steps in the CabinetDealz designer.");
+  const localizedFaqs = useMemo(
+    () => PLANNING_FAQS.map((faq) => ({ question: z(faq.question), answer: z(faq.answer) })),
+    [z],
+  );
   const jsonLd = useMemo(
     () => buildKitchenDiscoveryJsonLd({
       origin,
       path: "/kitchen-planning",
       name: title,
       description,
-      faqs: PLANNING_FAQS.map((faq) => ({ ...faq })),
+      faqs: localizedFaqs,
     }),
-    [description, origin, title],
+    [description, localizedFaqs, origin, title],
   );
 
   useSeo({
     title,
     description,
+    lang,
     canonical: `${origin}/kitchen-planning`,
     image: KITCHEN_SCENES["shaker-white"],
     jsonLd,
@@ -124,19 +133,19 @@ export default function KitchenPlanningGuide() {
         <div className="container relative grid gap-10 py-12 sm:py-16 lg:grid-cols-[1.02fr_.98fr] lg:items-center lg:py-20">
           <div className="max-w-2xl">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-gold)]">
-              <ClipboardList className="h-4 w-4" aria-hidden="true" /> Kitchen planning guide
+              <ClipboardList className="h-4 w-4" aria-hidden="true" /> {z("Kitchen planning guide")}
             </p>
-            <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">Plan your kitchen with confidence.</h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">Start with your room and the way you live in it. These practical answers make it easier to measure, compare layouts, and build a kitchen plan that works before you choose the finish.</p>
+            <h1 className="mt-4 font-serif text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">{z("Plan your kitchen with confidence.")}</h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">{z("Start with your room and the way you live in it. These practical answers make it easier to measure, compare layouts, and build a kitchen plan that works before you choose the finish.")}</p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/design"><Button size="lg" className="w-full gap-2 bg-[var(--color-gold)] font-semibold text-[var(--color-navy)] hover:bg-[#e3b45f] sm:w-auto">Start Designing <ArrowRight className="h-4 w-4" /></Button></Link>
-              <Link href="/bundles"><Button size="lg" variant="outline" className="w-full gap-2 border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white sm:w-auto">Browse Kitchen Packages</Button></Link>
+              <Link href="/design"><Button size="lg" className="w-full gap-2 bg-[var(--color-gold)] font-semibold text-[var(--color-navy)] hover:bg-[#e3b45f] sm:w-auto">{z("Start Designing")} <ArrowRight className="h-4 w-4" /></Button></Link>
+              <Link href="/bundles"><Button size="lg" variant="outline" className="w-full gap-2 border-white/60 bg-transparent text-white hover:bg-white/10 hover:text-white sm:w-auto">{z("Browse Kitchen Packages")}</Button></Link>
             </div>
-            <p className="mt-4 inline-flex items-center gap-2 text-sm text-slate-300"><Clock3 className="h-4 w-4 text-[var(--color-gold)]" /> First layouts commonly take about 10–15 minutes.</p>
+            <p className="mt-4 inline-flex items-center gap-2 text-sm text-slate-300"><Clock3 className="h-4 w-4 text-[var(--color-gold)]" /> {z("First layouts commonly take about 10–15 minutes.")}</p>
           </div>
           <figure className="overflow-hidden rounded-2xl border border-white/15 bg-white/5 shadow-2xl">
-            <img src={KITCHEN_SCENES["shaker-white"]} alt="A finished kitchen with cabinets, island, and workspace" className="h-[240px] w-full object-cover sm:h-[320px] lg:h-[360px]" fetchPriority="high" decoding="async" />
-            <figcaption className="flex items-center gap-3 px-5 py-4 text-sm text-slate-200"><Sparkles className="h-4 w-4 shrink-0 text-[var(--color-gold)]" /> Make the room work first. Door style, surfaces, and price follow the layout.</figcaption>
+            <img src={KITCHEN_SCENES["shaker-white"]} alt={z("A finished kitchen with cabinets, island, and workspace")} className="h-[240px] w-full object-cover sm:h-[320px] lg:h-[360px]" fetchPriority="high" decoding="async" />
+            <figcaption className="flex items-center gap-3 px-5 py-4 text-sm text-slate-200"><Sparkles className="h-4 w-4 shrink-0 text-[var(--color-gold)]" /> {z("Make the room work first. Door style, surfaces, and price follow the layout.")}</figcaption>
           </figure>
         </div>
       </section>
@@ -144,15 +153,15 @@ export default function KitchenPlanningGuide() {
       <section className="border-b border-border bg-muted/35 py-12 sm:py-16" aria-labelledby="planning-start-title">
         <div className="container">
           <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">A practical starting point</p>
-            <h2 id="planning-start-title" className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-4xl">Build the plan in the order the room needs.</h2>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">{z("A practical starting point")}</p>
+            <h2 id="planning-start-title" className="mt-2 font-serif text-3xl font-bold tracking-tight sm:text-4xl">{z("Build the plan in the order the room needs.")}</h2>
           </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STARTING_POINTS.map(({ icon: Icon, title: stepTitle, description: stepDescription }) => (
               <article key={stepTitle} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-gold)]/15 text-[var(--color-wood)]"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                <h3 className="mt-4 font-serif text-xl font-bold">{stepTitle}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{stepDescription}</p>
+                <h3 className="mt-4 font-serif text-xl font-bold">{z(stepTitle)}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{z(stepDescription)}</p>
               </article>
             ))}
           </div>
@@ -162,13 +171,13 @@ export default function KitchenPlanningGuide() {
       <section className="py-12 sm:py-16" aria-labelledby="kitchen-planning-questions">
         <div className="container grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Questions, answered</p>
-            <h2 id="kitchen-planning-questions" className="mt-2 font-serif text-3xl font-bold tracking-tight">Planning your kitchen: the questions everyone asks.</h2>
-            <p className="mt-4 leading-relaxed text-muted-foreground">Use this guide while you sketch, measure, or place the first cabinets in the designer. The numbers are common planning guidelines—not building code or a final field measurement.</p>
-            <Link href="/design" className="mt-6 inline-flex"><Button className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">Open the 3D Designer <ArrowRight className="h-4 w-4" /></Button></Link>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">{z("Questions, answered")}</p>
+            <h2 id="kitchen-planning-questions" className="mt-2 font-serif text-3xl font-bold tracking-tight">{z("Planning your kitchen: the questions everyone asks.")}</h2>
+            <p className="mt-4 leading-relaxed text-muted-foreground">{z("Use this guide while you sketch, measure, or place the first cabinets in the designer. The numbers are common planning guidelines—not building code or a final field measurement.")}</p>
+            <Link href="/design" className="mt-6 inline-flex"><Button className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">{z("Open the 3D Designer")} <ArrowRight className="h-4 w-4" /></Button></Link>
           </aside>
           <div className="divide-y divide-border border-y border-border">
-            {PLANNING_FAQS.map((faq, index) => (
+            {localizedFaqs.map((faq, index) => (
               <details key={faq.question} className="group py-5" open={index === 0}>
                 <summary className="cursor-pointer list-none pr-10 font-serif text-xl font-bold marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                   {faq.question}<span className="float-right text-primary transition-transform duration-200 group-open:rotate-45" aria-hidden="true">+</span>
@@ -182,8 +191,8 @@ export default function KitchenPlanningGuide() {
 
       <section className="border-t border-border bg-[#12305a] py-12 text-white sm:py-16">
         <div className="container flex flex-col items-start justify-between gap-6 rounded-2xl border border-white/10 bg-white/5 px-6 py-8 sm:px-9 lg:flex-row lg:items-center">
-          <div className="max-w-2xl"><CheckCircle2 className="h-6 w-6 text-[var(--color-gold)]" aria-hidden="true" /><h2 className="mt-3 font-serif text-3xl font-bold">Ready to put the plan on your walls?</h2><p className="mt-2 text-sm leading-relaxed text-white/80">Start with the rough measurements you have. You can revise the layout, style, and cabinet selections as the project develops.</p></div>
-          <Link href="/design"><Button size="lg" className="gap-2 bg-[var(--color-gold)] font-semibold text-[var(--color-navy)] hover:bg-[#e3b45f]">Start Designing <ArrowRight className="h-4 w-4" /></Button></Link>
+          <div className="max-w-2xl"><CheckCircle2 className="h-6 w-6 text-[var(--color-gold)]" aria-hidden="true" /><h2 className="mt-3 font-serif text-3xl font-bold">{z("Ready to put the plan on your walls?")}</h2><p className="mt-2 text-sm leading-relaxed text-white/80">{z("Start with the rough measurements you have. You can revise the layout, style, and cabinet selections as the project develops.")}</p></div>
+          <Link href="/design"><Button size="lg" className="gap-2 bg-[var(--color-gold)] font-semibold text-[var(--color-navy)] hover:bg-[#e3b45f]">{z("Start Designing")} <ArrowRight className="h-4 w-4" /></Button></Link>
         </div>
       </section>
     </div>

@@ -158,6 +158,28 @@
     font-family: 'Playfair Display', Georgia, serif;
     letter-spacing: -0.02em;
   }
+
+  /* Chinese typography. Chinese glyphs need their own stack: Playfair and
+     Inter have no CJK coverage, and the browser's default fallback differs
+     between Windows, macOS, and Android. Noto Sans/Serif SC are loaded in
+     index.html and the system fonts keep the page readable if they are not. */
+  html[lang="zh"] body {
+    font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', sans-serif;
+    letter-spacing: normal;
+  }
+  html[lang="zh"] h1,
+  html[lang="zh"] h2,
+  html[lang="zh"] h3,
+  html[lang="zh"] h4,
+  html[lang="zh"] h5,
+  html[lang="zh"] h6,
+  html[lang="zh"] .font-serif {
+    font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+    letter-spacing: 0;
+  }
+  html[lang="zh"] .font-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
 }
 
 /* ─── Component layer ────────────────────────────────────────────────────── */

@@ -1,19 +1,30 @@
 import { Phone, Mail, MapPin, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { EditableText } from "@/components/admin/EditableText";
+import { useZhCopy } from "@/hooks/useZhCopy";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useSeo } from "@/hooks/useSeo";
 
 export default function Contact() {
+  const { copy: z } = useZhCopy();
+  const { lang } = useLanguage();
+  useSeo({
+    title: lang === "zh" ? "联系我们 — CabinetDealz" : "Contact Us — CabinetDealz",
+    description: z("We're here to help with cabinet orders, design questions, affiliate inquiries, and vendor partnerships."),
+    lang,
+    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/contact`,
+  });
   return (
     <div className="max-w-4xl mx-auto px-4 py-16">
       <div className="mb-10">
         <h1 className="text-3xl font-bold text-foreground mb-3">
           <EditableText pageKey="contact" field="title" defaultValue="Contact Us">
-            {(v) => <>{v}</>}
+            {(v) => <>{z(v)}</>}
           </EditableText>
         </h1>
         <p className="text-muted-foreground text-lg">
           <EditableText pageKey="contact" field="subtitle" defaultValue="We're here to help with cabinet orders, design questions, affiliate inquiries, and vendor partnerships." multiline>
-            {(v) => <>{v}</>}
+            {(v) => <>{z(v)}</>}
           </EditableText>
         </p>
       </div>
@@ -26,7 +37,7 @@ export default function Contact() {
                 <Phone className="h-5 w-5 text-[var(--color-gold)]" />
               </div>
               <div>
-                <h3 className="font-semibold text-foreground mb-1">Phone</h3>
+                <h3 className="font-semibold text-foreground mb-1">{z("Phone")}</h3>
                 <a href="tel:+19418993288" className="text-[var(--color-gold)] hover:underline text-lg font-medium">
                   <EditableText pageKey="contact" field="phone" defaultValue="(941) 899-3288">
                     {(v) => <>{v}</>}
@@ -34,7 +45,7 @@ export default function Contact() {
                 </a>
                 <p className="text-sm text-muted-foreground mt-1">
                   <EditableText pageKey="contact" field="phone_note" defaultValue="Call or text during business hours">
-                    {(v) => <>{v}</>}
+                    {(v) => <>{z(v)}</>}
                   </EditableText>
                 </p>
               </div>
@@ -49,7 +60,7 @@ export default function Contact() {
                 <Mail className="h-5 w-5 text-[var(--color-gold)]" />
               </div>
               <div>
-                <h3 className="font-semibold text-foreground mb-1">Email</h3>
+                <h3 className="font-semibold text-foreground mb-1">{z("Email")}</h3>
                 <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline text-lg font-medium">
                   <EditableText pageKey="contact" field="email" defaultValue="sales@cabinetdealz.com">
                     {(v) => <>{v}</>}
@@ -57,7 +68,7 @@ export default function Contact() {
                 </a>
                 <p className="text-sm text-muted-foreground mt-1">
                   <EditableText pageKey="contact" field="email_note" defaultValue="We respond within 1 business day">
-                    {(v) => <>{v}</>}
+                    {(v) => <>{z(v)}</>}
                   </EditableText>
                 </p>
               </div>
@@ -72,15 +83,15 @@ export default function Contact() {
                 <MapPin className="h-5 w-5 text-[var(--color-gold)]" />
               </div>
               <div>
-                <h3 className="font-semibold text-foreground mb-1">Address</h3>
+                <h3 className="font-semibold text-foreground mb-1">{z("Address")}</h3>
                 <p className="text-foreground font-medium">
                   <EditableText pageKey="contact" field="address_line1" defaultValue="470 N Tamiami Trail">
-                    {(v) => <>{v}</>}
+                    {(v) => <>{z(v)}</>}
                   </EditableText>
                 </p>
                 <p className="text-foreground font-medium">
                   <EditableText pageKey="contact" field="address_line2" defaultValue="Osprey, FL 34229">
-                    {(v) => <>{v}</>}
+                    {(v) => <>{z(v)}</>}
                   </EditableText>
                 </p>
                 <a
@@ -89,7 +100,7 @@ export default function Contact() {
                   rel="noopener noreferrer"
                   className="text-sm text-[var(--color-gold)] hover:underline mt-1 inline-block"
                 >
-                  Get directions →
+                  {z("Get directions →")}
                 </a>
               </div>
             </div>
@@ -103,27 +114,27 @@ export default function Contact() {
                 <Clock className="h-5 w-5 text-[var(--color-gold)]" />
               </div>
               <div>
-                <h3 className="font-semibold text-foreground mb-1">Business Hours</h3>
+                <h3 className="font-semibold text-foreground mb-1">{z("Business Hours")}</h3>
                 <div className="text-sm space-y-1 text-foreground">
                   <div className="flex justify-between gap-6">
-                    <span>Monday – Friday</span>
+                    <span>{z("Monday – Friday")}</span>
                     <span className="font-medium">
                       <EditableText pageKey="contact" field="hours_weekday" defaultValue="9:00 AM – 5:00 PM ET">
-                        {(v) => <>{v}</>}
+                        {(v) => <>{z(v)}</>}
                       </EditableText>
                     </span>
                   </div>
                   <div className="flex justify-between gap-6">
-                    <span>Saturday</span>
+                    <span>{z("Saturday")}</span>
                     <span className="font-medium">
                       <EditableText pageKey="contact" field="hours_saturday" defaultValue="By appointment">
-                        {(v) => <>{v}</>}
+                        {(v) => <>{z(v)}</>}
                       </EditableText>
                     </span>
                   </div>
                   <div className="flex justify-between gap-6">
-                    <span>Sunday</span>
-                    <span className="text-muted-foreground">Closed</span>
+                    <span>{z("Sunday")}</span>
+                    <span className="text-muted-foreground">{z("Closed")}</span>
                   </div>
                 </div>
               </div>
@@ -135,12 +146,12 @@ export default function Contact() {
       <div className="bg-muted/40 rounded-xl p-6 text-sm text-muted-foreground">
         <p className="font-semibold text-foreground mb-2">
           <EditableText pageKey="contact" field="about_title" defaultValue="About CabinetDealz">
-            {(v) => <>{v}</>}
+            {(v) => <>{z(v)}</>}
           </EditableText>
         </p>
         <p>
           <EditableText pageKey="contact" field="about_body" defaultValue="CabinetDealz is the trade platform connecting cabinet professionals, contractors, interior designers, and homeowners with wholesale cabinet pricing and a full suite of design tools. We are based in Osprey, Florida and serve customers nationwide through our network of affiliate partners and distributor relationships." multiline>
-            {(v) => <>{v}</>}
+            {(v) => <>{z(v)}</>}
           </EditableText>
         </p>
       </div>

@@ -7,9 +7,14 @@ import { SITE_STRINGS } from "./site";
 describe("SITE_STRINGS", () => {
   const enKeys = Object.keys(SITE_STRINGS.en).sort();
   const esKeys = Object.keys(SITE_STRINGS.es).sort();
+  const zhKeys = Object.keys(SITE_STRINGS.zh).sort();
 
   it("has matching key sets in en and es", () => {
     expect(esKeys).toEqual(enKeys);
+  });
+
+  it("has matching key sets in en and zh", () => {
+    expect(zhKeys).toEqual(enKeys);
   });
 
   it("has no empty values in either language", () => {
@@ -19,6 +24,37 @@ describe("SITE_STRINGS", () => {
     for (const [k, v] of Object.entries(SITE_STRINGS.es)) {
       expect(v, `es.${k}`).toBeTruthy();
     }
+    for (const [k, v] of Object.entries(SITE_STRINGS.zh)) {
+      expect(v, `zh.${k}`).toBeTruthy();
+    }
+  });
+
+  it("does not leave simplified Chinese strings identical to English", () => {
+    // Brand names, acronyms, format-only placeholders and example email
+    // addresses are intentionally language-neutral. Everything else must be
+    // translated so a 中文 visitor never falls back to an English label.
+    const allowedIdentical = new Set([
+      "nav_stonecreek",
+      "nav_crm",
+      "pkd_th_sku",
+      "ob_manual_hint_c",
+      "or_email_ph",
+      "pay_cvc",
+      "dt_gate_email_ph",
+      "dt_rs_field_eq",
+      "dt_cq_email_ph",
+      "dt_pd_phone_ph",
+      "dt_pd_email_ph",
+      "fam_f_ada",
+      "seo_cabinet_t",
+    ]);
+    const identical = enKeys.filter(
+      (k) =>
+        !allowedIdentical.has(k) &&
+        SITE_STRINGS.en[k as keyof typeof SITE_STRINGS.en] ===
+          SITE_STRINGS.zh[k as keyof typeof SITE_STRINGS.zh]
+    );
+    expect(identical).toEqual([]);
   });
 
   it("does not leave Spanish strings identical to English for translatable copy", () => {

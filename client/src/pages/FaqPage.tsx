@@ -1,28 +1,35 @@
 import { Link } from "wouter";
 import { useSeo } from "@/hooks/useSeo";
+import { useLanguage } from "@/contexts/LanguageContext";
 import {
   FAQ_ENTRIES,
   FAQ_SECTIONS,
   FAQ_SEO,
   buildFaqPageJsonLd,
+  getFaqSeo,
+  getFaqSections,
 } from "@/content/siteFaq";
 
 export { FAQ_ENTRIES, FAQ_SECTIONS, FAQ_SEO };
 
 export default function FaqPage() {
-  const jsonLd = buildFaqPageJsonLd();
+  const { lang } = useLanguage();
+  const seo = getFaqSeo(lang);
+  const sections = getFaqSections(lang);
+  const jsonLd = buildFaqPageJsonLd(undefined, lang);
   useSeo({
-    title: FAQ_SEO.title,
-    description: FAQ_SEO.description,
-    canonical: FAQ_SEO.canonical,
+    title: seo.title,
+    description: seo.description,
+    canonical: seo.canonical,
+    lang,
     jsonLd,
   });
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10">
-      <h1 className="font-serif text-3xl font-bold text-[#1a2744]">{FAQ_SEO.h1}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{FAQ_SEO.intro}</p>
-      {FAQ_SECTIONS.map((section) => (
+      <h1 className="font-serif text-3xl font-bold text-[#1a2744]">{seo.h1}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{seo.intro}</p>
+      {sections.map((section) => (
         <section key={section.id} id={section.id} className="mt-8">
           <h2 className="border-b border-[#e5e0d6] pb-2 font-serif text-xl font-semibold text-[#1a2744]">
             {section.title}

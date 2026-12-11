@@ -1,4 +1,5 @@
 import { GOOGLE_REVIEW_URL } from "@/lib/googleReviewLink";
+import { useZhCopy } from "@/hooks/useZhCopy";
 
 export function GoogleReviewLink({
   className,
@@ -7,6 +8,7 @@ export function GoogleReviewLink({
   className?: string;
   href?: string;
 }) {
+  const { copy: z } = useZhCopy();
   const url = href.trim();
   if (!url) return null;
   return (
@@ -17,7 +19,7 @@ export function GoogleReviewLink({
       className={className}
       data-testid="google-review-link"
     >
-      Review us on Google
+      {z("Review us on Google")}
     </a>
   );
 }

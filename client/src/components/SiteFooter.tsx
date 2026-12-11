@@ -1,11 +1,13 @@
 import { Link } from "wouter";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useZhCopy } from "@/hooks/useZhCopy";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { GoogleReviewLink } from "@/components/GoogleReviewLink";
 import { GOOGLE_REVIEW_URL } from "@/lib/googleReviewLink";
 
 export function SiteFooter() {
   const { t } = useLanguage();
+  const { copy: z } = useZhCopy();
   return (
     <footer className="bg-[var(--color-navy)] text-white/70">
       <div className="container py-12">
@@ -26,7 +28,7 @@ export function SiteFooter() {
             <ul className="space-y-2 text-sm">
               <li className="flex items-start gap-2">
                 <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-[var(--color-gold)]" />
-                <span>470 N Tamiami Trail<br />Osprey, FL 34229</span>
+                <span>{z("470 N Tamiami Trail")}<br />{z("Osprey, FL 34229")}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 shrink-0 text-[var(--color-gold)]" />
@@ -55,16 +57,16 @@ export function SiteFooter() {
               {[
                 { label: t("nav_all_cabinets"), href: "/catalog" },
                 { label: t("nav_shop_by_style"), href: "/styles" },
-                { label: "Cabinet Education", href: "/styles#profile-guide" },
-                { label: "Kitchen Planning Guide", href: "/kitchen-planning" },
-                { label: "Kitchen Design FAQ", href: "/faq" },
+                { label: z("Cabinet Education"), href: "/styles#profile-guide" },
+                { label: z("Kitchen Planning Guide"), href: "/kitchen-planning" },
+                { label: z("Kitchen Design FAQ"), href: "/faq" },
                 { label: t("nav_design_tool"), href: "/design" },
                 { label: t("nav_build_an_order"), href: "/bulk-order" },
                 { label: t("nav_photo_to_cart"), href: "/photo-to-cart" },
-                { label: "Fixture Photo Match", href: "/fixture-photo" },
-                { label: "Surfaces & Fixtures", href: "/surfaces" },
-                { label: "Plumber's Choice", href: "/plumbers-choice" },
-                { label: "StoneCreek", href: "/stonecreek" },
+                { label: z("Fixture Photo Match"), href: "/fixture-photo" },
+                { label: z("Surfaces & Fixtures"), href: "/surfaces" },
+                { label: z("Plumber's Choice"), href: "/plumbers-choice" },
+                { label: z("StoneCreek"), href: "/stonecreek" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="hover:text-white transition-colors">
@@ -83,10 +85,10 @@ export function SiteFooter() {
                 { label: t("nav_supplier_portal"), href: "/distributor" },
                 { label: t("nav_become_vendor"), href: "/become-a-vendor" },
                 { label: t("home_aud_affiliates_cta"), href: "/affiliate" },
-                { label: "Subscription Plans", href: "/plans" },
+                { label: z("Subscription Plans"), href: "/plans" },
                 { label: t("nav_admin"), href: "/admin" },
-                { label: "About CabinetDealz", href: "/about" },
-                { label: "Contact Us", href: "/contact" },
+                { label: z("About CabinetDealz"), href: "/about" },
+                { label: z("Contact Us"), href: "/contact" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="hover:text-white transition-colors">
@@ -95,23 +97,23 @@ export function SiteFooter() {
                 </li>
               ))}
               <li>
-                <a href="/careers" className="hover:text-white transition-colors">Career opportunities</a>
+                <a href="/careers" className="hover:text-white transition-colors">{z("Career opportunities")}</a>
               </li>
             </ul>
           </div>
 
           {/* Legal */}
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">Legal</div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-white/60 mb-3">{z("Legal")}</div>
             <ul className="space-y-2 text-sm">
               {[
-                { label: "Shipping Policy", href: "/shipping-policy" },
-                { label: "Return Policy", href: "/return-policy" },
-                { label: "Privacy Policy", href: "/privacy-policy" },
-                { label: "Terms & Conditions", href: "/terms" },
-                { label: "Warranty", href: "/warranty" },
-                { label: "Affiliate Agreement", href: "/affiliate-agreement" },
-                { label: "Sales Rep Agreement", href: "/sales-rep-agreement" },
+                { label: z("Shipping Policy"), href: "/shipping-policy" },
+                { label: z("Return Policy"), href: "/return-policy" },
+                { label: z("Privacy Policy"), href: "/privacy-policy" },
+                { label: z("Terms & Conditions"), href: "/terms" },
+                { label: z("Warranty"), href: "/warranty" },
+                { label: z("Affiliate Agreement"), href: "/affiliate-agreement" },
+                { label: z("Sales Rep Agreement"), href: "/sales-rep-agreement" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="hover:text-white transition-colors">

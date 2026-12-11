@@ -33,6 +33,7 @@ installHistoryIndex();
  * the browser console. The build stamp is in lib/buildBadge.ts and is shown to
  * admins only (App.tsx AdminBuildBadge).
  */
+
 function showFatal(message: string) {
   try {
     if (document.getElementById("cd-fatal-banner")) return;
