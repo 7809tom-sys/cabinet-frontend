@@ -195,6 +195,26 @@ describe("designer toolbar layout", () => {
 	    expect(planCanvasSource).toContain('<RotateCw className="h-4 w-4" /> <span className="max-[300px]:hidden">Rotate</span>');
 	  });
 
+	  it("moves selected-cabinet controls into the tan toolbar and drops the Selected line and pricing-header vendor button", () => {
+	    expect(source).not.toContain("selectedCabInfoBarDescription");
+	    expect(source).not.toContain('title="Choose cabinet company"');
+	    expect(source).not.toContain("All Companies");
+	    expect(source).toContain('data-testid="selected-cabinet-toolbar"');
+	    expect(source).toContain('data-testid="designer-selected-cabinet-dock"');
+	    expect(source).toContain('data-testid="mobile-selected-cabinet-toolbar"');
+	    expect(source).toContain("selectedCabinetDockHost={selectedCabinetDockHost}");
+	    expect(source).toContain('data-testid="catalog-distributor-picker"');
+	    expect(source).toContain('data-testid="fresh-room-distributor-step"');
+	    expect(source).toContain("chooseCatalogDistributor");
+	    const renderer = readFileSync(new URL("../components/design/InteractiveRoom3D.tsx", import.meta.url), "utf8");
+	    expect(renderer).toContain("return selectedCabinetDockHost ? createPortal(card, selectedCabinetDockHost) : card;");
+	    expect(renderer).toContain('data-testid="three-d-selected-cabinet-dpad"');
+	    expect(renderer).toContain('data-testid="three-d-move-increment"');
+	    expect(renderer).toContain('data-testid="three-d-collapse-cabinet-attributes"');
+	    expect(renderer).toContain('data-testid="three-d-remove-cabinet"');
+	    expect(renderer).toContain('data-testid="three-d-active-wall-clearance"');
+	  });
+
 	  it("keeps mobile Door & hardware editing direct without a large layout graphic", () => {
     const sheetStart = source.indexOf("{isMobile && selectedCab && !drawMode && !measureMode && !sinkFlowCoversSelectedCabinetSheet({");
     const sheetEnd = source.indexOf("<WallPicker", sheetStart);

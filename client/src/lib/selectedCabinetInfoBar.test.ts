@@ -73,13 +73,10 @@ describe("selected cabinet info bar description", () => {
     )).toContain('3" W x 42" H');
   });
 
-  it("feeds only the info bar, and the mobile sheet still shows the full description", () => {
+  it("no longer prints the desktop Selected line, and the mobile sheet still shows the full description", () => {
     const source = readFileSync(new URL("../pages/DesignTool.tsx", import.meta.url), "utf8");
-    const barAt = source.indexOf('className="ml-1 hidden sm:inline text-foreground/70"');
-    const bar = source.slice(barAt, barAt + 600);
-    expect(barAt).toBeGreaterThan(-1);
-    expect(bar).toContain("selectedCabInfoBarDescription");
-    expect(bar).toContain("title={selectedCabInfoBarDescription === selectedCabDisplayDescription ? undefined : selectedCabDisplayDescription}");
+    expect(source).not.toContain("selectedCabInfoBarDescription");
+    expect(source).not.toContain("selectedCabinetInfoBarDescription");
     expect(source).toContain('<div className="text-xs text-muted-foreground">{selectedCabDisplayDescription}</div>');
   });
 });
