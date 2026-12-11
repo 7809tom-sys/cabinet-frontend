@@ -195,6 +195,24 @@ describe("designer toolbar layout", () => {
 	    expect(planCanvasSource).toContain('<RotateCw className="h-4 w-4" /> <span className="max-[300px]:hidden">Rotate</span>');
 	  });
 
+	  it("gives the pricing door card a full name, side-by-side actions, and a quiet sold-by line", () => {
+	    const cardStart = source.indexOf('data-testid="pricing-door-card"');
+	    const cardEnd = source.indexOf('id="door-style-picker-card"', cardStart);
+	    const card = source.slice(cardStart, cardEnd);
+	    expect(cardStart).toBeGreaterThan(-1);
+	    expect(card).toContain('data-testid="pricing-door-name"');
+	    expect(card).toContain("h-16 w-14");
+	    expect(card).not.toContain("dt_bs_door_sample");
+	    expect(card).toContain("Sample door");
+	    expect(card).toContain('data-testid="catalog-style-specifications-trigger"');
+	    expect(card).not.toContain("Manufacturer construction details are available");
+	    expect(card).toContain("Sold by");
+	    expect(card).toContain('data-testid="pricing-door-change-distributor"');
+	    expect(card).toContain('[data-testid="catalog-distributor-picker"] button');
+	    expect(source).toContain("plainTitle");
+	    expect(source).toContain("} pricing`");
+	  });
+
 	  it("moves selected-cabinet controls into the tan toolbar and drops the Selected line and pricing-header vendor button", () => {
 	    expect(source).not.toContain("selectedCabInfoBarDescription");
 	    expect(source).not.toContain('title="Choose cabinet company"');
