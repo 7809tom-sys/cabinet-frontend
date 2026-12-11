@@ -83,6 +83,7 @@ import { ensureBlindCornerFlankCabinets } from "./autoDesignBlindCornerFlank";
 import { buildAutoDesignWallCabinets, catalogMatchingWallDesignHeight, enforceFortyTwoWallCabinets, resolveWallHeightClass, withoutNoGlassUppers, type AutoDesignUpperCorner } from "./autoDesignWallCabinets";
 import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRangeFill";
 import { closeOverRangeMicrowaveSideGaps } from "./overRangeMicrowaveFiller";
+import { closeGapsBesideAppliancesAndTalls } from "./autoDesignApplianceGapFillers";
 import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
@@ -135,6 +136,7 @@ import {
   wallRunFrame,
   appendCollisionFreePlacements,
   appendRefrigeratorEnclosurePlacements,
+  cabinetPlacementCollisionDetail,
   dim,
   fitExplicitRefrigeratorOptionPlacements,
   footprintDepth,
@@ -144,6 +146,7 @@ import {
   magneticAvailableWallStart,
   isFarmSinkBasePaletteItem,
   isFillerItem,
+  isPanelItem,
   isRangeOrOven,
   isSinkBaseCabinet,
   makeSinkForCabinet,
@@ -2939,6 +2942,37 @@ export function runAutoDesignLayout(rawArgs: {
       const finding = bannedFillerFinding(ban);
       if (finding) reviewFindings.push(finding);
     }
+  }
+  // The refrigerator tucks to a free wall end after the runs are packed, which
+  // opens a few inches between the last base (or a tall pantry) and the
+  // refrigerator end panel. Close that seam, and the same seam on the upper
+  // run, with one catalog filler. The half inch between the panel and the
+  // refrigerator stays the appliance opening.
+  const besideAppliance = closeGapsBesideAppliancesAndTalls({
+    placed: working,
+    room,
+    fillers: catalogFillers,
+    styleId: args.styleId,
+    makeUid,
+    wallIds: runWalls,
+  });
+  working = besideAppliance.placed;
+  notes.push(...besideAppliance.notes.filter((note) => !notes.includes(note)));
+  // A tall box that still shares a span with the refrigerator was not given a
+  // free span. Take it off the plan and say so, instead of leaving it hidden
+  // behind the appliance.
+  for (const tall of working.filter((item) => item.placement === "tall" && !isPanelItem(item) && !isFillerItem(item))) {
+    const blockers = working.filter((item) => item.uid !== tall.uid && !isFillerItem(item) && !isPanelItem(item) && item.placement !== "wall");
+    const hit = cabinetPlacementCollisionDetail(tall, blockers, room);
+    if (!hit) continue;
+    working = working.filter((item) => item.uid !== tall.uid);
+    reviewFindings.push({
+      ruleId: "tall-cabinet-popup",
+      code: "tall-cabinet-blocked",
+      severity: "warning",
+      title: `${tall.masterCode} was not placed`,
+      detail: `${tall.masterCode} would have overlapped ${hit.cabinet.masterCode}, so it was left off the plan. A tall cabinet needs a free span of its own; nothing was hidden behind the refrigerator.`,
+    });
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));

@@ -25,7 +25,9 @@ import {
   clampCabinetsToRoom,
   isFillerItem,
   isOverRangeMicrowave,
+  isPanelItem,
   isRangeOrOven,
+  isRefrigerator,
   wallRunOffset,
   wallRunSpan,
   normalizeBlindCornerDoorSides,
@@ -433,10 +435,114 @@ async function runMicrowaveGapShot(caption: HTMLElement, root: HTMLElement) {
   requestAnimationFrame(tick);
 }
 
+/**
+ * The hole the owner zoomed in on: fillers that sit between the last base (or the
+ * tall pantry) and the refrigerator end panel. Removing them shows the before.
+ */
+function withoutApplianceSeamFillers(placed: PlacedCabinet[], room: RoomData): PlacedCabinet[] {
+  const fridge = placed.find((item) => isRefrigerator(item));
+  if (!fridge) return placed;
+  const wall = cabinetWall(fridge, room);
+  const panel = placed
+    .filter((item) => isPanelItem(item) && cabinetWall(item, room) === wall && /REPV|refrigerator end panel/i.test(`${item.masterCode} ${item.description ?? ""}`))
+    .map((item) => ({ item, start: wallRunOffset(item, wall, room) }))
+    .sort((a, b) => a.start - b.start)[0];
+  if (!panel) return placed;
+  return placed.filter((item) => {
+    if (!isFillerItem(item) || cabinetWall(item, room) !== wall) return true;
+    const start = wallRunOffset(item, wall, room);
+    const end = start + wallRunSpan(item, wall, room);
+    return !(end <= panel.start + 0.05 && start >= panel.start - 4);
+  });
+}
+
+/** One-wall rectangle: range, sink, dishwasher, narrow base, refrigerator, optional tall pantry. */
+async function runOneWallShot(caption: HTMLElement, root: HTMLElement) {
+  const aero = (await import("@/lib/__fixtures__/aeroSolsticeLive390019.json")).default as {
+    base: DesignCabinet[]; wall: DesignCabinet[]; accessory: DesignCabinet[]; tall?: DesignCabinet[];
+    surround?: { deepAbove?: DesignCabinet[]; endPanels?: DesignCabinet[] };
+  };
+  const { appliancesForRoom, applianceAsDesignCabinet, isRefrigerator } = await import("@/lib/design");
+  const { autoDesignDefaultCenters } = await import("@/lib/autoDesignDefaultCenters");
+  const room: RoomData = { width: 144, depth: 120, ceilingHeight: 96 };
+  const centers = autoDesignDefaultCenters({
+    room, layoutType: "single-wall", originCorner: "left", runDirection: "right", wallCount: 4,
+    sinkBaseWidthIn: 36, dishwasherSide: "right", includeStove: true, includeRefrigerator: true, refrigeratorWidthIn: 36,
+  });
+  const pantry = (aero.tall ?? []).find((row) => row.masterCode === "U249624");
+  let uid = 0;
+  const built = runAutoDesignLayout({
+    input: {
+      layoutType: "single-wall", originCorner: "left", runDirection: "right", wallCabinetHeightIn: 30,
+      sink: centers.sink, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
+      stove: centers.stove!, dishwasherSide: "right", skipDishwasher: false,
+      refrigerator: centers.refrigerator, refrigeratorWidthIn: 36,
+      overRangeAnswer: "microwave-bridge",
+      tallCabinets: pantry ? [{ cabinetId: pantry.id, masterCode: "U249624", widthIn: 24, heightIn: 96 }] : null,
+      kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
+      intake: { ...emptyAutoDesignIntake(), construction: "new", preferences: [], islandOrPeninsula: "none", canMove: { electrical: true, plumbing: true, rangeHookup: true, sinkBase: true } },
+    } as AutoDesignInputs,
+    room, openings: [],
+    baseCatalog: aero.base, wallCatalog: aero.wall, fillers: aero.accessory,
+    appliancePalette: appliancesForRoom("kitchen").map(applianceAsDesignCabinet),
+    refrigeratorCaps: mergeAutoDesignRefrigeratorCaps(aero.wall, aero.surround?.deepAbove ?? []),
+    refrigeratorEndPanels: aero.surround?.endPanels ?? [],
+    tallCatalog: aero.tall ?? [],
+    panelCatalog: [...aero.accessory, ...(aero.surround?.endPanels ?? [])],
+    styleId: 390019,
+    makeUid: () => `one-wall-${++uid}`,
+  });
+  if (!built.ok) throw new Error(built.message);
+  const params = new URLSearchParams(window.location.search);
+  const close = params.get("shot") === "close";
+  const before = params.get("view") === "before";
+  const placed = before ? withoutApplianceSeamFillers(built.placed, room) : built.placed;
+  const view = mount(root, placed, room, built.sinks, built.openings);
+  const fridge = built.placed.find((item) => isRefrigerator(item));
+  const INCH = 1 / 12;
+  if (close && fridge) {
+    // Straight elevation of the seam: along-wall left to right, so the filler
+    // between the last base and the refrigerator reads as a vertical strip.
+    const focusX = Number(fridge.x) * INCH;
+    view.camera.fov = 22;
+    view.camera.updateProjectionMatrix();
+    view.camera.position.set(focusX - 0.55, 3.15, 7.4);
+    view.camera.lookAt(focusX - 0.35, 2.7, 0.15);
+  } else {
+    const IN = 1 / 12;
+    view.camera.fov = 34;
+    view.camera.updateProjectionMatrix();
+    view.camera.position.set((room.width * 0.42) * IN, 7.2, 11.5);
+    view.camera.lookAt((room.width * 0.5) * IN, 3.2, 0.4);
+  }
+  const tall = placed.find((item) => /U249624/.test(item.masterCode ?? ""));
+  caption.innerHTML = close
+    ? `<strong>${before ? "Before" : "After"} · gap beside the refrigerator</strong><br /><span class="dim">${before ? "Open inches between the base run and the refrigerator panel." : "A catalog filler closes that seam. The pantry is not hidden in the refrigerator."}</span>`
+    : `<strong>${before ? "Before" : "After"} · one-wall Auto-Design</strong><br /><span class="dim">${tall ? `${tall.masterCode} stands in its own span.` : "U249624 does not fit this wall, so it is named instead of hidden."}</span>`;
+  (window as unknown as { __bridgeShot?: string }).__bridgeShot = "ok";
+  let frames = 0;
+  const tick = () => {
+    view.renderer.render(view.scene, view.camera);
+    frames += 1;
+    if (frames < 30) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 async function run() {
   const caption = document.getElementById("caption")!;
   const root = document.getElementById("root")!;
-  if (new URLSearchParams(window.location.search).get("scene") === "otr") {
+  const scene = new URLSearchParams(window.location.search).get("scene");
+  if (scene === "one-wall") {
+    try {
+      await runOneWallShot(caption, root);
+    } catch (error) {
+      caption.textContent = `Render failed: ${(error as Error).message}`;
+      (window as unknown as { __bridgeShot?: string }).__bridgeShot = `error: ${(error as Error).message}`;
+    }
+    return;
+  }
+  if (scene === "otr") {
     try {
       await runMicrowaveGapShot(caption, root);
     } catch (error) {

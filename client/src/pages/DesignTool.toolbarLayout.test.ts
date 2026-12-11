@@ -107,7 +107,7 @@ describe("designer toolbar layout", () => {
   });
 
 	it("keeps Room Size visible in compact desktop workspace and reachable on mobile", () => {
-	  expect(source).toContain('className={`${isTabletWorkspace ? "hidden" : "hidden lg:block"} ${layoutLocked ? "pointer-events-none opacity-50" : ""}`}');
+	  expect(source).toContain('className={`${isTabletWorkspace ? "hidden" : "hidden lg:block"}`} title={roomPlanLockTitle} data-testid="toolbar-room-size"');
   // Tablets fold Room Size into the More tools sheet instead.
   expect(source).toContain('data-testid="tablet-more-room-size"');
 	  expect(roomSizeSource).toContain('aria-label="Open room size"');
@@ -115,7 +115,47 @@ describe("designer toolbar layout", () => {
 	  expect(source).toContain("<RoomSizeControl");
 	});
 
-	it("gives every compact top-toolbar icon a hover label and accessible name", () => {
+	  it("ghosts Layout and Room size while a design is on the plan", () => {
+	    expect(source).toContain("const designInProgress = placed.length > 0;");
+	    expect(source).toContain("const roomPlanLocked = layoutLocked || designInProgress;");
+	    expect(source).toContain('"Clear the design to change the layout or room size."');
+	    expect(source).toContain('data-testid="toolbar-room-layout"');
+	    expect(source).toContain("disabled={roomPlanLocked}");
+	    expect(source).toContain("title={roomPlanLockTitle}");
+	    const layoutButton = source.slice(source.indexOf('data-testid="toolbar-room-layout"') - 120, source.indexOf('data-testid="toolbar-room-layout"') + 280);
+	    expect(layoutButton).toContain("onClick={() => setLayoutStarterOpen(true)}");
+	    expect(layoutButton).toContain("disabled={roomPlanLocked}");
+	    // Color, then layout, then room size still open on an empty plan. Those
+	    // openers are not gated on the toolbar lock.
+	    const colorFollowUp = source.slice(source.indexOf("if (followUp === \"room-layout\") {"), source.indexOf("toast.success(\"Catalog ready."));
+	    expect(colorFollowUp).toContain("setLayoutStarterOpen(true);");
+	    expect(colorFollowUp).not.toContain("roomPlanLocked");
+	    expect(source).toContain("const revealRoomSizePrompt = useCallback(() => {");
+	    expect(source).toContain("setRoomSizePromptOpen(true)");
+	  });
+
+	  it("keeps Plan, 3D, front view, and split together in the desktop view switch", () => {
+	    const viewSwitch = source.indexOf('data-testid="primary-floor-plan-3d-switch"');
+	    const colorPicker = source.indexOf("<ColorStyleQuickPicker", viewSwitch);
+	    const group = source.slice(viewSwitch, colorPicker);
+	    const plan = group.indexOf('data-testid="switch-to-floor-plan"');
+	    const threeD = group.indexOf('data-testid="switch-to-3d-view"');
+	    const front = group.indexOf('aria-label={t("dt_sh_front_view")}');
+	    const split = group.indexOf('aria-label={t("dt_sh_split")}');
+	    expect(viewSwitch).toBeGreaterThan(-1);
+	    expect(colorPicker).toBeGreaterThan(viewSwitch);
+	    expect(plan).toBeGreaterThan(-1);
+	    expect(threeD).toBeGreaterThan(plan);
+	    expect(front).toBeGreaterThan(threeD);
+	    expect(split).toBeGreaterThan(front);
+	    expect(group).toContain('title={t("dt_sh_front_view")}');
+	    expect(group).toContain('title={t("dt_sh_split")}');
+	    expect(group).toContain("designer-toolbar-short-label\">Front");
+	    expect(group).toContain("designer-toolbar-short-label\">Split");
+	    expect(source).not.toContain("bg-muted/30 p-0.5 gap-0.5");
+	  });
+
+	  it("gives every compact top-toolbar icon a hover label and accessible name", () => {
 	  const iconControlsStart = source.indexOf("{/* Elevation, split, and island-only precision views. */}");
 	  const iconControlsEnd = source.indexOf("{/* Mobile: icon-only compact buttons in top bar */}", iconControlsStart);
 	  const iconControls = source.slice(iconControlsStart, iconControlsEnd);
