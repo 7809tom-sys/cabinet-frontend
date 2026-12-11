@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, LayoutPanelTop, Loader2, Ruler, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CheckCircle2, Loader2, Ruler, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { trpc } from "@/lib/trpc";
@@ -42,6 +41,16 @@ export function numberedLayoutTile(layouts: SeededLayout[], layoutId: string) {
   return index < 0 ? null : index + 1;
 }
 
+export function layoutsForShape(layouts: SeededLayout[], shapeId: string) {
+  return layouts.filter((layout) => layout.roomShapePresetId === shapeId);
+}
+
+/** The layout already chosen for this shape, otherwise the first one seeded for it. */
+export function defaultLayoutForShape(layouts: SeededLayout[], shapeId: string, currentLayoutId: string | null) {
+  const matches = layoutsForShape(layouts, shapeId);
+  return matches.find((layout) => layout.id === currentLayoutId) ?? matches[0] ?? null;
+}
+
 /** One sentence for zones the selected style cannot fill. Null when every zone has a candidate. */
 export function missingLayoutZoneNote(zones: Array<{ label: string; candidateCount: number }>): string | null {
   const missing = zones
@@ -64,6 +73,8 @@ interface RoomLayoutStarterProps {
   selectedDistributorId?: number | null;
   onApplyRoom: (room: RoomData) => void;
   onLayoutSelected?: (layoutPresetId: string) => void;
+  /** Starter layouts for the shape that was just applied, so Room size can offer a change when there is more than one. */
+  onShapeLayouts?: (layouts: Array<{ id: string; name: string }>) => void;
   /** Shows the lightweight first-cabinet guide after a beginner room is applied. */
   onBeginnerRoomApplied?: () => void;
   onApplyContinuousRoom?: (room: WallBuilderRoomGeometry) => void;
@@ -122,6 +133,7 @@ export function RoomLayoutStarter({
   selectedDistributorId,
   onApplyRoom,
   onLayoutSelected,
+  onShapeLayouts,
   onBeginnerRoomApplied,
   onApplyContinuousRoom,
   continuousWallComingSoonMessage,
@@ -138,7 +150,6 @@ export function RoomLayoutStarter({
 
   const roomShapes = (data?.roomShapes ?? []) as SeededRoomShape[];
   const layouts = (data?.layouts ?? []) as SeededLayout[];
-  const selectedShape = roomShapes.find((shape) => shape.id === shapeId) ?? null;
   const availableLayouts = useMemo(
     () => layouts.filter((layout) => layout.roomShapePresetId === shapeId),
     [layouts, shapeId],
@@ -224,12 +235,22 @@ export function RoomLayoutStarter({
         ) : (
           <>
         <section className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold"><Ruler className="h-3.5 w-3.5 text-primary" /> 1. Pick a room shape</div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold"><Ruler className="h-3.5 w-3.5 text-primary" /> Pick a room shape</div>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {roomShapes.map((shape) => {
               const active = shape.id === shapeId;
               return (
-                <button key={shape.id} type="button" onClick={() => setShapeId(shape.id)}
+                <button key={shape.id} type="button" onClick={() => {
+                  const layout = defaultLayoutForShape(layouts, shape.id, layoutId);
+                  if (!layout) return;
+                  const shapeLayouts = layoutsForShape(layouts, shape.id);
+                  setShapeId(shape.id);
+                  setLayoutId(layout.id);
+                  onShapeLayouts?.(shapeLayouts.map((item) => ({ id: item.id, name: item.name })));
+                  onApplyRoom(roomFromSeededShape(shape));
+                  onLayoutSelected?.(layout.id);
+                  onBeginnerRoomApplied?.();
+                }}
                   className={`rounded-md border px-2 py-1.5 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-background hover:border-primary/50"}`}>
                   <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{shape.name}</span>{active ? <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> : null}</div>
                   {shape.description ? <p className="truncate text-[11px] leading-4 text-muted-foreground">{shape.description}</p> : null}
@@ -239,35 +260,7 @@ export function RoomLayoutStarter({
           </div>
         </section>
 
-        <section className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold"><LayoutPanelTop className="h-3.5 w-3.5 text-primary" /> 2. Pick a starter layout</div>
-          <div className="grid grid-cols-1 gap-1">
-            {availableLayouts.map((layout) => {
-              const active = layout.id === layoutId;
-              const layoutNumber = numberedLayoutTile(availableLayouts, layout.id) ?? 1;
-              return (
-                <button key={layout.id} type="button" onClick={() => setLayoutId(layout.id)}
-                  className={`flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-background hover:border-primary/50"}`}>
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{layoutNumber}</span>
-                  <span className="shrink-0 text-sm font-semibold">{layout.name}</span>
-                  {layout.description ? <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{layout.description}</span> : <span className="flex-1" />}
-                  {active ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {missingZoneNote ? <p data-testid="room-layout-missing-zones" className="text-xs leading-4 text-amber-900">{missingZoneNote}</p> : null}
-
-        <Button className="sticky bottom-0 z-10 h-9 w-full" disabled={!selectedShape || !selectedLayout} onClick={() => {
-          if (!selectedShape || !selectedLayout) return;
-          onApplyRoom(roomFromSeededShape(selectedShape));
-          onLayoutSelected?.(selectedLayout.id);
-          onBeginnerRoomApplied?.();
-        }}>
-          Apply room shape and continue
-        </Button>
           </>
         )}
         </div>

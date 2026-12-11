@@ -59,6 +59,48 @@ describe("RoomSizePromptDialog", () => {
     expect(Math.round(Math.hypot(end.x - start.x, end.y - start.y))).toBe(60);
     expect(next.customWalls).toHaveLength(6);
   });
+
+  it("offers Auto-Design after the size is confirmed, and keeps a single Apply for other rooms", () => {
+    const onApply = vi.fn();
+    const onAutoDesign = vi.fn();
+    const onLayoutChange = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <RoomSizePromptDialog
+        open
+        room={rectangle}
+        starterLayouts={[{ id: "one-wall", name: "One-Wall Kitchen" }, { id: "galley", name: "Galley" }]}
+        selectedLayoutId="one-wall"
+        onLayoutChange={onLayoutChange}
+        autoDesign={{ enabled: true, title: "Auto-Design a kitchen", onClick: onAutoDesign }}
+        onOpenChange={onOpenChange}
+        onApply={onApply}
+      />,
+    );
+    expect(screen.queryByTestId("room-size-apply")).toBeNull();
+    fireEvent.click(screen.getByTestId("room-size-layout-galley"));
+    expect(onLayoutChange).toHaveBeenCalledWith("galley");
+    fireEvent.click(screen.getByTestId("room-size-auto-design"));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onAutoDesign).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    cleanup();
+    onApply.mockClear();
+    render(
+      <RoomSizePromptDialog
+        open
+        room={rectangle}
+        autoDesign={{ enabled: false, title: "Needs an empty plan", note: "Needs an empty plan", onClick: onAutoDesign }}
+        onOpenChange={() => undefined}
+        onApply={onApply}
+      />,
+    );
+    expect((screen.getByTestId("room-size-auto-design") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("room-size-done"));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onAutoDesign).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("room size follows a chosen layout and not Auto-Design", () => {
@@ -70,5 +112,8 @@ describe("room size follows a chosen layout and not Auto-Design", () => {
     const autoDesign = src.slice(src.indexOf("setTimeout(openAutoDesign, 120)"), src.indexOf("setTimeout(openAutoDesign, 120)") + 80);
     expect(autoDesign).not.toContain("setRoomSizePromptOpen");
     expect(src).toContain("chainRoomLayoutAfterStyleRef.current = true");
+    expect(src).toContain("onClick: openAutoDesign");
+    expect(src).toContain('data-testid="toolbar-auto-design-auto-build"');
+    expect(src).toContain("setRoomSizeOffersAutoDesign(false)");
   });
 });

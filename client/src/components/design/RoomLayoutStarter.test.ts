@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GUIDED_ROOM_WORKFLOW_STEPS, guidedRoomWorkflowStepState, missingLayoutZoneNote, numberedLayoutTile, RoomLayoutStarter, roomFromSeededShape, type SeededLayout } from "./RoomLayoutStarter";
+import { GUIDED_ROOM_WORKFLOW_STEPS, defaultLayoutForShape, guidedRoomWorkflowStepState, missingLayoutZoneNote, numberedLayoutTile, RoomLayoutStarter, roomFromSeededShape, type SeededLayout } from "./RoomLayoutStarter";
 
 const usePresetsQuery = vi.fn();
 const useEligibleCatalogQuery = vi.fn();
@@ -93,7 +93,8 @@ describe("roomFromSeededShape", () => {
     expect(screen.queryByLabelText("Guided kitchen design progress")).toBeNull();
     expect(screen.queryByRole("button", { name: /floorplan/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /design your kitchen/i })).toBeNull();
-    expect(screen.getByRole("button", { name: /apply room shape and continue/i })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /apply room shape and continue/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /rectangle/i })).toBeTruthy();
   });
 
   it("gives real layouts stable one-based tile numbers", () => {
@@ -140,14 +141,15 @@ describe("roomFromSeededShape", () => {
 
     expect(screen.getByText(/easy room shapes/i)).toBeTruthy();
     expect(screen.getByRole("switch", { name: /use advanced continuous walls/i }).getAttribute("data-state")).toBe("unchecked");
-    expect(screen.getByText(/1\. pick a room shape/i)).toBeTruthy();
+    expect(screen.getByText(/pick a room shape/i)).toBeTruthy();
+    expect(screen.queryByText(/pick a starter layout/i)).toBeNull();
     expect(screen.queryByText(/build walls continuously/i)).toBeNull();
 
     fireEvent.click(screen.getByRole("switch", { name: /use advanced continuous walls/i }));
 
     expect(screen.getByRole("switch", { name: /use advanced continuous walls/i }).getAttribute("data-state")).toBe("checked");
     expect(screen.getByRole("button", { name: /open builder/i })).toBeTruthy();
-    expect(screen.queryByText(/1\. pick a room shape/i)).toBeNull();
+    expect(screen.queryByText(/pick a room shape/i)).toBeNull();
     expect(screen.queryByText(/apply room shape and continue/i)).toBeNull();
   });
 
@@ -186,7 +188,7 @@ describe("roomFromSeededShape", () => {
     expect(screen.getByText(/continuous walls are coming soon/i)).toBeTruthy();
     expect(screen.getByText(/will be ready for this storefront soon/i)).toBeTruthy();
     expect(screen.queryByRole("switch", { name: /use advanced continuous walls/i })).toBeNull();
-    expect(screen.getByText(/1\. pick a room shape/i)).toBeTruthy();
+    expect(screen.getByText(/pick a room shape/i)).toBeTruthy();
     expect(screen.queryByText(/build walls continuously/i)).toBeNull();
   });
 
@@ -223,8 +225,53 @@ describe("roomFromSeededShape", () => {
       onBeginnerRoomApplied,
     }));
 
-    fireEvent.click(screen.getByRole("button", { name: /apply room shape and continue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /rectangle/i }));
     expect(onBeginnerRoomApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies a tapped shape with that shape's default starter layout", () => {
+    expect(defaultLayoutForShape([
+      { id: "one-wall", roomShapePresetId: "rectangle", name: "One-Wall Kitchen", description: null, minimumWidth: 96, minimumDepth: 96 },
+      { id: "galley", roomShapePresetId: "rectangle", name: "Galley", description: null, minimumWidth: 96, minimumDepth: 96 },
+      { id: "l-kitchen", roomShapePresetId: "l_shape", name: "L Kitchen", description: null, minimumWidth: 120, minimumDepth: 120 },
+    ], "l_shape", "one-wall")?.id).toBe("l-kitchen");
+    expect(defaultLayoutForShape([
+      { id: "one-wall", roomShapePresetId: "rectangle", name: "One-Wall Kitchen", description: null, minimumWidth: 96, minimumDepth: 96 },
+      { id: "galley", roomShapePresetId: "rectangle", name: "Galley", description: null, minimumWidth: 96, minimumDepth: 96 },
+    ], "rectangle", "galley")?.id).toBe("galley");
+
+    usePresetsQuery.mockReturnValue({
+      data: {
+        roomShapes: [
+          { id: "rectangle", name: "Rectangle", description: "A simple four-wall room.", roomType: "kitchen", geometryTemplate: {}, defaultDimensions: { width: 144, depth: 120, ceilingHeight: 96 } },
+          { id: "l_shape", name: "L-Shape", description: "Two runs.", roomType: "kitchen", geometryTemplate: { vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0.5 }, { x: 0.5, y: 0.5 }, { x: 0.5, y: 1 }, { x: 0, y: 1 }] }, defaultDimensions: { width: 156, depth: 144, ceilingHeight: 96 } },
+        ],
+        layouts: [
+          { id: "one-wall", roomShapePresetId: "rectangle", name: "One-Wall Kitchen", description: null, minimumWidth: 96, minimumDepth: 96 },
+          { id: "l-kitchen", roomShapePresetId: "l_shape", name: "L Kitchen", description: null, minimumWidth: 120, minimumDepth: 120 },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    });
+    useEligibleCatalogQuery.mockReturnValue({ data: undefined, isFetching: false });
+    const onApplyRoom = vi.fn();
+    const onLayoutSelected = vi.fn();
+    const onBeginnerRoomApplied = vi.fn();
+    const onShapeLayouts = vi.fn();
+    render(createElement(RoomLayoutStarter, {
+      onApplyRoom,
+      onLayoutSelected,
+      onBeginnerRoomApplied,
+      onShapeLayouts,
+    }));
+    expect(screen.queryByText(/pick a starter layout/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /l-shape/i }));
+    expect(onApplyRoom).toHaveBeenCalledTimes(1);
+    expect(onApplyRoom.mock.calls[0][0].vertices).toHaveLength(6);
+    expect(onLayoutSelected).toHaveBeenCalledWith("l-kitchen");
+    expect(onBeginnerRoomApplied).toHaveBeenCalledTimes(1);
+    expect(onShapeLayouts).toHaveBeenCalledWith([{ id: "l-kitchen", name: "L Kitchen" }]);
   });
 
   const kitchenPresets = {

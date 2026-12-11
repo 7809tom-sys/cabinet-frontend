@@ -16,11 +16,22 @@ import {
   type RoomWallLength,
 } from "@/lib/roomSizePrompt";
 
+interface StarterLayoutChoice {
+  id: string;
+  name: string;
+}
+
 interface Props {
   open: boolean;
   room: RoomData;
   /** Closet reach-in depth can be 24 in. Other rooms keep the standard minimum. */
   minimumDepthIn?: number;
+  /** Shown only when the applied kitchen shape has more than one starter layout. */
+  starterLayouts?: StarterLayoutChoice[];
+  selectedLayoutId?: string | null;
+  onLayoutChange?: (layoutId: string) => void;
+  /** Kitchen only. Applies the size, then opens Auto-Design without the color popup when Color 1 is already saved. */
+  autoDesign?: { enabled: boolean; title?: string; note?: string | null; onClick: () => void };
   onOpenChange: (open: boolean) => void;
   onApply: (room: RoomData) => void;
 }
@@ -37,7 +48,7 @@ function parseInches(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function RoomSizePromptDialog({ open, room, minimumDepthIn, onOpenChange, onApply }: Props) {
+export function RoomSizePromptDialog({ open, room, minimumDepthIn, starterLayouts, selectedLayoutId, onLayoutChange, autoDesign, onOpenChange, onApply }: Props) {
   const minimumDepth = minimumDepthIn ?? ROOM_MIN_IN;
   const shaped = isShapedRoom(room);
   const baseRef = useRef(room);
@@ -69,7 +80,7 @@ export function RoomSizePromptDialog({ open, room, minimumDepthIn, onOpenChange,
     setWalls(roomWallLengths(scaleRoomBox(baseRef.current, nextWidth, nextDepth, minimumDepth)));
   };
 
-  const apply = () => {
+  const apply = (then?: () => void) => {
     if (widthValue == null || depthValue == null || !widthOk || !depthOk || !wallsOk) return;
     const next = applyRoomSizeDraft(baseRef.current, {
       width: clampRoomSpan(widthValue),
@@ -78,7 +89,9 @@ export function RoomSizePromptDialog({ open, room, minimumDepthIn, onOpenChange,
     }, minimumDepth);
     onApply(next);
     onOpenChange(false);
+    then?.();
   };
+  const layoutChoices = (starterLayouts ?? []).filter((layout) => layout.id && layout.name);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -149,15 +162,63 @@ export function RoomSizePromptDialog({ open, room, minimumDepthIn, onOpenChange,
             </div>
           </div>
         )}
-        <Button
-          type="button"
-          data-testid="room-size-apply"
-          className="h-9 w-full"
-          disabled={!widthOk || !depthOk || !wallsOk}
-          onClick={apply}
-        >
-          Apply room size
-        </Button>
+        {layoutChoices.length > 1 && (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold leading-4">Starter layout</p>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Starter layout">
+              {layoutChoices.map((layout) => {
+                const selected = layout.id === selectedLayoutId;
+                return (
+                  <button
+                    key={layout.id}
+                    type="button"
+                    data-testid={`room-size-layout-${layout.id}`}
+                    aria-pressed={selected}
+                    onClick={() => onLayoutChange?.(layout.id)}
+                    className={`rounded-full border px-2 py-0.5 text-[11px] leading-4 ${selected ? "border-[#192432] bg-[#f3efe6] font-semibold" : "border-border bg-white"}`}
+                  >
+                    {layout.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {autoDesign ? (
+          <div className="space-y-1.5">
+            <Button
+              type="button"
+              data-testid="room-size-auto-design"
+              className="h-9 w-full"
+              disabled={!widthOk || !depthOk || !wallsOk || !autoDesign.enabled}
+              title={autoDesign.title}
+              onClick={() => apply(autoDesign.onClick)}
+            >
+              Auto-Design
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="room-size-done"
+              className="h-9 w-full"
+              disabled={!widthOk || !depthOk || !wallsOk}
+              onClick={() => apply()}
+            >
+              I'll design it myself
+            </Button>
+            {!autoDesign.enabled && autoDesign.note ? <p className="text-xs leading-4 text-amber-800">{autoDesign.note}</p> : null}
+          </div>
+        ) : (
+          <Button
+            type="button"
+            data-testid="room-size-apply"
+            className="h-9 w-full"
+            disabled={!widthOk || !depthOk || !wallsOk}
+            onClick={() => apply()}
+          >
+            Apply room size
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );
