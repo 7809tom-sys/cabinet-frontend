@@ -174,7 +174,7 @@ import { styleDisplayName } from "@/lib/styleDisplayName";
 import { affiliateStyleName as resolveAffiliateStyleName } from "@/lib/affiliateStyleName";
 import { frameInsetPxFromInches } from "@/lib/elevationFrameGeometry";
 import { designerDoorFrameMetrics } from "@/lib/doorFrameMetrics";
-import { designerCatalogDoorProfile, doorStyleFinishColors, resolveDoorProfilePanelKind } from "@/lib/doorStyleAppearance";
+import { designerCatalogDoorProfile, doorStyleFinishColors, resolveDoorFinishHex, resolveDoorProfilePanelKind } from "@/lib/doorStyleAppearance";
 import { clampColorDeltaE } from "@shared/colorGate";
 import { clampRenderExposure } from "@shared/doorRenderLights";
 import { adjustedDesignUnitPrice, buildDesignCabinetCartLines, buildDesignPreviewPricingLines, bundleCabinetPricingSignature, calculateCartSubtotal, completeDesignPricingLines, lockDesignCartLinesToPackageTotal, mergeDesignCartLines } from "@/lib/designCartLines";
@@ -7475,12 +7475,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   }, [affiliateStyleName, doorStyles]);
   const designStyleName = (designStyleId != null ? styleNameById.get(designStyleId) : null) ?? activeStyleName;
   const colorStyleQuickChoices = useMemo(() => {
-    const fromList = displayUniqueDoorStyles.map((style) => ({ id: style.id, name: affiliateStyleName(style) }));
+    const swatchFor = (id: number | null | undefined) => {
+      if (id == null) return null;
+      const style = displayUniqueDoorStyles.find((row) => row.id === id)
+        ?? (doorStyles ?? []).find((row) => row.id === id);
+      return style ? resolveDoorFinishHex(style) : null;
+    };
+    const fromList = displayUniqueDoorStyles.map((style) => ({ id: style.id, name: affiliateStyleName(style), swatch: resolveDoorFinishHex(style) }));
     return ensureSelectedColorStyleChoice(fromList, [
-      { id: styleId, name: (styleId != null ? styleNameById.get(styleId) : null) ?? designStyleName },
-      { id: designStyleId, name: designStyleName },
+      { id: styleId, name: (styleId != null ? styleNameById.get(styleId) : null) ?? designStyleName, swatch: swatchFor(styleId) },
+      { id: designStyleId, name: designStyleName, swatch: swatchFor(designStyleId) },
     ]);
-  }, [affiliateStyleName, designStyleId, designStyleName, displayUniqueDoorStyles, styleId, styleNameById]);
+  }, [affiliateStyleName, designStyleId, designStyleName, displayUniqueDoorStyles, doorStyles, styleId, styleNameById]);
 
   // Itemized lines for the exported build sheet (cabinets aggregated by code).
   const buildRows = useMemo<BuildSheetRow[]>(() => {

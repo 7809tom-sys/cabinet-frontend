@@ -15,6 +15,8 @@ export type ColorStylePickerRow = {
 export type ColorStyleChoice = {
   id: number;
   name: string;
+  /** Finish color for the toolbar swatch. Absent when the style has no resolved hex. */
+  swatch?: string | null;
 };
 
 /**
@@ -53,14 +55,14 @@ export function uniqueColorStylesForPicker(input: {
  */
 export function ensureSelectedColorStyleChoice(
   choices: readonly ColorStyleChoice[],
-  selected: readonly { id: number | null | undefined; name?: string | null }[],
+  selected: readonly { id: number | null | undefined; name?: string | null; swatch?: string | null }[],
 ): ColorStyleChoice[] {
   const out = [...choices];
   const seen = new Set(out.map((choice) => choice.id));
   for (const item of selected) {
     if (item.id == null || item.id <= 0 || seen.has(item.id)) continue;
     const name = item.name?.trim() || `Color style ${item.id}`;
-    out.push({ id: item.id, name });
+    out.push(item.swatch ? { id: item.id, name, swatch: item.swatch } : { id: item.id, name });
     seen.add(item.id);
   }
   return out;
