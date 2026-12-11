@@ -54,7 +54,7 @@ const wallCabinet = {
   numberOfDrawers: 0,
 } as any;
 
-function renderDialog(onSetMountBottom = vi.fn(), onSetHandleSide = vi.fn(), onApplyHandleSideToAll?: ReturnType<typeof vi.fn>, hardwareApplyCount = 0, cabinet = wallCabinet, onSetIslandWallBaseTreatment = vi.fn(), onSetRefrigeratorSidePanels = vi.fn()) {
+function renderDialog(onSetMountBottom = vi.fn(), onSetHandleSide = vi.fn(), onApplyHandleSideToAll?: ReturnType<typeof vi.fn>, hardwareApplyCount = 0, cabinet = wallCabinet, onSetIslandWallBaseTreatment = vi.fn(), onSetRefrigeratorSidePanels = vi.fn(), mountBottom = 72) {
   const onMoveInOut = vi.fn();
   render(
     <CabinetAttributesDialog
@@ -65,7 +65,7 @@ function renderDialog(onSetMountBottom = vi.fn(), onSetHandleSide = vi.fn(), onA
       onSetWidth={vi.fn()}
       onSetHeight={vi.fn()}
       onSetDepth={vi.fn()}
-      mountBottom={72}
+      mountBottom={mountBottom}
       maxMountBottom={72}
       onSetMountBottom={onSetMountBottom}
       onMoveInOut={onMoveInOut}
@@ -94,6 +94,18 @@ function renderDialog(onSetMountBottom = vi.fn(), onSetHandleSide = vi.fn(), onA
 	  );
 	  return { onSetMountBottom, onMoveInOut, onSetHandleSide, onSetIslandWallBaseTreatment, onSetRefrigeratorSidePanels };
 }
+
+describe("CabinetAttributesDialog floor-seated pull note", () => {
+  it("hides the floor-seated note on a tall pantry and shows it on a wall cabinet at the toe kick", () => {
+    const pantry = { ...wallCabinet, uid: "u248424", masterCode: "U248424", description: "24x84 Utility Pantry", placement: "tall", height: 84, width: 24, depth: 24, numberOfDoors: 2, mountBottom: 0 };
+    renderDialog(vi.fn(), vi.fn(), undefined, 0, pantry, vi.fn(), vi.fn(), 0);
+    expect(screen.queryByTestId("automatic-raised-floor-wall-pull")).toBeNull();
+    cleanup();
+    const floorWall = { ...wallCabinet, uid: "floor", masterCode: "W1830", placement: "wall", height: 30, mountBottom: 4.5 };
+    renderDialog(vi.fn(), vi.fn(), undefined, 0, floorWall);
+    expect(screen.getByTestId("automatic-raised-floor-wall-pull")).toBeTruthy();
+  });
+});
 
 describe("CabinetAttributesDialog wall cabinet elevation controls", () => {
   it("keeps optional cabinet controls compact until More cabinet options is opened", () => {
@@ -171,11 +183,11 @@ describe("CabinetAttributesDialog wall cabinet elevation controls", () => {
 	      refrigeratorPanelMode: "none",
 	    } as never;
 	    renderDialog(vi.fn(), vi.fn(), undefined, 0, refrigerator, vi.fn(), onSetRefrigeratorSidePanels);
-	    const panelToggle = screen.getByRole("switch", { name: "Add refrigerator side panels" });
+	    const panelToggle = screen.getByRole("switch", { name: "Configure refrigerator side panels" });
 	    expect(panelToggle.getAttribute("data-state")).toBe("unchecked");
 	    fireEvent.click(panelToggle);
 	    expect(onSetRefrigeratorSidePanels).toHaveBeenCalledWith("fridge-36", true);
-	    expect(screen.getByTestId("refrigerator-side-panel-toggle").textContent).toContain("Add both finished side panels");
+	    expect(screen.getByTestId("refrigerator-side-panel-toggle").textContent).toContain("Configure both finished side panels");
 	  });
 
 	  it("mounts safely when a cabinet becomes selected after an initially empty dialog", () => {
@@ -198,7 +210,7 @@ describe("CabinetAttributesDialog wall cabinet elevation controls", () => {
     const dialog = screen.getAllByRole("dialog").at(-1)!;
     const attributes = within(dialog);
     expect(attributes.getAllByText("Hardware placement").length).toBeGreaterThan(0);
-    expect(attributes.getByText(/exactly 1.5 inches from the selected edge/i)).toBeTruthy();
+    expect(attributes.getByLabelText("About hardware placement").getAttribute("title")).toMatch(/exactly 1.5 inches from the selected edge/i);
     expect(attributes.queryByRole("button", { name: "Center" })).toBeNull();
     fireEvent.click(attributes.getByRole("button", { name: "dt_ca_left" }));
     fireEvent.click(attributes.getByRole("button", { name: "dt_ca_right" }));
@@ -243,7 +255,7 @@ describe("CabinetAttributesDialog wall cabinet elevation controls", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /base molding/i }));
     expect(onSetIslandWallBaseTreatment).toHaveBeenCalledWith("island-wall", "base-molding");
     expect(within(dialog).getByTestId("automatic-raised-floor-wall-pull")).toBeTruthy();
-    expect(within(dialog).getByText(/keeps each vertical pull on its existing hinge-aware door rail/i)).toBeTruthy();
+    expect(within(dialog).getByTestId("automatic-raised-floor-wall-pull").getAttribute("title")).toMatch(/keeps each vertical pull on its existing hinge-aware door rail/i);
     expect(within(dialog).queryByRole("switch", { name: /island wall cabinet door handle/i })).toBeNull();
     expect(onSetHandleSide).not.toHaveBeenCalled();
   });

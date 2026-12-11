@@ -344,18 +344,17 @@ function Dim({
   onSet: (v: number) => void;
 }) {
   const { t } = useLanguage();
-  const isMobile = useIsMobile();
   const full =
     label === "W" ? t("dt_ca_width") : label === "H" ? t("dt_ca_height") : t("dt_ca_depth");
   return (
     <div className="flex flex-col gap-1">
-      <Label className="text-[11px] text-muted-foreground">{t("dt_ca_dim_unit", { name: full })}</Label>
-      <div className="flex items-center gap-1">
+      <Label className="text-[11px] text-muted-foreground" title={t("dt_ca_dim_unit", { name: full })}>{label}</Label>
+      <div className="flex items-center gap-0.5">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 w-8 p-0"
+          className="h-7 w-7 p-0"
           title={t("dt_ca_dim_dec", { name: full })}
           onClick={() => onSet(Math.max(min, Math.round((value - step) / step) * step))}
         >
@@ -368,7 +367,7 @@ function Dim({
           max={max}
           value={value}
           className={cn(
-            "h-8 w-20 text-center text-sm",
+            "h-7 w-14 px-1 text-center text-sm",
             custom && "font-semibold text-[var(--color-gold,#c89b3c)]"
           )}
           onChange={(e) => {
@@ -384,7 +383,7 @@ function Dim({
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 w-8 p-0"
+          className="h-7 w-7 p-0"
           title={t("dt_ca_dim_inc", { name: full })}
           onClick={() => onSet(Math.min(max, Math.round((value + step) / step) * step))}
         >
@@ -572,31 +571,27 @@ export function CabinetAttachedFillerControls({
   const leftIn = read(leftText);
   const rightIn = read(rightText);
   return (
-    <section className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/50 p-3" data-testid="cabinet-attached-filler-controls">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h4 className="text-sm font-semibold text-amber-950">Attached fillers</h4>
-          <p className="text-[11px] text-amber-900/80">Choose ⅛″–6″ installed cuts only where this cabinet meets a wall or another cabinet. Short cuts use real filler stock from the selected line.</p>
-        </div>
-        {value.needsReview && <Badge className="border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/10">Review exposed filler</Badge>}
+    <section className="space-y-1 rounded-md border border-amber-200 bg-amber-50/40 px-2 py-1.5" data-testid="cabinet-attached-filler-controls">
+      <div className="flex items-center gap-1">
+        <h4 className="text-xs font-semibold text-amber-950">Attached fillers</h4>
+        <button type="button" className="text-amber-800" aria-label="About attached fillers" title="Choose ⅛″–6″ installed cuts only where this cabinet meets a wall or another cabinet. Short cuts use real filler stock from the selected line.">
+          <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        {value.needsReview && <Badge className="ml-auto border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/10">Review exposed filler</Badge>}
       </div>
       {!value.leftAllowed && !value.rightAllowed ? (
-        <p className="rounded border border-amber-200 bg-white/80 px-2.5 py-2 text-xs text-amber-950">No attached filler is available because both visible ends are exposed.</p>
+        <p className="text-[11px] text-amber-950">No attached filler: both ends are exposed.</p>
       ) : (
-        <>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {value.leftAllowed && <label className="grid gap-1 text-xs font-semibold text-amber-950">Left filler (in.)
-              <Input aria-label="Left attached filler size in inches" type="number" inputMode="decimal" min="0.125" max="6" step="0.125" value={leftText} placeholder="None" onChange={(event) => setLeftText(event.target.value)} />
-            </label>}
-            {value.rightAllowed && <label className="grid gap-1 text-xs font-semibold text-amber-950">Right filler (in.)
-              <Input aria-label="Right attached filler size in inches" type="number" inputMode="decimal" min="0.125" max="6" step="0.125" value={rightText} placeholder="None" onChange={(event) => setRightText(event.target.value)} />
-            </label>}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => onApply({ leftIn, rightIn })}>Update attached fillers</Button>
-            {(value.leftIn > 0 || value.rightIn > 0) && <Button type="button" size="sm" variant="outline" onClick={() => onApply({ leftIn: 0, rightIn: 0 })}>Remove attached fillers</Button>}
-          </div>
-        </>
+        <div className="flex flex-wrap items-end gap-1.5">
+          {value.leftAllowed && <label className="grid gap-0.5 text-[11px] font-semibold text-amber-950">Left
+            <Input className="h-7 w-20" aria-label="Left attached filler size in inches" type="number" inputMode="decimal" min="0.125" max="6" step="0.125" value={leftText} placeholder="None" onChange={(event) => setLeftText(event.target.value)} />
+          </label>}
+          {value.rightAllowed && <label className="grid gap-0.5 text-[11px] font-semibold text-amber-950">Right
+            <Input className="h-7 w-20" aria-label="Right attached filler size in inches" type="number" inputMode="decimal" min="0.125" max="6" step="0.125" value={rightText} placeholder="None" onChange={(event) => setRightText(event.target.value)} />
+          </label>}
+          <Button type="button" size="sm" className="h-7" aria-label="Update attached fillers" onClick={() => onApply({ leftIn, rightIn })}>Update</Button>
+          {(value.leftIn > 0 || value.rightIn > 0) && <Button type="button" size="sm" variant="outline" className="h-7" aria-label="Remove attached fillers" onClick={() => onApply({ leftIn: 0, rightIn: 0 })}>Clear</Button>}
+        </div>
       )}
     </section>
   );
@@ -606,6 +601,12 @@ export function CabinetAttachedFillerControls({
 // resize H/D/W, remove the door, change the door swing (L/R), set the handle
 // position, and add roll-out trays. Everything here targets the cabinet the
 // dialog was opened on (by uid), independent of keyboard selection.
+/** The green pull note is only for a wall cabinet sitting on the floor, not a tall pantry. */
+function showsFloorSeatedPullNote(cabinet: PlacedCabinet): boolean {
+  if (cabinet.placement !== "wall") return false;
+  return usesRaisedFloorWallDoorPull(cabinet);
+}
+
 export function CabinetAttributesDialog({
   cabinet,
   open,
@@ -753,66 +754,16 @@ export function CabinetAttributesDialog({
       </Dialog>
     );
   }
-  if (isMobile) {
-    return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom" className="rounded-t-2xl p-0 flex flex-col gap-0" style={{ maxHeight: "min(90vh, calc(100dvh - 4rem))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-          <SheetHeader className="border-b px-4 py-3 text-left">
-            <SheetTitle className="font-mono text-base leading-none">{cabinet.masterCode}</SheetTitle>
-            <SheetDescription className="truncate text-xs">{cabinet.description}</SheetDescription>
-          <div data-testid="cabinet-attributes-active-target" className="mt-1 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-950 shadow-sm ring-2 ring-amber-200/70 motion-safe:animate-pulse">
-            <span className="shrink-0 rounded bg-[#1a2744] px-1.5 py-0.5 font-mono font-bold text-white">{cabinet.masterCode}</span>
-            <span><strong>Editing this cabinet</strong></span>
-          </div>
-          {wizardBuiltEditable && onJumpToWizard && (
-            <div data-testid="cabinet-wizard-jump-panel" className="mt-2 rounded-md border border-emerald-300 bg-emerald-50 p-2.5 text-left">
-              <Badge className="bg-emerald-800 text-[10px] font-bold tracking-wide text-white hover:bg-emerald-800">WIZARD-BUILT · EDITABLE</Badge>
-              <p className="mt-1 text-[11px] leading-4 text-emerald-950">This cabinet belongs to an editable Peninsula Wizard assembly.</p>
-              <Button type="button" variant="outline" size="sm" data-testid="jump-to-peninsula-wizard" className="mt-2 w-full border-emerald-700 bg-white text-emerald-950 hover:bg-emerald-100" onClick={() => onJumpToWizard(uid)}>Jump to Wizard</Button>
-            </div>
-          )}
-          {editConfigLink && (
-              <a
-                href={editConfigLink.href}
-                target={editConfigLink.target}
-                rel={editConfigLink.rel}
-                className="w-fit text-xs font-medium text-amber-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400"
-              >
-                Edit Config ↗
-              </a>
-            )}
-          </SheetHeader>
-	          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
-	            {attachedFillerOptions && onApplyAttachedFillers && (
-	              <CabinetAttachedFillerControls
-	                value={attachedFillerOptions}
-	                onApply={(choice) => onApplyAttachedFillers(uid, choice)}
-	              />
-	            )}
-	            <div className="rounded-lg border border-border p-4 bg-muted/20 text-sm text-center text-muted-foreground">
-	              Please use a tablet or desktop computer to access full cabinet attributes.
-	            </div>
-          </div>
-          <div className="border-t p-4 flex gap-2">
-            {onDelete && <Button type="button" variant="outline" className="border-red-300 text-red-700" data-testid="cabinet-attributes-delete" onClick={() => onDelete(uid)}>Delete</Button>}
-            <Button type="button" className="w-full" onClick={() => onOpenChange(false)}>
-              {t("dt_ca_done")}
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
-    );
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={CABINET_ATTRIBUTES_DIALOG_CLASS}>
-        <DialogHeader>
-          <DialogTitle className="font-mono text-base">{cabinet.masterCode}</DialogTitle>
-          <DialogDescription className="truncate">{cabinet.description}</DialogDescription>
-          <div data-testid="cabinet-attributes-active-target" className="mt-1 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-950 shadow-sm ring-2 ring-amber-200/70 motion-safe:animate-pulse">
-            <span className="shrink-0 rounded bg-[#1a2744] px-1.5 py-0.5 font-mono font-bold text-white">{cabinet.masterCode}</span>
-            <span><strong>Editing this cabinet</strong> — it is highlighted in the active Designer view.</span>
+        <DialogHeader className="gap-1 space-y-0 text-left">
+          <div className="flex min-w-0 items-baseline gap-2 pr-8">
+            <DialogTitle className="shrink-0 font-mono text-sm leading-5">{cabinet.masterCode}</DialogTitle>
+            <DialogDescription className="truncate text-xs" title={cabinet.description ?? undefined}>{cabinet.description}</DialogDescription>
+          </div>
+          <div data-testid="cabinet-attributes-active-target" className="sr-only" title="Editing this cabinet — it is highlighted in the active Designer view.">
+            Editing this cabinet. Highlighted in the active Designer view.
           </div>
           {wizardBuiltEditable && onJumpToWizard && (
             <div data-testid="cabinet-wizard-jump-panel" className="mt-2 rounded-md border border-emerald-300 bg-emerald-50 p-2.5">
@@ -837,9 +788,9 @@ export function CabinetAttributesDialog({
           )}
         </DialogHeader>
 
-        <div className="space-y-3 py-1">
+        <div className="space-y-2">
           {/* Dimensions */}
-          <section className="space-y-2">
+          <section className="space-y-1">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-semibold">{t("dt_ca_size")}</h4>
               {custom && (
@@ -861,7 +812,7 @@ export function CabinetAttributesDialog({
             </div>
             {(() => {
               const fillerRange = fillerWidthRange(cabinet);
-              return <div className="flex items-end gap-3">
+              return <div className="flex items-end gap-2">
               <Dim
                 label="W"
                 value={fillerRange ? Math.round(cabinet.width * 8) / 8 : Math.round(cabinet.width * 10) / 10}
@@ -938,8 +889,8 @@ export function CabinetAttributesDialog({
               />
             )}
 
-	          <section className="space-y-3 border-t border-border pt-3" data-testid="cabinet-attributes-door-hardware">
-            <h4 className="text-sm font-semibold">{t("dt_ca_door_hardware")}</h4>
+	          <section className="space-y-1.5 border-t border-border pt-2" data-testid="cabinet-attributes-door-hardware">
+            <h4 className="text-xs font-semibold">{t("dt_ca_door_hardware")}</h4>
             {pullLengthWarning && (
               <p data-testid="cabinet-pull-length-warning" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">{pullLengthWarning} This pull is not placed on this cabinet.</p>
             )}
@@ -951,10 +902,7 @@ export function CabinetAttributesDialog({
                 ) : (
                   <DoorClosed className="h-4 w-4 shrink-0 text-muted-foreground" />
                 )}
-                <div className="min-w-0">
-                  <Label className="text-sm">{t("dt_ca_remove_door")}</Label>
-                  <p className="text-[11px] text-muted-foreground">{t("dt_ca_remove_door_hint")}</p>
-                </div>
+                <Label className="text-xs" title={t("dt_ca_remove_door_hint")}>{t("dt_ca_remove_door")}</Label>
               </div>
               <Switch
                 checked={noDoor}
@@ -963,37 +911,39 @@ export function CabinetAttributesDialog({
               />
             </div>
 
-            <div className={cn("space-y-1.5", noDoor && "pointer-events-none opacity-40")}>
-              <Label className="text-sm">{t("dt_ca_door_swing")}</Label>
+            <div className={cn("flex flex-wrap items-center gap-2", noDoor && "pointer-events-none opacity-40")}>
+              <Label className="text-xs">{t("dt_ca_door_swing")}</Label>
               {isDouble ? (
-                <p className="text-[11px] text-muted-foreground">{t("dt_ca_double_hint")}</p>
+                <span className="text-[11px] text-muted-foreground" title={t("dt_ca_double_hint")}>Double door</span>
               ) : !hasDoorSwing(cabinet) ? (
-                <p className="text-[11px] text-muted-foreground">{t("dt_ca_no_hinged")}</p>
+                <span className="text-[11px] text-muted-foreground">{t("dt_ca_no_hinged")}</span>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button type="button" variant={swing === "left" ? "default" : "outline"} size="sm" className="h-8" disabled={!canSwing} onClick={() => onSetSwing(uid, "left")}>
+                <div className="flex gap-1" role="group" aria-label={t("dt_ca_door_swing")}>
+                  <Button type="button" variant={swing === "left" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={!canSwing} onClick={() => onSetSwing(uid, "left")}>
                     {t("dt_ca_left_hinge")}
                   </Button>
-                  <Button type="button" variant={swing === "right" ? "default" : "outline"} size="sm" className="h-8" disabled={!canSwing} onClick={() => onSetSwing(uid, "right")}>
+                  <Button type="button" variant={swing === "right" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={!canSwing} onClick={() => onSetSwing(uid, "right")}>
                     {t("dt_ca_right_hinge")}
                   </Button>
                 </div>
               )}
             </div>
 
-            <div className={cn("space-y-1.5", noDoor && "pointer-events-none opacity-40")}>
-              <div>
-                <Label className="text-sm">Hardware placement</Label>
-                <p className="text-[11px] text-muted-foreground">Every door pull or knob stays centered on its 3-inch frame, exactly 1.5 inches from the selected edge. Automatic uses the opening edge opposite the hinge; every drawer pull stays centered automatically.</p>
+            <div className={cn("space-y-1", noDoor && "pointer-events-none opacity-40")}>
+              <div className="flex items-center gap-1">
+                <Label className="text-xs">Hardware placement</Label>
+                <button type="button" className="text-muted-foreground" aria-label="About hardware placement" title="Every door pull or knob stays centered on its 3-inch frame, exactly 1.5 inches from the selected edge. Automatic uses the opening edge opposite the hinge; every drawer pull stays centered automatically.">
+                  <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <Button type="button" variant={hardwarePosition === "auto" ? "default" : "outline"} size="sm" className="h-8" disabled={noDoor} onClick={() => onSetHandleSide(uid, "auto")}>Automatic</Button>
-                <Button type="button" variant={hardwarePosition === "left" ? "default" : "outline"} size="sm" className="h-8" disabled={noDoor} onClick={() => onSetHandleSide(uid, "left")}>{t("dt_ca_left")}</Button>
-                <Button type="button" variant={hardwarePosition === "right" ? "default" : "outline"} size="sm" className="h-8" disabled={noDoor} onClick={() => onSetHandleSide(uid, "right")}>{t("dt_ca_right")}</Button>
+              <div className="flex gap-1" role="group" aria-label="Hardware placement">
+                <Button type="button" variant={hardwarePosition === "auto" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={noDoor} onClick={() => onSetHandleSide(uid, "auto")}>Automatic</Button>
+                <Button type="button" variant={hardwarePosition === "left" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={noDoor} onClick={() => onSetHandleSide(uid, "left")}>{t("dt_ca_left")}</Button>
+                <Button type="button" variant={hardwarePosition === "right" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={noDoor} onClick={() => onSetHandleSide(uid, "right")}>{t("dt_ca_right")}</Button>
               </div>
-              {usesAutomaticRaisedPull && (
-                <p className="rounded-md border border-emerald-300 bg-emerald-50/70 px-3 py-2 text-[11px] text-muted-foreground dark:border-emerald-800 dark:bg-emerald-950/20" data-testid="automatic-raised-floor-wall-pull">
-                  This floor-seated wall cabinet keeps each vertical pull on its existing hinge-aware door rail and positions it upward automatically.
+              {showsFloorSeatedPullNote(cabinet) && (
+                <p className="text-[11px] text-muted-foreground" data-testid="automatic-raised-floor-wall-pull" title="This floor-seated wall cabinet keeps each vertical pull on its existing hinge-aware door rail and positions it upward automatically.">
+                  Pulls sit high on the side rail.
                 </p>
               )}
               {canUseCenteredTopPull && !usesAutomaticRaisedPull && (
@@ -1006,14 +956,14 @@ export function CabinetAttributesDialog({
                 </div>
               )}
               {isDouble && (
-                <Button type="button" variant={hardwarePosition === "paired" ? "default" : "outline"} size="sm" className="h-8 w-full" disabled={noDoor} onClick={() => onSetHandleSide(uid, "paired")}>
-                  Paired doors — pulls at the center meeting edge
+                <Button type="button" variant={hardwarePosition === "paired" ? "default" : "outline"} size="sm" className="h-7" disabled={noDoor} aria-label="Paired doors — pulls at the center meeting edge" onClick={() => onSetHandleSide(uid, "paired")}>
+                  Paired pulls
                 </Button>
               )}
               {onApplyHandleSideToAll && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button type="button" variant="secondary" size="sm" className="h-9 w-full" disabled={noDoor || hardwareApplyCount === 0}>Apply to All Cabinets</Button>
+                    <Button type="button" variant="secondary" size="sm" className="h-7" disabled={noDoor || hardwareApplyCount === 0} aria-label="Apply to All Cabinets">Apply to all</Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
