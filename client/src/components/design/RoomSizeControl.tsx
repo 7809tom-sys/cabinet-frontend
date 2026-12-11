@@ -25,6 +25,8 @@ interface Props {
   isPolygon?: boolean;
   /** Enter selected-wall Compass editing mode. */
   onTogglePolygon?: () => void;
+  /** A design already on the plan, or a locked room, cannot change size from the toolbar. */
+  disabled?: boolean;
 }
 
 const PRESETS: { label: string; width: number; depth: number }[] = [
@@ -323,7 +325,7 @@ function RoomSizeFormBody({ room, onChange, minimumDepthIn, onApplied, showApply
 
 // ─── Desktop variant (Popover wrapper) ───────────────────────────────────────
 
-export function RoomSizeControl({ room, onChange, minimumDepthIn, drawMode, onToggleDraw }: Props) {
+export function RoomSizeControl({ room, onChange, minimumDepthIn, drawMode, onToggleDraw, disabled = false }: Props) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
 
@@ -334,13 +336,14 @@ export function RoomSizeControl({ room, onChange, minimumDepthIn, drawMode, onTo
 
   return (
     <div className="flex items-center gap-1.5">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={disabled ? false : open} onOpenChange={(next) => { if (!disabled) setOpen(next); }}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
             size="sm"
             className="h-8 gap-1.5 px-2 text-xs"
-            title={`Edit room size · ${t("dt_room_label_h", { w: fmt(wDisp), d: fmt(dDisp), h: fmt(inchesToFeetInches(roomCeiling(room))) })}`}
+            disabled={disabled}
+            title={disabled ? undefined : `Edit room size · ${t("dt_room_label_h", { w: fmt(wDisp), d: fmt(dDisp), h: fmt(inchesToFeetInches(roomCeiling(room))) })}`}
             aria-label="Open room size"
           >
             <Maximize className="h-3.5 w-3.5" />

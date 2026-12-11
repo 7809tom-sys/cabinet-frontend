@@ -19026,6 +19026,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   );
   const automaticSaveNotice = useTransientNotice(automaticSaveAt == null ? "" : String(automaticSaveAt), 5000);
 
+  const designInProgress = placed.length > 0;
+  const roomPlanLocked = layoutLocked || designInProgress;
+  const roomPlanLockTitle = designInProgress
+    ? "Clear the design to change the layout or room size."
+    : layoutLocked
+      ? t("dt_sh_unlock_to_edit_room")
+      : undefined;
   if (!verified) {
     // The affiliate storefront shell above this Designer already prints the
     // store name / logo. A second brand row here repeated it verbatim, so the
@@ -19372,14 +19379,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         </Popover>
         {/* Floor Plan / Room Size stays visible in every desktop workspace mode.
             Mobile uses the compact room-size sheet trigger immediately below. */}
-        <div className={`${isTabletWorkspace ? "hidden" : "hidden lg:block"} ${layoutLocked ? "pointer-events-none opacity-50" : ""}`} title={layoutLocked ? t("dt_sh_unlock_to_edit_room") : undefined}>
+        <div className={`${isTabletWorkspace ? "hidden" : "hidden lg:block"}`} title={roomPlanLockTitle} data-testid="toolbar-room-size">
           <RoomSizeControl
             room={room}
             onChange={applyRoom}
             minimumDepthIn={roomType === "closet" ? 24 : undefined}
+            disabled={roomPlanLocked}
             drawMode={drawMode}
             onToggleDraw={() => {
-              if (layoutLocked) return;
+              if (roomPlanLocked) return;
               setDrawMode((d) => !d);
               setSelectedUid(null);
               setMeasureMode(false);
@@ -19399,9 +19407,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           <Compass className="h-3.5 w-3.5" /> Drag 45°
         </Button>
 
-        <Button variant="outline" size="sm" className={`${isTabletWorkspace ? "hidden" : "hidden lg:inline-flex"} shrink-0`} onClick={() => setLayoutStarterOpen(true)} disabled={layoutLocked} aria-label="Room layout" title="Choose a room layout">
-          <LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">Room layout</span><span aria-hidden="true" className="designer-toolbar-short-label">Layout</span>
-        </Button>
+        <span title={roomPlanLockTitle} className={`${isTabletWorkspace ? "hidden" : "hidden lg:inline-flex"}`}>
+          <Button variant="outline" size="sm" className="shrink-0" data-testid="toolbar-room-layout" onClick={() => setLayoutStarterOpen(true)} disabled={roomPlanLocked} aria-label="Room layout" title={roomPlanLockTitle ?? "Choose a room layout"}>
+            <LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">Room layout</span><span aria-hidden="true" className="designer-toolbar-short-label">Layout</span>
+          </Button>
+        </span>
         <Button
           variant="default"
           size="sm"
@@ -19574,14 +19584,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         )}
 
         {/* Mobile room size indicator — icon-only button with tooltip */}
-        <button
-          className="lg:hidden inline-flex items-center justify-center h-8 w-8 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
-          onClick={() => setMobilePanel((p) => p === "room" ? null : "room")}
-          title={`Room: ${Math.round(room.width / 12)}' × ${Math.round(room.depth / 12)}' · ${placed.length} items`}
-          aria-label="Open Floor Plan and Room Size"
-        >
-          <SquareDashedMousePointer className="h-4 w-4" />
-        </button>
+        <span title={roomPlanLockTitle} className="lg:hidden inline-flex">
+          <button
+            className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0 disabled:opacity-50"
+            onClick={() => setMobilePanel((p) => p === "room" ? null : "room")}
+            disabled={roomPlanLocked}
+            title={roomPlanLockTitle ?? `Room: ${Math.round(room.width / 12)}' × ${Math.round(room.depth / 12)}' · ${placed.length} items`}
+            aria-label="Open Floor Plan and Room Size"
+          >
+            <SquareDashedMousePointer className="h-4 w-4" />
+          </button>
+        </span>
         <div className={isCompactWorkspace ? "hidden" : undefined}>
           <ConsultantRoomControl
             open={consultOpen}
@@ -19942,14 +19955,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 {isTabletWorkspace && (
                   <div data-testid="tablet-workspace-more-section" className="px-1 pb-1">
                     <p className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Workspace</p>
-                    <div className="px-3 pb-2" data-testid="tablet-more-room-size">
+                    <div className="px-3 pb-2" data-testid="tablet-more-room-size" title={roomPlanLockTitle}>
                       <RoomSizeControl
                         room={room}
                         onChange={applyRoom}
                         minimumDepthIn={roomType === "closet" ? 24 : undefined}
+                        disabled={roomPlanLocked}
                         drawMode={drawMode}
                         onToggleDraw={() => {
-                          if (layoutLocked) return;
+                          if (roomPlanLocked) return;
                           setMoreSheetOpen(false);
                           setDrawMode((d) => !d);
                           setSelectedUid(null);
@@ -19977,10 +19991,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       <Save className="h-4 w-4 text-muted-foreground shrink-0" />
                       <span className="flex-1 text-left">Save design</span>
                     </button>
-                    <button disabled={layoutLocked} onClick={() => { setMoreSheetOpen(false); setLayoutStarterOpen(true); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted disabled:opacity-50 transition-colors">
+                    <span title={roomPlanLockTitle} className="block">
+                    <button disabled={roomPlanLocked} onClick={() => { setMoreSheetOpen(false); setLayoutStarterOpen(true); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted disabled:opacity-50 transition-colors">
                       <LayoutGrid className="h-4 w-4 text-muted-foreground shrink-0" />
                       <span className="flex-1 text-left">Room layout</span>
                     </button>
+                    </span>
                     <button onClick={() => { setMoreSheetOpen(false); openOrCreateIsland(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted transition-colors">
                       <Square className="h-4 w-4 text-muted-foreground shrink-0" />
                       <span className="flex-1 text-left">{island ? "Edit island zone" : "Add island zone"}</span>
