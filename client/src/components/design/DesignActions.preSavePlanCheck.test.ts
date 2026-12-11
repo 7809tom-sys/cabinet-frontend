@@ -14,6 +14,8 @@ describe("DesignActions pre-save plan check", () => {
     expect(reviewOpen).toBeLessThan(saveDialog);
     expect(source).toContain("Plan check before saving");
     expect(source).toContain("Nothing changes until you choose an action.");
+    expect(source).toContain("showsDesignerRuleChecks(viewerRole)");
+    expect(source).toContain("setSaveOpen(true)");
   });
 
   it("offers explicit review and skip choices for each finding before a shopper proceeds to save", () => {

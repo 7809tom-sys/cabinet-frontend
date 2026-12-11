@@ -94,9 +94,14 @@ function coversHeight(cabinet: PlacedCabinet, other: PlacedCabinet): boolean {
 }
 
 function sameLayerFinish(cabinet: PlacedCabinet, other: PlacedCabinet): boolean {
-  if (other.placement === "tall" || isPanelItem(other)) return true;
-  if (isFillerItem(other)) return other.placement === cabinet.placement || other.placement === "tall";
-  return other.placement === cabinet.placement || other.placement === "appliance" || other.placement === "tall";
+  if (other.placement === "tall" || isPanelItem(other) || isRefrigerator(other) || isRefrigeratorEndPanel(other)) return true;
+  if (isFillerItem(other)) {
+    if (cabinet.placement === "wall") return other.placement === "wall";
+    return other.placement !== "wall";
+  }
+  if (cabinet.placement === "wall") return other.placement === "wall";
+  // A floor side is closed by a base, a tall cabinet, or a base-height appliance.
+  return other.placement === "base" || other.placement === "tall" || other.placement === "appliance";
 }
 
 /**

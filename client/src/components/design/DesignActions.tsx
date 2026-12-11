@@ -17,6 +17,7 @@ import type { PreSavePlanReview, PreSavePlanReviewFinding } from "@/lib/preSaveP
 import { normalizeStoreScope } from "@/lib/affiliateContext";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
 import { designOpenPath, designStoreLabel, designStoreScope, designWriteScope } from "@/lib/designOwnerScope";
+import { showsDesignerRuleChecks } from "@/lib/designerFreshStart";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DesignActions
@@ -498,11 +499,18 @@ export function DesignActions({
     if (isUpdatingExistingDesign && currentDesignName?.trim()) setName(currentDesignName.trim());
   }, [currentDesignName, isUpdatingExistingDesign]);
   // Open the Save / My Plans dialogs when a parent bumps the signal (mobile menu).
+  // Customers go straight to Save. Staff still review the measured plan check.
+  const viewerRole = (user as { role?: string | null } | null)?.role ?? null;
+  const showRuleChecks = showsDesignerRuleChecks(viewerRole);
   useEffect(() => {
     if (!openSaveSignal) return;
     setDismissedPlanFindingIds([]);
-    setPlanCheckOpen(true);
-  }, [openSaveSignal]);
+    if (showsDesignerRuleChecks(viewerRole)) {
+      setPlanCheckOpen(true);
+      return;
+    }
+    setSaveOpen(true);
+  }, [openSaveSignal, viewerRole]);
   useEffect(() => {
     if (!openLoadSignal) return;
     setLoadOpen(true);
@@ -784,7 +792,7 @@ export function DesignActions({
         <FolderOpen className="h-4 w-4" />
       </Button>
 
-      <Dialog open={planCheckOpen} onOpenChange={setPlanCheckOpen}>
+      {showRuleChecks && <Dialog open={planCheckOpen} onOpenChange={setPlanCheckOpen}>
         <DialogContent className="max-w-lg max-h-[82svh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5 text-[#a87f33]" />Plan check before saving</DialogTitle>
@@ -822,7 +830,7 @@ export function DesignActions({
             <Button onClick={openSaveAfterPlanCheck}><Save className="mr-1.5 h-4 w-4" />{activePlanFindings.length > 0 ? "Save without changes" : "Continue to save"}</Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
       {/* Save dialog */}
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
