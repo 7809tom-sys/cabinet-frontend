@@ -1,2 +1,2 @@
 export const CABINET_ATTRIBUTES_DIALOG_CLASS =
-  "w-[calc(100vw-1.5rem)] max-w-[440px] sm:max-w-[760px] lg:max-w-[920px] max-h-[calc(100vh-2rem)] overflow-x-hidden overflow-y-auto px-4 sm:px-6";
+  "w-[min(640px,calc(100%-1.5rem))] max-w-[min(640px,calc(100%-1.5rem))] sm:max-w-[min(640px,calc(100%-1.5rem))] max-h-[min(92dvh,640px)] gap-2 overflow-x-hidden overflow-y-auto p-3 sm:p-4";
