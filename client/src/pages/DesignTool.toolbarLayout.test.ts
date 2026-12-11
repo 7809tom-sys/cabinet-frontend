@@ -233,6 +233,11 @@ describe("designer toolbar layout", () => {
 	    expect(renderer).not.toContain('data-testid="three-d-edit-cabinet"');
 	    expect(renderer).toContain('data-testid="three-d-end-panel-treatment"');
 	    expect(renderer).toContain("onEdit={onOpenCabinetEditor ?");
+	    // Tom, Dec 11 2026: one Edit Config, admin only. The 3D row's "Admin: Edit Config" is gone;
+	    // the header-row Edit Config stays, built only when isAdmin.
+	    expect(renderer).not.toContain('data-testid="three-d-admin-edit-config"');
+	    expect(renderer).not.toContain("Admin: Edit Config");
+	    expect(source).toMatch(/const editConfigHref = isAdmin\s*\?\s*cabinetEditConfigHref\(selectedCab\.masterCode, selectedCab\.cabinetId\)\s*:\s*null;/);
 	    expect(renderer).toContain('data-testid="three-d-remove-cabinet"');
 	    expect(renderer).toContain('data-testid="three-d-active-wall-clearance"');
 	  });
