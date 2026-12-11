@@ -229,6 +229,10 @@ describe("designer toolbar layout", () => {
 	    expect(renderer).toContain('data-testid="three-d-selected-cabinet-dpad"');
 	    expect(renderer).toContain('data-testid="three-d-move-increment"');
 	    expect(renderer).toContain('data-testid="three-d-collapse-cabinet-attributes"');
+	    // Tom, Dec 11 2026: "Remove this button." The 3D "Cabinet attributes" button is gone; End panels and the right-click Edit still open the dialog.
+	    expect(renderer).not.toContain('data-testid="three-d-edit-cabinet"');
+	    expect(renderer).toContain('data-testid="three-d-end-panel-treatment"');
+	    expect(renderer).toContain("onEdit={onOpenCabinetEditor ?");
 	    expect(renderer).toContain('data-testid="three-d-remove-cabinet"');
 	    expect(renderer).toContain('data-testid="three-d-active-wall-clearance"');
 	  });
