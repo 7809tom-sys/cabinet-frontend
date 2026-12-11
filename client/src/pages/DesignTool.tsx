@@ -347,7 +347,7 @@ import { catalogSinkInstallation, isAutoDesignSinkProduct, planAutoDesignSinkPla
 import { postBuildFixturePrompts, productFromOpeningPick } from "@/lib/autoDesignOpeningFixturePick";
 import { dialogAfterFixturePick, followUpAfterCabinetStyle, initialDesignerPopup, popupsForRestoredDraft, shouldPromptFixturePick, sinkBasePlacementDialog, sinkFlowCoversSelectedCabinetSheet } from "@/lib/designerStartPopups";
 import { cabinetStyleStepCopy, followUpAfterAutoDesignStyle, styleStepVendor, type CabinetStylePopupPurpose } from "@/lib/cabinetStyleStep";
-import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRange, autoDesignRangeChoices, type AutoDesignApplianceChoice, type AutoDesignTallProduct } from "@/lib/autoDesignTallCabinets";
+import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRange, autoDesignRangeChoices, planAutoDesignTallFit, tallCabinetPlacement, type AutoDesignApplianceChoice, type AutoDesignTallProduct } from "@/lib/autoDesignTallCabinets";
 import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "@/lib/autoDesignRangeHood";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "@/lib/autoDesignBannedFillerGuard";
 import { mergeAutoDesignRefrigeratorCaps, runAutoDesignLayout, stampAutoDesignSingleFinish, uniformCabinetStyleId } from "@/lib/autoDesignLayout";
@@ -1712,6 +1712,20 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
    */
   const [autoDesignTallOpen, setAutoDesignTallOpen] = useState(false);
   const [autoDesignTallPicks, setAutoDesignTallPicks] = useState<AutoDesignTallProduct[]>([]);
+  /**
+   * Tall pop-up is done. Inside Auto-Design the questionnaire stays open and
+   * the next question is dishwasher side. Outside Auto-Design the pop-up just
+   * closes. Neither path reopens this pop-up.
+   */
+  const finishTallCabinetStep = useCallback(() => {
+    setAutoDesignTallOpen(false);
+    if (!autoDesignOpen) return;
+    ignoreAutoDesignDismissRef.current = true;
+    window.setTimeout(() => { ignoreAutoDesignDismissRef.current = false; }, 500);
+    window.requestAnimationFrame(() => {
+      document.getElementById("auto-design-dishwasher-side")?.scrollIntoView({ block: "center" });
+    });
+  }, [autoDesignOpen]);
   /**
    * Range pop-up. The measured build already seats a range at the measured
    * center; without a pick it silently used the first RANGE-30 row, so the
@@ -12813,6 +12827,43 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     return autoDesignTallProducts(Array.from(byId.values()));
   }, [liveMasterCabinets, tallCabPool]);
+  /**
+   * Add records the pick for the measured build. Outside Auto-Design the same
+   * Add places the box in the first free span and the pop-up then closes.
+   */
+  const rememberOrPlaceTallCabinet = useCallback((product: AutoDesignTallProduct) => {
+    setAutoDesignTallPicks((current) => current.some((entry) => entry.id === product.id) ? current : [...current, product]);
+    if (autoDesignOpen) return;
+    const source = [
+      ...((tallCabPool as DesignCabinet[] | undefined) ?? []),
+      ...((liveMasterCabinets as DesignCabinet[] | undefined) ?? []),
+    ].find((row) => row?.id === product.id && row.placement === "tall");
+    if (!source) {
+      toast.error(`${product.masterCode} is not in this line's catalog, so it was not placed.`);
+      return;
+    }
+    const fit = planAutoDesignTallFit({
+      product,
+      room,
+      placed,
+      openings,
+      wallIds: autoDesignKitchenWallIds(room),
+    });
+    if (!fit.ok) {
+      toast.error(fit.reason);
+      return;
+    }
+    setPlaced((current) => [...current, tallCabinetPlacement({
+      product,
+      source,
+      wallId: fit.wallId,
+      spot: fit.placement,
+      alongIn: fit.alongIn,
+      uid: makeUid(),
+      styleId,
+    })]);
+    toast.success(`${product.masterCode} placed.`);
+  }, [autoDesignOpen, liveMasterCabinets, openings, placed, room, styleId, tallCabPool]);
   const autoDesignRangeChoicesList = useMemo(() => autoDesignRangeChoices(appliancePalette), [appliancePalette]);
   const autoDesignRangeSelection = autoDesignRangePick ?? defaultAutoDesignRange(autoDesignRangeChoicesList);  const { data: potFillerProducts } = trpc.surfaces.recommended.useQuery(
     { role: "pot-filler", limit: 8, affiliateSlug: affiliateSlug ?? undefined },
@@ -25404,10 +25455,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          open={autoDesignTallOpen}
 	          products={autoDesignTallProductsList}
 	          picked={autoDesignTallPicks}
-	          onCancel={() => setAutoDesignTallOpen(false)}
-	          onAdd={(product) => setAutoDesignTallPicks((current) => current.some((entry) => entry.id === product.id) ? current : [...current, product])}
+	          onCancel={finishTallCabinetStep}
+	          onAdd={rememberOrPlaceTallCabinet}
 	          onRemove={(productId) => setAutoDesignTallPicks((current) => current.filter((entry) => entry.id !== productId))}
-	          onDone={() => setAutoDesignTallOpen(false)}
+	          onDone={finishTallCabinetStep}
 	        />
 	      )}
 	      {autoDesignAvailable && (
