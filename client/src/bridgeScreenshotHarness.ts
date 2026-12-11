@@ -529,10 +529,102 @@ async function runOneWallShot(caption: HTMLElement, root: HTMLElement) {
   requestAnimationFrame(tick);
 }
 
+/** The half-inch slot between the refrigerator and its end panel, base only. The wall bridge board stays. */
+function withoutFridgePanelGapFillers(placed: PlacedCabinet[], room: RoomData): PlacedCabinet[] {
+  const fridge = placed.find((item) => isRefrigerator(item));
+  if (!fridge) return placed;
+  const wall = cabinetWall(fridge, room);
+  const fridgeStart = wallRunOffset(fridge, wall, room);
+  const fridgeEnd = fridgeStart + wallRunSpan(fridge, wall, room);
+  const panels = placed.filter((item) => isPanelItem(item) && cabinetWall(item, room) === wall && /REPV|refrigerator end panel/i.test(`${item.masterCode} ${item.description ?? ""}`));
+  return placed.filter((item) => {
+    if (!isFillerItem(item) || item.placement === "wall" || cabinetWall(item, room) !== wall) return true;
+    const start = wallRunOffset(item, wall, room);
+    const end = start + wallRunSpan(item, wall, room);
+    return !panels.some((panel) => {
+      const panelStart = wallRunOffset(panel, wall, room);
+      const panelEnd = panelStart + wallRunSpan(panel, wall, room);
+      const gapStart = fridgeEnd <= panelStart ? fridgeEnd : panelEnd;
+      const gapEnd = fridgeEnd <= panelStart ? panelStart : fridgeStart;
+      return start >= gapStart - 0.2 && end <= gapEnd + 0.2;
+    });
+  });
+}
+
+/** L-shape, light finish: refrigerator at the left end of wall 1, then the tall panel, a narrow base, and the range. */
+async function runLFridgeShot(caption: HTMLElement, root: HTMLElement) {
+  const aero = (await import("@/lib/__fixtures__/aeroSolsticeLive390019.json")).default as unknown as {
+    base: DesignCabinet[]; wall: DesignCabinet[]; accessory: DesignCabinet[]; tall?: DesignCabinet[];
+    surround?: { deepAbove?: DesignCabinet[]; endPanels?: DesignCabinet[] };
+  };
+  const { appliancesForRoom, applianceAsDesignCabinet, isRefrigerator: fridgeItem } = await import("@/lib/design");
+  const room: RoomData = { width: 168, depth: 120, ceilingHeight: 96 };
+  let uid = 0;
+  const built = runAutoDesignLayout({
+    input: {
+      layoutType: "l-shape", originCorner: "left", runDirection: "right", wallCabinetHeightIn: 30,
+      sink: { wallLabel: "Wall 2", centerOffsetIn: 60 }, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
+      stove: { wallLabel: "Wall 1", centerOffsetIn: 110 }, dishwasherSide: "right", skipDishwasher: false,
+      refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36,
+      overRangeAnswer: "microwave-bridge", tallCabinets: null,
+      kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
+      intake: { ...emptyAutoDesignIntake(), construction: "new", preferences: [], islandOrPeninsula: "none", canMove: { electrical: true, plumbing: true, rangeHookup: true, sinkBase: true } },
+    } as AutoDesignInputs,
+    room, openings: [],
+    baseCatalog: aero.base, wallCatalog: aero.wall, fillers: aero.accessory,
+    appliancePalette: appliancesForRoom("kitchen").map(applianceAsDesignCabinet),
+    refrigeratorCaps: mergeAutoDesignRefrigeratorCaps(aero.wall, aero.surround?.deepAbove ?? []),
+    refrigeratorEndPanels: aero.surround?.endPanels ?? [],
+    tallCatalog: aero.tall ?? [],
+    panelCatalog: [...aero.accessory, ...(aero.surround?.endPanels ?? [])],
+    styleId: 390019,
+    makeUid: () => `l-fridge-${++uid}`,
+  });
+  if (!built.ok) throw new Error(built.message);
+  const params = new URLSearchParams(window.location.search);
+  const close = params.get("shot") === "close";
+  const before = params.get("view") === "before";
+  const placed = before ? withoutFridgePanelGapFillers(built.placed, room) : built.placed;
+  const view = mount(root, placed, room, built.sinks, built.openings);
+  const fridge = built.placed.find((item) => fridgeItem(item));
+  const INCH = 1 / 12;
+  if (close && fridge) {
+    const seamX = (Number(fridge.x) + Number(fridge.width)) * INCH;
+    const seamZ = Number(fridge.y) * INCH;
+    view.camera.fov = 26;
+    view.camera.updateProjectionMatrix();
+    view.camera.position.set(seamX + 1.35, 3.35, seamZ + 6.2);
+    view.camera.lookAt(seamX + 0.15, 2.55, seamZ + 0.35);
+  } else {
+    view.camera.fov = 36;
+    view.camera.updateProjectionMatrix();
+    view.camera.position.set((room.width * 0.55) * INCH, 8.4, (room.depth * 0.72) * INCH);
+    view.camera.lookAt((room.width * 0.22) * INCH, 3.1, 1.2);
+  }
+  caption.innerHTML = `<strong>${before ? "Before" : "After"} · L-shape, refrigerator at the left wall</strong><br /><span class="dim">${before ? "Open slot between the refrigerator and the tall side panel." : "A filler in the design finish closes that slot, from the floor up to the bridge board."}</span>`;
+  (window as unknown as { __bridgeShot?: string }).__bridgeShot = "ok";
+  let frames = 0;
+  const tick = () => {
+    view.renderer.render(view.scene, view.camera);
+    frames += 1;
+    if (frames < 30) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 async function run() {
   const caption = document.getElementById("caption")!;
   const root = document.getElementById("root")!;
   const scene = new URLSearchParams(window.location.search).get("scene");
+  if (scene === "l-fridge") {
+    try {
+      await runLFridgeShot(caption, root);
+    } catch (error) {
+      caption.textContent = `Render failed: ${(error as Error).message}`;
+      (window as unknown as { __bridgeShot?: string }).__bridgeShot = `error: ${(error as Error).message}`;
+    }
+    return;
+  }
   if (scene === "one-wall") {
     try {
       await runOneWallShot(caption, root);

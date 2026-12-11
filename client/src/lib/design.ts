@@ -392,9 +392,29 @@ export function adjacentCabinetForFiller(
 }
 
 /**
+ * Fillers, end panels, skins, and toe-kick boards are trim. They follow the
+ * finished cabinet they touch, or the current design finish when that neighbor
+ * inherits the design. An appliance's saved finish and the trim piece's own
+ * saved finish do not paint them: a dishwasher or refrigerator that kept an
+ * older color must not leave the filler or end panel beside it in that color.
+ */
+export function isArchitecturalTrim(c: {
+  masterCode?: string | null;
+  description?: string | null;
+  category?: string | null;
+  subCategory?: string | null;
+  fillerForCabinetUid?: string | null;
+  fillerPieceGroupId?: string | null;
+}): boolean {
+  if (isFillerItem(c) || isPanelItem(c)) return true;
+  const hay = `${c.masterCode ?? ""} ${c.description ?? ""} ${c.category ?? ""} ${c.subCategory ?? ""}`.toLowerCase();
+  return /\btoe[\s-]?kick\b/.test(hay);
+}
+
+/**
  * The finish a filler renders and prices with: the cabinet it butts, including
- * when that cabinet inherits the design color. A filler's own stored style is
- * only a fallback when it does not touch a cabinet.
+ * when that cabinet inherits the design color. A filler that only touches an
+ * appliance, or that touches nothing, uses the design finish.
  */
 export function fillerRenderStyleId(
   filler: PlacedCabinet,
@@ -403,7 +423,43 @@ export function fillerRenderStyleId(
   defaultStyleId: number | null,
 ): number | null {
   const owner = adjacentCabinetForFiller(filler, placed, room);
-  return effectiveStyleId(owner ?? filler, defaultStyleId);
+  if (!owner || owner.placement === "appliance" || isPanelItem(owner)) return defaultStyleId;
+  return effectiveStyleId(owner, defaultStyleId);
+}
+
+/** Finish for a filler, end panel, skin, or toe kick in 2D, 3D, and pricing. */
+export function architecturalTrimRenderStyleId(
+  item: PlacedCabinet,
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+  defaultStyleId: number | null,
+): number | null {
+  if (isFillerItem(item)) return fillerRenderStyleId(item, placed, room, defaultStyleId);
+  if (!isArchitecturalTrim(item)) return effectiveStyleId(item, defaultStyleId);
+  const neighbor = adjacentFinishedCabinet(item, placed, room);
+  return neighbor ? effectiveStyleId(neighbor, defaultStyleId) : defaultStyleId;
+}
+
+function adjacentFinishedCabinet(
+  piece: PlacedCabinet,
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+): PlacedCabinet | null {
+  const layer = fillerLayer(piece.placement);
+  if (!layer) return null;
+  const wall = cabinetWall(piece, room);
+  const pieceStart = wallRunOffset(piece, wall, room);
+  const pieceEnd = pieceStart + wallRunSpan(piece, wall, room);
+  return placed
+    .filter((item) => item.uid !== piece.uid && !isFillerItem(item) && !isPanelItem(item) && item.placement !== "appliance")
+    .filter((item) => fillerLayer(item.placement) === layer && cabinetWall(item, room) === wall)
+    .map((item) => {
+      const start = wallRunOffset(item, wall, room);
+      const end = start + wallRunSpan(item, wall, room);
+      return { item, separation: runIntervalSeparation(pieceStart, pieceEnd, start, end) };
+    })
+    .filter(({ separation }) => separation <= FILLER_ADJACENCY_TOLERANCE_IN)
+    .sort((left, right) => left.separation - right.separation)[0]?.item ?? null;
 }
 
 /**

@@ -8,10 +8,11 @@
  * on the upper run, when the wall cabinets stop short of that panel, gets a wall
  * filler the way the run beside an over-the-range microwave does.
  *
- * The half-inch clearance between the end panel and the refrigerator itself stays
- * open: that is the appliance opening, not a forgotten seam. A gap beside the
- * range or the over-range microwave is left to those passes. Nothing is added at
- * a bare wall end.
+ * The half inch between the refrigerator and its end panel is filled too. The
+ * wall bridge board covers only the top of that slot, so the base (and the
+ * band under the bridge board) would otherwise show the wall. A gap beside the
+ * range or the over-range microwave is left to those passes. Nothing is added
+ * at a bare wall end that does not touch the refrigerator.
  */
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
 import { autoDesignFillerMaxIn, SEAM_MIN_IN } from "./autoDesignSeamFillers";
@@ -27,6 +28,7 @@ import {
   isRangeOrOven,
   isRefrigerator,
   isRefrigeratorEndPanel,
+  wallLength,
   wallPlacementAt,
   wallRunOffset,
   wallRunSpan,
@@ -65,6 +67,11 @@ export function closeGapsBesideAppliancesAndTalls(input: {
         notes.push(closed.note);
       }
     }
+    const tucked = closeFridgeToWall(working, input, wall, Math.max(maxGap, 6));
+    if (tucked) {
+      working = tucked.placed;
+      notes.push(tucked.note);
+    }
   }
   return { placed: working, notes };
 }
@@ -99,8 +106,13 @@ function onLayer(item: PlacedCabinet, layer: "base" | "wall"): boolean {
   return (Number(item.mountBottom) || 0) < 20;
 }
 
-/** The refrigerator's own side clearance, between its end panel and the appliance. */
-function isInsideFridgeClearance(left: PlacedCabinet, right: PlacedCabinet): boolean {
+/**
+ * The half inch between the refrigerator and its end panel is a real opening
+ * in the 3D view. The wall bridge board covers only the top of that slot.
+ * The base, and any upper band the bridge board does not reach, still need a
+ * filler. Both run ends are the same case.
+ */
+function isFridgePanelSeam(left: PlacedCabinet, right: PlacedCabinet): boolean {
   return (isRefrigeratorEndPanel(left) && isRefrigerator(right))
     || (isRefrigeratorEndPanel(right) && isRefrigerator(left));
 }
@@ -139,7 +151,6 @@ function nextGap(
     const right = items[index + 1]!;
     const width = right.start - left.end;
     if (width < SEAM_MIN_IN || width > maxGap + COLLISION_EPSILON_IN) continue;
-    if (isInsideFridgeClearance(left.item, right.item)) continue;
     if (layer === "wall" && (isRangeOrOven(left.item.masterCode, left.item.description) || isRangeOrOven(right.item.masterCode, right.item.description))) continue;
     const leftCloses = closesAgainst(left.item);
     const rightCloses = closesAgainst(right.item);
@@ -157,6 +168,55 @@ function nextGap(
     };
   }
   return null;
+}
+
+/**
+ * A refrigerator that did not land flush with the wall still leaves an open
+ * slot on that side. Fill it when it is small enough for one filler. A wall
+ * end with no refrigerator is left alone.
+ */
+function closeFridgeToWall(
+  placed: PlacedCabinet[],
+  input: {
+    fillers: readonly CatalogFillerCandidate[];
+    room: RoomData;
+    styleId: number | null;
+    makeUid: () => string;
+  },
+  wall: string,
+  fridgeGapMax: number,
+): { placed: PlacedCabinet[]; note: string } | null {
+  const floor = placed
+    .filter((item) => cabinetWall(item, input.room) === wall && onLayer(item, "base") && !isFillerItem(item))
+    .map((item) => ({ item, ...spanOf(item, wall, input.room) }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const fridge = floor.find((entry) => isRefrigerator(entry.item));
+  if (!fridge) return null;
+  const length = wallLength(wall, input.room);
+  const openings: Array<{ start: number; width: number }> = [];
+  const before = floor.filter((entry) => entry.end <= fridge.start + COLLISION_EPSILON_IN);
+  if (before.length === 0 && fridge.start >= SEAM_MIN_IN && fridge.start <= fridgeGapMax + COLLISION_EPSILON_IN) {
+    openings.push({ start: 0, width: fridge.start });
+  }
+  const after = floor.filter((entry) => entry.start >= fridge.end - COLLISION_EPSILON_IN);
+  const tail = length - fridge.end;
+  if (after.length === 0 && tail >= SEAM_MIN_IN && tail <= fridgeGapMax + COLLISION_EPSILON_IN) {
+    openings.push({ start: fridge.end, width: tail });
+  }
+  let working = placed;
+  let note = "";
+  for (const opening of openings) {
+    const piece = newFiller({
+      wall, start: opening.start, width: opening.width, layer: "base", owner: fridge.item,
+      placed: working, fillers: input.fillers, room: input.room, styleId: input.styleId, makeUid: input.makeUid,
+    });
+    if (!piece) continue;
+    const accepted = appendCollisionFreePlacements(working, [piece], input.room);
+    if (accepted.rejected.length > 0) continue;
+    working = accepted.placed;
+    note = `${piece.masterCode} closes the ${formatGap(opening.width)} gap between ${fridge.item.masterCode} and the wall on ${wall}.`;
+  }
+  return working === placed ? null : { placed: working, note };
 }
 
 /** A wall filler stored from the floor up blocks the base seam underneath it. Lift it into the wall band. */
@@ -207,7 +267,8 @@ function closeOne(
     : gap.toward;
   const piece = newFiller({
     wall: gap.wall, start, width, layer, owner,
-    fillers: input.fillers, room: input.room, styleId: input.styleId, makeUid: input.makeUid,
+    placed: working, fillers: input.fillers, room: input.room, styleId: input.styleId, makeUid: input.makeUid,
+    fridgePanelSeam: isFridgePanelSeam(gap.left, gap.right),
   });
   if (!piece) return null;
   const rest = absorb ? working.filter((item) => item.uid !== absorb.uid) : working;
@@ -222,10 +283,12 @@ function newFiller(input: {
   width: number;
   layer: "base" | "wall";
   owner: PlacedCabinet;
+  placed: readonly PlacedCabinet[];
   fillers: readonly CatalogFillerCandidate[];
   room: RoomData;
   styleId: number | null;
   makeUid: () => string;
+  fridgePanelSeam?: boolean;
 }): PlacedCabinet | null {
   const stock = catalogFillerForGap(input.fillers, input.width, input.layer);
   if (!stock) return null;
@@ -233,12 +296,24 @@ function newFiller(input: {
   const spot = wallPlacementAt(input.start, input.width, depth, input.wall as WallSide, input.room);
   if (!spot) return null;
   const ownerHeight = Number(input.owner.height);
-  const height = input.layer === "wall"
+  let height = input.layer === "wall"
     ? (Number.isFinite(ownerHeight) && ownerHeight > 0 && input.owner.placement === "wall" ? ownerHeight : 30)
     : (Number.isFinite(ownerHeight) && ownerHeight > 0 && input.owner.placement === "base" ? ownerHeight : 34.5);
   const mountBottom = input.layer === "wall"
     ? (input.owner.placement === "wall" && input.owner.mountBottom != null ? input.owner.mountBottom : 54)
     : 0;
+  if (input.layer === "base" && input.fridgePanelSeam) {
+    const panel = isRefrigeratorEndPanel(input.owner) ? input.owner : null;
+    const panelHeight = Number(panel?.height) > 20 ? Number(panel?.height) : 84;
+    const ceiling = input.placed.reduce((limit, item) => {
+      if (cabinetWall(item, input.room) !== input.wall) return limit;
+      if ((Number(item.mountBottom) || 0) <= 20) return limit;
+      const span = spanOf(item, input.wall, input.room);
+      if (span.end <= input.start + COLLISION_EPSILON_IN || span.start >= input.start + input.width - COLLISION_EPSILON_IN) return limit;
+      return Math.min(limit, Number(item.mountBottom) || limit);
+    }, panelHeight);
+    if (ceiling >= 30) height = ceiling;
+  }
   return {
     uid: input.makeUid(),
     cabinetId: stock.id,
@@ -253,7 +328,7 @@ function newFiller(input: {
     depth,
     height,
     mountBottom,
-    styleId: input.owner.styleId ?? input.styleId,
+    styleId: input.styleId,
     fillerBillingRole: "primary",
     fillerTotalWidth: input.width,
     fillerForCabinetUid: input.owner.uid,
