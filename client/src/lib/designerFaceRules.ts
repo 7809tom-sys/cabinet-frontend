@@ -25,6 +25,7 @@ import {
   overRangeCookingFloorIn,
   placedHeight,
   resolveSwing,
+  wallRunFrame,
   wallRunOffset,
   wallRunSpan,
   type DoorSwing,
@@ -347,6 +348,90 @@ function sinkSpansOnWall(
  * handle left. Elevation and 3D both put the pull on the side opposite `swing`.
  */
 export function applySinkFlankingWallHinges(input: {
+  placed: readonly PlacedCabinet[];
+  room: RoomData;
+  openings?: readonly Pick<WallOpening, "kind" | "side" | "offset" | "width">[];
+  sinks?: readonly SinkFlankSource[];
+}): { placed: PlacedCabinet[]; updatedUids: string[] } {
+  // Both owner hinge rules run on every plan (Auto Design and the Designer's placement effect):
+  // the sink-flank rule first, then the wall-end rule (Tom, Dec 10 2026).
+  const sink = sinkFlankingWallHinges(input);
+  const wallEnd = applyWallEndHinges({ placed: sink.placed, room: input.room });
+  if (!wallEnd.updatedUids.length) return sink;
+  return {
+    placed: wallEnd.placed,
+    updatedUids: Array.from(new Set([...sink.updatedUids, ...wallEnd.updatedUids])),
+  };
+}
+
+/** Distance a single door may sit from its wall, with only filler or panel stock between, and still butt it. */
+export const WALL_END_HINGE_GAP_IN = 3;
+
+/**
+ * Tom's rule (Dec 10 2026): a single-door cabinet, base or wall, that butts a wall at the end of
+ * its run hinges on the wall side, so its handle is on the side away from the wall. At the start
+ * of the run (the viewer's left) that is swing "left"; at the far end it is swing "right".
+ * A hinge or handle the person set by hand is left alone. A run end that meets a peninsula, or a
+ * cabinet with another box between it and the wall, is not a wall end.
+ */
+export function applyWallEndHinges(input: {
+  placed: readonly PlacedCabinet[];
+  room: RoomData;
+}): { placed: PlacedCabinet[]; updatedUids: string[] } {
+  const desired = new Map<string, DoorSwing>();
+  const walls = new Set<string>();
+  for (const item of input.placed) {
+    const wall = cabinetWall(item, input.room);
+    if (wall) walls.add(wall);
+  }
+  for (const wall of Array.from(walls)) {
+    const frame = wallRunFrame(wall, input.room);
+    if (!frame || frame.kind === "peninsula") continue;
+    for (const layer of ["base", "wall"] as const) {
+      const onLayer = input.placed
+        .filter((item) => cabinetWall(item, input.room) === wall && !item.islandFace)
+        .filter((item) => (layer === "base" ? item.placement === "base" : item.placement === "wall"))
+        .map((item) => ({ item, ...alongWallSpan(item, wall, input.room) }))
+        .filter((entry) => entry.end - entry.start > COLLISION_EPSILON_IN);
+      const boxes = onLayer.filter((entry) => !isFillerItem(entry.item) && !isPanelItem(entry.item));
+      if (!boxes.length) continue;
+      const isSingle = (item: PlacedCabinet) => (layer === "base" ? isSingleDoorBase(item) : isSingleDoorWallCabinet(item));
+      const first = [...boxes].sort((a, b) => a.start - b.start)[0]!;
+      const last = [...boxes].sort((a, b) => b.end - a.end)[0]!;
+      const ends: Array<{ entry: typeof first; swing: DoorSwing; gap: number }> = [
+        { entry: first, swing: "left", gap: first.start },
+        { entry: last, swing: "right", gap: frame.length - last.end },
+      ];
+      for (const end of ends) {
+        if (end.gap < -0.05 || end.gap > WALL_END_HINGE_GAP_IN + 0.05) continue;
+        const item = end.entry.item;
+        if (!isSingle(item) || item.swingManual) continue;
+        const current = resolveSwing(item);
+        if (current === "double" || current === "none") continue;
+        const hardware = item.hardwarePosition;
+        if (hardware === "left" || hardware === "right" || hardware === "center" || hardware === "top-center") continue;
+        if (first === last && desired.has(item.uid)) {
+          // One single door alone on a wall that meets walls at both ends: no wall side to prefer.
+          desired.delete(item.uid);
+          continue;
+        }
+        desired.set(item.uid, end.swing);
+      }
+    }
+  }
+  const updatedUids: string[] = [];
+  let changed = false;
+  const placed = input.placed.map((item) => {
+    const swing = desired.get(item.uid);
+    if (!swing || resolveSwing(item) === swing) return item;
+    changed = true;
+    updatedUids.push(item.uid);
+    return { ...item, swing };
+  });
+  return { placed: changed ? placed : input.placed as PlacedCabinet[], updatedUids };
+}
+
+function sinkFlankingWallHinges(input: {
   placed: readonly PlacedCabinet[];
   room: RoomData;
   openings?: readonly Pick<WallOpening, "kind" | "side" | "offset" | "width">[];

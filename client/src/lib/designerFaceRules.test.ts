@@ -282,7 +282,8 @@ describe("single-door wall cabinets hinge away from the sink", () => {
 
   it("does not change a double-door wall cabinet or a cabinet with another box in between", () => {
     const beside = wallDoor(96, 30, { numberOfDoors: 2, uid: "double" });
-    const farther = wallDoor(130, 18, { uid: "far" });
+    // Kept 5 in off the right wall: a single door that butts the wall hinges on the wall side (Tom, Dec 10 2026).
+    const farther = wallDoor(130, 9, { uid: "far" });
     const result = applySinkFlankingWallHinges({
       placed: [sinkBase(54), beside, farther],
       room: DEFAULT_ROOM,
