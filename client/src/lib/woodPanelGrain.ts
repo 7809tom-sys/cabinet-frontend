@@ -219,11 +219,23 @@ function projectSpan(points: Vec3[], axis: Vec3) {
 }
 
 /**
- * Large wood faces that keep the photographed center tile: carcass sides, end
- * panels, tops, bottoms, and toe kicks. Face frames, fillers, stiles, rails,
- * and drawer fronts do not. They use plain straight grain instead, because a
- * narrow piece of the door photo still shows bevel chips.
+ * Large wood faces: carcass sides, end panels, tops, bottoms, and toe kicks.
+ * They are named here so the 3D pass can find them. The paint itself is plain
+ * straight grain, not a crop of the door photograph — that crop still holds
+ * the door's rails and reads as grooves across the side. Face frames, fillers,
+ * stiles, rails, and drawer fronts are not large faces.
  */
+/**
+ * Grain direction for an exposed side, end, carcass, or toe kick.
+ * Null for door fronts and for anything that is not a side face.
+ * "horizontal" is the toe kick, which runs along the cabinet.
+ */
+export function exposedCabinetSideGrain(userData: Record<string, unknown> | null | undefined): PlainWoodGrain | null {
+  const face = largeWoodFaceGrain(userData);
+  if (!face) return null;
+  return face === "along-length" ? "horizontal" : "vertical";
+}
+
 export function largeWoodFaceGrain(userData: Record<string, unknown> | null | undefined): LargeFaceGrain | null {
   if (!userData) return null;
   if (plainWoodMemberGrain(userData)) return null;

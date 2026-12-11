@@ -277,10 +277,10 @@ describe("the door photo does not leak onto carcass surfaces", () => {
       for (const skin of skins) {
         const material = frontMaterial(skin);
         if (!material) continue;
-        // Restoration (Nov 5 2026): structural surfaces share the door appearance,
-        // so they carry the sample and a white tint instead of a second solid hex.
-        expect(material.map, String(skin.userData.decorativeEndSide ?? "skin")).not.toBeNull();
-        expect(`#${material.color.getHexString()}`, String(skin.userData.decorativeEndSide ?? "skin")).toBe("#ffffff");
+        // The door photograph stays on the fronts. A side that wears it reprints
+        // the door rails as grooves. Sides are a plain finish until the image
+        // supplies straight grain.
+        expect(material.map, String(skin.userData.decorativeEndSide ?? "skin")).toBeNull();
         expect(skin.userData.raisedPanelBevel).toBeUndefined();
         expect(skin.userData.raisedCenterPanel).toBeUndefined();
       }

@@ -410,6 +410,33 @@ describe("product door faces in the elevation", () => {
   });
 });
 
+describe("left and right elevation sides", () => {
+  it("keeps end panels plain and does not paint a door photograph on base, wall, or tall faces", () => {
+    const photo = "https://example.com/pantry-door-with-rails.webp";
+    for (const wall of ["left", "right"] as const) {
+      const markup = renderToStaticMarkup(createElement(LanguageProvider, null, createElement(ElevationView, {
+        room: { width: 144, depth: 120, ceilingHeight: 96 },
+        cabinets: [
+          { uid: `${wall}-base`, cabinetId: 1, masterCode: "B24", description: "Base Cabinet", placement: "base", wallId: wall, x: 0, y: 0, width: 24, height: 34.5, depth: 24, rotation: 90, numberOfDoors: 2, numberOfDrawers: 1 },
+          { uid: `${wall}-upper`, cabinetId: 2, masterCode: "W3024", description: "Wall Cabinet", placement: "wall", wallId: wall, x: 0, y: 30, width: 30, height: 24, depth: 12, rotation: 90, mountBottom: 54, numberOfDoors: 2, numberOfDrawers: 0 },
+          { uid: `${wall}-tall`, cabinetId: 3, masterCode: "PC1884", description: "Pantry Cabinet", placement: "tall", wallId: wall, x: 0, y: 66, width: 18, height: 84, depth: 24, rotation: 90, numberOfDoors: 2, numberOfDrawers: 0 },
+          { uid: `${wall}-end`, cabinetId: 4, masterCode: "REPV2496", description: "Refrigerator End Panel", placement: "tall", wallId: wall, x: 0, y: 96, width: 0.75, height: 96, depth: 24, rotation: 90 },
+        ],
+        selectedUid: null,
+        onSelect: () => undefined,
+        wall,
+        doorSampleUrlFor: () => photo,
+      })));
+      expect(markup, wall).not.toContain("pantry-door-with-rails");
+      expect(markup, wall).toContain("B24");
+      expect(markup, wall).toContain("W3024");
+      expect(markup, wall).toContain("PC1884");
+      expect(markup, wall).toContain('data-testid="elevation-refrigerator-panel-depth"');
+      expect(markup, wall).toContain('data-elevation-door-face="finish-wash"');
+    }
+  });
+});
+
 describe("Shaker elevation front rendering", () => {
   it("treats refrigerator end panels as floor-running architectural skins", () => {
     expect(isRefrigeratorEndPanel({ placement: "tall", masterCode: "REPV2496", description: "Refrigerator End Panel" })).toBe(true);

@@ -10689,15 +10689,11 @@ describe("Forest Rust photo face tone mapping", () => {
       expect(forest.shadows.length).toBeGreaterThan(0);
       expect(forest.shadows.every((material) => material.toneMapped === true && material.color.getHexString() === "1c1814" && material.map == null)).toBe(true);
       expect(forest.skins.length).toBeGreaterThan(0);
-      // Box and side surfaces are the SAME visible surface as the fronts, so they
-      // take the same door image and the same light handling. Before the one-color
-      // change they kept the raw catalog hex with the scene tone map on, which is
-      // exactly the "same cabinet renders two shades" report. The contract now: the
-      // same map and tone-mapping state as the photo faces.
-      expect(forest.skins.every((material) => material.map != null && material.toneMapped === false)).toBe(true);
-      expect(new Set(forest.skins.map((material) => material.color.getHexString()))).toEqual(
-        new Set(forest.photoFaces.map((material) => material.color.getHexString())),
-      );
+      // Sides do not wear the door photograph. Its rails become grooves on the
+      // end. A side is either the finish color or straight grain from the panel.
+      const doorMaps = new Set(forest.photoFaces.map((material) => material.map).filter(Boolean));
+      expect(forest.skins.every((material) => material.map == null || !doorMaps.has(material.map))).toBe(true);
+      expect(forest.skins.every((material) => material.userData.plainSideGrain === true || material.map == null)).toBe(true);
 
       const byCode = renderCabinet({ ...shaker, styleCode: "RH", distributorId: 210001 }, finish, null);
       expect(byCode.photoFaces.every((material) => material.toneMapped === false && material.color.getHexString() === expected)).toBe(true);
@@ -10705,12 +10701,9 @@ describe("Forest Rust photo face tone mapping", () => {
       const white = renderCabinet({ ...shaker, styleId: 330002, styleCode: "WS", distributorId: 210001 }, "#f4f1ea");
       expect(white.photoFaces.every((material) => material.toneMapped === true && material.color.getHexString() === "ffffff")).toBe(true);
       expect(white.shadows.every((material) => material.toneMapped === true && material.color.getHexString() === "1c1814")).toBe(true);
-      // Same contract for a non-Forest style: box and sides carry the same door
-      // image the fronts do, so a cabinet never renders in two shades.
-      expect(white.skins.every((material) => material.map != null)).toBe(true);
-      expect(new Set(white.skins.map((material) => material.color.getHexString()))).toEqual(
-        new Set(white.photoFaces.map((material) => material.color.getHexString())),
-      );
+      const whiteDoorMaps = new Set(white.photoFaces.map((material) => material.map).filter(Boolean));
+      expect(white.skins.every((material) => material.map == null || !whiteDoorMaps.has(material.map))).toBe(true);
+      expect(white.skins.every((material) => material.userData.plainSideGrain === true || material.map == null)).toBe(true);
     } finally {
       load.mockRestore();
     }
