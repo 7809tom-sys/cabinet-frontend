@@ -37,7 +37,10 @@ import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
 import { toeKickHeightForElevation } from "@/lib/elevationToeKick";
+import { elevationDimensionChrome, elevationDimensionPlan } from "@/lib/elevationDimensions";
+import { ElevationDimensions } from "@/components/design/ElevationDimensions";
 import { drawerFrontPanelGeometry, drawerPanelInsetPx, elevationFrameInsetPx, isShakerElevationStyle, shakerFacePanelGeometry } from "@/lib/elevationFrameGeometry";
+import { ELEVATION_RECESS_EDGE, elevationCabinetFill, elevationDoorPaint } from "@/lib/elevationDoorFace";
 import { isCustomCabinetProfile } from "@/lib/customCabinetProfiles";
 import { resolveCustomCabinetRender } from "@/lib/customCabinetRender";
 import { pantryDrawerFrontLayout } from "@/lib/pantryDrawerLayout";
@@ -136,6 +139,11 @@ interface Props {
   mosaicFloor?: import("./MosaicFloorField").MosaicFloorFieldInput | null;
   /** Hide cabinet and appliance master codes in customer-facing protected documents. */
   showProductCodes?: boolean;
+  /**
+   * Architectural dimension strings. On in the wall elevation. The corner view
+   * turns this off so the two receding walls keep their full width.
+   */
+  dimensionOverlay?: boolean;
 }
 
 export type ElevationTrimRun = { start: number; end: number; level: number; anchorUid: string };
@@ -292,6 +300,7 @@ export function ElevationView({
   flooringPattern = null,
   mosaicFloor = null,
   showProductCodes = true,
+  dimensionOverlay = true,
 }: Props) {
   const { t } = useLanguage();
   const hw = resolveHardwareStyle(hardwareStyleId);
@@ -339,6 +348,7 @@ export function ElevationView({
   const ref = useRef<HTMLDivElement>(null);
   const wallInnerRef = useRef<HTMLDivElement>(null);
   const [ppi, setPpi] = useState(4);
+  const [showDimensions, setShowDimensions] = useState(true);
   const PADDING = 40;
 
   // Rendering mode toggle: "realistic" (staggered planks, veining, metallic faucet)
@@ -399,21 +409,28 @@ export function ElevationView({
   // Only show cabinets that actually sit on the wall being viewed, so other
   // walls' cabinets don't bleed into this elevation.
   const onThisWall = elevationCabinets.filter((c) => cabinetWall(c, room) === side);
+  const dimensionsOn = dimensionOverlay && showDimensions;
+  const dimensionPlan = elevationDimensionPlan(room, elevationCabinets, side);
+  const dimensionChrome = elevationDimensionChrome(dimensionPlan, ppi, dimensionsOn);
+  const sideGutter = dimensionChrome.side;
+  const topGutter = dimensionChrome.top;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
-      const availW = el.clientWidth - PADDING * 2;
-      const availH = el.clientHeight - PADDING * 2;
-      const fitPpi = Math.min(availW / planSpan, availH / WALL_TOTAL_HEIGHT);
-      setPpi(Math.max(1.5, Math.min(fitPpi, 7)));
+      // Leave the wall switcher and the dimension gutters outside the cabinet faces.
+      const availW = dimensionsOn ? el.clientWidth - sideGutter * 2 - 8 : el.clientWidth - PADDING * 2;
+      const availH = dimensionsOn ? el.clientHeight - 112 - topGutter - PADDING : el.clientHeight - PADDING * 2;
+      const fitPpi = Math.min(Math.max(availW, 1) / planSpan, Math.max(availH, 1) / WALL_TOTAL_HEIGHT);
+      const next = Math.max(1.5, Math.min(fitPpi, 7));
+      setPpi((current) => (Math.abs(current - next) < 0.05 ? current : next));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [planSpan, WALL_TOTAL_HEIGHT]);
+  }, [planSpan, WALL_TOTAL_HEIGHT, dimensionsOn, sideGutter, topGutter]);
 
   const wallPxW = planSpan * ppi;
   const wallPxH = WALL_TOTAL_HEIGHT * ppi;
@@ -583,7 +600,7 @@ export function ElevationView({
           : rangeAppearance?.finish === "white"
             ? "linear-gradient(160deg, #ffffff 0%, #f1f3f5 38%, #d9dde1 100%)"
             : "linear-gradient(160deg, #f4f6f9 0%, #dde2ea 18%, #c8cfd9 45%, #d4dae4 72%, #bec6d2 100%)"
-      : `linear-gradient(180deg, color-mix(in srgb, ${cabFinish.face} 97%, #ffffff) 0%, ${cabFinish.face} 20%, ${cabFinish.face} 80%, color-mix(in srgb, ${cabFinish.face} 92%, #000000) 100%)`;
+      : elevationCabinetFill(cabFinish.face);
     const edgeColor = isAppliance ? (rangeAppearance?.finish === "black" ? "#070a0e" : "#6b7280") : cabFinish.edge;
     // Use the richer description-driven door/drawer counts for accurate rendering.
     // Microwave bases are explicitly zero-door Cabinet Config records; their
@@ -1189,8 +1206,8 @@ export function ElevationView({
           left: "50%",
           top: "50%",
           transform: "translate(-50%, -50%)",
-          width: wallPxW,
-          height: wallPxH + PADDING,
+          width: wallPxW + sideGutter * 2,
+          height: wallPxH + PADDING + topGutter,
         }}
       >
         {/* Floor plane */}
@@ -1199,9 +1216,11 @@ export function ElevationView({
           if (mosaicFloor) {
             return (
               <div
-                className="absolute left-0 right-0 overflow-hidden"
+                className="absolute overflow-hidden"
                 data-testid="elevation-mosaic-floor"
                 style={{
+                  left: sideGutter,
+                  width: wallPxW,
                   bottom: 0,
                   height: PADDING,
                   borderTop: `2px solid color-mix(in srgb, ${fm.fill} 50%, #000000)`,
@@ -1215,8 +1234,10 @@ export function ElevationView({
             // Simplified: flat color strip, no pattern
             return (
               <div
-                className="absolute left-0 right-0 pointer-events-none"
+                className="absolute pointer-events-none"
                 style={{
+                  left: sideGutter,
+                  width: wallPxW,
                   bottom: 0,
                   height: PADDING,
                   background: fm.fill,
@@ -1277,8 +1298,10 @@ export function ElevationView({
 
           return (
             <div
-              className="absolute left-0 right-0 pointer-events-none"
+              className="absolute pointer-events-none"
               style={{
+                left: sideGutter,
+                width: wallPxW,
                 bottom: 0,
                 height: PADDING,
                 background: `linear-gradient(180deg, color-mix(in srgb, ${fm.fill} 92%, #ffffff) 0%, ${fm.fill} 35%, color-mix(in srgb, ${fm.fill} 88%, #000000) 100%)`,
@@ -1297,7 +1320,7 @@ export function ElevationView({
             style={{
               bottom: PADDING - 2,
               height: 8,
-              left: 0,
+              left: sideGutter,
               width: wallPxW,
               background: "linear-gradient(180deg, rgba(15,23,42,0.22) 0%, rgba(15,23,42,0) 100%)",
             }}
@@ -1312,7 +1335,7 @@ export function ElevationView({
           style={{
             width: wallPxW,
             height: wallPxH,
-            left: 0,
+            left: sideGutter,
             bottom: PADDING,
             background: "linear-gradient(180deg, #f2ede7 0%, #ede8e2 50%, #e8e3dd 100%)",
             borderLeft: "2px solid #1a2744",
@@ -2273,12 +2296,25 @@ export function ElevationView({
           );
         })}
             </div>
+        {dimensionsOn && (
+          <ElevationDimensions
+            plan={dimensionPlan}
+            pixelsPerInch={ppi}
+            sideGutter={sideGutter}
+            topGutter={topGutter}
+            floorPad={PADDING}
+            wallWidthPx={wallPxW}
+            wallHeightPx={wallPxH}
+            upperInside={dimensionChrome.upperInside}
+            mirror={mirror}
+          />
+        )}
       </div>{/* end centering wrapper */}
       {/* Wall switcher: flip the displayed wall straight from the elevation
           panel. Falls back to a static label when no handler is provided. */}
       {hideSwitcher ? null : onSelectWall ? (
         <div
-          className="absolute top-3 left-1/2 -translate-x-1/2 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-1 bg-white/85 px-1.5 py-1 rounded-full shadow-sm"
+          className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-full bg-white/85 px-1.5 py-1 shadow-sm"
           onClick={(e) => e.stopPropagation()}
         >
           <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dt_ev_wall")}</span>
@@ -2310,10 +2346,38 @@ export function ElevationView({
               {custom.label?.trim() || `Wall ${index + 1}`}
             </button>
           ))}
+          {dimensionOverlay && (
+            <button
+              type="button"
+              data-testid="elevation-dimensions-toggle"
+              aria-pressed={showDimensions}
+              title={showDimensions ? t("dt_ev_dims_hide") : t("dt_ev_dims_show")}
+              onClick={() => setShowDimensions((shown) => !shown)}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                showDimensions ? "bg-[#1a2744] text-white" : "text-[#1a2744] hover:bg-[#1a2744]/10"
+              }`}
+            >
+              {t("dt_ev_dims")}
+            </button>
+          )}
         </div>
       ) : (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 text-xs font-medium text-[#1a2744] bg-white/80 px-3 py-1 rounded-full">
-          {t("dt_ev_wall_elevation", { wall: wallLabel })}
+        <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-[#1a2744]" onClick={(e) => e.stopPropagation()}>
+          <span>{t("dt_ev_wall_elevation", { wall: wallLabel })}</span>
+          {dimensionOverlay && (
+            <button
+              type="button"
+              data-testid="elevation-dimensions-toggle"
+              aria-pressed={showDimensions}
+              title={showDimensions ? t("dt_ev_dims_hide") : t("dt_ev_dims_show")}
+              onClick={() => setShowDimensions((shown) => !shown)}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                showDimensions ? "bg-[#1a2744] text-white" : "text-[#1a2744] hover:bg-[#1a2744]/10"
+              }`}
+            >
+              {t("dt_ev_dims")}
+            </button>
+          )}
         </div>
       )}
 
@@ -2553,26 +2617,30 @@ export function HardwareOverlay({
 // as a real stack of drawer fronts rather than one big door.
 export function StylePanel({ kind, edge, face, drawer = false, doorSampleUrl, drawerSampleUrl, frameInsetPx, faceWidthIn, faceHeightIn }: { kind: DoorPanelKind; edge: string; face: string; drawer?: boolean; doorSampleUrl?: string | null; drawerSampleUrl?: string | null; frameInsetPx?: number; faceWidthIn?: number; faceHeightIn?: number }) {
   const inheritedFace = useContext(ShakerFaceMetricsContext);
-  // Apply the selected real sample to the individual front. Drawers prefer their
-  // dedicated sample image, then fall back to the selected door sample.
+  // Drawers prefer their own sample when choosing a grain tile. A framed
+  // photograph is not painted on the front.
   const effectiveDoorUrl = drawer ? (drawerSampleUrl ?? doorSampleUrl) : doorSampleUrl;
   // Drawers always read as a slim single recessed front regardless of the door
   // style (drawer fronts don't get raised/beaded treatments in this model),
-  // except slab which stays flat.
+  // except slab which stays flat. The fill is the finish wash. A framed door
+  // photograph is not painted here: it reprints its own rails.
   if (drawer) {
     const isShaker = isShakerElevationStyle(kind);
-    // Apply the photo (drawer sample preferred, door sample as fallback) when available.
-    const photoStyle: React.CSSProperties = effectiveDoorUrl
-      ? { backgroundImage: `url(${effectiveDoorUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-      : {};
-    if (kind === "slab") {
+    const paint = elevationDoorPaint(face, effectiveDoorUrl);
+    const washStyle: React.CSSProperties = {
+      backgroundColor: paint.rail,
+      backgroundImage: paint.railGrain,
+    };
+    if (kind === "slab" || inheritedFace.drawerFrontType === "slab") {
       return (
         <div
           className="absolute inset-[1.5px] rounded-[1.5px]"
+          data-elevation-door-face="finish-wash"
+          data-drawer-front={inheritedFace.drawerFrontType === "slab" || kind === "slab" ? "slab" : undefined}
+          data-framed-door-photo={paint.framedPhotoOmitted ? "omitted" : undefined}
           style={{
-            ...photoStyle,
-            border: `1px solid ${edge}55`,
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 2px rgba(0,0,0,0.18)`,
+            ...washStyle,
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       );
@@ -2581,19 +2649,6 @@ export function StylePanel({ kind, edge, face, drawer = false, doorSampleUrl, dr
     // rails would close the panel uses the drawer profile: slim stays 1 in,
     // a regular shaker uses 1.6 in rails. A catalog slab drawer stays flat.
     const drawerFrontType = inheritedFace.drawerFrontType;
-    if (drawerFrontType === "slab") {
-      return (
-        <div
-          className="absolute inset-[1.5px] rounded-[1.5px]"
-          data-drawer-front="slab"
-          style={{
-            ...photoStyle,
-            border: `1px solid ${edge}55`,
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -1px 2px rgba(0,0,0,0.18)`,
-          }}
-        />
-      );
-    }
     const sideInset = drawerPanelInsetPx(elevationFrameInsetPx(kind, frameInsetPx), isShaker, kind);
     const railInset = isShaker ? sideInset : Math.max(3, Math.min(6, Math.round(sideInset * 0.5)));
     const drawerWidthIn = faceWidthIn ?? inheritedFace.widthIn / inheritedFace.drawerCount;
@@ -2604,31 +2659,22 @@ export function StylePanel({ kind, edge, face, drawer = false, doorSampleUrl, dr
     return (
       <div
         className={`absolute inset-[1.5px] ${isShaker ? "" : "rounded-[1.5px]"}`}
-        style={{
-          border: `1px solid ${edge}66`,
-          boxShadow: `inset 1px 1px 0 rgba(255,255,255,0.35), inset -1px -1px 1px rgba(0,0,0,0.20)`,
-          ...(effectiveDoorUrl
-            ? {
-                backgroundImage: `linear-gradient(135deg, rgba(255,255,255,0.10), rgba(0,0,0,0.10)), url(${effectiveDoorUrl})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-                backgroundBlendMode: "soft-light, normal",
-              }
-            : {}),
-        }}
+        data-elevation-door-face="finish-wash"
+        data-framed-door-photo={paint.framedPhotoOmitted ? "omitted" : undefined}
+        style={washStyle}
       >
         <div
           className={`absolute ${isShaker ? "" : "rounded-[1px]"}`}
+          data-elevation-recess="single"
           style={{
             left: physicalGeometry ? `${physicalGeometry.horizontalInsetPercent}%` : sideInset,
             right: physicalGeometry ? `${physicalGeometry.horizontalInsetPercent}%` : sideInset,
             top: physicalGeometry ? `${physicalGeometry.verticalInsetPercent}%` : railInset,
             bottom: physicalGeometry ? `${physicalGeometry.verticalInsetPercent}%` : railInset,
-            ...(effectiveDoorUrl
-              ? { backgroundImage: `url(${effectiveDoorUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-              : { background: `linear-gradient(180deg, color-mix(in srgb, ${face} 87%, #000) 0%, color-mix(in srgb, ${face} 95%, #000) 100%)` }),
-            border: `1px solid ${edge}44`,
-            boxShadow: `inset 0 2px 3px rgba(0,0,0,0.25), inset 0 -1px 0 rgba(255,255,255,0.20)`,
+            backgroundColor: paint.panel,
+            backgroundImage: paint.grainImage,
+            ...(paint.grainSample ? { backgroundSize: "auto, auto, cover" } : {}),
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       </div>
@@ -2783,12 +2829,11 @@ export function CustomProfileFace({
       <div className="absolute inset-0" style={{ background: cavity, border: `3px solid ${edge}` }}>
         <div
           className="absolute left-[4%] right-[4%] top-[4%] h-[21%]"
+          data-elevation-door-face="finish-wash"
           style={{
-            border: `2px solid ${rail}`,
-            background: face,
-            ...(drawerSampleUrl
-              ? { backgroundImage: `url(${drawerSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-              : {}),
+            border: `1px solid rgba(90, 74, 52, 0.28)`,
+            backgroundColor: elevationDoorPaint(face, drawerSampleUrl).rail,
+            backgroundImage: elevationDoorPaint(face, drawerSampleUrl).railGrain,
           }}
         />
         <div className="absolute left-[8%] right-[8%] top-[32%] bottom-[6%]" style={{ borderTop: `2px solid ${rail}`, background: "rgba(0,0,0,0.16)" }} />
@@ -3712,10 +3757,11 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
         >
           <div
             className="absolute inset-[1.5px] rounded-[2px]"
+            data-elevation-door-face="finish-wash"
             style={{
-              background: doorSampleUrl ? `url(${doorSampleUrl}) center/cover` : face,
-              mixBlendMode: doorSampleUrl ? "multiply" : undefined,
-              boxShadow: `inset 0 2px 4px rgba(0,0,0,0.15), 0 0 0 0.5px ${edge}66`,
+              backgroundColor: elevationDoorPaint(face, doorSampleUrl).panel,
+              backgroundImage: elevationDoorPaint(face, doorSampleUrl).grainImage,
+              boxShadow: ELEVATION_RECESS_EDGE,
             }}
           />
         </div>
@@ -4144,39 +4190,34 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
 // the door edge to the panel (i.e. the rail width). `depth` tunes how deep the
 // panel reads. `raised` adds a central raised field (cathedral/raised-panel).
 function RecessedPanel({ inset, horizontalInset, verticalInset, face, edge, raised = false, doorSampleUrl, isWall }: { inset: number; horizontalInset?: string; verticalInset?: string; face: string; edge: string; raised?: boolean; doorSampleUrl?: string | null; isWall?: boolean; frameInsetPx?: number }) {
-  // Wall faces receive a door clip, or no photo when the only source is a
-  // combined base swatch. Center the door image; do not shift it to hide a drawer band.
+  // One flat recessed panel. A framed door photograph is not the fill: on a
+  // wall door it reprints the base cabinet's drawer as an extra top rail.
   void isWall;
-  const samplePos = "center";
-  const panelBg = doorSampleUrl
-    ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover" as const, backgroundPosition: samplePos }
-    : { background: `linear-gradient(180deg, color-mix(in srgb, ${face} 78%, #000) 0%, color-mix(in srgb, ${face} 88%, #000) 45%, color-mix(in srgb, ${face} 96%, #000) 100%)` };
+  void edge;
+  const paint = elevationDoorPaint(face, doorSampleUrl);
   return (
     <div
       className="absolute"
+      data-elevation-recess="single"
+      data-framed-door-photo={paint.framedPhotoOmitted ? "omitted" : undefined}
       style={{
         inset,
         ...(horizontalInset ? { left: horizontalInset, right: horizontalInset } : {}),
         ...(verticalInset ? { top: verticalInset, bottom: verticalInset } : {}),
-        // Sharp 90° corners for shaker/framed panel — no border-radius.
-        // Deep reveal groove: strong top shadow (rail overhang), bright bottom
-        // lip (light bouncing off the panel floor), dark left shadow (side rail
-        // overhang), subtle right highlight. This makes the panel read as truly
-        // recessed into the face frame.
-        boxShadow: `inset 0 3.5px 7px rgba(0,0,0,0.42), inset 3px 0 5px rgba(0,0,0,0.18), inset 0 -1.5px 0 rgba(255,255,255,0.28), inset -2px 0 3px rgba(255,255,255,0.12), 0 0 0 0.5px ${edge}80`,
-        ...panelBg,
+        backgroundColor: paint.panel,
+        backgroundImage: paint.grainImage,
+        ...(paint.grainSample ? { backgroundSize: "auto, auto, cover" } : {}),
+        boxShadow: ELEVATION_RECESS_EDGE,
       }}
     >
       {raised && (
         <div
           className="absolute inset-[3px]"
+          data-elevation-raised-field="true"
           style={{
-            // Raised field: lighter at top (catches overhead light), slightly
-            // darker at bottom. Strong bevel shadow on all 4 edges makes it
-            // read as a real raised wood panel.
-            background: doorSampleUrl ? undefined : `linear-gradient(180deg, color-mix(in srgb, ${face} 96%, #fff) 0%, color-mix(in srgb, ${face} 98%, #fff) 35%, ${face} 65%, color-mix(in srgb, ${face} 92%, #000) 100%)`,
-            ...(doorSampleUrl ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover" as const, backgroundPosition: "center" as const } : {}),
-            boxShadow: `0 2px 4px rgba(0,0,0,0.32), inset 1.5px 1.5px 0 rgba(255,255,255,0.40), inset -1.5px -1.5px 2px rgba(0,0,0,0.24)`,
+            backgroundColor: paint.rail,
+            backgroundImage: paint.railGrain,
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       )}
@@ -4192,24 +4233,20 @@ export function SingleDoorPanel({ kind, edge, face, stroke, doorSampleUrl, isWal
   const inheritedFace = useContext(ShakerFaceMetricsContext);
 	const glassDoor = useContext(GlassDoorRenderContext);
   void stroke;
-  // Beveled outer rail applied to the whole door face (shared by framed styles).
-  // Strong bevel on the outer rail: bright top-left highlight (light hits the
-  // top rail and left stile), dark bottom-right shadow (underside of bottom rail
-  // and right stile). Makes the face frame read as real routed wood.
-  // Shaker/framed doors use sharp 90° corners — no border-radius on the face frame.
+  // The rail is the same wash as the panel. The recess is a fine line, not a
+  // dark bevel. A framed photograph is not painted onto the rail.
+  const paint = elevationDoorPaint(face, doorSampleUrl);
   const railBevel: React.CSSProperties = {
-    boxShadow: `inset 2px 2px 0 rgba(255,255,255,0.38), inset -2px -2px 2px rgba(0,0,0,0.28)`,
+    boxShadow: "none",
     borderRadius: 0,
-    backgroundColor: face,
-    ...(doorSampleUrl
-      ? {
-          backgroundImage: `linear-gradient(135deg, rgba(255,255,255,0.10), rgba(0,0,0,0.10)), url(${doorSampleUrl})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundBlendMode: "soft-light, normal",
-        }
-      : {}),
+    backgroundColor: paint.rail,
+    backgroundImage: paint.railGrain,
   };
+  const faceMark = {
+    "data-elevation-door-face": "finish-wash",
+    "data-framed-door-photo": paint.framedPhotoOmitted ? "omitted" : undefined,
+    "data-elevation-grain": paint.grainSample ? "texture" : "wash",
+  } as const;
   // Per-style frame inset: how many px from the door edge to the recessed panel.
   // Derived from the style's stileWidth (in inches) scaled to px at ~4px/in.
   // Fallback defaults: slim-shaker=4px (1in), shaker/raised/beaded=12px (3in), double-shaker=12px, inset=5px.
@@ -4264,20 +4301,23 @@ export function SingleDoorPanel({ kind, edge, face, stroke, doorSampleUrl, isWal
 	}
   switch (kind) {
     case "slab":
-      // Flat modern door: no panel, just a machined edge + soft top highlight.
-      // When a door sample is available, use it as the slab face.
+      // Flat modern door: the finish wash, with a fine edge. A framed photograph
+      // is not the slab — it reprints rails and drawer bands.
       return (
         <div
           className="absolute inset-[1.5px] rounded-[2px]"
+          {...faceMark}
           style={{
-            ...(doorSampleUrl ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : {}),
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 3px rgba(0,0,0,0.14), 0 0 0 1px ${edge}44`,
+            backgroundColor: paint.panel,
+            backgroundImage: paint.grainImage,
+            ...(paint.grainSample ? { backgroundSize: "auto, auto, cover" } : {}),
+            boxShadow: ELEVATION_RECESS_EDGE,
           }}
         />
       );
     case "double-shaker":
       return (
-        <div className="absolute inset-0" style={railBevel}>
+        <div className="absolute inset-0" style={railBevel} {...faceMark}>
           <div className="absolute" style={{ left: resolvedInset(6), right: resolvedInset(6), top: resolvedInset(6), bottom: "50.5%" }}>
             <RecessedPanel inset={0} face={face} edge={edge} doorSampleUrl={doorSampleUrl} isWall={isWall} />
           </div>
@@ -4288,21 +4328,22 @@ export function SingleDoorPanel({ kind, edge, face, stroke, doorSampleUrl, isWal
       );
     case "raised":
       return (
-        <div className="absolute inset-0" style={railBevel}>
+        <div className="absolute inset-0" style={railBevel} {...faceMark}>
           <RecessedPanel inset={resolvedInset(6)} face={face} edge={edge} raised doorSampleUrl={doorSampleUrl} isWall={isWall} />
         </div>
       );
     case "beaded":
       return (
-        <div className="absolute inset-0" style={railBevel}>
+        <div className="absolute inset-0" style={railBevel} {...faceMark}>
           <div
             className="absolute"
+            data-elevation-recess="single"
             style={{
               inset: resolvedInset(5),
-              boxShadow: `inset 0 2px 4px rgba(0,0,0,0.24), 0 0 0 0.5px ${edge}66`,
-              ...(doorSampleUrl
-                ? { backgroundImage: `url(${doorSampleUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
-                : { backgroundImage: `repeating-linear-gradient(90deg, color-mix(in srgb, ${face} 90%, #000) 0px, color-mix(in srgb, ${face} 90%, #000) 2px, color-mix(in srgb, ${face} 78%, #000) 2.5px, color-mix(in srgb, ${face} 90%, #000) 3px, color-mix(in srgb, ${face} 90%, #000) 4px)` }),
+              backgroundColor: paint.panel,
+              backgroundImage: paint.grainImage,
+              ...(paint.grainSample ? { backgroundSize: "auto, auto, cover" } : {}),
+              boxShadow: ELEVATION_RECESS_EDGE,
             }}
           />
         </div>
@@ -4311,25 +4352,24 @@ export function SingleDoorPanel({ kind, edge, face, stroke, doorSampleUrl, isWal
       return (
         <div
           className="absolute inset-[2px] rounded-[2px]"
-          style={{ boxShadow: `0 0 0 1px ${edge}77, inset 1px 1px 0 rgba(255,255,255,0.22), inset -1px -1px 1px rgba(0,0,0,0.18)` }}
+          {...faceMark}
+          style={{ backgroundColor: paint.rail, backgroundImage: paint.railGrain, boxShadow: ELEVATION_RECESS_EDGE }}
         >
           <RecessedPanel inset={resolvedInset(5)} face={face} edge={edge} doorSampleUrl={doorSampleUrl} isWall={isWall} />
         </div>
       );
     case "slim-shaker":
       return (
-        <div className="absolute inset-0" style={railBevel}>
+        <div className="absolute inset-0" style={railBevel} {...faceMark}>
           <RecessedPanel inset={resolvedInset(3)} face={face} edge={edge} doorSampleUrl={doorSampleUrl} isWall={isWall} />
         </div>
       );
     case "shaker":
     default:
-      // Keep the actual measured five-piece Shaker geometry while carrying the
-      // selected real door sample across both the rails and recessed center.
-      // Each individual door panel receives its own sample crop, preventing a
-      // single photo from spanning through neighboring cabinet doors.
+      // Measured frame (slim is one inch, a standard shaker keeps its stile).
+      // The center is one flat panel. A framed photograph is not mapped onto it.
       return (
-        <div className="absolute inset-0" style={railBevel}>
+        <div className="absolute inset-0" style={railBevel} {...faceMark}>
           <RecessedPanel inset={0} horizontalInset={`${shakerGeometry.horizontalInsetPercent}%`} verticalInset={`${shakerGeometry.verticalInsetPercent}%`} face={face} edge={edge} doorSampleUrl={doorSampleUrl} isWall={isWall} />
         </div>
       );
