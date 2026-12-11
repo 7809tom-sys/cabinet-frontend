@@ -297,7 +297,6 @@ import { isFramelessFortyWallHeight } from "@/lib/aefAboveFridge";
 import { hasAefPrintedGeometry } from "@shared/aefFramelessGeometry";
 import { automaticAngledWallFiller, measuredAngledWallTransition, repairMissingAngledWallFillers } from "@/lib/angledWallFiller";
 import { designerCabinetName, isRangeBaseCabinetCode } from "@/lib/designerCabinetNames";
-import { selectedCabinetInfoBarDescription } from "@/lib/selectedCabinetInfoBar";
 import { isRangeTopRow, placeRangeTopOnBase, rangeTopRowDisabledReason, rangeTopRowsForBase } from "@/lib/rangeBaseSelection";
 import { rangeBaseCooktopPromptWidth, repairRangeBasesWithoutCooktop } from "@/lib/rangeBaseGuard";
 import { alignFramelessWallCabinetTops, framelessWallTopDatumIn } from "@/lib/framelessWallTopAlignment";
@@ -17861,7 +17860,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 		      ?? description.match(/cut\s+to\s+.+$/i)?.[0];
 		    return cut ? `Filler — ${cut}` : "Filler";
 		  })();
-		  const selectedCabInfoBarDescription = selectedCabinetInfoBarDescription(selectedCabDisplayDescription);
 		  const selectedGlassFrontSnap = useMemo(
 		    () => selectedCab ? glassStackerFrontSnapTarget(selectedCab, placed, room) : null,
 		    [placed, room, selectedCab],
@@ -17934,6 +17932,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // mobile, auto-closes when deselected. On desktop the inline contextual row
   // is used instead.
   const [cabEditSheetOpen, setCabEditSheetOpen] = useState(false);
+  const [selectedCabinetDockHost, setSelectedCabinetDockHost] = useState<HTMLDivElement | null>(null);
   const [compactMoveControlsOpen, setCompactMoveControlsOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [moreToolsPortalElement, setMoreToolsPortalElement] = useState<HTMLDivElement | null>(null);
@@ -18878,6 +18877,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    return <DesignerErrorBoundary surface="3d" resetKey={undoRedoRevision} pageReload={false}><InteractiveRoom3D
 		      key={`active-surfaces-${threeDSurfaceViewKey}`}
 		      embedded
+		      selectedCabinetDockHost={selectedCabinetDockHost}
 		      cutawayRoomWalls
 		      hybridPlanUnderlay={hybridPlanUnderlay}
 		      catalogDragItem={interactive3dCatalogDragItem}
@@ -21051,7 +21051,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         </div>
       )}
       {((!isMobile && selectedCab) || selectedOpening || drawMode) && !measureMode && !canvasOnly && (
-        <div className="border-b border-border bg-[#f7f5f0] px-4 py-1.5 flex items-center gap-3 flex-wrap shrink-0 max-h-[120px] overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0">
+        <div data-testid="selected-cabinet-toolbar" className="border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-1 flex items-center gap-1.5 flex-wrap shrink-0 max-h-16 overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0">
           {selectedCab && !drawMode && !isMobile && (
             <>
               {/* Cabinet image — click to open the Door & Drawer Layout popover */}
@@ -21087,13 +21087,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   />
                 ) : null;
               })()}
-		              <span className="text-[11px] text-muted-foreground">
-		                {t("dt_cx_selected")} <span className="font-mono font-semibold text-foreground">{selectedCab.masterCode}</span>
-		                <span
-		                  className="ml-1 hidden sm:inline text-foreground/70"
-		                  title={selectedCabInfoBarDescription === selectedCabDisplayDescription ? undefined : selectedCabDisplayDescription}
-		                >— {selectedCabInfoBarDescription}</span>
-		              </span>
 		              {/* Edit jumps straight to the door style coloring this cabinet
 		                  (its color and its style) and comes back to this exact
 		                  cabinet after saving. Admin only; nothing for a shopper. */}
@@ -21399,6 +21392,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   </div>
                 </>
               )}
+              {!isMobile && (
+                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="ml-auto flex min-w-0 max-w-full basis-full items-center overflow-x-auto lg:basis-auto lg:!shrink" />
+              )}
             </>
           )}
           {selectedOpening && !drawMode && (
@@ -21415,6 +21411,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               Draw mode: drag a rectangle on an empty part of the canvas to set your room size, then release.
             </span>
           )}
+        </div>
+      )}
+
+      {isMobile && selectedCab && !drawMode && !measureMode && !canvasOnly && (
+        <div data-testid="mobile-selected-cabinet-toolbar" className="flex shrink-0 items-center border-b border-[#d4a75a]/40 bg-[#f7f5f0] px-1 py-0.5">
+          <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="min-w-0 flex-1 overflow-x-auto" />
         </div>
       )}
 
@@ -24164,48 +24166,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 <span className="hidden sm:inline">Sample door</span>
               </button>
             ) : null}
-	            {/* Mirrors the Catalog supplier picker so the current lineup is
-	                unambiguous wherever the Designer is viewed. */}
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  className="shrink-0 flex items-center gap-1 rounded-md border border-border px-2 py-1.5 text-[10px] font-medium hover:bg-accent transition-colors"
-                  title="Choose cabinet company"
-                >
-                  <Building2 className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline truncate max-w-[72px]">
-	                    {catalogDistributorScopeId
-	                      ? (distributorLabels?.find((d) => d.id === catalogDistributorScopeId)?.name ?? "Company")
-                      : "All"}
-                  </span>
-                  <ChevronDown className="h-3 w-3 opacity-60" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-48 p-1">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 py-1">Cabinet Company</div>
-                <button
-                  className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-accent flex items-center gap-2 ${lockedDistributorId == null ? "bg-accent font-semibold" : ""}`}
-	                  onClick={() => chooseCatalogDistributor(null)}
-                >
-                  <span className="h-5 w-5 rounded bg-muted flex items-center justify-center text-[9px] font-bold">All</span>
-                  <span>All Companies</span>
-	                  {catalogDistributorScopeId == null && <Check className="h-3.5 w-3.5 ml-auto text-primary" />}
-                </button>
-                {(distributorLabels ?? []).map((d) => (
-                  <button
-                    key={d.id}
-	                    className={`w-full text-left px-2 py-1.5 rounded text-xs hover:bg-accent flex items-center gap-2 ${catalogDistributorScopeId === d.id ? "bg-accent font-semibold" : ""}`}
-	                    onClick={() => {
-	                      chooseCatalogDistributor(d.id);
-	                    }}
-                  >
-                    <span className="h-5 w-5 rounded bg-primary/10 text-primary flex items-center justify-center text-[9px] font-bold">{d.initials}</span>
-                    <span className="truncate">{d.name}</span>
-	                    {catalogDistributorScopeId === d.id && <Check className="h-3.5 w-3.5 ml-auto text-primary" />}
-                  </button>
-                ))}
-              </PopoverContent>
-            </Popover>
           </div>
 
 	          {activeStyle && (activeStyle.boxConstruction || activeStyle.doorPanelType || activeStyle.drawerConstruction || activeStyle.hardware || activeStyle.profileNotes) && (

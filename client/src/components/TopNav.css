@@ -59,20 +59,23 @@
   }
 }
 
-/* At normal desktop widths, keep signed-in controls together and let the
-   shopping links use a compact second row rather than collide with them. */
+/* Designer header stays one row from a typical laptop width so the drawing
+   gets the vertical space a second navigation row used to take. */
 @media (min-width: 1280px) {
   [data-designer-route="true"] [data-testid="site-toolbar-row"] {
-    min-height: 3rem;
-    flex-wrap: wrap;
-    padding-block: 0.25rem;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0.5rem;
+    min-height: 2.25rem;
+    flex-wrap: nowrap;
+    padding-block: 0;
   }
 
   [data-designer-route="true"] [data-testid="site-toolbar-navigation"] {
-    order: 4;
-    flex-basis: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
+    order: initial;
+    flex-basis: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
   }
 
   [data-testid="site-toolbar-actions"] button,
@@ -84,18 +87,13 @@
   }
 }
 
-/* The regular Designer benefits directly from recovering the header's second
-   row. On genuinely wide screens, the generic .container cap leaves unused
-   room at both edges while forcing shopping navigation below the account
-   controls. Let only the Designer header span the viewport and use that room
-   for one compact, left-aligned navigation row. The 1280px fallback above
-   remains the safe layout for narrower desktop and touch workspaces. */
+/* Wider Designer screens keep the same single row and only loosen the side padding. */
 @media (min-width: 1728px) {
   [data-designer-route="true"] [data-testid="site-toolbar-row"] {
     max-width: none;
     margin-inline: 0;
     padding-inline: 1rem;
-    min-height: 3rem;
+    min-height: 2.25rem;
     flex-wrap: nowrap;
   }
 
