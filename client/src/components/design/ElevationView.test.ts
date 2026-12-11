@@ -370,6 +370,46 @@ describe("end-angle elevation face", () => {
   });
 });
 
+describe("product door faces in the elevation", () => {
+  it("draws a wall door as one recessed panel inside a thin frame, without a photographed top rail", () => {
+    const markup = renderToStaticMarkup(createElement(SingleDoorPanel, {
+      kind: "slim-shaker",
+      edge: "#b5a48c",
+      face: "#d1ba8f",
+      stroke: "#b5a48c99",
+      doorSampleUrl: "https://example.com/base-cabinet-with-drawer.webp",
+      isWall: true,
+      faceWidthIn: 15,
+      faceHeightIn: 24,
+    }));
+    expect(markup.match(/data-elevation-recess="single"/g)).toHaveLength(1);
+    expect(markup).toContain('data-framed-door-photo="omitted"');
+    expect(markup).not.toContain("base-cabinet-with-drawer");
+    expect(markup).not.toContain("rgba(0,0,0,0.42)");
+    expect(markup).toContain("inset:4px");
+  });
+
+  it("draws a base cabinet as a framed drawer over a framed door, each with one panel", () => {
+    const markup = renderToStaticMarkup(createElement(DoorFront, {
+      kind: "slim-shaker",
+      edge: "#b5a48c",
+      face: "#d1ba8f",
+      cabinetType: "standard-door",
+      cabinetWidthIn: 30,
+      cabinetHeightIn: 34.5,
+      doors: 2,
+      drawers: 1,
+      isWall: false,
+      doorSampleUrl: "https://example.com/base-cabinet-with-drawer.webp",
+    }));
+    expect(markup).toContain("height:20%");
+    expect(markup).toContain("top:20%");
+    // Drawer recess plus one recess on each of the two doors.
+    expect(markup.match(/data-elevation-recess="single"/g)).toHaveLength(3);
+    expect(markup).not.toContain("base-cabinet-with-drawer");
+  });
+});
+
 describe("Shaker elevation front rendering", () => {
   it("treats refrigerator end panels as floor-running architectural skins", () => {
     expect(isRefrigeratorEndPanel({ placement: "tall", masterCode: "REPV2496", description: "Refrigerator End Panel" })).toBe(true);
@@ -485,10 +525,13 @@ describe("Shaker elevation front rendering", () => {
       }),
     );
 
-    // The sample textures both the frame rails and the recessed 6in center,
-    // while the 3in geometry remains intact.
-    expect(markup).toContain(`url(${sampleUrl})`);
-    expect((markup.match(new RegExp(`url\\(${sampleUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\)`, "g")) ?? []).length).toBeGreaterThanOrEqual(2);
+    // A framed door photograph is not painted onto the rails or the panel.
+    // It would reprint its own frame. The finish wash fills both, and the
+    // measured 3in geometry stays.
+    expect(markup).not.toContain(`url(${sampleUrl})`);
+    expect(markup).toContain('data-framed-door-photo="omitted"');
+    expect(markup).toContain('data-elevation-door-face="finish-wash"');
+    expect(markup).toContain('data-elevation-recess="single"');
     expect(markup).toContain("left:25%");
     expect(markup).toContain("right:25%");
   });
@@ -515,9 +558,10 @@ describe("Shaker elevation front rendering", () => {
         }),
       );
 
-      expect(markup, fixture.label).toContain(`url(${doorSample})`);
+      expect(markup, fixture.label).not.toContain(`url(${doorSample})`);
+      expect(markup, fixture.label).toContain('data-elevation-recess="single"');
       expect(markup, fixture.label).toContain("left:25%");
-      if (fixture.expectsDrawerSample) expect(markup, fixture.label).toContain(`url(${drawerSample})`);
+      if (fixture.expectsDrawerSample) expect(markup, fixture.label).not.toContain(`url(${drawerSample})`);
     }
   });
 
@@ -656,7 +700,9 @@ describe("configured corner elevation rendering", () => {
         drawerSampleUrl: drawerSample,
       }));
       expect(markup, fixture.label).toContain(fixture.marker);
-      expect(markup, fixture.label).toContain(`url(${fixture.drawers > 0 ? drawerSample : doorSample})`);
+      expect(markup, fixture.label).not.toContain(doorSample);
+      expect(markup, fixture.label).not.toContain(drawerSample);
+      expect(markup, fixture.label).toContain('data-elevation-door-face="finish-wash"');
     }
   });
 
@@ -691,8 +737,9 @@ describe("configured corner elevation rendering", () => {
     expect(lCorner).toContain("top-[3%] bottom-[3%] left-[3%] right-[3%]");
     expect(cornerDrawer).toContain("left:8%;right:0");
     expect(cornerDrawer).toContain("height:33.333333333333336%");
-    expect(oven).toContain(`url(${doorSample})`);
-    expect(oven).toContain(`url(${drawerSample})`);
+    expect(oven).not.toContain(doorSample);
+    expect(oven).not.toContain(drawerSample);
+    expect(oven).toContain('data-elevation-door-face="finish-wash"');
     expect(oven).toContain("height:33.33333333333333%");
   });
 
@@ -788,9 +835,11 @@ describe("non-standard Cabinet Config drawing contract", () => {
       drawerSampleUrl: drawerSample,
     }));
 
-    expect(sideDoor).toContain(`url(${doorSample})`);
+    expect(sideDoor).not.toContain(doorSample);
+    expect(sideDoor).toContain('data-elevation-door-face="finish-wash"');
     expect(sideDoor).toContain("left:32.8947");
-    expect(kneeDrawer).toContain(`url(${drawerSample})`);
+    expect(kneeDrawer).not.toContain(drawerSample);
+    expect(kneeDrawer).toContain('data-elevation-door-face="finish-wash"');
     expect(kneeDrawer).toContain("h-[21%]");
   });
 

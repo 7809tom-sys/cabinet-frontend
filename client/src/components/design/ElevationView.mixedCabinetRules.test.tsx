@@ -299,7 +299,8 @@ describe("mixed Cabinet Config elevation rules", () => {
       expect(markup).toContain('data-base-angle-end="true"');
       expect(markup).toContain('data-base-angle-pitch="45"');
       expect(markup).toContain('data-base-angle-door-in="17"');
-      expect(markup).toContain("selected-texture.webp");
+      expect(markup).not.toContain("selected-texture.webp");
+      expect(markup).toContain('data-elevation-door-face="finish-wash"');
     }
   });
 
@@ -363,7 +364,8 @@ describe("mixed Cabinet Config elevation rules", () => {
     expect(markup).toContain('data-base-angle-door-in="17"');
     expect(markup).toContain('data-farm-sink-apron="true"');
     expect(markup).toContain('data-farm-sink-mounted="countertop"');
-    expect(markup).toContain(`url(${selectedDoor})`);
+    expect(markup).not.toContain(selectedDoor);
+    expect(markup).toContain('data-elevation-door-face="finish-wash"');
   });
 
   it("does not invent door panels when a configured appliance opening has zero doors", () => {
