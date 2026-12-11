@@ -18,6 +18,8 @@ import {
   isFillerItem,
   isGlassDoorCabinet,
   isPanelItem,
+  hasDoorSwing,
+  isSinkBaseCabinet,
   ordinaryWallMountBottom,
   overSinkOrRangeNeighborAlignedMountBottom,
   overRangeCookingFloorIn,
@@ -261,6 +263,146 @@ export function pairAdjacentSingleDoorHandles(input: {
     }),
     pairedUids,
   };
+}
+
+/** A single-door wall cabinet, the box that flanks a window over the sink. */
+export function isSingleDoorWallCabinet(item: PlacedCabinet): boolean {
+  if (item.placement !== "wall" || item.noDoor || item.islandFace || item.stackedOnCabinetUid) return false;
+  if (isFillerItem(item) || isPanelItem(item)) return false;
+  if (!hasDoorSwing(item)) return false;
+  return (item.numberOfDoors ?? 0) === 1;
+}
+
+/** How far a single-door wall cabinet may sit from the sink or its window and still flank it. */
+export const SINK_FLANK_GAP_IN = 6;
+
+type RunSpan = { start: number; end: number };
+
+function spansOverlap(left: RunSpan, right: RunSpan, pad = 1): boolean {
+  return left.start < right.end + pad && right.start < left.end + pad;
+}
+
+function unionSpans(spans: readonly RunSpan[]): RunSpan | null {
+  if (spans.length === 0) return null;
+  return {
+    start: Math.min(...spans.map((span) => span.start)),
+    end: Math.max(...spans.map((span) => span.end)),
+  };
+}
+
+type SinkFlankSource = {
+  cabinetUid?: string | null;
+  wallSide?: string | null;
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+};
+
+function alongWallSpan(item: PlacedCabinet, wall: string, room: RoomData): RunSpan {
+  const start = wallRunOffset(item, wall, room);
+  return { start, end: start + wallRunSpan(item, wall, room) };
+}
+
+/**
+ * Where the sink occupies the wall. A sink base wins. A fixture with no base
+ * uses its plan footprint: width runs along the back and front walls, depth
+ * runs along the side walls.
+ */
+function sinkSpansOnWall(
+  wall: string,
+  placed: readonly PlacedCabinet[],
+  sinks: readonly SinkFlankSource[],
+  room: RoomData,
+): RunSpan[] {
+  const spans: RunSpan[] = [];
+  for (const item of placed) {
+    if (cabinetWall(item, room) !== wall || !isSinkBaseCabinet(item)) continue;
+    spans.push(alongWallSpan(item, wall, room));
+  }
+  for (const sink of sinks) {
+    const host = sink.cabinetUid
+      ? placed.find((item) => item.uid === sink.cabinetUid)
+      : placed.find((item) => isSinkBaseCabinet(item) && cabinetWall(item, room) === wall);
+    if (host && cabinetWall(host, room) === wall) {
+      spans.push(alongWallSpan(host, wall, room));
+      continue;
+    }
+    if (sink.wallSide !== wall) continue;
+    const along = wall === "left" || wall === "right";
+    const start = along ? sink.y : sink.x;
+    const length = along ? sink.depth : sink.width;
+    if (length > 0) spans.push({ start, end: start + length });
+  }
+  return spans;
+}
+
+/**
+ * Tom's rule: a single-door wall cabinet directly left or right of the sink
+ * hinges away from the sink, so the handle is on the sink side. A window over
+ * the sink counts as the gap between them. A hinge the person set by hand
+ * (`swingManual`) is left alone.
+ *
+ * Left of the sink: hinge left, handle right. Right of the sink: hinge right,
+ * handle left. Elevation and 3D both put the pull on the side opposite `swing`.
+ */
+export function applySinkFlankingWallHinges(input: {
+  placed: readonly PlacedCabinet[];
+  room: RoomData;
+  openings?: readonly Pick<WallOpening, "kind" | "side" | "offset" | "width">[];
+  sinks?: readonly SinkFlankSource[];
+}): { placed: PlacedCabinet[]; updatedUids: string[] } {
+  const openings = input.openings ?? [];
+  const sinks = input.sinks ?? [];
+  const desired = new Map<string, { swing: DoorSwing; gap: number }>();
+  const walls = new Set<string>();
+  for (const item of input.placed) {
+    const wall = cabinetWall(item, input.room);
+    if (wall) walls.add(wall);
+  }
+  for (const opening of openings) {
+    if (opening.kind === "window" && opening.side) walls.add(opening.side);
+  }
+  for (const wall of walls) {
+    const sinkSpans = sinkSpansOnWall(wall, input.placed, sinks, input.room);
+    if (sinkSpans.length === 0) continue;
+    const windows = openings
+      .filter((opening) => opening.kind === "window" && opening.side === wall)
+      .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }));
+    const occupied = input.placed
+      .filter((item) => item.placement === "wall" && !isFillerItem(item) && !isPanelItem(item) && cabinetWall(item, input.room) === wall)
+      .map((item) => ({ item, ...alongWallSpan(item, wall, input.room) }))
+      .sort((left, right) => left.start - right.start);
+    for (const sink of sinkSpans) {
+      const covering = windows.filter((window) => spansOverlap(window, sink));
+      const span = unionSpans([sink, ...covering]);
+      if (!span) continue;
+      const left = [...occupied].reverse().find((item) => item.end <= span.start + 0.5);
+      const right = occupied.find((item) => item.start >= span.end - 0.5);
+      const candidates: Array<{ item: PlacedCabinet; gap: number; swing: DoorSwing }> = [];
+      if (left) candidates.push({ item: left.item, gap: span.start - left.end, swing: "left" });
+      if (right) candidates.push({ item: right.item, gap: right.start - span.end, swing: "right" });
+      for (const candidate of candidates) {
+        if (candidate.gap > SINK_FLANK_GAP_IN + 0.05) continue;
+        if (!isSingleDoorWallCabinet(candidate.item)) continue;
+        if (candidate.item.swingManual) continue;
+        const hardware = candidate.item.hardwarePosition;
+        if (hardware === "left" || hardware === "right" || hardware === "center" || hardware === "top-center") continue;
+        const previous = desired.get(candidate.item.uid);
+        if (!previous || candidate.gap < previous.gap) desired.set(candidate.item.uid, { swing: candidate.swing, gap: candidate.gap });
+      }
+    }
+  }
+  const updatedUids: string[] = [];
+  let changed = false;
+  const placed = input.placed.map((item) => {
+    const next = desired.get(item.uid);
+    if (!next || item.swing === next.swing) return item;
+    changed = true;
+    updatedUids.push(item.uid);
+    return { ...item, swing: next.swing };
+  });
+  return { placed: changed ? placed : input.placed as PlacedCabinet[], updatedUids };
 }
 
 /** Rule 9: windows never move and never change height. Only their position/height is reported. */

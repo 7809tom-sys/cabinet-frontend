@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ensureSingleDoorBase,
@@ -8,6 +9,7 @@ import {
   isTwoDrawerBase,
   kitchenHasSingleDoorBase,
   normalizeUpperHeights,
+  applySinkFlankingWallHinges,
   pairAdjacentSingleDoorHandles,
   twoDrawerRowLayout,
   upperHangsAtRuleHeight,
@@ -200,6 +202,125 @@ describe("rule 7: adjacent single doors meet at the shared seam", () => {
     const right = base("B18", 18, 20);
     const result = pairAdjacentSingleDoorHandles({ placed: [left, right], room: DEFAULT_ROOM });
     expect(result.pairedUids).toEqual([]);
+  });
+});
+
+describe("single-door wall cabinets hinge away from the sink", () => {
+  function wallDoor(start: number, width = 30, extra: Partial<PlacedCabinet> = {}): PlacedCabinet {
+    const spot = wallPlacementAt(start, width, 12, "bottom", DEFAULT_ROOM);
+    return {
+      uid: `W-${start}`,
+      cabinetId: 2,
+      masterCode: "W3030",
+      description: "30 inch single door wall",
+      placement: "wall",
+      ...spot,
+      width,
+      depth: 12,
+      height: 30,
+      mountBottom: 54,
+      numberOfDoors: 1,
+      numberOfDrawers: 0,
+      ...extra,
+    } as PlacedCabinet;
+  }
+  function sinkBase(start: number, width = 36): PlacedCabinet {
+    const spot = wallPlacementAt(start, width, 24, "bottom", DEFAULT_ROOM);
+    return {
+      uid: "sink-base",
+      cabinetId: 3,
+      masterCode: "SB36",
+      description: "36 inch sink base",
+      subCategory: "Sink Base",
+      placement: "base",
+      ...spot,
+      width,
+      depth: 24,
+      height: 34.5,
+      numberOfDoors: 2,
+      numberOfDrawers: 0,
+    } as PlacedCabinet;
+  }
+  const sinkWindow = (offset: number, width = 36): WallOpening => ({
+    uid: "window", kind: "window", label: "Sink window", side: "bottom", offset, width, height: 24, sill: 42,
+  });
+
+  it("puts the handle on the sink side of the wall cabinet to the right of the window", () => {
+    const right = wallDoor(96);
+    const result = applySinkFlankingWallHinges({
+      placed: [sinkBase(54), wallDoor(12), right],
+      room: DEFAULT_ROOM,
+      openings: [sinkWindow(48)],
+    });
+    expect(result.placed.find((item) => item.uid === "W-12")!.swing).toBe("left");
+    expect(result.placed.find((item) => item.uid === right.uid)!.swing).toBe("right");
+    expect(result.updatedUids).toEqual(expect.arrayContaining(["W-12", right.uid]));
+  });
+
+  it("still flanks the sink when a window gap separates the wall cabinet from the sink base", () => {
+    const right = wallDoor(100);
+    const result = applySinkFlankingWallHinges({
+      placed: [sinkBase(60), right],
+      room: DEFAULT_ROOM,
+      openings: [sinkWindow(54, 42)],
+    });
+    expect(result.placed.find((item) => item.uid === right.uid)!.swing).toBe("right");
+  });
+
+  it("uses a sink fixture when the base is not coded as a sink base", () => {
+    const host = sinkBase(54);
+    const plain = { ...host, masterCode: "B36", description: "36 inch base", subCategory: "Base" };
+    const right = wallDoor(96);
+    const result = applySinkFlankingWallHinges({
+      placed: [plain, right],
+      room: DEFAULT_ROOM,
+      openings: [sinkWindow(48)],
+      sinks: [{ cabinetUid: plain.uid, wallSide: "bottom", x: 54, y: 0, width: 33, depth: 18 }],
+    });
+    expect(result.placed.find((item) => item.uid === right.uid)!.swing).toBe("right");
+  });
+
+  it("does not change a double-door wall cabinet or a cabinet with another box in between", () => {
+    const beside = wallDoor(96, 30, { numberOfDoors: 2, uid: "double" });
+    const farther = wallDoor(130, 18, { uid: "far" });
+    const result = applySinkFlankingWallHinges({
+      placed: [sinkBase(54), beside, farther],
+      room: DEFAULT_ROOM,
+      openings: [sinkWindow(48)],
+    });
+    expect(result.placed.find((item) => item.uid === "double")!.swing).toBeUndefined();
+    expect(result.placed.find((item) => item.uid === "far")!.swing).toBeUndefined();
+    expect(result.updatedUids).toEqual([]);
+  });
+
+  it("does not replace a hinge the person set by hand", () => {
+    const right = wallDoor(96, 30, { swing: "left", swingManual: true });
+    const result = applySinkFlankingWallHinges({
+      placed: [sinkBase(54), right],
+      room: DEFAULT_ROOM,
+      openings: [sinkWindow(48)],
+    });
+    expect(result.placed.find((item) => item.uid === right.uid)!.swing).toBe("left");
+    expect(result.updatedUids).toEqual([]);
+  });
+
+  it("is wired into Auto-Design and into placement, and a manual hinge is marked", () => {
+    const layout = readFileSync(new URL("./autoDesignLayout.ts", import.meta.url), "utf8");
+    const designer = readFileSync(new URL("../pages/DesignTool.tsx", import.meta.url), "utf8");
+    expect(layout).toContain("applySinkFlankingWallHinges({");
+    expect(designer).toContain("applySinkFlankingWallHinges({ placed: current, room, openings, sinks })");
+    expect(designer).toContain("swingManual: true");
+  });
+
+  it("leaves the same array alone when the hinges are already correct", () => {
+    const right = wallDoor(96, 30, { swing: "right" });
+    const placed = [sinkBase(54), right];
+    const result = applySinkFlankingWallHinges({
+      placed,
+      room: DEFAULT_ROOM,
+      openings: [sinkWindow(48)],
+    });
+    expect(result.placed).toBe(placed);
   });
 });
 

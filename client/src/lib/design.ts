@@ -1021,6 +1021,11 @@ export interface PlacedCabinet {
   // to a sensible default based on the cabinet's door count.
   swing?: DoorSwing;
   /**
+   * The person chose this hinge in Cabinet Attributes or with the swing control.
+   * Automatic sink-side hinging will not replace a swing marked this way.
+   */
+  swingManual?: boolean;
+  /**
    * AW angled wall-end cabinets only: which side holds the square back corner
    * that tucks against the neighbouring cabinet ("right" = local +x side).
    * Stamped from the neighbour at the commit boundary; null/absent = "right".

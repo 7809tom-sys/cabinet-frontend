@@ -347,6 +347,7 @@ import { autoDesignSinkWindow, windowOverlapsReservation } from "@/lib/autoDesig
 import { catalogSinkInstallation, isAutoDesignSinkProduct, planAutoDesignSinkPlacement, sinkBasePairing, sinksFittingExistingBase, type AutoDesignSinkProduct } from "@/lib/autoDesignSink";
 import { postBuildFixturePrompts, productFromOpeningPick } from "@/lib/autoDesignOpeningFixturePick";
 import { dialogAfterFixturePick, followUpAfterCabinetStyle, initialDesignerPopup, popupsForRestoredDraft, shouldPromptFixturePick, sinkBasePlacementDialog, sinkFlowCoversSelectedCabinetSheet } from "@/lib/designerStartPopups";
+import { applySinkFlankingWallHinges } from "@/lib/designerFaceRules";
 import { cabinetStyleStepCopy, followUpAfterAutoDesignStyle, styleStepVendor, type CabinetStylePopupPurpose } from "@/lib/cabinetStyleStep";
 import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRange, autoDesignRangeChoices, planAutoDesignTallFit, tallCabinetPlacement, type AutoDesignApplianceChoice, type AutoDesignTallProduct } from "@/lib/autoDesignTallCabinets";
 import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "@/lib/autoDesignRangeHood";
@@ -4303,6 +4304,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (liveMasterDrawingRules.length === 0) return;
     setPlaced((current) => refreshPlacedCabinetsFromMasterRules(current, liveMasterDrawingRules));
   }, [liveMasterDrawingRules]);
+  // A single-door wall cabinet beside the sink (or the window over it) hinges
+  // away from the sink. A hinge the person set by hand is left alone.
+  useEffect(() => {
+    setPlaced((current) => {
+      const next = applySinkFlankingWallHinges({ placed: current, room, openings, sinks }).placed;
+      return next === current ? current : next;
+    });
+  }, [openings, placed, room, sinks]);
 
   // A dedicated, full base-cabinet list for the active line, used by the
   // Auto-Fill engine (independent of which palette tab/search is active).
@@ -14875,7 +14884,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         }
         const next: DoorSwing = cycleSwing(current);
         toast.success(swingText(next));
-        return { ...p, swing: next };
+        return { ...p, swing: next, swingManual: true };
       })
     );
   };
@@ -16140,7 +16149,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       prev.map((p) => {
         if (p.uid !== uid) return p;
         if (!hasDoorSwing(p)) return p;
-        return { ...p, swing };
+        return { ...p, swing, swingManual: true };
       })
     );
   }, []);
