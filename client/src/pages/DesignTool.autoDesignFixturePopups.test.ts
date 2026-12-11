@@ -20,6 +20,21 @@ describe("auto-designer fixture pop-ups", () => {
     expect(source).toContain("onOpenTallPicker={() => setAutoDesignTallOpen(true)}");
   });
 
+  it("closes the tall pop-up and continues to dishwasher side, placing only outside Auto-Design", () => {
+    expect(source).toContain("onAdd={rememberOrPlaceTallCabinet}");
+    expect(source).toContain("onDone={finishTallCabinetStep}");
+    expect(source).toContain("onCancel={finishTallCabinetStep}");
+    expect(source).toContain('document.getElementById("auto-design-dishwasher-side")');
+    expect(source).toContain("if (autoDesignOpen) return;");
+    expect(source).toContain("planAutoDesignTallFit({");
+    const opener = source.indexOf("setAutoDesignTallOpen(true)");
+    expect(opener).toBeGreaterThan(-1);
+    expect(source.indexOf("setAutoDesignTallOpen(true)", opener + 1)).toBe(-1);
+    const finish = source.slice(source.indexOf("const finishTallCabinetStep"), source.indexOf("const rememberOrPlaceTallCabinet"));
+    expect(finish).toContain("setAutoDesignTallOpen(false)");
+    expect(finish).not.toContain("setAutoDesignTallOpen(true)");
+  });
+
   it("closes a sink reopened from the plan without starting the faucet question", () => {
     expect(source).toContain('openAutoDesignSinkPicker("replace", s.uid, false)');
     expect(source).toContain("if (followWithFaucet) applyOpeningFaucetOrPrompt(placedSinkUid)");

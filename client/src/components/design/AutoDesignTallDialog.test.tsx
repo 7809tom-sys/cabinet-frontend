@@ -50,15 +50,27 @@ describe("AutoDesignTallDialog", () => {
     expect(screen.getByText(/33″ W × 90″ H × 24″ D/)).toBeTruthy();
   });
 
-  it("says accessories are not boxes, so trays and valances are absent", () => {
+  it("uses one short line instead of the long intro", () => {
     renderDialog();
-    expect(screen.getByText(/Roll-out trays, valances and trim are add-on accessories/i)).toBeTruthy();
+    expect(screen.getByText("Pick a tall cabinet. It's placed in the first free span.")).toBeTruthy();
+    expect(screen.queryByText(/Roll-out trays, valances and trim/i)).toBeNull();
   });
 
-  it("adds a pick so the build can auto-place it", () => {
-    const { onAdd } = renderDialog();
+  it("adds a pick and closes so the flow can continue", () => {
+    const { onAdd, onDone, onCancel } = renderDialog();
     fireEvent.click(screen.getByTestId("auto-design-tall-add-1"));
     expect(onAdd).toHaveBeenCalledWith(uoc);
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("continues when the tall cabinet is skipped", () => {
+    const { onAdd, onCancel, onDone } = renderDialog();
+    fireEvent.click(screen.getByTestId("auto-design-tall-cancel"));
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onAdd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("auto-design-tall-done"));
+    expect(onDone).toHaveBeenCalledOnce();
   });
 
   it("groups by kind and filters the list", () => {
@@ -70,11 +82,13 @@ describe("AutoDesignTallDialog", () => {
     expect(screen.getByTestId("auto-design-tall-option-3")).toBeTruthy();
   });
 
-  it("shows a picked box and lets it be removed", () => {
-    const { onRemove } = renderDialog({ picked: [uoc, tod] });
+  it("shows a picked box and lets it be removed without closing", () => {
+    const { onRemove, onDone, onCancel } = renderDialog({ picked: [uoc, tod] });
     expect(screen.getByTestId("auto-design-tall-picked").textContent).toMatch(/UOC3390, TOD3084/);
     fireEvent.click(screen.getByTestId("auto-design-tall-remove-1"));
     expect(onRemove).toHaveBeenCalledWith(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
   });
 
   it("reports a line with no tall boxes instead of offering substitutes", () => {

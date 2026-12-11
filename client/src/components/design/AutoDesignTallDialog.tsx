@@ -1,16 +1,11 @@
 /**
  * The Auto-Design tall-cabinet pop-up.
  *
- * Tall oven / pantry cabinets (33" × 90" oven pantry, 30" × 84" double-oven
- * tower, plain pantry, utility tower) are real boxes, but a tall box replaces
- * a floor-and-upper span, so Auto-Design never drops one into a run unasked.
- * This pop-up lists the tall boxes the selected line actually sells, grouped by
- * kind, and a pick auto-places it in the first free span that respects the wall
- * ends, the refrigerator panel limit, the ceiling, and the cabinets already
- * seated. There is no drag or manual drop step.
- *
- * Roll-out trays, valances, moldings and panels are NOT tall boxes; they stay
- * add-on accessories and never appear here.
+ * Tall oven / pantry cabinets are real boxes. Auto-Design never drops one into
+ * a run unasked. Add records the pick and closes this pop-up so the
+ * questionnaire can continue. Opened on its own, Add places the box and closes.
+ * Roll-out trays, valances, moldings and panels are not tall boxes and never
+ * appear here.
  */
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -39,23 +34,24 @@ export function AutoDesignTallDialog({ open, products, picked, onCancel, onAdd, 
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl" data-testid="auto-design-tall-dialog">
-        <DialogHeader>
-          <DialogTitle>Add a tall oven or pantry cabinet</DialogTitle>
-          <DialogDescription>
-            A tall cabinet takes the full floor-to-ceiling run, so Auto-Design places it only when you ask.
-            Pick one and it is placed in the first free span — nothing is dragged or dropped.
-            Roll-out trays, valances and trim are add-on accessories and are not boxes, so they are not listed here.
+      <DialogContent
+        className="flex max-h-[min(92dvh,900px)] w-full max-w-[min(640px,calc(100%-1.5rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(640px,calc(100%-1.5rem))]"
+        data-testid="auto-design-tall-dialog"
+      >
+        <DialogHeader className="shrink-0 gap-0.5 border-b px-4 py-2.5 pr-10 text-left">
+          <DialogTitle className="font-serif text-base leading-5">Add a tall oven or pantry cabinet</DialogTitle>
+          <DialogDescription className="text-xs leading-4">
+            Pick a tall cabinet. It's placed in the first free span.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2.5">
           {groups.length === 0 && (
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-testid="auto-design-tall-empty">
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-950" data-testid="auto-design-tall-empty">
               This line's catalog has no source-priced tall oven or pantry cabinet, so none can be placed.
             </p>
           )}
           {groups.length > 1 && (
-            <div className="flex flex-wrap gap-1.5" data-testid="auto-design-tall-kinds">
+            <div className="flex flex-wrap gap-1" data-testid="auto-design-tall-kinds">
               <Button type="button" size="sm" variant={kind === "all" ? "default" : "outline"} data-testid="auto-design-tall-kind-all" onClick={() => setKind("all")}>
                 All
               </Button>
@@ -74,28 +70,36 @@ export function AutoDesignTallDialog({ open, products, picked, onCancel, onAdd, 
             </div>
           )}
           {visibleGroups.map((group) => (
-            <section key={group.kind} className="grid gap-2" data-testid={`auto-design-tall-group-${group.kind}`}>
-              <h3 className="text-sm font-semibold">{group.label}</h3>
-              <div className="grid gap-2 sm:grid-cols-2">
+            <section key={group.kind} className="grid gap-1.5" data-testid={`auto-design-tall-group-${group.kind}`}>
+              <h3 className="text-xs font-semibold">{group.label}</h3>
+              <div className="grid gap-1.5 sm:grid-cols-2">
                 {group.products.map((product) => {
                   const isPicked = pickedIds.has(product.id);
                   return (
                     <div
                       key={product.id}
-                      className={`flex items-start justify-between gap-2 rounded-lg border p-2 ${isPicked ? "border-[#1a2744] bg-slate-50" : "border-border"}`}
+                      className={`flex items-start justify-between gap-2 rounded-md border px-2 py-1.5 ${isPicked ? "border-[#1a2744] bg-slate-50" : "border-border"}`}
                       data-testid={`auto-design-tall-option-${product.id}`}
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-semibold leading-snug">{product.masterCode}</p>
                         <p className="text-xs text-muted-foreground">{`${product.widthIn}″ W × ${product.heightIn}″ H × ${product.depthIn}″ D`}</p>
-                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">{product.description}</p>
+                        <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{product.description}</p>
                       </div>
                       <Button
                         type="button"
                         size="sm"
                         variant={isPicked ? "outline" : "default"}
+                        className="h-7 shrink-0 px-2.5"
                         data-testid={`auto-design-tall-${isPicked ? "remove" : "add"}-${product.id}`}
-                        onClick={() => (isPicked ? onRemove(product.id) : onAdd(product))}
+                        onClick={() => {
+                          if (isPicked) {
+                            onRemove(product.id);
+                            return;
+                          }
+                          onAdd(product);
+                          onDone();
+                        }}
                       >
                         {isPicked ? "Remove" : "Add"}
                       </Button>
@@ -107,13 +111,13 @@ export function AutoDesignTallDialog({ open, products, picked, onCancel, onAdd, 
           ))}
           {picked.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="auto-design-tall-picked">
-              Picked: {picked.map((product) => product.masterCode).join(", ")}. These are placed automatically when the kitchen is built.
+              Picked: {picked.map((product) => product.masterCode).join(", ")}.
             </p>
           )}
         </div>
-        <DialogFooter className="gap-2 sm:justify-between">
-          <Button type="button" variant="outline" data-testid="auto-design-tall-cancel" onClick={onCancel}>No tall cabinet</Button>
-          <Button type="button" data-testid="auto-design-tall-done" onClick={onDone}>Done</Button>
+        <DialogFooter className="shrink-0 gap-2 border-t px-3 py-2 sm:justify-between">
+          <Button type="button" variant="outline" size="sm" data-testid="auto-design-tall-cancel" onClick={onCancel}>No tall cabinet</Button>
+          <Button type="button" size="sm" data-testid="auto-design-tall-done" onClick={onDone}>Done</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
