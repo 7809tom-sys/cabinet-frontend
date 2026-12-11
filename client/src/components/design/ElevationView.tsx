@@ -37,6 +37,8 @@ import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
 import { toeKickHeightForElevation } from "@/lib/elevationToeKick";
+import { elevationDimensionChrome, elevationDimensionPlan } from "@/lib/elevationDimensions";
+import { ElevationDimensions } from "@/components/design/ElevationDimensions";
 import { drawerFrontPanelGeometry, drawerPanelInsetPx, elevationFrameInsetPx, isShakerElevationStyle, shakerFacePanelGeometry } from "@/lib/elevationFrameGeometry";
 import { isCustomCabinetProfile } from "@/lib/customCabinetProfiles";
 import { resolveCustomCabinetRender } from "@/lib/customCabinetRender";
@@ -136,6 +138,11 @@ interface Props {
   mosaicFloor?: import("./MosaicFloorField").MosaicFloorFieldInput | null;
   /** Hide cabinet and appliance master codes in customer-facing protected documents. */
   showProductCodes?: boolean;
+  /**
+   * Architectural dimension strings. On in the wall elevation. The corner view
+   * turns this off so the two receding walls keep their full width.
+   */
+  dimensionOverlay?: boolean;
 }
 
 export type ElevationTrimRun = { start: number; end: number; level: number; anchorUid: string };
@@ -292,6 +299,7 @@ export function ElevationView({
   flooringPattern = null,
   mosaicFloor = null,
   showProductCodes = true,
+  dimensionOverlay = true,
 }: Props) {
   const { t } = useLanguage();
   const hw = resolveHardwareStyle(hardwareStyleId);
@@ -339,6 +347,7 @@ export function ElevationView({
   const ref = useRef<HTMLDivElement>(null);
   const wallInnerRef = useRef<HTMLDivElement>(null);
   const [ppi, setPpi] = useState(4);
+  const [showDimensions, setShowDimensions] = useState(true);
   const PADDING = 40;
 
   // Rendering mode toggle: "realistic" (staggered planks, veining, metallic faucet)
@@ -399,21 +408,28 @@ export function ElevationView({
   // Only show cabinets that actually sit on the wall being viewed, so other
   // walls' cabinets don't bleed into this elevation.
   const onThisWall = elevationCabinets.filter((c) => cabinetWall(c, room) === side);
+  const dimensionsOn = dimensionOverlay && showDimensions;
+  const dimensionPlan = elevationDimensionPlan(room, elevationCabinets, side);
+  const dimensionChrome = elevationDimensionChrome(dimensionPlan, ppi, dimensionsOn);
+  const sideGutter = dimensionChrome.side;
+  const topGutter = dimensionChrome.top;
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
-      const availW = el.clientWidth - PADDING * 2;
-      const availH = el.clientHeight - PADDING * 2;
-      const fitPpi = Math.min(availW / planSpan, availH / WALL_TOTAL_HEIGHT);
-      setPpi(Math.max(1.5, Math.min(fitPpi, 7)));
+      // Leave the wall switcher and the dimension gutters outside the cabinet faces.
+      const availW = dimensionsOn ? el.clientWidth - sideGutter * 2 - 8 : el.clientWidth - PADDING * 2;
+      const availH = dimensionsOn ? el.clientHeight - 112 - topGutter - PADDING : el.clientHeight - PADDING * 2;
+      const fitPpi = Math.min(Math.max(availW, 1) / planSpan, Math.max(availH, 1) / WALL_TOTAL_HEIGHT);
+      const next = Math.max(1.5, Math.min(fitPpi, 7));
+      setPpi((current) => (Math.abs(current - next) < 0.05 ? current : next));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [planSpan, WALL_TOTAL_HEIGHT]);
+  }, [planSpan, WALL_TOTAL_HEIGHT, dimensionsOn, sideGutter, topGutter]);
 
   const wallPxW = planSpan * ppi;
   const wallPxH = WALL_TOTAL_HEIGHT * ppi;
@@ -1189,8 +1205,8 @@ export function ElevationView({
           left: "50%",
           top: "50%",
           transform: "translate(-50%, -50%)",
-          width: wallPxW,
-          height: wallPxH + PADDING,
+          width: wallPxW + sideGutter * 2,
+          height: wallPxH + PADDING + topGutter,
         }}
       >
         {/* Floor plane */}
@@ -1199,9 +1215,11 @@ export function ElevationView({
           if (mosaicFloor) {
             return (
               <div
-                className="absolute left-0 right-0 overflow-hidden"
+                className="absolute overflow-hidden"
                 data-testid="elevation-mosaic-floor"
                 style={{
+                  left: sideGutter,
+                  width: wallPxW,
                   bottom: 0,
                   height: PADDING,
                   borderTop: `2px solid color-mix(in srgb, ${fm.fill} 50%, #000000)`,
@@ -1215,8 +1233,10 @@ export function ElevationView({
             // Simplified: flat color strip, no pattern
             return (
               <div
-                className="absolute left-0 right-0 pointer-events-none"
+                className="absolute pointer-events-none"
                 style={{
+                  left: sideGutter,
+                  width: wallPxW,
                   bottom: 0,
                   height: PADDING,
                   background: fm.fill,
@@ -1277,8 +1297,10 @@ export function ElevationView({
 
           return (
             <div
-              className="absolute left-0 right-0 pointer-events-none"
+              className="absolute pointer-events-none"
               style={{
+                left: sideGutter,
+                width: wallPxW,
                 bottom: 0,
                 height: PADDING,
                 background: `linear-gradient(180deg, color-mix(in srgb, ${fm.fill} 92%, #ffffff) 0%, ${fm.fill} 35%, color-mix(in srgb, ${fm.fill} 88%, #000000) 100%)`,
@@ -1297,7 +1319,7 @@ export function ElevationView({
             style={{
               bottom: PADDING - 2,
               height: 8,
-              left: 0,
+              left: sideGutter,
               width: wallPxW,
               background: "linear-gradient(180deg, rgba(15,23,42,0.22) 0%, rgba(15,23,42,0) 100%)",
             }}
@@ -1312,7 +1334,7 @@ export function ElevationView({
           style={{
             width: wallPxW,
             height: wallPxH,
-            left: 0,
+            left: sideGutter,
             bottom: PADDING,
             background: "linear-gradient(180deg, #f2ede7 0%, #ede8e2 50%, #e8e3dd 100%)",
             borderLeft: "2px solid #1a2744",
@@ -2273,12 +2295,25 @@ export function ElevationView({
           );
         })}
             </div>
+        {dimensionsOn && (
+          <ElevationDimensions
+            plan={dimensionPlan}
+            pixelsPerInch={ppi}
+            sideGutter={sideGutter}
+            topGutter={topGutter}
+            floorPad={PADDING}
+            wallWidthPx={wallPxW}
+            wallHeightPx={wallPxH}
+            upperInside={dimensionChrome.upperInside}
+            mirror={mirror}
+          />
+        )}
       </div>{/* end centering wrapper */}
       {/* Wall switcher: flip the displayed wall straight from the elevation
           panel. Falls back to a static label when no handler is provided. */}
       {hideSwitcher ? null : onSelectWall ? (
         <div
-          className="absolute top-3 left-1/2 -translate-x-1/2 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-1 bg-white/85 px-1.5 py-1 rounded-full shadow-sm"
+          className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-full bg-white/85 px-1.5 py-1 shadow-sm"
           onClick={(e) => e.stopPropagation()}
         >
           <span className="px-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t("dt_ev_wall")}</span>
@@ -2310,10 +2345,38 @@ export function ElevationView({
               {custom.label?.trim() || `Wall ${index + 1}`}
             </button>
           ))}
+          {dimensionOverlay && (
+            <button
+              type="button"
+              data-testid="elevation-dimensions-toggle"
+              aria-pressed={showDimensions}
+              title={showDimensions ? t("dt_ev_dims_hide") : t("dt_ev_dims_show")}
+              onClick={() => setShowDimensions((shown) => !shown)}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                showDimensions ? "bg-[#1a2744] text-white" : "text-[#1a2744] hover:bg-[#1a2744]/10"
+              }`}
+            >
+              {t("dt_ev_dims")}
+            </button>
+          )}
         </div>
       ) : (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 text-xs font-medium text-[#1a2744] bg-white/80 px-3 py-1 rounded-full">
-          {t("dt_ev_wall_elevation", { wall: wallLabel })}
+        <div className="absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-[#1a2744]" onClick={(e) => e.stopPropagation()}>
+          <span>{t("dt_ev_wall_elevation", { wall: wallLabel })}</span>
+          {dimensionOverlay && (
+            <button
+              type="button"
+              data-testid="elevation-dimensions-toggle"
+              aria-pressed={showDimensions}
+              title={showDimensions ? t("dt_ev_dims_hide") : t("dt_ev_dims_show")}
+              onClick={() => setShowDimensions((shown) => !shown)}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                showDimensions ? "bg-[#1a2744] text-white" : "text-[#1a2744] hover:bg-[#1a2744]/10"
+              }`}
+            >
+              {t("dt_ev_dims")}
+            </button>
+          )}
         </div>
       )}
 

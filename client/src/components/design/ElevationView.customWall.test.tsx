@@ -78,10 +78,11 @@ describe("ElevationView drawn wall runs", () => {
     const markup = renderCustomElevation();
 
     // The server render defaults to four pixels per inch: the 120" measured
-    // wall is 480px wide. Its saved 108" height cannot exceed the room's one
-    // 96" ceiling, so the wall box is 384px tall, exactly like a standard wall.
-    expect(markup).toContain("width:480px;height:424px");
-    expect(markup).toContain("height:384px");
+    // wall is 480px wide and, because the saved 108" height cannot exceed the
+    // room's 96" ceiling, 384px tall. Dimension gutters sit beside that box,
+    // so the centered wrapper is wider than the wall itself.
+    expect(markup).toContain("width:480px;height:384px");
+    expect(markup).toContain('data-testid="elevation-dimensions"');
     expect(markup).not.toContain("height:432px");
     // Base starts at 18" and is 24" wide; upper starts at 54" and is 30".
     expect(markup).toContain("left:72px;width:96px");

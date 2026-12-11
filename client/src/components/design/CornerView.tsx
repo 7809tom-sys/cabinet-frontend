@@ -104,7 +104,7 @@ export function CornerView({
             style={{ transform: "rotateY(38deg)", backfaceVisibility: "hidden" }}
           >
             <div className="absolute inset-0" style={{ transform: "scaleX(-1)" }}>
-              <ElevationView {...sharedProps} wall={left} mirror hideSwitcher seamCabinets={seamForLeft} />
+              <ElevationView {...sharedProps} wall={left} mirror hideSwitcher dimensionOverlay={false} seamCabinets={seamForLeft} />
             </div>
             {/* Distance shade: wall darkens toward the far (left) edge so faces
                 read as receding. */}
@@ -121,7 +121,7 @@ export function CornerView({
             className="absolute inset-y-0 right-0 w-1/2 origin-left overflow-hidden"
             style={{ transform: "rotateY(-38deg)", backfaceVisibility: "hidden" }}
           >
-            <ElevationView {...sharedProps} wall={right} hideSwitcher seamCabinets={seamForRight} />
+            <ElevationView {...sharedProps} wall={right} hideSwitcher dimensionOverlay={false} seamCabinets={seamForRight} />
             {/* Distance shade: lit near the seam, darkening toward far (right) edge. */}
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/10 via-transparent to-[#1a2744]/28" />
             {/* Ambient-occlusion at the seam edge (left) where the two walls meet. */}
