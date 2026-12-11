@@ -21218,20 +21218,23 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 </Button>
               )}
               {!measureMode && (
-                <Button
-                  type="button"
-                  data-testid="tablet-cabinet-lock-toggle"
-                  variant={selectedCab.locked ? "default" : "outline"}
-                  size="sm"
-                  className={`h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold ${selectedCab.locked ? "bg-amber-600 text-white hover:bg-amber-700" : ""}`}
-                  aria-pressed={Boolean(selectedCab.locked)}
-                  aria-label={selectedCab.locked ? `Unlock ${selectedCab.masterCode}` : `Lock ${selectedCab.masterCode}`}
-                  title={selectedCab.locked ? "Unlock this cabinet so it can be moved or edited" : "Lock this cabinet in place and protect its attributes"}
-                  onClick={() => toggleCabinetLock(selectedCab.uid)}
-                >
-                  {selectedCab.locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
-                  {selectedCab.locked ? "Unlock" : "Lock"}
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      data-testid="tablet-cabinet-lock-toggle"
+                      variant={selectedCab.locked ? "default" : "outline"}
+                      size="sm"
+                      className={`h-8 w-8 shrink-0 p-0 ${selectedCab.locked ? "bg-amber-600 text-white hover:bg-amber-700" : ""}`}
+                      aria-pressed={Boolean(selectedCab.locked)}
+                      aria-label={selectedCab.locked ? `Unlock ${selectedCab.masterCode}` : `Lock ${selectedCab.masterCode}`}
+                      onClick={() => toggleCabinetLock(selectedCab.uid)}
+                    >
+                      {selectedCab.locked ? <Lock className="h-3.5 w-3.5" aria-hidden="true" /> : <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{selectedCab.locked ? "Unlock" : "Lock"}</TooltipContent>
+                </Tooltip>
               )}
               {!isMobile && !measureMode && (
                 <Button
