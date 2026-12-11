@@ -121,7 +121,8 @@ describe("one-wall Auto-Design keeps the run continuous", () => {
     expect(between.every((entry) => isFillerItem(entry.item))).toBe(true);
     expect(between[0]!.end).toBeCloseTo(fridgeStart, 2);
     expect(between[0]!.item.styleId).toBe(390019);
-    expect(between[0]!.item.height).toBeGreaterThan(60);
+    // Tom, Dec 10 2026: "the base filler should only be 34.5 inch tall"; the bridge board covers the top.
+    expect(between[0]!.item.height).toBe(34.5);
     const pantry = result.placed.find((item) => item.masterCode === "U249624");
     expect(pantry, "a 144 in wall has no free 24 in end once the appliances are seated").toBeUndefined();
     const finding = result.reviewFindings.find((entry) => entry.code === "tall-cabinet-blocked");
@@ -227,7 +228,7 @@ describe("an L-shape with the refrigerator at the left wall end", () => {
     const besidePanel = baseAroundFridge.filter((entry) => isFillerItem(entry.item) && entry.end <= panel.start + 0.05 && entry.start >= fridgeStart - 0.05);
     expect(besidePanel.length).toBeGreaterThan(0);
     expect(besidePanel.every((entry) => entry.item.styleId === 390019)).toBe(true);
-    expect(besidePanel[0]!.item.height).toBeGreaterThan(60);
+    expect(besidePanel[0]!.item.height).toBe(34.5);
   });
 });
 

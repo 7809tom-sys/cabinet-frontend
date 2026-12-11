@@ -100,6 +100,9 @@ import { slideRunsTowardInsideCorners } from "./autoDesignSlideRunsToCorner";
 import { isBannedAutoDesignFiller } from "./catalogFiller";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "./autoDesignBannedFillerGuard";
 import { trimRefrigeratorWallSide } from "./autoDesignRefrigeratorWallSide";
+import { matchUpperFillersToBaseFillers } from "./autoDesignUpperFillerMatch";
+import { enforceUpperFillerLimit } from "./autoDesignUpperFillerLimit";
+import { fillGapsUnderOneAndAHalf } from "./subOneAndHalfFiller";
 import { cornerFirstWasPulled, describeCornerFirst, pickCornerFirst } from "./cornerFirst";
 import {
   autoDesignInsideCornerReservations,
@@ -164,6 +167,7 @@ import {
   type SinkFixture,
   type WallOpening,
   type WallSide,
+  formatInches,
 } from "./design";
 
 export type AutoDesignSeatedCorner = {
@@ -2849,6 +2853,18 @@ export function runAutoDesignLayout(rawArgs: {
   notes.push(...matchedLast.notes.filter((note) => !notes.includes(note)));
   reviewFindings.push(...matchedLast.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
     && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
+  // Tom, Dec 10 2026: no upper filler over 1 1/2 in because the line sells no wall cabinet at a base's
+  // width. Such a base becomes two stocked bases with matching stocked uppers; else the review says so.
+  {
+    const limited = enforceUpperFillerLimit({
+      placed: working, room, openings: workingOpenings, baseCatalog: args.baseCatalog, wallCatalog: args.wallCatalog,
+      heightIn: upperResult.heightUsedIn, styleId: args.styleId, makeUid,
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+    });
+    working = limited.placed;
+    notes.push(...limited.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...limited.findings);
+  }
   const besideMicrowave = closeOverRangeMicrowaveSideGaps({
     placed: working,
     room,
@@ -2974,6 +2990,34 @@ export function runAutoDesignLayout(rawArgs: {
       severity: "warning",
       title: `${tall.masterCode} was not placed`,
       detail: `${tall.masterCode} would have overlapped ${hit.cabinet.masterCode}, so it was left off the plan. A tall cabinet needs a free span of its own; nothing was hidden behind the refrigerator.`,
+    });
+  }
+  // Tom, Dec 10 2026: a base filler gets the matching upper filler above it when the run has
+  // uppers, so the wall cabinets line up with the bases. The bridge and refrigerator cap keep
+  // their own boards; nothing is moved.
+  {
+    const upperMatch = matchUpperFillersToBaseFillers({ placed: working, room, fillers: catalogFillers, makeUid, styleId: args.styleId, wallIds: runWalls });
+    if (upperMatch.added.length || upperMatch.notes.length) {
+      working = upperMatch.placed;
+      notes.push(...upperMatch.notes.filter((note) => !notes.includes(note)));
+    }
+  }
+  // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
+  // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
+  // review list instead of being dropped silently. The fillers it can place are left to the commit.
+  let dryRunUid = 0;
+  const narrowSeams = fillGapsUnderOneAndAHalf({ placed: working, room, fillers: catalogFillers, makeUid: () => `narrow-seam-dry-run-${++dryRunUid}`, styleId: args.styleId });
+  for (const seam of narrowSeams.skipped) {
+    if (!notes.includes(seam.note)) notes.push(seam.note);
+    reviewFindings.push({
+      ruleId: "sub-one-and-half-filler",
+      code: "narrow-seam-left-open",
+      severity: "warning",
+      title: `A ${formatInches(seam.gapIn)} gap beside ${seam.leftCode} and ${seam.rightCode} was left open`,
+      detail: seam.note,
+      wallLabel: (wallNames[seam.wall] as WallLabel | undefined) ?? null,
+      cabinetUid: seam.leftUid,
+      cabinetCode: seam.leftCode,
     });
   }
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));

@@ -8,9 +8,9 @@
  * on the upper run, when the wall cabinets stop short of that panel, gets a wall
  * filler the way the run beside an over-the-range microwave does.
  *
- * The half inch between the refrigerator and its end panel is filled too. The
- * wall bridge board covers only the top of that slot, so the base (and the
- * band under the bridge board) would otherwise show the wall. A gap beside the
+ * The half inch between the refrigerator and its end panel is filled too, with a
+ * 34.5" base board (Tom, Dec 10 2026); the wall bridge board covers the top of
+ * that slot. A gap beside the
  * range or the over-range microwave is left to those passes. Nothing is added
  * at a bare wall end that does not touch the refrigerator.
  */
@@ -296,24 +296,15 @@ function newFiller(input: {
   const spot = wallPlacementAt(input.start, input.width, depth, input.wall as WallSide, input.room);
   if (!spot) return null;
   const ownerHeight = Number(input.owner.height);
-  let height = input.layer === "wall"
+  const height = input.layer === "wall"
     ? (Number.isFinite(ownerHeight) && ownerHeight > 0 && input.owner.placement === "wall" ? ownerHeight : 30)
     : (Number.isFinite(ownerHeight) && ownerHeight > 0 && input.owner.placement === "base" ? ownerHeight : 34.5);
   const mountBottom = input.layer === "wall"
     ? (input.owner.placement === "wall" && input.owner.mountBottom != null ? input.owner.mountBottom : 54)
     : 0;
-  if (input.layer === "base" && input.fridgePanelSeam) {
-    const panel = isRefrigeratorEndPanel(input.owner) ? input.owner : null;
-    const panelHeight = Number(panel?.height) > 20 ? Number(panel?.height) : 84;
-    const ceiling = input.placed.reduce((limit, item) => {
-      if (cabinetWall(item, input.room) !== input.wall) return limit;
-      if ((Number(item.mountBottom) || 0) <= 20) return limit;
-      const span = spanOf(item, input.wall, input.room);
-      if (span.end <= input.start + COLLISION_EPSILON_IN || span.start >= input.start + input.width - COLLISION_EPSILON_IN) return limit;
-      return Math.min(limit, Number(item.mountBottom) || limit);
-    }, panelHeight);
-    if (ceiling >= 30) height = ceiling;
-  }
+  // Tom, Dec 10 2026, 9:59 PM ET: "the base filler should only be 34.5 inch tall". The
+  // half-inch board between the refrigerator and its end panel is a base filler like any
+  // other; it is never stretched up to the bridge board (that read as a tall strip).
   return {
     uid: input.makeUid(),
     cabinetId: stock.id,
