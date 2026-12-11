@@ -196,7 +196,7 @@ describe("designer toolbar layout", () => {
 	  });
 
 	  it("keeps mobile Door & hardware editing direct without a large layout graphic", () => {
-    const sheetStart = source.indexOf("{isMobile && selectedCab && !drawMode && !measureMode && !sinkFlowCoversSelectedCabinetSheet(");
+    const sheetStart = source.indexOf("{isMobile && selectedCab && !drawMode && !measureMode && !sinkFlowCoversSelectedCabinetSheet({");
     const sheetEnd = source.indexOf("<WallPicker", sheetStart);
     const mobileCabinetSheet = source.slice(sheetStart, sheetEnd);
 
