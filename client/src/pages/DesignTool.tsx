@@ -21125,7 +21125,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         </div>
       )}
       {((!isMobile && selectedCab) || selectedOpening || drawMode) && !measureMode && !canvasOnly && (
-        <div data-testid="selected-cabinet-toolbar" className="border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-1 flex items-center gap-1.5 flex-wrap shrink-0 max-h-16 overflow-y-auto lg:flex-nowrap lg:overflow-x-auto lg:overflow-y-hidden lg:scrollbar-none lg:[&>*]:shrink-0">
+        <div data-testid="selected-cabinet-toolbar" className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-1">
           {selectedCab && !drawMode && !isMobile && (
             <>
               {/* Cabinet image — click to open the Door & Drawer Layout popover */}
@@ -21262,18 +21262,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   <Wrench className="h-3.5 w-3.5" /> Attributes
                 </Button>
               )}
-              <Button
-                type="button"
-                size="sm"
-                data-testid="selected-cabinet-save-design"
-                className="h-8 shrink-0 gap-1 bg-[#1a2744] px-2.5 text-xs font-semibold text-white hover:bg-[#24375f]"
-                title={currentSavedDesignId != null ? "Update this saved design" : "Save this design"}
-                aria-label={currentSavedDesignId != null ? "Update design" : "Save design"}
-                disabled={placed.length === 0}
-                onClick={() => setSaveSignal((n) => n + 1)}
-              >
-                <Save className="h-3.5 w-3.5" /> {currentSavedDesignId != null ? "Update design" : "Save design"}
-              </Button>
               {selectedCab.masterTracTowerId && (
                 <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold" data-testid="edit-mastertrac-tower" onClick={() => {
                   const current = towerConfigFromPlacements(placedRef.current, selectedCab.masterTracTowerId!);
@@ -21467,7 +21455,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 </>
               )}
               {!isMobile && (
-                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="ml-auto flex min-w-0 max-w-full basis-full items-center overflow-x-auto lg:basis-auto lg:!shrink" />
+                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="flex w-full min-w-0 basis-full flex-wrap items-center gap-1" />
               )}
             </>
           )}
@@ -21490,7 +21478,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
       {isMobile && selectedCab && !drawMode && !measureMode && !canvasOnly && (
         <div data-testid="mobile-selected-cabinet-toolbar" className="flex shrink-0 items-center border-b border-[#d4a75a]/40 bg-[#f7f5f0] px-1 py-0.5">
-          <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="min-w-0 flex-1 overflow-x-auto" />
+          <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="flex min-w-0 flex-1 flex-wrap items-center gap-1" />
         </div>
       )}
 
