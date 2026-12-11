@@ -100,6 +100,7 @@ import { slideRunsTowardInsideCorners } from "./autoDesignSlideRunsToCorner";
 import { isBannedAutoDesignFiller } from "./catalogFiller";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "./autoDesignBannedFillerGuard";
 import { trimRefrigeratorWallSide } from "./autoDesignRefrigeratorWallSide";
+import { matchUpperFillersToBaseFillers } from "./autoDesignUpperFillerMatch";
 import { fillGapsUnderOneAndAHalf } from "./subOneAndHalfFiller";
 import { cornerFirstWasPulled, describeCornerFirst, pickCornerFirst } from "./cornerFirst";
 import {
@@ -2977,6 +2978,16 @@ export function runAutoDesignLayout(rawArgs: {
       title: `${tall.masterCode} was not placed`,
       detail: `${tall.masterCode} would have overlapped ${hit.cabinet.masterCode}, so it was left off the plan. A tall cabinet needs a free span of its own; nothing was hidden behind the refrigerator.`,
     });
+  }
+  // Tom, Dec 10 2026: a base filler gets the matching upper filler above it when the run has
+  // uppers, so the wall cabinets line up with the bases. The bridge and refrigerator cap keep
+  // their own boards; nothing is moved.
+  {
+    const upperMatch = matchUpperFillersToBaseFillers({ placed: working, room, fillers: catalogFillers, makeUid, styleId: args.styleId, wallIds: runWalls });
+    if (upperMatch.added.length || upperMatch.notes.length) {
+      working = upperMatch.placed;
+      notes.push(...upperMatch.notes.filter((note) => !notes.includes(note)));
+    }
   }
   // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
   // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
