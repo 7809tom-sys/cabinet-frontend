@@ -114,14 +114,14 @@
   }
 }
 
-/* On wide desktop Designer pages, keep primary controls in one compact,
-   horizontally scrollable rail instead of consuming a second screen row. */
+/* On wide desktop Designer pages, keep primary controls on one row.
+   Anything that does not fit is parked in More tools. The bar does not scroll. */
 @media (min-width: 1280px) {
   .designer-top-toolbar:not([data-tablet-workspace="true"]) {
     flex-wrap: nowrap;
     gap: 2px;
     padding-block: 2px;
-    overflow-x: auto;
+    overflow-x: hidden;
     scrollbar-width: none;
     /* This rail scrolls sideways. Without a positioned ancestor, the
        absolutely positioned screen-reader-only labels inside its buttons

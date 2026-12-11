@@ -36,7 +36,8 @@ describe("compact Designer top toolbar", () => {
     expect(css).toContain("padding-inline: 5px");
     expect(css).toContain("--designer-toolbar-control-height: 30px");
     expect(css).toContain(".designer-toolbar-title");
-    expect(css).toContain("overflow-x: auto");
+    expect(css).toContain("overflow-x: hidden");
+    expect(css).not.toContain("overflow-x: auto");
   });
 
   it("scopes sizing to this toolbar and preserves tablet touch-target heights", () => {
