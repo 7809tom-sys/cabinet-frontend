@@ -24158,58 +24158,71 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             </div>
             <p className="mt-1 text-[10px] leading-snug">Drag individual dimensioned boards from the left catalog to the floor plan, or configure connected bays here. March 2022 List is a reference, not checkout. Counted cleats and cup packs appear in the materials below; screws and anchors need site-specific verification.</p>
           </div> : <>
-          <div className="px-3 py-2 border-b border-border shrink-0 flex items-center gap-2">
-            {/* Compact door style badge — replaces the large hero image to save vertical space */}
+          <div className="shrink-0 border-b border-border px-3 py-2" data-testid="pricing-door-card">
             {activeStyle ? (
-              <>
+              <div className="flex items-start gap-2.5">
                 <DoorStyleSwatch
                   style={{ ...activeStyle, aliasName: activeStyleName }}
-                  className="h-10 w-10 rounded border border-border shrink-0 object-contain"
+                  className="h-16 w-14 rounded border border-border object-contain"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{t("dt_bs_door_sample")}</div>
-                  <div className="truncate text-xs font-bold">{activeStyleName}</div>
+                  <div data-testid="pricing-door-name" className="text-sm font-semibold leading-snug text-foreground">{activeStyleName}</div>
                   {(activeStyle.doorStyle || activeStyle.finish || activeStyle.color) && (
-                    <div className="truncate text-[10px] text-muted-foreground">
-                      {[activeStyle.doorStyle, activeStyle.color || activeStyle.finish].filter(Boolean).join(" \u00b7 ")}
+                    <div className="text-[11px] leading-snug text-muted-foreground" title={[activeStyle.doorStyle, activeStyle.color || activeStyle.finish].filter(Boolean).join(" · ")}>
+                      {[activeStyle.doorStyle, activeStyle.color || activeStyle.finish].filter(Boolean).join(" · ")}
                     </div>
                   )}
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="sample-door-compare-trigger"
+                      onClick={() => setSampleDoorCompareOpen(true)}
+                      aria-haspopup="dialog"
+                      title="Compare the sample door photograph with a large render of this door"
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-[#a87f33]/50 bg-[#fffaf1] px-2 text-[11px] font-semibold text-[#765416] transition hover:bg-amber-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
+                    >
+                      <Columns3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      Sample door
+                    </button>
+                    {(activeStyle.boxConstruction || activeStyle.doorPanelType || activeStyle.drawerConstruction || activeStyle.hardware || activeStyle.profileNotes) && (
+                      <button
+                        type="button"
+                        data-testid="catalog-style-specifications-trigger"
+                        aria-label="Open catalog specifications"
+                        onClick={() => { setCatalogSpecificationsItem(null); setCatalogSpecificationsOpen(true); }}
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-[#b98d3e]/60 bg-white px-2 text-[11px] font-semibold text-[#634b20] transition hover:bg-[#fff4d8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744] active:scale-95"
+                      >
+                        <FileText className="h-3.5 w-3.5" /> Specs
+                      </button>
+                    )}
+                  </div>
+                  {(distributorLabels ?? []).length > 1 && !(roomType === "bathroom" && paletteType === "vanity") && (!isTabletWorkspace || paletteType !== "closetparts") && (
+                    <p data-testid="pricing-door-sold-by" className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                      {catalogDistributorScopeId != null
+                        ? <>Sold by {distributorLabels?.find((distributor) => distributor.id === catalogDistributorScopeId)?.name ?? "this distributor"}</>
+                        : "All distributors"}
+                      {" · "}
+                      <button
+                        type="button"
+                        data-testid="pricing-door-change-distributor"
+                        className="font-semibold text-[#1a2744] underline decoration-[#1a2744]/40 underline-offset-2 hover:decoration-[#1a2744]"
+                        onClick={() => {
+                          if (panelDrawerMode) setMobilePanel("catalog");
+                          window.setTimeout(() => {
+                            document.querySelector<HTMLElement>('[data-testid="catalog-distributor-picker"] button')?.click();
+                          }, panelDrawerMode ? 180 : 0);
+                        }}
+                      >
+                        Change
+                      </button>
+                    </p>
+                  )}
                 </div>
-              </>
+              </div>
             ) : (
               <span className="text-xs text-muted-foreground">{t("dt_bs_select_finish_preview")}</span>
             )}
-            {/* The sample photograph above is 40px. This opens the same picture
-                at full size beside a render of the same door. */}
-            {activeStyle ? (
-              <button
-                type="button"
-                data-testid="sample-door-compare-trigger"
-                onClick={() => setSampleDoorCompareOpen(true)}
-                aria-haspopup="dialog"
-                title="Compare the sample door photograph with a large render of this door"
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-[#a87f33]/50 bg-[#fffaf1] px-2 text-[10px] font-semibold text-[#765416] transition hover:bg-amber-100 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744]"
-              >
-                <Columns3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Sample door</span>
-              </button>
-            ) : null}
           </div>
-
-	          {activeStyle && (activeStyle.boxConstruction || activeStyle.doorPanelType || activeStyle.drawerConstruction || activeStyle.hardware || activeStyle.profileNotes) && (
-	            <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-md border border-[#d8c7a1] bg-[#fffaf0] px-2.5 py-1.5 text-[10px] text-[#49381a]" data-testid="catalog-style-specifications">
-	              <span className="min-w-0 truncate font-medium">Manufacturer construction details are available for {activeStyleName ?? "this cabinet style"}.</span>
-	              <button
-	                type="button"
-	                data-testid="catalog-style-specifications-trigger"
-	                aria-label="Open catalog specifications"
-	                onClick={() => { setCatalogSpecificationsItem(null); setCatalogSpecificationsOpen(true); }}
-	                className="inline-flex shrink-0 items-center gap-1 rounded border border-[#b98d3e]/60 bg-white px-2 py-1 text-[10px] font-semibold text-[#634b20] transition hover:bg-[#fff4d8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a2744] active:scale-95"
-	              >
-	                <FileText className="h-3.5 w-3.5" /> Specs
-	              </button>
-	            </div>
-	          )}
           {/* Door style & pricing picker: collapses into an accordion once a door
               style is chosen so it stops dominating the panel (esp. on mobile).
               The header summarizes the active style + tier when collapsed. The
@@ -24217,9 +24230,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           <SheetSection
             id="door-style-picker-card"
             className="border-b border-border shrink-0"
+            plainTitle
             title={
               styleId
-                ? `${t("dt_bs_door_section")} · ${activeStyleName ?? ""} · ${tier === "Wholesale" ? t("dt_bs_wholesale") : tier === "Homeowner" ? t("dt_bs_homeowner") : t("dt_bs_contractor")}`
+                ? `${activeStyleName ?? "Door"} · ${tier === "Wholesale" ? t("dt_bs_wholesale") : tier === "Homeowner" ? t("dt_bs_homeowner") : t("dt_bs_contractor")} pricing`
                 : t("dt_bs_door_section_none")
             }
             collapsed={sheetCollapsed("door-style-picker", styleId != null)}
@@ -28644,7 +28658,7 @@ function TrimQtyStepper({
 }
 
 function SheetSection({
-  title, count, collapsed, onToggle, children, className, id,
+  title, count, collapsed, onToggle, children, className, id, plainTitle = false,
 }: {
   title: string;
   count?: number;
@@ -28653,6 +28667,8 @@ function SheetSection({
   children: React.ReactNode;
   className?: string;
   id?: string;
+  /** One readable line, with the full wording in a tooltip when it is cut off. */
+  plainTitle?: boolean;
 }) {
   return (
     <div id={id} className={className}>
@@ -28660,10 +28676,11 @@ function SheetSection({
         type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
+        title={title}
         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/50"
       >
-        <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {title}
+        <span className={`flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold ${plainTitle ? "text-foreground" : "uppercase tracking-wider text-muted-foreground"}`}>
+          <span className="min-w-0 truncate">{title}</span>
           {typeof count === "number" && count > 0 && (
             <span className="inline-flex items-center rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-foreground/70">
               {count}
