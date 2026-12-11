@@ -1,62 +1,50 @@
-import { useEffect, useRef } from "react";
+import { useState } from "react";
+import { useLocation } from "wouter";
+import {
+  STORE_EMBED_SANDBOX,
+  storeEmbedAllowedOnPath,
+  storeEmbedFrameDocument,
+} from "@/lib/storeEmbedRoutes";
 
 /**
- * Mount an affiliate's published third-party widget snippet on their storefront.
+ * An affiliate's published third-party widget (chat, reviews, booking).
  *
- * Why this is not just `dangerouslySetInnerHTML`: scripts injected via innerHTML
- * are inert — the browser will not execute them. Widget providers ship a
- * <script> tag as the install mechanism, so to make those work we parse the
- * snippet and re-create each <script> element via document.createElement, which
- * the browser does execute.
- *
- * Trust model: this only ever renders `embedCode`, the snippet the affiliate
- * explicitly published for their own store, validated on the server. It runs on
- * the storefront page (same origin as the store) because that is what widgets
- * require; the isolated sandbox is used for the dashboard *preview* stage so
- * misbehaving snippets are caught before they get here.
+ * It runs SEALED: inside a sandboxed frame with its own blank origin, never in
+ * our page. From there it cannot read the sign-in session, browser storage,
+ * cookies or anything on the page, and cannot call our API as the visitor.
+ * It only appears on public shop pages (see storeEmbedRoutes.ts), in a fixed
+ * corner panel the visitor can hide.
  */
 export function StorefrontEmbed({ code }: { code?: string | null }) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [location] = useLocation();
+  const [open, setOpen] = useState(true);
+  const snippet = (code ?? "").trim();
+  const pathname = typeof window !== "undefined" ? window.location.pathname : location;
 
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const snippet = (code ?? "").trim();
-    host.innerHTML = "";
-    if (!snippet) return;
+  if (!snippet || !storeEmbedAllowedOnPath(pathname)) return null;
 
-    // Parse in an inert document so nothing executes during parsing.
-    const parsed = new DOMParser().parseFromString(
-      `<div id="cd-embed-root">${snippet}</div>`,
-      "text/html"
-    );
-    const root = parsed.getElementById("cd-embed-root");
-    if (!root) return;
-
-    const injected: HTMLScriptElement[] = [];
-
-    Array.from(root.childNodes).forEach((node) => {
-      if (node.nodeName.toLowerCase() === "script") {
-        const original = node as HTMLScriptElement;
-        // Recreate the script so the browser actually runs it.
-        const script = document.createElement("script");
-        Array.from(original.attributes).forEach((attr) =>
-          script.setAttribute(attr.name, attr.value)
-        );
-        if (original.textContent) script.textContent = original.textContent;
-        host.appendChild(script);
-        injected.push(script);
-      } else {
-        host.appendChild(node.cloneNode(true));
-      }
-    });
-
-    return () => {
-      injected.forEach((s) => s.remove());
-      if (host) host.innerHTML = "";
-    };
-  }, [code]);
-
-  if (!code) return null;
-  return <div ref={hostRef} data-storefront-embed="" />;
+  return (
+    <div
+      className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-1"
+      data-testid="store-embed-panel"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="rounded-full border bg-background/95 px-2.5 py-0.5 text-xs text-muted-foreground shadow-sm hover:text-foreground"
+      >
+        {open ? "Hide store widget" : "Show store widget"}
+      </button>
+      {open ? (
+        <iframe
+          title="Store widget"
+          sandbox={STORE_EMBED_SANDBOX}
+          srcDoc={storeEmbedFrameDocument(snippet)}
+          referrerPolicy="no-referrer"
+          className="h-[min(560px,70vh)] w-[min(380px,calc(100vw-2rem))] rounded-lg border-0 bg-transparent"
+        />
+      ) : null}
+    </div>
+  );
 }
