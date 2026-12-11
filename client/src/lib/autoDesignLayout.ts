@@ -101,6 +101,7 @@ import { isBannedAutoDesignFiller } from "./catalogFiller";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "./autoDesignBannedFillerGuard";
 import { trimRefrigeratorWallSide } from "./autoDesignRefrigeratorWallSide";
 import { matchUpperFillersToBaseFillers } from "./autoDesignUpperFillerMatch";
+import { enforceUpperFillerLimit } from "./autoDesignUpperFillerLimit";
 import { fillGapsUnderOneAndAHalf } from "./subOneAndHalfFiller";
 import { cornerFirstWasPulled, describeCornerFirst, pickCornerFirst } from "./cornerFirst";
 import {
@@ -2852,6 +2853,18 @@ export function runAutoDesignLayout(rawArgs: {
   notes.push(...matchedLast.notes.filter((note) => !notes.includes(note)));
   reviewFindings.push(...matchedLast.findings.filter((finding) => !reviewFindings.some((seen) => seen.ruleId === finding.ruleId
     && seen.code === finding.code && seen.title === finding.title && seen.detail === finding.detail)));
+  // Tom, Dec 10 2026: no upper filler over 1 1/2 in because the line sells no wall cabinet at a base's
+  // width. Such a base becomes two stocked bases with matching stocked uppers; else the review says so.
+  {
+    const limited = enforceUpperFillerLimit({
+      placed: working, room, openings: workingOpenings, baseCatalog: args.baseCatalog, wallCatalog: args.wallCatalog,
+      heightIn: upperResult.heightUsedIn, styleId: args.styleId, makeUid,
+      wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
+    });
+    working = limited.placed;
+    notes.push(...limited.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...limited.findings);
+  }
   const besideMicrowave = closeOverRangeMicrowaveSideGaps({
     placed: working,
     room,
