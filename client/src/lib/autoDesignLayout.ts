@@ -2945,9 +2945,9 @@ export function runAutoDesignLayout(rawArgs: {
   }
   // The refrigerator tucks to a free wall end after the runs are packed, which
   // opens a few inches between the last base (or a tall pantry) and the
-  // refrigerator end panel. Close that seam, and the same seam on the upper
-  // run, with one catalog filler. The half inch between the panel and the
-  // refrigerator stays the appliance opening.
+  // refrigerator end panel, and a half inch between that panel and the
+  // refrigerator. Close both seams, and the same seams on the upper run, with
+  // one catalog filler in the design finish.
   const besideAppliance = closeGapsBesideAppliancesAndTalls({
     placed: working,
     room,

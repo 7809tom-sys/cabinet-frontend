@@ -5,6 +5,7 @@ import {
   countertopSurfaces,
   effectiveStyleId,
   adjacentCabinetForFiller,
+  architecturalTrimRenderStyleId,
   fillerRenderStyleId,
   isFillerItem,
   normalizeInstalledFillersToAdjacentCabinets,
@@ -132,6 +133,53 @@ describe("filler finish follows the cabinet it butts", () => {
     expect(isFillerItem(filler)).toBe(true);
     expect(isFillerItem({ masterCode: "WEP1596", description: "Wall end panel" })).toBe(false);
     expect(fillerRenderStyleId(filler, [pantry, filler], DEFAULT_ROOM, 9)).toBe(42);
+  });
+
+  it("paints a filler and an end panel in the current design finish when the only neighbor is an appliance that kept the old color", () => {
+    const dishwasher = item({
+      uid: "dw",
+      masterCode: "DW24",
+      description: "Dishwasher",
+      placement: "appliance",
+      width: 24,
+      styleId: 7,
+    });
+    const filler = item({
+      uid: "end-filler",
+      masterCode: "F342",
+      description: "Filler",
+      category: "Filler",
+      subCategory: "Filler",
+      x: 24,
+      width: 0.5,
+      styleId: 7,
+      fillerForCabinetUid: "dw",
+    });
+    const panel = item({
+      uid: "end-panel",
+      masterCode: "BEP3",
+      description: "Base end panel",
+      placement: "base",
+      x: 24.5,
+      width: 0.75,
+      height: 34.5,
+      styleId: 7,
+    });
+    const toe = item({
+      uid: "toe",
+      masterCode: "TK8",
+      description: "Toe kick",
+      category: "Accessory",
+      subCategory: "Toe kick",
+      x: 0,
+      width: 24,
+      height: 4.5,
+      styleId: 7,
+    });
+    expect(fillerRenderStyleId(filler, [dishwasher, filler], DEFAULT_ROOM, 99)).toBe(99);
+    expect(architecturalTrimRenderStyleId(panel, [dishwasher, panel], DEFAULT_ROOM, 99)).toBe(99);
+    expect(architecturalTrimRenderStyleId(toe, [dishwasher, toe], DEFAULT_ROOM, 99)).toBe(99);
+    expect(fillerRenderStyleId(filler, [dishwasher, filler], DEFAULT_ROOM, 99)).not.toBe(7);
   });
 });
 

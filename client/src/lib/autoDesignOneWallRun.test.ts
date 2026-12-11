@@ -114,10 +114,14 @@ describe("one-wall Auto-Design keeps the run continuous", () => {
     expect(cursor).toBeCloseTo(panel.start, 2);
   });
 
-  it("leaves the refrigerator's own side clearance, and does not hide the pantry inside the fridge", () => {
+  it("fills the half inch between the refrigerator and its end panel, and does not hide the pantry inside the fridge", () => {
     const fridgeStart = wallRunOffset(fridge, "top", room);
-    expect(fridgeStart - panel.end).toBeGreaterThan(0.2);
-    expect(fridgeStart - panel.end).toBeLessThanOrEqual(0.75);
+    const between = floor.filter((entry) => entry.start >= panel.end - 0.05 && entry.end <= fridgeStart + 0.05);
+    expect(between.length, between.map((entry) => entry.item.masterCode).join(",")).toBeGreaterThan(0);
+    expect(between.every((entry) => isFillerItem(entry.item))).toBe(true);
+    expect(between[0]!.end).toBeCloseTo(fridgeStart, 2);
+    expect(between[0]!.item.styleId).toBe(390019);
+    expect(between[0]!.item.height).toBeGreaterThan(60);
     const pantry = result.placed.find((item) => item.masterCode === "U249624");
     expect(pantry, "a 144 in wall has no free 24 in end once the appliances are seated").toBeUndefined();
     const finding = result.reviewFindings.find((entry) => entry.code === "tall-cabinet-blocked");
@@ -153,6 +157,77 @@ describe("one-wall Auto-Design keeps the run continuous", () => {
     const requirements = exposedPanelRequirements({ placed: result.placed, room, openings: result.openings });
     const onNarrow = requirements.filter((requirement) => requirement.cabinetUid === narrow.item.uid);
     expect(onNarrow).toEqual([]);
+  });
+});
+
+function rowOn(placed: readonly PlacedCabinet[], room: RoomData, wall: string, upper: boolean) {
+  return placed
+    .filter((item) => cabinetWall(item, room) === wall && (upper
+      ? item.placement === "wall" || item.placement === "tall" || (item.placement === "appliance" && (Number(item.mountBottom) || 0) > 20)
+      : item.placement === "base" || item.placement === "tall" || (item.placement === "appliance" && (Number(item.mountBottom) || 0) <= 20)))
+    .map((item) => {
+      const start = wallRunOffset(item, wall, room);
+      return { item, start, end: start + wallRunSpan(item, wall, room) };
+    })
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+function openSeams(entries: Array<{ item: PlacedCabinet; start: number; end: number }>) {
+  const seams: string[] = [];
+  for (let index = 1; index < entries.length; index += 1) {
+    const gap = entries[index]!.start - entries[index - 1]!.end;
+    if (gap > 0.125) seams.push(`${entries[index - 1]!.item.masterCode} to ${entries[index]!.item.masterCode} (${gap.toFixed(2)} in)`);
+  }
+  return seams;
+}
+
+describe("an L-shape with the refrigerator at the left wall end", () => {
+  const room = { width: 168, depth: 120, ceilingHeight: 96 } as RoomData;
+  let uid = 0;
+  const result = runAutoDesignLayout({
+    input: {
+      layoutType: "l-shape", originCorner: "left", runDirection: "right", wallCabinetHeightIn: 30,
+      sink: { wallLabel: "Wall 2", centerOffsetIn: 60 }, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
+      stove: { wallLabel: "Wall 1", centerOffsetIn: 110 }, dishwasherSide: "right", skipDishwasher: false,
+      refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36,
+      overRangeAnswer: "microwave-bridge", tallCabinets: null,
+      kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
+      intake: {
+        ...emptyAutoDesignIntake(), construction: "new", preferences: [], islandOrPeninsula: "none",
+        canMove: { electrical: true, plumbing: true, rangeHookup: true, sinkBase: true },
+      },
+    } as never,
+    room, openings: [],
+    baseCatalog: pack.base, wallCatalog: pack.wall, fillers: pack.accessory,
+    appliancePalette: appliancesForRoom("kitchen").map(applianceAsDesignCabinet),
+    refrigeratorCaps: mergeAutoDesignRefrigeratorCaps(pack.wall, pack.surround?.deepAbove ?? []),
+    refrigeratorEndPanels: pack.surround?.endPanels ?? [],
+    tallCatalog: pack.tall ?? [],
+    panelCatalog: [...pack.accessory, ...(pack.surround?.endPanels ?? [])],
+    styleId: 390019,
+    makeUid: () => `l-left-${++uid}`,
+  });
+  if (!result.ok) throw new Error(result.message);
+
+  it("fills every opening from the left wall, past the refrigerator, to the panel and the next cabinet", () => {
+    const fridge = result.placed.find((item) => isRefrigerator(item))!;
+    const wall = cabinetWall(fridge, room);
+    const base = rowOn(result.placed, room, wall, false);
+    const uppers = rowOn(result.placed, room, wall, true);
+    const fridgeStart = wallRunOffset(fridge, wall, room);
+    expect(fridgeStart, "the refrigerator sits on the left wall, or a filler closes that side").toBeLessThanOrEqual(0.125);
+    const panel = base.find((entry) => isPanelItem(entry.item) && entry.start >= fridgeStart)!;
+    const nextBase = base.find((entry) => entry.start >= panel.end - 0.05 && !isFillerItem(entry.item) && !isPanelItem(entry.item))!;
+    const baseAroundFridge = base.filter((entry) => entry.end <= nextBase.end + 0.05);
+    const nextUpper = uppers.find((entry) => entry.start >= panel.end - 0.05 && entry.item.placement === "wall" && !isFillerItem(entry.item) && !isPanelItem(entry.item));
+    const upperLimit = nextUpper ? nextUpper.end : panel.end + 36;
+    const uppersAroundFridge = uppers.filter((entry) => entry.start <= upperLimit + 0.05);
+    expect(openSeams(baseAroundFridge), `base ${baseAroundFridge.map((entry) => entry.item.masterCode).join(" ")}`).toEqual([]);
+    expect(openSeams(uppersAroundFridge), `uppers ${uppersAroundFridge.map((entry) => entry.item.masterCode).join(" ")}`).toEqual([]);
+    const besidePanel = baseAroundFridge.filter((entry) => isFillerItem(entry.item) && entry.end <= panel.start + 0.05 && entry.start >= fridgeStart - 0.05);
+    expect(besidePanel.length).toBeGreaterThan(0);
+    expect(besidePanel.every((entry) => entry.item.styleId === 390019)).toBe(true);
+    expect(besidePanel[0]!.item.height).toBeGreaterThan(60);
   });
 });
 
