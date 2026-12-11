@@ -44,7 +44,7 @@ import { isMilestoneCrystalGlass } from "@shared/crystalGlass";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, blindCornerRearCountertopExtensionIn, blindPullRange, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
+import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
 import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
 import { roomWallRunFrames } from "@/lib/design";
 import { removeIllegalFillers } from "@/lib/fillerPlacementRule";
@@ -6906,14 +6906,26 @@ export function addCabinet(
     // appliance face begins above the same 4½-inch recessed kick as adjacent
     // base cabinets, while its full catalog envelope remains authoritative.
     const toeKickHeight = THREE_D_TOE_KICK * INCH;
+    // A shallow recess in the design finish, strictly inside the appliance
+    // face. The old deep gray block was wider than the stainless front, so
+    // its end showed as a stray plinth beside the dishwasher.
+    const dishwasherKickDepth = 0.055;
     const dishwasherKick = new THREE.Mesh(
-      new THREE.BoxGeometry(Math.max(0.12, bodyWidth - 0.08), toeKickHeight, Math.max(0.12, bodyDepth - 0.25)),
-      new THREE.MeshStandardMaterial({ color: "#302820", roughness: 0.78 }),
+      new THREE.BoxGeometry(Math.max(0.12, bodyWidth - 0.2), toeKickHeight, dishwasherKickDepth),
+      new THREE.MeshStandardMaterial({
+        color: hasSelectedToeKickFinish ? color : "#211f1c",
+        roughness: hasSelectedToeKickFinish ? 0.48 : 0.82,
+        metalness: 0.01,
+      }),
     );
     // Unlike a base carcass, a dishwasher's 34½-inch envelope already starts
     // at floor level, so its recessed support is positioned inside that full
     // appliance height and still spans exactly floor-to-4½ inches.
-    dishwasherKick.position.set(0, -bodyHeight / 2 + toeKickHeight / 2, -0.125);
+    dishwasherKick.position.set(
+      0,
+      -bodyHeight / 2 + toeKickHeight / 2,
+      bodyDepth / 2 - 3 * INCH - dishwasherKickDepth / 2,
+    );
     dishwasherKick.userData = { dishwasherToeKick: true, toeKickHeightIn: THREE_D_TOE_KICK, floorApplianceSupport: true };
     cabinet.add(dishwasherKick);
     bodyMeshes.push(dishwasherKick);
@@ -11702,22 +11714,57 @@ export type ThreeDContinuousToeKickSegment = {
 };
 
 /**
+ * Along-wall start of a floor cabinet's toe kick.
+ *
+ * A saved wallOffset of 0 was being trusted for every cabinet on a standard
+ * wall. Auto Design and some later edits left that 0 in place after the body
+ * had moved, so the continuous board collapsed to the start of the wall while
+ * the cabinets further along — and around a corner — had their own kicks
+ * suppressed. On a cardinal wall the body's plan position wins when the
+ * stored offset does not describe it. Peninsula and custom-wall offsets stay
+ * as saved, because those runs are not room x/y.
+ */
+export function threeDToeKickRunStart(cabinet: PlacedCabinet, wallId: string): number {
+  const cardinal = wallId === "top" || wallId === "bottom" || wallId === "left" || wallId === "right";
+  const geometric = wallId === "left" || wallId === "right" ? Number(cabinet.y) || 0 : Number(cabinet.x) || 0;
+  const recorded = cabinet.wallId === wallId ? Number(cabinet.wallOffset) : Number.NaN;
+  if (!cardinal) return Math.max(0, Number.isFinite(recorded) ? recorded : Number(cabinet.wallOffset) || 0);
+  if (!Number.isFinite(recorded)) return Math.max(0, geometric);
+  if (recorded <= 0.001 && geometric > 1) return Math.max(0, geometric);
+  if (Math.abs(recorded - geometric) > 6) return Math.max(0, geometric);
+  return Math.max(0, recorded);
+}
+
+/**
  * Merges touching base cabinets and their installed fillers into one recessed
  * toe-kick board. It uses the same wallId/wallOffset path on standard rooms,
  * measured walls, and peninsulas; a true gap or a change in cabinet depth
  * remains a physical break rather than an invented bridge.
  */
+
+function threeDToeKickWallId(cabinet: PlacedCabinet, room: RoomData): string | null {
+  const sides = ["top", "left", "right", "bottom"] as const;
+  const touching = sides.filter((side) => wallRunFrame(side, room) && isAgainstWall(cabinet, side, room));
+  if (cabinet.wallId && touching.includes(cabinet.wallId as typeof sides[number])) return cabinet.wallId;
+  if (touching.length > 0) return touching[0]!;
+  if (cabinet.wallId && wallRunFrame(cabinet.wallId, room)) return cabinet.wallId;
+  const inferred = cabinetWall(cabinet, room);
+  return wallRunFrame(inferred, room) ? inferred : null;
+}
+
 export function threeDContinuousToeKickSegments(placed: PlacedCabinet[], room: RoomData): ThreeDContinuousToeKickSegment[] {
   const candidates = placed.flatMap((cabinet) => {
-    if (cabinet.placement !== "base" || isKneeDrawerItem(cabinet) || placedCornerGeometryKind(cabinet) !== "standard") return [];
-    const wallId = cabinetWall(cabinet, room);
-    if (!wallRunFrame(wallId, room)) return [];
+    const floorRun = cabinet.placement === "base" || cabinet.placement === "tall";
+    const endPanel = /REPV|refrigerator end panel|fridge end panel/i.test(`${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`);
+    if (!floorRun || isKneeDrawerItem(cabinet) || endPanel || placedCornerGeometryKind(cabinet) !== "standard") return [];
+    const wallId = threeDToeKickWallId(cabinet, room);
+    if (!wallId || !wallRunFrame(wallId, room)) return [];
     // A free-standing box in the middle of the room is only *nearest* to this
     // wall; it has no wall run, so it keeps its own toe kick instead of
     // projecting a board onto the wall it does not touch.
     if (!cabinet.wallId && !isAgainstWall(cabinet, wallId, room)) return [];
-    const start = wallRunOffset(cabinet, wallId, room);
-    const end = start + wallRunSpan(cabinet, wallId, room);
+    const start = threeDToeKickRunStart(cabinet, wallId);
+    const end = start + alongRunSpan(cabinet);
     const depth = Math.max(0, Number(cabinet.depth) || STD.BASE_DEPTH);
     return end > start + 0.001 ? [{ cabinet, wallId, start, end, depth, isFiller: isFillerItem(cabinet) }] : [];
   }).sort((left, right) => left.wallId.localeCompare(right.wallId) || left.depth - right.depth || left.start - right.start);

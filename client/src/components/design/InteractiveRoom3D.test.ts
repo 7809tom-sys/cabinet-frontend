@@ -27,7 +27,7 @@ import { lCornerCountertopFootprintVertices } from "./InteractiveRoom3D";
 import { addThreeDMeasuredWallMiterCountertops, addThreeDStandardCountertops } from "./InteractiveRoom3D";
 import { threeDMiteredRoomWallGeometry, threeDMiteredRoomWallOutlines, threeDWallOpeningHoles } from "./InteractiveRoom3D";
 import { normalizedThreeDCabinetMoveIncrement, parsedThreeDCabinetMoveIncrement, THREE_D_MAX_MOVE_INCREMENT_IN, THREE_D_MIN_MOVE_INCREMENT_IN } from "./InteractiveRoom3D";
-import { addThreeDContinuousToeKicks, threeDContinuousToeKickSegments } from "./InteractiveRoom3D";
+import { addThreeDContinuousToeKicks, threeDContinuousToeKickSegments, threeDToeKickRunStart } from "./InteractiveRoom3D";
 import { COUNTERTOP_DEPTH_IN, DEFAULT_ROOM, STD, cornerLegRatioForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, makeSinkForCabinet, nextAvailableRoomCornerPlacement, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, wallPlacementAt } from "@/lib/design";
 import { wallOpenShelfShelfCenters } from "@/lib/wallOpenShelf";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
@@ -499,6 +499,67 @@ describe("continuous base toe-kick boards", () => {
     const rails = root.children.filter((node) => node.userData.continuousToeKick === true);
     expect(rails).toHaveLength(2);
     expect(rails[0]?.userData).toMatchObject({ runLengthIn: 39, toeKickHeightIn: 4.5, toeKickRecessIn: 3, includesInstalledFiller: true });
+  });
+
+  it("keeps a toe kick under bases whose saved wall offset is still zero after they moved", () => {
+    const stale = (uid: string, x: number, width: number, extra: Partial<PlacedCabinet> = {}): PlacedCabinet => ({
+      ...base(uid, x, width),
+      wallOffset: 0,
+      ...extra,
+    });
+    const range = {
+      uid: "range",
+      cabinetId: 9,
+      masterCode: "RANGE-30",
+      description: "Range",
+      placement: "appliance" as const,
+      x: 30,
+      y: 0,
+      width: 30,
+      depth: 24,
+      height: 34.5,
+      rotation: 0,
+      wallId: "top",
+      wallOffset: 30,
+    };
+    const dishwasher = {
+      uid: "dw",
+      cabinetId: 8,
+      masterCode: "DW-24",
+      description: "Dishwasher",
+      placement: "appliance" as const,
+      x: 84,
+      y: 0,
+      width: 24,
+      depth: 24,
+      height: 34.5,
+      rotation: 0,
+      wallId: "top",
+      wallOffset: 0,
+    };
+    const aroundCorner = stale("return", 0, 24, { y: 36, wallId: "top", rotation: 90, depth: 24 });
+    const cabinets = [
+      stale("beside-range-left", 0, 30),
+      range,
+      stale("beside-range-right", 60, 24),
+      dishwasher,
+      stale("beside-dw", 108, 18, { masterCode: "B18" }),
+      aroundCorner,
+      stale("tall", 132, 18, { placement: "tall", height: 84, masterCode: "PC1884", description: "Pantry" }),
+    ];
+    const segments = threeDContinuousToeKickSegments(cabinets, DEFAULT_ROOM);
+    const covering = (uid: string, at: number) => segments.find((segment) => segment.memberUids.includes(uid) && segment.start <= at + 0.01 && segment.end >= at + 0.01);
+    expect(covering("beside-range-left", 10)?.end).toBeCloseTo(30);
+    expect(covering("beside-range-right", 70)?.start).toBeCloseTo(60);
+    expect(covering("beside-dw", 110)?.start).toBeCloseTo(108);
+    expect(segments.some((segment) => segment.memberUids.includes("range") || segment.memberUids.includes("dw"))).toBe(false);
+    const corner = segments.find((segment) => segment.memberUids.includes("return"));
+    expect(corner).toMatchObject({ wallId: "left", start: 36 });
+    expect(covering("tall", 140)?.start).toBeCloseTo(132);
+    const bridged = segments.find((segment) => segment.start < 30 && segment.end > 60);
+    expect(bridged).toBeUndefined();
+    expect(threeDToeKickRunStart({ ...base("shifted", 60, 24), wallOffset: 12 }, "top")).toBe(60);
+    expect(threeDToeKickRunStart({ ...base("peninsula", 80, 24), wallId: "pen-1", wallOffset: 40 }, "pen-1")).toBe(40);
   });
 
   it("starts an installed base filler at the standard visible face bottom above the shared toe kick", () => {
