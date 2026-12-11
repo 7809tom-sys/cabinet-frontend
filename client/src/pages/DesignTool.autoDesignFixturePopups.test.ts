@@ -16,7 +16,8 @@ describe("auto-designer fixture pop-ups", () => {
   });
 
   it("opens the sink pop-up from the auto-designer setup beside the faucet step", () => {
-    expect(source).toContain('onOpenSinkPicker={() => openAutoDesignSinkPicker("replace")}');
+    // Before Build the dialog's sink pick is saved, not placed (preBuild); see DesignTool.autoDesignPreBuildSinkPick.test.ts.
+    expect(source).toContain('onOpenSinkPicker={() => { if (autoDesignAvailable) setAutoDesignSinkPrompt({ mode: "replace", sinkUid: null, followWithFaucet: true, preBuild: true }); }}');
     expect(source).toContain("onOpenTallPicker={() => setAutoDesignTallOpen(true)}");
   });
 
@@ -68,7 +69,7 @@ describe("auto-designer fixture pop-ups", () => {
   });
 
   it("keeps the Auto-Design pop-up open while the range, tall or sink pop-up is open", () => {
-    expect(source).toContain("childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null || autoDesignFaucetPrompt != null}");
+    expect(source).toContain("childPickerOpen={autoDesignRangeOpen || autoDesignTallOpen || autoDesignSinkPrompt != null || autoDesignFaucetPrompt != null || autoDesignPreBuildFaucetOpen}");
     expect(source).toContain("ignoreAutoDesignDismissRef");
     expect(source).toContain("duringQuestionnaire={autoDesignOpen}");
   });
