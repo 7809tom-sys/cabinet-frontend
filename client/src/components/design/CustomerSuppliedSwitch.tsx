@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
 
 /**
- * "Add to my order" (default) / "I'm buying my own". The second keeps the item in the
- * drawing and 3D at its real size, but off the cart, quote and order ($0, customer-supplied).
+ * "Add to my order" (default) / "I'm buying my own", shown on a sink or faucet line in the cart.
+ * The second keeps the line in the cart and the design at $0, but off shipping and checkout.
  */
 export function CustomerSuppliedSwitch({
   value,
@@ -43,8 +43,8 @@ export function CustomerSuppliedSwitch({
       </div>
       <p className="text-xs text-muted-foreground" data-testid={`${testId}-note`}>
         {value
-          ? `Customer-supplied, $0. The ${item} stays in the drawing and in 3D, but is left off the cart, quote and order.`
-          : `The ${item} is added to the cart and quote.`}
+          ? `Customer-supplied, $0. You are buying this ${item} yourself. It stays in your design, but is not charged or shipped.`
+          : `This ${item} is part of your order.`}
       </p>
     </div>
   );

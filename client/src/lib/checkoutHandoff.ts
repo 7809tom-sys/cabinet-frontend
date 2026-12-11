@@ -1,3 +1,4 @@
+import { isCustomerSuppliedLine } from "@/lib/customerSuppliedCartLine";
 import type { CartItem } from "@/contexts/CartContext";
 import { cartItemToCheckoutPrefill, type CartCheckoutPrefillItem } from "@/lib/cartCheckoutPrefill";
 import { scopedBrowserStorageKey, type StoreScope } from "@/lib/affiliateContext";
@@ -88,7 +89,10 @@ export function checkoutHandoffFromCart(input: {
   carrierPreference?: "ups" | null;
   destinationZip?: string | null;
 }): CheckoutHandoff | null {
-  const sellable = input.items.filter((item) => !isRangeTopCartLine(item) && item.qty > 0 && item.masterCode.trim());
+  // A sink or faucet the customer is buying themselves is shown in the cart at $0 but is never
+  // sent to checkout: the order service prices Pelican lines itself and rejects a $0 line, so
+  // sending it would either fail the order or charge the catalog price.
+  const sellable = input.items.filter((item) => !isRangeTopCartLine(item) && !isCustomerSuppliedLine(item) && item.qty > 0 && item.masterCode.trim());
   if (sellable.length === 0) return null;
   const first = sellable[0]!;
   return {
