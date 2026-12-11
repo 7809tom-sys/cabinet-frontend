@@ -16,6 +16,7 @@ import {
   type StoreScope,
 } from "@/lib/affiliateContext";
 import { isRangeTopCartLine } from "@/lib/rangeTopDisplayOnly";
+import { canBeCustomerSupplied, carryCustomerSuppliedChoice, withCustomerSupplied } from "@/lib/customerSuppliedCartLine";
 import { useCartReminderSync } from "@/lib/cartReminderSync";
 
 export type CartItem = {
@@ -65,6 +66,14 @@ export type CartItem = {
   freeShipping?: boolean;
   /** Shown on every customer and order surface when the Designer inserted the line. */
   autoAddedLabel?: string | null;
+  /** The Designer tags a sink basin or faucet line so the cart can offer "I'm buying my own". */
+  fixtureKind?: "sink" | "faucet";
+  /**
+   * "I'm buying my own": the line stays in the cart at $0 and is left off shipping and
+   * checkout. `listUnitPrice` keeps the price so "Add to my order" restores it.
+   */
+  customerSupplied?: boolean;
+  listUnitPrice?: number | null;
 };
 
 // Result of an addItem attempt. Multiple cabinet distributors and Pelican may
@@ -108,6 +117,12 @@ type CartState = {
   /** Replaces the cart only after an explicit user-requested design synchronization. */
   replaceWithDesignItems: (items: readonly CartItem[], sourceDesignId?: number | null) => void;
   removeItem: (masterCode: string, styleId: number, tier: CartItem["tier"], fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null) => void;
+  /**
+   * Switches a sink or faucet line between "Add to my order" and "I'm buying my own".
+   * Unlike removeItem and setQty this keeps the link to the saved design, because it
+   * changes the choice, not what the design contains.
+   */
+  setCustomerSupplied: (item: Pick<CartItem, "masterCode" | "styleId" | "tier" | "productKind" | "vendorProductId" | "bundleId" | "fillerStockWidthIn" | "fillerInstalledCutWidthIn">, supplied: boolean) => void;
   setQty: (masterCode: string, styleId: number, tier: CartItem["tier"], qty: number, fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null) => void;
   clear: () => void;
   setZip: (zip: string | null) => void;
@@ -281,8 +296,18 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
       setSupplierConflict(null);
       // The design hand-off is still a cart write, so the same display-only
       // range-top rule applies before anything is stored.
-      setItems(synchronizedDesignCartItems(designItems.filter((item) => !isRangeTopCartLine(item))));
-      setSourceDesignId(Number.isInteger(designId) && designId! > 0 ? designId : null);
+      const nextDesignId = Number.isInteger(designId) && designId! > 0 ? designId : null;
+      setItems((prev) => {
+        const incoming = synchronizedDesignCartItems(designItems.filter((item) => !isRangeTopCartLine(item)));
+        // The shopper's "I'm buying my own" choice on a sink or faucet survives a rebuild
+        // from the same design, so Add to Cart or Synchronize never re-bills it.
+        return nextDesignId === sourceDesignId ? carryCustomerSuppliedChoice(incoming, prev) : incoming;
+      });
+      setSourceDesignId(nextDesignId);
+    };
+    const setCustomerSupplied: CartState["setCustomerSupplied"] = (target, supplied) => {
+      const key = lineKey(target);
+      setItems((prev) => prev.map((item) => (lineKey(item) === key && canBeCustomerSupplied(item) ? withCustomerSupplied(item, supplied) : item)));
     };
     const removeItem: CartState["removeItem"] = (masterCode, styleId, tier, fillerStockWidthIn = null, fillerInstalledCutWidthIn = null) => {
       setSourceDesignId(null);
@@ -353,6 +378,7 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
       addItem,
       replaceWithDesignItems,
       removeItem,
+      setCustomerSupplied,
       setQty,
       clear,
       setZip,

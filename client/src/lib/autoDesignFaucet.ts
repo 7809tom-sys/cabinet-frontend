@@ -215,6 +215,7 @@ export function removeChosenFaucet<T extends FaucetSink>(sink: T): T {
     faucetFinish: undefined,
     faucetForm: undefined,
     faucetCenterSpread: undefined,
+    faucetCustomerSupplied: undefined,
     faucetWallMountHeightAboveCountertopIn: undefined,
     requiresProjectSpecificMountHeight: undefined,
   };

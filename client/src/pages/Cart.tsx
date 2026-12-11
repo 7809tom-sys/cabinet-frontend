@@ -7,7 +7,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
 import { useCart } from "@/contexts/CartContext";
+import { isCustomerSuppliedLine } from "@/lib/customerSuppliedCartLine";
+import { CustomerSuppliedSwitch } from "@/components/design/CustomerSuppliedSwitch";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSeo } from "@/hooks/useSeo";
 import { trpc } from "@/lib/trpc";
@@ -43,7 +46,7 @@ export { CART_PREFILL_KEY, cartPrefillStorageKey };
 export default function Cart() {
   const { t, lang } = useLanguage();
   useSeo({ title: t("seo_cart_t"), description: t("seo_cart_d"), lang });
-  const { items, removeItem, setQty, clear, subtotal, count, sourceDesignId, zip, setZip } = useCart();
+  const { items, removeItem, setQty, setCustomerSupplied, clear, subtotal, count, sourceDesignId, zip, setZip } = useCart();
   const storeScope = resolveStoreScope({
     pathname: typeof window !== "undefined" ? window.location.pathname : "/cart",
     search: typeof window !== "undefined" ? window.location.search : "",
@@ -93,6 +96,8 @@ export default function Cart() {
 
   // Get the live price for a cart item, falling back to the stored unitPrice.
   const liveUnitPrice = (item: (typeof items)[number]): number | null => {
+    // "I'm buying my own": the line stays visible at $0 and never reaches the subtotal, shipping or checkout.
+    if (isCustomerSuppliedLine(item)) return 0;
     if (item.productKind === "hardware") return item.unitPrice;
     const live = livePriceMap.get(`${item.masterCode}:${item.styleId}:${item.distributorId ?? "_"}`);
     const refreshedPrice = resolveAffiliateCartUnitPrice({
@@ -134,8 +139,13 @@ export default function Cart() {
     && items.every((item) => item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping))
   ), [items, hasOnlyTemporaryFreeShippingItems, hasCatalogFreeShippingItem]);
   const [sectionQuotes, setSectionQuotes] = useState<PublicVendorQuote[] | null>(null);
+  // Lines that can add freight. A customer-supplied sink or faucet is not shipped by us.
+  const quotedItems = useMemo(
+    () => items.filter((item) => !isCustomerSuppliedLine(item) && !(item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping))),
+    [items],
+  );
   const shippingQuoteRequest = useMemo(
-    () => cartItemsToShippingQuote(items.filter((item) => !(item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping))).map((item) => ({
+    () => cartItemsToShippingQuote(quotedItems.map((item) => ({
       productKind: item.productKind ?? null,
       pelicanProductId: item.pelicanProductId,
       vendorProductId: item.vendorProductId,
@@ -150,7 +160,7 @@ export default function Cart() {
     }))),
     // liveUnitPrice closes over the latest price map; the merchandise subtotal stays separate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, livePriceMap, isAffiliateCart],
+    [quotedItems, livePriceMap, isAffiliateCart],
   );
   const hardwareItems = useMemo(
     () => items
@@ -163,10 +173,16 @@ export default function Cart() {
     [items],
   );
 
+  // Every line may be "I'm buying my own"; then there is nothing to check out.
+  const hasOrderableItems = items.some((item) => !isCustomerSuppliedLine(item) && item.qty > 0);
   const requestOrder = (event?: { preventDefault?: () => void }) => {
     event?.preventDefault?.();
     if (purchasesDisabled()) return;
     if (items.length === 0) return;
+    if (!hasOrderableItems) {
+      toast.info("Every item in your cart is marked \"I'm buying my own\", so there is nothing to check out. Switch one back to \"Add to my order\" to continue.");
+      return;
+    }
     // Live prices and the quote ZIP are written to both stores. Checkout also
     // rebuilds from the localStorage cart, so a blocked sessionStorage or a
     // direct /checkout load still opens these lines instead of an empty page.
@@ -302,6 +318,9 @@ export default function Cart() {
                     {item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping) && (
                       <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">Free shipping</Badge>
                     )}
+                    {isCustomerSuppliedLine(item) && (
+                      <Badge data-testid="cart-customer-supplied-badge" variant="secondary" className="text-[10px]">Customer-supplied</Badge>
+                    )}
                     {item.needsReview && (
                       <Badge data-testid="cart-slab-needs-review" className="border-amber-300 bg-amber-100 text-[10px] text-amber-950 hover:bg-amber-100">Needs review</Badge>
                     )}
@@ -338,6 +357,15 @@ export default function Cart() {
                     <div className="text-xs text-muted-foreground">{money(unitPrice)} {t("crt_each")}</div>
                   </div>
                 </div>
+
+                {item.fixtureKind && (
+                  <CustomerSuppliedSwitch
+                    value={isCustomerSuppliedLine(item)}
+                    onChange={(supplied) => setCustomerSupplied(item, supplied)}
+                    item={item.fixtureKind}
+                    testId={`cart-customer-supplied-${item.fixtureKind}`}
+                  />
+                )}
 
                 {/* Qty stepper + delete on same row */}
                 <div className="flex items-center gap-1">
@@ -406,7 +434,7 @@ export default function Cart() {
                   <ShippingQuoteResults quotes={quotesForCartIndexes(
                     sectionQuotes,
                     shippingQuoteRequest.cartIndexes,
-                    section.groups.flatMap((group) => (group.kind === "single" ? [group.item] : group.parts)).map((item) => items.indexOf(item)),
+                    section.groups.flatMap((group) => (group.kind === "single" ? [group.item] : group.parts)).map((item) => quotedItems.indexOf(item)),
                   )} />
                 )}
                 {section.groups.map((g) => {

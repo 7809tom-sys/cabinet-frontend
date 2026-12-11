@@ -15796,6 +15796,15 @@ export interface SinkFixture {
    * faucet pass must not put one back. Undo restores the previous sink record.
    */
   faucetRemoved?: boolean;
+  /**
+   * The customer is buying this basin elsewhere ("I'm buying my own"). It stays in
+   * the plan and 3D, and keeps its product id and measurements so the sink base is
+   * still sized to it, but it is never added to the cart, quote, order or total.
+   * Absent on older saved designs, which load as "Add to my order".
+   */
+  customerSupplied?: boolean;
+  /** Same as `customerSupplied`, for this sink's faucet. Independent of the basin. */
+  faucetCustomerSupplied?: boolean;
   /** Selected Pelican faucet identity and source-verified parametric profile, when present. */
   pelicanFaucetProductId?: number;
   pelicanFaucetProductName?: string;
@@ -16276,6 +16285,8 @@ export function normalizeSinkFixturesToBases(
       faucetFinish: sink.faucetFinish,
       faucetForm: sink.faucetForm,
       drainStopperRemoved: sink.drainStopperRemoved,
+      customerSupplied: sink.customerSupplied,
+      faucetCustomerSupplied: sink.faucetCustomerSupplied,
     };
   });
   return changed ? normalized : sinks;

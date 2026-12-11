@@ -177,6 +177,7 @@ import { designerDoorFrameMetrics } from "@/lib/doorFrameMetrics";
 import { designerCatalogDoorProfile, doorStyleFinishColors, resolveDoorFinishHex, resolveDoorProfilePanelKind } from "@/lib/doorStyleAppearance";
 import { clampColorDeltaE } from "@shared/colorGate";
 import { clampRenderExposure } from "@shared/doorRenderLights";
+import { annotateSinkFaucetLines, syncSinkMarksFromCart } from "@/lib/customerSuppliedCartLine";
 import { adjustedDesignUnitPrice, buildDesignCabinetCartLines, buildDesignPreviewPricingLines, bundleCabinetPricingSignature, calculateCartSubtotal, completeDesignPricingLines, lockDesignCartLinesToPackageTotal, mergeDesignCartLines } from "@/lib/designCartLines";
 import { combinedFillerNote, fillerCutSourceFor, isCombinedSmallFiller } from "@/lib/fillerBilling";
 import { RANGE_TOP_DISPLAY_ONLY_PRICE_LABEL, isRangeTopPlacement, rangeTopPriceLabel } from "@/lib/rangeTopDisplayOnly";
@@ -1102,7 +1103,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [designerImmersive] = useDesignerImmersive();
   const tabletImmersiveHeader = isTabletWorkspace && designerImmersive;
   const [, navigate] = useLocation();
-  const { sourceDesignId: cartSourceDesignId, clear: clearCart, replaceWithDesignItems, lockedStyleLabel: cartLockedStyleLabel } = useCart();
+  const { items: cartItems, sourceDesignId: cartSourceDesignId, clear: clearCart, replaceWithDesignItems, lockedStyleLabel: cartLockedStyleLabel } = useCart();
   const [mobilePanel, setMobilePanel] = useState<null | "catalog" | "cart" | "style" | "room">(() => {
     if (typeof window === "undefined") return null;
     const p = new URLSearchParams(window.location.search).get("panel");
@@ -8137,7 +8138,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       countertopSlabSheet: countertopSlabSheet,
       countertopSeamMode,
     };
-    return buildSurfaceCartLines(selectedPlanSurfaces, DESIGN_TIER_TO_SHARED[tier], areas, placedFixtureQuantityByProduct) as CartItem[];
+    // Sink and faucet lines are tagged so the cart can offer "I'm buying my own", and a line
+    // the shopper already marked that way is rebuilt at $0 so re-adding does not bill it.
+    return annotateSinkFaucetLines(buildSurfaceCartLines(selectedPlanSurfaces, DESIGN_TIER_TO_SHARED[tier], areas, placedFixtureQuantityByProduct) as CartItem[], sinks);
   }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, additionalFlooringRooms, sinks, countertopSlabSheet, countertopSeamMode]);
 
   // Final cart lines = cabinets + required source panels + roll-out shelves + priced trim + surfaces &
@@ -8383,6 +8386,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     designReconciledRef.current = cartSourceDesignId;
     replaceWithDesignItems(cartableLines, cartSourceDesignId);
   }, [cartSourceDesignId, currentSavedDesignId, cartableLines, replaceWithDesignItems]);
+
+  // The "I'm buying my own" choice is made on the cart line. Mirror it onto this design's
+  // sink records so the drawing keeps the sink and faucet, the materials list says
+  // "Customer-supplied, $0", and the next Add to Cart keeps the choice. Only a cart that
+  // belongs to this design (or an unsaved one with no link) is read.
+  useEffect(() => {
+    if (cartSourceDesignId !== (currentSavedDesignId ?? null)) return;
+    const next = syncSinkMarksFromCart(sinksRef.current, cartItems);
+    if (next !== sinksRef.current) setSinks(next as SinkFixture[]);
+  }, [cartItems, cartSourceDesignId, currentSavedDesignId, sinks]);
 
   // ─── Trim auto-apply ────────────────────────────────────────────────────────
   // Only toe kick auto-applies on a base run. Crown, batten, and valances remain opt-in.

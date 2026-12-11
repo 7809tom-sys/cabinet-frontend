@@ -402,6 +402,8 @@ function reSeatSinkFixtures(
       faucetFinish: sink.faucetFinish,
       faucetForm: sink.faucetForm,
       drainStopperRemoved: sink.drainStopperRemoved,
+      customerSupplied: sink.customerSupplied,
+      faucetCustomerSupplied: sink.faucetCustomerSupplied,
     };
   });
   return { sinks: changed ? next : [...sinks], changed, notes };
