@@ -40,16 +40,16 @@ describe("pencil on the Color style control", () => {
   });
 });
 
-describe("selected-cabinet Edit on mobile", () => {
-  it("renders the same Edit button inside the mobile cabinet sheet, which is gated on isMobile", () => {
-    const sheet = between("{isMobile && selectedCab && !drawMode && !measureMode && (", "</SheetHeader>");
-    expect(sheet).toContain("<DoorStyleEditButton");
-    expect(sheet).toContain('testId="selected-cabinet-edit-door-style-mobile"');
-    expect(sheet).toContain("returnTo={designerEditReturnUrl}");
+describe("selected-cabinet Edit door style button removed (Tom, Dec 11 2026)", () => {
+  it("draws no Edit door style button in the mobile cabinet sheet", () => {
+    const sheet = between("{isMobile && selectedCab && !drawMode && !measureMode && !sinkFlowCoversSelectedCabinetSheet({", "</SheetHeader>");
+    expect(sheet).not.toContain("<DoorStyleEditButton");
+    expect(sheet).not.toContain('testId="selected-cabinet-edit-door-style-mobile"');
   });
 
-  it("keeps the desktop Edit button where it was", () => {
-    expect(source).toContain('testId="selected-cabinet-edit-door-style"');
+  it("draws no Edit door style button in the desktop cabinet header", () => {
+    expect(source).not.toContain('testId="selected-cabinet-edit-door-style"');
+    expect(source).not.toContain("DoorStyleEditButton");
   });
 });
 

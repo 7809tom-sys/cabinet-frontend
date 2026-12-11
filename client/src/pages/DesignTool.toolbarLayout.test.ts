@@ -229,6 +229,23 @@ describe("designer toolbar layout", () => {
 	    expect(renderer).toContain('data-testid="three-d-selected-cabinet-dpad"');
 	    expect(renderer).toContain('data-testid="three-d-move-increment"');
 	    expect(renderer).toContain('data-testid="three-d-collapse-cabinet-attributes"');
+	    // Tom, Dec 11 2026: "Remove this button." The 3D "Cabinet attributes" button is gone; End panels and the right-click Edit still open the dialog.
+	    expect(renderer).not.toContain('data-testid="three-d-edit-cabinet"');
+	    expect(renderer).toContain('data-testid="three-d-end-panel-treatment"');
+	    expect(renderer).toContain("onEdit={onOpenCabinetEditor ?");
+	    // Tom, Dec 11 2026: one Edit Config, admin only. The 3D row's "Admin: Edit Config" is gone;
+	    // the header-row Edit Config stays, built only when isAdmin.
+	    expect(renderer).not.toContain('data-testid="three-d-admin-edit-config"');
+	    expect(renderer).not.toContain("Admin: Edit Config");
+	    // Tom, Dec 11 2026: Lock, Collapse and Remove are icon-only, named by tooltip and aria-label.
+	    expect(renderer).toContain('data-testid="three-d-collapse-cabinet-attributes" aria-expanded="true" aria-label="Collapse"');
+	    expect(renderer).toContain('<TooltipContent side="bottom">Collapse</TooltipContent>');
+	    expect(renderer).not.toContain('rotate-180" />Collapse</button>');
+	    expect(renderer).toContain('data-testid="three-d-remove-cabinet" aria-label={fittedFillerWidthText ? "Remove filler" : "Remove"}');
+	    expect(renderer).toContain('<Trash2 className="h-4 w-4" aria-hidden="true" /></button>');
+	    expect(source).toContain('<TooltipContent side="bottom">{selectedCab.locked ? "Unlock" : "Lock"}</TooltipContent>');
+	    expect(source).not.toContain('<LockOpen className="h-3.5 w-3.5" />}\n                  {selectedCab.locked ? "Unlock" : "Lock"}');
+	    expect(source).toMatch(/const editConfigHref = isAdmin\s*\?\s*cabinetEditConfigHref\(selectedCab\.masterCode, selectedCab\.cabinetId\)\s*:\s*null;/);
 	    expect(renderer).toContain('data-testid="three-d-remove-cabinet"');
 	    expect(renderer).toContain('data-testid="three-d-active-wall-clearance"');
 	  });
