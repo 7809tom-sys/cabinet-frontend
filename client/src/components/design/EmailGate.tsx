@@ -3,6 +3,7 @@ import { Ruler, Mail, User, Phone, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { Spinner } from "@/components/ui/spinner";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export interface LeadContact {
@@ -27,7 +28,7 @@ interface Props {
 // up on. If the user is already logged in, we skip straight through.
 export function EmailGate({ onVerified, brandName, primaryColor, accentColor, roomLabel }: Props) {
   const { t } = useLanguage();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -44,6 +45,16 @@ export function EmailGate({ onVerified, brandName, primaryColor, accentColor, ro
   // While we have a logged-in user, render nothing (the effect will verify).
   if (user?.email) {
     return null;
+  }
+  // The server has not said yet whether anyone is signed in. Showing the email
+  // form now makes a signed-in person think they must sign in again. loading
+  // turns false when auth.me answers or fails, so a guest still gets the form.
+  if (loading) {
+    return (
+      <div className="min-h-[calc(100vh-64px)] flex items-center justify-center" data-testid="email-gate-checking-sign-in">
+        <Spinner className="h-8 w-8 text-primary" />
+      </div>
+    );
   }
 
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

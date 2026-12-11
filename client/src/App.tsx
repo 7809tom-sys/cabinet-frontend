@@ -1,4 +1,5 @@
 import { Redirect, Route, Switch } from "wouter";
+import { WaitForSignInCheck } from "@/components/auth/WaitForSignInCheck";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { TopNav } from "@/components/TopNav";
@@ -516,9 +517,14 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <AffiliateShell slug={params.slug} fullHeight hideAdminEditModeBar>
-                  <DesignerErrorBoundary surface="designer">
-                    <DesignTool affiliateSlug={params.slug} />
-                  </DesignerErrorBoundary>
+                  {/* Like /design: wait for auth.me so a signed-in person opening a
+                      store design (CRM card, linked designs) is never shown the
+                      guest email form first. */}
+                  <WaitForSignInCheck>
+                    <DesignerErrorBoundary surface="designer">
+                      <DesignTool affiliateSlug={params.slug} />
+                    </DesignerErrorBoundary>
+                  </WaitForSignInCheck>
                 </AffiliateShell>
               </Suspense>
             </ErrorBoundary>
