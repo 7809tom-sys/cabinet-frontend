@@ -42,6 +42,7 @@ import {
   type AuditBuilderFront,
   type AuditRenderSnapshot,
 } from "@/lib/doorAuditSnapshot";
+import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 
 const INCH = 1 / 12;
 
@@ -332,6 +333,7 @@ export function buildAuditDoor(
     ourName?: string | null;
     styleCode?: string | null;
     styleId?: number | null;
+    distributorId?: number | null;
   }) | null | undefined,
   texture: THREE.Texture | null,
   options: BuildAuditDoorOptions = {},
@@ -341,12 +343,18 @@ export function buildAuditDoor(
     throw new Error(`${label} is missing its door profile, so it cannot be rendered.`);
   }
   const appearance = resolveDoorStyleAppearance(input);
+  const samplePhotoUrl = input.samplePhotoUrl ?? null;
   return buildAuditDoorFromAppearance({
     finishHex: appearance.finishHex,
     stainedWood: appearance.stainedWood,
     profile: appearance.profile,
     styleId: input.styleId ?? null,
-    samplePhotoUrl: input.samplePhotoUrl ?? null,
+    samplePhotoUrl,
+    copySamplePhotograph: Boolean(texture) && prestonDoorFrontCopiesSample({
+      distributorName: input.distributorName,
+      distributorId: input.distributorId,
+      samplePhotoUrl: samplePhotoUrl ?? "door-sample",
+    }),
   }, texture, options);
 }
 
@@ -357,6 +365,11 @@ export type AuditDoorAppearance = {
   profile: DoorAuditDoorProfile | ThreeDDoorProfile;
   styleId: number | null;
   samplePhotoUrl: string | null;
+  /**
+   * The sample photograph is the door. Used for Preston door photos so the
+   * compare pane and a score-10 front match the sample's color, grain, and profile.
+   */
+  copySamplePhotograph?: boolean;
 };
 
 /**
@@ -387,6 +400,18 @@ export function buildAuditDoorFromAppearance(
     stainedWood: appearance.stainedWood,
     ...(options.role ? { auditFrontRole: options.role } : {}),
   };
+  const copiesSample = input.copySamplePhotograph === true && Boolean(faceTexture) && options.role !== "panel";
+  if (copiesSample && faceTexture) {
+    const material = new THREE.MeshBasicMaterial({ map: faceTexture, color: "#ffffff" });
+    material.toneMapped = false;
+    material.userData = { samplePhotographFace: true };
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), material);
+    slab.userData = { auditDoorSlab: true, samplePhotographFace: true };
+    group.add(slab);
+    group.userData = { ...group.userData, samplePhotographFace: true, auditDoorKind: "sample-photograph" };
+    return group;
+  }
+
   const slabMaterial = faceMaterial(color, faceTexture, profile.finishSheen, "slab", profile.grainDirection);
 
   if (plan.kind === "glass" && plan.framed && plan.railIn != null && plan.stileIn != null) {
@@ -568,7 +593,29 @@ function textureLooksBlank(texture: THREE.Texture): boolean {
 export type LoadSampleTextureOptions = {
   /** Previews only: refuse a flat near-white picture with BLANK_PHOTO_MESSAGE. The Designer never sets this. */
   rejectBlank?: boolean;
+  /**
+   * Map the whole sample photograph. Preston door fronts use this so the
+   * photographed rails, grain, and color stay intact.
+   */
+  fullPhotograph?: boolean;
 };
+
+/** One uncropped copy of a door photograph. Repeat stays at 1 so the frame is not reprinted. */
+export function configureFullSamplePhotograph(texture: THREE.Texture): THREE.Texture {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.repeat.set(1, 1);
+  texture.offset.set(0, 0);
+  texture.anisotropy = texture.anisotropy || 8;
+  texture.needsUpdate = true;
+  texture.userData = {
+    ...texture.userData,
+    fullSamplePhotograph: true,
+    materialOnlyNoDoorGeometry: false,
+  };
+  return texture;
+}
 
 export function loadSampleTexture(url: string, options: LoadSampleTextureOptions = {}): Promise<THREE.Texture> {
   return new Promise((resolve, reject) => {
@@ -588,6 +635,15 @@ export function loadSampleTexture(url: string, options: LoadSampleTextureOptions
     loader.load(
       url,
       (texture) => {
+        if (options.fullPhotograph) {
+          const full = configureFullSamplePhotograph(texture);
+          if (options.rejectBlank && textureLooksBlank(full)) {
+            finish(new Error(BLANK_PHOTO_MESSAGE));
+            return;
+          }
+          finish(undefined, full);
+          return;
+        }
         const cropped = cropAuditSampleToPanelGrain(configureDoorAuditSampleTexture(texture, url));
         if (options.rejectBlank && textureLooksBlank(cropped)) {
           cropped.dispose();
@@ -727,7 +783,13 @@ export function createDoorAuditCapture(): DoorAuditCapture {
       // Best effort (previews): paint as close to the picked color as the lights allow, never refuse.
       const gate = input.bestEffortColor ? await runBestEffortColorGate(gateInput) : await runColorGate(gateInput);
       if (gate.status !== "pass" && !input.bestEffortColor) throw new ColorGateBlock(gate);
-      const texture = input.samplePhotoUrl && !input.needsDoorOnlyPhoto ? await loadSampleTexture(input.samplePhotoUrl) : null;
+      const copySamplePhotograph = prestonDoorFrontCopiesSample({
+        distributorName: input.distributorName,
+        samplePhotoUrl: input.samplePhotoUrl,
+      });
+      const texture = input.samplePhotoUrl && !input.needsDoorOnlyPhoto
+        ? await loadSampleTexture(input.samplePhotoUrl, { fullPhotograph: copySamplePhotograph })
+        : null;
       const drawnInput = { ...input, renderHex: gate.hex, color: gate.hex };
       const door = buildAuditDoor(drawnInput, texture);
       const renderConstruction = auditRenderSnapshot(drawnInput, Boolean(texture));
@@ -799,6 +861,7 @@ export function buildAuditFront(
     profile: front.profile,
     styleId: front.styleId,
     samplePhotoUrl: front.samplePhotoUrl,
+    copySamplePhotograph: front.copySamplePhotograph === true,
   }, texture, {
     size: { widthIn: options.widthIn, heightIn: options.heightIn },
     role: options.role,
@@ -814,15 +877,20 @@ const auditSampleTextures = new Map<string, { texture: THREE.Texture | null; wai
  * grain), shared by every Designer front of one door. Returns it when loaded;
  * otherwise starts the load, returns null, and calls `onReady` once it arrives.
  */
-export function cachedAuditSampleTexture(url: string | null, onReady?: (texture: THREE.Texture) => void): THREE.Texture | null {
+export function cachedAuditSampleTexture(
+  url: string | null,
+  onReady?: (texture: THREE.Texture) => void,
+  options: { fullPhotograph?: boolean } = {},
+): THREE.Texture | null {
   if (!url || typeof window === "undefined" || typeof document === "undefined") return null;
-  let entry = auditSampleTextures.get(url);
+  const key = options.fullPhotograph ? `${url}::full` : url;
+  let entry = auditSampleTextures.get(key);
   if (entry?.texture) return entry.texture;
   if (entry?.failed) return null;
   if (!entry) {
     const created = { texture: null as THREE.Texture | null, waiting: [] as Array<(texture: THREE.Texture) => void>, failed: false };
-    auditSampleTextures.set(url, created);
-    loadSampleTexture(url).then((texture) => {
+    auditSampleTextures.set(key, created);
+    loadSampleTexture(url, { fullPhotograph: options.fullPhotograph === true }).then((texture) => {
       created.texture = texture;
       const waiting = created.waiting.splice(0);
       for (const callback of waiting) callback(texture);
