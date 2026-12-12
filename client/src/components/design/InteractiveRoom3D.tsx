@@ -82,7 +82,7 @@ import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShell
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
 import { ColorTracePanel } from "./ColorTracePanel";
 import { colorTraceToText } from "@/lib/colorTrace";
-import { cabinetDrawingType, fourDrawerBaseRowHeights, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
+import { cabinetDrawingType, fourDrawerBaseRowHeights, isOvenTallCabinet, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { sinkBaseFalseFrontColumns, standardBaseFaceReference } from "@/lib/genericCabinetDrawerReference";
 import { designerCabinetName } from "@/lib/designerCabinetNames";
@@ -4657,6 +4657,7 @@ export function resolvedThreeDDrawerRows(
   availableHeight: number,
   fallbackCount: number,
   useShallowTopDrawer = false,
+  sideBySideOverDoors = false,
 ) {
   const count = Math.max(0, fallbackCount);
   if (isEqualHeightTwoDrawerBase(sku, fallbackCount)) {
@@ -4706,6 +4707,12 @@ export function resolvedThreeDDrawerRows(
     if (!standardBaseFace.drawerRows.length || !(availableHeight > 0)) return [];
     const rowHeight = availableHeight / standardBaseFace.drawerRows.length;
     return standardBaseFace.drawerRows.map((row) => ({ count: row.count, height: rowHeight }));
+  }
+  // A door base with more than one drawer has them side by side in ONE row
+  // above the doors (two doors, two drawers). Stacking them as full-width strips
+  // read as extra drawer fronts (owner rule, Dec 12 2026).
+  if (sideBySideOverDoors && count > 1) {
+    return [{ count, height: availableHeight }];
   }
   if (useShallowTopDrawer && count > 1 && availableHeight > 6 * INCH) {
     const topHeight = 6 * INCH;
@@ -4802,6 +4809,20 @@ export function describedOvenSpecification(description: string | null | undefine
   };
 }
 
+/**
+ * Single or double for an oven cabinet. A saved choice wins. Without one, the
+ * description decides ("Double Oven Cabinet"), and otherwise it is a single,
+ * which is also what the 2D elevation draws. "May be removed to accommodate
+ * double ovens" in a single cabinet's description does not make it a double.
+ */
+export function resolvedOvenCabinetType(input: { ovenType?: "single" | "double" | null; description?: string | null }): "single" | "double" {
+  if (input.ovenType === "single" || input.ovenType === "double") return input.ovenType;
+  return /\bdouble[\s-]+oven\s+(?:cabinet|tower|pantry)\b/i.test(input.description ?? "") ? "double" : "single";
+}
+
+/** Every oven cabinet has two doors in its top section (owner rule, Dec 12 2026). */
+export const OVEN_CABINET_TOP_DOOR_COUNT = 2;
+
 export function resolvedThreeDOvenLayout(input: {
   height: unknown;
   description?: string | null;
@@ -4817,26 +4838,21 @@ export function resolvedThreeDOvenLayout(input: {
   const totalHeight = numberValue(input.height, 84) * INCH;
   const usableHeight = Math.max(0.2, totalHeight - 0.08);
   const described = describedOvenSpecification(input.description);
-  const ovenCount = input.ovenType === "double" ? 2 : 1;
-  // A single oven tower has a fixed two-door upper bridge. Older saved records
-  // can carry `numberOfDoors: 0` even though the visible 2D assembly includes
-  // the bridge, so normalize that stale metadata before building the 3D face.
-  const enforcedDoorCount = input.ovenType === "single" ? 2 : null;
-  const doorCount = enforcedDoorCount ?? (input.numberOfDoors != null && input.numberOfDoors > 0
-    ? input.numberOfDoors
-    : described.doorCount ?? (input.numberOfDoors === 0 ? 0 : 2));
-  // Generic legacy oven towers retain their established one-/three-drawer
-  // fallback. Only an explicit distributor source marker can authorize a
-  // supplied row layout to replace it; a stale generic saved drawerLayout must
-  // not silently change a non-AEF tower's established visible face.
+  // Owner rule: top = two doors, middle = the oven opening (one oven for a
+  // single, two for a double), bottom = three drawers for a single and one for a
+  // double. Stale catalog counts (O339624 is stored as 0 doors / 0 drawers) and
+  // a missing single/double choice must not change that face.
+  const ovenType = resolvedOvenCabinetType(input);
+  const ovenCount = ovenType === "double" ? 2 : 1;
+  const doorCount = OVEN_CABINET_TOP_DOOR_COUNT;
+  // Only an explicit distributor source marker can authorize a supplied row
+  // layout to replace the standard drawer bank.
   const hasSourceDrawerLayout = input.sourceOvenDrawerLayout === true && Boolean(input.drawerLayout?.trim());
-  const enforcedDrawerCount = hasSourceDrawerLayout
-    ? null
-    : input.ovenType === "single" ? 3 : input.ovenType === "double" ? 1 : null;
+  const enforcedDrawerCount = hasSourceDrawerLayout ? null : ovenType === "single" ? 3 : 1;
   const drawerCount = enforcedDrawerCount ?? (
     input.numberOfDrawers != null && input.numberOfDrawers > 0
       ? input.numberOfDrawers
-      : described.drawerCount ?? (input.numberOfDrawers === 0 ? 0 : ovenCount === 2 ? 1 : 3)
+      : described.drawerCount ?? (ovenCount === 2 ? 1 : 3)
   );
   const requestedDrawerHeight = input.drawerHeight != null
     ? Math.max(0, Number(input.drawerHeight) * INCH)
@@ -4852,8 +4868,8 @@ export function resolvedThreeDOvenLayout(input: {
         ? Math.max(0, usableHeight - measuredOpeningHeight - requestedRows.reduce((sum, row) => sum + row.height, 0))
         : usableHeight * 0.2
     : 0;
-  const fixedSingleOvenOpening = input.ovenType === "single" ? 27 * INCH : null;
-  if (input.ovenType === "single" && doorCount) {
+  const fixedSingleOvenOpening = ovenType === "single" ? 27 * INCH : null;
+  if (ovenType === "single" && doorCount) {
     doorZone = singleOvenTowerAssembly(numberValue(input.height, 84)).bridgeHeightIn * INCH;
   }
   const requestedDrawerZone = requestedRows.reduce((sum, row) => sum + row.height, 0);
@@ -4870,6 +4886,7 @@ export function resolvedThreeDOvenLayout(input: {
     openingHeight: fixedSingleOvenOpening ?? Math.max(0.12, usableHeight - doorZone - drawerZone),
     openingPosition: input.openingType === "top" || input.openingType === "bottom" ? input.openingType : "middle" as const,
     ovenCount,
+    ovenType,
   };
 }
 
@@ -8222,13 +8239,29 @@ export function addCabinet(
     cabinet.add(frameGroup);
   }
   const resolvedFaceLayout = resolvedThreeDFaceLayout(sku);
-  // Sink bases use false drawer fronts above their doors. Some catalog rows
-  // omit those non-operable fronts from `numberOfDrawers`; the physical SB/CSB
-  // front standard is still two false fronts over its standard door pair.
+  // Sink bases use false drawer fronts above their doors: one front per door, in
+  // one row (owner rule, Dec 12 2026: one door + one drawer, or two doors + two
+  // drawers). Catalog rows often under-count these non-operable fronts, so the
+  // door count decides. The door count is no longer forced to two, so a
+  // one-door sink base gets one door and one front. Full-height (FH) sink bases
+  // keep their own count.
   const isStandardSinkBase = placement === "base" && /^(?:SB|CSB)[-_]?\d/i.test(sku.masterCode ?? "");
+  const isFullHeightSinkBase = /FH[LR]?$/.test((sku.masterCode ?? "").toUpperCase().replace(/[^A-Z0-9]/g, ""));
   const hasConfiguredOpening = resolvedFaceLayout.hasConfiguredOpening;
-  const doorCount = isStandardSinkBase ? Math.max(2, resolvedFaceLayout.doorCount) : resolvedFaceLayout.doorCount;
-  const drawerCount = isStandardSinkBase ? Math.max(2, resolvedFaceLayout.drawerCount) : resolvedFaceLayout.drawerCount;
+  const resolvedDrawerCount = isStandardSinkBase && !isFullHeightSinkBase && resolvedFaceLayout.doorCount > 0
+    ? resolvedFaceLayout.doorCount
+    : resolvedFaceLayout.drawerCount;
+  // Wall cabinets are one or two doors, never a drawer (WD18 excepted). Applied
+  // here so every wall builder, including the wall blind corner, gets doors only.
+  const wallRuleFace = wallCabinetDoorOnlyFace(
+    placement,
+    sku.masterCode,
+    { doors: resolvedFaceLayout.doorCount, drawers: resolvedDrawerCount },
+    typeof sku.width === "number" || typeof sku.width === "string" ? sku.width : null,
+    hasConfiguredOpening,
+  );
+  const doorCount = wallRuleFace.doors;
+  const drawerCount = wallRuleFace.drawers;
   const usableHeight = bodyHeight - 0.08;
   const pantryLayout = pantryDrawerFrontLayout({ ...sku, numberOfDoors: doorCount, numberOfDrawers: drawerCount }, usableHeight / INCH);
   const wd18Layout = wd18CountertopFaceLayout(
@@ -8752,7 +8785,18 @@ export function addCabinet(
   const microwaveWallCode = (sku.masterCode ?? "").replace(/[^a-z0-9]/gi, "").toUpperCase();
   const isMicrowaveWallOvenCabinet = /^MO\d{4}$/.test(microwaveWallCode)
     || /\bmicrowave\s+oven\s+cabinet\b/i.test(sku.description ?? "");
-  const isOvenCabinet = !isMicrowaveWallOvenCabinet && !isBaseAngleEndCabinet(sku) && !isPlacedAppliance && Boolean(sku.ovenType || /(?:^|[-_])(UOC|OC|OVEN)|oven cabinet/i.test(sku.masterCode + " " + (sku.description ?? "")));
+  // The shared oven-cabinet test (same as 2D) also catches O339624 "Oven Pantry"
+  // with no saved oven type, which otherwise fell through to the tall-pantry face.
+  const isOvenCabinet = !isMicrowaveWallOvenCabinet && !isBaseAngleEndCabinet(sku) && !isPlacedAppliance && Boolean(
+    sku.ovenType
+    || /(?:^|[-_])(UOC|OC|OVEN)|oven cabinet/i.test(sku.masterCode + " " + (sku.description ?? ""))
+    || (placement === "tall" && isOvenTallCabinet({
+      masterCode: sku.masterCode,
+      description: sku.description,
+      category: sku.category ?? null,
+      subCategory: sku.subCategory ?? null,
+      placementType: placement,
+    })));
   if (specialty.kind === "range-hood-front") {
     const hoodFront = rangeHoodFrontGeometry(widthIn, heightIn, depthIn);
     frontGroup.userData = {
@@ -9226,7 +9270,7 @@ export function addCabinet(
       zoneTop -= height;
     };
     const addSingleOvenFiller = () => {
-      if (sku.ovenType !== "single") return;
+      if (ovenLayout.ovenType !== "single") return;
       const fillerHeight = 3 * INCH;
       const filler = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.06, fillerHeight, 0.048), bodyMaterial);
       filler.position.set(0, zoneTop - fillerHeight / 2, 0.032);
@@ -9251,10 +9295,10 @@ export function addCabinet(
       }
     };
     const addOvenCutout = () => {
-      const ovenOpeningWidth = ovenOpeningGeometry(bodyWidth / INCH, sku.ovenType).width * INCH;
+      const ovenOpeningWidth = ovenOpeningGeometry(bodyWidth / INCH, ovenLayout.ovenType).width * INCH;
       const oven = new THREE.Mesh(new THREE.BoxGeometry(ovenOpeningWidth, ovenLayout.openingHeight, 0.07), applianceMaterial);
       oven.position.set(0, zoneTop - ovenLayout.openingHeight / 2, 0.032);
-      oven.userData = { ovenOpeningWidthIn: ovenOpeningWidth / INCH, singleOvenInsetIn: ovenOpeningGeometry(bodyWidth / INCH, sku.ovenType).horizontalInset };
+      oven.userData = { ovenOpeningWidthIn: ovenOpeningWidth / INCH, singleOvenInsetIn: ovenOpeningGeometry(bodyWidth / INCH, ovenLayout.ovenType).horizontalInset };
       frontGroup.add(oven);
       const ovenUnitHeight = ovenLayout.openingHeight / ovenLayout.ovenCount;
       for (let i = 0; i < ovenLayout.ovenCount; i++) {
@@ -9278,24 +9322,12 @@ export function addCabinet(
       }
       zoneTop -= ovenLayout.openingHeight;
     };
-    if (sku.ovenType === "single") {
-      addDoors(ovenLayout.doorZone);
-      addSingleOvenFiller();
-      addOvenCutout();
-      addDrawers();
-    } else if (ovenLayout.openingPosition === "top") {
-      addOvenCutout();
-      addDoors(ovenLayout.doorZone);
-      addDrawers();
-    } else if (ovenLayout.openingPosition === "bottom") {
-      addDoors(ovenLayout.doorZone);
-      addDrawers();
-      addOvenCutout();
-    } else {
-      addDoors(ovenLayout.doorZone);
-      addOvenCutout();
-      addDrawers();
-    }
+    // Owner rule: two doors on top, the oven opening in the middle, drawers at
+    // the bottom, for single and double oven cabinets alike.
+    addDoors(ovenLayout.doorZone);
+    addSingleOvenFiller();
+    addOvenCutout();
+    addDrawers();
   } else if (isTall && !pantryLayout && /pantry/i.test(`${sku.masterCode} ${sku.description ?? ""}`)) {
     // A two-door pantry is one tall lower door plus one upper door. Wider pantry
     // models, or records explicitly configured with four doors, retain paired
@@ -10205,10 +10237,11 @@ export function addCabinet(
     : wd18Layout
     ? wd18Layout.drawerHeights.map((heightIn) => ({ count: 1, height: heightIn * INCH }))
     : resolvedThreeDDrawerRows(
-      sku,
+      { ...sku, numberOfDoors: doorCount, numberOfDrawers: faceDrawerCount },
       drawerHeight,
       faceDrawerCount,
       placement === "base" && doorCount === 0 && faceDrawerCount > 1,
+      placement === "base" && doorCount > 0 && faceDrawerCount > 1,
     );
   const drawersAtBottom = hasConfiguredOpening || Boolean(wd18Layout);
   // Start at the TOP of the pantry's lower bank, retaining source row order.
@@ -15103,8 +15136,19 @@ export function existingCabinetSku(cabinet: PlacedCabinet, room?: RoomData, peer
   // Keep their configured tall enclosure in the oven-cabinet renderer. Sending
   // them through the appliance path turns the full cabinet into a freestanding
   // oven shape and causes the visible distorted tower regression.
+  // Use the same oven-cabinet test as the 2D drawing (O/UOC/OC codes, or any
+  // "oven ... cabinet/tall/tower/pantry" wording), so a description such as
+  // "Tall Double Oven 33x96" cannot turn the cabinet into a freestanding oven.
   const isOvenTowerCabinet = cabinet.placement === "tall"
-    && /\b(?:oven\s+(?:cabinet|tower|pantry)|universal\s+oven\s+cabinet)\b/i.test(`${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`);
+    && (Boolean(cabinet.ovenType)
+      || /\b(?:oven\s+(?:cabinet|tower|pantry)|universal\s+oven\s+cabinet)\b/i.test(`${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`)
+      || isOvenTallCabinet({
+        masterCode: cabinet.masterCode,
+        description: cabinet.description,
+        category: cabinet.category ?? null,
+        subCategory: cabinet.subCategory ?? null,
+        placementType: cabinet.placement,
+      }));
   const placementType = cabinet.placement === "appliance" || (!isOvenTowerCabinet && (inferredAppliancePlacement || isRangeOrOven(cabinet.masterCode, cabinet.description)))
     ? "appliance"
     : cabinet.placement;

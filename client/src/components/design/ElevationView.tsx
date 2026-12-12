@@ -660,7 +660,7 @@ export function ElevationView({
       drawerLayout: p.drawerLayout ?? null,
       doors: rawDisplayCounts.doors,
       drawers: rawDisplayCounts.drawers,
-    })));
+    })), sizeAlong, hasConfiguredOpening);
 	    const isGlassDoor = isGlassDoorCabinet(p);
 	    const visibleGlassShelfCount = glassDoorShelfCount(p);
     // DEBUG: log O-code cabinets to diagnose oven-tall rendering
@@ -2895,7 +2895,7 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
   });
   // A wall cabinet is doors only: no drawer front above them, whatever count the
   // caller passes. WD18 countertop drawers keep their lower drawers.
-  const faceCounts = wallCabinetDoorOnlyFace(placementType ?? (isWall ? "wall" : null), masterCode, standardFace);
+  const faceCounts = wallCabinetDoorOnlyFace(placementType ?? (isWall ? "wall" : null), masterCode, standardFace, cabinetWidthIn ?? null, Boolean(openingType));
   const drawerCount = faceCounts.drawers;
   const doorCount = faceCounts.doors;
   const stroke = `${edge}99`;
