@@ -95,6 +95,92 @@ function renderDialog(onSetMountBottom = vi.fn(), onSetHandleSide = vi.fn(), onA
 	  return { onSetMountBottom, onMoveInOut, onSetHandleSide, onSetIslandWallBaseTreatment, onSetRefrigeratorSidePanels };
 }
 
+describe("CabinetAttributesDialog remove door", () => {
+  it("removes the door, hides hinge and hardware controls, and offers to put the door back", () => {
+    const onSetNoDoor = vi.fn();
+    render(
+      <CabinetAttributesDialog
+        cabinet={wallCabinet}
+        open
+        onOpenChange={vi.fn()}
+        customFee={0}
+        onSetWidth={vi.fn()}
+        onSetHeight={vi.fn()}
+        onSetDepth={vi.fn()}
+        mountBottom={54}
+        maxMountBottom={72}
+        onSetMountBottom={vi.fn()}
+        onResetSize={vi.fn()}
+        onSetSwing={vi.fn()}
+        onSetNoDoor={onSetNoDoor}
+        onSetHandleSide={vi.fn()}
+        designStyleId={null}
+        distributorId={null}
+        pricingTier="homeowner"
+        onSetRolloutQty={vi.fn()}
+        onSetGlassDoor={vi.fn()}
+        onSetDecorativeEnd={vi.fn()}
+        glassDoorAvailable={false}
+        onAddGlassDoorToCart={vi.fn()}
+        onSetBlindPull={vi.fn()}
+        onSetWaterfall={vi.fn()}
+        onSetCategory={vi.fn()}
+        onSetCustomProfile={vi.fn()}
+        onSetOvenType={vi.fn()}
+      />
+    );
+    const dialog = screen.getAllByRole("dialog").at(-1)!;
+    const remove = within(dialog).getByTestId("cabinet-remove-door");
+    expect(remove.textContent).toContain("dt_ca_remove_door");
+    expect(within(dialog).getByText("Hardware placement")).toBeTruthy();
+    expect(within(dialog).getByText("dt_ca_door_swing")).toBeTruthy();
+    fireEvent.click(remove);
+    expect(onSetNoDoor).toHaveBeenCalledWith("w3024", true);
+    cleanup();
+
+    render(
+      <CabinetAttributesDialog
+        cabinet={{ ...wallCabinet, noDoor: true }}
+        open
+        onOpenChange={vi.fn()}
+        customFee={0}
+        onSetWidth={vi.fn()}
+        onSetHeight={vi.fn()}
+        onSetDepth={vi.fn()}
+        mountBottom={54}
+        maxMountBottom={72}
+        onSetMountBottom={vi.fn()}
+        onResetSize={vi.fn()}
+        onSetSwing={vi.fn()}
+        onSetNoDoor={onSetNoDoor}
+        onSetHandleSide={vi.fn()}
+        designStyleId={null}
+        distributorId={null}
+        pricingTier="homeowner"
+        onSetRolloutQty={vi.fn()}
+        onSetGlassDoor={vi.fn()}
+        onSetDecorativeEnd={vi.fn()}
+        glassDoorAvailable={false}
+        onAddGlassDoorToCart={vi.fn()}
+        onSetBlindPull={vi.fn()}
+        onSetWaterfall={vi.fn()}
+        onSetCategory={vi.fn()}
+        onSetCustomProfile={vi.fn()}
+        onSetOvenType={vi.fn()}
+      />
+    );
+    const openDialog = screen.getAllByRole("dialog").at(-1)!;
+    const restore = within(openDialog).getByTestId("cabinet-remove-door");
+    expect(restore.textContent).toContain("dt_ca_add_door_back");
+    expect(restore.getAttribute("aria-pressed")).toBe("true");
+    expect(within(openDialog).queryByText("Hardware placement")).toBeNull();
+    expect(within(openDialog).queryByText("dt_ca_door_swing")).toBeNull();
+    expect(within(openDialog).queryByText("dt_ca_left_hinge")).toBeNull();
+    fireEvent.click(restore);
+    expect(onSetNoDoor).toHaveBeenCalledWith("w3024", false);
+  });
+});
+
 describe("CabinetAttributesDialog floor-seated pull note", () => {
   it("hides the floor-seated note on a tall pantry and shows it on a wall cabinet at the toe kick", () => {
     const pantry = { ...wallCabinet, uid: "u248424", masterCode: "U248424", description: "24x84 Utility Pantry", placement: "tall", height: 84, width: 24, depth: 24, numberOfDoors: 2, mountBottom: 0 };

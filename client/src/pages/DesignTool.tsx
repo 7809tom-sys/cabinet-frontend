@@ -19,7 +19,7 @@ import { useCart, type CartItem } from "@/contexts/CartContext";
 import { filterDesignDistributors, filterDesignDoorStyles, type DesignCatalogFilter } from "@/lib/designCatalogFilter";
 import {
   LayoutGrid, Eye, Trash2, RotateCw, Search, Plus,
-  DollarSign, PanelTop, Columns3, Ruler, Square, DoorOpen,
+  DollarSign, PanelTop, Columns3, Ruler, Square, DoorOpen, DoorClosed,
   Boxes, ShoppingCart, MoreHorizontal, Lock, LockOpen, Wand2, X, Sparkles, Upload,
   ChevronUp, ChevronDown, Check, ScanLine, Printer, Palette, Minus, UserRound, Info,
   ChevronRight, Wrench, Crown as CrownIcon, Pencil,
@@ -21655,19 +21655,25 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
                 <div className="rounded-xl border border-border bg-muted/30 p-3" data-testid="mobile-cabinet-door-hardware">
                   <div className="mb-3 text-sm font-semibold text-foreground">Door &amp; hardware</div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-medium text-foreground">Remove door</div>
-                      <p className="text-[11px] text-muted-foreground">Order as an open unit with no door front.</p>
-                    </div>
-                    <Switch
-                      checked={Boolean(selectedCab.noDoor)}
-                      onCheckedChange={(value) => setNoDoorFor(selectedCab.uid, value)}
-                      aria-label="Remove door"
-                    />
-                  </div>
+                  <Button
+                    type="button"
+                    variant={selectedCab.noDoor ? "default" : "outline"}
+                    size="sm"
+                    data-testid="mobile-remove-door"
+                    className="h-11 w-full justify-start gap-2 px-3 text-sm"
+                    aria-pressed={Boolean(selectedCab.noDoor)}
+                    aria-label={selectedCab.noDoor ? "Add door back" : "Remove door"}
+                    title={selectedCab.noDoor ? "Put the door and hardware back on this cabinet." : "Order as an open unit with no door front."}
+                    onClick={() => setNoDoorFor(selectedCab.uid, !selectedCab.noDoor)}
+                  >
+                    {selectedCab.noDoor ? <DoorOpen className="h-4 w-4 shrink-0" aria-hidden="true" /> : <DoorClosed className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                    {selectedCab.noDoor ? "Add door back" : "Remove door"}
+                  </Button>
+                  {selectedCab.noDoor && (
+                    <p className="mt-2 text-[11px] text-muted-foreground">Order as an open unit with no door front.</p>
+                  )}
 
-                  <div className={`mt-3 space-y-2 border-t border-border pt-3 ${selectedCab.noDoor ? "pointer-events-none opacity-40" : ""}`}>
+                  {!selectedCab.noDoor && <div className="mt-3 space-y-2 border-t border-border pt-3">
                     <div className="text-sm font-medium text-foreground">Door swing (hinge side)</div>
                     {resolveSwing(selectedCab) === "double" ? (
                       <p className="text-[11px] text-muted-foreground">Double doors open from the center.</p>
@@ -21679,9 +21685,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     ) : (
                       <p className="text-[11px] text-muted-foreground">This cabinet has no hinged door to reverse.</p>
                     )}
-                  </div>
+                  </div>}
 
-                  <div className={`mt-3 space-y-2 border-t border-border pt-3 ${selectedCab.noDoor ? "pointer-events-none opacity-40" : ""}`}>
+                  {!selectedCab.noDoor && <div className="mt-3 space-y-2 border-t border-border pt-3">
                     <div>
                       <div className="text-sm font-medium text-foreground">Hardware placement</div>
                       <p className="text-[11px] text-muted-foreground">Automatic follows the opening edge; drawer pulls stay centered.</p>
@@ -21718,7 +21724,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                    {resolveSwing(selectedCab) === "double" && (
 	                      <Button variant={resolveCabinetHardwarePosition(selectedCab) === "paired" ? "default" : "outline"} size="sm" className="h-8 w-full" onClick={() => setHandleSideFor(selectedCab.uid, "paired")}>Paired doors — pulls at the center meeting edge</Button>
 	                    )}
-	                  </div>
+	                  </div>}
                 </div>
 
                 <div className="rounded-xl border border-border bg-muted/30 p-3">

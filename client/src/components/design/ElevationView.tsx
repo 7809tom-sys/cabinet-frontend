@@ -643,7 +643,7 @@ export function ElevationView({
       : isLegacyWdcDiagonal
 	        ? { doors: Math.max(2, configuredDisplayCounts.doors), drawers: 0 }
 	        : configuredDisplayCounts;
-    const displayCounts = wallCabinetDoorOnlyFace(p.placement, p.masterCode, correctTwentyFourSingleDoor({
+    const catalogDisplayCounts = wallCabinetDoorOnlyFace(p.placement, p.masterCode, correctTwentyFourSingleDoor({
       masterCode: p.masterCode,
       description: p.description,
       width: sizeAlong,
@@ -661,6 +661,7 @@ export function ElevationView({
       doors: rawDisplayCounts.doors,
       drawers: rawDisplayCounts.drawers,
     })));
+    const displayCounts = p.noDoor ? { doors: 0, drawers: 0 } : catalogDisplayCounts;
 	    const isGlassDoor = isGlassDoorCabinet(p);
 	    const visibleGlassShelfCount = glassDoorShelfCount(p);
     // DEBUG: log O-code cabinets to diagnose oven-tall rendering

@@ -1255,6 +1255,8 @@ type SceneSku = {
   mountBottom?: number | null;
   numberOfDoors: number | null;
   numberOfDrawers: number | null;
+  /** Placed cabinet ordered as an open unit: no door, drawer front, or pull. */
+  noDoor?: boolean | null;
   fixedShelfCount?: number | null;
   adjustableShelfCount?: number | null;
   glassDoor?: boolean | null;
@@ -3281,6 +3283,80 @@ export function addThreeDSidePanelsToFloor(
     bodyMeshes.push(panel);
   }
 }
+
+/**
+ * Shelves inside a cabinet ordered with its door removed. Tall boxes keep a
+ * pantry stack; a wall or base opening keeps two; a short opening keeps one.
+ */
+export function doorlessCabinetShelfCount(heightIn: number): number {
+  if (!(heightIn >= 12)) return 0;
+  if (heightIn >= 70) return 4;
+  if (heightIn >= 28) return 2;
+  return 1;
+}
+
+/**
+ * An open cabinet box: finished top, bottom and sides, a recessed interior
+ * back, and shelves set behind the opening. There is no front panel, door,
+ * drawer, face frame, or pull.
+ */
+export function addDoorlessCabinetShell(
+  cabinet: THREE.Group,
+  exterior: THREE.Material,
+  bodyMeshes: THREE.Mesh[],
+  size: { bodyWidth: number; bodyHeight: number; bodyDepth: number; heightIn: number },
+) {
+  const panel = Math.min(0.75 * INCH, Math.max(0.04, Math.min(size.bodyWidth, size.bodyDepth) * 0.08));
+  const backThickness = Math.min(0.5 * INCH, panel);
+  const interiorWidth = Math.max(0.08, size.bodyWidth - panel * 2);
+  const interiorHeight = Math.max(0.08, size.bodyHeight - panel * 2);
+  const interior = new THREE.MeshStandardMaterial({ color: "#e4d2b0", roughness: 0.72, metalness: 0 });
+  interior.userData = { openUnitInterior: true, selectedFinishInterior: true };
+  const add = (mesh: THREE.Mesh, part: string, interiorPart = false) => {
+    mesh.userData = {
+      openUnitShell: true,
+      openUnitPart: part,
+      noCabinetFronts: true,
+      ...(interiorPart
+        ? { openUnitInterior: true, selectedFinishInterior: true }
+        : { selectedStyleSideSkin: true }),
+    };
+    cabinet.add(mesh);
+    bodyMeshes.push(mesh);
+  };
+  const top = new THREE.Mesh(new THREE.BoxGeometry(size.bodyWidth, panel, size.bodyDepth), exterior);
+  top.position.y = size.bodyHeight / 2 - panel / 2;
+  add(top, "top");
+  const bottom = new THREE.Mesh(new THREE.BoxGeometry(size.bodyWidth, panel, size.bodyDepth), exterior);
+  bottom.position.y = -size.bodyHeight / 2 + panel / 2;
+  add(bottom, "bottom");
+  const back = new THREE.Mesh(new THREE.BoxGeometry(interiorWidth, interiorHeight, backThickness), interior);
+  back.position.z = -size.bodyDepth / 2 + backThickness / 2;
+  add(back, "back", true);
+  for (const side of [-1, 1] as const) {
+    const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(panel, interiorHeight, size.bodyDepth), exterior);
+    sidePanel.position.x = side * (size.bodyWidth / 2 - panel / 2);
+    add(sidePanel, side === -1 ? "left-side" : "right-side");
+  }
+  const shelfCount = doorlessCabinetShelfCount(size.heightIn);
+  const shelfThickness = Math.min(0.75 * INCH, panel);
+  const shelfDepth = Math.max(0.08, size.bodyDepth - backThickness - 0.75 * INCH);
+  const shelfZ = -size.bodyDepth / 2 + backThickness + shelfDepth / 2;
+  for (let index = 0; index < shelfCount; index += 1) {
+    const shelf = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(0.06, interiorWidth - 0.01), shelfThickness, shelfDepth),
+      interior,
+    );
+    shelf.position.set(
+      0,
+      -size.bodyHeight / 2 + panel + (interiorHeight * (index + 1)) / (shelfCount + 1),
+      shelfZ,
+    );
+    shelf.userData = { ...shelf.userData, openUnitShelf: index + 1 };
+    add(shelf, "shelf", true);
+  }
+}
+
 export const THREE_D_CABINET_FRONT_OUTER_REVEAL_IN = 1 / 16;
 export const THREE_D_CABINET_FRONT_CENTER_GAP_IN = 1 / 8;
 
@@ -5828,6 +5904,7 @@ export function resolvedThreeDFaceLayout(input: {
   description?: string | null;
   numberOfDoors?: number | null;
   numberOfDrawers?: number | null;
+  noDoor?: boolean | null;
   openingType?: string | null;
   graphicType?: string | null;
   customProfile?: string | null;
@@ -5837,6 +5914,10 @@ export function resolvedThreeDFaceLayout(input: {
   doorHeight?: number | null;
   drawerHeight?: number | null;
 }) {
+  // An open unit keeps the catalog counts on the saved row, but nothing on the
+  // face is built. Returning here also stops the 24-inch two-door repair and
+  // the standard-base face table from painting the doors back on.
+  if (input.noDoor) return { hasConfiguredOpening: false, doorCount: 0, drawerCount: 0 };
   const hasProvidedFaceDescription = /\b(?:door|drawer|opening)\b/i.test(input.description ?? "");
   const isExactStandardBase = standardBaseFaceReference(input.masterCode) != null;
   const descriptionFaceCounts = resolveDoorDrawerCounts({
@@ -6672,6 +6753,7 @@ export function addCabinet(
     })
     && placement === "wall"
     && sku.glassDoor !== true
+    && sku.noDoor !== true
     && !isWallOpenShelf
     && !isCurvedOpenShelf
     && !isFloatingShelf
@@ -7368,6 +7450,16 @@ export function addCabinet(
     bodyMeshes.push(dishwasherChassis);
 	  } else if (crystalGlassWall && crystalGlassSettings) {
     addCrystalGlassCarcass(cabinet, bodyWidth, bodyHeight, bodyDepth, crystalGlassSettings);
+	  } else if (!isPlacedHood && sku.noDoor === true
+      && (specialty.kind === "standard" || specialty.kind === "blind-corner")
+      && !isFrontFlushFillerBoard
+      && !isMiteredWallFiller
+      && !isAngledTransitionFiller
+      && !isRefrigeratorAppliance
+      && !isRefrigeratorEndPanel
+      && placement !== "appliance") {
+      addDoorlessCabinetShell(cabinet, bodyMaterial, bodyMeshes, { bodyWidth, bodyHeight, bodyDepth, heightIn });
+      cabinet.userData = { ...cabinet.userData, openUnit: true, noCabinetFronts: true };
 	  } else if (!isPlacedHood) {
 		    const fillerBodyDepth = isFrontFlushFillerBoard ? installedFillerBoardDepth : bodyDepth;
 		    const transitionFootprint = isAngledTransitionFiller
@@ -8047,7 +8139,7 @@ export function addCabinet(
   // texture. When it exists, NEVER overlay the Cabinet Config line-art drawing.
   // The catalog front visual is only used as a fallback for cabinets that have
   // NO active door style sample at all.
-  if (catalogFrontVisualUrl && !crystalGlassWall && !isCornerDrawerBaseCabinet(sku) && !isBaseAngleEndCabinet(sku) && !isCurvedOpenShelf && !isWallOpenShelf && threeDUsesCatalogFrontVisual({
+  if (catalogFrontVisualUrl && sku.noDoor !== true && !crystalGlassWall && !isCornerDrawerBaseCabinet(sku) && !isBaseAngleEndCabinet(sku) && !isCurvedOpenShelf && !isWallOpenShelf && threeDUsesCatalogFrontVisual({
     hasCatalogFrontVisual: Boolean(catalogFrontVisualUrl),
     hasDoorSample: Boolean(doorSampleUrl),
     hasDoorTexture: Boolean(doorTexture),
@@ -8087,6 +8179,7 @@ export function addCabinet(
   // equally dimensional instead of relying on the Shaker rail overlay alone.
   const usesConstructedFaceFrame = !auditFront
     && !crystalGlassWall
+    && sku.noDoor !== true
     && placement !== "appliance"
     && !isRefrigeratorEndPanel
     && !isWallOpenShelf
@@ -8664,7 +8757,14 @@ export function addCabinet(
   const isMicrowaveWallOvenCabinet = /^MO\d{4}$/.test(microwaveWallCode)
     || /\bmicrowave\s+oven\s+cabinet\b/i.test(sku.description ?? "");
   const isOvenCabinet = !isMicrowaveWallOvenCabinet && !isBaseAngleEndCabinet(sku) && !isPlacedAppliance && Boolean(sku.ovenType || /(?:^|[-_])(UOC|OC|OVEN)|oven cabinet/i.test(sku.masterCode + " " + (sku.description ?? "")));
-  if (specialty.kind === "range-hood-front") {
+  const catalogOpenFront = isWallOpenShelf || isCurvedOpenShelf || isFloatingShelf || isLatticeRack;
+  if (sku.noDoor === true && !catalogOpenFront) {
+    frontGroup.userData = {
+      ...frontGroup.userData,
+      openUnit: true,
+      noCabinetFronts: true,
+    };
+  } else if (specialty.kind === "range-hood-front") {
     const hoodFront = rangeHoodFrontGeometry(widthIn, heightIn, depthIn);
     frontGroup.userData = {
       ...frontGroup.userData,
@@ -10297,7 +10397,7 @@ export function addCabinet(
     // opening. Overlaying every panel's edges drew a dark dashed border around
     // the opening that reads as a face frame (the reported WEOS defect), so the
     // carcass relies on its own shaded panel faces instead.
-    if (isWallOpenShelf || isCurvedOpenShelf) continue;
+    if (isWallOpenShelf || isCurvedOpenShelf || bodyMesh.userData?.openUnitShell) continue;
     const edges = new THREE.LineSegments(
       new THREE.EdgesGeometry(bodyMesh.geometry),
       new THREE.LineBasicMaterial({ color: "#332d25", transparent: true, opacity: 0.34 }),
@@ -15044,8 +15144,9 @@ export function existingCabinetSku(cabinet: PlacedCabinet, room?: RoomData, peer
     width: turnedSideways ? cabinet.height : cornerBody?.width ?? footprint?.w ?? codeDimensions?.width ?? cabinet.width ?? appliance?.width,
     height: turnedSideways ? cabinet.width : codeDimensions?.height ?? cabinet.height ?? appliance?.elevHeight ?? (placementType === "wall" ? STD.WALL_HEIGHT : placementType === "tall" ? STD.TALL_HEIGHT : STD.BASE_HEIGHT),
     depth: cornerBody?.depth ?? footprint?.d ?? cabinet.depth ?? appliance?.depth,
-    numberOfDoors: cabinet.numberOfDoors ?? null,
-    numberOfDrawers: cabinet.numberOfDrawers ?? null,
+    numberOfDoors: cabinet.noDoor ? 0 : cabinet.numberOfDoors ?? null,
+    numberOfDrawers: cabinet.noDoor ? 0 : cabinet.numberOfDrawers ?? null,
+    noDoor: cabinet.noDoor === true,
 	    fixedShelfCount: cabinet.fixedShelfCount ?? cabinet.numberOfFixedShelves ?? null,
 	    adjustableShelfCount: glassDoorShelfCount(cabinet) || cabinet.adjustableShelfCount || null,
 	    glassDoor: isGlassDoorCabinet(cabinet),
