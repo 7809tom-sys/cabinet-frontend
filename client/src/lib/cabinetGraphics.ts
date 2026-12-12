@@ -482,19 +482,100 @@ export function isWallCabinetPlacement(placement: string | null | undefined): bo
  * must never carve a drawer front out of that face — the elevation, the 3D view
  * and the catalog drawing all have to agree on it.
  *
- * Two faces keep their drawers: the WD18 countertop-drawer wall cabinet (a tall
- * door over two shallow lower drawers, a real product), and a wall row with no
- * doors at all (a drawer bank, which has nothing else to show).
+ * Only the WD18 countertop-drawer wall cabinet (a tall door over two shallow
+ * lower drawers, a real product) keeps its drawers.
+ *
+ * Wall cabinets are one door or two doors, never a drawer (Tom, Dec 12 2026).
+ * The former "drawer bank" exception for a wall row resolved to zero doors is
+ * gone: stale rows such as a wall blind corner stored as 0 doors / 1 drawer drew
+ * a drawer on top of the door. Such a row now draws doors by the 21-inch rule
+ * (pass `width`; without it, one door). An open wall box (0 doors, 0 drawers)
+ * stays open, and a wall cabinet whose face is an appliance opening (a
+ * microwave wall cabinet) loses the drawer without gaining a door over it.
  */
 export function wallCabinetDoorOnlyFace<T extends { doors: number; drawers: number }>(
   placement: string | null | undefined,
   masterCode: string | null | undefined,
   counts: T,
+  width?: number | string | null,
+  hasConfiguredOpening = false,
 ): T {
   if (!isWallCabinetPlacement(placement)) return counts;
-  if (counts.drawers <= 0 || counts.doors <= 0) return counts;
+  if (counts.drawers <= 0) return counts;
   if (WD18_COUNTERTOP_DRAWER_FACE.test((masterCode ?? "").trim())) return counts;
-  return { ...counts, drawers: 0 };
+  return {
+    ...counts,
+    doors: counts.doors > 0 || hasConfiguredOpening ? counts.doors : standardDoorCountForFaceWidth(width),
+    drawers: 0,
+  };
+}
+
+/**
+ * A tall oven cabinet: 2 upper doors + oven opening + drawers at the bottom.
+ * O-code (O339624), zero-prefixed (0309024), UOC and OC codes (OC339624,
+ * "OC 33 96 24"), or oven tower/pantry/cabinet wording on a tall cabinet.
+ * Shared by the 2D drawing type and the 3D view so they always agree.
+ * Detection is intentionally broad on category: some distributors store these
+ * as "Oven Cabinets", "Tall Cabinets", or just "Tall".
+ */
+export function isOvenTallCabinet(cab: Pick<CabinetLike, "masterCode" | "description" | "category" | "subCategory" | "placementType">): boolean {
+  const cat = lc(cab.category);
+  const sub = lc(cab.subCategory);
+  const code = lc(cab.masterCode);
+  const hay = `${sub} ${lc(cab.description)} ${code}`;
+  const placementLc = lc(cab.placementType);
+  const isTallPlacement = cat === "tall" || sub.includes("oven") || sub.includes("tower") || placementLc.includes("tall") || placementLc.includes("oven") || placementLc.includes("pantry");
+  const isOvenCode = /^[o0]3\d{5}/.test(code) || /^uoc\d/.test(code) || /^oc\d{4}/.test(compactCabinetCode(cab.masterCode).toLowerCase());
+  const isOvenKeyword = /oven.*tower|oven.*pantry|oven.*tall|tall.*oven|oven.*cabinet/.test(hay);
+  return isOvenCode || (isOvenKeyword && isTallPlacement);
+}
+
+/**
+ * Single or double for an oven cabinet. The choice made in the designer wins.
+ * Without one, the description decides ("Double Oven Cabinet"), and otherwise
+ * it is a single. "May be removed to accommodate double ovens" in a single
+ * cabinet's description does not make it a double.
+ */
+export function resolvedOvenCabinetType(input: { ovenType?: "single" | "double" | null; description?: string | null }): "single" | "double" {
+  if (input.ovenType === "single" || input.ovenType === "double") return input.ovenType;
+  return /\bdouble[\s-]+oven\s+(?:cabinet|tower|pantry)\b/i.test(input.description ?? "") ? "double" : "single";
+}
+
+/** Every oven cabinet has two doors in its top (bridge) section. */
+export const OVEN_CABINET_TOP_DOOR_COUNT = 2;
+
+/**
+ * THE OVEN CABINET RULE (owner, Dec 12 2026). One cabinet, three parts:
+ *   top    — the bridge: always two doors, single and double alike;
+ *   middle — the oven opening: one oven for a single, two for a double;
+ *   bottom — drawers: three for a single, one for a double.
+ * Oven cabinets are universal, so the drawer count follows the single/double
+ * choice, never the catalog row's door or drawer numbers (O339624 was stored
+ * as 0 / 0). The one exception is a distributor product whose source marks a
+ * fixed drawer layout of its own (`sourceOvenDrawerLayout`, e.g. AEF
+ * TOS2DB3084 "tall oven single, 2 drawer"); that product keeps its layout.
+ * The 3D view, the 2D elevation, and the catalog drawing all use this.
+ */
+export function ovenCabinetFaceCounts(input: {
+  ovenType?: "single" | "double" | null;
+  description?: string | null;
+  sourceOvenDrawerLayout?: boolean | null;
+  drawerLayout?: string | null;
+  numberOfDrawers?: number | null;
+}) {
+  const ovenType = resolvedOvenCabinetType(input);
+  const usesSourceDrawerLayout = input.sourceOvenDrawerLayout === true && Boolean(input.drawerLayout?.trim());
+  const sourceRows = usesSourceDrawerLayout ? parsedDrawerLayoutRows(input.drawerLayout ?? null) : null;
+  const sourceDrawers = usesSourceDrawerLayout
+    ? (sourceRows ? sourceRows.reduce((sum, row) => sum + row.count, 0) : Math.max(0, Number(input.numberOfDrawers) || 0))
+    : 0;
+  return {
+    ovenType,
+    ovenCount: ovenType === "double" ? 2 : 1,
+    doors: OVEN_CABINET_TOP_DOOR_COUNT,
+    drawers: sourceDrawers > 0 ? sourceDrawers : ovenType === "single" ? 3 : 1,
+    usesSourceDrawerLayout: sourceDrawers > 0,
+  };
 }
 
 /**
@@ -743,16 +824,7 @@ export function cabinetDrawingType(cab: CabinetLike): CabinetDrawingType {
   // Detection is intentionally broad: O-code pattern OR oven keyword in any field,
   // regardless of category value (some distributors store these as "Oven Cabinets",
   // "Tall Cabinets", or just "Tall" — all should render as oven-tall).
-  const placementLc = lc(cab.placementType);
-  const isTallPlacement = cat === "tall" || sub.includes("oven") || sub.includes("tower") || placementLc === "tall" || placementLc.includes("tall") || placementLc.includes("oven") || placementLc.includes("pantry");
-  // Oven tall detection: O-code or zero-prefixed oven codes (e.g. 0309024),
-  // OR subCategory/description contains oven tower/pantry keywords.
-  // Note: some distributors use digit 0 instead of letter O in the master code.
-  // UOC = "Upper Oven Cabinet" (e.g. UOC3390, UOC339024) — same oven-tall rendering.
-  // DoorDrawerDiagram already handles UOC; keep both in sync.
-  const isOvenCode = /^[o0]3\d{5}/.test(code) || /^uoc\d/.test(code); // o309024, 0309024, uoc3390
-  const isOvenKeyword = /oven.*tower|oven.*pantry|oven.*tall|tall.*oven|oven.*cabinet/.test(hay);
-  if (isOvenCode || (isOvenKeyword && isTallPlacement)) {
+  if (isOvenTallCabinet(cab)) {
     return "oven-tall";
   }
 
