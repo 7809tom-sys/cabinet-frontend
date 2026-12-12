@@ -199,4 +199,48 @@ describe("manual upper run treats the microwave as a member", () => {
       expect(cluster.fillers.length).toBeLessThanOrEqual(1);
     }
   });
+
+  it("closes a gap beside a tall cabinet in that cabinet's finish, and leaves an open run end alone", () => {
+    const left = wallBox("left", "W2430", 0, 24);
+    const mw = microwave(24, 30);
+    const tall = wallBox("tall", "U2496", 55.5, 24, {
+      placement: "tall", height: 96, depth: 24, mountBottom: 0, styleId: 77, category: "Tall",
+    });
+    let n = 0;
+    const besideTall = closeOverRangeMicrowaveSideGaps({
+      placed: [left, mw, tall], room: ROOM, fillers: FILLERS, styleId: 1, makeUid: () => `t-${++n}`,
+    });
+    const filler = besideTall.placed.find((item) => isFillerItem(item));
+    expect(filler?.width).toBeCloseTo(1.5, 2);
+    expect(filler?.styleId).toBe(77);
+    expect(filler?.overRangeMicrowaveSideFiller).toBe(true);
+    expect(wallRunOffset(filler!, "top", ROOM)).toBeCloseTo(54, 2);
+    expect(fillerRuleViolation({ filler: filler!, placed: besideTall.placed, room: ROOM, openings: [] })).toBeNull();
+
+    const openEnd = closeOverRangeMicrowaveSideGaps({
+      placed: [left, mw], room: ROOM, fillers: FILLERS, styleId: 1, makeUid: () => `o-${++n}`,
+    });
+    expect(openEnd.placed.filter((item) => isFillerItem(item))).toHaveLength(0);
+  });
+
+  it("seats the filler under a bridge board instead of leaving the microwave side open", () => {
+    const left = wallBox("left", "W2430", 0, 24);
+    const mw = microwave(24, 30);
+    const board = wallBox("board", "WSV34", 54, 0.75, {
+      height: 12, mountBottom: 72, description: "3/4 bridge panel", category: "Panel", subCategory: "Panel",
+      numberOfDoors: 0,
+    });
+    const right = wallBox("right", "W2430", 56.75, 24, { styleId: 44 });
+    let n = 0;
+    const closed = closeOverRangeMicrowaveSideGaps({
+      placed: [left, mw, board, right], room: ROOM, fillers: FILLERS, styleId: 1, makeUid: () => `b-${++n}`,
+    });
+    const filler = closed.placed.find((item) => isFillerItem(item) && item.overRangeMicrowaveSideFiller);
+    expect(filler, closed.notes.join(" ")).toBeTruthy();
+    expect(filler!.width).toBeCloseTo(2.75, 2);
+    expect(filler!.styleId).toBe(44);
+    expect((filler!.mountBottom ?? 0) + (filler!.height ?? 0)).toBeLessThanOrEqual(72);
+    expect(filler!.mountBottom ?? 0).toBeLessThanOrEqual(56);
+    expect(fillerRuleViolation({ filler: filler!, placed: closed.placed, room: ROOM, openings: [] })).toBeNull();
+  });
 });

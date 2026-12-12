@@ -13,6 +13,7 @@ import { autoDesignFillerMaxIn } from "./autoDesignSeamFillers";
 import {
   appendCollisionFreePlacements,
   cabinetWall,
+  clampFillerExtensionIn,
   elevationBox,
   isFillerItem,
   isOverRangeMicrowave,
@@ -47,6 +48,7 @@ export function closeOverRangeMicrowaveSideGaps(input: {
       if (gapAlreadyFilled(working, wall, gap.start, gap.start + gap.width, input.room)) continue;
       const filler = makeWallFiller({
         wall, start: gap.start, width: gap.width, neighbor: gap.toward, side,
+        microwave, placed: working,
         fillers: input.fillers, room: input.room, styleId: input.styleId,
         makeUid: input.makeUid, wallHeightIn: input.wallHeightIn ?? null,
       });
@@ -136,11 +138,64 @@ function gapAlreadyFilled(placed: readonly PlacedCabinet[], wall: string, start:
   });
 }
 
+/**
+ * The open vertical band in this gap that still covers the microwave.
+ *
+ * A bridge board often occupies the same plan inches above the microwave. A
+ * filler as tall as the neighboring wall cabinet would run through that board
+ * and be rejected, leaving the hole beside the microwave open. The board keeps
+ * the inches above the microwave; this slot keeps the open inches beside it.
+ */
+function fillerSlotBesideMicrowave(input: {
+  microwave: PlacedCabinet;
+  neighbor: PlacedCabinet;
+  placed: readonly PlacedCabinet[];
+  room: RoomData;
+  wall: string;
+  start: number;
+  width: number;
+  wallHeightIn: number | null;
+}): { height: number; mountBottom: number } {
+  const microwaveBox = elevationBox(input.microwave, input.room);
+  const neighborBox = elevationBox(input.neighbor, input.room);
+  const gapEnd = input.start + input.width;
+  let bottom = neighborBox.bottom;
+  let top = neighborBox.bottom + neighborBox.height;
+  const microwaveMid = microwaveBox.bottom + microwaveBox.height / 2;
+  for (const item of input.placed) {
+    if (item.uid === input.microwave.uid || item.uid === input.neighbor.uid) continue;
+    if (cabinetWall(item, input.room) !== input.wall) continue;
+    const span = spanOf(item, input.wall, input.room);
+    if (Math.min(span.end, gapEnd) - Math.max(span.start, input.start) <= 0.05) continue;
+    const box = elevationBox(item, input.room);
+    const itemBottom = box.bottom;
+    const itemTop = itemBottom + box.height;
+    if (itemBottom >= top - 0.05 || itemTop <= bottom + 0.05) continue;
+    if (microwaveMid >= itemTop - 0.05) bottom = Math.max(bottom, itemTop);
+    else if (microwaveMid <= itemBottom + 0.05) top = Math.min(top, itemBottom - 0.02);
+    else if (itemBottom - bottom >= top - itemTop) top = Math.min(top, itemBottom - 0.02);
+    else bottom = Math.max(bottom, itemTop);
+  }
+  const coverBottom = Math.max(microwaveBox.bottom, neighborBox.bottom);
+  const coverTop = Math.min(microwaveBox.bottom + microwaveBox.height, neighborBox.bottom + neighborBox.height);
+  if (!(top - bottom >= 1 && bottom <= coverBottom + 0.25 && top >= coverTop - 0.25)) {
+    bottom = coverBottom;
+    top = Math.max(coverBottom + 1, coverTop);
+  }
+  if (!(top > bottom)) {
+    bottom = input.microwave.mountBottom ?? input.neighbor.mountBottom ?? 54;
+    top = bottom + (Number(input.microwave.height) || input.wallHeightIn || 16);
+  }
+  return { mountBottom: bottom, height: top - bottom };
+}
+
 function makeWallFiller(input: {
   wall: string;
   start: number;
   width: number;
   neighbor: PlacedCabinet;
+  microwave: PlacedCabinet;
+  placed: readonly PlacedCabinet[];
   side: "left" | "right";
   fillers: readonly CatalogFillerCandidate[];
   room: RoomData;
@@ -148,13 +203,18 @@ function makeWallFiller(input: {
   makeUid: () => string;
   wallHeightIn: number | null;
 }): PlacedCabinet | null {
-  const stock = catalogFillerForGap(input.fillers, input.width, "wall");
+  const layer = input.neighbor.placement === "tall" ? "tall" : "wall";
+  const stock = catalogFillerForGap(input.fillers, input.width, layer)
+    ?? (layer === "tall" ? catalogFillerForGap(input.fillers, input.width, "wall") : null);
   if (!stock) return null;
-  const depth = Number(input.neighbor.depth) > 0 ? Number(input.neighbor.depth) : 12;
+  const placement = input.neighbor.placement === "tall" ? "tall" : "wall";
+  const depth = clampFillerExtensionIn(
+    Number(input.neighbor.depth) > 0 ? Number(input.neighbor.depth) : placement === "tall" ? 24 : 12,
+    placement,
+  );
   const spot = wallPlacementAt(input.start, input.width, depth, input.wall as WallSide, input.room);
   if (!spot) return null;
-  const height = Number(input.neighbor.height) || input.wallHeightIn || 30;
-  const mountBottom = input.neighbor.mountBottom ?? 54;
+  const slot = fillerSlotBesideMicrowave(input);
   return {
     uid: input.makeUid(),
     cabinetId: stock.id,
@@ -162,13 +222,14 @@ function makeWallFiller(input: {
     description: fittedCatalogFillerDescription(stock, input.width),
     category: stock.category ?? "Filler",
     subCategory: stock.subCategory ?? "Filler",
-    placement: "wall",
+    placement,
     ...spot,
     width: input.width,
     nominalWidth: Number(stock.width) || input.width,
     depth,
-    height,
-    mountBottom,
+    height: slot.height,
+    mountBottom: slot.mountBottom,
+    mountBottomAdjusted: true,
     styleId: input.neighbor.styleId ?? input.styleId,
     numberOfDoors: 0,
     numberOfDrawers: 0,
@@ -176,5 +237,6 @@ function makeWallFiller(input: {
     fillerTotalWidth: input.width,
     fillerForCabinetUid: input.neighbor.uid,
     fillerPlacementMode: input.side === "right" ? "left" : "right",
+    overRangeMicrowaveSideFiller: true,
   } as PlacedCabinet;
 }

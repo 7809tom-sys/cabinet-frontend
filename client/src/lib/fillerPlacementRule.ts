@@ -30,6 +30,7 @@
 import { isBridgeAreaFiller } from "./bridgeHalfInchFillers";
 import {
   cabinetWall,
+  elevationBox,
   formatEighthInches,
   insideCornerHoldIn,
   isFillerItem,
@@ -94,8 +95,9 @@ function isSameLayerPiece(item: PlacedCabinet, filler: PlacedCabinet): boolean {
   // alike. A base-height appliance stands in the floor run beside a base board.
   if (item.placement === "tall") return true;
   if (filler.placement === "base" && item.placement === "appliance") return true;
-  // A wall filler may close against an over-the-range microwave or hood.
-  if (filler.placement === "wall" && (isOverRangeMicrowave(item) || isRangeHoodPlacement(item))) return true;
+  // A wall filler, or the tall board that closes the same opening beside a
+  // floor-to-ceiling cabinet, may stop on an over-the-range microwave or hood.
+  if ((filler.placement === "wall" || filler.placement === "tall") && (isOverRangeMicrowave(item) || isRangeHoodPlacement(item))) return true;
   return false;
 }
 
@@ -293,9 +295,20 @@ export function fillerRuleViolation(input: {
   if (filler.islandFace || !filler.wallId) return null;
   if (!wallRunFrame(filler.wallId, room)) return null;
 
-  const through = placed.find((candidate) => candidate.uid !== filler.uid
-    && isPanelItem(candidate)
-    && overlapsInPlan(filler, candidate, room));
+  const through = placed.find((candidate) => {
+    if (candidate.uid === filler.uid || !isPanelItem(candidate) || !overlapsInPlan(filler, candidate, room)) return false;
+    // The microwave-side board is cut under the bridge panel, in the open
+    // band beside the appliance. Sharing a plan footprint is not running
+    // through that panel when the two boards do not share a height.
+    if (filler.overRangeMicrowaveSideFiller === true) {
+      const fillerBox = elevationBox(filler, room);
+      const panelBox = elevationBox(candidate, room);
+      const sharesHeight = fillerBox.bottom < panelBox.bottom + panelBox.height - 0.05
+        && panelBox.bottom < fillerBox.bottom + fillerBox.height - 0.05;
+      if (!sharesHeight) return false;
+    }
+    return true;
+  });
   if (through) {
     return {
       code: "through-a-panel",
