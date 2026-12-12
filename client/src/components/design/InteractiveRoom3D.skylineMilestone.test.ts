@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import type { PlacedCabinet } from "@/lib/design";
+import { addCabinet, existingCabinetSku, existingCabinetTransform } from "./InteractiveRoom3D";
+
+// Live bug, Dec 12 2026: on the Skyline Milestone line (sold as "Preston",
+// distributor 180001) every 3D door showed a drawer on top: wall cabinets,
+// the oven cabinet's top doors and base doors. Its door "sample" is the
+// supplier's base-cabinet swatch (a drawer front over a door, stored under
+// door-samples/milestone/). The Preston path drew that whole photograph once on
+// every generated door. Madison (U.S. Cabinet Depot, 210002) has separate door
+// and drawer photos and was not affected.
+//
+// This drives the same path the live designer uses for a placed cabinet:
+// PlacedCabinet -> existingCabinetSku -> addCabinet, with the live Preston
+// door profile and the live Milestone sample URL.
+
+const MILESTONE_UMBRA_OAK_DOOR = "/manus-storage/door-samples/milestone/390026_2f2fab1e.jpg";
+const MILESTONE_UMBRA_OAK_DRAWER = "/manus-storage/media-library/1785526713318_oak_shade_drawer_6d62fb4d";
+const PRESTON = { distributorId: 180001, doorStyle: "Slab", doorPanelType: null };
+const MADISON_SLATE_CORE_DOOR = "/manus-storage/media-library/1785511957735_shaker_grey_door_6baf52ec";
+const MADISON = { distributorId: 210002, doorStyle: "Shaker", doorPanelType: "shaker" };
+
+function placed(input: Partial<PlacedCabinet> & Pick<PlacedCabinet, "uid" | "masterCode" | "placement" | "width" | "height" | "depth">): PlacedCabinet {
+  return { cabinetId: 1, description: "", x: 0, y: 0, rotation: 0, ...input } as PlacedCabinet;
+}
+
+// The three cabinets placed in the live check, as the Preston catalog stores them.
+const WALL = placed({ uid: "w3030", masterCode: "W3030", description: '30" x 30" x 12" Wall Cabinet — 2 Doors', placement: "wall", width: 30, height: 30, depth: 12, numberOfDoors: 2, numberOfDrawers: 0 } as never);
+const BASE = placed({ uid: "b36", masterCode: "B36", description: '36" 2 Door 2 Drawer Base Cabinet with Adjustable Shelf', placement: "base", width: 36, height: 34.5, depth: 24, numberOfDoors: 2, numberOfDrawers: 2 } as never);
+const OVEN = placed({ uid: "o339624", masterCode: "O339624", description: '33" × 96" × 24" Oven Cabinet — 2 Doors, 3 Drawers', placement: "tall", width: 33, height: 96, depth: 24, numberOfDoors: 2, numberOfDrawers: 3, ovenType: "single" } as never);
+
+type Face = { mesh: THREE.Mesh; map: THREE.Texture | null; photo: boolean };
+
+function render(cabinet: PlacedCabinet, profile: Record<string, unknown>, doorUrl: string, drawerUrl: string | null) {
+  const root = new THREE.Group();
+  addCabinet(
+    root,
+    existingCabinetSku(cabinet),
+    null,
+    {},
+    144,
+    120,
+    "#5b4a3c",
+    "#ffffff",
+    profile as never,
+    existingCabinetTransform(cabinet),
+    doorUrl,
+    undefined,
+    { drawerSampleUrl: cabinet.placement === "wall" ? null : drawerUrl },
+  );
+  const face = (mesh: THREE.Mesh): Face => {
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    return { mesh, map: material?.map ?? null, photo: Boolean(material?.userData?.samplePhotographFace) };
+  };
+  const doors: Face[] = [];
+  const drawers: Face[] = [];
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    if (node.userData.ovenCabinetDoor) doors.push(face(node));
+    else if (node.userData.ovenCabinetDrawer || node.userData.cabinetDrawerFront) drawers.push(face(node));
+    else if (node.userData.cabinetFront && !node.userData.blindCornerFixedPanel && !node.userData.wallBlindCornerIntegratedFiller) doors.push(face(node));
+  });
+  return { doors, drawers };
+}
+
+/** Image rows (0 = top of the photo) a face actually shows, with three.js flipY. */
+function photoRows(map: THREE.Texture) {
+  return { top: 1 - (map.offset.y + map.repeat.y), bottom: 1 - map.offset.y };
+}
+
+describe("Skyline Milestone (Preston) cabinet faces in the 3D designer", () => {
+  let loaded: string[] = [];
+  beforeEach(() => {
+    loaded = [];
+    vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(((url: string) => {
+      loaded.push(url);
+      const texture = new THREE.Texture();
+      texture.name = url;
+      return texture;
+    }) as THREE.TextureLoader["load"]);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["wall W3030", WALL, 2, 0],
+    ["base B36", BASE, 2, 2],
+    ["oven O339624 (single)", OVEN, 2, 3],
+  ] as const)("%s: the doors show only the door band of the sample, never its drawer", (_label, cabinet, doors, drawers) => {
+    const face = render(cabinet, PRESTON, MILESTONE_UMBRA_OAK_DOOR, MILESTONE_UMBRA_OAK_DRAWER);
+    expect(face.doors).toHaveLength(doors);
+    expect(face.drawers).toHaveLength(drawers);
+    const photographed = face.doors.filter((door) => door.photo && door.map?.name === MILESTONE_UMBRA_OAK_DOOR);
+    expect(photographed).toHaveLength(doors);
+    for (const door of photographed) {
+      // The sample's drawer and reveal are the top 21–25% of the photo.
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.255);
+      expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("a wall cabinet never draws a drawer or loads a drawer photo", () => {
+    const face = render(WALL, PRESTON, MILESTONE_UMBRA_OAK_DOOR, MILESTONE_UMBRA_OAK_DRAWER);
+    expect(face.drawers).toHaveLength(0);
+    expect(loaded).not.toContain(MILESTONE_UMBRA_OAK_DRAWER);
+  });
+
+  it("B36 drawers sit side by side above the doors", () => {
+    const face = render(BASE, PRESTON, MILESTONE_UMBRA_OAK_DOOR, MILESTONE_UMBRA_OAK_DRAWER);
+    const [left, right] = [...face.drawers].sort((a, b) => a.mesh.position.x - b.mesh.position.x);
+    expect(left!.mesh.position.y).toBeCloseTo(right!.mesh.position.y, 5);
+    expect(right!.mesh.position.x).toBeGreaterThan(left!.mesh.position.x);
+    const lowestDrawer = Math.min(...face.drawers.map((d) => d.mesh.position.y));
+    const highestDoor = Math.max(...face.doors.map((d) => d.mesh.position.y));
+    expect(lowestDrawer).toBeGreaterThan(highestDoor);
+  });
+
+  it("without a drawer photo, Milestone drawers take only the sample's drawer band", () => {
+    const face = render(BASE, PRESTON, MILESTONE_UMBRA_OAK_DOOR, null);
+    expect(face.drawers).toHaveLength(2);
+    for (const drawer of face.drawers) {
+      expect(drawer.map?.name).toBe(MILESTONE_UMBRA_OAK_DOOR);
+      expect(photoRows(drawer.map!).bottom).toBeLessThanOrEqual(0.2 + 1e-9);
+    }
+  });
+
+  it("a single-door Preston photo (not a Milestone swatch) still shows the whole picture", () => {
+    const stoneGray = "/manus-storage/media-library/1785436538723_shaker_gray_door_6180caf3";
+    const face = render(WALL, PRESTON, stoneGray, null);
+    const photographed = face.doors.filter((door) => door.photo);
+    expect(photographed).toHaveLength(2);
+    for (const door of photographed) expect(photoRows(door.map!)).toEqual({ top: 0, bottom: 1 });
+  });
+
+  it("Madison keeps generated doors with its door-style texture, never the photo-as-door path", () => {
+    const face = render(WALL, MADISON, MADISON_SLATE_CORE_DOOR, null);
+    expect(face.doors).toHaveLength(2);
+    expect(face.drawers).toHaveLength(0);
+    expect(face.doors.every((door) => !door.photo)).toBe(true);
+  });
+});

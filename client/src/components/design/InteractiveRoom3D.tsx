@@ -116,7 +116,7 @@ import { buildAuditFront, cachedAuditSampleTexture, type AuditDoorRole } from "@
 import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
-import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
+import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
@@ -7575,10 +7575,14 @@ export function addCabinet(
 	    doorPhotographMappedOnce = doorMapping.wrap === "clamp";
 	    if (doorPhotographMappedOnce) {
 	      // One copy of the door photograph. faceTileIn must not reprint its frame.
+	      // A Skyline Milestone (Preston) sample is a drawer over a door: every
+	      // generated door shows only its door band, never the sample's drawer.
+	      const compositeDoorWindow = sampleFaceIsTheDoor ? prestonCompositeSwatchWindow(doorSampleUrl, "door") : null;
 	      doorTexture.wrapS = THREE.ClampToEdgeWrapping;
 	      doorTexture.wrapT = THREE.ClampToEdgeWrapping;
-	      doorTexture.repeat.set(1, 1);
-	      doorTexture.offset.set(0, 0);
+	      doorTexture.repeat.set(compositeDoorWindow?.repeatX ?? 1, compositeDoorWindow?.repeatY ?? 1);
+	      doorTexture.offset.set(compositeDoorWindow?.offsetX ?? 0, compositeDoorWindow?.offsetY ?? 0);
+	      if (compositeDoorWindow) doorTexture.userData = { ...doorTexture.userData, compositeSwatchFace: "door" };
 	    } else {
 	      doorTexture.wrapS = dlcDoorGrain ? THREE.MirroredRepeatWrapping : usesCuratedCabinetGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
 	      doorTexture.wrapT = dlcDoorGrain ? THREE.MirroredRepeatWrapping : usesCuratedCabinetGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -7606,6 +7610,7 @@ export function addCabinet(
 	      ...doorTexture.userData,
 	      curatedCabinetFinish: usesCuratedCabinetGrain,
 	      doorPhotographMappedOnce,
+	      ...(doorTexture.userData?.compositeSwatchFace ? { compositeSwatchFace: doorTexture.userData.compositeSwatchFace } : {}),
 	      ...(surfaceTextures?.faceSourceKind === "combined" && !doorPhotographMappedOnce ? { combinedFaceWindow: doorFrame } : {}),
 	      ...(grainTransform && !doorPhotographMappedOnce ? { cabinetGrainTransform: grainTransform, grainPlacementUid: sku.placementUid ?? "legacy-cabinet" } : {}),
 	      materialOnlyNoDoorGeometry: true,
@@ -7731,7 +7736,28 @@ export function addCabinet(
       });
       return;
     }
-    if (!drawerTexture) return;
+    if (!drawerTexture) {
+      // No drawer photo: a drawer on a Skyline Milestone composite sample takes
+      // the sample's drawer band, not the door picture squeezed into a drawer.
+      const drawerBand = sampleFaceIsTheDoor && doorTexture ? prestonCompositeSwatchWindow(doorSampleUrl, "drawer") : null;
+      if (!drawerBand || !doorTexture) return;
+      root.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.userData?.cabinetDrawerFront || Array.isArray(mesh.material)) return;
+        const source = mesh.material as THREE.MeshPhysicalMaterial;
+        if (!source || typeof source.clone !== "function") return;
+        const material = source.clone();
+        const map = doorTexture.clone();
+        map.repeat.set(drawerBand.repeatX, drawerBand.repeatY);
+        map.offset.set(drawerBand.offsetX, drawerBand.offsetY);
+        map.userData = { ...map.userData, compositeSwatchFace: "drawer" };
+        material.map = map;
+        applySamplePhotographFace(material);
+        mesh.material = material;
+        textureMaterials.push(material);
+      });
+      return;
+    }
     root.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh || !mesh.userData?.cabinetDrawerFront || Array.isArray(mesh.material)) return;
