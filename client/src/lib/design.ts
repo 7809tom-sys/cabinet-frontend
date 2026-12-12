@@ -593,6 +593,9 @@ export function normalizeInstalledFillersToAdjacentCabinets(
   let changed = false;
   const next = placements.map((item) => {
     if (!isFillerItem(item) || item.integratedWallBlindFiller === true) return item;
+    // Cut to the open band beside the microwave. Stretching it to the neighbor's
+    // full height puts it through the bridge board that already closes the run above.
+    if (item.overRangeMicrowaveSideFiller === true) return item;
     const roleLinkedBridgeOwner = (item.refrigeratorAssemblyRole === "bridge-left-filler" || item.refrigeratorAssemblyRole === "bridge-right-filler")
       && item.refrigeratorAssemblyId
       ? placements.find((candidate) => candidate.refrigeratorAssemblyId === item.refrigeratorAssemblyId
@@ -1130,6 +1133,12 @@ export interface PlacedCabinet {
   mountBottomAdjusted?: boolean;
 	/** True for the short W30 cabinet directly above an MW-30 over a range. */
 	overRangeMicrowaveBridge?: boolean;
+  /**
+   * Wall or tall filler cut into the open band beside an over-range microwave.
+   * Its height stays in that open band (often under the bridge board) instead of
+   * being stretched over the board to the neighbor's full envelope.
+   */
+  overRangeMicrowaveSideFiller?: boolean;
   /**
    * A single-door wall cabinet hung turned 90 degrees as the bridge over a
    * range (W1836 over a 36" range). width/height are the turned box (36 x 18);
