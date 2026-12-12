@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
+import { doorStyleFinishColors } from "@/lib/doorStyleAppearance";
 import {
   SAMPLE_DOOR_COMPARE_GRID_CLASS,
   SAMPLE_DOOR_COMPARE_IMAGE_CLASS,
@@ -32,6 +32,12 @@ export type SampleDoorCompareDialogProps = {
   renderExposure?: number | null;
   /** Shown under the sample pane so the comparison names its exact product. */
   distributorName?: string | null;
+  /**
+   * The same hex the 3D viewer paints (`doorStyleFinishColors`). Staff may see
+   * it; customers see the swatch only.
+   */
+  finishHex?: string | null;
+  showFinishHex?: boolean;
 };
 
 /**
@@ -53,6 +59,8 @@ export function SampleDoorCompareDialog({
   style,
   renderExposure = null,
   distributorName = null,
+  finishHex: finishHexProp = null,
+  showFinishHex = false,
 }: SampleDoorCompareDialogProps) {
   const [renderUrl, setRenderUrl] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -64,14 +72,16 @@ export function SampleDoorCompareDialog({
     () => sampleDoorComparisonRenderInput({ style, doorProfile, samplePhotoUrl, renderExposure }),
     [style, doorProfile, samplePhotoUrl, renderExposure],
   );
-  // Shown as a chip so a photo-only finish still names the exact colour.
+  // The same resolved finish the 3D viewer uses. A raw catalog color can differ.
   const finishHex = useMemo(() => {
+    const explicit = finishHexProp?.trim();
+    if (explicit) return explicit;
     try {
-      return resolveDoorStyleAppearance(style?.identity as never).finishHex;
+      return doorStyleFinishColors(style?.identity as never).face;
     } catch {
       return null;
     }
-  }, [style]);
+  }, [finishHexProp, style]);
 
   useEffect(() => {
     if (!open) {
@@ -132,7 +142,9 @@ export function SampleDoorCompareDialog({
             {finishHex ? (
               <span className="ml-1 inline-flex items-center gap-1 align-middle">
                 <span aria-hidden="true" className="inline-block h-3 w-3 rounded-full border border-black/20" style={{ backgroundColor: finishHex }} />
-                <span className="font-mono text-[10px] text-muted-foreground">{finishHex}</span>
+                {showFinishHex ? (
+                  <span data-testid="sample-door-compare-finish-hex" className="font-mono text-[10px] text-muted-foreground">{finishHex}</span>
+                ) : null}
               </span>
             ) : null}
           </DialogDescription>
@@ -190,7 +202,7 @@ export function SampleDoorCompareDialog({
 
         <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2">
           <p className="min-w-0 text-[10px] leading-snug text-muted-foreground">
-            The render uses this door style's profile, sample crop, and finish under the Designer's own door lighting. Both panes are the same 18×30 inch door.
+            Both panes are the same 18×30 inch door. Preston styles are drawn from the sample photograph so the color, grain, and profile match. Other lines use the door profile, sample crop, and finish.
           </p>
           <button
             type="button"

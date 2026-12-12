@@ -5748,6 +5748,57 @@ describe("interactive 3D room scene helpers", () => {
     expect(pulls[0]!.userData).toMatchObject({ frameWidthIn: 1, frameCenterInsetIn: 0.5 });
   });
 
+  it("puts a Preston sample photograph on the door and leaves other vendors framed", () => {
+    const cabinet = {
+      uid: "preston-air-dawn",
+      cabinetId: 1,
+      masterCode: "B-18",
+      description: "18 inch Single Door Base",
+      placement: "base",
+      x: 0,
+      y: 0,
+      width: 18,
+      depth: 24,
+      height: 34.5,
+      rotation: 0,
+      numberOfDoors: 1,
+      numberOfDrawers: 0,
+    } as never;
+    const load = vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation((() => new THREE.Texture()) as THREE.TextureLoader["load"]);
+    const count = (profile: { distributorId: number }, sampleUrl: string) => {
+      const root = new THREE.Group();
+      addCabinetWithBarPulls(
+        root,
+        existingCabinetSku(cabinet),
+        null,
+        {},
+        144,
+        120,
+        "#d1ba8f",
+        "#ffffff",
+        { doorStyle: "Slim Shaker", doorPanelType: null, railWidth: 1, stileWidth: 1, ...profile },
+        existingCabinetTransform(cabinet),
+        sampleUrl,
+      );
+      let rails = 0;
+      let photographed = 0;
+      root.traverse((node) => {
+        if (node.userData.physicalRail) rails += 1;
+        const mesh = node as THREE.Mesh;
+        const material = mesh.material as THREE.MeshStandardMaterial | undefined;
+        if (material && !Array.isArray(material) && material.userData?.samplePhotographFace) photographed += 1;
+      });
+      return { rails, photographed };
+    };
+    const preston = count({ distributorId: 180001 }, "https://cdn.example/air-dawn.jpg");
+    expect(preston.rails).toBe(0);
+    expect(preston.photographed).toBeGreaterThan(0);
+    const ashford = count({ distributorId: 210001 }, "https://cdn.example/classic-cream.jpg");
+    expect(ashford.rails).toBeGreaterThan(0);
+    expect(ashford.photographed).toBe(0);
+    load.mockRestore();
+  });
+
   it("centers every drawer pull even when the cabinet’s door hardware preference is left or right", () => {
     const cabinet = {
       uid: "drawer-centering-rule",

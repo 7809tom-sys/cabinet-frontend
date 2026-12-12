@@ -174,7 +174,8 @@ import { styleDisplayName } from "@/lib/styleDisplayName";
 import { affiliateStyleName as resolveAffiliateStyleName } from "@/lib/affiliateStyleName";
 import { frameInsetPxFromInches } from "@/lib/elevationFrameGeometry";
 import { designerDoorFrameMetrics } from "@/lib/doorFrameMetrics";
-import { designerCatalogDoorProfile, doorStyleFinishColors, resolveDoorFinishHex, resolveDoorProfilePanelKind } from "@/lib/doorStyleAppearance";
+import { designerCatalogDoorProfile, doorStyleFinishColors, resolveDoorProfilePanelKind } from "@/lib/doorStyleAppearance";
+import { doorStyleCardSubtitle } from "@/lib/customerFinishLabel";
 import { clampColorDeltaE } from "@shared/colorGate";
 import { clampRenderExposure } from "@shared/doorRenderLights";
 import { annotateSinkFaucetLines, syncSinkMarksFromCart } from "@/lib/customerSuppliedCartLine";
@@ -7496,14 +7497,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       if (id == null) return null;
       const style = displayUniqueDoorStyles.find((row) => row.id === id)
         ?? (doorStyles ?? []).find((row) => row.id === id);
-      return style ? resolveDoorFinishHex(style) : null;
+      if (!style) return null;
+      return doorStyleFinishColors(withAccepted(style) as never).face;
     };
-    const fromList = displayUniqueDoorStyles.map((style) => ({ id: style.id, name: affiliateStyleName(style), swatch: resolveDoorFinishHex(style) }));
+    const fromList = displayUniqueDoorStyles.map((style) => ({ id: style.id, name: affiliateStyleName(style), swatch: doorStyleFinishColors(withAccepted(style) as never).face }));
     return ensureSelectedColorStyleChoice(fromList, [
       { id: styleId, name: (styleId != null ? styleNameById.get(styleId) : null) ?? designStyleName, swatch: swatchFor(styleId) },
       { id: designStyleId, name: designStyleName, swatch: swatchFor(designStyleId) },
     ]);
-  }, [affiliateStyleName, designStyleId, designStyleName, displayUniqueDoorStyles, doorStyles, styleId, styleNameById]);
+  }, [affiliateStyleName, designStyleId, designStyleName, displayUniqueDoorStyles, doorStyles, styleId, styleNameById, withAccepted]);
 
   // Itemized lines for the exported build sheet (cabinets aggregated by code).
   const buildRows = useMemo<BuildSheetRow[]>(() => {
@@ -24176,11 +24178,21 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 />
                 <div className="min-w-0 flex-1">
                   <div data-testid="pricing-door-name" className="text-sm font-semibold leading-snug text-foreground">{activeStyleName}</div>
-                  {(activeStyle.doorStyle || activeStyle.finish || activeStyle.color) && (
-                    <div className="text-[11px] leading-snug text-muted-foreground" title={[activeStyle.doorStyle, activeStyle.color || activeStyle.finish].filter(Boolean).join(" · ")}>
-                      {[activeStyle.doorStyle, activeStyle.color || activeStyle.finish].filter(Boolean).join(" · ")}
-                    </div>
-                  )}
+                  {(() => {
+                    const subtitle = doorStyleCardSubtitle({
+                      name: activeStyleName,
+                      doorStyle: activeStyle.doorStyle,
+                      color: activeStyle.color,
+                      finish: activeStyle.finish,
+                      resolvedHex: activeFinish.face,
+                      showHex: showsDesignerRuleChecks(signedInRole),
+                    });
+                    return subtitle ? (
+                      <div data-testid="pricing-door-subtitle" className="text-[11px] leading-snug text-muted-foreground" title={subtitle}>
+                        {subtitle}
+                      </div>
+                    ) : null;
+                  })()}
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <button
                       type="button"
@@ -24263,6 +24275,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 style={styleA != null ? (displayDoorStyles.find((d) => d.id === styleA) ?? null) : null}
                 styles={displayUniqueDoorStyles}
                 distributors={distributorLabels ?? []}
+                showFinishCodes={showsDesignerRuleChecks(signedInRole)}
                 onSelect={() => {
                   if (cabinetsLocked) { toast.info("Cabinets are locked — unlock to change door style"); return; }
                   selectColorSlot("A");
@@ -24282,6 +24295,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 distributors={distributorLabels ?? []}
                 disabled={cabinetsLocked || styleA == null}
                 disabledReason={cabinetsLocked ? "Cabinets are locked — unlock to change door style" : "Set Color 1 first before choosing Color 2"}
+                showFinishCodes={showsDesignerRuleChecks(signedInRole)}
                 onSelect={() => {
                   if (cabinetsLocked) { toast.info("Cabinets are locked — unlock to change door style"); return; }
                   if (styleB != null) selectColorSlot("B"); else toast.info(t("dt_t_second_style_first"));
@@ -25325,6 +25339,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   style={styleA != null ? (displayDoorStyles.find((d) => d.id === styleA) ?? null) : null}
                   styles={displayUniqueDoorStyles}
                   distributors={distributorLabels ?? []}
+                  showFinishCodes={showsDesignerRuleChecks(signedInRole)}
                   onSelect={() => {
                     if (cabinetsLocked) { toast.info("Cabinets are locked — unlock to change door style"); return; }
                     selectColorSlot("A");
@@ -25344,6 +25359,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   distributors={distributorLabels ?? []}
                   disabled={cabinetsLocked || styleA == null}
                   disabledReason={cabinetsLocked ? "Cabinets are locked — unlock to change door style" : "Set Color 1 first before choosing Color 2"}
+                  showFinishCodes={showsDesignerRuleChecks(signedInRole)}
                   onSelect={() => {
                     if (cabinetsLocked) { toast.info("Cabinets are locked — unlock to change door style"); return; }
                     if (styleB != null) selectColorSlot("B"); else toast.info(t("dt_t_second_style_first"));
@@ -28395,6 +28411,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         style={sampleDoorCompareStyle}
         renderExposure={doorRenderExposure}
         distributorName={activeStyleDistributorName}
+        finishHex={activeFinish.face}
+        showFinishHex={showsDesignerRuleChecks(signedInRole)}
       />
 
     </div>
