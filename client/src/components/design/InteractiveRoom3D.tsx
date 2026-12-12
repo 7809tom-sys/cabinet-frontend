@@ -6432,6 +6432,10 @@ export function addCabinet(
   const isPanelReadyAppliance = /panel[-\s]?ready|integrated appliance/i.test(sku.description ?? "");
   const isFloorDishwasher = placement === "appliance" && /(?:^|[-_])DW(?:[-_]|\d|$)|dishwasher/i.test(`${sku.masterCode} ${sku.description ?? ""}`);
   const isPlacedHood = placement === "appliance" && /HOOD/i.test(sku.masterCode);
+  // MW-30 is the over-the-range appliance, not a wall microwave cabinet. It fills
+  // its own opening as one stainless unit. A cabinet-finish carcass around it
+  // left a raw side and a lighter frame beside the product front.
+  const isOverRangeMicrowaveAppliance = isPlacedAppliance && /^MW-/i.test(sku.masterCode ?? "");
   const rangeOrStoveCode = /^(?:RANGE|RNG|STOVE|STV)[\s_-]*(?:\d+)?$/i.test(sku.masterCode);
   const nonRangeApplianceCode = /^(?:FRIDGE|HOOD|DW|DISHWASHER|WINE|MW|MICROWAVE|OVEN)[\s_-]*/i.test(sku.masterCode);
   const rangeOrStoveDescription = /\b(?:freestanding\s+)?(?:range|stove)\b/i.test(sku.description ?? "")
@@ -7367,6 +7371,33 @@ export function addCabinet(
     bodyMeshes.push(dishwasherChassis);
 	  } else if (crystalGlassWall && crystalGlassSettings) {
     addCrystalGlassCarcass(cabinet, bodyWidth, bodyHeight, bodyDepth, crystalGlassSettings);
+  } else if (isOverRangeMicrowaveAppliance) {
+    // The catalog envelope is the installed opening. Sides, top and bottom are
+    // stainless and flush with that opening — not a door-finish box, and not a
+    // second housing that sticks out past the product front.
+    const microwaveChassisMaterial = isPanelReadyAppliance
+      ? bodyMaterial
+      : new THREE.MeshPhysicalMaterial({
+        color: "#c5ccd1",
+        metalness: 0.86,
+        roughness: 0.28,
+        clearcoat: 0.16,
+        clearcoatRoughness: 0.34,
+      });
+    const microwaveChassis = new THREE.Mesh(
+      new THREE.BoxGeometry(bodyWidth, bodyHeight, bodyDepth),
+      microwaveChassisMaterial,
+    );
+    microwaveChassis.userData = {
+      applianceCode: sku.masterCode,
+      overRangeMicrowaveChassis: true,
+      flushInstalledEnvelope: true,
+      usesDoorImage: false,
+      ...(isPanelReadyAppliance
+        ? { selectedFinishSideSkin: true, panelReadyMicrowave: true }
+        : { neutralApplianceSidesAndTop: true }),
+    };
+    cabinet.add(microwaveChassis);
 	  } else if (!isPlacedHood) {
 		    const fillerBodyDepth = isFrontFlushFillerBoard ? installedFillerBoardDepth : bodyDepth;
 		    const transitionFootprint = isAngledTransitionFiller
@@ -8203,6 +8234,13 @@ export function addCabinet(
   // the decorative face plane adds another half-depth and makes the hood float
   // forward into the room.
   frontGroup.position.z = isPlacedHood || specialty.kind === "diagonal-corner" || specialty.kind === "triangle-corner" || specialty.kind === "l-corner" || specialty.kind === "end-return" || specialty.kind === "base-angle-end" || specialty.kind === "wall-angle-end" ? 0 : faceDepth;
+  if (isOverRangeMicrowaveAppliance) {
+    // Seat the product front on the chassis face. The old face-depth offset
+    // held a narrower light-gray box in front of the carcass, which showed as
+    // a raw strip on the microwave's side.
+    frontGroup.position.z = bodyDepth / 2;
+    frontGroup.userData = { ...frontGroup.userData, overRangeMicrowaveFrontFlush: true, physicalFaceOnChassis: true };
+  }
   if (isPlacedHood) {
     frontGroup.userData = {
       ...frontGroup.userData,
@@ -8831,11 +8869,16 @@ export function addCabinet(
       }
     } else {
       const dishwasherToeKickHeight = THREE_D_TOE_KICK * INCH;
-      const applianceFaceHeight = isFloorDishwasher ? Math.max(0.2, bodyHeight - dishwasherToeKickHeight) : bodyHeight - 0.06;
-      const applianceFace = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.06, applianceFaceHeight, 0.05), applianceMaterial);
-      if (isFloorDishwasher) applianceFace.position.y = dishwasherToeKickHeight / 2;
-      if (isFloorDishwasher) applianceFace.userData = { applianceCode: sku.masterCode, dishwasherFlushFace: true, floorApplianceFace: true };
-      frontGroup.add(applianceFace);
+      // An over-range microwave has no inset housing. The chassis is the
+      // appliance, full width, so a narrower light-gray face cannot show as a
+      // frame or a side strip beside the neighboring cabinet.
+      if (!isOverRangeMicrowaveAppliance) {
+        const applianceFaceHeight = isFloorDishwasher ? Math.max(0.2, bodyHeight - dishwasherToeKickHeight) : bodyHeight - 0.06;
+        const applianceFace = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.06, applianceFaceHeight, 0.05), applianceMaterial);
+        if (isFloorDishwasher) applianceFace.position.y = dishwasherToeKickHeight / 2;
+        if (isFloorDishwasher) applianceFace.userData = { applianceCode: sku.masterCode, dishwasherFlushFace: true, floorApplianceFace: true };
+        frontGroup.add(applianceFace);
+      }
       const rangeLayout = isFreestandingRange ? rangeOvenFrontLayout(bodyHeight) : null;
       if (/FRIDGE/.test(code)) {
         const upperHeight = Math.max(0.2, bodyHeight * 0.72);
@@ -8897,6 +8940,10 @@ export function addCabinet(
           const bezelDepth = 0.04;
           const bezelWidth = Math.min(0.08, openingWidth * 0.09);
           const bezelHeight = Math.min(0.08, openingH * 0.1);
+          // The microwave product photo sits just in front of these details.
+          // Keeping them on the chassis face stops a second frame from standing
+          // proud of the stainless side.
+          const detailZ = isOverRangeMicrowaveAppliance ? 0.02 : 0.095;
           const bezelParts = [
             [openingWidth + bezelWidth * 2, bezelHeight, 0, opening.position.y + openingH / 2 + bezelHeight / 2],
             [openingWidth + bezelWidth * 2, bezelHeight, 0, opening.position.y - openingH / 2 - bezelHeight / 2],
@@ -8905,16 +8952,16 @@ export function addCabinet(
           ] as const;
           for (const [bezelW, bezelH, bezelX, bezelY] of bezelParts) {
             const bezel = new THREE.Mesh(new THREE.BoxGeometry(bezelW, bezelH, bezelDepth), applianceTrimMaterial);
-            bezel.position.set(bezelX, bezelY, 0.095);
+            bezel.position.set(bezelX, bezelY, detailZ);
             bezel.userData = { applianceCode: sku.masterCode, applianceBezel: isMicrowaveAppliance ? "microwave" : "oven", dimensionalApplianceDetail: true };
             frontGroup.add(bezel);
           }
           const display = new THREE.Mesh(new THREE.BoxGeometry(openingWidth * 0.32, Math.min(0.05, openingH * 0.12), 0.018), new THREE.MeshStandardMaterial({ color: "#111920", roughness: 0.18, metalness: 0.38 }));
-          display.position.set(0, opening.position.y + openingH / 2 + bezelHeight * 0.55, 0.122);
+          display.position.set(0, opening.position.y + openingH / 2 + bezelHeight * 0.55, detailZ + 0.027);
           display.userData = { applianceCode: sku.masterCode, applianceDisplay: isMicrowaveAppliance ? "microwave" : "oven", dimensionalApplianceDetail: true };
           frontGroup.add(display);
           const handle = new THREE.Mesh(new THREE.BoxGeometry(openingWidth * (isMicrowaveAppliance ? 0.42 : 0.62), 0.03, 0.052), applianceTrimMaterial);
-          handle.position.set(0, opening.position.y + openingH * 0.3, 0.118);
+          handle.position.set(0, opening.position.y + openingH * 0.3, detailZ + 0.023);
           handle.userData = { applianceCode: sku.masterCode, applianceDoorHandle: isMicrowaveAppliance ? "microwave" : "oven", dimensionalApplianceDetail: true };
           frontGroup.add(handle);
         }
@@ -9068,21 +9115,26 @@ export function addCabinet(
         originalTexture.minFilter = THREE.LinearFilter;
       }
       const rangeFootClearance = isFreestandingRange ? Math.min(0.12, bodyHeight * 0.06) : 0;
+      // The over-range photo is the whole installed front. Insetting it left the
+      // chassis edge showing as an unfinished frame beside the next cabinet.
+      const flushMicrowaveFront = isOverRangeMicrowaveAppliance;
       const originalFront = new THREE.Mesh(
         new THREE.PlaneGeometry(
-          Math.max(0.12, bodyWidth - 0.035),
-          Math.max(0.12, bodyHeight - 0.035 - rangeFootClearance),
+          Math.max(0.12, flushMicrowaveFront ? bodyWidth : bodyWidth - 0.035),
+          Math.max(0.12, (flushMicrowaveFront ? bodyHeight : bodyHeight - 0.035) - rangeFootClearance),
         ),
         new THREE.MeshBasicMaterial({ map: originalTexture, transparent: true, alphaTest: 0.02, side: THREE.FrontSide, depthWrite: false }),
       );
       // frontGroup already sits at the true front plane. This small offset shows
       // the original product visual without changing envelope or placement.
-      originalFront.position.set(0, rangeFootClearance / 2, 0.085);
+      // The microwave photo sits just ahead of its own door details, on the chassis face.
+      originalFront.position.set(0, rangeFootClearance / 2, flushMicrowaveFront ? 0.05 : 0.085);
       originalFront.userData = {
         applianceCode: sku.masterCode,
         originalProductVisual: true,
         originalProductVisualUrl: originalVisualUrl,
         ...(isFreestandingRange ? { freestandingRangeProductVisual: true, rangeFootClearanceIn: rangeFootClearance / INCH } : {}),
+        ...(flushMicrowaveFront ? { overRangeMicrowaveFlushFront: true, flushWithInstalledOpening: true } : {}),
         catalogEnvelope: { widthIn, heightIn, depthIn, mountBottomIn: bottom, rotation },
       };
       frontGroup.add(originalFront);
