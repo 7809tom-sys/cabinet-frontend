@@ -240,6 +240,16 @@ describe("hardware per cabinet", () => {
     expect(c.knobs).toBe(2);
     expect(c.barPulls).toBe(1);
   });
+
+  it("drops door and drawer hardware when the cabinet is ordered without a door", () => {
+    const open = cab({ masterCode: "B-18", width: 18, numberOfDoors: 1, numberOfDrawers: 1, noDoor: true });
+    expect(doorCountForCabinet(open)).toBe(0);
+    expect(drawerCountForCabinet(open)).toBe(0);
+    expect(displayDrawerCount(open)).toBe(0);
+    expect(hardwareForCabinet(open, "knob-and-pull")).toEqual({ knobs: 0, barPulls: 0, cupPulls: 0, total: 0 });
+    expect(hardwareForCabinet(cab({ masterCode: "W3030", placement: "wall", width: 30, numberOfDoors: 2, noDoor: true }), "bar-pull").total).toBe(0);
+    expect(hardwareForCabinet(cab({ masterCode: "P1884", placement: "tall", width: 18, height: 84, numberOfDoors: 2, noDoor: true }), "knob").total).toBe(0);
+  });
 });
 
 describe("hardware schedule aggregation", () => {

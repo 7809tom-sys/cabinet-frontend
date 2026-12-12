@@ -10964,3 +10964,49 @@ describe("a built shower never renders a riser pipe", () => {
     expect(valveY * 12).toBeCloseTo(48, 0);
   });
 });
+
+describe("remove door leaves an open cabinet", () => {
+  const room = { width: 144, depth: 120, ceilingHeight: 96 };
+  const samples = [
+    { uid: "base-b18", cabinetId: 18, masterCode: "B18", description: "18 inch Base Cabinet", placement: "base", x: 12, y: 0, width: 18, height: 34.5, depth: 24, rotation: 0, numberOfDoors: 1, numberOfDrawers: 1 },
+    { uid: "wall-w3030", cabinetId: 30, masterCode: "W3030", description: "30 x 30 Wall Cabinet", placement: "wall", x: 48, y: 0, width: 30, height: 30, depth: 12, rotation: 0, mountBottom: 54, numberOfDoors: 2, numberOfDrawers: 0 },
+    { uid: "tall-p1884", cabinetId: 84, masterCode: "P1884", description: "18 x 84 Pantry Cabinet", placement: "tall", x: 90, y: 0, width: 18, height: 84, depth: 24, rotation: 0, numberOfDoors: 2, numberOfDrawers: 0 },
+  ] as const;
+
+  function renderCabinet(cabinet: (typeof samples)[number] & { noDoor?: boolean }) {
+    const root = new THREE.Group();
+    const sku = existingCabinetSku(cabinet as never);
+    addCabinet(root, sku, null, {}, room.width, room.depth, "#c4a574", "#f4efe6", undefined, existingCabinetTransform(cabinet as never, room as never));
+    return { root, sku };
+  }
+
+  function nodes(root: THREE.Object3D, pick: (node: THREE.Object3D) => boolean) {
+    const found: THREE.Object3D[] = [];
+    root.traverse((node) => { if (pick(node)) found.push(node); });
+    return found;
+  }
+
+  it.each(samples)("keeps doors on $masterCode until the door is removed", (cabinet) => {
+    const closed = renderCabinet(cabinet);
+    expect(closed.sku.noDoor).toBe(false);
+    expect(nodes(closed.root, (node) => node.userData.cabinetFront && !node.userData.cabinetDrawerFront).length).toBeGreaterThan(0);
+
+    const open = renderCabinet({ ...cabinet, noDoor: true });
+    expect(open.sku.noDoor).toBe(true);
+    expect(open.sku.numberOfDoors).toBe(0);
+    expect(open.sku.numberOfDrawers).toBe(0);
+    expect(resolvedThreeDFaceLayout(open.sku)).toEqual({ hasConfiguredOpening: false, doorCount: 0, drawerCount: 0 });
+    expect(nodes(open.root, (node) => node.userData.cabinetFront || node.userData.cabinetHardware || node.userData.cabinetFaceFrame)).toEqual([]);
+    const parts = nodes(open.root, (node) => node instanceof THREE.Mesh && node.userData.openUnitPart).map((node) => node.userData.openUnitPart);
+    expect(parts).toEqual(expect.arrayContaining(["top", "bottom", "back", "left-side", "right-side", "shelf"]));
+    expect(parts).not.toContain("front");
+    const shelves = nodes(open.root, (node) => node instanceof THREE.Mesh && node.userData.openUnitPart === "shelf") as THREE.Mesh[];
+    expect(shelves.length).toBeGreaterThan(0);
+    const bodyDepth = cabinet.depth / 12;
+    for (const shelf of shelves) {
+      const depth = (shelf.geometry as THREE.BoxGeometry).parameters.depth;
+      expect(shelf.position.z + depth / 2).toBeLessThan(bodyDepth / 2 - 0.01);
+    }
+    expect(open.root.children[0]?.userData.openUnit).toBe(true);
+  });
+});

@@ -651,7 +651,7 @@ export function IslandElevationView({
     const rawDisplayCounts = farmhouseFace
       ? { doors: farmhouseFace.doorCount, drawers: 0 }
       : configuredDisplayCounts;
-    const displayCounts = correctTwentyFourSingleDoor({
+    const catalogDisplayCounts = correctTwentyFourSingleDoor({
       masterCode: p.masterCode,
       description: p.description,
       width: cabSizeAlong,
@@ -669,6 +669,7 @@ export function IslandElevationView({
       doors: rawDisplayCounts.doors,
       drawers: rawDisplayCounts.drawers,
     }));
+    const displayCounts = p.noDoor ? { doors: 0, drawers: 0 } : catalogDisplayCounts;
     const isBlind = isBlindCorner(p.masterCode, p.description);
     const islandDoorSide = isBlind ? blindCornerSwingForView(p, room, cabinets) : null;
     const blindLeft = isBlind
