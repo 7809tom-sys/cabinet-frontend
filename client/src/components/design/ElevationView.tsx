@@ -34,7 +34,7 @@ import {
 } from "@/lib/hardware";
 import { catalogPullIsBlocked } from "@/lib/pullLengthRule";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
-import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
+import { resolveConfiguredFaceCounts, resolveDoorDrawerCounts, cabinetDrawingType, ovenCabinetFaceCounts, drawerOnlyFrontRowHeightsIn, isWallBlindCornerCabinet, wallCabinetDoorOnlyFace, type CabinetDrawingType, type CabinetLike } from "@/lib/cabinetGraphics";
 import { standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
 import { toeKickHeightForElevation } from "@/lib/elevationToeKick";
 import { elevationDimensionChrome, elevationDimensionPlan } from "@/lib/elevationDimensions";
@@ -769,6 +769,7 @@ export function ElevationView({
               cabinetWidthIn={sizeAlong}
               faceFillOverride={faceFill}
               ovenType={p.ovenType ?? null}
+              sourceOvenDrawerLayout={p.sourceOvenDrawerLayout ?? null}
               openingType={p.openingType ?? null}
               doorHeight={p.doorHeight ?? null}
               drawerHeight={p.drawerHeight ?? null}
@@ -2886,7 +2887,7 @@ export function CustomProfileFace({
   );
 }
 
-export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSampleUrl, drawerSampleUrl, cabinetType, blindOnLeft, cabinetHeightIn, cabinetWidthIn, faceFillOverride, ovenType, openingType, doorHeight, drawerHeight, doorOrientation, layoutSpec, drawerLayout, masterCode, graphicType, category, placementType, description, numberOfDoors, numberOfDrawers, facePattern, shelfCount, glassDoor, frameInsetPx, frameMetrics, drawerFrontType = null, farmhouseSinkBase = false, wallAngleOpen = null }: { kind: DoorPanelKind; edge: string; face: string; doors?: number; drawers?: number; isWall?: boolean; doorSampleUrl?: string | null; drawerSampleUrl?: string | null; cabinetType?: CabinetDrawingType | null; blindOnLeft?: boolean; cabinetHeightIn?: number; cabinetWidthIn?: number; faceFillOverride?: string; ovenType?: "single" | "double" | null; openingType?: "top" | "middle" | "bottom" | null; doorHeight?: number | null; drawerHeight?: number | null; doorOrientation?: "side-by-side" | "stacked" | null; layoutSpec?: string | null; drawerLayout?: string | null; masterCode?: string | null; graphicType?: string | null; category?: string | null; placementType?: string | null; description?: string | null; numberOfDoors?: number | null; numberOfDrawers?: number | null; facePattern?: "slats" | "criss-cross" | "lattice" | "open" | null; shelfCount?: number | null; glassDoor?: boolean; frameInsetPx?: number; frameMetrics?: { stileInches?: number | null; railInches?: number | null }; drawerFrontType?: "five-piece-raised" | "five-piece-flat" | "slab" | null; farmhouseSinkBase?: boolean; wallAngleOpen?: "start" | "end" | null }) {
+export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSampleUrl, drawerSampleUrl, cabinetType, blindOnLeft, cabinetHeightIn, cabinetWidthIn, faceFillOverride, ovenType, sourceOvenDrawerLayout = null, openingType, doorHeight, drawerHeight, doorOrientation, layoutSpec, drawerLayout, masterCode, graphicType, category, placementType, description, numberOfDoors, numberOfDrawers, facePattern, shelfCount, glassDoor, frameInsetPx, frameMetrics, drawerFrontType = null, farmhouseSinkBase = false, wallAngleOpen = null }: { kind: DoorPanelKind; edge: string; face: string; doors?: number; drawers?: number; isWall?: boolean; doorSampleUrl?: string | null; drawerSampleUrl?: string | null; cabinetType?: CabinetDrawingType | null; blindOnLeft?: boolean; cabinetHeightIn?: number; cabinetWidthIn?: number; faceFillOverride?: string; ovenType?: "single" | "double" | null; sourceOvenDrawerLayout?: boolean | null; openingType?: "top" | "middle" | "bottom" | null; doorHeight?: number | null; drawerHeight?: number | null; doorOrientation?: "side-by-side" | "stacked" | null; layoutSpec?: string | null; drawerLayout?: string | null; masterCode?: string | null; graphicType?: string | null; category?: string | null; placementType?: string | null; description?: string | null; numberOfDoors?: number | null; numberOfDrawers?: number | null; facePattern?: "slats" | "criss-cross" | "lattice" | "open" | null; shelfCount?: number | null; glassDoor?: boolean; frameInsetPx?: number; frameMetrics?: { stileInches?: number | null; railInches?: number | null }; drawerFrontType?: "five-piece-raised" | "five-piece-flat" | "slab" | null; farmhouseSinkBase?: boolean; wallAngleOpen?: "start" | "end" | null }) {
   const standardFace = standardBaseRenderedCounts({
     masterCode,
     drawerLayout,
@@ -3188,13 +3189,17 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
   // percentages only when admin data is missing.
   if (cabinetType === "oven-tall") {
     const totalH = cabinetHeightIn ?? 84;
-    const isDouble = ovenType === "double";
-    // Use admin-configured opening position (default: middle for oven-tall)
-    const oPos = openingType ?? "middle";
-    // Use admin-configured door count (default: 2 for oven-tall)
-    const ovenDoorCount = Math.max(1, doorCount || 2);
-    // Use admin-configured drawer count (default: 3 single / 1 double)
-    const ovenDrawerCount = drawerCount > 0 ? drawerCount : (isDouble ? 1 : 3);
+    // THE OVEN CABINET RULE (shared with 3D): two doors on top; three drawers
+    // for a single, one for a double, following the single/double choice (or
+    // the description, else single), never the catalog row's counts.
+    const ovenFace = ovenCabinetFaceCounts({ ovenType, description, sourceOvenDrawerLayout, drawerLayout, numberOfDrawers });
+    const isDouble = ovenFace.ovenType === "double";
+    // Doors on top, the oven in the middle, drawers at the bottom for every oven
+    // cabinet (same as 3D); an admin opening position no longer moves the oven.
+    // The "top"/"bottom" branches below are kept only for that legacy setting.
+    const oPos: string = "middle";
+    const ovenDoorCount = ovenFace.doors;
+    const ovenDrawerCount = ovenFace.drawers;
     // Calculate percentages from doorHeight if provided, otherwise use legacy defaults
     let upperDoorPct: number;
     let openingPct: number;
@@ -3285,7 +3290,7 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
           {/* Doors at top */}
           <div className="absolute left-0 right-0 top-0" style={{ height: `${upperDoorPct}%` }}>
             {Array.from({ length: ovenDoorCount }).map((_, i) => (
-              <div key={`oven-door-${i}`} className="absolute top-0 bottom-0" style={{ left: `${(100 / ovenDoorCount) * i}%`, width: `${100 / ovenDoorCount}%` }}>
+              <div key={`oven-door-${i}`} data-oven-door="true" className="absolute top-0 bottom-0" style={{ left: `${(100 / ovenDoorCount) * i}%`, width: `${100 / ovenDoorCount}%` }}>
                 {i > 0 && <div className="absolute top-0 bottom-0 left-0" style={{ width: 2, background: stroke }} />}
                 <SingleDoorPanel kind={kind} edge={edge} face={face} stroke={stroke} doorSampleUrl={doorSampleUrl} isWall={false} frameInsetPx={frameInsetPx} {...doorPanelProps(ovenDoorCount, upperDoorPct)} />
               </div>
@@ -3299,7 +3304,7 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
           <div className="absolute left-0 right-0" style={{ top: `${upperDoorPct + openingPct}%`, height: 2, background: stroke }} />
           {/* Drawers at bottom */}
           {Array.from({ length: ovenDrawerCount }).map((_, i) => (
-            <div key={`oven-drw-${i}`} className="absolute left-0 right-0" style={{ top: `${upperDoorPct + openingPct + drawerH * i}%`, height: `${drawerH}%` }}>
+            <div key={`oven-drw-${i}`} data-oven-drawer="true" className="absolute left-0 right-0" style={{ top: `${upperDoorPct + openingPct + drawerH * i}%`, height: `${drawerH}%` }}>
               {i > 0 && <div className="absolute top-0 left-0 right-0" style={{ height: 2, background: stroke }} />}
               <StylePanel kind={kind} edge={edge} face={face} drawer doorSampleUrl={doorSampleUrl} drawerSampleUrl={drawerSampleUrl} frameInsetPx={frameInsetPx} {...drawerPanelProps(1, drawerH)} />
             </div>

@@ -531,6 +531,54 @@ export function isOvenTallCabinet(cab: Pick<CabinetLike, "masterCode" | "descrip
 }
 
 /**
+ * Single or double for an oven cabinet. The choice made in the designer wins.
+ * Without one, the description decides ("Double Oven Cabinet"), and otherwise
+ * it is a single. "May be removed to accommodate double ovens" in a single
+ * cabinet's description does not make it a double.
+ */
+export function resolvedOvenCabinetType(input: { ovenType?: "single" | "double" | null; description?: string | null }): "single" | "double" {
+  if (input.ovenType === "single" || input.ovenType === "double") return input.ovenType;
+  return /\bdouble[\s-]+oven\s+(?:cabinet|tower|pantry)\b/i.test(input.description ?? "") ? "double" : "single";
+}
+
+/** Every oven cabinet has two doors in its top (bridge) section. */
+export const OVEN_CABINET_TOP_DOOR_COUNT = 2;
+
+/**
+ * THE OVEN CABINET RULE (owner, Dec 12 2026). One cabinet, three parts:
+ *   top    — the bridge: always two doors, single and double alike;
+ *   middle — the oven opening: one oven for a single, two for a double;
+ *   bottom — drawers: three for a single, one for a double.
+ * Oven cabinets are universal, so the drawer count follows the single/double
+ * choice, never the catalog row's door or drawer numbers (O339624 was stored
+ * as 0 / 0). The one exception is a distributor product whose source marks a
+ * fixed drawer layout of its own (`sourceOvenDrawerLayout`, e.g. AEF
+ * TOS2DB3084 "tall oven single, 2 drawer"); that product keeps its layout.
+ * The 3D view, the 2D elevation, and the catalog drawing all use this.
+ */
+export function ovenCabinetFaceCounts(input: {
+  ovenType?: "single" | "double" | null;
+  description?: string | null;
+  sourceOvenDrawerLayout?: boolean | null;
+  drawerLayout?: string | null;
+  numberOfDrawers?: number | null;
+}) {
+  const ovenType = resolvedOvenCabinetType(input);
+  const usesSourceDrawerLayout = input.sourceOvenDrawerLayout === true && Boolean(input.drawerLayout?.trim());
+  const sourceRows = usesSourceDrawerLayout ? parsedDrawerLayoutRows(input.drawerLayout ?? null) : null;
+  const sourceDrawers = usesSourceDrawerLayout
+    ? (sourceRows ? sourceRows.reduce((sum, row) => sum + row.count, 0) : Math.max(0, Number(input.numberOfDrawers) || 0))
+    : 0;
+  return {
+    ovenType,
+    ovenCount: ovenType === "double" ? 2 : 1,
+    doors: OVEN_CABINET_TOP_DOOR_COUNT,
+    drawers: sourceDrawers > 0 ? sourceDrawers : ovenType === "single" ? 3 : 1,
+    usesSourceDrawerLayout: sourceDrawers > 0,
+  };
+}
+
+/**
  * Decide which 2D front drawing best represents this cabinet, based on the
  * real catalog data (category / subCategory / counts / corner flag).
  * Order matters: most specific specialty types are checked first.

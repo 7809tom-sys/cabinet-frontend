@@ -16,7 +16,7 @@
  */
 
 import React from "react";
-import { cabinetDrawingType, resolveDoorDrawerCounts, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows } from "@/lib/cabinetGraphics";
+import { cabinetDrawingType, isOvenTallCabinet, ovenCabinetFaceCounts, resolveDoorDrawerCounts, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows } from "@/lib/cabinetGraphics";
 import type { CabinetLike } from "@/lib/cabinetGraphics";
 import { pantryDrawerFrontLayout } from "@/lib/pantryDrawerLayout";
 import { standardBaseFaceReference, standardBaseRenderedCounts } from "@/lib/genericCabinetDrawerReference";
@@ -298,6 +298,22 @@ export function DoorDrawerDiagram({ cabinet, width = 180, className }: Props) {
     });
     effectiveDoors = rendered.doors;
     effectiveDrawers = rendered.drawers;
+  }
+  // THE OVEN CABINET RULE (shared with the elevation and 3D): a tall oven
+  // cabinet is two doors on top, the oven in the middle, and three drawers for a
+  // single or one for a double, following the single/double choice, never the
+  // catalog row's counts.
+  const isOvenTall = isOvenTallCabinet(cabinet);
+  if (isOvenTall) {
+    const ovenFace = ovenCabinetFaceCounts({
+      ovenType: cabinet.ovenType,
+      description: cabinet.description,
+      sourceOvenDrawerLayout: (cabinet as { sourceOvenDrawerLayout?: boolean | null }).sourceOvenDrawerLayout,
+      drawerLayout: cabinet.drawerLayout,
+      numberOfDrawers: cabinet.numberOfDrawers,
+    });
+    effectiveDoors = ovenFace.doors;
+    effectiveDrawers = ovenFace.drawers;
   }
 
   const pantryDrawerLayout = pantryDrawerFrontLayout({
@@ -685,7 +701,7 @@ export function DoorDrawerDiagram({ cabinet, width = 180, className }: Props) {
     //   'top'    — opening on top, doors/drawers below
     //   'middle' — doors on top, opening in middle, drawers at bottom (default)
     //   'bottom' — doors on top, drawers in middle, opening at bottom
-    const openingPos = getOpeningPosition(cabinet);
+    const openingPos = isOvenTall ? 'middle' : getOpeningPosition(cabinet);
     const doorCount = effectiveDoors; // respect admin setting: 0 doors means no door zone
     const hasDoors = doorCount > 0;
     const hasDrawers = effectiveDrawers > 0;

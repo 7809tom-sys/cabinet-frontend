@@ -4,6 +4,7 @@ import {
   cabinetAltText,
   resolveDoorDrawerCounts,
   drawerOnlyFrontRowHeightsIn,
+  ovenCabinetFaceCounts,
   type CabinetLike,
   type CabinetDrawingType,
 } from "@/lib/cabinetGraphics";
@@ -1053,7 +1054,17 @@ function OvenTallFront({ x, y, w, h, fill, cabinet }: Omit<FrontProps, "type">) 
   const innerW = w - inset * 2;
   const gap = 2;
 
-  const isDouble = cabinet.ovenType === "double";
+  // THE OVEN CABINET RULE (shared with the elevation and 3D): two upper doors;
+  // three drawers for a single, one for a double. The count follows the
+  // single/double choice (or description, else single), not the catalog row.
+  const ovenFace = ovenCabinetFaceCounts({
+    ovenType: cabinet.ovenType,
+    description: cabinet.description,
+    sourceOvenDrawerLayout: (cabinet as { sourceOvenDrawerLayout?: boolean | null }).sourceOvenDrawerLayout,
+    drawerLayout: cabinet.drawerLayout,
+    numberOfDrawers: cabinet.numberOfDrawers,
+  });
+  const isDouble = ovenFace.ovenType === "double";
 
   // Layout proportions (based on standard 84" oven tall cabinet):
   //   Upper doors: ~21% of height (~18")
@@ -1072,10 +1083,10 @@ function OvenTallFront({ x, y, w, h, fill, cabinet }: Omit<FrontProps, "type">) 
   const ovenTop = upperDoorTop + upperDoorH + gap;
   const drawerTop = ovenTop + ovenH + gap;
 
-  const upperDoors = w > 21 ? 2 : 1;
+  const upperDoors = ovenFace.doors;
   const upperDoorW = (innerW - (upperDoors - 1) * 3) / upperDoors;
 
-  const lowerDrawers = Math.max(1, Math.round(drawerH / (innerH * 0.12)));
+  const lowerDrawers = ovenFace.drawers;
   const singleDrawerH = Math.max(4, (drawerH - (lowerDrawers - 1) * gap) / lowerDrawers);
 
   return (
@@ -1088,7 +1099,7 @@ function OvenTallFront({ x, y, w, h, fill, cabinet }: Omit<FrontProps, "type">) 
         const handleX =
           upperDoors > 1 ? (i === 0 ? dx + upperDoorW - 4 : dx + 4) : dx + upperDoorW / 2;
         return (
-          <g key={`ud-${i}`}>
+          <g key={`ud-${i}`} data-oven-door="true">
             <rect
               x={dx}
               y={upperDoorTop}
@@ -1146,7 +1157,7 @@ function OvenTallFront({ x, y, w, h, fill, cabinet }: Omit<FrontProps, "type">) 
 
       {/* Lower drawer fronts */}
       {Array.from({ length: lowerDrawers }).map((_, i) => (
-        <g key={`dr-${i}`}>
+        <g key={`dr-${i}`} data-oven-drawer="true">
           <rect
             x={x + inset}
             y={drawerTop + i * (singleDrawerH + gap)}

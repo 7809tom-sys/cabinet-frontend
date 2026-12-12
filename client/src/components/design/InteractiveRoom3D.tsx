@@ -82,7 +82,7 @@ import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShell
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
 import { ColorTracePanel } from "./ColorTracePanel";
 import { colorTraceToText } from "@/lib/colorTrace";
-import { cabinetDrawingType, fourDrawerBaseRowHeights, isOvenTallCabinet, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
+import { cabinetDrawingType, fourDrawerBaseRowHeights, isOvenTallCabinet, OVEN_CABINET_TOP_DOOR_COUNT, ovenCabinetFaceCounts, resolvedOvenCabinetType, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { sinkBaseFalseFrontColumns, standardBaseFaceReference } from "@/lib/genericCabinetDrawerReference";
 import { designerCabinetName } from "@/lib/designerCabinetNames";
@@ -4809,19 +4809,7 @@ export function describedOvenSpecification(description: string | null | undefine
   };
 }
 
-/**
- * Single or double for an oven cabinet. A saved choice wins. Without one, the
- * description decides ("Double Oven Cabinet"), and otherwise it is a single,
- * which is also what the 2D elevation draws. "May be removed to accommodate
- * double ovens" in a single cabinet's description does not make it a double.
- */
-export function resolvedOvenCabinetType(input: { ovenType?: "single" | "double" | null; description?: string | null }): "single" | "double" {
-  if (input.ovenType === "single" || input.ovenType === "double") return input.ovenType;
-  return /\bdouble[\s-]+oven\s+(?:cabinet|tower|pantry)\b/i.test(input.description ?? "") ? "double" : "single";
-}
-
-/** Every oven cabinet has two doors in its top section (owner rule, Dec 12 2026). */
-export const OVEN_CABINET_TOP_DOOR_COUNT = 2;
+export { OVEN_CABINET_TOP_DOOR_COUNT, resolvedOvenCabinetType };
 
 export function resolvedThreeDOvenLayout(input: {
   height: unknown;
@@ -4838,22 +4826,17 @@ export function resolvedThreeDOvenLayout(input: {
   const totalHeight = numberValue(input.height, 84) * INCH;
   const usableHeight = Math.max(0.2, totalHeight - 0.08);
   const described = describedOvenSpecification(input.description);
-  // Owner rule: top = two doors, middle = the oven opening (one oven for a
-  // single, two for a double), bottom = three drawers for a single and one for a
-  // double. Stale catalog counts (O339624 is stored as 0 doors / 0 drawers) and
-  // a missing single/double choice must not change that face.
-  const ovenType = resolvedOvenCabinetType(input);
-  const ovenCount = ovenType === "double" ? 2 : 1;
-  const doorCount = OVEN_CABINET_TOP_DOOR_COUNT;
-  // Only an explicit distributor source marker can authorize a supplied row
-  // layout to replace the standard drawer bank.
-  const hasSourceDrawerLayout = input.sourceOvenDrawerLayout === true && Boolean(input.drawerLayout?.trim());
-  const enforcedDrawerCount = hasSourceDrawerLayout ? null : ovenType === "single" ? 3 : 1;
-  const drawerCount = enforcedDrawerCount ?? (
-    input.numberOfDrawers != null && input.numberOfDrawers > 0
-      ? input.numberOfDrawers
-      : described.drawerCount ?? (ovenCount === 2 ? 1 : 3)
-  );
+  // Owner rule (shared with 2D): top = the two-door bridge, middle = the oven
+  // opening (one oven for a single, two for a double), bottom = three drawers
+  // for a single and one for a double. The single/double choice decides; the
+  // catalog row's counts do not.
+  const face = ovenCabinetFaceCounts(input);
+  const ovenType = face.ovenType;
+  const ovenCount = face.ovenCount;
+  const doorCount = face.doors;
+  const drawerCount = face.drawers;
+  // A distributor product with its own marked layout keeps its row heights.
+  const enforcedDrawerCount = face.usesSourceDrawerLayout ? null : drawerCount;
   const requestedDrawerHeight = input.drawerHeight != null
     ? Math.max(0, Number(input.drawerHeight) * INCH)
     : enforcedDrawerCount != null ? drawerCount * 11 * INCH : drawerCount * 5 * INCH;
@@ -4861,17 +4844,17 @@ export function resolvedThreeDOvenLayout(input: {
     ? Array.from({ length: drawerCount }, () => ({ count: 1, height: 11 * INCH }))
     : resolvedThreeDDrawerRows({ drawerLayout: input.drawerLayout ?? null }, requestedDrawerHeight, drawerCount);
   const measuredOpeningHeight = described.openingHeight != null ? described.openingHeight * INCH : null;
-  let doorZone = doorCount
-    ? input.doorHeight != null
-      ? Math.min(usableHeight * 0.7, Math.max(0, Number(input.doorHeight) * INCH))
-      : measuredOpeningHeight != null
-        ? Math.max(0, usableHeight - measuredOpeningHeight - requestedRows.reduce((sum, row) => sum + row.height, 0))
-        : usableHeight * 0.2
-    : 0;
   const fixedSingleOvenOpening = ovenType === "single" ? 27 * INCH : null;
-  if (ovenType === "single" && doorCount) {
-    doorZone = singleOvenTowerAssembly(numberValue(input.height, 84)).bridgeHeightIn * INCH;
-  }
+  // The two-door bridge on top is sized the same way for a single and a
+  // double: total height less the 34½" base, 27" oven, and 3" filler of the
+  // single-oven assembly. A double's two ovens take the space a single gives
+  // to its oven, filler, and extra drawers. When a double's own description
+  // states its oven opening (UOC3396: "30 x 39.75 Oven Opening"), that measured
+  // opening wins and the bridge takes the remaining height.
+  const bridgeZone = singleOvenTowerAssembly(numberValue(input.height, 84)).bridgeHeightIn * INCH;
+  const doorZone = ovenType === "double" && measuredOpeningHeight != null
+    ? Math.max(0, usableHeight - measuredOpeningHeight - requestedRows.reduce((sum, row) => sum + row.height, 0))
+    : bridgeZone;
   const requestedDrawerZone = requestedRows.reduce((sum, row) => sum + row.height, 0);
   const availableDrawerZone = Math.max(0, usableHeight - doorZone - (fixedSingleOvenOpening ?? measuredOpeningHeight ?? usableHeight * 0.15));
   const drawerScale = requestedDrawerZone > availableDrawerZone && requestedDrawerZone > 0 ? availableDrawerZone / requestedDrawerZone : 1;
