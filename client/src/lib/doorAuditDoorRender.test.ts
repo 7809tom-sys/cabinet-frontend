@@ -66,6 +66,36 @@ describe("audit door construction", () => {
     }).bevelWidthIn).toBeCloseTo(0.5);
   });
 
+  it("draws a Preston sample photograph as the door, without a second frame", () => {
+    const texture = new THREE.Texture();
+    const door = buildAuditDoor({
+      ...input(shaker),
+      name: "Air Dawn",
+      distributorName: "Preston",
+      samplePhotoUrl: "https://cdn.example/air-dawn.jpg",
+    }, texture);
+    expect(door.userData.samplePhotographFace).toBe(true);
+    expect(door.userData.auditDoorKind).toBe("sample-photograph");
+    const rails = door.children.flatMap((child) => child.children ?? []).filter((child) => child.userData.physicalRail);
+    expect(rails).toHaveLength(0);
+    const slab = door.children.find((child) => child.userData.auditDoorSlab) as THREE.Mesh;
+    expect(slab.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+    expect((slab.material as THREE.MeshBasicMaterial).map).toBe(texture);
+  });
+
+  it("keeps an Ashford shaker on the constructed frame", () => {
+    const texture = new THREE.Texture();
+    const door = buildAuditDoor({
+      ...input(shaker),
+      name: "Classic Cream",
+      distributorName: "Ashford",
+      samplePhotoUrl: "https://cdn.example/classic-cream.jpg",
+    }, texture);
+    expect(door.userData.samplePhotographFace).toBeUndefined();
+    const rails = door.children.flatMap((child) => child.children ?? []).filter((child) => child.userData.physicalRail);
+    expect(rails).toHaveLength(4);
+  });
+
   it("frames a glass door with a glass center instead of an opaque slab", () => {
     const glass = buildAuditDoor(input({ ...shaker, panelConstruction: "glass" }), null);
     expect(glass.userData.auditDoorKind).toBe("glass");

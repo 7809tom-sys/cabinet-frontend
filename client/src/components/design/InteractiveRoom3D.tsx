@@ -115,6 +115,7 @@ import { buildAuditFront, cachedAuditSampleTexture, type AuditDoorRole } from "@
 import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
+import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
@@ -507,6 +508,28 @@ export function applyWoodDoorPhotoFidelity(material: THREE.MeshStandardMaterial)
   };
   material.customProgramCacheKey = () => "wood-door-photo";
   material.userData = { ...material.userData, woodPhotoFidelity: true, woodPhotoLightGain: WOOD_PHOTO_LIGHT_GAIN };
+  material.needsUpdate = true;
+}
+
+/**
+ * The sample photograph is the door. Room lights and a second geometric frame
+ * would change its color and hide the profile that is already in the picture.
+ */
+export function applySamplePhotographFace(material: THREE.MeshStandardMaterial): void {
+  material.color.set("#ffffff");
+  material.toneMapped = false;
+  material.envMapIntensity = 0;
+  material.roughness = 1;
+  material.metalness = 0;
+  if ("clearcoat" in material) (material as THREE.MeshPhysicalMaterial).clearcoat = 0;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "gl_FragColor = vec4( diffuseColor.rgb, diffuseColor.a );",
+    );
+  };
+  material.customProgramCacheKey = () => "sample-photograph-face";
+  material.userData = { ...material.userData, samplePhotographFace: true };
   material.needsUpdate = true;
 }
 
@@ -6258,7 +6281,7 @@ function placeAuditFront(
     // A wood photo face gets the same light handling the Designer's own photo faces and
     // side panels get (tone mapping off, WOOD_PHOTO_LIGHT_GAIN), so a door and its sides
     // match. A solid painted face has no map and is left alone.
-    if (texture) {
+    if (texture && group.userData?.samplePhotographFace !== true) {
       const seen = new Set<THREE.Material>();
       group.traverse((node) => {
         const mesh = node as THREE.Mesh;
@@ -6291,6 +6314,7 @@ function placeAuditFront(
     }
     return texture;
   };
+  const sampleTextureOptions = { fullPhotograph: front.copySamplePhotograph === true && source.userData?.cabinetFront === true };
   let current = make(mirrored(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
     if (!current.parent) return;
     mirrored(texture);
@@ -6299,7 +6323,7 @@ function placeAuditFront(
     current.parent.remove(current);
     current = next;
     onTexture();
-  })));
+  }, sampleTextureOptions)));
   const index = parent.children.indexOf(source);
   parent.remove(source);
   parent.add(current);
@@ -6405,20 +6429,30 @@ export function addCabinet(
   // The flag comes from the door style (`shared/paintedFinish.ts`); the renderer
   // never guesses paint from a color.
   const paintedFinish = doorProfile?.paintedFinish === true;
+  // A Preston sample photograph is the door itself: color, grain, and the
+  // profile in the picture. Paint classification must not drop that photo.
+  let sampleFaceIsTheDoor = prestonDoorFrontCopiesSample({
+    distributorId: doorProfile?.distributorId,
+    samplePhotoUrl: doorSampleUrl,
+  });
   // Only a positive paint classification drops the door photograph. A shaker
   // crop often carries a solid hex and no grain file even for a wood tone such
   // as Warm Toffee. That crop must not flatten the photo.
-  const renderSolidFace = paintedFinish;
+  const renderSolidFace = paintedFinish && !sampleFaceIsTheDoor;
   // Wood grain tile set (approved in the door style editor, browser draft only): each front gets a tile
   // picked deterministically from its uid, with flip + small UV offset. No set → the single door photo.
   const woodGrainTile = renderSolidFace ? null : woodGrainTileForFront(doorProfile?.styleId ?? null, sku.placementUid ?? `${sku.masterCode}@${transform?.x ?? 0},${transform?.z ?? 0}`, undefined, { horizontal: doorProfile?.grainDirection === "horizontal" });
-  if (woodGrainTile) doorSampleUrl = woodGrainTile.url;
+  if (woodGrainTile) {
+    doorSampleUrl = woodGrainTile.url;
+    sampleFaceIsTheDoor = false;
+  }
   if (renderSolidFace) doorSampleUrl = null;
   // A score-10 door whose Featured color choice is a confirmed hex is one solid color
   // (auditBuilderFrontFor gave it no photo). Its case sides, toe kick, skins and finished
   // ends take that same solid instead of the old dark door photo.
   if (auditFront && !auditFront.samplePhotoUrl) {
     doorSampleUrl = null;
+    sampleFaceIsTheDoor = false;
     color = auditFront.finishHex;
   }
   const placement = (sku.placementType ?? "base").toLowerCase();
@@ -7468,7 +7502,9 @@ export function addCabinet(
         // Once now, and again after addCabinet finishes. A cached image can
         // fire this callback before the face frame and the doors exist.
         const applyWood = () => {
-          applyLoadedWoodPanelGrain(cabinet, woodImage);
+          // The photograph is already the door. A center-panel crop would
+          // replace it with a pale patch and hide the sample's own rails.
+          if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage);
           applyFarmhouseSideGrain(cabinet, woodImage);
         };
         applyWood();
@@ -7569,7 +7605,7 @@ export function addCabinet(
   const usesCuratedDrawerGrain = !renderSolidFace && isCuratedCabinetGrainSample(drawerSampleUrl);
   const drawerTexture = useDrawerTexture && drawerSampleUrl
     ? new THREE.TextureLoader().load(drawerSampleUrl, (loaded) => {
-      if (loaded.image) {
+      if (loaded.image && !sampleFaceIsTheDoor) {
         setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true }), 0);
       }
     })
@@ -7670,6 +7706,13 @@ export function addCabinet(
       const source = mesh.material as THREE.MeshPhysicalMaterial;
       if (!source || typeof source.clone !== "function") return;
       const material = source.clone();
+      if (sampleFaceIsTheDoor) {
+        material.map = drawerTexture ?? source.map ?? null;
+        applySamplePhotographFace(material);
+        mesh.material = material;
+        textureMaterials.push(material);
+        return;
+      }
       // A wood drawer or false front never receives the tall door photograph.
       // That photo, squeezed into a short rectangle, is the stacked stripes.
       // The drawer's own picture, cropped to its center panel, or the door's
@@ -7811,8 +7854,13 @@ export function addCabinet(
     material.userData = { ...material.userData, centerPanelGrain: true };
     applyWoodDoorPhotoFidelity(material);
   };
-  if (woodDoorPhotograph && doorTexture) faceMaterial.map = centerPanelPreview(doorTexture);
-  matchWoodPhotoBrightness(faceMaterial);
+  if (sampleFaceIsTheDoor && doorTexture) {
+    faceMaterial.map = doorTexture;
+    applySamplePhotographFace(faceMaterial);
+  } else {
+    if (woodDoorPhotograph && doorTexture) faceMaterial.map = centerPanelPreview(doorTexture);
+    matchWoodPhotoBrightness(faceMaterial);
+  }
   const structuralFinish = threeDStructuralFinish(color, Boolean(doorTexture));
   let plainStructuralColor = structuralFinish.color;
   let structuralSampleTexture: THREE.Texture | null = null;
@@ -7894,7 +7942,7 @@ export function addCabinet(
     // A framed door photograph stays on the fronts. Putting that picture on a
     // side reprints its rails as horizontal grooves. Sides take the finish
     // color here; the loaded image then adds fine straight grain only.
-    const sharedAppearance = woodDoorPhotograph ? null : (sampleTexture ?? doorTexture);
+    const sharedAppearance = woodDoorPhotograph || sampleFaceIsTheDoor ? null : (sampleTexture ?? doorTexture);
     // When there is no usable sample, the structural surfaces still prefer the
     // door record's own panel colour over an unrelated catalog/keyword value. PR
     // #234 hardcoded this to `null`, which silently dropped that layer.
@@ -8301,6 +8349,9 @@ export function addCabinet(
 	  const addShakerFrame = (faceWidth: number, faceHeight: number, x: number, y: number, z = 0.036, rotationY = 0, forceGlassFrame = false, faceRole: "door" | "drawer" = "door") => {
     // A score-10 door's rails, stiles and panel come from the audit builder.
     if (auditFront) return;
+    // The sample photograph already shows the rails. A second frame paints
+    // the pale border that does not match the sample.
+    if (sampleFaceIsTheDoor) return;
 	    const raisedProfile = threeDFaceUsesRaisedPanelBevel({
 	      profileKind,
 	      panelConstruction: doorProfile?.panelConstruction,
@@ -10067,7 +10118,7 @@ export function addCabinet(
 	      addPull(doorWidth, doorHeight, doorX, doorY, false, 0.086, standardDoorZone, faceDoorCount === 1 ? singleDoorHinge : null);
 	      continue;
 	    }
-	    const door = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.045), sku.glassDoor ? glassDoorMaterial : faceMaterial);
+	    const door = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.045), sku.glassDoor && !sampleFaceIsTheDoor ? glassDoorMaterial : faceMaterial);
 	    door.position.set(doorX, doorY, 0);
 	    door.userData = { cabinetFront: true, flushPhysicalFace: true, ...(sku.glassDoor ? { glassCabinetDoor: true, transparentGlassCenter: true } : {}), ...(wd18Layout ? { wd18UpperDoor: true } : {}) };
 	    frontGroup.add(door);

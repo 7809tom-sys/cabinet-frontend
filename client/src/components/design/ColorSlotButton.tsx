@@ -19,6 +19,8 @@ import { styleDisplayName } from "@/lib/styleDisplayName";
 import { groupStylesByDistributor } from "@/lib/groupStylesByDistributor";
 import { designerDoorFrameMetrics } from "@/lib/doorFrameMetrics";
 import { doorStyleColorHex, orderDoorStylesByColor } from "@/lib/doorColorSpectrum";
+import { doorStyleFinishColors } from "@/lib/doorStyleAppearance";
+import { isHexColorCode } from "@/lib/customerFinishLabel";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ColorSlotButton
@@ -73,6 +75,8 @@ interface ColorSlotButtonProps {
   disabled?: boolean;
   /** Tooltip shown when the user tries to open a disabled picker. */
   disabledReason?: string;
+  /** Staff see the resolved finish hex. Customers see a finish name, never a code. */
+  showFinishCodes?: boolean;
 }
 
 interface StyleGroup {
@@ -174,6 +178,7 @@ export function ColorSlotButton({
   onClear,
   disabled = false,
   disabledReason,
+  showFinishCodes = false,
 }: ColorSlotButtonProps) {
   const { t } = useLanguage();
   const isMobile = useIsMobile(1024);
@@ -185,8 +190,12 @@ export function ColorSlotButton({
   const name = style ? (styleDisplayName(style as { ourName?: string | null; aliasName?: string | null }) || null) : null;
   const hasStyle = style != null;
   const selectedFrameMetrics = designerDoorFrameMetrics(style as StyleOption | null);
+  const resolvedFinishHex = style ? doorStyleFinishColors(style as never).face : null;
+  const namedFinish = style
+    ? [style.color, style.finish].find((value) => value && !isHexColorCode(value)) ?? null
+    : null;
   const selectedColorLabel = style
-    ? style.color ?? style.finish ?? style.ourName ?? "Selected finish"
+    ? (showFinishCodes ? resolvedFinishHex : namedFinish)
     : null;
 
   // Group the styles by distributor (supply line) via the shared, unit-tested
@@ -598,9 +607,9 @@ export function ColorSlotButton({
             <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground" aria-label={`${label} selected color`}>
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/10"
-                style={{ backgroundColor: doorStyleColorHex(style) }}
+                style={{ backgroundColor: resolvedFinishHex ?? doorStyleColorHex(style) }}
               />
-              <span className="truncate">Color: {selectedColorLabel}</span>
+              {selectedColorLabel ? <span className="truncate">Color: {selectedColorLabel}</span> : null}
             </span>
           )}
           {/* Slim Shaker has an explicit one-inch family rule; other profiles stay source-bound. */}
