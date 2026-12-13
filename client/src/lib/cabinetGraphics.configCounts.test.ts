@@ -124,11 +124,20 @@ describe("a wall cabinet is doors only", () => {
     expect(wallCabinetDoorOnlyFace("Wall", "W2430", { doors: 2, drawers: 2 })).toEqual({ doors: 2, drawers: 0 });
   });
 
-  it("leaves base, tall, and drawers-only wall faces alone", () => {
+  it("leaves base and tall faces alone", () => {
     expect(wallCabinetDoorOnlyFace("base", "B30", { doors: 2, drawers: 1 })).toEqual({ doors: 2, drawers: 1 });
     expect(wallCabinetDoorOnlyFace("tall", "TP2496", { doors: 2, drawers: 2 })).toEqual({ doors: 2, drawers: 2 });
-    // A wall drawer bank has no doors to fall back to, so its drawers stay.
-    expect(wallCabinetDoorOnlyFace("wall", "WDB24", { doors: 0, drawers: 3 })).toEqual({ doors: 0, drawers: 3 });
+  });
+
+  it("turns a wall row stored as drawers only into doors, never a drawer (Dec 12 2026)", () => {
+    // e.g. a wall blind corner stored as 0 doors / 1 drawer drew a drawer on top.
+    expect(wallCabinetDoorOnlyFace("wall", "WBC2430", { doors: 0, drawers: 1 }, 24)).toEqual({ doors: 2, drawers: 0 });
+    expect(wallCabinetDoorOnlyFace("wall", "W1530", { doors: 0, drawers: 1 }, 15)).toEqual({ doors: 1, drawers: 0 });
+    expect(wallCabinetDoorOnlyFace("wall", "WDB24", { doors: 0, drawers: 3 })).toEqual({ doors: 1, drawers: 0 });
+  });
+
+  it("keeps an open wall box open", () => {
+    expect(wallCabinetDoorOnlyFace("wall", "WOS3030", { doors: 0, drawers: 0 }, 30)).toEqual({ doors: 0, drawers: 0 });
   });
 
   it("keeps the WD18 countertop-drawer wall face", () => {

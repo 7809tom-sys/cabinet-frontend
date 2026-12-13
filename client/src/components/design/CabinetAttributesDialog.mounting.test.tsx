@@ -127,6 +127,7 @@ describe("CabinetAttributesDialog remove door", () => {
         onSetCategory={vi.fn()}
         onSetCustomProfile={vi.fn()}
         onSetOvenType={vi.fn()}
+        onSetIslandWallBaseTreatment={vi.fn()}
       />
     );
     const dialog = screen.getAllByRole("dialog").at(-1)!;
@@ -167,6 +168,7 @@ describe("CabinetAttributesDialog remove door", () => {
         onSetCategory={vi.fn()}
         onSetCustomProfile={vi.fn()}
         onSetOvenType={vi.fn()}
+        onSetIslandWallBaseTreatment={vi.fn()}
       />
     );
     const openDialog = screen.getAllByRole("dialog").at(-1)!;

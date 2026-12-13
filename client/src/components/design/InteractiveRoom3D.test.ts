@@ -5748,6 +5748,57 @@ describe("interactive 3D room scene helpers", () => {
     expect(pulls[0]!.userData).toMatchObject({ frameWidthIn: 1, frameCenterInsetIn: 0.5 });
   });
 
+  it("puts a Preston sample photograph on the door and leaves other vendors framed", () => {
+    const cabinet = {
+      uid: "preston-air-dawn",
+      cabinetId: 1,
+      masterCode: "B-18",
+      description: "18 inch Single Door Base",
+      placement: "base",
+      x: 0,
+      y: 0,
+      width: 18,
+      depth: 24,
+      height: 34.5,
+      rotation: 0,
+      numberOfDoors: 1,
+      numberOfDrawers: 0,
+    } as never;
+    const load = vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation((() => new THREE.Texture()) as THREE.TextureLoader["load"]);
+    const count = (profile: { distributorId: number }, sampleUrl: string) => {
+      const root = new THREE.Group();
+      addCabinetWithBarPulls(
+        root,
+        existingCabinetSku(cabinet),
+        null,
+        {},
+        144,
+        120,
+        "#d1ba8f",
+        "#ffffff",
+        { doorStyle: "Slim Shaker", doorPanelType: null, railWidth: 1, stileWidth: 1, ...profile },
+        existingCabinetTransform(cabinet),
+        sampleUrl,
+      );
+      let rails = 0;
+      let photographed = 0;
+      root.traverse((node) => {
+        if (node.userData.physicalRail) rails += 1;
+        const mesh = node as THREE.Mesh;
+        const material = mesh.material as THREE.MeshStandardMaterial | undefined;
+        if (material && !Array.isArray(material) && material.userData?.samplePhotographFace) photographed += 1;
+      });
+      return { rails, photographed };
+    };
+    const preston = count({ distributorId: 180001 }, "https://cdn.example/air-dawn.jpg");
+    expect(preston.rails).toBe(0);
+    expect(preston.photographed).toBeGreaterThan(0);
+    const ashford = count({ distributorId: 210001 }, "https://cdn.example/classic-cream.jpg");
+    expect(ashford.rails).toBeGreaterThan(0);
+    expect(ashford.photographed).toBe(0);
+    load.mockRestore();
+  });
+
   it("centers every drawer pull even when the cabinet’s door hardware preference is left or right", () => {
     const cabinet = {
       uid: "drawer-centering-rule",
@@ -9836,6 +9887,82 @@ describe("interactive 3D room scene helpers", () => {
     expect(((dishwasherOpening!.geometry as THREE.BoxGeometry).parameters.width)).toBeCloseTo((24 / 12) - 0.14, 8);
     expect(counterBounds.min.y).toBeCloseTo(34.5 / 12, 8);
     expect(counterBounds.max.y).toBeCloseTo(36 / 12, 8);
+  });
+
+  it("renders an over-range microwave flush in its opening, without a cabinet-finish frame", () => {
+    const root = new THREE.Group();
+    const widthIn = 30;
+    const heightIn = 16;
+    const depthIn = 15;
+    addCabinet(root, {
+      distributorSkuId: 51,
+      cabinetId: 51,
+      masterCode: "MW-30",
+      description: "30 inch over-range microwave",
+      placementType: "appliance",
+      width: widthIn,
+      height: heightIn,
+      depth: depthIn,
+      mountBottom: 56,
+      numberOfDoors: 0,
+      numberOfDrawers: 0,
+      catalogImageUrl: "/manus-storage/zline_over_range_microwave_front.webp",
+    } as never, null, {}, 144, 120, "#1f3a2e", "#f4f1ea", undefined, { x: 48, z: 12, rotation: 0, bottom: 56 });
+
+    let chassis: THREE.Mesh | null = null;
+    let photo: THREE.Mesh | null = null;
+    const cabinetFinishMeshes: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      if (node.userData.overRangeMicrowaveChassis) chassis = node;
+      if (node.userData.overRangeMicrowaveFlushFront) photo = node;
+      if (node.userData.selectedFinishSideSkin || node.userData.selectedStyleSideSkin || node.userData.carcassShell) {
+        cabinetFinishMeshes.push(node);
+      }
+    });
+
+    expect(chassis).not.toBeNull();
+    expect(chassis!.userData).toMatchObject({
+      overRangeMicrowaveChassis: true,
+      flushInstalledEnvelope: true,
+      neutralApplianceSidesAndTop: true,
+      usesDoorImage: false,
+    });
+    expect(chassis!.userData.selectedStyleSideSkin).toBeUndefined();
+    expect(chassis!.userData.selectedFinishSideSkin).toBeUndefined();
+    const chassisBox = (chassis!.geometry as THREE.BoxGeometry).parameters;
+    expect(chassisBox.width).toBeCloseTo(widthIn / 12, 5);
+    expect(chassisBox.height).toBeCloseTo(heightIn / 12, 5);
+    expect(chassisBox.depth).toBeCloseTo(depthIn / 12, 5);
+    expect((chassis!.material as THREE.MeshStandardMaterial).color.getHexString()).not.toBe("1f3a2e");
+    expect(photo).not.toBeNull();
+    const photoSize = (photo!.geometry as THREE.PlaneGeometry).parameters;
+    expect(photoSize.width).toBeCloseTo(widthIn / 12, 5);
+    expect(photoSize.height).toBeCloseTo(heightIn / 12, 5);
+    expect(photo!.position.z).toBeGreaterThan(0.02);
+    expect(cabinetFinishMeshes).toHaveLength(0);
+
+    const hoodRoot = new THREE.Group();
+    addCabinet(hoodRoot, {
+      distributorSkuId: 2, cabinetId: 2, masterCode: "HOOD-30", description: "30 inch hood", placementType: "appliance",
+      width: 30, height: 18, depth: 18, mountBottom: 66, numberOfDoors: 0, numberOfDrawers: 0,
+    } as never, null, {}, 144, 120, "#1f3a2e", "#f4f1ea");
+    const rangeRoot = new THREE.Group();
+    addCabinet(rangeRoot, {
+      distributorSkuId: 3, cabinetId: 3, masterCode: "RANGE-30", description: '30" Stainless Gas Range', placementType: "appliance",
+      width: 30, height: 36, depth: 25, mountBottom: 0, numberOfDoors: 0, numberOfDrawers: 0,
+    } as never, null, {}, 144, 120, "#1f3a2e", "#f4f1ea");
+    const hoodMicrowave: THREE.Object3D[] = [];
+    const rangeMicrowave: THREE.Object3D[] = [];
+    let rangeChassis: THREE.Object3D | null = null;
+    hoodRoot.traverse((node) => { if (node.userData.overRangeMicrowaveChassis) hoodMicrowave.push(node); });
+    rangeRoot.traverse((node) => {
+      if (node.userData.overRangeMicrowaveChassis) rangeMicrowave.push(node);
+      if (node.userData.freestandingRangeChassis) rangeChassis = node;
+    });
+    expect(hoodMicrowave).toHaveLength(0);
+    expect(rangeMicrowave).toHaveLength(0);
+    expect(rangeChassis).not.toBeNull();
   });
 
   it("uses a neutral appliance chassis at a dishwasher edge instead of a cabinet-finish side mesh", () => {

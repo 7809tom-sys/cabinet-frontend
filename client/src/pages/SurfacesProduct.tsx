@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSeo } from "@/hooks/useSeo";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { usePageZh } from "@/hooks/usePageZh";
 import {
   categorySlug,
   CATEGORY_GRADIENT,
@@ -27,7 +29,106 @@ import { pelicanSinkCatalogDescription, pelicanSinkCatalogFactLine, pelicanSinkC
 import { PelicanCadDownloads } from "@/components/pelican/PelicanCadDownloads";
 import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
 
+// Page-local English -> Simplified Chinese copy. Keys are the exact English
+// strings this page renders. Keys with a trailing or leading space carry the
+// separator around a dynamic value (product name, category label, price) so the
+// Chinese sentence joins without an English-style gap. Brand names (StoneCreek,
+// Pelican, CabinetDealz), model codes, and Pelican's per-SKU catalog copy are
+// intentionally left untranslated. English and Spanish keep the originals.
+const PAGE_ZH: Record<string, string> = {
+  // Shared labels and actions
+  "Surfaces & Fixtures": "台面与配件",
+  "Product": "产品",
+  "Pelican Product": "Pelican 产品",
+  "Product not found": "未找到该产品",
+  "This item may no longer be available.": "该商品可能已不再供应。",
+  "Back to Surfaces": "返回台面与配件",
+  "Back to ": "返回",
+  "Featured": "精选",
+  "Pricing": "价格",
+  "Save": "节省",
+  "Trade member pricing · no hidden fees": "会员贸易价格 · 无隐藏费用",
+  "Decrease quantity": "减少数量",
+  "Increase quantity": "增加数量",
+  "Add to Cart": "加入购物车",
+  "Preferred": "已收藏",
+  "Add to Preferred": "加入收藏",
+  "View in Designer Palette": "在设计器调色板中查看",
+  "Item code: ": "商品编码：",
+  "Source name: ": "来源名称：",
+  "Size: ": "尺寸：",
+  "Call for pricing": "请致电询价",
+  "Added ": "已加入购物车：",
+  " to cart": "。",
+  "View Cart": "查看购物车",
+
+  // Admin-only cost breakdown
+  "Owner view · not shown to customers": "店主视图 · 不向客户显示",
+  "My Cost": "我的成本",
+  "Sells At": "售价",
+  "Margin": "毛利",
+  "Source reference price: ": "来源参考价：",
+  "· internal comparison only": "· 仅供内部比较",
+
+  // Product types (Pelican schema values, kept exact on the data side)
+  "Quartz Countertop Slab": "石英石台面板",
+  "Flooring Trim": "地板装饰条",
+  "Flooring Underlayment": "地板垫层",
+  "Flooring": "地板",
+  "Mosaic Tile": "马赛克瓷砖",
+  "Wall & Floor Tile": "墙地砖",
+  "Sink": "水槽",
+  "Faucet": "龙头",
+  "Bathroom Sink": "浴室水槽",
+  "Bathroom Faucet": "浴室龙头",
+  "Bathtub": "浴缸",
+  "Disposal & Sink Accessory": "厨余处理器与水槽配件",
+  "Sink & Faucet Accessory": "水槽与龙头配件",
+  "Kitchen & Bath Fixture": "厨卫配件",
+  "Shower or Tub Door": "淋浴或浴缸门",
+  "Shower Surround": "淋浴围板",
+  "Shower Valve & System": "淋浴阀门与系统",
+  "Shower Accessory": "淋浴配件",
+  "Shower & Bath Fixture": "淋浴与卫浴配件",
+  "Toilet & Bidet Fixture": "马桶与坐便器配件",
+
+  // Raw Pelican categories shown on the image fallback and cart toast
+  "Quartz Slabs (Countertops)": "石英石板材（台面）",
+  "Tile & Mosaic": "瓷砖与马赛克",
+  "Sinks & Faucets": "水槽与龙头",
+  "Shower & Bath": "淋浴与浴缸",
+  "Toilets & Bidets": "马桶与坐便器",
+
+  // Stored sub-category fallbacks for the product type line
+  "Planks & Flooring": "板材与地板",
+  "Mouldings & Trim": "装饰线条与收边",
+  "Kitchen Sinks": "厨房水槽",
+  "Kitchen Faucets": "厨房龙头",
+  "Disposals & Accessories": "厨余处理器与配件",
+  "Bathroom Sinks": "浴室水槽",
+  "Bathroom Faucets": "浴室龙头",
+  "Bathtubs": "浴缸",
+  "Shower & Tub Doors": "淋浴与浴缸门",
+  "Shower Surrounds": "淋浴围板",
+  "Shower Valves & Systems": "淋浴阀门与系统",
+  "Mosaic": "马赛克",
+  "Underlayment": "垫层",
+  "Sinks": "水槽",
+  "Faucets": "龙头",
+  "Sink & Faucet Accessories": "水槽与龙头配件",
+  "Shower Accessories": "淋浴配件",
+
+  // Complete This Look pairing
+  "Complete This Look": "完善这套搭配",
+  "Pair with a matching ": "搭配同款",
+  "sink": "水槽",
+  "faucet": "龙头",
+  " for a coordinated finish.": "，打造协调统一的效果。",
+};
+
 export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string; affiliateSlug?: string }) {
+  const { lang } = useLanguage();
+  const z = usePageZh(PAGE_ZH);
   const [, navigate] = useLocation();
   const { data, isLoading, error } = trpc.pelican.bySlug.useQuery({ slug, affiliateSlug });
   const { addItem, setStorefrontSlug } = useCart();
@@ -41,11 +142,12 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
 
   useSeo({
     title: data
-      ? `${displayName} — Surfaces & Fixtures | CabinetDealz`
-      : "Product — Surfaces & Fixtures | CabinetDealz",
-    description: catalogDescription?.slice(0, 160),
+      ? `${z(displayName)} — ${z("Surfaces & Fixtures")} | CabinetDealz`
+      : `${z("Product")} — ${z("Surfaces & Fixtures")} | CabinetDealz`,
+    description: catalogDescription ? z(catalogDescription.slice(0, 160)) : undefined,
     type: "product",
     image: data?.imageUrl ?? undefined,
+    lang,
   });
 
   const handleAddToCart = () => {
@@ -67,9 +169,9 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
       category: data.category,
     });
     if (res.ok) {
-      toast.success(`Added ${qty}\u00d7 ${data.name} to cart`, {
-        description: data.category,
-        action: { label: "View Cart", onClick: () => navigate(affiliateSlug ? `/store/${affiliateSlug}/cart` : "/cart") },
+      toast.success(`${z("Added ")}${qty}\u00d7 ${data.name}${z(" to cart")}`, {
+        description: z(data.category),
+        action: { label: z("View Cart"), onClick: () => navigate(affiliateSlug ? `/store/${affiliateSlug}/cart` : "/cart") },
       });
     }
   };
@@ -93,13 +195,13 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
     return (
       <div className="container py-16 text-center">
         <Waves className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
-        <h1 className="text-2xl font-bold">Product not found</h1>
+        <h1 className="text-2xl font-bold">{z("Product not found")}</h1>
         <p className="mt-2 text-muted-foreground">
-          This item may no longer be available.
+          {z("This item may no longer be available.")}
         </p>
         <Link href="/surfaces">
           <Button className="mt-5 gap-2">
-            <ArrowLeft className="h-4 w-4" /> Back to Surfaces
+            <ArrowLeft className="h-4 w-4" /> {z("Back to Surfaces")}
           </Button>
         </Link>
       </div>
@@ -137,7 +239,7 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
         onClick={() => navigate(`/surfaces/${categorySlug(data.category)}`)}
         className="mb-5 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to {pelicanCategoryLabel(data.category)}
+        <ArrowLeft className="h-4 w-4" /> {z("Back to ")}{z(pelicanCategoryLabel(data.category))}
       </button>
 
       <div className="grid gap-8 md:grid-cols-2">
@@ -145,20 +247,20 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
         <Card className="overflow-hidden">
           <div className="relative aspect-[4/3] w-full">
             {data.imageUrl ? (
-              <img src={data.imageUrl} alt={displayName} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
+              <img src={data.imageUrl} alt={z(displayName)} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
             ) : (
               <div
                 className="flex h-full w-full items-center justify-center"
                 style={{ background: gradient }}
               >
                 <span className="text-sm font-medium uppercase tracking-wide text-black/40">
-                  {data.category}
+                  {z(data.category)}
                 </span>
               </div>
             )}
             {data.isPopular && (
               <Badge className="absolute left-3 top-3 gap-1 bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]">
-                <Star className="h-3 w-3 fill-current" /> Featured
+                <Star className="h-3 w-3 fill-current" /> {z("Featured")}
               </Badge>
             )}
           </div>
@@ -168,21 +270,21 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              {productType}
+              {z(productType)}
             </div>
             <MosaicApplicationBadge product={data} />
           </div>
-          <h1 className="mt-1 font-serif text-3xl font-bold">{displayName}</h1>
+          <h1 className="mt-1 font-serif text-3xl font-bold">{z(displayName)}</h1>
 
           {/* ─── Pricing Breakdown Card ─── */}
           <div className="mt-4 rounded-xl border border-border bg-card p-4">
             <div className="flex items-center gap-2 mb-2">
               <DollarSign className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm font-semibold text-foreground">Pricing</span>
+              <span className="text-sm font-semibold text-foreground">{z("Pricing")}</span>
             </div>
             <div className="flex items-baseline gap-2 flex-wrap">
               <div className="text-3xl font-bold text-[var(--color-navy)] dark:text-foreground">
-                {formatPrice(sellPrice)}
+                {z(formatPrice(sellPrice))}
               </div>
               {referencePrice != null && (
                 <div className="text-base text-muted-foreground line-through">
@@ -191,33 +293,33 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
               )}
               {savingsPercent != null && savingsPercent > 0 && (
                 <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
-                  Save {savingsPercent}%
+                  {z("Save")} {savingsPercent}%
                 </Badge>
               )}
             </div>
             <div className="mt-2 text-xs text-muted-foreground">
-              Trade member pricing · no hidden fees
+              {z("Trade member pricing · no hidden fees")}
             </div>
 
             {/* Owner-only cost breakdown */}
             {isOwner && ourCost != null && (
               <div className="mt-3 pt-3 border-t border-dashed border-amber-500/60 rounded-md bg-amber-500/5 px-3 py-2">
                 <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-400 mb-1">
-                  <span>Owner view · not shown to customers</span>
+                  <span>{z("Owner view · not shown to customers")}</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <div>
-                    <div className="text-xs text-muted-foreground">My Cost</div>
+                    <div className="text-xs text-muted-foreground">{z("My Cost")}</div>
                     <div className="font-semibold text-foreground">${ourCost.toFixed(2)}</div>
                   </div>
                   <div>
-                    <div className="text-xs text-muted-foreground">Sells At</div>
+                    <div className="text-xs text-muted-foreground">{z("Sells At")}</div>
                     <div className="font-semibold text-foreground">
                       {sellPrice != null ? `$${sellPrice.toFixed(2)}` : "—"}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-muted-foreground">Margin</div>
+                    <div className="text-xs text-muted-foreground">{z("Margin")}</div>
                     <div className="font-semibold text-emerald-600 dark:text-emerald-400">
                       {marginDollars != null
                         ? `$${marginDollars.toFixed(2)}${marginPct != null ? ` (${marginPct}%)` : ""}`
@@ -227,7 +329,7 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
                 </div>
                 {referencePrice != null && (
                   <div className="mt-2 border-t border-amber-500/20 pt-2 text-xs text-muted-foreground">
-                    Source reference price: ${referencePrice.toFixed(2)} · internal comparison only
+                    {z("Source reference price: ")}${referencePrice.toFixed(2)} {z("· internal comparison only")}
                   </div>
                 )}
               </div>
@@ -235,16 +337,16 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
           </div>
 
           {data.size && (
-            <div className="mt-3 text-sm text-muted-foreground">Size: {data.size}</div>
+            <div className="mt-3 text-sm text-muted-foreground">{z("Size: ")}{data.size}</div>
           )}
           {catalogFactLine && (
-            <div data-testid="product-catalog-facts" className="mt-1 text-sm text-muted-foreground">{catalogFactLine}</div>
+            <div data-testid="product-catalog-facts" className="mt-1 text-sm text-muted-foreground">{z(catalogFactLine)}</div>
           )}
           <FlooringCartonFacts product={data} testId="product-flooring-carton-facts" className="mt-3 text-sm" />
 
           {catalogDescription && (
             <p className="mt-5 whitespace-pre-line leading-relaxed text-foreground/80">
-              {catalogDescription}
+              {z(catalogDescription)}
             </p>
           )}
 
@@ -266,7 +368,7 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
                 size="icon"
                 className="h-9 w-9"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
+                aria-label={z("Decrease quantity")}
               >
                 <Minus className="h-4 w-4" />
               </Button>
@@ -276,7 +378,7 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
                 size="icon"
                 className="h-9 w-9"
                 onClick={() => setQty((q) => q + 1)}
-                aria-label="Increase quantity"
+                aria-label={z("Increase quantity")}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -286,7 +388,7 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
               className="gap-2"
               disabled={!data.sellPrice}
             >
-              <ShoppingCart className="h-4 w-4" /> Add to Cart
+              <ShoppingCart className="h-4 w-4" /> {z("Add to Cart")}
             </Button>
             <Button
               variant={preferred ? "secondary" : "outline"}
@@ -295,20 +397,20 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
               aria-pressed={preferred}
             >
               <Star className={`h-4 w-4 ${preferred ? "fill-current" : ""}`} />
-              {preferred ? "Preferred" : "Add to Preferred"}
+              {preferred ? z("Preferred") : z("Add to Preferred")}
             </Button>
             {isDesignerPaletteAvailable && (
               <Link href="/design">
                 <Button variant="outline" className="gap-2" data-testid="open-designer-palette">
-                  <PencilRuler className="h-4 w-4" /> View in Designer Palette
+                  <PencilRuler className="h-4 w-4" /> {z("View in Designer Palette")}
                 </Button>
               </Link>
             )}
           </div>
 
           <div className="mt-6 space-y-1 text-xs text-muted-foreground">
-            <div>Item code: {data.pelicanCode}</div>
-            {displayName !== data.name && <div>Source name: {data.name}</div>}
+            <div>{z("Item code: ")}{data.pelicanCode}</div>
+            {displayName !== data.name && <div>{z("Source name: ")}{data.name}</div>}
           </div>
           <PelicanCadDownloads pelicanCode={data.pelicanCode} />
         </div>
@@ -323,6 +425,7 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
 }
 
 function CompleteThisLook({ slug, pairedType, affiliateSlug }: { slug: string; pairedType: string; affiliateSlug?: string }) {
+  const z = usePageZh(PAGE_ZH);
   const [, navigate] = useLocation();
   const { addItem, setStorefrontSlug } = useCart();
   const { data: related, isLoading } = trpc.pelican.relatedProducts.useQuery(
@@ -352,8 +455,8 @@ function CompleteThisLook({ slug, pairedType, affiliateSlug }: { slug: string; p
       category: product.category,
     });
     if (res.ok) {
-      toast.success(`Added ${product.name} to cart`, {
-        action: { label: "View Cart", onClick: () => navigate(affiliateSlug ? `/store/${affiliateSlug}/cart` : "/cart") },
+      toast.success(`${z("Added ")}${product.name}${z(" to cart")}`, {
+        action: { label: z("View Cart"), onClick: () => navigate(affiliateSlug ? `/store/${affiliateSlug}/cart` : "/cart") },
       });
     }
   };
@@ -361,9 +464,9 @@ function CompleteThisLook({ slug, pairedType, affiliateSlug }: { slug: string; p
   return (
     <div className="border-t bg-muted/20 py-12">
       <div className="container">
-        <h2 className="text-xl font-semibold mb-2">Complete This Look</h2>
+        <h2 className="text-xl font-semibold mb-2">{z("Complete This Look")}</h2>
         <p className="text-sm text-muted-foreground mb-6">
-          Pair with a matching {pairedType.toLowerCase().replace("s", "")} for a coordinated finish.
+          {z("Pair with a matching ")}{z(pairedType.toLowerCase().replace("s", ""))}{z(" for a coordinated finish.")}
         </p>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {related.map((product: any) => (
@@ -373,7 +476,7 @@ function CompleteThisLook({ slug, pairedType, affiliateSlug }: { slug: string; p
                   {product.imageUrl ? (
                     <img
                       src={product.imageUrl}
-                      alt={pelicanDisplayName(product)}
+                      alt={z(pelicanDisplayName(product))}
                       loading="lazy"
                       decoding="async"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -386,13 +489,13 @@ function CompleteThisLook({ slug, pairedType, affiliateSlug }: { slug: string; p
                 </div>
                 <div className="p-3">
                   <p className="text-xs font-medium line-clamp-2 group-hover:text-primary transition-colors">
-                    {pelicanDisplayName(product)}
+                    {z(pelicanDisplayName(product))}
                   </p>
                   {product.pelicanCode && (
-                    <p className="mt-1 text-[10px] font-medium text-muted-foreground">Item code: {product.pelicanCode}</p>
+                    <p className="mt-1 text-[10px] font-medium text-muted-foreground">{z("Item code: ")}{product.pelicanCode}</p>
                   )}
                   {product.sellPrice && (
-                    <p className="mt-1 text-sm font-semibold text-primary">{formatPrice(product.sellPrice)}</p>
+                    <p className="mt-1 text-sm font-semibold text-primary">{z(formatPrice(product.sellPrice))}</p>
                   )}
                   <Button
                     size="sm"
@@ -400,7 +503,7 @@ function CompleteThisLook({ slug, pairedType, affiliateSlug }: { slug: string; p
                     className="mt-2 w-full text-xs h-7"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleAddToCart(product); }}
                   >
-                    <ShoppingCart className="mr-1 h-3 w-3" /> Add to Cart
+                    <ShoppingCart className="mr-1 h-3 w-3" /> {z("Add to Cart")}
                   </Button>
                 </div>
               </Card>

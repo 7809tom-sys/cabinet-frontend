@@ -62,6 +62,10 @@ export type CartItem = {
   pelicanProductId?: number | null;
   /** Exact Hardware Resources vendor-product row; never inferred from a display SKU. */
   vendorProductId?: number | null;
+  /** A Value Pack group keeps its member lines under one pack price. */
+  valuePackId?: string;
+  valuePackTemplate?: "starter" | "kitchen" | "bath";
+  valuePackRole?: "knob" | "pull";
   /** Cabinet master marked free shipping. Checkout still confirms the flag on the server. */
   freeShipping?: boolean;
   /** Shown on every customer and order surface when the Designer inserted the line. */
@@ -116,14 +120,14 @@ type CartState = {
   addItem: (item: CartItem) => AddItemResult;
   /** Replaces the cart only after an explicit user-requested design synchronization. */
   replaceWithDesignItems: (items: readonly CartItem[], sourceDesignId?: number | null) => void;
-  removeItem: (masterCode: string, styleId: number, tier: CartItem["tier"], fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null) => void;
+  removeItem: (masterCode: string, styleId: number, tier: CartItem["tier"], fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null, bundleId?: string | null) => void;
   /**
    * Switches a sink or faucet line between "Add to my order" and "I'm buying my own".
    * Unlike removeItem and setQty this keeps the link to the saved design, because it
    * changes the choice, not what the design contains.
    */
   setCustomerSupplied: (item: Pick<CartItem, "masterCode" | "styleId" | "tier" | "productKind" | "vendorProductId" | "bundleId" | "fillerStockWidthIn" | "fillerInstalledCutWidthIn">, supplied: boolean) => void;
-  setQty: (masterCode: string, styleId: number, tier: CartItem["tier"], qty: number, fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null) => void;
+  setQty: (masterCode: string, styleId: number, tier: CartItem["tier"], qty: number, fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null, bundleId?: string | null) => void;
   clear: () => void;
   setZip: (zip: string | null) => void;
   count: number;
@@ -149,11 +153,11 @@ export function cartStorageKeys(scope: StoreScope) {
 }
 
 function lineKey(
-  i: Pick<CartItem, "masterCode" | "styleId" | "tier" | "productKind" | "vendorProductId" | "fillerStockWidthIn" | "fillerInstalledCutWidthIn"> & { bundleId?: string },
+  i: Pick<CartItem, "masterCode" | "styleId" | "tier" | "productKind" | "vendorProductId" | "fillerStockWidthIn" | "fillerInstalledCutWidthIn"> & { bundleId?: string; valuePackId?: string },
 ) {
   // Bundle parts are keyed with their bundleId so two different Split Pantries
   // (or a loose part vs a bundled part) never collapse into one line.
-  return `${i.masterCode}::${i.styleId}::${i.tier}::${i.productKind ?? "cabinet"}::${i.vendorProductId ?? ""}::${i.bundleId ?? ""}::${i.fillerStockWidthIn ?? ""}::${i.fillerInstalledCutWidthIn ?? ""}`;
+  return `${i.masterCode}::${i.styleId}::${i.tier}::${i.productKind ?? "cabinet"}::${i.vendorProductId ?? ""}::${i.bundleId ?? ""}::${i.valuePackId ?? ""}::${i.fillerStockWidthIn ?? ""}::${i.fillerInstalledCutWidthIn ?? ""}`;
 }
 
 function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: StoreScope }) {
@@ -309,13 +313,14 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
       const key = lineKey(target);
       setItems((prev) => prev.map((item) => (lineKey(item) === key && canBeCustomerSupplied(item) ? withCustomerSupplied(item, supplied) : item)));
     };
-    const removeItem: CartState["removeItem"] = (masterCode, styleId, tier, fillerStockWidthIn = null, fillerInstalledCutWidthIn = null) => {
+    const removeItem: CartState["removeItem"] = (masterCode, styleId, tier, fillerStockWidthIn = null, fillerInstalledCutWidthIn = null, bundleId) => {
       setSourceDesignId(null);
       setItems((prev) => {
         const target = prev.find(
           (p) => p.masterCode === masterCode && p.styleId === styleId && p.tier === tier
             && (p.fillerStockWidthIn ?? null) === fillerStockWidthIn
-            && (p.fillerInstalledCutWidthIn ?? null) === fillerInstalledCutWidthIn,
+            && (p.fillerInstalledCutWidthIn ?? null) === fillerInstalledCutWidthIn
+            && (bundleId === undefined || (p.bundleId ?? null) === bundleId),
         );
         // Removing one part of a Split Pantry removes the whole bundle group.
         if (target?.bundleId) {
@@ -329,13 +334,14 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
         );
       });
     };
-    const setQty: CartState["setQty"] = (masterCode, styleId, tier, qty, fillerStockWidthIn = null, fillerInstalledCutWidthIn = null) => {
+    const setQty: CartState["setQty"] = (masterCode, styleId, tier, qty, fillerStockWidthIn = null, fillerInstalledCutWidthIn = null, bundleId) => {
       setSourceDesignId(null);
       setItems((prev) => {
         const target = prev.find(
           (p) => p.masterCode === masterCode && p.styleId === styleId && p.tier === tier
             && (p.fillerStockWidthIn ?? null) === fillerStockWidthIn
-            && (p.fillerInstalledCutWidthIn ?? null) === fillerInstalledCutWidthIn,
+            && (p.fillerInstalledCutWidthIn ?? null) === fillerInstalledCutWidthIn
+            && (bundleId === undefined || (p.bundleId ?? null) === bundleId),
         );
         const next = Math.max(0, qty);
         // A Split Pantry's two parts move together (1 pantry = 1 top + 1 bottom).

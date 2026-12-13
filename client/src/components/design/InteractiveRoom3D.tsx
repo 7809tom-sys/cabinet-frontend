@@ -82,7 +82,7 @@ import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShell
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
 import { ColorTracePanel } from "./ColorTracePanel";
 import { colorTraceToText } from "@/lib/colorTrace";
-import { cabinetDrawingType, fourDrawerBaseRowHeights, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
+import { cabinetDrawingType, fourDrawerBaseRowHeights, isOvenTallCabinet, OVEN_CABINET_TOP_DOOR_COUNT, ovenCabinetFaceCounts, resolvedOvenCabinetType, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { sinkBaseFalseFrontColumns, standardBaseFaceReference } from "@/lib/genericCabinetDrawerReference";
 import { designerCabinetName } from "@/lib/designerCabinetNames";
@@ -116,6 +116,7 @@ import { buildAuditFront, cachedAuditSampleTexture, type AuditDoorRole } from "@
 import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
+import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
@@ -508,6 +509,28 @@ export function applyWoodDoorPhotoFidelity(material: THREE.MeshStandardMaterial)
   };
   material.customProgramCacheKey = () => "wood-door-photo";
   material.userData = { ...material.userData, woodPhotoFidelity: true, woodPhotoLightGain: WOOD_PHOTO_LIGHT_GAIN };
+  material.needsUpdate = true;
+}
+
+/**
+ * The sample photograph is the door. Room lights and a second geometric frame
+ * would change its color and hide the profile that is already in the picture.
+ */
+export function applySamplePhotographFace(material: THREE.MeshStandardMaterial): void {
+  material.color.set("#ffffff");
+  material.toneMapped = false;
+  material.envMapIntensity = 0;
+  material.roughness = 1;
+  material.metalness = 0;
+  if ("clearcoat" in material) (material as THREE.MeshPhysicalMaterial).clearcoat = 0;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "gl_FragColor = vec4( diffuseColor.rgb, diffuseColor.a );",
+    );
+  };
+  material.customProgramCacheKey = () => "sample-photograph-face";
+  material.userData = { ...material.userData, samplePhotographFace: true };
   material.needsUpdate = true;
 }
 
@@ -4710,6 +4733,7 @@ export function resolvedThreeDDrawerRows(
   availableHeight: number,
   fallbackCount: number,
   useShallowTopDrawer = false,
+  sideBySideOverDoors = false,
 ) {
   const count = Math.max(0, fallbackCount);
   if (isEqualHeightTwoDrawerBase(sku, fallbackCount)) {
@@ -4759,6 +4783,12 @@ export function resolvedThreeDDrawerRows(
     if (!standardBaseFace.drawerRows.length || !(availableHeight > 0)) return [];
     const rowHeight = availableHeight / standardBaseFace.drawerRows.length;
     return standardBaseFace.drawerRows.map((row) => ({ count: row.count, height: rowHeight }));
+  }
+  // A door base with more than one drawer has them side by side in ONE row
+  // above the doors (two doors, two drawers). Stacking them as full-width strips
+  // read as extra drawer fronts (owner rule, Dec 12 2026).
+  if (sideBySideOverDoors && count > 1) {
+    return [{ count, height: availableHeight }];
   }
   if (useShallowTopDrawer && count > 1 && availableHeight > 6 * INCH) {
     const topHeight = 6 * INCH;
@@ -4855,6 +4885,8 @@ export function describedOvenSpecification(description: string | null | undefine
   };
 }
 
+export { OVEN_CABINET_TOP_DOOR_COUNT, resolvedOvenCabinetType };
+
 export function resolvedThreeDOvenLayout(input: {
   height: unknown;
   description?: string | null;
@@ -4870,27 +4902,17 @@ export function resolvedThreeDOvenLayout(input: {
   const totalHeight = numberValue(input.height, 84) * INCH;
   const usableHeight = Math.max(0.2, totalHeight - 0.08);
   const described = describedOvenSpecification(input.description);
-  const ovenCount = input.ovenType === "double" ? 2 : 1;
-  // A single oven tower has a fixed two-door upper bridge. Older saved records
-  // can carry `numberOfDoors: 0` even though the visible 2D assembly includes
-  // the bridge, so normalize that stale metadata before building the 3D face.
-  const enforcedDoorCount = input.ovenType === "single" ? 2 : null;
-  const doorCount = enforcedDoorCount ?? (input.numberOfDoors != null && input.numberOfDoors > 0
-    ? input.numberOfDoors
-    : described.doorCount ?? (input.numberOfDoors === 0 ? 0 : 2));
-  // Generic legacy oven towers retain their established one-/three-drawer
-  // fallback. Only an explicit distributor source marker can authorize a
-  // supplied row layout to replace it; a stale generic saved drawerLayout must
-  // not silently change a non-AEF tower's established visible face.
-  const hasSourceDrawerLayout = input.sourceOvenDrawerLayout === true && Boolean(input.drawerLayout?.trim());
-  const enforcedDrawerCount = hasSourceDrawerLayout
-    ? null
-    : input.ovenType === "single" ? 3 : input.ovenType === "double" ? 1 : null;
-  const drawerCount = enforcedDrawerCount ?? (
-    input.numberOfDrawers != null && input.numberOfDrawers > 0
-      ? input.numberOfDrawers
-      : described.drawerCount ?? (input.numberOfDrawers === 0 ? 0 : ovenCount === 2 ? 1 : 3)
-  );
+  // Owner rule (shared with 2D): top = the two-door bridge, middle = the oven
+  // opening (one oven for a single, two for a double), bottom = three drawers
+  // for a single and one for a double. The single/double choice decides; the
+  // catalog row's counts do not.
+  const face = ovenCabinetFaceCounts(input);
+  const ovenType = face.ovenType;
+  const ovenCount = face.ovenCount;
+  const doorCount = face.doors;
+  const drawerCount = face.drawers;
+  // A distributor product with its own marked layout keeps its row heights.
+  const enforcedDrawerCount = face.usesSourceDrawerLayout ? null : drawerCount;
   const requestedDrawerHeight = input.drawerHeight != null
     ? Math.max(0, Number(input.drawerHeight) * INCH)
     : enforcedDrawerCount != null ? drawerCount * 11 * INCH : drawerCount * 5 * INCH;
@@ -4898,17 +4920,17 @@ export function resolvedThreeDOvenLayout(input: {
     ? Array.from({ length: drawerCount }, () => ({ count: 1, height: 11 * INCH }))
     : resolvedThreeDDrawerRows({ drawerLayout: input.drawerLayout ?? null }, requestedDrawerHeight, drawerCount);
   const measuredOpeningHeight = described.openingHeight != null ? described.openingHeight * INCH : null;
-  let doorZone = doorCount
-    ? input.doorHeight != null
-      ? Math.min(usableHeight * 0.7, Math.max(0, Number(input.doorHeight) * INCH))
-      : measuredOpeningHeight != null
-        ? Math.max(0, usableHeight - measuredOpeningHeight - requestedRows.reduce((sum, row) => sum + row.height, 0))
-        : usableHeight * 0.2
-    : 0;
-  const fixedSingleOvenOpening = input.ovenType === "single" ? 27 * INCH : null;
-  if (input.ovenType === "single" && doorCount) {
-    doorZone = singleOvenTowerAssembly(numberValue(input.height, 84)).bridgeHeightIn * INCH;
-  }
+  const fixedSingleOvenOpening = ovenType === "single" ? 27 * INCH : null;
+  // The two-door bridge on top is sized the same way for a single and a
+  // double: total height less the 34½" base, 27" oven, and 3" filler of the
+  // single-oven assembly. A double's two ovens take the space a single gives
+  // to its oven, filler, and extra drawers. When a double's own description
+  // states its oven opening (UOC3396: "30 x 39.75 Oven Opening"), that measured
+  // opening wins and the bridge takes the remaining height.
+  const bridgeZone = singleOvenTowerAssembly(numberValue(input.height, 84)).bridgeHeightIn * INCH;
+  const doorZone = ovenType === "double" && measuredOpeningHeight != null
+    ? Math.max(0, usableHeight - measuredOpeningHeight - requestedRows.reduce((sum, row) => sum + row.height, 0))
+    : bridgeZone;
   const requestedDrawerZone = requestedRows.reduce((sum, row) => sum + row.height, 0);
   const availableDrawerZone = Math.max(0, usableHeight - doorZone - (fixedSingleOvenOpening ?? measuredOpeningHeight ?? usableHeight * 0.15));
   const drawerScale = requestedDrawerZone > availableDrawerZone && requestedDrawerZone > 0 ? availableDrawerZone / requestedDrawerZone : 1;
@@ -4923,6 +4945,7 @@ export function resolvedThreeDOvenLayout(input: {
     openingHeight: fixedSingleOvenOpening ?? Math.max(0.12, usableHeight - doorZone - drawerZone),
     openingPosition: input.openingType === "top" || input.openingType === "bottom" ? input.openingType : "middle" as const,
     ovenCount,
+    ovenType,
   };
 }
 
@@ -6340,7 +6363,7 @@ function placeAuditFront(
     // A wood photo face gets the same light handling the Designer's own photo faces and
     // side panels get (tone mapping off, WOOD_PHOTO_LIGHT_GAIN), so a door and its sides
     // match. A solid painted face has no map and is left alone.
-    if (texture) {
+    if (texture && group.userData?.samplePhotographFace !== true) {
       const seen = new Set<THREE.Material>();
       group.traverse((node) => {
         const mesh = node as THREE.Mesh;
@@ -6373,6 +6396,7 @@ function placeAuditFront(
     }
     return texture;
   };
+  const sampleTextureOptions = { fullPhotograph: front.copySamplePhotograph === true && source.userData?.cabinetFront === true };
   let current = make(mirrored(cachedAuditSampleTexture(front.samplePhotoUrl, (texture) => {
     if (!current.parent) return;
     mirrored(texture);
@@ -6381,7 +6405,7 @@ function placeAuditFront(
     current.parent.remove(current);
     current = next;
     onTexture();
-  })));
+  }, sampleTextureOptions)));
   const index = parent.children.indexOf(source);
   parent.remove(source);
   parent.add(current);
@@ -6487,20 +6511,30 @@ export function addCabinet(
   // The flag comes from the door style (`shared/paintedFinish.ts`); the renderer
   // never guesses paint from a color.
   const paintedFinish = doorProfile?.paintedFinish === true;
+  // A Preston sample photograph is the door itself: color, grain, and the
+  // profile in the picture. Paint classification must not drop that photo.
+  let sampleFaceIsTheDoor = prestonDoorFrontCopiesSample({
+    distributorId: doorProfile?.distributorId,
+    samplePhotoUrl: doorSampleUrl,
+  });
   // Only a positive paint classification drops the door photograph. A shaker
   // crop often carries a solid hex and no grain file even for a wood tone such
   // as Warm Toffee. That crop must not flatten the photo.
-  const renderSolidFace = paintedFinish;
+  const renderSolidFace = paintedFinish && !sampleFaceIsTheDoor;
   // Wood grain tile set (approved in the door style editor, browser draft only): each front gets a tile
   // picked deterministically from its uid, with flip + small UV offset. No set → the single door photo.
   const woodGrainTile = renderSolidFace ? null : woodGrainTileForFront(doorProfile?.styleId ?? null, sku.placementUid ?? `${sku.masterCode}@${transform?.x ?? 0},${transform?.z ?? 0}`, undefined, { horizontal: doorProfile?.grainDirection === "horizontal" });
-  if (woodGrainTile) doorSampleUrl = woodGrainTile.url;
+  if (woodGrainTile) {
+    doorSampleUrl = woodGrainTile.url;
+    sampleFaceIsTheDoor = false;
+  }
   if (renderSolidFace) doorSampleUrl = null;
   // A score-10 door whose Featured color choice is a confirmed hex is one solid color
   // (auditBuilderFrontFor gave it no photo). Its case sides, toe kick, skins and finished
   // ends take that same solid instead of the old dark door photo.
   if (auditFront && !auditFront.samplePhotoUrl) {
     doorSampleUrl = null;
+    sampleFaceIsTheDoor = false;
     color = auditFront.finishHex;
   }
   const placement = (sku.placementType ?? "base").toLowerCase();
@@ -6514,6 +6548,10 @@ export function addCabinet(
   const isPanelReadyAppliance = /panel[-\s]?ready|integrated appliance/i.test(sku.description ?? "");
   const isFloorDishwasher = placement === "appliance" && /(?:^|[-_])DW(?:[-_]|\d|$)|dishwasher/i.test(`${sku.masterCode} ${sku.description ?? ""}`);
   const isPlacedHood = placement === "appliance" && /HOOD/i.test(sku.masterCode);
+  // MW-30 is the over-the-range appliance, not a wall microwave cabinet. It fills
+  // its own opening as one stainless unit. A cabinet-finish carcass around it
+  // left a raw side and a lighter frame beside the product front.
+  const isOverRangeMicrowaveAppliance = isPlacedAppliance && /^MW-/i.test(sku.masterCode ?? "");
   const rangeOrStoveCode = /^(?:RANGE|RNG|STOVE|STV)[\s_-]*(?:\d+)?$/i.test(sku.masterCode);
   const nonRangeApplianceCode = /^(?:FRIDGE|HOOD|DW|DISHWASHER|WINE|MW|MICROWAVE|OVEN)[\s_-]*/i.test(sku.masterCode);
   const rangeOrStoveDescription = /\b(?:freestanding\s+)?(?:range|stove)\b/i.test(sku.description ?? "")
@@ -7450,6 +7488,33 @@ export function addCabinet(
     bodyMeshes.push(dishwasherChassis);
 	  } else if (crystalGlassWall && crystalGlassSettings) {
     addCrystalGlassCarcass(cabinet, bodyWidth, bodyHeight, bodyDepth, crystalGlassSettings);
+  } else if (isOverRangeMicrowaveAppliance) {
+    // The catalog envelope is the installed opening. Sides, top and bottom are
+    // stainless and flush with that opening — not a door-finish box, and not a
+    // second housing that sticks out past the product front.
+    const microwaveChassisMaterial = isPanelReadyAppliance
+      ? bodyMaterial
+      : new THREE.MeshPhysicalMaterial({
+        color: "#c5ccd1",
+        metalness: 0.86,
+        roughness: 0.28,
+        clearcoat: 0.16,
+        clearcoatRoughness: 0.34,
+      });
+    const microwaveChassis = new THREE.Mesh(
+      new THREE.BoxGeometry(bodyWidth, bodyHeight, bodyDepth),
+      microwaveChassisMaterial,
+    );
+    microwaveChassis.userData = {
+      applianceCode: sku.masterCode,
+      overRangeMicrowaveChassis: true,
+      flushInstalledEnvelope: true,
+      usesDoorImage: false,
+      ...(isPanelReadyAppliance
+        ? { selectedFinishSideSkin: true, panelReadyMicrowave: true }
+        : { neutralApplianceSidesAndTop: true }),
+    };
+    cabinet.add(microwaveChassis);
 	  } else if (!isPlacedHood && sku.noDoor === true
       && (specialty.kind === "standard" || specialty.kind === "blind-corner")
       && !isFrontFlushFillerBoard
@@ -7561,7 +7626,9 @@ export function addCabinet(
         // Once now, and again after addCabinet finishes. A cached image can
         // fire this callback before the face frame and the doors exist.
         const applyWood = () => {
-          applyLoadedWoodPanelGrain(cabinet, woodImage);
+          // The photograph is already the door. A center-panel crop would
+          // replace it with a pale patch and hide the sample's own rails.
+          if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage);
           applyFarmhouseSideGrain(cabinet, woodImage);
         };
         applyWood();
@@ -7600,10 +7667,14 @@ export function addCabinet(
 	    doorPhotographMappedOnce = doorMapping.wrap === "clamp";
 	    if (doorPhotographMappedOnce) {
 	      // One copy of the door photograph. faceTileIn must not reprint its frame.
+	      // A Skyline Milestone (Preston) sample is a drawer over a door: every
+	      // generated door shows only its door band, never the sample's drawer.
+	      const compositeDoorWindow = sampleFaceIsTheDoor ? prestonCompositeSwatchWindow(doorSampleUrl, "door") : null;
 	      doorTexture.wrapS = THREE.ClampToEdgeWrapping;
 	      doorTexture.wrapT = THREE.ClampToEdgeWrapping;
-	      doorTexture.repeat.set(1, 1);
-	      doorTexture.offset.set(0, 0);
+	      doorTexture.repeat.set(compositeDoorWindow?.repeatX ?? 1, compositeDoorWindow?.repeatY ?? 1);
+	      doorTexture.offset.set(compositeDoorWindow?.offsetX ?? 0, compositeDoorWindow?.offsetY ?? 0);
+	      if (compositeDoorWindow) doorTexture.userData = { ...doorTexture.userData, compositeSwatchFace: "door" };
 	    } else {
 	      doorTexture.wrapS = dlcDoorGrain ? THREE.MirroredRepeatWrapping : usesCuratedCabinetGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
 	      doorTexture.wrapT = dlcDoorGrain ? THREE.MirroredRepeatWrapping : usesCuratedCabinetGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -7631,6 +7702,7 @@ export function addCabinet(
 	      ...doorTexture.userData,
 	      curatedCabinetFinish: usesCuratedCabinetGrain,
 	      doorPhotographMappedOnce,
+	      ...(doorTexture.userData?.compositeSwatchFace ? { compositeSwatchFace: doorTexture.userData.compositeSwatchFace } : {}),
 	      ...(surfaceTextures?.faceSourceKind === "combined" && !doorPhotographMappedOnce ? { combinedFaceWindow: doorFrame } : {}),
 	      ...(grainTransform && !doorPhotographMappedOnce ? { cabinetGrainTransform: grainTransform, grainPlacementUid: sku.placementUid ?? "legacy-cabinet" } : {}),
 	      materialOnlyNoDoorGeometry: true,
@@ -7662,7 +7734,7 @@ export function addCabinet(
   const usesCuratedDrawerGrain = !renderSolidFace && isCuratedCabinetGrainSample(drawerSampleUrl);
   const drawerTexture = useDrawerTexture && drawerSampleUrl
     ? new THREE.TextureLoader().load(drawerSampleUrl, (loaded) => {
-      if (loaded.image) {
+      if (loaded.image && !sampleFaceIsTheDoor) {
         setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true }), 0);
       }
     })
@@ -7756,13 +7828,41 @@ export function addCabinet(
       });
       return;
     }
-    if (!drawerTexture) return;
+    if (!drawerTexture) {
+      // No drawer photo: a drawer on a Skyline Milestone composite sample takes
+      // the sample's drawer band, not the door picture squeezed into a drawer.
+      const drawerBand = sampleFaceIsTheDoor && doorTexture ? prestonCompositeSwatchWindow(doorSampleUrl, "drawer") : null;
+      if (!drawerBand || !doorTexture) return;
+      root.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.userData?.cabinetDrawerFront || Array.isArray(mesh.material)) return;
+        const source = mesh.material as THREE.MeshPhysicalMaterial;
+        if (!source || typeof source.clone !== "function") return;
+        const material = source.clone();
+        const map = doorTexture.clone();
+        map.repeat.set(drawerBand.repeatX, drawerBand.repeatY);
+        map.offset.set(drawerBand.offsetX, drawerBand.offsetY);
+        map.userData = { ...map.userData, compositeSwatchFace: "drawer" };
+        material.map = map;
+        applySamplePhotographFace(material);
+        mesh.material = material;
+        textureMaterials.push(material);
+      });
+      return;
+    }
     root.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh || !mesh.userData?.cabinetDrawerFront || Array.isArray(mesh.material)) return;
       const source = mesh.material as THREE.MeshPhysicalMaterial;
       if (!source || typeof source.clone !== "function") return;
       const material = source.clone();
+      if (sampleFaceIsTheDoor) {
+        material.map = drawerTexture ?? source.map ?? null;
+        applySamplePhotographFace(material);
+        mesh.material = material;
+        textureMaterials.push(material);
+        return;
+      }
       // A wood drawer or false front never receives the tall door photograph.
       // That photo, squeezed into a short rectangle, is the stacked stripes.
       // The drawer's own picture, cropped to its center panel, or the door's
@@ -7904,8 +8004,13 @@ export function addCabinet(
     material.userData = { ...material.userData, centerPanelGrain: true };
     applyWoodDoorPhotoFidelity(material);
   };
-  if (woodDoorPhotograph && doorTexture) faceMaterial.map = centerPanelPreview(doorTexture);
-  matchWoodPhotoBrightness(faceMaterial);
+  if (sampleFaceIsTheDoor && doorTexture) {
+    faceMaterial.map = doorTexture;
+    applySamplePhotographFace(faceMaterial);
+  } else {
+    if (woodDoorPhotograph && doorTexture) faceMaterial.map = centerPanelPreview(doorTexture);
+    matchWoodPhotoBrightness(faceMaterial);
+  }
   const structuralFinish = threeDStructuralFinish(color, Boolean(doorTexture));
   let plainStructuralColor = structuralFinish.color;
   let structuralSampleTexture: THREE.Texture | null = null;
@@ -7987,7 +8092,7 @@ export function addCabinet(
     // A framed door photograph stays on the fronts. Putting that picture on a
     // side reprints its rails as horizontal grooves. Sides take the finish
     // color here; the loaded image then adds fine straight grain only.
-    const sharedAppearance = woodDoorPhotograph ? null : (sampleTexture ?? doorTexture);
+    const sharedAppearance = woodDoorPhotograph || sampleFaceIsTheDoor ? null : (sampleTexture ?? doorTexture);
     // When there is no usable sample, the structural surfaces still prefer the
     // door record's own panel colour over an unrelated catalog/keyword value. PR
     // #234 hardcoded this to `null`, which silently dropped that layer.
@@ -8236,13 +8341,29 @@ export function addCabinet(
     cabinet.add(frameGroup);
   }
   const resolvedFaceLayout = resolvedThreeDFaceLayout(sku);
-  // Sink bases use false drawer fronts above their doors. Some catalog rows
-  // omit those non-operable fronts from `numberOfDrawers`; the physical SB/CSB
-  // front standard is still two false fronts over its standard door pair.
+  // Sink bases use false drawer fronts above their doors: one front per door, in
+  // one row (owner rule, Dec 12 2026: one door + one drawer, or two doors + two
+  // drawers). Catalog rows often under-count these non-operable fronts, so the
+  // door count decides. The door count is no longer forced to two, so a
+  // one-door sink base gets one door and one front. Full-height (FH) sink bases
+  // keep their own count.
   const isStandardSinkBase = placement === "base" && /^(?:SB|CSB)[-_]?\d/i.test(sku.masterCode ?? "");
+  const isFullHeightSinkBase = /FH[LR]?$/.test((sku.masterCode ?? "").toUpperCase().replace(/[^A-Z0-9]/g, ""));
   const hasConfiguredOpening = resolvedFaceLayout.hasConfiguredOpening;
-  const doorCount = isStandardSinkBase ? Math.max(2, resolvedFaceLayout.doorCount) : resolvedFaceLayout.doorCount;
-  const drawerCount = isStandardSinkBase ? Math.max(2, resolvedFaceLayout.drawerCount) : resolvedFaceLayout.drawerCount;
+  const resolvedDrawerCount = isStandardSinkBase && !isFullHeightSinkBase && resolvedFaceLayout.doorCount > 0
+    ? resolvedFaceLayout.doorCount
+    : resolvedFaceLayout.drawerCount;
+  // Wall cabinets are one or two doors, never a drawer (WD18 excepted). Applied
+  // here so every wall builder, including the wall blind corner, gets doors only.
+  const wallRuleFace = wallCabinetDoorOnlyFace(
+    placement,
+    sku.masterCode,
+    { doors: resolvedFaceLayout.doorCount, drawers: resolvedDrawerCount },
+    typeof sku.width === "number" || typeof sku.width === "string" ? sku.width : null,
+    hasConfiguredOpening,
+  );
+  const doorCount = wallRuleFace.doors;
+  const drawerCount = wallRuleFace.drawers;
   const usableHeight = bodyHeight - 0.08;
   const pantryLayout = pantryDrawerFrontLayout({ ...sku, numberOfDoors: doorCount, numberOfDrawers: drawerCount }, usableHeight / INCH);
   const wd18Layout = wd18CountertopFaceLayout(
@@ -8297,6 +8418,13 @@ export function addCabinet(
   // the decorative face plane adds another half-depth and makes the hood float
   // forward into the room.
   frontGroup.position.z = isPlacedHood || specialty.kind === "diagonal-corner" || specialty.kind === "triangle-corner" || specialty.kind === "l-corner" || specialty.kind === "end-return" || specialty.kind === "base-angle-end" || specialty.kind === "wall-angle-end" ? 0 : faceDepth;
+  if (isOverRangeMicrowaveAppliance) {
+    // Seat the product front on the chassis face. The old face-depth offset
+    // held a narrower light-gray box in front of the carcass, which showed as
+    // a raw strip on the microwave's side.
+    frontGroup.position.z = bodyDepth / 2;
+    frontGroup.userData = { ...frontGroup.userData, overRangeMicrowaveFrontFlush: true, physicalFaceOnChassis: true };
+  }
   if (isPlacedHood) {
     frontGroup.userData = {
       ...frontGroup.userData,
@@ -8395,6 +8523,9 @@ export function addCabinet(
 	  const addShakerFrame = (faceWidth: number, faceHeight: number, x: number, y: number, z = 0.036, rotationY = 0, forceGlassFrame = false, faceRole: "door" | "drawer" = "door") => {
     // A score-10 door's rails, stiles and panel come from the audit builder.
     if (auditFront) return;
+    // The sample photograph already shows the rails. A second frame paints
+    // the pale border that does not match the sample.
+    if (sampleFaceIsTheDoor) return;
 	    const raisedProfile = threeDFaceUsesRaisedPanelBevel({
 	      profileKind,
 	      panelConstruction: doorProfile?.panelConstruction,
@@ -8756,7 +8887,18 @@ export function addCabinet(
   const microwaveWallCode = (sku.masterCode ?? "").replace(/[^a-z0-9]/gi, "").toUpperCase();
   const isMicrowaveWallOvenCabinet = /^MO\d{4}$/.test(microwaveWallCode)
     || /\bmicrowave\s+oven\s+cabinet\b/i.test(sku.description ?? "");
-  const isOvenCabinet = !isMicrowaveWallOvenCabinet && !isBaseAngleEndCabinet(sku) && !isPlacedAppliance && Boolean(sku.ovenType || /(?:^|[-_])(UOC|OC|OVEN)|oven cabinet/i.test(sku.masterCode + " " + (sku.description ?? "")));
+  // The shared oven-cabinet test (same as 2D) also catches O339624 "Oven Pantry"
+  // with no saved oven type, which otherwise fell through to the tall-pantry face.
+  const isOvenCabinet = !isMicrowaveWallOvenCabinet && !isBaseAngleEndCabinet(sku) && !isPlacedAppliance && Boolean(
+    sku.ovenType
+    || /(?:^|[-_])(UOC|OC|OVEN)|oven cabinet/i.test(sku.masterCode + " " + (sku.description ?? ""))
+    || (placement === "tall" && isOvenTallCabinet({
+      masterCode: sku.masterCode,
+      description: sku.description,
+      category: sku.category ?? null,
+      subCategory: sku.subCategory ?? null,
+      placementType: placement,
+    })));
   const catalogOpenFront = isWallOpenShelf || isCurvedOpenShelf || isFloatingShelf || isLatticeRack;
   if (sku.noDoor === true && !catalogOpenFront) {
     frontGroup.userData = {
@@ -8932,11 +9074,16 @@ export function addCabinet(
       }
     } else {
       const dishwasherToeKickHeight = THREE_D_TOE_KICK * INCH;
-      const applianceFaceHeight = isFloorDishwasher ? Math.max(0.2, bodyHeight - dishwasherToeKickHeight) : bodyHeight - 0.06;
-      const applianceFace = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.06, applianceFaceHeight, 0.05), applianceMaterial);
-      if (isFloorDishwasher) applianceFace.position.y = dishwasherToeKickHeight / 2;
-      if (isFloorDishwasher) applianceFace.userData = { applianceCode: sku.masterCode, dishwasherFlushFace: true, floorApplianceFace: true };
-      frontGroup.add(applianceFace);
+      // An over-range microwave has no inset housing. The chassis is the
+      // appliance, full width, so a narrower light-gray face cannot show as a
+      // frame or a side strip beside the neighboring cabinet.
+      if (!isOverRangeMicrowaveAppliance) {
+        const applianceFaceHeight = isFloorDishwasher ? Math.max(0.2, bodyHeight - dishwasherToeKickHeight) : bodyHeight - 0.06;
+        const applianceFace = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.06, applianceFaceHeight, 0.05), applianceMaterial);
+        if (isFloorDishwasher) applianceFace.position.y = dishwasherToeKickHeight / 2;
+        if (isFloorDishwasher) applianceFace.userData = { applianceCode: sku.masterCode, dishwasherFlushFace: true, floorApplianceFace: true };
+        frontGroup.add(applianceFace);
+      }
       const rangeLayout = isFreestandingRange ? rangeOvenFrontLayout(bodyHeight) : null;
       if (/FRIDGE/.test(code)) {
         const upperHeight = Math.max(0.2, bodyHeight * 0.72);
@@ -8998,6 +9145,10 @@ export function addCabinet(
           const bezelDepth = 0.04;
           const bezelWidth = Math.min(0.08, openingWidth * 0.09);
           const bezelHeight = Math.min(0.08, openingH * 0.1);
+          // The microwave product photo sits just in front of these details.
+          // Keeping them on the chassis face stops a second frame from standing
+          // proud of the stainless side.
+          const detailZ = isOverRangeMicrowaveAppliance ? 0.02 : 0.095;
           const bezelParts = [
             [openingWidth + bezelWidth * 2, bezelHeight, 0, opening.position.y + openingH / 2 + bezelHeight / 2],
             [openingWidth + bezelWidth * 2, bezelHeight, 0, opening.position.y - openingH / 2 - bezelHeight / 2],
@@ -9006,16 +9157,16 @@ export function addCabinet(
           ] as const;
           for (const [bezelW, bezelH, bezelX, bezelY] of bezelParts) {
             const bezel = new THREE.Mesh(new THREE.BoxGeometry(bezelW, bezelH, bezelDepth), applianceTrimMaterial);
-            bezel.position.set(bezelX, bezelY, 0.095);
+            bezel.position.set(bezelX, bezelY, detailZ);
             bezel.userData = { applianceCode: sku.masterCode, applianceBezel: isMicrowaveAppliance ? "microwave" : "oven", dimensionalApplianceDetail: true };
             frontGroup.add(bezel);
           }
           const display = new THREE.Mesh(new THREE.BoxGeometry(openingWidth * 0.32, Math.min(0.05, openingH * 0.12), 0.018), new THREE.MeshStandardMaterial({ color: "#111920", roughness: 0.18, metalness: 0.38 }));
-          display.position.set(0, opening.position.y + openingH / 2 + bezelHeight * 0.55, 0.122);
+          display.position.set(0, opening.position.y + openingH / 2 + bezelHeight * 0.55, detailZ + 0.027);
           display.userData = { applianceCode: sku.masterCode, applianceDisplay: isMicrowaveAppliance ? "microwave" : "oven", dimensionalApplianceDetail: true };
           frontGroup.add(display);
           const handle = new THREE.Mesh(new THREE.BoxGeometry(openingWidth * (isMicrowaveAppliance ? 0.42 : 0.62), 0.03, 0.052), applianceTrimMaterial);
-          handle.position.set(0, opening.position.y + openingH * 0.3, 0.118);
+          handle.position.set(0, opening.position.y + openingH * 0.3, detailZ + 0.023);
           handle.userData = { applianceCode: sku.masterCode, applianceDoorHandle: isMicrowaveAppliance ? "microwave" : "oven", dimensionalApplianceDetail: true };
           frontGroup.add(handle);
         }
@@ -9169,21 +9320,26 @@ export function addCabinet(
         originalTexture.minFilter = THREE.LinearFilter;
       }
       const rangeFootClearance = isFreestandingRange ? Math.min(0.12, bodyHeight * 0.06) : 0;
+      // The over-range photo is the whole installed front. Insetting it left the
+      // chassis edge showing as an unfinished frame beside the next cabinet.
+      const flushMicrowaveFront = isOverRangeMicrowaveAppliance;
       const originalFront = new THREE.Mesh(
         new THREE.PlaneGeometry(
-          Math.max(0.12, bodyWidth - 0.035),
-          Math.max(0.12, bodyHeight - 0.035 - rangeFootClearance),
+          Math.max(0.12, flushMicrowaveFront ? bodyWidth : bodyWidth - 0.035),
+          Math.max(0.12, (flushMicrowaveFront ? bodyHeight : bodyHeight - 0.035) - rangeFootClearance),
         ),
         new THREE.MeshBasicMaterial({ map: originalTexture, transparent: true, alphaTest: 0.02, side: THREE.FrontSide, depthWrite: false }),
       );
       // frontGroup already sits at the true front plane. This small offset shows
       // the original product visual without changing envelope or placement.
-      originalFront.position.set(0, rangeFootClearance / 2, 0.085);
+      // The microwave photo sits just ahead of its own door details, on the chassis face.
+      originalFront.position.set(0, rangeFootClearance / 2, flushMicrowaveFront ? 0.05 : 0.085);
       originalFront.userData = {
         applianceCode: sku.masterCode,
         originalProductVisual: true,
         originalProductVisualUrl: originalVisualUrl,
         ...(isFreestandingRange ? { freestandingRangeProductVisual: true, rangeFootClearanceIn: rangeFootClearance / INCH } : {}),
+        ...(flushMicrowaveFront ? { overRangeMicrowaveFlushFront: true, flushWithInstalledOpening: true } : {}),
         catalogEnvelope: { widthIn, heightIn, depthIn, mountBottomIn: bottom, rotation },
       };
       frontGroup.add(originalFront);
@@ -9223,7 +9379,7 @@ export function addCabinet(
       zoneTop -= height;
     };
     const addSingleOvenFiller = () => {
-      if (sku.ovenType !== "single") return;
+      if (ovenLayout.ovenType !== "single") return;
       const fillerHeight = 3 * INCH;
       const filler = new THREE.Mesh(new THREE.BoxGeometry(bodyWidth - 0.06, fillerHeight, 0.048), bodyMaterial);
       filler.position.set(0, zoneTop - fillerHeight / 2, 0.032);
@@ -9248,10 +9404,10 @@ export function addCabinet(
       }
     };
     const addOvenCutout = () => {
-      const ovenOpeningWidth = ovenOpeningGeometry(bodyWidth / INCH, sku.ovenType).width * INCH;
+      const ovenOpeningWidth = ovenOpeningGeometry(bodyWidth / INCH, ovenLayout.ovenType).width * INCH;
       const oven = new THREE.Mesh(new THREE.BoxGeometry(ovenOpeningWidth, ovenLayout.openingHeight, 0.07), applianceMaterial);
       oven.position.set(0, zoneTop - ovenLayout.openingHeight / 2, 0.032);
-      oven.userData = { ovenOpeningWidthIn: ovenOpeningWidth / INCH, singleOvenInsetIn: ovenOpeningGeometry(bodyWidth / INCH, sku.ovenType).horizontalInset };
+      oven.userData = { ovenOpeningWidthIn: ovenOpeningWidth / INCH, singleOvenInsetIn: ovenOpeningGeometry(bodyWidth / INCH, ovenLayout.ovenType).horizontalInset };
       frontGroup.add(oven);
       const ovenUnitHeight = ovenLayout.openingHeight / ovenLayout.ovenCount;
       for (let i = 0; i < ovenLayout.ovenCount; i++) {
@@ -9275,24 +9431,12 @@ export function addCabinet(
       }
       zoneTop -= ovenLayout.openingHeight;
     };
-    if (sku.ovenType === "single") {
-      addDoors(ovenLayout.doorZone);
-      addSingleOvenFiller();
-      addOvenCutout();
-      addDrawers();
-    } else if (ovenLayout.openingPosition === "top") {
-      addOvenCutout();
-      addDoors(ovenLayout.doorZone);
-      addDrawers();
-    } else if (ovenLayout.openingPosition === "bottom") {
-      addDoors(ovenLayout.doorZone);
-      addDrawers();
-      addOvenCutout();
-    } else {
-      addDoors(ovenLayout.doorZone);
-      addOvenCutout();
-      addDrawers();
-    }
+    // Owner rule: two doors on top, the oven opening in the middle, drawers at
+    // the bottom, for single and double oven cabinets alike.
+    addDoors(ovenLayout.doorZone);
+    addSingleOvenFiller();
+    addOvenCutout();
+    addDrawers();
   } else if (isTall && !pantryLayout && /pantry/i.test(`${sku.masterCode} ${sku.description ?? ""}`)) {
     // A two-door pantry is one tall lower door plus one upper door. Wider pantry
     // models, or records explicitly configured with four doors, retain paired
@@ -10168,7 +10312,7 @@ export function addCabinet(
 	      addPull(doorWidth, doorHeight, doorX, doorY, false, 0.086, standardDoorZone, faceDoorCount === 1 ? singleDoorHinge : null);
 	      continue;
 	    }
-	    const door = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.045), sku.glassDoor ? glassDoorMaterial : faceMaterial);
+	    const door = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, doorHeight, 0.045), sku.glassDoor && !sampleFaceIsTheDoor ? glassDoorMaterial : faceMaterial);
 	    door.position.set(doorX, doorY, 0);
 	    door.userData = { cabinetFront: true, flushPhysicalFace: true, ...(sku.glassDoor ? { glassCabinetDoor: true, transparentGlassCenter: true } : {}), ...(wd18Layout ? { wd18UpperDoor: true } : {}) };
 	    frontGroup.add(door);
@@ -10202,10 +10346,11 @@ export function addCabinet(
     : wd18Layout
     ? wd18Layout.drawerHeights.map((heightIn) => ({ count: 1, height: heightIn * INCH }))
     : resolvedThreeDDrawerRows(
-      sku,
+      { ...sku, numberOfDoors: doorCount, numberOfDrawers: faceDrawerCount },
       drawerHeight,
       faceDrawerCount,
       placement === "base" && doorCount === 0 && faceDrawerCount > 1,
+      placement === "base" && doorCount > 0 && faceDrawerCount > 1,
     );
   const drawersAtBottom = hasConfiguredOpening || Boolean(wd18Layout);
   // Start at the TOP of the pantry's lower bank, retaining source row order.
@@ -15100,8 +15245,19 @@ export function existingCabinetSku(cabinet: PlacedCabinet, room?: RoomData, peer
   // Keep their configured tall enclosure in the oven-cabinet renderer. Sending
   // them through the appliance path turns the full cabinet into a freestanding
   // oven shape and causes the visible distorted tower regression.
+  // Use the same oven-cabinet test as the 2D drawing (O/UOC/OC codes, or any
+  // "oven ... cabinet/tall/tower/pantry" wording), so a description such as
+  // "Tall Double Oven 33x96" cannot turn the cabinet into a freestanding oven.
   const isOvenTowerCabinet = cabinet.placement === "tall"
-    && /\b(?:oven\s+(?:cabinet|tower|pantry)|universal\s+oven\s+cabinet)\b/i.test(`${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`);
+    && (Boolean(cabinet.ovenType)
+      || /\b(?:oven\s+(?:cabinet|tower|pantry)|universal\s+oven\s+cabinet)\b/i.test(`${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`)
+      || isOvenTallCabinet({
+        masterCode: cabinet.masterCode,
+        description: cabinet.description,
+        category: cabinet.category ?? null,
+        subCategory: cabinet.subCategory ?? null,
+        placementType: cabinet.placement,
+      }));
   const placementType = cabinet.placement === "appliance" || (!isOvenTowerCabinet && (inferredAppliancePlacement || isRangeOrOven(cabinet.masterCode, cabinet.description)))
     ? "appliance"
     : cabinet.placement;

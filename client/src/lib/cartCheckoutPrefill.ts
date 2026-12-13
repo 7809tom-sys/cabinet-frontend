@@ -17,6 +17,9 @@ export type CartCheckoutPrefillItem = {
   productKind?: "surface" | "hardware" | null;
   pelicanProductId?: number | null;
   vendorProductId?: number | null;
+  valuePackId?: string | null;
+  valuePackTemplate?: "starter" | "kitchen" | "bath" | null;
+  valuePackRole?: "knob" | "pull" | null;
   glassIncluded?: boolean | null;
   freeShipping?: boolean;
   /** Designer BOM note, such as a combined filler cut or spare molding stick. */
@@ -54,6 +57,9 @@ export type CartCheckoutMetadata = {
   cartCategory: string | null;
   cartPelicanProductId: number | null;
   cartVendorProductId: number | null;
+  cartValuePackId: string | null;
+  cartValuePackTemplate: "starter" | "kitchen" | "bath" | null;
+  cartValuePackRole: "knob" | "pull" | null;
   cartFreeShipping: boolean;
 };
 
@@ -75,6 +81,9 @@ export function cartItemToCheckoutPrefill(
     productKind: item.productKind ?? null,
     pelicanProductId: item.pelicanProductId ?? null,
     vendorProductId: item.vendorProductId ?? null,
+    valuePackId: item.valuePackId ?? null,
+    valuePackTemplate: item.valuePackTemplate ?? null,
+    valuePackRole: item.valuePackRole ?? null,
     glassIncluded: item.glassIncluded ?? null,
     freeShipping: item.freeShipping === true,
     note: item.qtyNote ?? null,
@@ -171,6 +180,9 @@ export function applyCartCheckoutPrefill<T extends MatchedCheckoutLine>(
     cartVendorProductId: isHardware && Number.isInteger(item.vendorProductId) && (item.vendorProductId ?? 0) > 0
       ? item.vendorProductId!
       : null,
+    cartValuePackId: isHardware ? item.valuePackId?.trim() || null : null,
+    cartValuePackTemplate: isHardware ? item.valuePackTemplate ?? null : null,
+    cartValuePackRole: isHardware ? item.valuePackRole ?? null : null,
     cartFreeShipping: item.freeShipping === true,
   };
 }

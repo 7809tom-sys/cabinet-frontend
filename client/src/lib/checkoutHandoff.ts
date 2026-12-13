@@ -48,6 +48,7 @@ function lineSignature(item: CartCheckoutPrefillItem): string {
     item.distributorId ?? "",
     item.vendorProductId ?? "",
     item.pelicanProductId ?? "",
+    item.valuePackId ?? "",
   ].join("\u001f");
 }
 

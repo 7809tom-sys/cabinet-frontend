@@ -121,6 +121,7 @@ function Harness() {
         onSetCategory={() => {}}
         onSetCustomProfile={() => {}}
         onSetOvenType={() => {}}
+        onSetIslandWallBaseTreatment={() => {}}
       />
     </div>
   );

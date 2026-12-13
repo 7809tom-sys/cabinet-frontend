@@ -25,6 +25,7 @@ import {
   type DoorDescriptionSpec,
 } from "@shared/doorDescriptionSpec";
 import { aiTilePicture, selectedDoorHex, selectionForStyle } from "@shared/doorColorSourceSelection";
+import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 
 export const AUDIT_RENDER_SNAPSHOT_VERSION = 1 as const;
 
@@ -213,6 +214,11 @@ export type AuditBuilderFront = {
   source: "snapshot" | "record";
   /** Description values the Designer did not use, e.g. a drawer rail that Tom's 1.6 in rule overrides. */
   notes: string[];
+  /**
+   * Preston sample photographs are the door face. Door and drawer fronts copy
+   * the photograph; finished end panels stay a flat finish slab.
+   */
+  copySamplePhotograph?: boolean;
 };
 
 /**
@@ -266,6 +272,8 @@ export type AuditBuilderStyle = AuditBuilderDoor & {
   profileDescription?: string | null;
   renderHex?: string | null;
   doorSampleImageUrl?: string | null;
+  distributorId?: number | null;
+  distributorName?: string | null;
 };
 
 /** The style fields the confirmed door color source reads (a subset of doorStyles.list). */
@@ -310,7 +318,7 @@ export function auditBuilderFrontFor(
       recordRenderHex: snapshot.finishHex,
       fallbackHex: snapshot.finishHex,
     });
-    return {
+    return withSamplePhotograph(style, {
       styleId: snapshot.styleId ?? (style.id ?? null),
       finishHex: resolved.finishHex,
       stainedWood: snapshot.stainedWood,
@@ -320,7 +328,7 @@ export function auditBuilderFrontFor(
       spec,
       source: "snapshot",
       notes: resolved.notes,
-    };
+    });
   }
   const appearance = recordAppearance();
   const spec = parseDoorDescriptionSpec(style.profileDescription);
@@ -335,7 +343,7 @@ export function auditBuilderFrontFor(
     recordRenderHex: choice ? choice.hex : style.renderHex ?? null,
     fallbackHex: appearance.finishHex,
   });
-  return {
+  return withSamplePhotograph(style, {
     styleId: style.id ?? null,
     finishHex: resolved.finishHex,
     stainedWood: choice?.hex ? false : appearance.stainedWood,
@@ -345,5 +353,19 @@ export function auditBuilderFrontFor(
     spec,
     source: "record",
     notes: resolved.notes,
+  });
+}
+
+function withSamplePhotograph<T extends { samplePhotoUrl: string | null }>(
+  style: AuditBuilderStyle,
+  front: T,
+): T & { copySamplePhotograph: boolean } {
+  return {
+    ...front,
+    copySamplePhotograph: prestonDoorFrontCopiesSample({
+      distributorId: style.distributorId,
+      distributorName: style.distributorName,
+      samplePhotoUrl: front.samplePhotoUrl,
+    }),
   };
 }

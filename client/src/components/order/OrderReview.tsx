@@ -106,6 +106,10 @@ export type ReviewLine = {
   cartPelicanProductId?: number | null;
   /** Exact Hardware Resources catalog row for server-authoritative repricing. */
   cartVendorProductId?: number | null;
+  /** Value Pack member identity; the server revalidates the recipe and discount. */
+  cartValuePackId?: string | null;
+  cartValuePackTemplate?: "starter" | "kitchen" | "bath" | null;
+  cartValuePackRole?: "knob" | "pull" | null;
   /** Catalog free-shipping hint copied from the cart. The server re-reads the cabinet master. */
   cartFreeShipping?: boolean;
 };
@@ -721,7 +725,13 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   const hardwareQuoteInput = useMemo(() => ({
     items: pricedLines
       .filter((line) => isHardwareCheckoutLine(line))
-      .map((line) => ({ vendorProductId: line.cartVendorProductId!, qty: line.qty })),
+      .map((line) => ({
+        vendorProductId: line.cartVendorProductId!,
+        qty: line.qty,
+        valuePackId: line.cartValuePackId ?? undefined,
+        valuePackTemplate: line.cartValuePackTemplate ?? undefined,
+        valuePackRole: line.cartValuePackRole ?? undefined,
+      })),
     affiliateSlug: affiliateSlug ?? undefined,
     containsKitchenMerchandise: pricedLines.some((line) => (
       isCabinetFreightLine(line)
@@ -811,6 +821,12 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
   }
   function removeLine(idx: number) {
     const removed = lines[idx];
+    // A Value Pack is one priced recipe; removing either component removes the
+    // whole pack so the other line cannot be submitted at a pack price alone.
+    if (removed?.cartValuePackId) {
+      onLinesChange(lines.filter((l) => l.cartValuePackId !== removed.cartValuePackId));
+      return;
+    }
     // Removing a split-pantry bottom also removes its auto-added top.
     if (removed?.cabinetId != null) {
       const bid = removed.cabinetId;
@@ -822,6 +838,9 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
     onLinesChange(lines.filter((_, i) => i !== idx));
   }
   function setQty(idx: number, qty: number) {
+    // Value Pack quantities are fixed by the recipe. The customer can remove the
+    // pack and add a different pack size instead of editing one component.
+    if (lines[idx]?.cartValuePackId) return;
     const clamped = Math.max(1, Math.min(999, Math.round(qty || 1)));
     const line = lines[idx];
     // Keep a split-pantry top's qty in lock-step with its bottom.
@@ -1105,6 +1124,9 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
         category: l.cartCategory ?? null,
         pelicanProductId: isSurfaceCheckoutLine(l) ? l.cartPelicanProductId ?? null : null,
         vendorProductId: isHardwareCheckoutLine(l) ? l.cartVendorProductId ?? null : null,
+        valuePackId: isHardwareCheckoutLine(l) ? l.cartValuePackId ?? null : null,
+        valuePackTemplate: isHardwareCheckoutLine(l) ? l.cartValuePackTemplate ?? null : null,
+        valuePackRole: isHardwareCheckoutLine(l) ? l.cartValuePackRole ?? null : null,
         doorStyle: isSurfaceCheckoutLine(l) || isHardwareCheckoutLine(l)
           ? null
           : checkoutLineStyleName(
@@ -1258,7 +1280,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
                     {/* Shared cabinet artwork — same CabinetImage used in the catalog,
                         detail page, cart, and Design Tool palette. Falls back to an
                         accurate to-scale drawing when no catalog image is mapped. */}
-                    {l.matched && !isSurfaceCheckoutLine(l) && (
+                    {l.matched && !isSurfaceCheckoutLine(l) && !isHardwareCheckoutLine(l) && (
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/40">
                         <CabinetImage
                           cabinet={{ masterCode: l.masterCode ?? l.rawCode, description: l.description }}
@@ -1276,6 +1298,9 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
                 </TableCell>
                 <TableCell className="text-sm">
                   {l.description ?? <span className="text-muted-foreground italic">{t("or_unrecognized")}</span>}
+                  {l.cartValuePackId && (
+                    <Badge variant="secondary" className="ml-2 align-middle text-[10px]">Value Pack</Badge>
+                  )}
                   {l.matched && !isSurfaceCheckoutLine(l) && (
                     <GlassPolicyBadge masterCode={l.masterCode ?? l.rawCode} glassIncluded={l.glassIncluded} className="ml-2 align-middle" />
                   )}
@@ -1313,7 +1338,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
                       <Pencil className="h-3 w-3 mr-1" /> {t("or_fix")}
                     </Button>
                   )}
-                  {l.matched && !isSurfaceCheckoutLine(l) && fixingIndex !== idx && l.pantryTopFor == null && (
+                  {l.matched && !isSurfaceCheckoutLine(l) && fixingIndex !== idx && l.pantryTopFor == null && !l.cartValuePackId && (
                     <Button
                       variant="link"
                       size="sm"
@@ -1359,7 +1384,12 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
                   )}
                 </TableCell>
                 <TableCell>
-                  <div className="flex items-center gap-1">
+                  {l.cartValuePackId ? (
+                    <div className="text-sm font-medium tabular-nums">
+                      {l.qty}
+                      <span className="ml-1 text-[10px] font-normal text-muted-foreground">in pack</span>
+                    </div>
+                  ) : <div className="flex items-center gap-1">
                     <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setQty(idx, l.qty - 1)}>
                       <Minus className="h-3 w-3" />
                     </Button>
@@ -1372,7 +1402,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
                     <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setQty(idx, l.qty + 1)}>
                       <Plus className="h-3 w-3" />
                     </Button>
-                  </div>
+                  </div>}
                 </TableCell>
                 <TableCell className="text-right text-sm tabular-nums">
                   {l.originalUnitPrice != null && l.promoName && (
@@ -1390,7 +1420,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
                     size="icon"
                     className="h-7 w-7 text-muted-foreground hover:text-destructive disabled:opacity-30"
                     disabled={l.pantryTopFor != null}
-                    title={l.pantryTopFor != null ? "Remove the pantry base to remove this top" : "Remove"}
+                    title={l.pantryTopFor != null ? "Remove the pantry base to remove this top" : l.cartValuePackId ? "Remove the Value Pack" : "Remove"}
                     onClick={() => removeLine(idx)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />

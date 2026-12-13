@@ -168,6 +168,40 @@ describe("cart checkout surface prefill", () => {
     });
   });
 
+  it("carries a Value Pack identity through checkout so the server can re-price the recipe", () => {
+    const item: CartItem = {
+      masterCode: "239SN",
+      name: "Brenton 1-inch Cabinet Knob",
+      styleId: 0,
+      styleLabel: "Knob · Satin Nickel",
+      distributorId: null,
+      tier: "homeowner",
+      unitPrice: 5.04,
+      priceLocked: true,
+      productKind: "hardware",
+      vendorProductId: 3900267,
+      category: "Knob",
+      qty: 10,
+      bundleId: "pack-1",
+      bundleLabel: "Starter Value Pack · Brenton · Satin Nickel",
+      valuePackId: "pack-1",
+      valuePackTemplate: "starter",
+      valuePackRole: "knob",
+    };
+    const prefill = cartItemToCheckoutPrefill(item, 5.04);
+    expect(prefill).toMatchObject({
+      valuePackId: "pack-1",
+      valuePackTemplate: "starter",
+      valuePackRole: "knob",
+    });
+    expect(applyCartCheckoutPrefill(unmatched, prefill)).toMatchObject({
+      cartProductKind: "hardware",
+      cartValuePackId: "pack-1",
+      cartValuePackTemplate: "starter",
+      cartValuePackRole: "knob",
+    });
+  });
+
   it("does not convert an ordinary unmatched cabinet code into a selected surface", () => {
     const result = applyCartCheckoutPrefill({ ...unmatched, rawCode: "UNKNOWN", normalized: "UNKNOWN" }, {
       code: "UNKNOWN",
@@ -217,4 +251,3 @@ describe("cart checkout surface prefill", () => {
     })).toBe(false);
   });
 });
-
