@@ -165,4 +165,32 @@ describe("Skyline Aspen door mapping", () => {
     expect(profile.doorStyle).toBe("Slab");
     expect(profile.panelConstruction).toBe("slab");
   });
+
+  it("gives a molded raised door its matching five-piece drawer, not a slab bar", () => {
+    const profile = resolveDoorProfile({
+      ourName: "Dark Caramel",
+      styleCode: "DL-DC",
+      distributorName: "DL Cabinetry",
+      doorStyle: "Raised Panel",
+      panelConstruction: "raised",
+      railWidth: "3.00",
+      stileWidth: "3.00",
+      bevelWidth: "0.50",
+      insideEdgeProfile: "cove",
+      drawerFrontType: "slab",
+    });
+    expect(profile.panelConstruction).toBe("raised");
+    expect(profile.insideEdgeProfile).toBe("cove");
+    expect(profile.drawerFrontType).toBe("five-piece-raised");
+  });
+
+  it("keeps an explicitly flat drawer front under a molded raised door", () => {
+    const profile = resolveDoorProfile({
+      doorStyle: "Raised Panel",
+      panelConstruction: "raised",
+      insideEdgeProfile: "cove",
+      drawerFrontType: "five-piece-flat",
+    });
+    expect(profile.drawerFrontType).toBe("five-piece-flat");
+  });
 });

@@ -136,8 +136,53 @@ describe("raised panel bevel", () => {
     expect(bevels[0]?.userData.sloped).toBe(true);
     expect(grooves).toHaveLength(1);
     const grooveMaterial = (grooves[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
-    expect(grooveMaterial.color.getHexString()).toBe("0b0908");
+    // A white door gets a soft gray groove, not a black box (the 0.5 branch in
+    // sharedRecessMaterial). The exact hex follows three's working color space,
+    // so assert the contrast rather than a version-specific value.
+    const grooveLuma = grooveMaterial.color.getHSL({ h: 0, s: 0, l: 0 }).l;
+    const faceLuma = new THREE.Color("#f7f4ef").getHSL({ h: 0, s: 0, l: 0 }).l;
+    expect(grooveLuma).toBeLessThan(faceLuma);
+    expect(grooveLuma).toBeGreaterThan(0.2);
     expect(grooveMaterial.opacity).toBeGreaterThan(0.9);
+    center.dispose();
+  });
+
+  it("follows the door face's tone-map policy on the bevel and its groove", () => {
+    const center = new THREE.MeshStandardMaterial({ color: "#f4f1ea" });
+    const build = (toneMapped: boolean) => {
+      const parent = new THREE.Group();
+      attachSlopedRaisedPanel(parent, {
+        outerWidth: 0.7,
+        outerHeight: 1.2,
+        bevelWidth: 0.06,
+        bevelDepth: 0.45 / 12,
+        faceColor: "#6a4631",
+        insideEdgeProfile: "bevel",
+        centerMaterial: center,
+        faceRole: "door",
+        toneMapped,
+      });
+      const bevel = parent.children.find((node) => node.userData.raisedPanelBevel === true) as THREE.Mesh;
+      const groove = parent.children.find((node) => node.userData.raisedPanelGroove === true) as THREE.Mesh;
+      return {
+        bevelMaterial: bevel.material as THREE.MeshStandardMaterial,
+        grooveMaterial: groove.material as THREE.MeshStandardMaterial,
+      };
+    };
+
+    const raw = build(false);
+    // A photo / DLC front writes its colour without ACES. Its bevel and groove
+    // must do the same or the raised center reads as a recessed panel.
+    expect(raw.bevelMaterial.toneMapped).toBe(false);
+    expect(raw.grooveMaterial.toneMapped).toBe(false);
+    expect(raw.bevelMaterial.color.getHexString()).toBe("6a4631");
+
+    const toneMapped = build(true);
+    expect(toneMapped.bevelMaterial.toneMapped).toBe(true);
+    expect(toneMapped.grooveMaterial.toneMapped).toBe(true);
+    // The two policies never share a cached material.
+    expect(toneMapped.bevelMaterial).not.toBe(raw.bevelMaterial);
+    expect(toneMapped.grooveMaterial).not.toBe(raw.grooveMaterial);
     center.dispose();
   });
 
