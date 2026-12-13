@@ -1,5 +1,6 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageZh } from "@/hooks/usePageZh";
+import { useSeo } from "@/hooks/useSeo";
 import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel";
 
 // Page-local English -> Simplified Chinese copy for the public Shipping Policy.
@@ -142,6 +143,14 @@ const PAGE_ZH: Record<string, string> = {
 export default function ShippingPolicy() {
   const { lang } = useLanguage();
   const z = usePageZh(PAGE_ZH);
+  useSeo({
+    title: lang === "zh" ? "配送政策 | CabinetDealz" : "Shipping Policy | CabinetDealz",
+    description: lang === "zh"
+      ? "CabinetDealz 订单的配送、货运、自提与损坏索赔政策。"
+      : "Shipping, delivery, freight, pickup, and damage-claim policies for CabinetDealz orders.",
+    lang,
+    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/shipping-policy`,
+  });
   const affiliateLabel = useAffiliatePolicyLabel();
   const depot = policyName(affiliateLabel, "U.S. Cabinet Depot");
   const others = affiliateLabel ? "the manufacturer" : "Clark & Son Cabinets or Forevermark Cabinetry";

@@ -1,5 +1,6 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageZh } from "@/hooks/usePageZh";
+import { useSeo } from "@/hooks/useSeo";
 import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel";
 
 // Page-local English -> Simplified Chinese copy for the public Return Policy.
@@ -144,6 +145,14 @@ export default function ReturnPolicy() {
   const affiliateLabel = useAffiliatePolicyLabel();
   const { lang } = useLanguage();
   const z = usePageZh(PAGE_ZH);
+  useSeo({
+    title: lang === "zh" ? "退货政策与保修 | CabinetDealz" : "Return Policy & Warranty | CabinetDealz",
+    description: lang === "zh"
+      ? "CabinetDealz 橱柜订单的退货、退款、补货费与保修政策。"
+      : "Return, refund, restocking-fee, and warranty policies for CabinetDealz cabinet orders.",
+    lang,
+    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/return-policy`,
+  });
   const clark = policyName(affiliateLabel, "Clark & Son");
   const clarkCabinets = policyName(affiliateLabel, "Clark & Son Cabinets");
   const forevermark = policyName(affiliateLabel, "Forevermark Cabinetry");
