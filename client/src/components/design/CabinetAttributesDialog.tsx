@@ -812,7 +812,7 @@ export function CabinetAttributesDialog({
             </div>
             {(() => {
               const fillerRange = fillerWidthRange(cabinet);
-              return <div className="flex items-end gap-2">
+              return <div className="flex flex-wrap items-end gap-2">
               <Dim
                 label="W"
                 value={fillerRange ? Math.round(cabinet.width * 8) / 8 : Math.round(cabinet.width * 10) / 10}
@@ -891,27 +891,29 @@ export function CabinetAttributesDialog({
 
 	          <section className="space-y-1.5 border-t border-border pt-2" data-testid="cabinet-attributes-door-hardware">
             <h4 className="text-xs font-semibold">{t("dt_ca_door_hardware")}</h4>
-            {pullLengthWarning && (
+            {!noDoor && pullLengthWarning && (
               <p data-testid="cabinet-pull-length-warning" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">{pullLengthWarning} This pull is not placed on this cabinet.</p>
             )}
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                {noDoor ? (
-                  <DoorOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <DoorClosed className="h-4 w-4 shrink-0 text-muted-foreground" />
-                )}
-                <Label className="text-xs" title={t("dt_ca_remove_door_hint")}>{t("dt_ca_remove_door")}</Label>
-              </div>
-              <Switch
-                checked={noDoor}
-                onCheckedChange={(value) => onSetNoDoor(uid, value)}
-                aria-label={t("dt_ca_remove_door")}
-              />
-            </div>
+            <Button
+              type="button"
+              variant={noDoor ? "default" : "outline"}
+              size="sm"
+              data-testid="cabinet-remove-door"
+              className="h-11 w-full justify-start gap-2 px-3 text-sm"
+              aria-pressed={noDoor}
+              aria-label={noDoor ? t("dt_ca_add_door_back") : t("dt_ca_remove_door")}
+              title={noDoor ? t("dt_ca_add_door_back_hint") : t("dt_ca_remove_door_hint")}
+              onClick={() => onSetNoDoor(uid, !noDoor)}
+            >
+              {noDoor ? <DoorOpen className="h-4 w-4 shrink-0" aria-hidden="true" /> : <DoorClosed className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              {noDoor ? t("dt_ca_add_door_back") : t("dt_ca_remove_door")}
+            </Button>
+            {noDoor && (
+              <p className="text-[11px] text-muted-foreground">{t("dt_ca_remove_door_hint")}</p>
+            )}
 
-            <div className={cn("flex flex-wrap items-center gap-2", noDoor && "pointer-events-none opacity-40")}>
+            {!noDoor && <div className="flex flex-wrap items-center gap-2">
               <Label className="text-xs">{t("dt_ca_door_swing")}</Label>
               {isDouble ? (
                 <span className="text-[11px] text-muted-foreground" title={t("dt_ca_double_hint")}>Double door</span>
@@ -927,9 +929,9 @@ export function CabinetAttributesDialog({
                   </Button>
                 </div>
               )}
-            </div>
+            </div>}
 
-            <div className={cn("space-y-1", noDoor && "pointer-events-none opacity-40")}>
+            {!noDoor && <div className="space-y-1">
               <div className="flex items-center gap-1">
                 <Label className="text-xs">Hardware placement</Label>
                 <button type="button" className="text-muted-foreground" aria-label="About hardware placement" title="Every door pull or knob stays centered on its 3-inch frame, exactly 1.5 inches from the selected edge. Automatic uses the opening edge opposite the hinge; every drawer pull stays centered automatically.">
@@ -937,9 +939,9 @@ export function CabinetAttributesDialog({
                 </button>
               </div>
               <div className="flex gap-1" role="group" aria-label="Hardware placement">
-                <Button type="button" variant={hardwarePosition === "auto" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={noDoor} onClick={() => onSetHandleSide(uid, "auto")}>Automatic</Button>
-                <Button type="button" variant={hardwarePosition === "left" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={noDoor} onClick={() => onSetHandleSide(uid, "left")}>{t("dt_ca_left")}</Button>
-                <Button type="button" variant={hardwarePosition === "right" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" disabled={noDoor} onClick={() => onSetHandleSide(uid, "right")}>{t("dt_ca_right")}</Button>
+                <Button type="button" variant={hardwarePosition === "auto" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" onClick={() => onSetHandleSide(uid, "auto")}>Automatic</Button>
+                <Button type="button" variant={hardwarePosition === "left" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" onClick={() => onSetHandleSide(uid, "left")}>{t("dt_ca_left")}</Button>
+                <Button type="button" variant={hardwarePosition === "right" ? "default" : "outline"} size="sm" className="h-7 px-2 text-xs" onClick={() => onSetHandleSide(uid, "right")}>{t("dt_ca_right")}</Button>
               </div>
               {showsFloorSeatedPullNote(cabinet) && (
                 <p className="text-[11px] text-muted-foreground" data-testid="automatic-raised-floor-wall-pull" title="This floor-seated wall cabinet keeps each vertical pull on its existing hinge-aware door rail and positions it upward automatically.">
@@ -952,18 +954,18 @@ export function CabinetAttributesDialog({
                     <Label className="text-sm font-semibold">Raise door handle on its rail</Label>
                     <p className="text-[11px] text-muted-foreground">B15/B18 only.</p>
                   </div>
-                  <Switch checked={hardwarePosition === "top-center"} disabled={noDoor} aria-label="Move B15/B18 door handle to top center" onCheckedChange={(checked) => onSetHandleSide(uid, checked ? "top-center" : "auto")} />
+                  <Switch checked={hardwarePosition === "top-center"} aria-label="Move B15/B18 door handle to top center" onCheckedChange={(checked) => onSetHandleSide(uid, checked ? "top-center" : "auto")} />
                 </div>
               )}
               {isDouble && (
-                <Button type="button" variant={hardwarePosition === "paired" ? "default" : "outline"} size="sm" className="h-7" disabled={noDoor} aria-label="Paired doors — pulls at the center meeting edge" onClick={() => onSetHandleSide(uid, "paired")}>
+                <Button type="button" variant={hardwarePosition === "paired" ? "default" : "outline"} size="sm" className="h-7" aria-label="Paired doors — pulls at the center meeting edge" onClick={() => onSetHandleSide(uid, "paired")}>
                   Paired pulls
                 </Button>
               )}
               {onApplyHandleSideToAll && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button type="button" variant="secondary" size="sm" className="h-7" disabled={noDoor || hardwareApplyCount === 0} aria-label="Apply to All Cabinets">Apply to all</Button>
+                    <Button type="button" variant="secondary" size="sm" className="h-7" disabled={hardwareApplyCount === 0} aria-label="Apply to All Cabinets">Apply to all</Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
@@ -979,7 +981,7 @@ export function CabinetAttributesDialog({
                   </AlertDialogContent>
                 </AlertDialog>
               )}
-            </div>
+            </div>}
           </section>
 
           {showAttributeAddOns && (

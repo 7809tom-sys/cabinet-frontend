@@ -259,7 +259,8 @@ describe("designer toolbar layout", () => {
     expect(sheetEnd).toBeGreaterThan(sheetStart);
     expect(mobileCabinetSheet).toContain('data-testid="mobile-cabinet-door-hardware"');
     expect(mobileCabinetSheet).toContain("Door &amp; hardware");
-    expect(mobileCabinetSheet).toContain('aria-label="Remove door"');
+    expect(mobileCabinetSheet).toContain('data-testid="mobile-remove-door"');
+    expect(mobileCabinetSheet).toContain('aria-label={selectedCab.noDoor ? "Add door back" : "Remove door"}');
     expect(mobileCabinetSheet).toContain("supportsCenteredTopDoorPull(selectedCab)");
     expect(mobileCabinetSheet).toContain("usesRaisedFloorWallDoorPull(selectedCab)");
     expect(mobileCabinetSheet).not.toContain("DoorDrawerDiagram");

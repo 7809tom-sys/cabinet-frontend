@@ -250,6 +250,7 @@ function cabinetWidthIn(p: PlacedCabinet): number {
  *  • everything else shows at least 1 door
  */
 export function doorCountForCabinet(p: PlacedCabinet): number {
+  if (p.noDoor) return 0;
   if (!carriesHardware(p)) return 0;
   // B09–B21 are always one door, even when a catalog row says 2. B24 and wider
   // standard bases are always two doors. A stored count of one door on any other
@@ -293,6 +294,7 @@ export function doorCountForCabinet(p: PlacedCabinet): number {
  * single top drawer of a standard base is left out unless the code says -N).
  */
 export function drawerCountForCabinet(p: PlacedCabinet): number {
+  if (p.noDoor) return 0;
   if (!carriesHardware(p)) return 0;
   // Corner cabinets show DOORS, not drawers — the sole exception is the genuine
   // Corner Drawer Base (CDB), which has a real drawer stack.
@@ -318,6 +320,7 @@ export function drawerCountForCabinet(p: PlacedCabinet): number {
  * underlying count.
  */
 export function displayDrawerCount(p: PlacedCabinet): number {
+  if (p.noDoor) return 0;
   // Standard door bases draw the generic catalog top row. numberOfDrawers is
   // not trusted (B30 is stored as 2). A saved drawerLayout still overrides.
   if (standardBaseDoorCount(p) != null) {
