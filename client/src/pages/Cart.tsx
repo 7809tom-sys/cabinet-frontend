@@ -324,6 +324,11 @@ export default function Cart() {
                     {item.needsReview && (
                       <Badge data-testid="cart-slab-needs-review" className="border-amber-300 bg-amber-100 text-[10px] text-amber-950 hover:bg-amber-100">Needs review</Badge>
                     )}
+                    {item.valuePackRole && (
+                      <Badge className="border-[var(--color-gold)]/40 bg-[var(--color-gold)]/10 text-[10px] text-[var(--color-navy)] hover:bg-[var(--color-gold)]/10">
+                        Value Pack · {item.qty} {item.valuePackRole === "knob" ? "knobs" : "pulls"}
+                      </Badge>
+                    )}
                   </div>
                   <p className="mt-0.5 text-sm text-foreground leading-snug">{item.name}</p>
                   {item.qtyNote && cartNoteWithoutMosaicWaste(item.qtyNote) && (
@@ -367,13 +372,14 @@ export default function Cart() {
                   />
                 )}
 
-                {/* Qty stepper + delete on same row */}
-                <div className="flex items-center gap-1">
+                {/* Qty stepper + delete on same row. Value Pack parts keep the
+                    recipe's fixed quantities; remove the pack from its heading. */}
+                {!item.valuePackRole && <div className="flex items-center gap-1">
                   <Button
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 bg-background"
-                    onClick={() => setQty(item.masterCode, item.styleId, item.tier, item.qty - 1, item.fillerStockWidthIn, item.fillerInstalledCutWidthIn)}
+                    onClick={() => setQty(item.masterCode, item.styleId, item.tier, item.qty - 1, item.fillerStockWidthIn, item.fillerInstalledCutWidthIn, item.bundleId ?? null)}
                     aria-label={t("crt_decrease_qty")}
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -383,7 +389,7 @@ export default function Cart() {
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 bg-background"
-                    onClick={() => setQty(item.masterCode, item.styleId, item.tier, item.qty + 1, item.fillerStockWidthIn, item.fillerInstalledCutWidthIn)}
+                    onClick={() => setQty(item.masterCode, item.styleId, item.tier, item.qty + 1, item.fillerStockWidthIn, item.fillerInstalledCutWidthIn, item.bundleId ?? null)}
                     aria-label={t("crt_increase_qty")}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -392,12 +398,12 @@ export default function Cart() {
                     variant="ghost"
                     size="icon"
                     className="ml-auto h-8 w-8 text-muted-foreground hover:text-destructive"
-                    onClick={() => removeItem(item.masterCode, item.styleId, item.tier, item.fillerStockWidthIn, item.fillerInstalledCutWidthIn)}
+                    onClick={() => removeItem(item.masterCode, item.styleId, item.tier, item.fillerStockWidthIn, item.fillerInstalledCutWidthIn, item.bundleId ?? null)}
                     aria-label={t("crt_remove_item")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
-                </div>
+                </div>}
               </div>
             );
             };
@@ -468,7 +474,7 @@ export default function Cart() {
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         onClick={() =>
-                          first && removeItem(first.masterCode, first.styleId, first.tier)
+                          first && removeItem(first.masterCode, first.styleId, first.tier, first.fillerStockWidthIn, first.fillerInstalledCutWidthIn, first.bundleId ?? null)
                         }
                         aria-label={t("crt_remove_item")}
                       >

@@ -81,6 +81,18 @@ describe("checkout handoff storage", () => {
     expect(resolved?.items).toEqual([expect.objectContaining({ code: "B24", qty: 3, unitPrice: 90 })]);
   });
 
+  it("does not reuse a Value Pack hand-off after the same SKUs become loose lines", () => {
+    const packed = checkoutHandoffFromCart({
+      items: [item({ masterCode: "239SN", qty: 10, unitPrice: 5.04, productKind: "hardware", vendorProductId: 3900267, valuePackId: "pack-1", valuePackTemplate: "starter", valuePackRole: "knob" })],
+    });
+    const resolved = resolveCheckoutHandoff({
+      sessionRaw: JSON.stringify(packed),
+      localHandoffRaw: JSON.stringify(packed),
+      cartItems: [item({ masterCode: "239SN", qty: 10, unitPrice: 5.6, productKind: "hardware", vendorProductId: 3900267 })],
+    });
+    expect(resolved?.items[0]).toMatchObject({ code: "239SN", qty: 10, valuePackId: null });
+  });
+
   it("does not revive a hand-off after the cart is cleared", () => {
     const stale = checkoutHandoffFromCart({ items: [item()] });
     expect(resolveCheckoutHandoff({

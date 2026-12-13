@@ -18,6 +18,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { usePageZh } from "@/hooks/usePageZh";
 import { useLocation } from "wouter";
 import { affiliateSlugForStoreScope, resolveStoreScope } from "@/lib/affiliateContext";
+import { ValuePacksSection } from "@/components/hardware/ValuePacksSection";
 import { toast } from "sonner";
 
 const PAGE_SIZE = 24;
@@ -42,6 +43,7 @@ const PAGE_ZH: Record<string, string> = {
   "Filter hardware by type": "按类型筛选五金",
   "All types": "全部类型",
   "Clear filters": "清除筛选",
+  "Shop Value Packs": "选购超值套装",
 
   // Shipping notice
   "Shipping notice:": "运费说明：",
@@ -137,6 +139,9 @@ export default function Hardware() {
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
                 {z("Explore hardware styles, choose the right size or type, then select the finish you want to order. Each finish keeps its own exact item number, image, and price.")}
               </p>
+              <a href="#value-packs" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--color-navy)] underline decoration-[var(--color-gold)] decoration-2 underline-offset-4 hover:text-[var(--color-gold)] dark:text-foreground">
+                {z("Shop Value Packs")}
+              </a>
             </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -198,6 +203,8 @@ export default function Hardware() {
           </div>
         </div>
       </section>
+
+      <ValuePacksSection affiliateSlug={affiliateSlug ?? undefined} />
 
       <section className="container py-7 md:py-9">
         <Card className="mb-7 flex gap-3 border-[var(--color-gold)]/30 bg-[var(--color-gold)]/5 p-4 text-sm leading-6">
