@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useSeo } from "@/hooks/useSeo";
+import { usePageZh } from "@/hooks/usePageZh";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { buildKitchenPackageCollectionJsonLd } from "@/lib/seo/jsonLd";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,8 +16,48 @@ function publicOrigin(): string {
   return typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin;
 }
 
+// Page-local Simplified Chinese copy for the public Kitchen Packages page.
+// Keys are the exact English strings rendered by the UI; English and Spanish
+// get the original text back unchanged. `{store}` / `{count}` are replaced by
+// the caller, so the same template serves every language.
+const PAGE_ZH: Record<string, string> = {
+  "Pre-Designed Kitchen Packages": "预设计厨房套餐",
+  "Ready-to-Customize": "可直接定制",
+  "Kitchen Packages": "厨房套餐",
+  "Kitchen Packages with {store}": "{store} 厨房套餐",
+  "Choose a pre-designed kitchen layout, customize it to fit your space, and order — all in minutes.":
+    "选择一个预设计的厨房布局，按您的空间进行定制并下单——只需几分钟。",
+  "Explore ready-to-customize complete kitchen package ideas before opening the kitchen designer.":
+    "在打开厨房设计器之前，浏览可直接定制的整套厨房套餐方案。",
+  "Explore ready-to-customize complete kitchen package ideas with {store}.":
+    "浏览 {store} 可直接定制的整套厨房套餐方案。",
+  "Unable to load kitchen packages. Please try again.": "无法加载厨房套餐，请重试。",
+  "Retry": "重试",
+  "No Kitchen Packages Yet": "暂无厨房套餐",
+  "We're working on pre-designed kitchen packages. Check back soon, or design your own kitchen from scratch.":
+    "我们正在筹备预设计的厨房套餐。请稍后再来查看，或从零开始设计您自己的厨房。",
+  "Design Your Own Kitchen": "设计您自己的厨房",
+  "{count} package available": "{count} 个套餐可选",
+  "{count} packages available": "{count} 个套餐可选",
+  "Design from Scratch": "从零开始设计",
+  "floor plan": "平面图",
+  "Floor-plan preview unavailable": "平面图预览不可用",
+  "Open this package in the Designer to review its layout.": "在设计器中打开此套餐以查看其布局。",
+  "cabinets": "个橱柜",
+  "fixture": "个配件",
+  "fixtures": "个配件",
+  "Needs affiliate refresh": "需更新联盟商价格",
+  "Loading…": "加载中…",
+  "Temporarily unavailable": "暂不可用",
+  "Customize this kitchen": "定制此厨房",
+  "Request quote": "申请报价",
+  "Loading kitchen package into designer…": "正在将厨房套餐载入设计器…",
+};
+
 export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string }) {
   const [, navigate] = useLocation();
+  const { lang } = useLanguage();
+  const z = usePageZh(PAGE_ZH);
   const affiliate = trpc.affiliates.bySlug.useQuery(
     { slug: affiliateSlug ?? "" },
     { enabled: Boolean(affiliateSlug), retry: false },
@@ -30,10 +72,12 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
   const basePath = affiliateSlug ? `/store/${affiliateSlug}` : "";
   const canonical = `${origin}${basePath}/bundles`;
   const storeName = (affiliate.data?.storeName ?? "CabinetDealz").trim().replace(/[.]+$/, "");
-  const title = affiliateSlug ? `Kitchen Packages with ${storeName}` : "Kitchen Packages";
+  const title = affiliateSlug
+    ? z("Kitchen Packages with {store}").replace("{store}", storeName)
+    : z("Kitchen Packages");
   const description = affiliateSlug
-    ? `Explore ready-to-customize complete kitchen package ideas with ${storeName}.`
-    : "Explore ready-to-customize complete kitchen package ideas before opening the kitchen designer.";
+    ? z("Explore ready-to-customize complete kitchen package ideas with {store}.").replace("{store}", storeName)
+    : z("Explore ready-to-customize complete kitchen package ideas before opening the kitchen designer.");
   const jsonLd = useMemo(() => buildKitchenPackageCollectionJsonLd({
     origin,
     path: `${basePath}/bundles`,
@@ -54,6 +98,7 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
     appendSiteName: !affiliateSlug,
     canonical,
     jsonLd,
+    lang,
   });
 
   const handleLoadBundle = (id: number) => {
@@ -61,7 +106,7 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
     const query = new URLSearchParams({ bundleId: String(id) });
     if (affiliateSlug) query.set("affiliate", affiliateSlug);
     navigate(`/design?${query.toString()}`);
-    toast.success("Loading kitchen package into designer…");
+    toast.success(z("Loading kitchen package into designer…"));
   };
 
   const designFromScratch = () => {
@@ -84,13 +129,13 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
         <div className="max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-sm font-medium mb-6">
             <PackageOpen className="h-4 w-4 text-[#d4a75a]" />
-            Pre-Designed Kitchen Packages
+            {z("Pre-Designed Kitchen Packages")}
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold mb-4">
-            Ready-to-Customize <span className="text-[#d4a75a]">Kitchen Packages</span>
+            {z("Ready-to-Customize")} <span className="text-[#d4a75a]">{z("Kitchen Packages")}</span>
           </h1>
           <p className="text-white/70 text-lg max-w-2xl mx-auto">
-            Choose a pre-designed kitchen layout, customize it to fit your space, and order — all in minutes.
+            {z("Choose a pre-designed kitchen layout, customize it to fit your space, and order — all in minutes.")}
           </p>
         </div>
       </div>
@@ -113,26 +158,29 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
         ) : bundles.isError ? (
           <div className="text-center py-20 text-muted-foreground">
             <PackageOpen className="h-12 w-12 mx-auto mb-3 opacity-30" />
-            <p>Unable to load kitchen packages. Please try again.</p>
-            <Button variant="outline" className="mt-4" onClick={() => bundles.refetch()}>Retry</Button>
+            <p>{z("Unable to load kitchen packages. Please try again.")}</p>
+            <Button variant="outline" className="mt-4" onClick={() => bundles.refetch()}>{z("Retry")}</Button>
           </div>
         ) : !bundles.data || bundles.data.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <PackageOpen className="h-16 w-16 mx-auto mb-4 opacity-20" />
-            <h2 className="text-xl font-semibold text-foreground mb-2">No Kitchen Packages Yet</h2>
+            <h2 className="text-xl font-semibold text-foreground mb-2">{z("No Kitchen Packages Yet")}</h2>
             <p className="text-sm max-w-sm mx-auto">
-              We're working on pre-designed kitchen packages. Check back soon, or design your own kitchen from scratch.
+              {z("We're working on pre-designed kitchen packages. Check back soon, or design your own kitchen from scratch.")}
             </p>
             <Button className="mt-6 gap-2 bg-[#d4a75a] hover:bg-[#c49648] text-white" onClick={designFromScratch}>
-              <Wand2 className="h-4 w-4" /> Design Your Own Kitchen
+              <Wand2 className="h-4 w-4" /> {z("Design Your Own Kitchen")}
             </Button>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between mb-6">
-              <p className="text-sm text-muted-foreground">{bundles.data.length} package{bundles.data.length !== 1 ? "s" : ""} available</p>
+              <p className="text-sm text-muted-foreground">
+                {z(bundles.data.length === 1 ? "{count} package available" : "{count} packages available")
+                  .replace("{count}", String(bundles.data.length))}
+              </p>
               <Button variant="outline" size="sm" className="gap-1.5" onClick={designFromScratch}>
-                <Wand2 className="h-3.5 w-3.5" /> Design from Scratch
+                <Wand2 className="h-3.5 w-3.5" /> {z("Design from Scratch")}
               </Button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -148,7 +196,7 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
                       <div className="absolute inset-0 flex items-center justify-center bg-white p-4">
                         <img
                           src={bundle.floorPlanImageUrl}
-                          alt={`${bundle.name} floor plan`}
+                          alt={`${bundle.name} ${z("floor plan")}`}
                           className="max-w-full max-h-full object-contain"
                           loading="lazy"
                           decoding="async"
@@ -166,8 +214,8 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
                     ) : (
                       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
                         <LayoutGrid className="h-10 w-10 opacity-30" aria-hidden="true" />
-                        <span className="text-xs font-medium">Floor-plan preview unavailable</span>
-                        <span className="text-[11px] leading-snug opacity-75">Open this package in the Designer to review its layout.</span>
+                        <span className="text-xs font-medium">{z("Floor-plan preview unavailable")}</span>
+                        <span className="text-[11px] leading-snug opacity-75">{z("Open this package in the Designer to review its layout.")}</span>
                       </div>
                     )}
                     <div className="absolute top-3 left-3 flex gap-1.5">
@@ -206,17 +254,17 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
                       {bundle.cabinetCount > 0 && (
                         <span className="flex items-center gap-1">
                           <LayoutGrid className="h-3 w-3" />
-                          {bundle.cabinetCount} cabinets
+                          {bundle.cabinetCount} {z("cabinets")}
                         </span>
                       )}
                       {bundle.fixtureCount > 0 && (
                         <span className="flex items-center gap-1">
                           <PackageOpen className="h-3 w-3" />
-                          {bundle.fixtureCount} fixture{bundle.fixtureCount === 1 ? "" : "s"}
+                          {bundle.fixtureCount} {z(bundle.fixtureCount === 1 ? "fixture" : "fixtures")}
                         </span>
                       )}
                       {bundle.currentPriceStatus !== "current" && (
-                        <Badge variant="outline" className="border-amber-500/50 bg-amber-50 text-amber-800">Needs affiliate refresh</Badge>
+                        <Badge variant="outline" className="border-amber-500/50 bg-amber-50 text-amber-800">{z("Needs affiliate refresh")}</Badge>
                       )}
                     </div>
 
@@ -227,10 +275,14 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
                         disabled={loadingId === bundle.id || bundle.currentPriceStatus !== "current"}
                       >
                         <Wand2 className="h-4 w-4" />
-                        {loadingId === bundle.id ? "Loading…" : bundle.currentPriceStatus !== "current" ? "Temporarily unavailable" : "Customize this kitchen"}
+                        {loadingId === bundle.id
+                          ? z("Loading…")
+                          : bundle.currentPriceStatus !== "current"
+                            ? z("Temporarily unavailable")
+                            : z("Customize this kitchen")}
                         <ChevronRight className="h-3.5 w-3.5 ml-auto" />
                       </Button>
-                      <Button variant="outline" className="w-full" onClick={() => navigate(affiliateSlug ? `/store/${affiliateSlug}/order` : "/order")}>Request quote</Button>
+                      <Button variant="outline" className="w-full" onClick={() => navigate(affiliateSlug ? `/store/${affiliateSlug}/order` : "/order")}>{z("Request quote")}</Button>
                     </div>
                   </div>
                 </div>

@@ -8,7 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PelicanProductCard } from "@/components/pelican/PelicanProductCard";
 import { formatPrice } from "@/lib/pelican";
 import { useSeo } from "@/hooks/useSeo";
+import { usePageZh } from "@/hooks/usePageZh";
 import { useCart } from "@/contexts/CartContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { toast } from "sonner";
@@ -40,11 +42,106 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode; category?: string
   { id: "toilets", label: "Toilets & Bidets", icon: <Droplets className="h-4 w-4" />, category: "Toilets & Bidets" },
 ];
 
+// Page-local English -> Simplified Chinese copy. Keys are the exact English
+// strings rendered by this page (plus catalog/AI fixture-type values shown in
+// the photo-match results), so English and Spanish keep their wording via
+// usePageZh. Brand names (CabinetDealz, StoneCreek) stay as-is.
+const PAGE_ZH: Record<string, string> = {
+  // Hero
+  "Modern bathroom with premium fixtures": "配备优质卫浴配件的现代浴室",
+  "StoneCreek Exclusive": "StoneCreek 独家",
+  "Plumber's Choice": "水暖工之选",
+  "Collection": "系列",
+  "Everything you need for a complete bathroom install — showers, toilets, bidets, and bath fixtures. Trade pricing, one order, one shipment.":
+    "完成整套卫浴安装所需的一切——淋浴、马桶、坐便器与卫浴配件。贸易价格，一次下单，一次发货。",
+  "Shop the Collection": "选购本系列",
+  "View StoneCreek Faucets": "查看 StoneCreek 龙头",
+
+  // Value props
+  "Complete Install Kits": "完整安装套装",
+  "One Shipment": "一次发货",
+  "Trade Pricing": "贸易价格",
+  "Pro Quality": "专业品质",
+
+  // Fixture photo match CTA
+  "Have a fixture you want to match?": "有想要匹配的卫浴配件吗？",
+  "Snap a photo of any sink, faucet, bathtub, shower, or toilet and our AI will find matching products from our catalog.":
+    "拍摄水槽、龙头、浴缸、淋浴或马桶的照片，我们的 AI 会从产品目录中找出匹配的产品。",
+  "Try Fixture Photo Match": "试用配件照片匹配",
+
+  // Products section
+  "products for your next bathroom project": "件产品，助您完成下一个卫浴项目",
+  "Loading products...": "正在加载产品…",
+  "Search products...": "搜索产品…",
+  "All Products": "全部产品",
+  "Shower & Bath": "淋浴与浴缸",
+  "Toilets & Bidets": "马桶与坐便器",
+  "No products found": "未找到产品",
+  "Try adjusting your search or filter.": "请尝试调整搜索或筛选条件。",
+
+  // Closing CTA
+  "Ready to Outfit Your Next Bathroom?": "准备好装备您的下一个浴室了吗？",
+  "Add everything you need to the cart and request a quote — we'll get you trade pricing and coordinate a single shipment.":
+    "将您所需的一切加入购物车并申请报价——我们会为您争取贸易价格，并安排一次发货。",
+  "View Cart": "查看购物车",
+  "Browse StoneCreek Faucets": "浏览 StoneCreek 龙头",
+
+  // Fixture photo match dialog
+  "Fixture Photo Match": "配件照片匹配",
+  "Upload a photo of any plumbing fixture and we'll find matching products.":
+    "上传任意卫浴配件的照片，我们会为您查找匹配的产品。",
+  "Take a photo or choose from gallery": "拍照或从相册选择",
+  "JPG/PNG, max 8MB": "JPG/PNG，最大 8MB",
+  "Uploaded fixture": "已上传的配件",
+  "Change": "更换",
+  "Identifying…": "识别中…",
+  "Find matches": "查找匹配",
+  "Add": "添加",
+  "No fixtures detected. Try a clearer photo.": "未检测到配件。请尝试更清晰的照片。",
+
+  // Fixture type labels returned by the photo matcher
+  "Fixture": "配件",
+  "sink": "水槽",
+  "faucet": "龙头",
+  "bathtub": "浴缸",
+  "shower": "淋浴",
+  "toilet": "马桶",
+  "bidet": "坐便器",
+  "shower_door": "淋浴门",
+  "shower_valve": "淋浴阀",
+  "other": "配件",
+
+  // Toast and error copy
+  "No plumbing fixtures recognized": "未识别到卫浴配件",
+  "Try a clearer photo of a sink, faucet, bathtub, shower, or toilet.":
+    "请尝试拍摄更清晰的水槽、龙头、浴缸、淋浴或马桶照片。",
+  "Identified": "已识别",
+  "fixture": "个配件",
+  "fixtures": "个配件",
+  "matched to our catalog": "件已匹配到我们的产品目录",
+  "No exact matches found": "未找到完全匹配的产品",
+  "Couldn't analyze the image": "无法分析该图片",
+  "Please choose an image file.": "请选择图片文件。",
+  "Image is too large (max 8MB)": "图片过大（最大 8MB）",
+  "No pricing available": "暂无定价",
+  "Added": "已将",
+  "to cart": "加入购物车",
+  "items to cart": "件商品加入购物车",
+};
+
 export default function PlumbersChoice() {
+  const { lang } = useLanguage();
+  const z = usePageZh(PAGE_ZH);
   useSeo({
-    title: "StoneCreek Plumber's Choice Collection | CabinetDealz",
+    title:
+      lang === "zh"
+        ? "StoneCreek 水暖工之选系列 | CabinetDealz"
+        : "StoneCreek Plumber's Choice Collection | CabinetDealz",
     description:
-      "Everything a plumber needs for a complete bathroom install — showers, toilets, bidets, and bath fixtures. Trade pricing, one order, one shipment.",
+      lang === "zh"
+        ? "水暖工完成整套卫浴安装所需的一切——淋浴、马桶、坐便器与卫浴配件。贸易价格，一次下单，一次发货。"
+        : "Everything a plumber needs for a complete bathroom install — showers, toilets, bidets, and bath fixtures. Trade pricing, one order, one shipment.",
+    lang,
   });
 
   const [activeTab, setActiveTab] = useState<TabId>("all");
@@ -66,24 +163,24 @@ export default function PlumbersChoice() {
       setFixtureMatches(res.matches as any[]);
       const { identified, matched } = res.summary;
       if (identified === 0) {
-        toast.error("No plumbing fixtures recognized", {
-          description: "Try a clearer photo of a sink, faucet, bathtub, shower, or toilet.",
+        toast.error(z("No plumbing fixtures recognized"), {
+          description: z("Try a clearer photo of a sink, faucet, bathtub, shower, or toilet."),
         });
       } else {
-        toast.success(`Identified ${identified} fixture${identified === 1 ? "" : "s"}`, {
-          description: matched > 0 ? `${matched} matched to our catalog` : "No exact matches found",
+        toast.success(`${z("Identified")} ${identified} ${z(identified === 1 ? "fixture" : "fixtures")}`, {
+          description: matched > 0 ? `${matched} ${z("matched to our catalog")}` : z("No exact matches found"),
         });
       }
     },
     onError: (err) => {
-      toast.error("Couldn't analyze the image", { description: err.message });
+      toast.error(z("Couldn't analyze the image"), { description: err.message });
     },
   });
 
   async function onFixturePick(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) { toast.error("Please choose an image file."); return; }
-    if (file.size > 8 * 1024 * 1024) { toast.error("Image is too large (max 8MB)"); return; }
+    if (!file.type.startsWith("image/")) { toast.error(z("Please choose an image file.")); return; }
+    if (file.size > 8 * 1024 * 1024) { toast.error(z("Image is too large (max 8MB)")); return; }
     const fr = new FileReader();
     fr.onload = () => {
       const url = String(fr.result);
@@ -101,7 +198,7 @@ export default function PlumbersChoice() {
   }
 
   function addFixtureToCart(m: any) {
-    if (!m.product?.sellPrice) { toast.error("No pricing available"); return; }
+    if (!m.product?.sellPrice) { toast.error(z("No pricing available")); return; }
     const res = addItem({
       masterCode: m.product.pelicanCode || `PEL-${m.product.id}`,
       name: m.product.name,
@@ -114,7 +211,7 @@ export default function PlumbersChoice() {
       imageUrl: m.product.imageUrl ?? null,
       category: m.product.category,
     });
-    if (res.ok) toast.success(`Added ${m.product.name} to cart`);
+    if (res.ok) toast.success(`${z("Added")} ${m.product.name} ${z("to cart")}`);
   }
 
   function resetFixtureModal() {
@@ -184,7 +281,7 @@ export default function PlumbersChoice() {
         added++;
       }
     }
-    if (added > 0) toast.success(`Added ${added} items to cart`);
+    if (added > 0) toast.success(`${z("Added")} ${added} ${z("items to cart")}`);
   };
 
   return (
@@ -194,7 +291,7 @@ export default function PlumbersChoice() {
         <div className="absolute inset-0">
           <img
             src={HERO_IMG}
-            alt="Modern bathroom with premium fixtures"
+            alt={z("Modern bathroom with premium fixtures")}
             className="h-full w-full object-cover opacity-40"
             fetchPriority="high"
             decoding="async"
@@ -205,20 +302,20 @@ export default function PlumbersChoice() {
           <div className="max-w-2xl">
             <Badge className="mb-4 bg-[var(--color-gold)]/20 text-[var(--color-gold)] border-[var(--color-gold)]/30 hover:bg-[var(--color-gold)]/30">
               <Star className="h-3 w-3 mr-1 fill-current" />
-              StoneCreek Exclusive
+              {z("StoneCreek Exclusive")}
             </Badge>
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-serif font-bold text-white leading-tight">
-              <EditableText pageKey="plumbers-choice" field="hero_title" defaultValue="Plumber's Choice">
+              <EditableText pageKey="plumbers-choice" field="hero_title" defaultValue={z("Plumber's Choice")}>
                 {(v) => <>{v}</>}
               </EditableText>
               <span className="block text-[var(--color-gold)]">
-                <EditableText pageKey="plumbers-choice" field="hero_title_accent" defaultValue="Collection">
+                <EditableText pageKey="plumbers-choice" field="hero_title_accent" defaultValue={z("Collection")}>
                   {(v) => <>{v}</>}
                 </EditableText>
               </span>
             </h1>
             <p className="mt-4 text-lg md:text-xl text-white/80 leading-relaxed max-w-xl">
-              <EditableText pageKey="plumbers-choice" field="hero_subtitle" defaultValue="Everything you need for a complete bathroom install — showers, toilets, bidets, and bath fixtures. Trade pricing, one order, one shipment." multiline>
+              <EditableText pageKey="plumbers-choice" field="hero_subtitle" defaultValue={z("Everything you need for a complete bathroom install — showers, toilets, bidets, and bath fixtures. Trade pricing, one order, one shipment.")} multiline>
                 {(v) => <>{v}</>}
               </EditableText>
             </p>
@@ -228,7 +325,7 @@ export default function PlumbersChoice() {
                 className="bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]/90 font-semibold"
                 onClick={() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth" })}
               >
-                Shop the Collection
+                {z("Shop the Collection")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
               <Button
@@ -237,7 +334,7 @@ export default function PlumbersChoice() {
                 className="border-white/30 text-white hover:bg-white/10"
                 asChild
               >
-                <Link href="/stonecreek">View StoneCreek Faucets</Link>
+                <Link href="/stonecreek">{z("View StoneCreek Faucets")}</Link>
               </Button>
             </div>
           </div>
@@ -256,7 +353,7 @@ export default function PlumbersChoice() {
             ].map((item) => (
               <div key={item.label} className="flex items-center gap-2 text-sm font-medium text-foreground/80">
                 <span className="text-[var(--color-gold)]">{item.icon}</span>
-                {item.label}
+                {z(item.label)}
               </div>
             ))}
           </div>
@@ -271,9 +368,9 @@ export default function PlumbersChoice() {
               <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             </div>
             <div className="flex-1 text-center md:text-left">
-              <h3 className="text-lg font-semibold">Have a fixture you want to match?</h3>
+              <h3 className="text-lg font-semibold">{z("Have a fixture you want to match?")}</h3>
               <p className="text-sm text-muted-foreground mt-0.5">
-                Snap a photo of any sink, faucet, bathtub, shower, or toilet and our AI will find matching products from our catalog.
+                {z("Snap a photo of any sink, faucet, bathtub, shower, or toilet and our AI will find matching products from our catalog.")}
               </p>
             </div>
             <Button
@@ -283,7 +380,7 @@ export default function PlumbersChoice() {
                 setFixtureModalOpen(true);
               }}
             >
-              Try Fixture Photo Match
+              {z("Try Fixture Photo Match")}
               <Camera className="ml-2 h-4 w-4" />
             </Button>
           </div>
@@ -295,18 +392,18 @@ export default function PlumbersChoice() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl md:text-3xl font-serif font-bold">
-              Shop the Collection
+              {z("Shop the Collection")}
             </h2>
             <p className="text-muted-foreground mt-1">
               {allProducts.length > 0
-                ? `${allProducts.length} products for your next bathroom project`
-                : "Loading products..."}
+                ? `${allProducts.length} ${z("products for your next bathroom project")}`
+                : z("Loading products...")}
             </p>
           </div>
           <div className="relative w-full md:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search products..."
+              placeholder={z("Search products...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -325,7 +422,7 @@ export default function PlumbersChoice() {
               className={activeTab === tab.id ? "bg-[var(--color-navy)] text-white" : ""}
             >
               {tab.icon}
-              <span className="ml-1.5">{tab.label}</span>
+              <span className="ml-1.5">{z(tab.label)}</span>
               {!isLoading && (
                 <Badge variant="secondary" className="ml-2 text-xs">
                   {tab.id === "all"
@@ -347,8 +444,8 @@ export default function PlumbersChoice() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-16">
             <ShowerHead className="mx-auto h-12 w-12 text-muted-foreground/40" />
-            <p className="mt-4 text-lg font-medium text-muted-foreground">No products found</p>
-            <p className="text-sm text-muted-foreground/70">Try adjusting your search or filter.</p>
+            <p className="mt-4 text-lg font-medium text-muted-foreground">{z("No products found")}</p>
+            <p className="text-sm text-muted-foreground/70">{z("Try adjusting your search or filter.")}</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -363,11 +460,10 @@ export default function PlumbersChoice() {
       <section className="bg-[var(--color-navy)] py-16">
         <div className="container text-center">
           <h2 className="text-2xl md:text-3xl font-serif font-bold text-white">
-            Ready to Outfit Your Next Bathroom?
+            {z("Ready to Outfit Your Next Bathroom?")}
           </h2>
           <p className="mt-3 text-white/70 max-w-lg mx-auto">
-            Add everything you need to the cart and request a quote — we'll get you trade pricing
-            and coordinate a single shipment.
+            {z("Add everything you need to the cart and request a quote — we'll get you trade pricing and coordinate a single shipment.")}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button
@@ -377,7 +473,7 @@ export default function PlumbersChoice() {
             >
               <Link href="/cart">
                 <ShoppingCart className="mr-2 h-4 w-4" />
-                View Cart
+                {z("View Cart")}
               </Link>
             </Button>
             <Button
@@ -386,7 +482,7 @@ export default function PlumbersChoice() {
               className="border-white/30 text-white hover:bg-white/10"
               asChild
             >
-              <Link href="/stonecreek">Browse StoneCreek Faucets</Link>
+              <Link href="/stonecreek">{z("Browse StoneCreek Faucets")}</Link>
             </Button>
           </div>
         </div>
@@ -398,10 +494,10 @@ export default function PlumbersChoice() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Camera className="h-5 w-5 text-primary" />
-              Fixture Photo Match
+              {z("Fixture Photo Match")}
             </DialogTitle>
             <DialogDescription>
-              Upload a photo of any plumbing fixture and we'll find matching products.
+              {z("Upload a photo of any plumbing fixture and we'll find matching products.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -422,23 +518,23 @@ export default function PlumbersChoice() {
                 className="w-full border-2 border-dashed border-border rounded-xl py-10 flex flex-col items-center justify-center gap-2 hover:border-primary/60 hover:bg-muted/40 transition-colors"
               >
                 <Upload className="h-7 w-7 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">Take a photo or choose from gallery</span>
-                <span className="text-xs text-muted-foreground">JPG/PNG, max 8MB</span>
+                <span className="text-sm text-muted-foreground">{z("Take a photo or choose from gallery")}</span>
+                <span className="text-xs text-muted-foreground">{z("JPG/PNG, max 8MB")}</span>
               </button>
             ) : (
               <div className="space-y-3">
                 <div className="relative rounded-lg overflow-hidden border bg-muted/30">
-                  <img src={fixturePreview} alt="Uploaded fixture" className="max-h-52 w-full object-contain" decoding="async" />
+                  <img src={fixturePreview} alt={z("Uploaded fixture")} className="max-h-52 w-full object-contain" decoding="async" />
                 </div>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => fixtureFileRef.current?.click()}>
-                    <ImageIcon className="h-3.5 w-3.5 mr-1" /> Change
+                    <ImageIcon className="h-3.5 w-3.5 mr-1" /> {z("Change")}
                   </Button>
                   <Button size="sm" onClick={runFixtureIdentify} disabled={fixtureIdentifyMut.isPending}>
                     {fixtureIdentifyMut.isPending ? (
-                      <><Spinner className="h-3.5 w-3.5 mr-1" /> Identifying…</>
+                      <><Spinner className="h-3.5 w-3.5 mr-1" /> {z("Identifying…")}</>
                     ) : (
-                      <><Camera className="h-3.5 w-3.5 mr-1" /> Find matches</>
+                      <><Camera className="h-3.5 w-3.5 mr-1" /> {z("Find matches")}</>
                     )}
                   </Button>
                 </div>
@@ -463,7 +559,7 @@ export default function PlumbersChoice() {
                       )}
                     </div>
                     <Button size="sm" onClick={() => addFixtureToCart(m)}>
-                      <ShoppingCart className="h-3.5 w-3.5 mr-1" /> Add
+                      <ShoppingCart className="h-3.5 w-3.5 mr-1" /> {z("Add")}
                     </Button>
                   </div>
                 ))}
@@ -471,13 +567,13 @@ export default function PlumbersChoice() {
                   <div key={`fu-${i}`} className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-2.5">
                     <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <span className="text-sm font-medium">{m.fixture?.type || "Fixture"}</span>
+                      <span className="text-sm font-medium">{z(m.fixture?.type || "Fixture")}</span>
                       <p className="text-xs text-muted-foreground">{m.reason}</p>
                     </div>
                   </div>
                 ))}
                 {fixtureMatches.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-4">No fixtures detected. Try a clearer photo.</p>
+                  <p className="text-sm text-muted-foreground text-center py-4">{z("No fixtures detected. Try a clearer photo.")}</p>
                 )}
               </div>
             )}

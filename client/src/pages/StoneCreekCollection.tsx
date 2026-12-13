@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSeo } from "@/hooks/useSeo";
+import { usePageZh } from "@/hooks/usePageZh";
 import { formatPrice } from "@/lib/pelican";
 import { pelicanSinkCatalogDescription, pelicanSinkCatalogFactLine, pelicanSinkFinishLabel, pelicanSinkSeriesLabel, withPelicanSinkCatalogCopy } from "@/lib/pelicanSinkCatalogDescriptions";
 import { requestSurfaceHandoff } from "@/lib/surfaceSelection";
@@ -13,6 +14,7 @@ import { toast } from "sonner";
 import { Droplets, ShowerHead, ChefHat, ArrowRight, Sparkles, PaintBucket, ShoppingCart } from "lucide-react";
 import { EditableText } from "@/components/admin/EditableText";
 import { useCart } from "@/contexts/CartContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const HERO_KITCHEN = "/manus-storage/legacy-cdn/stonecreek-kitchen-hero-GNgNkcBRXKeBwSEoXrBMBg.webp";
 const HERO_BATH = "/manus-storage/legacy-cdn/stonecreek-bath-hero-fCp9GA4H5XXQNmpgUdMiWg.webp";
@@ -21,6 +23,70 @@ const HERO_DETAIL = "/manus-storage/legacy-cdn/stonecreek-lifestyle-detail-ksbNi
 type FaucetTab = "kitchen" | "bathroom" | "sinks";
 const FINISHES = ["All", "Matte Black", "Brushed Nickel", "Chrome", "Brushed Gold", "Oil Rubbed Bronze"] as const;
 type Finish = (typeof FINISHES)[number];
+
+// Page-local English -> Simplified Chinese copy. The keys are the exact English
+// strings rendered by this page, so English and Spanish keep their original
+// wording via usePageZh. Brand names (CabinetDealz, StoneCreek) stay as-is.
+const PAGE_ZH: Record<string, string> = {
+  // Hero
+  "StoneCreek Collection": "StoneCreek 系列",
+  "Exclusive Collection": "独家系列",
+  "Premium Sinks & Faucets": "优质水槽与龙头",
+  "Solid brass construction. Precision ceramic cartridges. Lead-free and backed by a lifetime warranty. Designed for kitchens and bathrooms that demand more.":
+    "全黄铜结构，精密陶瓷阀芯，无铅认证，并享有终身保修。专为对品质有更高要求的厨房与浴室打造。",
+  "Kitchen Faucets": "厨房龙头",
+  "Bathroom Faucets": "浴室龙头",
+  "Sinks": "水槽",
+
+  // Feature strip
+  "Solid Brass Construction": "全黄铜结构",
+  "Ceramic Disc Cartridge": "陶瓷阀芯",
+  "Lead-Free Certified": "无铅认证",
+  "Lifetime Warranty": "终身保修",
+  "5 Premium Finishes": "5 种优质饰面",
+
+  // Finish filter and finish badges
+  "Finish:": "饰面：",
+  "All": "全部",
+  "Matte Black": "哑光黑",
+  "Brushed Nickel": "拉丝镍",
+  "Chrome": "镀铬",
+  "Brushed Gold": "拉丝金",
+  "Oil Rubbed Bronze": "油磨青铜",
+  "Other": "其他",
+  "Bone White": "骨白",
+  "White": "白色",
+  "Matte Grey": "哑光灰",
+  "Gloss Black": "亮黑",
+  "White (Foam Lined Box)": "白色（泡沫内衬包装）",
+
+  // Product grid
+  "No sinks available.": "暂无可选水槽。",
+  "No faucets match this filter.": "没有符合此筛选条件的龙头。",
+  "Sink Collection": "水槽系列",
+  "Series": "系列",
+  "option": "个选项",
+  "options": "个选项",
+
+  // Lifestyle section
+  "Built for the Way You Live": "为您的日常生活而造",
+  "Every StoneCreek faucet is engineered from solid brass with precision ceramic disc cartridges for smooth, drip-free operation that lasts a lifetime. Our finishes are applied using advanced PVD coating technology, resisting tarnish, corrosion, and fingerprints day after day.":
+    "每一款 StoneCreek 龙头均采用全黄铜打造，配备精密陶瓷阀芯，操作顺滑、滴水不漏，经久耐用。饰面采用先进的 PVD 镀膜工艺，日复一日抵御失去光泽、腐蚀与指纹。",
+  "Available in Matte Black, Brushed Nickel, Chrome, Brushed Gold, and Oil Rubbed Bronze — each finish is designed to complement your cabinet hardware and countertop selections seamlessly.":
+    "提供哑光黑、拉丝镍、镀铬、拉丝金与油磨青铜五种饰面——每种饰面都能与您的橱柜五金和台面选择自然搭配。",
+  "Add to Your Design": "加入您的设计",
+  "StoneCreek faucet in use": "使用中的 StoneCreek 龙头",
+
+  // Product card actions and notices
+  "will be added to your design": "将添加到您的设计中",
+  "Added": "已将",
+  "to cart": "加入购物车",
+  "View Cart": "查看购物车",
+  "Contact for pricing": "联系获取价格",
+  "Save": "优惠",
+  "Add to Cart": "加入购物车",
+  "Design": "设计",
+};
 
 function finishFromName(name: string): string {
   if (name.includes("Matte Black")) return "Matte Black";
@@ -39,6 +105,8 @@ function seriesFromName(name: string): string {
 
 export default function StoneCreekCollection() {
   const [, navigate] = useLocation();
+  const { lang } = useLanguage();
+  const z = usePageZh(PAGE_ZH);
   const [tab, setTab] = useState<FaucetTab>("kitchen");
   const [finish, setFinish] = useState<Finish>("All");
 
@@ -61,14 +129,20 @@ export default function StoneCreekCollection() {
       },
       layout: "l-shape",
     });
-    toast.success(`${product.name} will be added to your design`);
+    toast.success(`${product.name} ${z("will be added to your design")}`);
     navigate("/design");
   };
 
   useSeo({
-    title: "StoneCreek Collection — Premium Sinks & Faucets | CabinetDealz",
+    title:
+      lang === "zh"
+        ? "StoneCreek 系列 — 优质水槽与龙头 | CabinetDealz"
+        : "StoneCreek Collection — Premium Sinks & Faucets | CabinetDealz",
     description:
-      "Discover the StoneCreek collection of premium kitchen and bathroom faucets. Solid brass construction, ceramic cartridges, lifetime warranty. Available in 5 finishes.",
+      lang === "zh"
+        ? "探索 StoneCreek 优质厨房与浴室龙头系列。全黄铜结构、陶瓷阀芯、终身保修，提供 5 种饰面。"
+        : "Discover the StoneCreek collection of premium kitchen and bathroom faucets. Solid brass construction, ceramic cartridges, lifetime warranty. Available in 5 finishes.",
+    lang,
   });
 
   // Exact subcategory per room. A shared "Faucets" or "Sinks" value is not used,
@@ -170,7 +244,7 @@ export default function StoneCreekCollection() {
         <div className="absolute inset-0">
           <img
             src={tab === "kitchen" ? HERO_KITCHEN : HERO_BATH}
-            alt="StoneCreek Collection"
+            alt={z("StoneCreek Collection")}
             className="h-full w-full object-cover transition-opacity duration-700"
             fetchPriority="high"
             decoding="async"
@@ -180,7 +254,7 @@ export default function StoneCreekCollection() {
         <div className="container relative z-10 flex h-full flex-col justify-center">
           <div className="max-w-xl">
             <Badge variant="secondary" className="mb-4 bg-white/10 text-white backdrop-blur-sm border-white/20">
-              <Sparkles className="mr-1 h-3 w-3" /> Exclusive Collection
+              <Sparkles className="mr-1 h-3 w-3" /> {z("Exclusive Collection")}
             </Badge>
             <h1 className="text-5xl font-bold tracking-tight text-white md:text-6xl">
               <EditableText pageKey="stonecreek" field="hero_title" defaultValue="StoneCreek">
@@ -188,12 +262,12 @@ export default function StoneCreekCollection() {
               </EditableText>
             </h1>
             <p className="mt-2 text-lg text-white/80 font-light">
-              <EditableText pageKey="stonecreek" field="hero_tagline" defaultValue="Premium Sinks & Faucets">
+              <EditableText pageKey="stonecreek" field="hero_tagline" defaultValue={z("Premium Sinks & Faucets")}>
                 {(v) => <>{v}</>}
               </EditableText>
             </p>
             <p className="mt-4 text-base text-white/70 max-w-md leading-relaxed">
-              <EditableText pageKey="stonecreek" field="hero_subtitle" defaultValue="Solid brass construction. Precision ceramic cartridges. Lead-free and backed by a lifetime warranty. Designed for kitchens and bathrooms that demand more." multiline>
+              <EditableText pageKey="stonecreek" field="hero_subtitle" defaultValue={z("Solid brass construction. Precision ceramic cartridges. Lead-free and backed by a lifetime warranty. Designed for kitchens and bathrooms that demand more.")} multiline>
                 {(v) => <>{v}</>}
               </EditableText>
             </p>
@@ -204,7 +278,7 @@ export default function StoneCreekCollection() {
                 onClick={() => setTab("kitchen")}
                 className={tab === "kitchen" ? "" : "border-white/30 text-white hover:bg-white/10"}
               >
-                <ChefHat className="mr-2 h-4 w-4" /> Kitchen Faucets
+                <ChefHat className="mr-2 h-4 w-4" /> {z("Kitchen Faucets")}
               </Button>
               <Button
                 size="lg"
@@ -212,7 +286,7 @@ export default function StoneCreekCollection() {
                 onClick={() => setTab("bathroom")}
                 className={tab === "bathroom" ? "" : "border-white/30 text-white hover:bg-white/10"}
               >
-                <ShowerHead className="mr-2 h-4 w-4" /> Bathroom Faucets
+                <ShowerHead className="mr-2 h-4 w-4" /> {z("Bathroom Faucets")}
               </Button>
               <Button
                 size="lg"
@@ -220,7 +294,7 @@ export default function StoneCreekCollection() {
                 onClick={() => setTab("sinks")}
                 className={tab === "sinks" ? "" : "border-white/30 text-white hover:bg-white/10"}
               >
-                <Droplets className="mr-2 h-4 w-4" /> Sinks
+                <Droplets className="mr-2 h-4 w-4" /> {z("Sinks")}
               </Button>
             </div>
           </div>
@@ -232,23 +306,23 @@ export default function StoneCreekCollection() {
         <div className="container flex flex-wrap items-center justify-center gap-8 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-primary" />
-            <span>Solid Brass Construction</span>
+            <span>{z("Solid Brass Construction")}</span>
           </div>
           <div className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-primary" />
-            <span>Ceramic Disc Cartridge</span>
+            <span>{z("Ceramic Disc Cartridge")}</span>
           </div>
           <div className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-primary" />
-            <span>Lead-Free Certified</span>
+            <span>{z("Lead-Free Certified")}</span>
           </div>
           <div className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-primary" />
-            <span>Lifetime Warranty</span>
+            <span>{z("Lifetime Warranty")}</span>
           </div>
           <div className="flex items-center gap-2">
             <Droplets className="h-4 w-4 text-primary" />
-            <span>5 Premium Finishes</span>
+            <span>{z("5 Premium Finishes")}</span>
           </div>
         </div>
       </section>
@@ -257,7 +331,7 @@ export default function StoneCreekCollection() {
       <section className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur-sm py-4">
         <div className="container">
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap mr-2">Finish:</span>
+            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap mr-2">{z("Finish:")}</span>
             {FINISHES.map((f) => (
               <Button
                 key={f}
@@ -266,7 +340,7 @@ export default function StoneCreekCollection() {
                 onClick={() => setFinish(f)}
                 className="whitespace-nowrap"
               >
-                {f}
+                {z(f)}
               </Button>
             ))}
           </div>
@@ -286,7 +360,7 @@ export default function StoneCreekCollection() {
             <div className="py-20 text-center">
               <Droplets className="mx-auto h-12 w-12 text-muted-foreground/40" />
               <p className="mt-4 text-muted-foreground">
-                {tab === "sinks" ? "No sinks available." : "No faucets match this filter."}
+                {tab === "sinks" ? z("No sinks available.") : z("No faucets match this filter.")}
               </p>
             </div>
           ) : (
@@ -295,10 +369,10 @@ export default function StoneCreekCollection() {
                 <div key={series}>
                   <div className="mb-6 flex items-baseline gap-3">
                     <h2 className="text-2xl font-semibold tracking-tight">
-                      {series} {tab === "sinks" ? "Sink Collection" : "Series"}
+                      {series} {tab === "sinks" ? z("Sink Collection") : z("Series")}
                     </h2>
                     <span className="text-sm text-muted-foreground">
-                      {items.length} {items.length === 1 ? "option" : "options"}
+                      {items.length} {z(items.length === 1 ? "option" : "options")}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -318,29 +392,24 @@ export default function StoneCreekCollection() {
         <div className="container grid gap-8 md:grid-cols-2 items-center">
           <div>
             <h2 className="text-3xl font-bold tracking-tight">
-              Built for the Way You Live
+              {z("Built for the Way You Live")}
             </h2>
             <p className="mt-4 text-muted-foreground leading-relaxed">
-              Every StoneCreek faucet is engineered from solid brass with precision ceramic disc
-              cartridges for smooth, drip-free operation that lasts a lifetime. Our finishes are
-              applied using advanced PVD coating technology, resisting tarnish, corrosion, and
-              fingerprints day after day.
+              {z("Every StoneCreek faucet is engineered from solid brass with precision ceramic disc cartridges for smooth, drip-free operation that lasts a lifetime. Our finishes are applied using advanced PVD coating technology, resisting tarnish, corrosion, and fingerprints day after day.")}
             </p>
             <p className="mt-4 text-muted-foreground leading-relaxed">
-              Available in Matte Black, Brushed Nickel, Chrome, Brushed Gold, and Oil Rubbed
-              Bronze — each finish is designed to complement your cabinet hardware and countertop
-              selections seamlessly.
+              {z("Available in Matte Black, Brushed Nickel, Chrome, Brushed Gold, and Oil Rubbed Bronze — each finish is designed to complement your cabinet hardware and countertop selections seamlessly.")}
             </p>
             <Link href="/design">
               <Button className="mt-6" size="lg">
-                Add to Your Design <ArrowRight className="ml-2 h-4 w-4" />
+                {z("Add to Your Design")} <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
           </div>
           <div className="overflow-hidden rounded-2xl shadow-xl">
             <img
               src={HERO_DETAIL}
-              alt="StoneCreek faucet in use"
+              alt={z("StoneCreek faucet in use")}
               className="h-full w-full object-cover"
               loading="lazy"
               decoding="async"
@@ -353,6 +422,7 @@ export default function StoneCreekCollection() {
 }
 
 function StoneCreekCard({ product, onAddToDesign }: { product: any; onAddToDesign: (p: any) => void }) {
+  const z = usePageZh(PAGE_ZH);
   const catalogDescription = pelicanSinkCatalogDescription(product.pelicanCode) ?? product.description;
   const catalogFactLine = pelicanSinkCatalogFactLine(product.pelicanCode);
   const finish = finishFromName(product.name ?? "") !== "Other"
@@ -390,8 +460,8 @@ function StoneCreekCard({ product, onAddToDesign }: { product: any; onAddToDesig
       category: product.category ?? "Sinks & Faucets",
     });
     if (res.ok) {
-      toast.success(`Added ${product.name} to cart`, {
-        action: { label: "View Cart", onClick: () => navigate("/cart") },
+      toast.success(`${z("Added")} ${product.name} ${z("to cart")}`, {
+        action: { label: z("View Cart"), onClick: () => navigate("/cart") },
       });
     }
   };
@@ -414,11 +484,11 @@ function StoneCreekCard({ product, onAddToDesign }: { product: any; onAddToDesig
             </div>
           )}
           <Badge className="absolute top-2 left-2 bg-black/70 text-white text-[10px] backdrop-blur-sm">
-            {finish}
+            {z(finish)}
           </Badge>
           {savePct != null && savePct > 0 && (
             <Badge className="absolute right-2 top-2 bg-emerald-600 text-white hover:bg-emerald-600 text-[10px]">
-              Save {savePct}%
+              {z("Save")} {savePct}%
             </Badge>
           )}
         </div>
@@ -449,7 +519,7 @@ function StoneCreekCard({ product, onAddToDesign }: { product: any; onAddToDesig
                 )}
               </div>
             ) : (
-              <span className="text-xs text-muted-foreground">Contact for pricing</span>
+              <span className="text-xs text-muted-foreground">{z("Contact for pricing")}</span>
             )}
             <div className="flex gap-1">
               <Button
@@ -458,7 +528,7 @@ function StoneCreekCard({ product, onAddToDesign }: { product: any; onAddToDesig
                 className="text-xs h-7 px-2"
                 onClick={handleAddToCart}
                 disabled={!product.sellPrice}
-                title="Add to Cart"
+                title={z("Add to Cart")}
               >
                 <ShoppingCart className="h-3 w-3" />
               </Button>
@@ -472,7 +542,7 @@ function StoneCreekCard({ product, onAddToDesign }: { product: any; onAddToDesig
                   onAddToDesign(product);
                 }}
               >
-                <PaintBucket className="mr-1 h-3 w-3" /> Design
+                <PaintBucket className="mr-1 h-3 w-3" /> {z("Design")}
               </Button>
             </div>
           </div>
