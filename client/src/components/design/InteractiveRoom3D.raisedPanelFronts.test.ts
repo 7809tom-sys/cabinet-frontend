@@ -255,6 +255,68 @@ describe("painted finishes render solid", () => {
   });
 });
 
+describe("one finish across a raised DLC door", () => {
+  it("shades the face frame and the bevel from the door face instead of a second solid", () => {
+    const load = vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(((() => new THREE.Texture()) as unknown) as THREE.TextureLoader["load"]);
+    try {
+      const root = new THREE.Group();
+      addCabinet(
+        root,
+        baseSku(),
+        null,
+        {},
+        144,
+        120,
+        "#c08a4e",
+        "#f8f8f6",
+        RAISED_WOOD_PROFILE as never,
+        undefined,
+        "/textures/dlc-fr26/grain/dark-caramel.png",
+        undefined,
+        {
+          drawerSampleUrl: "/textures/dlc-fr26/grain/dark-caramel-drawer.png",
+          faceSourceKind: "split",
+          faceCrop: {
+            slug: "dark-caramel",
+            grainUrl: "/textures/dlc-fr26/grain/dark-caramel.png",
+            solidColor: "#6a4631",
+            tintHex: "#cab18d",
+            faceTileIn: [6.45, 12.2],
+            faceTileDrawerIn: [4.37, 5.99],
+            doorSize: [139, 239],
+            drawerSize: [139, 61],
+            drawerSolidColor: null,
+          } as never,
+        },
+      );
+      const meshes: Mesh[] = [];
+      root.traverse((node) => {
+        if ((node as Mesh).isMesh) meshes.push(node as Mesh);
+      });
+      const frames = meshes.filter((mesh) => mesh.userData.cabinetFaceFrame === true);
+      expect(frames.length).toBeGreaterThan(0);
+      // A face frame left on the raw catalog hex is the light band around two
+      // dark DLC doors. It must take the same appearance as the box and fronts.
+      for (const frame of frames) {
+        const material = frontMaterial(frame);
+        expect(material?.map, "face frame takes the door appearance").not.toBeNull();
+        expect(material?.toneMapped, "face frame follows the door tone map").toBe(false);
+      }
+      const bevel = meshes.find((mesh) => mesh.userData.raisedPanelBevel === true)!;
+      const center = meshes.find((mesh) => mesh.userData.raisedCenterPanel === true)!;
+      const bevelMaterial = frontMaterial(bevel)!;
+      const centerMaterial = frontMaterial(center)!;
+      // The bevel is the molding between the frame and the raised center. On a
+      // tone-mapped bevel it rendered brighter than the panel, so the raised
+      // center looked recessed.
+      expect(bevelMaterial.toneMapped).toBe(centerMaterial.toneMapped);
+      expect(bevelMaterial.color.getHexString()).toBe("6a4631");
+    } finally {
+      load.mockRestore();
+    }
+  });
+});
+
 describe("the door photo does not leak onto carcass surfaces", () => {
   it("keeps sides, tops, bottoms, and end skins on the same door appearance as the fronts", () => {
     const load = vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation((((url: string) => {

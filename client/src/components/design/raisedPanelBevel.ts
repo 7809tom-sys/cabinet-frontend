@@ -61,6 +61,7 @@ type Vec3 = [number, number, number];
 type RGB = [number, number, number];
 
 const bevelGeometryCache = new Map<string, THREE.BufferGeometry>();
+const steppedGeometryCache = new Map<string, THREE.BufferGeometry>();
 const grooveGeometryCache = new Map<string, THREE.BufferGeometry>();
 const boxGeometryCache = new Map<string, THREE.BoxGeometry>();
 const bevelMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -139,6 +140,88 @@ export function createSlopedRaisedPanelBevelGeometry(
   return geometry;
 }
 
+export type SteppedMoldingStep = {
+  /** Distance in from the frame opening, in scene feet. */
+  inset: number;
+  /** Face height above the door plane, in scene feet. */
+  z: number;
+};
+
+/**
+ * Multi-step molding band: concentric rectangles joined by trapezoids, from the
+ * frame opening down through the cove/ogee steps, across the groove and up the
+ * shallow bevel to the panel field. One geometry for the whole band so the
+ * moldings cannot z-fight each other.
+ */
+export function createSteppedRaisedPanelGeometry(
+  outerWidth: number,
+  outerHeight: number,
+  steps: readonly SteppedMoldingStep[],
+): THREE.BufferGeometry {
+  const key = [outerWidth, outerHeight, ...steps.flatMap((step) => [step.inset, step.z])].map(quantize).join("|");
+  const cached = steppedGeometryCache.get(key);
+  if (cached) return cached;
+
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const top: RGB = [1, 1, 1];
+  const left: RGB = [0.8, 0.8, 0.8];
+  const right: RGB = [0.46, 0.46, 0.46];
+  const bottom: RGB = [0.34, 0.34, 0.34];
+  const rect = (step: SteppedMoldingStep) => {
+    const halfWidth = Math.max(0.004, outerWidth / 2 - step.inset);
+    const halfHeight = Math.max(0.004, outerHeight / 2 - step.inset);
+    return { l: -halfWidth, r: halfWidth, b: -halfHeight, t: halfHeight, z: step.z };
+  };
+  for (let index = 0; index < steps.length - 1; index += 1) {
+    const a = rect(steps[index]!);
+    const b = rect(steps[index + 1]!);
+    pushQuad(positions, colors, [a.l, a.t, a.z], [a.r, a.t, a.z], [b.r, b.t, b.z], [b.l, b.t, b.z], top);
+    pushQuad(positions, colors, [a.l, a.b, a.z], [a.r, a.b, a.z], [b.r, b.b, b.z], [b.l, b.b, b.z], bottom);
+    pushQuad(positions, colors, [a.l, a.t, a.z], [b.l, b.t, b.z], [b.l, b.b, b.z], [a.l, a.b, a.z], left);
+    pushQuad(positions, colors, [a.r, a.t, a.z], [b.r, b.t, b.z], [b.r, b.b, b.z], [a.r, a.b, a.z], right);
+  }
+  const geometry = geometryFrom(positions, colors);
+  steppedGeometryCache.set(key, geometry);
+  return geometry;
+}
+
+/**
+ * The stepped cove/ogee band the catalog raised doors actually carry: a proud
+ * flat, a shoulder, a second flat, the groove, and the shallow bevel to the
+ * panel field. The panel field sits just under the frame face, which is how a
+ * real raised panel reads; the old single bevel rose 0.45 in above the frame.
+ */
+export function steppedRaisedPanelProfile(
+  outerWidth: number,
+  outerHeight: number,
+  bevelWidth: number,
+): { steps: SteppedMoldingStep[]; panelWidth: number; panelHeight: number; panelFieldZ: number } | null {
+  const available = Math.min(outerWidth, outerHeight) * 0.5 - 0.02;
+  if (available <= bevelWidth + 0.015) return null;
+  const molding = Math.min(0.64 * INCH, available - bevelWidth);
+  if (molding < 0.12 * INCH) return null;
+  const scale = molding / (0.64 * INCH);
+  const inset = (inches: number) => inches * INCH * scale;
+  const steps: SteppedMoldingStep[] = [
+    { inset: 0, z: 0.012 },
+    { inset: inset(0.12), z: 0.022 },
+    { inset: inset(0.34), z: 0.022 },
+    { inset: inset(0.38), z: 0.006 },
+    { inset: inset(0.52), z: 0.006 },
+    { inset: inset(0.58), z: -0.006 },
+    { inset: inset(0.64), z: 0.004 },
+    { inset: inset(0.64) + bevelWidth, z: 0.010 },
+  ];
+  const panelInset = steps[steps.length - 1]!.inset;
+  return {
+    steps,
+    panelWidth: Math.max(0.02, outerWidth - panelInset * 2),
+    panelHeight: Math.max(0.02, outerHeight - panelInset * 2),
+    panelFieldZ: steps[steps.length - 1]!.z,
+  };
+}
+
 function createRaisedPanelGrooveGeometry(outerWidth: number, outerHeight: number, groove: number): THREE.BufferGeometry {
   const key = [outerWidth, outerHeight, groove].map(quantize).join("|");
   const cached = grooveGeometryCache.get(key);
@@ -173,12 +256,17 @@ function sharedBox(width: number, height: number, depth: number): THREE.BoxGeome
 
 const recessMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
 
-/** Groove/recess shadow tinted from the door color (dark doors stay near-black; white doors get a soft gray line, not a black box). */
-function sharedRecessMaterial(faceColor = "#f4f1ea"): THREE.MeshStandardMaterial {
-  const key = faceColor.trim().toLowerCase() || "#f4f1ea";
+/**
+ * Groove/recess shadow tinted from the door color (dark doors stay near-black;
+ * white doors get a soft gray line, not a black box). `toneMapped` follows the
+ * face it sits on: a photo-compensated front writes its color without the ACES
+ * shoulder, so its groove must skip tone mapping too or the two shades split.
+ */
+function sharedRecessMaterial(faceColor = "#f4f1ea", toneMapped = true): THREE.MeshStandardMaterial {
+  const key = `${faceColor.trim().toLowerCase() || "#f4f1ea"}|${toneMapped ? "tm" : "raw"}`;
   const cached = recessMaterialCache.get(key);
   if (cached) return cached;
-  const shade = new THREE.Color(key);
+  const shade = new THREE.Color(faceColor.trim() || "#f4f1ea");
   const luma = 0.2126 * shade.r + 0.7152 * shade.g + 0.0722 * shade.b;
   const material = new THREE.MeshStandardMaterial({
     color: shade.clone().multiplyScalar(luma > 0.6 ? 0.5 : 0.18),
@@ -189,21 +277,23 @@ function sharedRecessMaterial(faceColor = "#f4f1ea"): THREE.MeshStandardMaterial
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
+    toneMapped,
   });
   markShared(material);
   recessMaterialCache.set(key, material);
   return material;
 }
 
-function sharedBevelMaterial(color: string): THREE.MeshStandardMaterial {
-  const key = color.trim().toLowerCase() || "#f4f1ea";
+function sharedBevelMaterial(color: string, toneMapped = true): THREE.MeshStandardMaterial {
+  const key = `${color.trim().toLowerCase() || "#f4f1ea"}|${toneMapped ? "tm" : "raw"}`;
   const cached = bevelMaterialCache.get(key);
   if (cached) return cached;
   const material = new THREE.MeshStandardMaterial({
-    color: key,
+    color: color.trim() || "#f4f1ea",
     roughness: 0.58,
     metalness: 0.02,
     vertexColors: true,
+    toneMapped,
   });
   markShared(material);
   bevelMaterialCache.set(key, material);
@@ -221,6 +311,12 @@ export function attachSlopedRaisedPanel(
     insideEdgeProfile: string;
     drawerFrontType?: string | null;
     centerMaterial: THREE.Material;
+    /**
+     * Match the front's tone-map policy. A door photo or a DLC finish writes its
+     * color with tone mapping off; leaving the bevel and groove tone-mapped lit
+     * them brighter than the panel, so a raised door read as a recessed shaker.
+     */
+    toneMapped?: boolean;
     /**
      * The surface this panel is being built on. Only door and drawer fronts may
      * carry the raised profile; any other value is a no-op so a cabinet side, top,
@@ -243,15 +339,57 @@ export function attachSlopedRaisedPanel(
   const panelHeight = Math.max(0.02, slopeOuterHeight - bevelWidth * 2);
   const panelThickness = Math.max(0.012, Math.min(0.02, input.bevelDepth * 0.45));
   const insideEdgeProfile = input.insideEdgeProfile;
+  const toneMapped = input.toneMapped ?? true;
 
-  const recessedBed = new THREE.Mesh(sharedBox(input.outerWidth, input.outerHeight, 0.006), sharedRecessMaterial(input.faceColor));
+  const recessedBed = new THREE.Mesh(sharedBox(input.outerWidth, input.outerHeight, 0.006), sharedRecessMaterial(input.faceColor, toneMapped));
   recessedBed.position.z = -0.01;
   recessedBed.userData = { raisedPanelRecess: true, insideEdgeProfile };
   parent.add(recessedBed);
 
+  // A real cove/ogee raised door carries a stepped applied molding between the
+  // frame and the panel. The single sloped bevel below cannot show those
+  // concentric lines, so a molded inside edge builds the stack instead.
+  const stepped = /cove|ogee|stepped|molding|moulding/i.test(insideEdgeProfile)
+    ? steppedRaisedPanelProfile(input.outerWidth, input.outerHeight, bevelWidth)
+    : null;
+  if (stepped) {
+    const molding = new THREE.Mesh(
+      createSteppedRaisedPanelGeometry(input.outerWidth, input.outerHeight, stepped.steps),
+      sharedBevelMaterial(input.faceColor, toneMapped),
+    );
+    molding.castShadow = false;
+    molding.receiveShadow = false;
+    molding.userData = {
+      raisedPanelBevel: true,
+      sloped: true,
+      steppedMolding: true,
+      bevelWidthIn: bevelWidth / INCH,
+      bevelDepthIn: input.bevelDepth / INCH,
+      insideEdgeProfile,
+    };
+    parent.add(molding);
+
+    const centerPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(stepped.panelWidth, stepped.panelHeight, Math.max(0.008, Math.min(0.014, panelThickness))),
+      input.centerMaterial,
+    );
+    // The panel front sits at the end of the bevel, just under the frame face.
+    centerPanel.position.z = stepped.panelFieldZ - Math.max(0.008, Math.min(0.014, panelThickness)) / 2;
+    centerPanel.userData = {
+      raisedCenterPanel: true,
+      panelConstruction: "raised",
+      drawerFrontType: input.drawerFrontType ?? null,
+      grainPiece: "panel",
+      faceRole: input.faceRole ?? "door",
+      steppedMolding: true,
+    };
+    parent.add(centerPanel);
+    return;
+  }
+
   const grooveMesh = new THREE.Mesh(
     createRaisedPanelGrooveGeometry(input.outerWidth, input.outerHeight, groove),
-    sharedRecessMaterial(input.faceColor),
+    sharedRecessMaterial(input.faceColor, toneMapped),
   );
   grooveMesh.position.z = 0.001;
   grooveMesh.userData = { raisedPanelRecess: true, raisedPanelGroove: true, insideEdgeProfile };
@@ -259,7 +397,7 @@ export function attachSlopedRaisedPanel(
 
   const bevel = new THREE.Mesh(
     createSlopedRaisedPanelBevelGeometry(slopeOuterWidth, slopeOuterHeight, bevelWidth, input.bevelDepth),
-    sharedBevelMaterial(input.faceColor),
+    sharedBevelMaterial(input.faceColor, toneMapped),
   );
   bevel.position.z = 0.003;
   bevel.castShadow = false;

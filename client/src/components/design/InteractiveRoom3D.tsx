@@ -8338,6 +8338,12 @@ export function addCabinet(
       apronRail.userData = { cabinetFaceFrame: true, faceFrameEdge: "apron-rail", farmhouseApronRail: true };
       frameGroup.add(apronRail);
     }
+    // The constructed face frame is a visible finish surface, not a neutral
+    // backing. Shade it from the same door appearance as the box and fronts; a
+    // raw catalog hex here left a light band between two dark DLC or photo
+    // doors, which is the "same cabinet, two colours" split.
+    structuralFinishMaterials.push(frameMaterial);
+    applyStructuralFinish(color, doorTexture);
     cabinet.add(frameGroup);
   }
   const resolvedFaceLayout = resolvedThreeDFaceLayout(sku);
@@ -8577,13 +8583,19 @@ export function addCabinet(
         ? dlShakerDoorBox(faceWidth * 12, faceHeight * 12, doorProfile?.railWidth, drawerRails ? "drawer" : "door")
         : null;
     if (shakerBox?.smallFrontSlab) return;
-    const rail = shakerBox
-      ? shakerBox.railIn / 12
-      : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.railWidth, frameKind);
-    const stile = shakerBox
-      ? shakerBox.stileIn / 12
-      : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.stileWidth, frameKind);
-    if (!rail || !stile) return;
+	    const rail = shakerBox
+	      ? shakerBox.railIn / 12
+	      : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.railWidth, frameKind);
+	    const stile = shakerBox
+	      ? shakerBox.stileIn / 12
+	      : threeDShakerRailThickness(faceWidth, faceHeight, doorProfile?.stileWidth, frameKind);
+	    if (!rail || !stile) return;
+	    // A raised five-piece drawer front is a short, wide panel: the door's
+	    // 2.5 in stile would leave only a sliver of field. Real raised drawers carry
+	    // a narrower molding frame, so cap the drawer's rails and stiles at 1.2 in.
+	    const raisedDrawerFrame = raisedProfile && faceRole === "drawer";
+	    const frameRail = raisedDrawerFrame ? Math.min(rail, 1.2 * INCH) : rail;
+	    const frameStile = raisedDrawerFrame ? Math.min(stile, 1.2 * INCH) : stile;
     // A photographed raised-panel drawer is one flat front plus a single outline.
     // The five-piece raised frame reprints the door's rails on a short front.
     // Flat and DL shaker drawers stay five-piece (1.6 in rails), including a
@@ -8615,10 +8627,10 @@ export function addCabinet(
 	      ...(forceGlassFrame ? { glassDoorFrame: true, selectedFinishGlassFrame: true } : {}),
 	    };
     const pieces = [
-      [faceWidth, rail, 0, faceHeight / 2 - rail / 2, "rail" as const],
-      [faceWidth, rail, 0, -faceHeight / 2 + rail / 2, "rail" as const],
-      [stile, Math.max(0.02, faceHeight - rail * 2), -faceWidth / 2 + stile / 2, 0, "stile" as const],
-      [stile, Math.max(0.02, faceHeight - rail * 2), faceWidth / 2 - stile / 2, 0, "stile" as const],
+      [faceWidth, frameRail, 0, faceHeight / 2 - frameRail / 2, "rail" as const],
+      [faceWidth, frameRail, 0, -faceHeight / 2 + frameRail / 2, "rail" as const],
+      [frameStile, Math.max(0.02, faceHeight - frameRail * 2), -faceWidth / 2 + frameStile / 2, 0, "stile" as const],
+      [frameStile, Math.max(0.02, faceHeight - frameRail * 2), faceWidth / 2 - frameStile / 2, 0, "stile" as const],
     ] as const;
     for (const [pieceWidth, pieceHeight, offsetX, offsetY, piece] of pieces) {
       // DL styles: rails and stiles stand 20% proud, back plane unchanged, so the edge shading is stronger.
@@ -8659,8 +8671,8 @@ export function addCabinet(
 	        effectiveRaisedBevelDepthIn(Number.isFinite(requestedBevelDepth) && requestedBevelDepth > 0 ? requestedBevelDepth : RAISED_PANEL_BEVEL_DEPTH_IN) * INCH,
 	        0.07,
 	      ));
-	      const bevelOuterWidth = Math.max(0.06, faceWidth - stile * 2);
-	      const bevelOuterHeight = Math.max(0.06, faceHeight - rail * 2);
+	      const bevelOuterWidth = Math.max(0.06, faceWidth - frameStile * 2);
+	      const bevelOuterHeight = Math.max(0.06, faceHeight - frameRail * 2);
 	      attachSlopedRaisedPanel(frameGroup, {
 	        outerWidth: bevelOuterWidth,
 	        outerHeight: bevelOuterHeight,
@@ -8671,6 +8683,11 @@ export function addCabinet(
 	        drawerFrontType: doorProfile?.drawerFrontType ?? null,
 	        centerMaterial: faceMaterial,
 	        faceRole,
+	        // The bevel and groove sit on the same door face, so they follow its
+	        // tone-map policy. A DLC or photo face is written without ACES; a
+	        // tone-mapped bevel beside it lit up brighter than the panel and the
+	        // raised center then read as a recessed Shaker.
+	        toneMapped: faceMaterial.toneMapped,
 	      });
 	      if (faceRole === "drawer") {
 	        frameGroup.traverse((child) => {

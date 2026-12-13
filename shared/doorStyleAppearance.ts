@@ -225,6 +225,11 @@ export function resolveDoorProfile(input: DoorStyleAppearanceInput | null | unde
   const storedBevelDepth = positiveInches(source.bevelDepth);
   const storedEdge = text(source.insideEdgeProfile) || null;
   const storedDrawer = oneOf(source.drawerFrontType, DRAWER_FRONTS);
+  // A molded raised door (cove/ogee/steps) and its drawer front are one product.
+  // A "slab" value on that product renders a flat bar under a molded door even
+  // though the catalog photo shows the same raised drawer; treat it as the
+  // door's five-piece raised front, while an explicit flat front stays flat.
+  const moldedRaisedEdge = raised && /cove|ogee|stepped|molding|moulding/i.test(storedEdge ?? "");
 
   return {
     doorStyle,
@@ -235,7 +240,9 @@ export function resolveDoorProfile(input: DoorStyleAppearanceInput | null | unde
     bevelWidth: raised ? (storedBevelWidth ?? RAISED_PANEL_BEVEL_WIDTH_IN) : (storedBevelWidth ?? (text(source.bevelWidth) || null)),
     bevelDepth: raised ? (storedBevelDepth ?? RAISED_PANEL_BEVEL_DEPTH_IN) : (storedBevelDepth ?? (text(source.bevelDepth) || null)),
     insideEdgeProfile: raised ? (storedEdge || (aspenFamily ? ASPEN_RAISED_EDGE : "bevel")) : storedEdge,
-    drawerFrontType: storedDrawer ?? (raised && aspenFamily ? "five-piece-raised" : null),
+    drawerFrontType: moldedRaisedEdge && storedDrawer === "slab"
+      ? "five-piece-raised"
+      : storedDrawer ?? (raised && aspenFamily ? "five-piece-raised" : null),
     grainDirection,
     finishSheen: oneOf(source.finishSheen, FINISH_SHEENS),
     profileSource: decision.source,
