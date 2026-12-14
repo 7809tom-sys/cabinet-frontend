@@ -516,21 +516,57 @@ export function applyWoodDoorPhotoFidelity(material: THREE.MeshStandardMaterial)
  * The sample photograph is the door. Room lights and a second geometric frame
  * would change its color and hide the profile that is already in the picture.
  */
-export function applySamplePhotographFace(material: THREE.MeshStandardMaterial): void {
-  material.color.set("#ffffff");
+function writeSampleColorToScreen(material: THREE.MeshStandardMaterial, cacheKey: string): void {
   material.toneMapped = false;
   material.envMapIntensity = 0;
   material.roughness = 1;
   material.metalness = 0;
-  if ("clearcoat" in material) (material as THREE.MeshPhysicalMaterial).clearcoat = 0;
+  if ("clearcoat" in material) {
+    const physical = material as THREE.MeshPhysicalMaterial;
+    physical.clearcoat = 0;
+    physical.clearcoatRoughness = 1;
+  }
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       "gl_FragColor = vec4( diffuseColor.rgb, diffuseColor.a );",
     );
   };
-  material.customProgramCacheKey = () => "sample-photograph-face";
+  material.customProgramCacheKey = () => cacheKey;
+  material.needsUpdate = true;
+}
+
+export function applySamplePhotographFace(material: THREE.MeshStandardMaterial): void {
+  material.color.set("#ffffff");
+  writeSampleColorToScreen(material, "sample-photograph-face");
   material.userData = { ...material.userData, samplePhotographFace: true };
+  material.needsUpdate = true;
+}
+
+/**
+ * Box, face frame, end panels, fillers, refrigerator panels, and toe kick of a
+ * Preston sample door.
+ *
+ * The door writes its photograph straight to the screen (no room light, no tone
+ * map), so Aero Sage stays the swatch sage. The carcass used to keep that same
+ * hex on a lit MeshPhysicalMaterial. On a dark paint such as #4f5549 the room
+ * lights and ACES crush the sides, bottoms, and toe kick to near black while
+ * the doors stay sage. These surfaces keep the finish color and skip that
+ * crush, so a painted cabinet is one color. The door photograph stays on the
+ * fronts only — a framed sample on a side reprints its rails as grooves.
+ */
+export function applySampleMatchedStructure(material: THREE.MeshStandardMaterial, hex: string): void {
+  material.map = null;
+  material.color.set(hex);
+  writeSampleColorToScreen(material, "sample-matched-structure");
+  material.userData = {
+    ...material.userData,
+    sampleMatchedStructure: true,
+    selectedFinishStructuralSurface: true,
+    usesDoorSample: false,
+    usesDoorImage: false,
+    framelessDoorFaceSide: false,
+  };
   material.needsUpdate = true;
 }
 
@@ -8092,19 +8128,38 @@ export function addCabinet(
     // A framed door photograph stays on the fronts. Putting that picture on a
     // side reprints its rails as horizontal grooves. Sides take the finish
     // color here; the loaded image then adds fine straight grain only.
-    const sharedAppearance = woodDoorPhotograph || sampleFaceIsTheDoor ? null : (sampleTexture ?? doorTexture);
+    // A Preston sample is the door itself. Its photograph must not tile onto
+    // the box, but the box still has to be that door's paint, at the door's
+    // tone. The panel color read off the loaded photo wins over the catalog
+    // hex when the two differ; until the photo is readable the catalog hex is
+    // shown the same unlit way, so a dark swatch cannot fall to black.
+    const appearanceSource = sampleTexture ?? doorTexture;
+    const photographedPanel = sampleFaceIsTheDoor && typeof appearanceSource?.userData?.doorPanelHex === "string"
+      ? appearanceSource.userData.doorPanelHex
+      : null;
+    const sharedAppearance = woodDoorPhotograph || sampleFaceIsTheDoor ? null : appearanceSource;
     // When there is no usable sample, the structural surfaces still prefer the
     // door record's own panel colour over an unrelated catalog/keyword value. PR
     // #234 hardcoded this to `null`, which silently dropped that layer.
-    const doorPanelHex = typeof sharedAppearance?.userData?.doorPanelHex === "string"
-      ? sharedAppearance.userData.doorPanelHex
-      : null;
+    const doorPanelHex = photographedPanel
+      ?? (typeof sharedAppearance?.userData?.doorPanelHex === "string"
+        ? sharedAppearance.userData.doorPanelHex
+        : null);
     const sideColor = exposedSideSolidHex({
       catalogHex: finishColor,
       doorPanelHex,
       useDoorPhotoOnSides: false,
       dlcSolidHex: dlcDoorFinish,
     }) ?? finishColor;
+    if (sampleFaceIsTheDoor) {
+      const matched = sideColor;
+      for (const material of [...structuralFinishMaterials, ...flatExposedFinishMaterials]) {
+        applySampleMatchedStructure(material, matched);
+      }
+      plainStructuralColor = matched;
+      structuralSampleTexture = null;
+      return;
+    }
     const applied = applyThreeDStructuralFinishMaterials(structuralFinishMaterials, sideColor, sharedAppearance);
     for (const material of flatExposedFinishMaterials) {
       material.color.set(applied.texture ? "#ffffff" : sideColor);
