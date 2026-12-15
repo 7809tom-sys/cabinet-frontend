@@ -52,12 +52,14 @@ describe("AutoDesignDialog starting centers", () => {
   });
 
   for (const [layout, label] of [["galley", "Galley"], ["l-shape", "L-shape"], ["u-shape", "U-shape"], ["single-wall", "Single wall"]] as const) {
-    it(`${label}: the dialog's own starting values build with no placement error`, () => {
+    it(`${label}: the dialog's starting values build a full-room kitchen with no placement error`, () => {
       const onBuild = vi.fn((_input: AutoDesignInputs): { ok: true } => ({ ok: true }));
       render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={onBuild} room={DEFAULT_ROOM} wallCount={4} />);
       if (layout !== "single-wall") pick("Layout type", label);
       const input = submitted(onBuild);
-      expect(input.layoutType).toBe(layout);
+      // The pick still limits the appliance walls above; the build always wraps
+      // every wall in the room.
+      expect(input.layoutType).toBe("full-room");
       const run = runEngine(input);
       expect(run.ok ? "built" : run.message).toBe("built");
     });

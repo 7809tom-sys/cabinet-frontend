@@ -398,7 +398,14 @@ export function applyGlassUpperPreference(input: {
   };
 }
 
-/** Trim the designer turns on for the intake picks (crown molding along the top of the uppers). */
+/**
+ * Trim the designer turns on for an Auto Design kitchen.
+ *
+ * Tom, Dec 14 2026: crown molding is part of every Auto Design kitchen, not an
+ * opt-in pick. The designer still treats crown as an explicit trim for manual
+ * designs; the Auto Design build always turns it on.
+ */
 export function autoDesignTrimFromIntake(intake: AutoDesignIntake | null | undefined): { crown: boolean } {
-  return { crown: hasPreference(intake, "crown-molding") };
+  void intake;
+  return { crown: true };
 }

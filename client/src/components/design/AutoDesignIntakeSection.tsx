@@ -32,6 +32,11 @@ export function AutoDesignIntakeSection(props: {
   const { intake, onChange } = props;
 
   const missing = intakeMissing(intake);
+  // Crown molding is part of every Auto Design kitchen now, so it is not a
+  // customer pick. Keep the stored preference accepted for older saves but do
+  // not offer it as a toggle that could turn the automatic trim off.
+  const displayedPreferences = PREFERENCE_OPTIONS.filter((opt) => opt.id !== "crown-molding");
+  const selectedPreferences = intake.preferences.filter((id) => id !== "crown-molding");
 
   const constructionLine =
     intake.construction === "new"
@@ -155,13 +160,13 @@ export function AutoDesignIntakeSection(props: {
               variant="outline"
               data-testid="intake-preferences-trigger"
             >
-              Pick options ({intake.preferences.length} selected)
+              Pick options ({selectedPreferences.length} selected)
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             <DropdownMenuLabel>Customer preferences</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {PREFERENCE_OPTIONS.map((opt) => (
+            {displayedPreferences.map((opt) => (
               <DropdownMenuCheckboxItem
                 key={opt.id}
                 checked={intake.preferences.includes(opt.id)}
@@ -179,9 +184,13 @@ export function AutoDesignIntakeSection(props: {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {intake.preferences.length > 0 ? (
+        <p className="text-xs text-neutral-500" data-testid="intake-crown-included">
+          Crown molding is included automatically on every Auto Design kitchen.
+        </p>
+
+        {selectedPreferences.length > 0 ? (
           <div className="flex flex-wrap gap-1">
-            {intake.preferences.map((id: PreferenceId) => {
+            {selectedPreferences.map((id: PreferenceId) => {
               const opt = PREFERENCE_OPTIONS.find((o) => o.id === id);
               return (
                 <span

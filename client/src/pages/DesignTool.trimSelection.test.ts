@@ -11,7 +11,7 @@ describe("DesignTool decorative trim selection", () => {
     expect(source).not.toMatch(/setCrown\(true\)/);
   });
 
-  it("turns crown on from Auto Design only when the customer picked crown molding in the intake", () => {
+  it("turns crown on from Auto Design (the intake helper now always enables it)", () => {
     expect(source).toContain("const customerCrownPick = autoDesignTrimFromIntake(input.intake).crown;");
     expect(source).toMatch(/if \(customerCrownPick\) \{\s*trimOverride\.current\.crown = true;\s*setCrown\(customerCrownPick\);/);
   });

@@ -20,6 +20,7 @@
  */
 import { angledWallFillerStock, measuredAngledWallTransition } from "./angledWallFiller";
 import { fortyFiveCornerSeat } from "./autoDesignFortyFiveCornerSeat";
+import { crossesWindowOrDoor } from "./autoDesignTightenOpenings";
 import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
 import type { CatalogFillerCandidate } from "./catalogFiller";
 import {
@@ -37,6 +38,7 @@ import {
   type DesignCabinet,
   type PlacedCabinet,
   type RoomData,
+  type WallOpening,
   type WallSide,
 } from "./design";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
@@ -103,8 +105,11 @@ export function closeAutoDesignAngledUpperCorners(input: {
   room: RoomData;
   wallCatalog: readonly DesignCabinet[];
   fillers: readonly CatalogFillerCandidate[];
+  openings?: readonly WallOpening[];
 }): { placed: PlacedCabinet[]; notes: string[] } {
   const { room } = input;
+  const openings = input.openings ?? [];
+  const crossesOpening = (item: PlacedCabinet) => crossesWindowOrDoor(item, openings, room);
   let working = [...input.placed];
   const notes: string[] = [];
   const handled = new Set<string>();
@@ -139,6 +144,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
       for (const row of rowsFor(target)) {
         const candidate = widenedToward(target, row, at, room);
         if (!candidate) continue;
+        if (crossesOpening(candidate)) continue;
         const start = wallRunOffset(candidate, wallId, room);
         const end = start + wallRunSpan(candidate, wallId, room);
         // Never past the upper's own 45° hold: the two fronts must not cross.
@@ -180,6 +186,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
           };
           const grown = widenedToward(next, row, at, room);
           if (!grown) continue;
+          if (crossesOpening(slid) || crossesOpening(grown)) continue;
           if (cabinetPlacementCollisionDetail(slid, rest, room) || cabinetPlacementCollisionDetail(grown, rest, room)) continue;
           if (cabinetPlacementCollisionDetail(grown, [slid], room)) continue;
           // Ranked after every plain widening of the same total growth.
@@ -230,6 +237,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
             };
             const cornerPiece = piece(cornerRow, cornerStart, cornerWidth, target.uid);
             const farPiece = piece(farRow, farStart, farWidth, `${target.uid}-45split`);
+            if (crossesOpening(cornerPiece) || crossesOpening(farPiece)) continue;
             if (cabinetPlacementCollisionDetail(cornerPiece, others, room) || cabinetPlacementCollisionDetail(farPiece, others, room)) continue;
             out.push({ item: cornerPiece, extra: farPiece, extraIsNew: true, growth: span - target.width + 2 * FORTY_FIVE_UPPER_SLIDE_PENALTY_IN });
           }
@@ -248,6 +256,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
       .sort((left, right) => left.growth - right.growth);
     for (const { ownerOption, neighborOption } of combos) {
       const changed = [ownerOption.item, neighborOption.item, ...(ownerOption.extra ? [ownerOption.extra] : []), ...(neighborOption.extra ? [neighborOption.extra] : [])];
+      if (changed.some(crossesOpening)) continue;
       if (changed.some((item, index) => cabinetPlacementCollisionDetail(item, changed.filter((_, other) => other !== index), room))) continue;
       const replace = new Map(changed.map((item) => [item.uid, item]));
       const added = [ownerOption, neighborOption].filter((option) => option.extraIsNew && option.extra).map((option) => option.extra!);

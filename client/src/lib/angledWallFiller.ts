@@ -656,3 +656,34 @@ export function repairMissingAngledWallFillers(
   }
   return { placed: added.length > 0 ? next : [...placed], added };
 }
+
+/**
+ * A front-miter filler pair can outlive the cabinet it was cut against: a
+ * later re-tile (the 15-rule repack, minimum filler, an upper match) replaces
+ * the owner with a new uid. The two boards still sit at the corner, but their
+ * `fillerForCabinetUid` points at a cabinet that no longer exists. The corner
+ * then reads open on the Auto Design report (and the 3D datum check cannot
+ * pair the boards with the current cabinets) even though trim is visible.
+ *
+ * Return the uids of exactly those orphaned boards so the caller can drop them
+ * and let repairMissingAngledWallFillers seat a fresh pair against the
+ * current cabinets.
+ */
+export function staleFrontMiterPairUids(placed: readonly PlacedCabinet[]): Set<string> {
+  const byUid = new Map(placed.map((item) => [item.uid, item]));
+  const groups = new Map<string, PlacedCabinet[]>();
+  for (const item of placed) {
+    if (item.fillerTransitionKind !== "front-miter-pair" || !item.fillerPieceGroupId) continue;
+    const members = groups.get(item.fillerPieceGroupId) ?? [];
+    members.push(item);
+    groups.set(item.fillerPieceGroupId, members);
+  }
+  const stale = new Set<string>();
+  for (const members of groups.values()) {
+    const orphaned = members.length !== 2
+      || members.some((piece) => !piece.fillerForCabinetUid || !byUid.has(piece.fillerForCabinetUid));
+    if (!orphaned) continue;
+    for (const piece of members) stale.add(piece.uid);
+  }
+  return stale;
+}

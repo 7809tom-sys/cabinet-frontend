@@ -5474,9 +5474,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     wallCabHeightRef.current = selectedWallCabinetHeight;
     wallCabHeightPromptedRef.current = true;
     setCountertop(true);
-    // Rule 12: "Crown molding" in the intake turns on the designer's crown trim,
-    // so it is drawn along the top of the uppers in 3D and billed on the list.
-    // Crown stays opt-in: only the customer's own intake pick turns it on.
+    // Auto Design includes crown molding automatically (Tom, Dec 14 2026), so
+    // the generated kitchen draws one trim line and bills it. Manual designs
+    // still keep crown as an explicit opt-in.
     const customerCrownPick = autoDesignTrimFromIntake(input.intake).crown;
     if (customerCrownPick) {
       trimOverride.current.crown = true;

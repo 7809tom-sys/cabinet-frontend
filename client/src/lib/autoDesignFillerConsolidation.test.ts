@@ -13,6 +13,7 @@ import {
   type DesignCabinet,
   type PlacedCabinet,
   type RoomData,
+  type WallOpening,
 } from "./design";
 
 const ROOM = { ...DEFAULT_ROOM, width: 144, depth: 120, ceilingHeight: 96 } as RoomData;
@@ -65,6 +66,15 @@ function placedFiller(width: number, start: number, uid: string, owner?: string)
     numberOfDoors: 0, numberOfDrawers: 0, mountBottom: 0,
     fillerPieceGroupId: `filler-group-${uid}`, fillerBillingRole: "primary", fillerTotalWidth: width,
     fillerPlacementMode: "right", ...(owner ? { fillerForCabinetUid: owner } : {}),
+    ...spot,
+  } as PlacedCabinet;
+}
+
+function placedWall(masterCode: string, width: number, start: number, uid: string): PlacedCabinet {
+  const spot = wallPlacementAt(start, width, 12, "top", ROOM);
+  return {
+    uid, cabinetId: 0, masterCode, description: `${width} inch wall`, category: "Wall", subCategory: "Standard Wall",
+    placement: "wall", width, depth: 12, height: 30, numberOfDoors: 2, numberOfDrawers: 0, mountBottom: 54,
     ...spot,
   } as PlacedCabinet;
 }
@@ -129,6 +139,25 @@ describe("closeSmallOpeningsWithStock", () => {
       maxOpeningIn: 7, styleId: 1, makeUid: uidFactory(),
     });
     expect(result.closes).toHaveLength(0);
+  });
+
+  it("keeps the 3 inch window clearance clear instead of widening the upper into it", () => {
+    const wallCatalog = [
+      ...CATALOG,
+      catalogRow({ id: 90, masterCode: "W1530", width: "15", placement: "wall", height: "30", depth: "12" }),
+      catalogRow({ id: 91, masterCode: "W1830", width: "18", placement: "wall", height: "30", depth: "12" }),
+    ];
+    const window: WallOpening = {
+      uid: "win", kind: "window", label: "Window", side: "top", offset: 30, width: 36, height: 42, sill: 42,
+    } as WallOpening;
+    // W1530 ends at 27, exactly 3 in short of the window, as Rule 9 requires.
+    const run = [placedWall("W1530", 15, 12, "w15")];
+    const result = closeSmallOpeningsWithStock({
+      placed: run, room: ROOM, openings: [window], wallIds: ["top"], catalog: wallCatalog,
+      maxOpeningIn: 3, styleId: 1, makeUid: uidFactory(),
+    });
+    expect(result.closes).toHaveLength(0);
+    expect(result.placed.filter((item) => item.placement === "wall").map((item) => item.masterCode)).toEqual(["W1530"]);
   });
 });
 

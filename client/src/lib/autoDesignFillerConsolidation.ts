@@ -16,6 +16,7 @@
  */
 import {
   COLLISION_EPSILON_IN,
+  WALL_OPENING_CLEARANCE_IN,
   appendCollisionFreePlacements,
   cabinetWall,
   dim,
@@ -145,6 +146,39 @@ function blocksLayer(item: PlacedCabinet, layer: FillerLayer): boolean {
 }
 
 /**
+ * The bounds a run must respect for a window or door on its wall. On the upper
+ * layer a window keeps WALL_OPENING_CLEARANCE_IN clear on both sides; a
+ * high-sill window does not occupy the base band.
+ *
+ * Treating the window itself as the only bound made the 3 in clearance read as
+ * an ordinary seam. `closeSmallOpeningsWithStock` then widened the upper over
+ * the sink base by 3 in (W-15-30 -> W1830) to "close" the window clearance, and
+ * the wall cabinet ran into the window.
+ */
+function openingBoundsForRun(
+  openings: readonly WallOpening[],
+  wallId: string,
+  layer: FillerLayer,
+): Array<{ start: number; end: number }> {
+  const clearance = layer === "wall" ? WALL_OPENING_CLEARANCE_IN : 0;
+  return openings
+    .filter((opening) => opening.side === wallId && (opening.kind === "window" || opening.kind === "door"))
+    .filter((opening) => !(layer === "base" && opening.kind === "window" && (opening.sill ?? 42) >= 36))
+    .map((opening) => ({ start: opening.offset - clearance, end: opening.offset + opening.width + clearance }));
+}
+
+function crossesRunOpening(
+  start: number,
+  end: number,
+  openings: readonly WallOpening[],
+  wallId: string,
+  layer: FillerLayer,
+): boolean {
+  return openingBoundsForRun(openings, wallId, layer)
+    .some((zone) => start < zone.end - COLLISION_EPSILON_IN && end > zone.start + COLLISION_EPSILON_IN);
+}
+
+/**
  * The movable stretches of one layer of one wall: runs of cabinets and boards
  * between fixed pieces and wall openings. Nothing outside a stretch is touched.
  */
@@ -168,9 +202,7 @@ export function runStretches(input: {
       return { item, start, end: start + wallRunSpan(item, wallId, room) };
     })
     .sort((left, right) => left.start - right.start);
-  const openingZones = input.openings
-    .filter((opening) => opening.side === wallId)
-    .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }))
+  const openingZones = openingBoundsForRun(input.openings, wallId, layer)
     .sort((left, right) => left.start - right.start);
   const stretches: Stretch[] = [];
   let current: Stretch | null = null;
@@ -353,6 +385,7 @@ export function closeSmallOpeningsWithStock(input: {
             [grown],
             input.room,
           );
+          if (crossesRunOpening(start, start + wider.widthIn, input.openings, wallId, layer)) continue;
           if (accepted.rejected.length > 0) continue;
           working = accepted.placed;
           const note = `${neighbor.masterCode} became ${wider.replacement.masterCode} to close a ${formatFillerInches(gap.widthIn)} opening on ${wallId} with no filler.`;
@@ -390,9 +423,7 @@ function smallestOpenGap(input: {
       return { start, end: start + wallRunSpan(item, input.wallId, input.room) };
     })
     .sort((left, right) => left.start - right.start);
-  const openingZones = input.openings
-    .filter((opening) => opening.side === input.wallId)
-    .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }));
+  const openingZones = openingBoundsForRun(input.openings, input.wallId, input.layer);
   const reservedZones = (input.reserved ?? []).map((span) => ({ start: span.start, end: span.end }));
   const bounds = [...items, ...openingZones, ...reservedZones].sort((left, right) => left.start - right.start);
   const edges: Array<{ startIn: number; endIn: number; widthIn: number }> = [];
@@ -637,10 +668,7 @@ function repackCluster(input: {
       const rangeItem = item.placement === "appliance" && isRangeOrOven(item.masterCode, item.description) ? item : null;
       take(start, rangeItem);
     }
-    for (const opening of input.openings) {
-      if (opening.side !== cluster.wallId) continue;
-      take(opening.offset, null);
-    }
+    for (const zone of openingBoundsForRun(input.openings, cluster.wallId, cluster.layer)) take(zone.start, null);
     // A 45° corner seat is a hard stop: the run never extends into its 3″ filler.
     const seatLimit = fortyFiveSeatStartLimit(cluster.wallId, cluster.layer, room);
     if (seatLimit != null) take(seatLimit, null);

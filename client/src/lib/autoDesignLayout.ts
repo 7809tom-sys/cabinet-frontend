@@ -40,7 +40,7 @@ import {
 } from "./autoDesignCornerStage";
 import { evaluateAutoDesignCornerFit } from "./cornerFit";
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
-import { repairMissingAngledWallFillers } from "./angledWallFiller";
+import { repairMissingAngledWallFillers, staleFrontMiterPairUids } from "./angledWallFiller";
 import { fortyFiveCornerSeat } from "./autoDesignFortyFiveCornerSeat";
 import { closeAutoDesignAngledBaseCorners } from "./autoDesignAngledBaseCorners";
 import { autoDesignOpenAngledCornerFindings, closeAutoDesignAngledUpperCorners } from "./autoDesignAngledUpperCorners";
@@ -2689,11 +2689,11 @@ export function runAutoDesignLayout(rawArgs: {
   // cannot close is named on the report instead of being left silently open.
   const angledUppers = closeAutoDesignAngledUpperCorners({
     placed: working, room, wallCatalog: args.wallCatalog, fillers: catalogFillers,
+    openings: workingOpenings,
   });
   working = angledUppers.placed;
   notes.push(...angledUppers.notes);
   working = repairMissingAngledWallFillers(working, room, catalogFillers, makeUid, args.styleId).placed;
-  reviewFindings.push(...autoDesignOpenAngledCornerFindings(working, room, catalogFillers));
   // Corner flank rule (Tom, Nov 17 2026, 11:14 AM CT): every blind corner
   // (WBC upper or BBC base) gets a real cabinet right beside it on both its
   // blind side and its open side. The corner-square reservation kept the gap
@@ -3020,6 +3020,21 @@ export function runAutoDesignLayout(rawArgs: {
       cabinetCode: seam.leftCode,
     });
   }
+  // A re-tile after the first miter repair can replace the cabinet a corner
+  // filler pair was cut against, leaving the pair pointing at a dead uid.
+  // Drop those orphaned boards and reseat them against the current cabinets
+  // before the report reads the corners, so a closed corner is never reported
+  // open and the 3D datum confirmation can find its owners.
+  {
+    const stale = staleFrontMiterPairUids(working);
+    if (stale.size > 0) {
+      working = working.filter((item) => !stale.has(item.uid));
+      const reseated = repairMissingAngledWallFillers(working, room, catalogFillers, makeUid, args.styleId);
+      working = reseated.placed;
+      if (reseated.added.length > 0) notes.push(`${reseated.added.length / 2} 45° corner filler pair${reseated.added.length === 2 ? "" : "s"} reseated against the current cabinets.`);
+    }
+  }
+  reviewFindings.push(...autoDesignOpenAngledCornerFindings(working, room, catalogFillers));
   if (input.intake) reviewFindings.push(...fifteenRuleFindings({ placed: working, room, baseCatalog: args.baseCatalog, intake: input.intake, wallLabelOf: (wallId) => wallNames[wallId] ?? null, peninsulaBuilt: peninsulaSummary != null }));
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   // Rule 10, last: only an open run end needs 3/4" stock. Judge the finished plan, so a side

@@ -67,9 +67,10 @@ describe("Auto Design honors the finish picks in the form", () => {
     expect(warning[0]!.detail).toMatch(/stays plain because of W\S+ \(this line sells no 12″, 15″ or 18″ glass stacker/);
   });
 
-  it("Crown molding turns on the designer's crown trim", () => {
+  it("Crown molding is always on for an Auto Design kitchen", () => {
     expect(autoDesignTrimFromIntake({ ...emptyAutoDesignIntake(), preferences: ["crown-molding"] }).crown).toBe(true);
-    expect(autoDesignTrimFromIntake({ ...emptyAutoDesignIntake(), preferences: [] }).crown).toBe(false);
+    expect(autoDesignTrimFromIntake({ ...emptyAutoDesignIntake(), preferences: [] }).crown).toBe(true);
+    expect(autoDesignTrimFromIntake(null).crown).toBe(true);
     const run = build(["crown-molding"]);
     // Placed for real by the designer's crown trim, so no review line at all.
     expect(run.reviewFindings.some((finding) => /crown/i.test(`${finding.title} ${finding.detail}`))).toBe(false);

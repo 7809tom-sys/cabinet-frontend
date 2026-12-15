@@ -234,7 +234,11 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
     }
     const result = onBuild({
       intake,
-      layoutType,
+      // Every Auto Design kitchen cabinets all walls of the room (Tom, Dec 14
+      // 2026). The layout pick above still controls which walls the measured
+      // appliance centers can use; the build itself is always Full room so the
+      // extra walls go through the same kitchen rules.
+      layoutType: "full-room",
       originCorner,
       runDirection,
       wallCabinetHeightIn: wallCabinetHeight,
@@ -302,6 +306,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
                   <SelectItem value="u-shape">U-shape</SelectItem>
                 </SelectContent>
               </Select>
+              <p className="text-[11px] leading-snug text-muted-foreground">Cabinets wrap every wall in the room. This choice only limits which walls the sink, range, dishwasher and refrigerator can be measured on.</p>
             </div>
 	            <div className="space-y-1.5">
 	              <Label>Starting corner</Label>
