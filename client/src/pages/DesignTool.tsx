@@ -526,7 +526,7 @@ import {
 } from "@/lib/mosaicFloorTile";
 import { ProDesignerDialog } from "@/components/design/ProDesignerDialog";
 import { CabinetDrawing } from "@/components/CabinetDrawing";
-import { baseSubGroup, cabinetDrawingType, type BaseSubGroup } from "@/lib/cabinetGraphics";
+import { baseSubGroup, cabinetDrawingType, enforceDesignerCabinetFronts, type BaseSubGroup } from "@/lib/cabinetGraphics";
 import { GlassPolicyBadge } from "@/components/GlassPolicyBadge";
 import { CabinetImage } from "@/components/CabinetImage";
 import { DoorStyleSwatch } from "@/components/DoorStyleSwatch";
@@ -5877,6 +5877,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     const finishedRules = applyDesignerLayoutRules({
       placed: working, room, openings: stageOpenings, fillers: catalogFillers,
       makeUid, styleId: styleIdRef.current ?? null,
+      frontCatalog: [...stage.wallPool, ...stage.straightBaseCatalog],
     });
     working = finishedRules.placed;
     // Rule 12 on the corner-stage (continue) build as well: glass means the
@@ -5887,6 +5888,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     });
     working = stageGlass.placed;
     reviewFindings.push(...stageGlass.findings);
+    const cabinetFronts = enforceDesignerCabinetFronts(working, [...stage.wallPool, ...stage.straightBaseCatalog]);
+    working = cabinetFronts.placed;
+    for (const note of cabinetFronts.notes) if (!rangeNeighborNotes.includes(note)) rangeNeighborNotes.push(note);
     const stageGlassNoWall = dropWallCabinetsWithoutWall(working, room);
     if (stageGlassNoWall.dropped.length) {
       working = stageGlassNoWall.placed;

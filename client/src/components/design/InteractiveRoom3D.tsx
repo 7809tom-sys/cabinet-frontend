@@ -82,7 +82,7 @@ import { miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN, roomShell
 import { deckFaucetWindowWarning, resolveDeckFaucetPlacement, type DeckFaucetPlacement } from "@/lib/faucetPlacement";
 import { ColorTracePanel } from "./ColorTracePanel";
 import { colorTraceToText } from "@/lib/colorTrace";
-import { cabinetDrawingType, fourDrawerBaseRowHeights, isOvenTallCabinet, OVEN_CABINET_TOP_DOOR_COUNT, ovenCabinetFaceCounts, resolvedOvenCabinetType, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
+import { cabinetDrawingType, fourDrawerBaseRowHeights, isOrdinaryWallBoxCode, isOvenTallCabinet, OVEN_CABINET_TOP_DOOR_COUNT, ovenCabinetFaceCounts, resolvedOvenCabinetType, isEqualHeightTwoDrawerBase as isEqualHeightTwoDrawerBaseFamily, isMicrowaveBaseCabinet, isWallBlindCornerCabinet, resolveDoorDrawerCounts, resolvedMicrowaveBaseOpeningType, resolvedVanityComboFaceLayout, standardDoorCountForFaceWidth, threeDrawerBaseRowHeights, twoDrawerBaseStackedRows, wallCabinetDoorOnlyFace } from "@/lib/cabinetGraphics";
 import { correctTwentyFourSingleDoor } from "@shared/twentyFourDoorFace";
 import { sinkBaseFalseFrontColumns, standardBaseFaceReference } from "@/lib/genericCabinetDrawerReference";
 import { designerCabinetName } from "@/lib/designerCabinetNames";
@@ -4772,6 +4772,10 @@ export function resolvedThreeDDrawerRows(
   sideBySideOverDoors = false,
 ) {
   const count = Math.max(0, fallbackCount);
+  // A face the rules reduced to zero drawers must not grow them back from a
+  // saved drawerLayout. That JSON is what painted a short drawer row, with
+  // handles, on top of wall-cabinet doors.
+  if (count <= 0) return [];
   if (isEqualHeightTwoDrawerBase(sku, fallbackCount)) {
     // A two-drawer base is two equal full-width fronts, one above the other.
     const faceIn = availableHeight / INCH;
@@ -4796,7 +4800,12 @@ export function resolvedThreeDDrawerRows(
           height: Math.max(0.12, Number((row as Record<string, unknown>).height) * INCH || availableHeight / parsed.length),
         }))
         .filter((row) => Number.isFinite(row.count) && Number.isFinite(row.height));
-      if (rows.length) return rows;
+      if (rows.length) {
+        // A door base gets one drawer row. A multi-row layout stacked those
+        // fronts into door-shaped panels and the face still called them drawers.
+        if (sideBySideOverDoors && rows.length > 1) return [{ count, height: availableHeight }];
+        return rows;
+      }
     }
   } catch {
     // Older placements may not have a valid JSON drawer layout. Use counts.
@@ -6573,7 +6582,7 @@ export function addCabinet(
     sampleFaceIsTheDoor = false;
     color = auditFront.finishHex;
   }
-  const placement = (sku.placementType ?? "base").toLowerCase();
+  const placement = (sku.placementType ?? (isOrdinaryWallBoxCode(sku.masterCode) ? "wall" : "base")).toLowerCase();
   const isKneeDrawer = isKneeDrawerItem(sku);
   const isWall = placement === "wall";
   const isTall = placement === "tall";
@@ -10422,7 +10431,7 @@ export function addCabinet(
       drawerHeight,
       faceDrawerCount,
       placement === "base" && doorCount === 0 && faceDrawerCount > 1,
-      placement === "base" && doorCount > 0 && faceDrawerCount > 1,
+      placement === "base" && doorCount > 0 && faceDrawerCount > 0,
     );
   const drawersAtBottom = hasConfiguredOpening || Boolean(wd18Layout);
   // Start at the TOP of the pantry's lower bank, retaining source row order.

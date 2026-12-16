@@ -15,7 +15,13 @@
  */
 import { describe, expect, it } from "vitest";
 import realCatalog from "./__fixtures__/autoDesignRealCatalog.json";
-import { resolveDoorDrawerCounts, wallCabinetDoorOnlyFace } from "./cabinetGraphics";
+import {
+  enforceDesignerCabinetFronts,
+  isStackedWallTopBox,
+  resolveDoorDrawerCounts,
+  stackedDoorsMislabeledAsDrawers,
+  wallCabinetDoorOnlyFace,
+} from "./cabinetGraphics";
 import type { DesignCabinet } from "./design";
 
 type Pack = { base: DesignCabinet[]; wall: DesignCabinet[] };
@@ -142,5 +148,98 @@ describe("a wall cabinet is doors only", () => {
 
   it("keeps the WD18 countertop-drawer wall face", () => {
     expect(wallCabinetDoorOnlyFace("wall", "WD1848", { doors: 1, drawers: 2 })).toEqual({ doors: 1, drawers: 2 });
+  });
+
+  it("treats a wall SKU as doors only even when the placement was saved as a base", () => {
+    expect(wallCabinetDoorOnlyFace("base", "W3030", { doors: 2, drawers: 1 }, 30)).toEqual({ doors: 2, drawers: 0 });
+  });
+});
+
+describe("generated faces follow the wall and base rules", () => {
+  it("drops a saved drawer layout from a wall cabinet, including a stacked W3015 top", () => {
+    const layout = JSON.stringify([{ count: 2, height: 6 }]);
+    expect(resolveDoorDrawerCounts({
+      masterCode: "W3030",
+      description: "Wall Cabinet",
+      placementType: "wall",
+      width: 30,
+      height: 30,
+      numberOfDoors: 2,
+      numberOfDrawers: 0,
+      drawerLayout: layout,
+    })).toEqual({ doors: 2, drawers: 0 });
+    expect(isStackedWallTopBox({ masterCode: "W3015", height: 15 })).toBe(true);
+    expect(resolveDoorDrawerCounts({
+      masterCode: "W3015",
+      description: "Wall Cabinet",
+      placementType: "wall",
+      width: 30,
+      height: 15,
+      numberOfDoors: 0,
+      numberOfDrawers: 2,
+      drawerLayout: layout,
+    })).toEqual({ doors: 2, drawers: 0 });
+  });
+
+  it("rewrites stacked doors that were labeled as drawers into a drawer over side-by-side doors", () => {
+    const stored = {
+      masterCode: "B36",
+      description: "Base Cabinet",
+      placementType: "base",
+      width: 36,
+      numberOfDoors: 0,
+      numberOfDrawers: 2,
+      doorOrientation: "stacked" as const,
+    };
+    expect(stackedDoorsMislabeledAsDrawers(stored, { doors: 0, drawers: 2 })).toBe(true);
+    expect(resolveDoorDrawerCounts(stored)).toEqual({ doors: 2, drawers: 2 });
+    const fixed = enforceDesignerCabinetFronts([{ ...stored, placement: "base" }]);
+    expect(fixed.notes[0]).toMatch(/stacked doors labeled as drawers/);
+    expect(fixed.placed[0]).toMatchObject({
+      numberOfDoors: 2,
+      numberOfDrawers: 2,
+      doorOrientation: "side-by-side",
+      drawerLayout: null,
+    });
+  });
+
+  it("replaces a drawer base that was placed on the wall run", () => {
+    const fixed = enforceDesignerCabinetFronts(
+      [{
+        placement: "wall",
+        cabinetId: 9,
+        masterCode: "3DB30",
+        description: "Three Drawer Base",
+        width: 30,
+        height: 34.5,
+        numberOfDoors: 0,
+        numberOfDrawers: 3,
+      }],
+      [{ id: 30, masterCode: "W3030", description: "Wall Cabinet", placement: "wall", width: 30, height: 30, numberOfDoors: 2, numberOfDrawers: 0 }],
+    );
+    expect(fixed.placed[0]).toMatchObject({ masterCode: "W3030", numberOfDoors: 2, numberOfDrawers: 0, drawerLayout: null });
+    expect(fixed.notes[0]).toMatch(/replaced with W3030/);
+  });
+
+  it("leaves a two-drawer base and a WD18 countertop drawer alone", () => {
+    const drawerBase = {
+      placement: "base",
+      masterCode: "2DB24",
+      description: "Drawer base",
+      width: 24,
+      numberOfDoors: 0,
+      numberOfDrawers: 2,
+      doorOrientation: "stacked" as const,
+    };
+    expect(enforceDesignerCabinetFronts([drawerBase]).placed[0]).toMatchObject({ masterCode: "2DB24", numberOfDrawers: 2 });
+    const wd18 = {
+      placement: "wall",
+      masterCode: "WD1848",
+      description: "Wall drawer",
+      width: 48,
+      numberOfDoors: 1,
+      numberOfDrawers: 2,
+    };
+    expect(enforceDesignerCabinetFronts([wd18]).placed[0]).toMatchObject({ numberOfDoors: 1, numberOfDrawers: 2 });
   });
 });

@@ -20,6 +20,7 @@ import { seatAutoDesignCornerFromCatalog } from "./autoDesignCornerPlacement";
 import { isThinSpacer, matchUppersToBases, slideRangeForBridgeBoard } from "./autoDesignUpperMatch";
 import { applyLazySusanCornerUppers } from "./autoDesignLazySusanCornerUppers";
 import { applyGlassUpperPreference, autoDesignGlassOffered } from "./autoDesignFormOptions";
+import { enforceDesignerCabinetFronts } from "./cabinetGraphics";
 import { autoDesignGlassWidths, onlyGlassCapableUppers, onlyWidthsIn } from "./autoDesignGlassWidths";
 import { ensureRequiredBlindCornerBaseFillers, isRequiredBlindCornerFillerGroupId } from "./blindCornerRequiredFiller";
 import { reviewNkbaPlan } from "./nkbaLandingRules";
@@ -2145,6 +2146,7 @@ export function runAutoDesignLayout(rawArgs: {
   working = clampPlacedToRefrigeratorPanels(working, room).placed;
   const finishedRules = applyDesignerLayoutRules({
     placed: working, room, openings: stageOpenings, fillers: catalogFillers, makeUid, styleId: args.styleId,
+    frontCatalog: [...args.wallCatalog, ...args.baseCatalog],
     // The automatic small-gap pass is off for the whole measured build: filler is
     // the last resort, and a run closes with one board at most (below).
     allowAutoFillers: false,
@@ -2912,6 +2914,9 @@ export function runAutoDesignLayout(rawArgs: {
   });
   working = glassUppers.placed;
   reviewFindings.push(...glassUppers.findings);
+  const cabinetFronts = enforceDesignerCabinetFronts(working, [...args.wallCatalog, ...args.baseCatalog]);
+  working = cabinetFronts.placed;
+  for (const note of cabinetFronts.notes) if (!notes.includes(note)) notes.push(note);
   // An upper needs a real wall behind it: nothing hangs over a peninsula or island, or past the wall or room.
   const noWallUppers = dropWallCabinetsWithoutWall(working, room);
   if (noWallUppers.dropped.length) {

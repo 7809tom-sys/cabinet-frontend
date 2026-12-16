@@ -465,7 +465,7 @@ export function resolveDoorDrawerCounts(cab: CabinetLike & { cabinetConfigAuthor
   doors: number;
   drawers: number;
 } {
-  return correctTwentyFourSingleDoor(cab, resolveDoorDrawerCountsUncorrected(cab));
+  return applyDesignerFrontContract(cab, correctTwentyFourSingleDoor(cab, resolveDoorDrawerCountsUncorrected(cab)));
 }
 
 /** WD18 wall countertop-drawer cabinets really do sell drawers on the face. */
@@ -474,6 +474,223 @@ const WD18_COUNTERTOP_DRAWER_FACE = /^WD18(?:48|54|60)$/i;
 /** True for the cabinets that hang on a wall above the counter (uppers). */
 export function isWallCabinetPlacement(placement: string | null | undefined): boolean {
   return (placement ?? "").trim().toLowerCase() === "wall";
+}
+
+/**
+ * A straight wall box: W3030, the short stacked tops W3012 / W3015 / W3018,
+ * and the wall corner families. Fillers, panels, open shelves, and the WD18
+ * countertop-drawer cabinet are not this family.
+ */
+export function isOrdinaryWallBoxCode(masterCode: string | null | undefined): boolean {
+  const code = compactCabinetCode(masterCode);
+  if (!code || WD18_COUNTERTOP_DRAWER_FACE.test(code)) return false;
+  if (/^(?:WF|WEP|WPS|WOS|WEOS|WMS)/.test(code)) return false;
+  return /^W(?:DC|BC|AC|ER|LS)?\d/.test(code);
+}
+
+/** W3012 / W3015 / W3018 (and the same heights on a placed row) are door boxes stacked on a wall run. */
+export function isStackedWallTopBox(input: { masterCode?: string | null; height?: number | string | null }): boolean {
+  const code = compactCabinetCode(input.masterCode);
+  const coded = /^W(?:DC|BC|AC|ER|LS)?(\d{2})(12|15|18)/.exec(code);
+  if (coded) return true;
+  const height = toNum(input.height);
+  return height != null && [12, 15, 18].some((nominal) => Math.abs(height - nominal) <= 0.6) && isOrdinaryWallBoxCode(input.masterCode);
+}
+
+function isAllDrawerBaseCode(masterCode: string | null | undefined): boolean {
+  const code = compactCabinetCode(masterCode);
+  return isDrawerBaseFamilyCode(masterCode) || /^(?:RB|ADA)?(?:DB|BD|VDB)\d/.test(code);
+}
+
+function baseKeepsItsOwnFace(cab: CabinetLike): boolean {
+  const placement = (cab.placementType ?? "").trim().toLowerCase();
+  if (placement === "tall" || placement === "appliance" || placement === "vanity") return true;
+  if (isAllDrawerBaseCode(cab.masterCode)) return true;
+  if (isMicrowaveBaseCabinet(cab) || isOvenTallCabinet(cab) || isBaseAngleEndCabinet(cab)) return true;
+  const code = compactCabinetCode(cab.masterCode);
+  if (/^(?:SB|CSB|FSB|VSB|CDB|BBC|BEC|BA)\d/.test(code)) return true;
+  if (/vanity|sink|oven|corner drawer/i.test(`${cab.category ?? ""} ${cab.subCategory ?? ""} ${cab.description ?? ""}`)) return true;
+  return false;
+}
+
+/**
+ * A base whose doors were stacked and then stored as drawers. Valid bases are
+ * a drawer over side-by-side doors, an all-drawer 2/3/4 DB, or a sink false
+ * front. Two door panels piled up and labeled drawers are not one of those.
+ */
+export function stackedDoorsMislabeledAsDrawers(
+  cab: CabinetLike,
+  counts: { doors: number; drawers: number },
+): boolean {
+  if (cab.noDoor || baseKeepsItsOwnFace(cab)) return false;
+  if (isWallCabinetPlacement(cab.placementType) || isOrdinaryWallBoxCode(cab.masterCode)) return false;
+  const stackedDoors = (cab.doorOrientation ?? "").trim().toLowerCase() === "stacked"
+    || (cab.doorsPerRow != null && cab.doorsPerRow <= 1 && counts.doors >= 2);
+  if (!stackedDoors) return false;
+  return (counts.drawers >= 2 && counts.doors === 0) || (counts.doors >= 2 && counts.drawers > 0);
+}
+
+function drawerOverDoorCounts(cab: CabinetLike): { doors: number; drawers: number } {
+  const face = standardBaseFaceReference(cab.masterCode);
+  if (face) {
+    return { doors: face.doors, drawers: face.drawerRows.reduce((sum, row) => sum + row.count, 0) };
+  }
+  const width = toNum(cab.width);
+  return {
+    doors: standardDoorCountForFaceWidth(width),
+    drawers: width != null && width >= 33 ? 2 : 1,
+  };
+}
+
+/**
+ * The face the designer is allowed to draw.
+ * Wall boxes, including a stacked W3012/W3015/W3018 top, are doors only.
+ * A base that stacked two doors and called them drawers becomes a drawer over
+ * side-by-side doors. Drawer bases, sinks, and WD18 are left on their own rules.
+ */
+export function applyDesignerFrontContract<T extends { doors: number; drawers: number }>(
+  cab: CabinetLike,
+  counts: T,
+): T {
+  if (cab.noDoor) return counts;
+  const wallBox = isWallCabinetPlacement(cab.placementType) || isOrdinaryWallBoxCode(cab.masterCode);
+  if (wallBox && !WD18_COUNTERTOP_DRAWER_FACE.test(compactCabinetCode(cab.masterCode))) {
+    const opening = Boolean(cab.openingType && cab.openingType !== "none");
+    return wallCabinetDoorOnlyFace("wall", cab.masterCode, counts, cab.width, opening);
+  }
+  if (stackedDoorsMislabeledAsDrawers(cab, counts)) {
+    return { ...counts, ...drawerOverDoorCounts(cab) };
+  }
+  return counts;
+}
+
+export type DesignerFrontPlacement = {
+  placement?: string | null;
+  masterCode?: string | null;
+  description?: string | null;
+  category?: string | null;
+  subCategory?: string | null;
+  width?: number | string | null;
+  height?: number | string | null;
+  numberOfDoors?: number | null;
+  numberOfDrawers?: number | null;
+  drawerLayout?: string | null;
+  doorOrientation?: "side-by-side" | "stacked" | null;
+  doorsPerRow?: number | null;
+  noDoor?: boolean | null;
+  openingType?: string | null;
+  cabinetId?: number;
+};
+
+export type DesignerFrontCatalogRow = {
+  id?: number;
+  masterCode?: string | null;
+  description?: string | null;
+  placement?: string | null;
+  width?: number | string | null;
+  height?: number | string | null;
+  numberOfDoors?: number | null;
+  numberOfDrawers?: number | null;
+};
+
+function wallDoorSubstitute<T extends DesignerFrontCatalogRow>(
+  item: DesignerFrontPlacement,
+  catalog: readonly T[],
+): T | null {
+  const width = toNum(item.width);
+  if (width == null) return null;
+  const height = toNum(item.height);
+  const candidates = catalog.filter((row) => isWallCabinetPlacement(row.placement)
+    && isOrdinaryWallBoxCode(row.masterCode)
+    && !isAllDrawerBaseCode(row.masterCode)
+    && Math.abs((toNum(row.width) ?? -1) - width) <= 0.5);
+  if (!candidates.length) return null;
+  return [...candidates].sort((a, b) => {
+    const aHeight = height == null ? 0 : Math.abs((toNum(a.height) ?? 0) - height);
+    const bHeight = height == null ? 0 : Math.abs((toNum(b.height) ?? 0) - height);
+    return aHeight - bHeight || (toNum(a.height) ?? 0) - (toNum(b.height) ?? 0);
+  })[0] ?? null;
+}
+
+/**
+ * Generated placements have to obey the face rules. A drawer SKU on a wall run
+ * is replaced with the same-width wall door when the line sells one, otherwise
+ * its drawers are removed. A base whose doors were stacked and labeled drawers
+ * is rewritten to a drawer over side-by-side doors.
+ */
+export function enforceDesignerCabinetFronts<T extends DesignerFrontPlacement>(
+  placed: readonly T[],
+  catalog: readonly DesignerFrontCatalogRow[] = [],
+): { placed: T[]; notes: string[] } {
+  const notes: string[] = [];
+  let changed = false;
+  const next = placed.map((item) => {
+    if (item.noDoor) return item;
+    const placement = (item.placement ?? "").trim().toLowerCase();
+    if (placement === "accessory" || placement === "appliance") return item;
+    const asCabinet: CabinetLike = { ...item, placementType: item.placement ?? null };
+    const wall = isWallCabinetPlacement(item.placement) || isOrdinaryWallBoxCode(item.masterCode);
+    const wd18 = WD18_COUNTERTOP_DRAWER_FACE.test(compactCabinetCode(item.masterCode));
+    if (wall && !wd18) {
+      const substitute = isAllDrawerBaseCode(item.masterCode) ? wallDoorSubstitute(item, catalog) : null;
+      const face = resolveDoorDrawerCounts({
+        ...asCabinet,
+        masterCode: substitute?.masterCode ?? item.masterCode,
+        width: substitute?.width ?? item.width,
+        placementType: "wall",
+        numberOfDoors: substitute?.numberOfDoors ?? item.numberOfDoors,
+        numberOfDrawers: substitute ? 0 : item.numberOfDrawers,
+        drawerLayout: substitute ? null : item.drawerLayout,
+      });
+      const dirty = (item.numberOfDrawers ?? 0) > 0
+        || (parsedDrawerLayoutRows(item.drawerLayout ?? null)?.length ?? 0) > 0
+        || substitute != null;
+      if (!dirty) return item;
+      changed = true;
+      const code = item.masterCode ?? "wall cabinet";
+      if (substitute) {
+        notes.push(`${code} is a drawer base on the wall run, so it was replaced with ${substitute.masterCode}.`);
+        return {
+          ...item,
+          placement: "wall",
+          cabinetId: substitute.id ?? item.cabinetId,
+          masterCode: substitute.masterCode ?? item.masterCode,
+          description: substitute.description ?? item.description,
+          width: toNum(substitute.width) ?? item.width,
+          height: toNum(substitute.height) ?? item.height,
+          numberOfDoors: face.doors,
+          numberOfDrawers: 0,
+          drawerLayout: null,
+          doorOrientation: face.doors > 1 ? "side-by-side" : item.doorOrientation,
+          doorsPerRow: face.doors > 1 ? face.doors : item.doorsPerRow,
+        };
+      }
+      notes.push(`${code} is a wall cabinet, so its drawer fronts were removed. Wall cabinets are doors only.`);
+      return {
+        ...item,
+        placement: placement === "wall" ? item.placement : "wall",
+        numberOfDoors: face.doors,
+        numberOfDrawers: 0,
+        drawerLayout: null,
+      };
+    }
+    if (!stackedDoorsMislabeledAsDrawers(asCabinet, {
+      doors: item.numberOfDoors ?? 0,
+      drawers: item.numberOfDrawers ?? 0,
+    })) return item;
+    const face = resolveDoorDrawerCounts(asCabinet);
+    changed = true;
+    notes.push(`${item.masterCode ?? "Base"} had stacked doors labeled as drawers. It is now ${face.drawers} top drawer${face.drawers === 1 ? "" : "s"} over ${face.doors} door${face.doors === 1 ? "" : "s"}.`);
+    return {
+      ...item,
+      numberOfDoors: face.doors,
+      numberOfDrawers: face.drawers,
+      doorOrientation: "side-by-side",
+      doorsPerRow: face.doors,
+      drawerLayout: null,
+    };
+  });
+  return { placed: changed ? next : placed as T[], notes };
 }
 
 /**
@@ -500,7 +717,8 @@ export function wallCabinetDoorOnlyFace<T extends { doors: number; drawers: numb
   width?: number | string | null,
   hasConfiguredOpening = false,
 ): T {
-  if (!isWallCabinetPlacement(placement)) return counts;
+  const wallBox = isWallCabinetPlacement(placement) || isOrdinaryWallBoxCode(masterCode);
+  if (!wallBox) return counts;
   if (counts.drawers <= 0) return counts;
   if (WD18_COUNTERTOP_DRAWER_FACE.test((masterCode ?? "").trim())) return counts;
   return {

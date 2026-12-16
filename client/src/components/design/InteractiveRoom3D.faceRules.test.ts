@@ -147,6 +147,56 @@ describe("wall cabinets never draw a drawer", () => {
     expect(face.doors.length).toBeLessThanOrEqual(2);
   });
 
+  it("a stacked wall top and a saved drawer layout never put drawer fronts on the wall run", () => {
+    const layout = JSON.stringify([{ count: 2, height: 5 }]);
+    for (const sku of [
+      { masterCode: "W3030", width: 30, height: 30, numberOfDoors: 2, numberOfDrawers: 0, drawerLayout: layout },
+      { masterCode: "W3015", width: 30, height: 15, numberOfDoors: 0, numberOfDrawers: 2, drawerLayout: layout },
+      { masterCode: "W3012", width: 30, height: 12, numberOfDoors: 1, numberOfDrawers: 1, drawerLayout: layout },
+    ]) {
+      const face = render({ ...sku, description: "Wall Cabinet", placementType: "wall", depth: 12 });
+      expect(face.drawers, sku.masterCode).toHaveLength(0);
+      expect(face.doors.length, sku.masterCode).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("a wall SKU with no placement still draws doors, not a drawer row", () => {
+    const face = render({
+      masterCode: "W3030",
+      description: "Wall Cabinet",
+      placementType: null,
+      width: 30,
+      height: 30,
+      depth: 12,
+      numberOfDoors: 2,
+      numberOfDrawers: 1,
+    });
+    expect(face.drawers).toHaveLength(0);
+    expect(face.doors.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a base whose doors were stacked and labeled drawers draws one drawer row over doors", () => {
+    const face = render({
+      masterCode: "B36",
+      description: "Base Cabinet",
+      placementType: "base",
+      width: 36,
+      height: 34.5,
+      depth: 24,
+      numberOfDoors: 0,
+      numberOfDrawers: 2,
+      doorOrientation: "stacked",
+      drawerLayout: JSON.stringify([{ count: 1, height: 15 }, { count: 1, height: 15 }]),
+    });
+    expect(face.doors.length).toBeGreaterThanOrEqual(1);
+    expect(face.drawers.length).toBeGreaterThanOrEqual(1);
+    const doorTop = Math.max(...face.doors.map((mesh) => mesh.position.y));
+    const drawerBottom = Math.min(...face.drawers.map((mesh) => mesh.position.y));
+    expect(drawerBottom).toBeGreaterThan(doorTop);
+    const drawerYs = face.drawers.map((mesh) => mesh.position.y);
+    expect(Math.max(...drawerYs) - Math.min(...drawerYs)).toBeLessThan(0.05);
+  });
+
   it("a microwave wall cabinet loses its drawer but gets no door over the opening", () => {
     const face = render({ masterCode: "WMC-24", description: "Microwave Wall Cabinet", placementType: "wall", width: 24, height: 30, depth: 12, numberOfDoors: 0, numberOfDrawers: 1, openingType: "top", openingWidth: 22, openingHeight: 14 });
     expect(face.drawers).toHaveLength(0);
