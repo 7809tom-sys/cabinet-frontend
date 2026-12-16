@@ -9,6 +9,7 @@ import type { CadenceStatusResult, SequenceConfigResult, SequencePreviewResult }
  */
 
 const config: SequenceConfigResult = {
+  // Blank on purpose: the card prefills sales@cabinetdealz.com until a line is saved.
   cabinetdealzLine: "",
   demoLink: "",
   cadenceEnabled: false,
@@ -59,7 +60,7 @@ export default function CrmSequenceSettingsPreview() {
         <p className="text-xs uppercase tracking-wide text-[#c9a227]">Cabinetdealz</p>
         <h1 className="text-2xl font-semibold text-[#1a2b4a]">Sales CRM · Outreach</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          The Sequence settings card sits at the top of the Outreach tab. This page uses sample answers. The cadence is off, and nothing is saved or sent.
+          The Sequence settings card sits at the top of the Outreach tab. This page uses sample answers with no saved contact line, so that field shows sales@cabinetdealz.com. The cadence is off, and nothing is saved or sent.
         </p>
       </header>
       <div className="max-w-3xl space-y-6">

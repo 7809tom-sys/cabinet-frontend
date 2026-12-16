@@ -1,6 +1,6 @@
 // Admin CRM → Outreach tab, first card.
-// Shop and fabricator sequence settings: cadence switch, daily cap, Cabinetdealz
-// phone line, and demo link. Saving calls saveSequenceConfig. It does not send
+// Shop and fabricator sequence settings: cadence switch, daily cap, contact
+// line (email or phone), and demo link. Saving calls saveSequenceConfig. It does not send
 // email and it does not turn the cadence on unless an admin confirms, then saves.
 //
 // Until cabinet-backend has these procedures (and the SQL has been run), the
@@ -31,6 +31,7 @@ import {
   type SequenceProcedureError,
 } from "@/lib/crmSequenceProcedures";
 import {
+  DEFAULT_CONTACT_LINE,
   formFromSequenceConfig,
   savedCadenceEnabled,
   sequenceSettingsInput,
@@ -202,16 +203,17 @@ function SequenceSettingsForm({ fixture, unavailable = false }: CardProps) {
           <p id="cadence-daily-cap-help" className="text-xs text-muted-foreground">Default {CADENCE_CAP.default} emails per weekday.</p>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="cabinetdealz-line">Cabinetdealz phone line</Label>
+          <Label htmlFor="cabinetdealz-line">Contact line (email or phone)</Label>
           <Input
             id="cabinetdealz-line"
             value={form.cabinetdealzLine}
             maxLength={64}
-            placeholder="Leave blank until the line is set"
+            placeholder={DEFAULT_CONTACT_LINE}
+            autoComplete="off"
             className="bg-white"
             onChange={(event) => patch({ cabinetdealzLine: event.target.value })}
           />
-          <p className="text-xs text-muted-foreground">Used in the signature. Empty stays empty.</p>
+          <p className="text-xs text-muted-foreground">Shown in the email signature. Defaults to {DEFAULT_CONTACT_LINE}. A saved email or phone replaces it.</p>
         </div>
         <div className="space-y-1 md:col-span-2">
           <Label htmlFor="sequence-demo-link">Demo link</Label>
