@@ -61,6 +61,7 @@ import { kitchenRuleNumber, KITCHEN_RULE_PARAMETER_DEFAULTS } from "./kitchenRul
 import { clampTrimRunSpans } from "./refrigeratorPanelLimit";
 import { normalizeContinuousVerticalFillers } from "./verticalFiller";
 import { normalizeUpperHeights } from "./designerFaceRules";
+import { enforceDesignerCabinetFronts, type DesignerFrontCatalogRow } from "./cabinetGraphics";
 
 /**
  * The most a user-placed Auto-Design appliance may slide along its own wall
@@ -344,6 +345,12 @@ export const DESIGNER_LAYOUT_RULES: readonly DesignerLayoutRule[] = [
     name: "two drawers stacked",
     phase: "shared-pipeline",
     summary: "A two-drawer base draws two equal full-width drawer fronts, one above the other. Each front gets one horizontal pull centered on that drawer.",
+  },
+  {
+    id: "wall-doors-base-fronts",
+    name: "wall doors and base fronts",
+    phase: "shared-pipeline",
+    summary: "Wall cabinets, including a stacked W3012, W3015, or W3018 top, are doors only. Drawers belong on base cabinets: a top drawer over doors, an all-drawer 2/3/4 drawer base, or a sink false front. A drawer SKU on a wall run is replaced, and stacked doors labeled as drawers are rewritten.",
   },
   {
     id: "single-door-base-required",
@@ -1067,6 +1074,8 @@ export function applyDesignerLayoutRules(input: {
   styleId: number | null;
   sinks?: readonly SinkFixture[];
   trimPieces?: readonly TrimRunPiece[];
+  /** Wall and base rows used to replace a drawer SKU that landed on a wall run. */
+  frontCatalog?: readonly DesignerFrontCatalogRow[];
   /**
    * Place small-gap and seam filler automatically. Owner rule: filler is the last
    * resort and never automatic at a run end, so the measured build passes false
@@ -1116,6 +1125,8 @@ export function applyDesignerLayoutRules(input: {
   const legalFillers = removeIllegalFillers({ placed, room: input.room, openings: input.openings });
   placed = legalFillers.placed;
   placed = applyNineInchTrayBases(placed);
+  // Wall cabinets are doors only. Base fronts stay on the standard configurations.
+  placed = enforceDesignerCabinetFronts(placed, input.frontCatalog ?? []).placed;
   // Rule 4: one continuous floor-to-top board per filler, never a base sliver plus an upper sliver.
   placed = normalizeContinuousVerticalFillers(placed, input.room).placed;
   // Rule 11: uppers hang at 54 and top out on the 84/90/96 line.
