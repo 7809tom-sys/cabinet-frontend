@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OutreachTip } from "./OutreachTip";
+import { ContactSequenceSchedule } from "./ContactSequenceSchedule";
 import type { OutreachTipId } from "./outreachTips";
 import {
   OUTREACH_CAP_LIMITS,
@@ -234,6 +235,7 @@ function QueueSection() {
 function ContactsSection() {
   const utils = trpc.useUtils();
   const [filter, setFilter] = useState("all");
+  const [schedule, setSchedule] = useState<{ dealId: number; label: string } | null>(null);
   const list = trpc.crmOutreach.enrollments.useQuery(filter === "all" ? { limit: 100 } : { status: filter, limit: 100 });
   const setStatus = trpc.crmOutreach.setEnrollmentStatus.useMutation({ onSuccess: () => utils.crmOutreach.invalidate(), onError: (e) => toast.error(e.message) });
   const preview = trpc.crmOutreach.preview.useMutation({ onError: (e) => toast.error(e.message) });
@@ -260,6 +262,7 @@ function ContactsSection() {
                 <td className="p-2">{row.stage ?? "—"}</td>
                 <td className="p-2 space-x-1 whitespace-nowrap">
                   <Button size="sm" variant="ghost" onClick={() => preview.mutate({ dealId: row.dealId, stepIndex: Math.min(row.currentStep, OUTREACH_CAP_LIMITS.maxSteps - 1) })}>Preview</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSchedule({ dealId: row.dealId, label: row.contactName ?? row.email })}>Email dates</Button>
                   {row.status === "active" && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: row.id, status: "paused" })}>Pause</Button>}
                   {(row.status === "paused" || row.status === "needs_owner" || row.status === "replied") && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: row.id, status: "active" })}>Resume</Button>}
                   {!["stopped", "unsubscribed", "bounced", "completed"].includes(row.status) && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: row.id, status: "stopped" })}>Stop</Button>}
@@ -269,6 +272,11 @@ function ContactsSection() {
           </tbody>
         </table>
       </div>
+      {schedule ? (
+        <ContactSequenceSchedule key={schedule.dealId} dealId={schedule.dealId} contactLabel={schedule.label} defaultOpen />
+      ) : (
+        <p className="text-xs text-muted-foreground">Choose Email dates on a contact to set Email 1. Emails 2 and 3 follow five business days later. Scheduling does not send email.</p>
+      )}
       {preview.data && (
         <div className="rounded border border-border bg-muted/30 p-3 text-sm space-y-1" aria-live="polite">
           <p className="text-xs text-muted-foreground">Preview only · not saved · not sent · to {preview.data.to} · {preview.data.source === "ai" ? "AI draft" : "fixed template"}{preview.data.problems.length ? ` · AI notes: ${preview.data.problems.join("; ")}` : ""}</p>

@@ -10,6 +10,9 @@ describe("admin CRM import + outreach wiring", () => {
     expect(board).toContain("{isMasterView && <CustomerListImportAdminDialog />}");
     expect(board).toContain('isMasterView ? (["board", "table", "email", "outreach", "distributors", "cabinetShops", "fabricators"] as const) : (["board", "table", "email"] as const)');
     expect(board).toContain('crmView === "outreach" && isMasterView ? (');
+    expect(board).toContain("<SequenceSettingsCard />");
+    expect(board.indexOf("<SequenceSettingsCard />")).toBeLessThan(board.indexOf("<CartRemindersPanel />"));
+    expect(board.indexOf("<CartRemindersPanel />")).toBeLessThan(board.indexOf("<OutreachPanel />"));
     // The Outreach pill (with its explainer) still switches to the Outreach view.
     expect(board).toContain("<OutreachViewButton key={view} active={crmView === view} onSelect={() => setCrmView(view)} />");
   });
@@ -63,6 +66,12 @@ describe("admin CRM import + outreach wiring", () => {
     expect(importDialog).toMatch(/imported ·/);
     expect(importDialog).toMatch(/duplicates \(/);
     expect(importDialog).toMatch(/skipped \(no valid email\)/);
+  });
+
+  it("schedules Email 1 from an enrolled contact without a send button", () => {
+    expect(panel).toContain("<ContactSequenceSchedule");
+    expect(panel).toContain("dealId={schedule.dealId}");
+    expect(panel).toContain("Choose Email dates on a contact");
   });
 
   it("never names a supplier in the admin outreach copy", () => {

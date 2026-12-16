@@ -123,6 +123,7 @@ const SalesRepApply = lazy(() => import("@/pages/SalesRepApply"));
 const CrmMondayPreview = lazy(() => import("@/pages/CrmMondayPreview"));
 const CrmCustomerDesignPreview = lazy(() => import("@/pages/CrmCustomerDesignPreview"));
 const CrmCustomerLookupPreview = lazy(() => import("@/pages/CrmCustomerLookupPreview"));
+const CrmSequenceSettingsPreview = lazy(() => import("@/pages/CrmSequenceSettingsPreview"));
 const InstallationEstimateDocument = lazy(() => import("@/pages/InstallationEstimateDocument"));
 const Hardware = lazy(() => import("@/pages/Hardware"));
 const AffiliateGuide = lazy(() => import("@/pages/AffiliateGuide"));
@@ -1322,6 +1323,14 @@ export default function App() {
           <Route path="/dev/crm-customer-lookup">
             <Suspense fallback={<PageLoader />}>
               <CrmCustomerLookupPreview />
+            </Suspense>
+          </Route>
+        )}
+
+        {import.meta.env.DEV && (
+          <Route path="/dev/crm-sequence-settings">
+            <Suspense fallback={<PageLoader />}>
+              <CrmSequenceSettingsPreview />
             </Suspense>
           </Route>
         )}
