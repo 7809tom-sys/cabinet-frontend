@@ -11,9 +11,9 @@ import { affiliateGuidePath, affiliateGuidesMatchingQuery } from "@/lib/affiliat
 import { CredentialsPanel } from "@/components/affiliate/CredentialsPanel";
 import { AffiliateResourceBrowser, type EducationResource } from "@/components/affiliate/AffiliateResourcesHub";
 import { AffiliateSocialLinksPanel } from "@/components/affiliate/AffiliateSocialLinksPanel";
-import { KbisBoothAssetsPanel } from "@/components/affiliate/KbisBoothAssetsPanel";
+import { marketingHubTabFromSearch } from "@/lib/affiliateMarketingHubTabs";
 import {
-  BookOpen, CreditCard, Download, FileText, HelpCircle, ImageIcon, Megaphone, PlayCircle, Printer, QrCode, Search,
+  BookOpen, CreditCard, Download, FileText, HelpCircle, Megaphone, PlayCircle, Printer, QrCode, Search,
   Share2, Sparkles,
 } from "lucide-react";
 
@@ -122,20 +122,18 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
       </div>
       {resources.isLoading ? <div className="flex justify-center py-8"><Spinner className="h-6 w-6 text-primary" /></div> : null}
       {resources.error ? <p className="text-sm text-destructive">{resources.error.message}</p> : null}
-      <Tabs defaultValue="start">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1">
+      <Tabs defaultValue={marketingHubTabFromSearch(typeof window === "undefined" ? "" : window.location.search)}>
+        <TabsList className="flex h-auto flex-wrap justify-start gap-1" data-testid="marketing-hub-tabs">
           <TabsTrigger value="start" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Start Here</TabsTrigger>
           <TabsTrigger value="scripts" className="gap-1.5"><Megaphone className="h-3.5 w-3.5" /> Sales Scripts</TabsTrigger>
           <TabsTrigger value="guides" className="gap-1.5"><BookOpen className="h-3.5 w-3.5" /> Training Guides</TabsTrigger>
           <TabsTrigger value="videos" className="gap-1.5"><PlayCircle className="h-3.5 w-3.5" /> Video Training</TabsTrigger>
           <TabsTrigger value="printed" className="gap-1.5"><Printer className="h-3.5 w-3.5" /> Printed Materials</TabsTrigger>
-          <TabsTrigger value="booth" className="gap-1.5" data-testid="kbis-booth-tab"><ImageIcon className="h-3.5 w-3.5" /> KBIS 2027 Booth</TabsTrigger>
-          <TabsTrigger value="social" className="gap-1.5"><Share2 className="h-3.5 w-3.5" /> Social Media</TabsTrigger>
+          <TabsTrigger value="social" className="gap-1.5" data-testid="social-media-tab"><Share2 className="h-3.5 w-3.5" /> Social Media</TabsTrigger>
           <TabsTrigger value="tips" className="gap-1.5"><HelpCircle className="h-3.5 w-3.5" /> Tips & FAQ</TabsTrigger>
           <TabsTrigger value="share" className="gap-1.5"><QrCode className="h-3.5 w-3.5" /> Share & Promote</TabsTrigger>
-          <TabsTrigger value="my-social" className="gap-1.5">My Social Links</TabsTrigger>
         </TabsList>
-        {(["start", "scripts", "videos", "printed", "social", "tips"] as const).map((section) => (
+        {(["start", "scripts", "videos", "printed", "tips"] as const).map((section) => (
           <TabsContent key={section} value={section} className="pt-4">
             <AffiliateResourceBrowser
               section={section}
@@ -192,8 +190,24 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
             onOpenLiterature={openLiterature}
           />
         </TabsContent>
-        <TabsContent value="booth" className="pt-4">
-          <KbisBoothAssetsPanel resources={items} query={query} />
+        <TabsContent value="social" className="space-y-8 pt-4" data-testid="social-media-panel">
+          <AffiliateResourceBrowser
+            section="social"
+            items={items}
+            literature={literature.data ?? []}
+            progress={progress.data ?? []}
+            query={query}
+            storeName={affiliate.storeName}
+            logoUrl={affiliate.logoUrl ?? null}
+            storefrontUrl={storefrontUrl}
+            onToggleComplete={(resource, completed) => saveProgress.mutate({ resourceId: resource.id, completed, progressPercent: completed ? 100 : 0 })}
+            onVideoProgress={(resource, progressPercent, completed) => saveProgress.mutate({ resourceId: resource.id, completed, progressPercent })}
+            onRequestFile={openFile}
+            onOpenLiterature={openLiterature}
+          />
+          <div className="border-t border-border pt-8">
+            <AffiliateSocialLinksPanel affiliateId={affiliate.id} />
+          </div>
         </TabsContent>
         <TabsContent value="share" className="space-y-6 pt-4">
           <CredentialsPanel
@@ -240,9 +254,6 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
               </Card>
             </div>
           </div>
-        </TabsContent>
-        <TabsContent value="my-social" className="pt-4">
-          <AffiliateSocialLinksPanel affiliateId={affiliate.id} />
         </TabsContent>
       </Tabs>
     </div>
