@@ -42,8 +42,21 @@ export const PRESTON_COMPOSITE_SWATCH_DOOR_TOP = 0.255;
 /** The drawer band of the same photo ends above the earliest reveal (21%). */
 export const PRESTON_COMPOSITE_SWATCH_DRAWER_BOTTOM = 0.2;
 
+/**
+ * Preston sample photos stored outside door-samples/milestone/ that are still a
+ * drawer front over a door (same 400x750 swatch, reveal at about 23.6%).
+ * Tom, Dec 15 2026: Treasure Chest / Aurum Vault (390009) showed a drawer on
+ * every 3D wall door and a double drawer on every base because its photo was
+ * drawn whole. Door-only photos (e.g. Shaker Gray 360001) must not be listed.
+ */
+export const PRESTON_COMPOSITE_SWATCH_MEDIA_IDS: readonly string[] = [
+  "1785510786737_10279_c89fe895", // Treasure Chest / Aurum Vault (390009)
+];
+
 export function isPrestonCompositeSwatch(url: string | null | undefined): boolean {
-  return /\/door-samples\/milestone\//i.test(url ?? "");
+  const value = url ?? "";
+  if (/\/door-samples\/milestone\//i.test(value)) return true;
+  return PRESTON_COMPOSITE_SWATCH_MEDIA_IDS.some((id) => value.includes(`/media-library/${id}`));
 }
 
 /**
