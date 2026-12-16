@@ -170,12 +170,11 @@ describe("KBIS 2027 booth SQL the owner runs", () => {
 });
 
 describe("KBIS 2027 booth placement on the site", () => {
-  it("renders inside the affiliate Marketing Hub behind its own tab", () => {
-    expect(hub).toContain('import { KbisBoothAssetsPanel } from "@/components/affiliate/KbisBoothAssetsPanel"');
-    expect(hub).toContain('<TabsTrigger value="booth"');
-    expect(hub).toContain('data-testid="kbis-booth-tab"');
-    expect(hub).toContain('<TabsContent value="booth"');
-    expect(hub).toContain("<KbisBoothAssetsPanel resources={items} query={query} />");
+  it("is not shown in the affiliate Marketing Hub", () => {
+    expect(hub).not.toContain("KbisBoothAssetsPanel");
+    expect(hub).not.toContain('value="booth"');
+    expect(hub).not.toContain("kbis-booth-tab");
+    expect(hub).not.toContain("KBIS 2027 Booth");
   });
 
   it("gives the deck a visible supplier-ready badge and a filterable tag", () => {
