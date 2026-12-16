@@ -75,6 +75,7 @@ import { CrmDealFiles, CrmDueBanner } from "@/components/crm/monday/CrmDealExtra
 import { CustomerListImportAdminDialog } from "@/components/crm/outreach/CustomerListImportAdminDialog";
 import { OutreachPanel } from "@/components/crm/outreach/OutreachPanel";
 import { CartRemindersPanel } from "@/components/crm/outreach/CartRemindersPanel";
+import { SequenceSettingsCard } from "@/components/crm/outreach/SequenceSettingsCard";
 import { OutreachViewButton } from "@/components/crm/outreach/OutreachExplainer";
 import { CustomerActivityLine } from "@/components/crm/CustomerActivityLine";
 
@@ -536,6 +537,8 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
         />
       ) : crmView === "outreach" && isMasterView ? (
         <div className="space-y-4">
+          {/* First on the Outreach tab: shop and fabricator sequence, ahead of cart reminders and the AI follow-up settings. */}
+          <SequenceSettingsCard />
           <CartRemindersPanel />
           <OutreachPanel />
         </div>
