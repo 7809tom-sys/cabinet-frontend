@@ -1,5 +1,8 @@
 import { CADENCE_CAP, normalizeCadenceCap } from "@shared/crmSequenceDates";
 
+/** Contact line in the sequence signature. An email or a phone, both plain text. */
+export const DEFAULT_CONTACT_LINE = "sales@cabinetdealz.com";
+
 export type SequenceSettingsForm = {
   cabinetdealzLine: string;
   demoLink: string;
@@ -16,11 +19,17 @@ export type SequenceSettingsInput = {
 };
 
 export const EMPTY_SEQUENCE_SETTINGS_FORM: SequenceSettingsForm = {
-  cabinetdealzLine: "",
+  cabinetdealzLine: DEFAULT_CONTACT_LINE,
   demoLink: "",
   cadenceEnabled: false,
   cadenceDailyCap: String(CADENCE_CAP.default),
 };
+
+/** A saved email or phone wins. Blank or missing uses the sales address. */
+export function contactLineFromSaved(value: string | null | undefined): string {
+  const text = (value ?? "").trim();
+  return text || DEFAULT_CONTACT_LINE;
+}
 
 type ConfigLike = {
   cabinetdealzLine?: string | null;
@@ -39,7 +48,7 @@ export function formFromSequenceConfig(config: ConfigLike | null | undefined): S
   const cap = config.cadenceDailyCap;
   const capText = cap == null ? String(CADENCE_CAP.default) : String(normalizeCadenceCap(cap));
   return {
-    cabinetdealzLine: config.cabinetdealzLine ?? "",
+    cabinetdealzLine: contactLineFromSaved(config.cabinetdealzLine),
     demoLink: config.demoLink ?? "",
     cadenceEnabled: savedCadenceEnabled(config.cadenceEnabled),
     cadenceDailyCap: capText,
@@ -47,7 +56,7 @@ export function formFromSequenceConfig(config: ConfigLike | null | undefined): S
 }
 
 export function sequenceSettingsProblem(form: SequenceSettingsForm): string | null {
-  if (form.cabinetdealzLine.trim().length > 64) return "Cabinetdealz phone line must be 64 characters or fewer.";
+  if (form.cabinetdealzLine.trim().length > 64) return "Contact line must be 64 characters or fewer.";
   if (form.demoLink.trim().length > 512) return "Demo link must be 512 characters or fewer.";
   const capText = form.cadenceDailyCap.trim();
   if (!/^\d+$/.test(capText)) return `Daily send cap must be a whole number from ${CADENCE_CAP.min} to ${CADENCE_CAP.max}.`;
@@ -58,11 +67,11 @@ export function sequenceSettingsProblem(form: SequenceSettingsForm): string | nu
   return null;
 }
 
-/** Null when the form is not valid. Never invents a phone line, a link, or an on switch. */
+/** Null when the form is not valid. An empty contact line is stored as the sales address. Never invents a demo link or an on switch. */
 export function sequenceSettingsInput(form: SequenceSettingsForm): SequenceSettingsInput | null {
   if (sequenceSettingsProblem(form)) return null;
   return {
-    cabinetdealzLine: form.cabinetdealzLine.trim() || null,
+    cabinetdealzLine: contactLineFromSaved(form.cabinetdealzLine),
     demoLink: form.demoLink.trim() || null,
     cadenceEnabled: form.cadenceEnabled === true,
     cadenceDailyCap: Number(form.cadenceDailyCap.trim()),

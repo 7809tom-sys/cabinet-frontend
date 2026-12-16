@@ -119,8 +119,32 @@ describe("Sequence settings card", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect((screen.getByLabelText("Daily send cap (20 to 50)") as HTMLInputElement).value).toBe("30");
     expect(screen.getByTestId("cadence-status-state").textContent).toBe("Off");
-    expect(screen.getByText("Cabinetdealz phone line")).toBeTruthy();
+    expect(screen.getByText("Contact line (email or phone)")).toBeTruthy();
+    expect((screen.getByLabelText("Contact line (email or phone)") as HTMLInputElement).value).toBe("sales@cabinetdealz.com");
     expect(screen.getByText("Demo link")).toBeTruthy();
+    expect(calls).toEqual([]);
+  });
+
+  it("stores the sales email when no contact line is saved", async () => {
+    render(<SequenceSettingsCard />);
+    await screen.findByRole("switch", { name: "Send cadence (Mon to Fri)" });
+    fireEvent.click(screen.getByTestId("sequence-settings-save"));
+    expect(calls).toEqual([{
+      kind: "save",
+      input: {
+        cabinetdealzLine: "sales@cabinetdealz.com",
+        demoLink: null,
+        cadenceEnabled: false,
+        cadenceDailyCap: 30,
+      },
+    }]);
+  });
+
+  it("shows a saved contact line instead of the default", async () => {
+    state.configData = { ...config, cabinetdealzLine: "(941) 555-0100" };
+    render(<SequenceSettingsCard />);
+    const line = await screen.findByLabelText("Contact line (email or phone)") as HTMLInputElement;
+    expect(line.value).toBe("(941) 555-0100");
     expect(calls).toEqual([]);
   });
 
@@ -150,10 +174,10 @@ describe("Sequence settings card", () => {
     expect(calls).toEqual([]);
   });
 
-  it("saves the phone line and demo link with the cadence still off", async () => {
+  it("saves a typed phone and demo link with the cadence still off", async () => {
     render(<SequenceSettingsCard />);
     await screen.findByRole("switch", { name: "Send cadence (Mon to Fri)" });
-    fireEvent.change(screen.getByLabelText("Cabinetdealz phone line"), { target: { value: "(941) 555-0199" } });
+    fireEvent.change(screen.getByLabelText("Contact line (email or phone)"), { target: { value: "(941) 555-0199" } });
     fireEvent.change(screen.getByLabelText("Demo link"), { target: { value: "https://cabinetdealz.com/demo" } });
     fireEvent.click(screen.getByTestId("sequence-settings-save"));
     expect(calls).toEqual([{

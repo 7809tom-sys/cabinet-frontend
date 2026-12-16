@@ -29,7 +29,7 @@ test("sequence settings stay off and show Email 2 and Email 3", async ({ page })
   await expect(panel.getByRole("heading", { name: "Sequence settings", exact: true })).toBeVisible();
   await expect(panel.getByLabel("Send cadence (Mon to Fri)")).not.toBeChecked();
   await expect(panel.getByLabel("Daily send cap (20 to 50)")).toHaveValue("30");
-  await expect(panel.getByLabel("Cabinetdealz phone line")).toBeVisible();
+  await expect(panel.getByLabel("Contact line (email or phone)")).toHaveValue("sales@cabinetdealz.com");
   await expect(panel.getByLabel("Demo link")).toBeVisible();
   await expect(panel.getByTestId("cadence-status-state")).toHaveText("Off");
   await expect(page.getByTestId("sequence-settings-missing")).toContainText("Sequence settings aren't available yet");
