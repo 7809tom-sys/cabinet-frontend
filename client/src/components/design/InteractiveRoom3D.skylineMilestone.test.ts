@@ -139,3 +139,36 @@ describe("Skyline Milestone (Preston) cabinet faces in the 3D designer", () => {
     expect(face.doors.every((door) => !door.photo)).toBe(true);
   });
 });
+
+// Live bug, Dec 15 2026 (Tom): Treasure Chest / Aurum Vault (Preston 390009) is the
+// same drawer-over-door swatch but stored under media-library/, so #722's Milestone
+// crop missed it: a drawer on every wall door and a double drawer on every base.
+describe("Treasure Chest / Aurum Vault (Preston) composite sample in the 3D designer", () => {
+  const TREASURE_CHEST_DOOR = "/manus-storage/media-library/1785510786737_10279_c89fe895";
+  const TREASURE_CHEST_DRAWER = "/manus-storage/media-library/1785772565744_treasure_chest_drawer_17f8b449";
+  beforeEach(() => {
+    vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(((url: string) => {
+      const texture = new THREE.Texture();
+      texture.name = url;
+      return texture;
+    }) as THREE.TextureLoader["load"]);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["wall W3030", WALL, 2],
+    ["base B36", BASE, 2],
+  ] as const)("%s: doors show only the door band, never the sample's drawer", (_label, cabinet, doors) => {
+    const face = render(cabinet, PRESTON, TREASURE_CHEST_DOOR, TREASURE_CHEST_DRAWER);
+    const photographed = face.doors.filter((door) => door.photo && door.map?.name === TREASURE_CHEST_DOOR);
+    expect(photographed).toHaveLength(doors);
+    for (const door of photographed) {
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.255);
+      expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("a wall cabinet still draws no drawer", () => {
+    expect(render(WALL, PRESTON, TREASURE_CHEST_DOOR, TREASURE_CHEST_DRAWER).drawers).toHaveLength(0);
+  });
+});

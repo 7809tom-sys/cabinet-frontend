@@ -53,3 +53,24 @@ describe("Skyline Milestone composite sample window", () => {
     expect(1 - (drawer.offsetY + drawer.repeatY)).toBeCloseTo(0.01, 6);
   });
 });
+
+describe("Preston composite samples outside the Milestone folder (Tom, Dec 15 2026)", () => {
+  const treasureChest = "/manus-storage/media-library/1785510786737_10279_c89fe895";
+  const shakerGray = "/manus-storage/media-library/1785436538723_shaker_gray_door_6180caf3";
+  const treasureChestDrawer = "/manus-storage/media-library/1785772565744_treasure_chest_drawer_17f8b449";
+  it("Treasure Chest / Aurum Vault (390009) is a drawer-over-door composite, absolute or relative", () => {
+    expect(isPrestonCompositeSwatch(treasureChest)).toBe(true);
+    expect(isPrestonCompositeSwatch("https://www.cabinetdealz.com" + treasureChest)).toBe(true);
+    const door = prestonCompositeSwatchWindow(treasureChest, "door")!;
+    expect(1 - (door.offsetY + door.repeatY)).toBeCloseTo(0.255, 6);
+    expect(prestonCompositeSwatchWindow(treasureChest, "drawer")).not.toBeNull();
+  });
+  it("door-only photos stay whole: Shaker Gray 360001 and Treasure Chest's own drawer photo", () => {
+    expect(isPrestonCompositeSwatch(shakerGray)).toBe(false);
+    expect(prestonCompositeSwatchWindow(shakerGray, "door")).toBeNull();
+    expect(isPrestonCompositeSwatch(treasureChestDrawer)).toBe(false);
+  });
+  it("Milestone swatches are still composites", () => {
+    expect(isPrestonCompositeSwatch("/manus-storage/door-samples/milestone/390025_33e59aac.jpg")).toBe(true);
+  });
+});

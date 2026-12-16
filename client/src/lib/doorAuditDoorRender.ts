@@ -42,7 +42,7 @@ import {
   type AuditBuilderFront,
   type AuditRenderSnapshot,
 } from "@/lib/doorAuditSnapshot";
-import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
+import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 
 const INCH = 1 / 12;
 
@@ -402,7 +402,21 @@ export function buildAuditDoorFromAppearance(
   };
   const copiesSample = input.copySamplePhotograph === true && Boolean(faceTexture) && options.role !== "panel";
   if (copiesSample && faceTexture) {
-    const material = new THREE.MeshBasicMaterial({ map: faceTexture, color: "#ffffff" });
+    // A Designer front (role door or drawer) of a drawer-over-door composite sample
+    // shows only its own band of the photo, never the whole swatch. The single-door
+    // compare pane (no role) keeps the whole photo so it reads like the sample.
+    const compositeWindow = options.role === "door" || options.role === "drawer"
+      ? prestonCompositeSwatchWindow(input.samplePhotoUrl, options.role)
+      : null;
+    let photo = faceTexture;
+    if (compositeWindow) {
+      photo = faceTexture.clone();
+      photo.repeat.set(compositeWindow.repeatX, compositeWindow.repeatY);
+      photo.offset.set(compositeWindow.offsetX, compositeWindow.offsetY);
+      photo.userData = { ...photo.userData, compositeSwatchFace: options.role };
+      photo.needsUpdate = true;
+    }
+    const material = new THREE.MeshBasicMaterial({ map: photo, color: "#ffffff" });
     material.toneMapped = false;
     material.userData = { samplePhotographFace: true };
     const slab = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), material);
