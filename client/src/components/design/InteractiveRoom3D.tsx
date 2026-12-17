@@ -117,7 +117,7 @@ import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
 import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
-import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodPositionUvs, pieceGrainCanvas, plainWoodMemberGrain, STRAIGHT_WOOD_TILE_IN, straightWoodCanvas, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodCanvas, photoWoodPositionUvs, photoWoodSampleInches, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -970,6 +970,7 @@ export function applyPhotoWoodUv(
   grain: "vertical" | "along-length",
   sample: { width: number; height: number },
   salt = 0,
+  saltAcross = salt,
 ): THREE.BufferGeometry {
   const source = geometry.index ? geometry.toNonIndexed() : geometry.clone();
   const position = source.getAttribute("position");
@@ -978,7 +979,7 @@ export function applyPhotoWoodUv(
   for (let index = 0; index < position.count; index += 1) {
     points.push({ x: position.getX(index) * 12, y: position.getY(index) * 12, z: position.getZ(index) * 12 });
   }
-  const mapped = photoWoodPositionUvs(points, grain, sample, salt);
+  const mapped = photoWoodPositionUvs(points, grain, sample, salt, saltAcross);
   const uv = new THREE.Float32BufferAttribute(mapped.length * 2, 2);
   mapped.forEach((point, index) => uv.setXY(index, point.u, point.v));
   source.setAttribute("uv", uv);
@@ -1086,13 +1087,12 @@ export function applyLoadedWoodPanelGrain(
   image: CanvasImageSource & { width: number; height: number },
   options?: { drawersOnly?: boolean; photoWood?: boolean },
 ): boolean {
-  const sample = options?.photoWood ? STRAIGHT_WOOD_TILE_IN : woodPanelSampleInches(image.width, image.height);
-  // Seamless straight grain in the photo's pale color. Doors and drawers may
-  // carry one small knot; the box, frames, and sides stay clean.
-  const cleanBoard = options?.photoWood ? straightWoodCanvas(image, false) : null;
-  const knotBoard = options?.photoWood ? straightWoodCanvas(image, true) : null;
-  const cleanMap = cleanBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(cleanBoard)) : null;
-  const knotMap = knotBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(knotBoard)) : null;
+  const sample = options?.photoWood ? photoWoodSampleInches(image.width, image.height) : woodPanelSampleInches(image.width, image.height);
+  // The door photograph is one real door. Three pale strips of it sit side
+  // by side, about the width of a Shaker panel, with the edges blended.
+  // Each piece starts at a different place so the knots do not line up.
+  const photoBoard = options?.photoWood ? photoWoodCanvas(image) : null;
+  const photoMap = photoBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(photoBoard)) : null;
   const evenBoard = options?.photoWood ? null : evenStainGrainCanvas(image);
   const evenMap = evenBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(evenBoard)) : null;
   const flatBoards = {
@@ -1130,26 +1130,21 @@ export function applyLoadedWoodPanelGrain(
     // when the door photograph was never assigned, so a rail crop cannot remain.
     const sideGrain = material.userData?.dlcSideGrain ? null : exposedCabinetSideGrain(userData);
     if (!plain && !doorCenter && !drawerFace && !slabFront && !sideGrain && !material.userData?.centerPanelGrain) return;
-    const woodFace = (slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace;
-    if ((cleanMap || knotMap) && woodFace) {
+    if (photoMap && ((slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace)) {
       const along = drawerFace || plain === "horizontal" || sideGrain === "horizontal";
-      const sparseKnot = Boolean(drawerFace || slabFront || doorCenter);
-      const map = sparseKnot ? knotMap ?? cleanMap : cleanMap ?? knotMap;
-      if (!map) return;
       const world = mesh.getWorldPosition(new THREE.Vector3());
-      const salt = ((world.x * 17.3 + world.y * 9.7 + world.z * 13.1) % 1 + 1) % 1;
       index += 1;
+      const saltAlong = ((world.y * 5.3 + world.x * 2.1 + index * 0.37) % 1 + 1) % 1;
+      const saltAcross = ((world.x * 7.1 + world.z * 4.3 + index * 0.53) % 1 + 1) % 1;
       const previousGeometry = mesh.geometry;
-      mesh.geometry = applyPhotoWoodUv(previousGeometry, along ? "along-length" : "vertical", sample, salt);
+      mesh.geometry = applyPhotoWoodUv(previousGeometry, along ? "along-length" : "vertical", sample, saltAlong, saltAcross);
       if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
       const next = material.clone();
-      next.map = map;
+      next.map = photoMap;
       applyPhotographWoodTone(next);
       next.userData = {
         ...next.userData,
         photographWoodGrain: true,
-        straightWoodGrain: !sparseKnot,
-        sparseWoodKnot: sparseKnot,
         centerPanelGrain: true,
         woodPanelSampleIn: sample,
       };

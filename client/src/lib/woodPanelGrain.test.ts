@@ -1,24 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, straightWoodRgb, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, blendSeamlessEdges, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
-  it("meets itself at the edges so a straight-grain tile has no block seam", () => {
-    const base = [210, 176, 120] as const;
-    const width = 96;
-    const height = 192;
-    for (const y of [0, 40, 100, 191]) {
-      const left = straightWoodRgb(0, y, width, height, base, false);
-      const right = straightWoodRgb(width, y, width, height, base, false);
-      expect(left).toEqual(right);
-      const almost = straightWoodRgb(width - 1, y, width, height, base, false);
-      expect(Math.abs(almost[0] - left[0])).toBeLessThan(8);
+  it("blends only the outer band of a photo tile so the repeat has no hard edge", () => {
+    const width = 40;
+    const height = 30;
+    const source = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const index = (y * width + x) * 4;
+        source[index] = x * 4;
+        source[index + 1] = y * 5;
+        source[index + 2] = 80;
+        source[index + 3] = 255;
+      }
     }
-    for (const x of [0, 20, 50, 95]) {
-      expect(straightWoodRgb(x, 0, width, height, base, false)).toEqual(straightWoodRgb(x, height, width, height, base, false));
-    }
-    const knot = straightWoodRgb(Math.round(width * 0.38), Math.round(height * 0.44), width, height, base, true);
-    const clean = straightWoodRgb(Math.round(width * 0.38), Math.round(height * 0.44), width, height, base, false);
-    expect(knot[0]).toBeLessThan(clean[0] - 20);
+    const blended = blendSeamlessEdges(source, width, height, 0.1);
+    const at = (x: number, y: number, channel = 0) => blended[(y * width + x) * 4 + channel];
+    for (const y of [0, 8, 15, 29]) expect(at(0, y)).toBe(at(width - 1, y));
+    for (const x of [0, 10, 20, 39]) expect(at(x, 0, 1)).toBe(at(x, height - 1, 1));
+    const center = (15 * width + 20) * 4;
+    expect(blended[center]).toBe(source[center]);
+    expect(blended[center + 1]).toBe(source[center + 1]);
   });
 
   it("keeps the full-height center strip inside the frame", () => {
