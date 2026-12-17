@@ -59,6 +59,10 @@ import { fillersOnExposedEnds, runSideIsLegalEnd } from "./autoDesignExposedFill
 const EDGE_IN = 0.1;
 const NOISE_IN = 0.125;
 const STEP_IN = 0.125;
+/** Casing clearance (3 in) plus slack: a run edge this close to a window or door ends at the opening. */
+const OPENING_GAP_REACH_IN = 3.5;
+/** A run end whose leftover is at most this far from an opening's casing is "ending at the opening". */
+const OPENING_FACE_REACH_IN = 12;
 /** A blank gap wider than this is a deliberate opening (window, dishwasher space ...), not a seam. */
 const BLANK_GAP_MAX_IN = 12;
 const STANDARD_WALLS: WallSide[] = ["top", "right", "bottom", "left"];
@@ -351,8 +355,10 @@ export function blankRunGaps(placed: readonly PlacedCabinet[], room: RoomData, o
       for (const piece of pieces) {
         if (reach && piece.start - reach.end >= NOISE_IN && piece.start - reach.end <= BLANK_GAP_MAX_IN) {
           const gap = { start: reach.end, end: piece.start };
+          // A gap that runs into a window or a doorway (or its casing clearance) is the run ending at the opening
+          // (Tom, Dec 16 2026, 9:02 PM CT: "Leave the 2.75 in open at the window"), not a blank spot.
           const deliberate = openings.some((opening) => opening.side === wall
-              && opening.offset < gap.end - 0.05 && opening.offset + opening.width > gap.start + 0.05
+              && opening.offset - OPENING_GAP_REACH_IN < gap.end - 0.05 && opening.offset + opening.width + OPENING_GAP_REACH_IN > gap.start + 0.05
               && (layer === "wall" || (Number(opening.sill) || 0) < STD.BASE_HEIGHT))
             || [reach.item, piece.item].some((item) => isRefrigeratorPiece(item) || isBlindCorner(item.masterCode, item.description, item.cornerType ?? null));
           // An upper gap only counts where a base stands below it (an upper run over open floor is not a run).
@@ -892,13 +898,59 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
       + (chosen.leftover >= NOISE_IN ? " with the " + fmt(chosen.leftover) + " leftover at the far end" : "") + "; no filler faces nothing (Tom, Dec 16 2026).");
     return true;
   };
+  // A loose filler left lying inside a cabinet (an earlier slide moved the cabinet and not its board) is not a
+  // real board at all: it would be billed twice and reads as a filler facing nothing. It comes out.
+  for (const wall of input.wallIds) {
+    if (!STANDARD_WALLS.includes(wall as WallSide)) continue;
+    for (const layer of ["base", "wall"] as Layer[]) {
+      const stray = working.filter((item) => onWall(item, wall, room) && inLayer(item, layer) && item.placement !== "tall" && isFillerItem(item) && isLooseFiller(item, working, room)
+        && (() => { const fs = spanOf(item, wall, room); return working.some((other) => other.uid !== item.uid && !isFillerItem(other) && !isPanelItem(other) && onWall(other, wall, room) && inLayer(other, layer) && other.placement === item.placement
+          && (() => { const os = spanOf(other, wall, room); return os.start <= fs.start + EDGE_IN && os.end >= fs.end - EDGE_IN; })()); })());
+      if (!stray.length) continue;
+      const ids = new Set(stray.map((item) => item.uid));
+      working = working.filter((item) => !ids.has(item.uid));
+      changed = true;
+      notes.push("Removed " + stray.map((item) => item.masterCode + " " + fmt(Number(item.width) || 0)).join(", ") + " lying inside a cabinet on " + label(wall) + " (" + (layer === "wall" ? "upper" : "base") + " row); the cabinet had been slid over it.");
+    }
+  }
+  const leaveOpenAtOpening = (filler: PlacedCabinet, side: "start" | "end", wall: WallSide): boolean => {
+    if (touchesFridgeAssembly(filler, wall)) return false;
+    const layer: Layer = filler.placement === "wall" ? "wall" : "base";
+    const fs = spanOf(filler, wall, room);
+    const edge = side === "end" ? fs.end : fs.start;
+    const opening = input.openings.find((item) => {
+      if (item.side !== wall || (layer === "base" && (Number(item.sill) || 0) >= STD.BASE_HEIGHT)) return false;
+      const reach = side === "end" ? item.offset - edge : edge - (item.offset + item.width);
+      return reach >= -0.05 && reach <= OPENING_FACE_REACH_IN;
+    });
+    if (!opening) return false;
+    const lo = side === "end" ? edge : opening.offset + opening.width;
+    const hi = side === "end" ? opening.offset : edge;
+    const between = working.some((item) => item.uid !== filler.uid && onWall(item, wall, room) && inLayer(item, layer)
+      && (() => { const sp = spanOf(item, wall, room); return sp.start < hi - EDGE_IN && sp.end > lo + EDGE_IN; })());
+    if (between) return false;
+    // An upper board matched over a base board keeps the uppers on the base seams; it stays (and is named).
+    if (layer === "wall" && working.some((item) => item.uid !== filler.uid && item.placement === "base" && isFillerItem(item) && onWall(item, wall, room)
+      && (() => { const sp = spanOf(item, wall, room); return Math.abs(sp.start - fs.start) <= EDGE_IN && Math.abs(sp.end - fs.end) <= EDGE_IN; })())) return false;
+    const next = working.filter((item) => item.uid !== filler.uid);
+    const gapsBefore = blankRunGaps(working, room, input.openings, [wall]).length;
+    if (blankRunGaps(next, room, input.openings, [wall]).length > gapsBefore) return false;
+    working = next;
+    changed = true;
+    notes.push("Run end at the " + (opening.kind === "door" ? "doorway" : String(opening.kind ?? "opening")) + " on " + label(wall) + " (" + (layer === "wall" ? "upper" : "base") + " row): the " + fmt(fs.end - fs.start) + " " + filler.masterCode
+      + " that faced it came out and the run ends short of the opening; no filler, no panel (Tom, Dec 16 2026, 9:02 PM CT).");
+    return true;
+  };
   for (let pass = 0; pass < 8; pass += 1) {
     const hit = fillersOnExposedEnds(working, room, input.openings).find((entry) => entry.wallId != null && entry.side !== "island-end" && !triedExposed.has(entry.filler.uid)
       && input.wallIds.includes(entry.wallId) && STANDARD_WALLS.includes(entry.wallId as WallSide) && (entry.filler.placement === "base" || entry.filler.placement === "wall") && isLooseFiller(entry.filler, working, room));
     if (!hit) break;
     triedExposed.add(hit.filler.uid);
     if (fixExposedEnd(hit.filler, hit.side as "start" | "end", hit.wallId as WallSide)) continue;
-    // No stock re-tile closes the run: the filler stays and the final pass below names it on the review list.
+    // Tom, Dec 16 2026, 9:02 PM CT ("Leave the 2.75 in open at the window"): when no stock re-tile works and the
+    // exposed face looks at a window or a doorway, the filler comes out and the run simply ends short of the
+    // opening. No filler, no 3/4 in panel, no warning. Anything else stays and is named on the review list.
+    if (leaveOpenAtOpening(hit.filler, hit.side as "start" | "end", hit.wallId as WallSide)) continue;
   }
 
   // ---- Blank gaps anywhere else in a run: one catalog filler up to the cap, never beside the range.
