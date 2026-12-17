@@ -1,6 +1,7 @@
 import { planAutoDesignBaseSegment } from "./autoDesignSeamFillers";
 import { autoBuildStraightBaseCatalog, keepSingleAutoDesignSink } from "./autoDesignAutoBuild";
 import { requiresAutoEndPanels } from "./autoEndPanels";
+import { withoutVanityRows } from "./kitchenBaseEligibility";
 import {
   appendCollisionFreePlacements,
   cabinetWall,
@@ -228,7 +229,8 @@ export function buildAutoDesignPeninsula(input: {
   const notes: string[] = [];
   let working = [...input.placed];
   let sinks = [...input.sinks];
-  const catalog = input.catalog;
+  // Kitchen bases only: no vanity row ever lands on a peninsula (Tom, Dec 16 2026).
+  const catalog = withoutVanityRows(input.catalog);
   const straight = autoBuildStraightBaseCatalog(catalog);
   const blocked: Array<[number, number]> = [];
   const applianceSpans: Array<[number, number]> = [];

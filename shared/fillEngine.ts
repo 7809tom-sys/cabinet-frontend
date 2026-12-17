@@ -70,11 +70,19 @@ function isStraightRunCabinet(c: FillCabinet): boolean {
   return true;
 }
 
+function isVanityFillRow(c: FillCabinet): boolean {
+  const hay = `${c.category ?? ""} ${c.subCategory ?? ""} ${c.description ?? ""}`;
+  if (/\bvanit(?:y|ies)\b|\bbath(?:room)?\b|\blavatory\b/i.test(hay)) return true;
+  return !(c.category ?? "").trim() && /^(?:ADA-?)?(?:VSD\d|VS\d|VDB\d|[23]VDB\d|VKD\d|V\d{3,})/i.test(c.masterCode ?? "");
+}
+
 export function candidatesForMode(mode: FillMode, catalog: FillCabinet[]): FillCabinet[] {
   const straight = catalog.filter(isStraightRunCabinet);
   let pool: FillCabinet[];
   if (mode === "kitchen") {
-    pool = straight.filter((c) => c.placement === "base");
+    // Kitchen bases only: bathroom vanities (VSD48, VS36, 3VDB24, ...) are never
+    // a kitchen fill choice (Tom, Dec 1 and Dec 16 2026).
+    pool = straight.filter((c) => c.placement === "base" && !isVanityFillRow(c));
   } else {
     // For closets, prefer real storage UNITS (drawer banks, shelf/hanging
     // towers, wardrobe cabinets). Require a real placement (base/tall) so we

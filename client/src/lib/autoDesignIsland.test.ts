@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -21,6 +21,8 @@ describe("Auto-Design island plan", () => {
       perimeterDepthIn: 24,
       perimeterRunLengthIn: 138,
       selectedRunWidthsIn: baseWidths,
+      // One-sided island; back-to-back islands are covered in autoDesignIslandRules.test.ts.
+      bothSides: false,
     });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
@@ -87,6 +89,8 @@ describe("seating the planned island run", () => {
       perimeterDepthIn: 24,
       selectedRunWidthsIn: [24, 30, 36],
       requestedLengthIn: 60,
+      // Front face only; both faces are covered in autoDesignIslandRules.test.ts.
+      bothSides: false,
     });
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;

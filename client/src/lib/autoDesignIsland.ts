@@ -31,6 +31,35 @@ export const ISLAND_COUNTER_OVERHANG_IN = 1.5;
 export const ISLAND_MAX_LENGTH_IN = 96;
 /** An island shorter than this is not worth a run; the plan refuses it. */
 export const ISLAND_MIN_LENGTH_IN = 48;
+/** Base depth needed for cabinets on both faces: two base boxes back to back. */
+export const ISLAND_BACK_TO_BACK_DEPTH_IN = ISLAND_BASE_DEPTH_IN * 2;
+
+export type IslandRunFace = "front" | "back";
+
+/**
+ * The customer's island answers from the Auto Design questions (Tom, Dec 16
+ * 2026: "How do you want your island? Do you want a cooktop in the island?").
+ *
+ * The Designer page that calls planAutoDesignIsland is frozen, so it cannot pass
+ * these answers as arguments. The Auto Design dialog records them here when the
+ * customer presses Build, and planAutoDesignIsland reads them as its defaults.
+ * An explicit argument always wins over the recorded answer.
+ */
+export type AutoDesignIslandOptions = {
+  /** Cooktop in the island (the wall then gets no range). */
+  cooktop: boolean;
+  /** Cabinets on both faces when the floor has room for two base depths. */
+  bothSides: boolean;
+};
+export const DEFAULT_AUTO_DESIGN_ISLAND_OPTIONS: AutoDesignIslandOptions = { cooktop: false, bothSides: true };
+let recordedIslandOptions: AutoDesignIslandOptions | null = null;
+/** Recorded by the Auto Design dialog on Build; null clears it. */
+export function setAutoDesignIslandOptions(options: AutoDesignIslandOptions | null): void {
+  recordedIslandOptions = options ? { ...options } : null;
+}
+export function getAutoDesignIslandOptions(): AutoDesignIslandOptions {
+  return { ...DEFAULT_AUTO_DESIGN_ISLAND_OPTIONS, ...(recordedIslandOptions ?? {}) };
+}
 
 export type AutoDesignIslandZone = {
   /** Plan coordinates in inches, matching the placed-cabinet frame. */
@@ -47,6 +76,14 @@ export type AutoDesignIslandPlan =
     zone: AutoDesignIslandZone;
     /** Base widths, left to right, that fill the island's front face. */
     runWidthsIn: number[];
+    /**
+     * Faces that get base cabinets. ["front", "back"] is a back-to-back island
+     * (Tom, Dec 16 2026: "if there's room, you can put cabinets on both sides");
+     * ["front"] leaves the back as the finished seating side.
+     */
+    faces?: IslandRunFace[];
+    /** A cooktop sits in the island on a cooktop base (Tom, Dec 16 2026). */
+    cooktop?: boolean;
     /** Floor space left between the island and the nearest perimeter counter. */
     aisleIn: number;
     notes: string[];
@@ -91,7 +128,14 @@ export function planAutoDesignIsland(input: {
    * to every one of them — a 45° wall is a wall, not a bounding box.
    */
   wallSegmentsIn?: readonly AutoDesignIslandSegment[];
+  /** Cabinets on both faces when there is room. Defaults to the recorded answer (yes). */
+  bothSides?: boolean;
+  /** Cooktop in the island. Defaults to the recorded answer (no). */
+  cooktop?: boolean;
 }): AutoDesignIslandPlan {
+  const recorded = getAutoDesignIslandOptions();
+  const wantBothSides = input.bothSides ?? recorded.bothSides;
+  const wantCooktop = input.cooktop ?? recorded.cooktop;
   const roomWidth = Number(input.roomWidthIn) || 0;
   const roomDepth = Number(input.roomDepthIn) || 0;
   if (roomWidth <= 0 || roomDepth <= 0) return { ok: false, reason: "The room has no measured floor, so the island has nowhere to sit." };
@@ -102,7 +146,10 @@ export function planAutoDesignIsland(input: {
   // depth it also has to clear the perimeter cabinet's own depth.
   const usableWidth = roomWidth - aisle * 2;
   const usableDepth = roomDepth - perimeterDepth - aisle * 2;
-  const depth = Math.min(ISLAND_BASE_DEPTH_IN, usableDepth);
+  // Back to back needs two base depths plus the counter overhang on each face.
+  const backToBack = wantBothSides
+    && usableDepth >= ISLAND_BACK_TO_BACK_DEPTH_IN + ISLAND_COUNTER_OVERHANG_IN * 2;
+  const depth = backToBack ? ISLAND_BACK_TO_BACK_DEPTH_IN : Math.min(ISLAND_BASE_DEPTH_IN, usableDepth);
   if (usableWidth < ISLAND_MIN_LENGTH_IN || depth < 24) {
     return {
       ok: false,
@@ -145,18 +192,25 @@ export function planAutoDesignIsland(input: {
   const notes = [
     `Island: a ${Math.round(length)} in × ${Math.round(depth + ISLAND_COUNTER_OVERHANG_IN)} in island counter (a ${Math.round(depth)} in base run plus its overhang) is centred on the floor with a ${aisle} in aisle to the perimeter counters.`,
     `Island run: ${runWidths.map((width) => `${width}″`).join(" + ")} = ${Math.round(runWidths.reduce((sum, width) => sum + width, 0))} in of base cabinets.`,
+    backToBack
+      ? "Island: there is room for two base depths, so kitchen base cabinets go on both faces, back to back."
+      : "Island: base cabinets on the front face; the back is the finished seating side.",
   ];
+  if (wantCooktop) notes.push("Island: a cooktop sits in the island on a cooktop base, so no range goes on the wall.");
   return {
     ok: true,
     zone: { x, y, width: length, depth, rotation: 0 },
     runWidthsIn: runWidths,
+    faces: backToBack ? ["front", "back"] : ["front"],
+    cooktop: wantCooktop,
     aisleIn: aisle,
     notes,
   };
 }
 
 import { islandFacePlacement } from "./islandScene";
-import type { IslandZone, PlacedCabinet } from "./design";
+import { STD, type IslandZone, type PlacedCabinet } from "./design";
+import { isKitchenIslandBaseRow, isVanityCabinetRow, pickIslandCooktopBase, pickKitchenIslandBase } from "./kitchenBaseEligibility";
 
 export type AutoDesignIslandPoolRow = {
   id: number;
@@ -166,24 +220,122 @@ export type AutoDesignIslandPoolRow = {
   depth?: number | string | null;
   height?: number | string | null;
   placement?: string | null;
+  category?: string | null;
+  subCategory?: string | null;
+};
+
+/** Eighth-inch units, so widths like 13.5 in fill exactly. */
+const EIGHTHS = 8;
+
+/**
+ * The fewest boxes from the line's widths that add up to exactly lengthIn, or
+ * null. Exact means no leftover: no filler and no blank spot in an island run.
+ */
+export function exactIslandFill(lengthIn: number, widthsIn: readonly number[]): number[] | null {
+  const target = Math.round(lengthIn * EIGHTHS);
+  if (target === 0) return [];
+  if (target < 0) return null;
+  const units = Array.from(new Set(widthsIn.map((width) => Math.round(width * EIGHTHS)).filter((unit) => unit > 0 && unit <= target)))
+    .sort((a, b) => b - a);
+  const best: (number[] | null)[] = new Array(target + 1).fill(null);
+  best[0] = [];
+  for (let sum = 1; sum <= target; sum += 1) {
+    for (const unit of units) {
+      const prev = sum - unit >= 0 ? best[sum - unit] : null;
+      if (!prev) continue;
+      const candidate = [...prev, unit];
+      if (!best[sum] || candidate.length < best[sum]!.length) best[sum] = candidate;
+    }
+  }
+  const found = best[target];
+  return found ? found.map((unit) => unit / EIGHTHS) : null;
+}
+
+/** Split boxes into two near-equal sides around a centred cooktop. */
+function splitAroundCentre(widths: readonly number[]): { left: number[]; right: number[] } {
+  const left: number[] = [];
+  const right: number[] = [];
+  let leftSum = 0;
+  let rightSum = 0;
+  for (const width of [...widths].sort((a, b) => b - a)) {
+    if (leftSum <= rightSum) { left.push(width); leftSum += width; } else { right.push(width); rightSum += width; }
+  }
+  // Widest boxes sit next to the cooktop, narrow ones at the island ends.
+  return { left: left.sort((a, b) => a - b), right: right.sort((a, b) => b - a) };
+}
+
+export type AutoDesignIslandSeat = {
+  zone: IslandZone;
+  cabinets: PlacedCabinet[];
+  notes: string[];
+  /** Vanity rows that were in the pool and were refused for the island. */
+  refusedVanityCodes: string[];
 };
 
 /**
- * Seat the planned run on the island's front face. The Designer owns the island
- * zone and the placed list; this turns one plan into those exact placements so a
- * plan cannot drift from what gets drawn.
+ * Seat the planned run on the island. The Designer owns the island zone and the
+ * placed list; this turns one plan into those exact placements.
+ *
+ * Tom's island rules (Dec 1 and Dec 16 2026), enforced here because the caller
+ * hands over its whole unfiltered base pool:
+ *  - Kitchen base cabinets only: no vanity row ever lands on an island. The run
+ *    is re-filled from the kitchen rows, so a width only a vanity sells (VSD48)
+ *    is replaced by kitchen widths, never by the vanity.
+ *  - Each width is seated by a fixed kitchen ranking (B## > drawer base > other),
+ *    never by price or pool order.
+ *  - Runs fill exactly: no filler and no blank spot. If the line cannot fill the
+ *    planned length exactly, the island shortens to the longest length it can
+ *    fill exactly and stays centred.
+ *  - Back-to-back plans get kitchen bases on both faces, same length.
+ *  - A cooktop plan centres a cooktop base on the front face with a cooktop in
+ *    the counter above it, and real cabinets (never a filler) on each side.
  */
 export function seatAutoDesignIslandRun(input: {
   plan: Extract<AutoDesignIslandPlan, { ok: true }>;
   pool: readonly AutoDesignIslandPoolRow[];
   makeUid: () => string;
-}): { zone: IslandZone; cabinets: PlacedCabinet[] } {
-  const zone: IslandZone = { ...input.plan.zone };
-  const cabinets: PlacedCabinet[] = [];
-  let offset = 0;
-  for (const width of input.plan.runWidthsIn) {
-    const row = input.pool.find((item) => Math.abs(Number(item.width) - width) < 0.01 && (item.placement ?? "base") === "base");
-    if (!row) continue;
+}): AutoDesignIslandSeat {
+  const plan = input.plan;
+  const notes: string[] = [];
+  const refusedVanityCodes = Array.from(new Set(input.pool
+    .filter((row) => (row.placement ?? "base") === "base" && isVanityCabinetRow(row))
+    .map((row) => String(row.masterCode ?? row.id))));
+  const kitchenRows = input.pool.filter((row) => isKitchenIslandBaseRow(row));
+  const widths = Array.from(new Set(kitchenRows.map((row) => Math.round(Number(row.width) * EIGHTHS) / EIGHTHS)));
+  const faces: IslandRunFace[] = plan.faces && plan.faces.length ? plan.faces : ["front"];
+  const backToBack = faces.includes("back");
+  const cooktopPick = plan.cooktop ? pickIslandCooktopBase(input.pool) : null;
+  const cooktopWidth = cooktopPick ? Math.round(Number(cooktopPick.row.width) * EIGHTHS) / EIGHTHS : 0;
+  if (plan.cooktop && !cooktopPick) {
+    notes.push("Cooktop in the island: this line sells no cooktop base or plain 30-36 in door base, so none was invented. Add the cooktop from the island tool.");
+  }
+
+  // Longest exactly-fillable length at or under the planned one.
+  const planned = plan.zone.width;
+  let front: number[] | null = null;
+  let back: number[] | null = null;
+  let length = 0;
+  for (let units = Math.round(planned * EIGHTHS); units >= Math.round(Math.max(cooktopWidth, 9) * EIGHTHS); units -= 1) {
+    const candidate = units / EIGHTHS;
+    const sides = exactIslandFill(candidate - cooktopWidth, widths);
+    if (!sides) continue;
+    const backRun = backToBack ? exactIslandFill(candidate, widths) : [];
+    if (!backRun) continue;
+    front = sides;
+    back = backRun;
+    length = candidate;
+    break;
+  }
+  if (!front || length <= 0) {
+    notes.push("Island: the selected line has no kitchen base cabinets that fit the island, so no island cabinets were placed. Vanities are never used in an island.");
+    return { zone: { ...plan.zone }, cabinets: [], notes, refusedVanityCodes };
+  }
+  if (Math.abs(length - planned) > 0.01) {
+    notes.push("Island: shortened from " + planned + " in to " + length + " in so the kitchen bases fill it exactly, with no filler and no blank spot.");
+  }
+  const zone: IslandZone = { ...plan.zone, x: plan.zone.x + (planned - length) / 2, width: length };
+
+  const seatRow = (row: AutoDesignIslandPoolRow, width: number, face: IslandRunFace, offset: number): PlacedCabinet => {
     const base = {
       ...row,
       uid: input.makeUid(),
@@ -191,17 +343,81 @@ export function seatAutoDesignIslandRun(input: {
       y: zone.y,
       rotation: 0,
       width,
-      depth: Number(row.depth) || 24,
+      depth: Number(row.depth) || ISLAND_BASE_DEPTH_IN,
       height: Number(row.height) || 34.5,
       placement: "base",
       wallId: "top",
       wallOffset: 0,
       mountBottom: 0,
     } as unknown as PlacedCabinet;
-    cabinets.push(islandFacePlacement(base, zone, "front", offset));
-    offset += width;
+    return islandFacePlacement(base, zone, face, offset);
+  };
+
+  const cabinets: PlacedCabinet[] = [];
+  const seatFace = (run: readonly number[], face: IslandRunFace) => {
+    let offset = 0;
+    for (const width of run) {
+      const row = pickKitchenIslandBase(kitchenRows, width);
+      // exactIslandFill only uses widths a kitchen row sells, so a row exists.
+      if (row) cabinets.push(seatRow(row, width, face, offset));
+      offset += width;
+    }
+  };
+
+  if (cooktopPick) {
+    const { left, right } = splitAroundCentre(front);
+    seatFace(left, "front");
+    const leftSum = left.reduce((sum, width) => sum + width, 0);
+    const cooktopBase = seatRow(cooktopPick.row, cooktopWidth, "front", leftSum);
+    if (!cooktopPick.dedicated) {
+      cooktopBase.fieldModificationNote = cooktopPick.row.masterCode + " is used as the island cooktop base (this line sells no cooktop base); the counter is cut for the cooktop.";
+    }
+    cabinets.push(cooktopBase, islandCooktopFor(cooktopBase));
+    let offset = leftSum + cooktopWidth;
+    for (const width of right) {
+      const row = pickKitchenIslandBase(kitchenRows, width);
+      if (row) cabinets.push(seatRow(row, width, "front", offset));
+      offset += width;
+    }
+    notes.push("Island cooktop: " + cooktopPick.row.masterCode + " is the cooktop base, centred on the island with cabinets on both sides and no filler beside it. Ventilation is a downdraft or an island hood on the material list.");
+  } else {
+    seatFace([...front].sort((a, b) => a - b), "front");
   }
-  return { zone, cabinets };
+  if (backToBack && back) seatFace([...back].sort((a, b) => a - b), "back");
+  if (refusedVanityCodes.length) {
+    notes.push("Island: kitchen base cabinets only; vanity rows (" + refusedVanityCodes.slice(0, 6).join(", ") + (refusedVanityCodes.length > 6 ? ", ..." : "") + ") are never used in an island.");
+  }
+  return { zone, cabinets, notes, refusedVanityCodes };
+}
+
+/** The cooktop in the island counter, on its own base (same uid convention as the range-top picker). */
+function islandCooktopFor(base: PlacedCabinet): PlacedCabinet {
+  return {
+    uid: base.uid + ":cooktop",
+    cabinetId: 0,
+    masterCode: "COOKTOP",
+    description: "Cooktop (island)",
+    category: "Appliance",
+    subCategory: "Cooktop",
+    placement: "appliance",
+    applianceRole: "countertop-opening",
+    applianceProductId: null,
+    // No catalog code: the cooktop is design context, never a cart line.
+    applianceCatalogCode: null,
+    applianceCatalogName: "Cooktop",
+    applianceCatalogPrice: null,
+    x: base.x,
+    y: base.y,
+    width: base.width,
+    depth: base.depth,
+    height: STD.COUNTERTOP_THICKNESS,
+    mountBottom: STD.COUNTERTOP_HEIGHT - STD.COUNTERTOP_THICKNESS,
+    rotation: base.rotation,
+    wallId: base.wallId,
+    wallOffset: base.wallOffset,
+    islandFace: base.islandFace,
+    islandOffset: base.islandOffset,
+  } as PlacedCabinet;
 }
 
 /** One plan wall line, in inches, for the aisle check. */

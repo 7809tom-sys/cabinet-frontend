@@ -9,7 +9,8 @@ import { autoDesignWallWidthRows } from "@/lib/autoDesignAutoBuild";
 import { autoDesignSelectableWallLabels } from "@/lib/autoDesignCornerStage";
 import { autoDesignDefaultCenters, type AutoDesignDefaultMeasurement } from "@/lib/autoDesignDefaultCenters";
 import { AutoDesignIntakeSection } from "./AutoDesignIntakeSection";
-import { emptyAutoDesignIntake, hasPreference, intakeMissing, type AutoDesignIntake } from "@/lib/autoDesignFifteenRules";
+import { emptyAutoDesignIntake, hasPreference, intakeMissing, resolvedIslandCooktop, resolvedIslandOptions, tallPickIncludesOvenCabinet, type AutoDesignIntake } from "@/lib/autoDesignFifteenRules";
+import { setAutoDesignIslandOptions } from "@/lib/autoDesignIsland";
 import { Checkbox } from "@/components/ui/checkbox";
 import { KITCHEN_USE_OPTIONS, type KitchenUseId } from "@/lib/kitchenUsage";
 import { DEFAULT_OVER_RANGE_ANSWER } from "@/lib/overRangeCompanion";
@@ -127,6 +128,8 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
   const [kitchenUses, setKitchenUses] = useState<KitchenUseId[]>([]);
   const [intake, setIntake] = useState<AutoDesignIntake>(() => emptyAutoDesignIntake());
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const ovenCabinetChosen = tallPickIncludesOvenCabinet(selectedTallSummary);
+  const islandCooktopChosen = resolvedIslandCooktop(intake, ovenCabinetChosen);
 
   useEffect(() => {
     if (open) onWallGuideChange?.({ originCorner, runDirection });
@@ -232,8 +235,12 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
       setSubmitError(missing.join(" "));
       return;
     }
+    // Island answers (Tom, Dec 16 2026). The island planner reads them on this
+    // build; a cooktop in the island means no range on the wall.
+    const islandOptions = resolvedIslandOptions(intake, ovenCabinetChosen);
+    setAutoDesignIslandOptions(islandOptions);
     const result = onBuild({
-      intake,
+      intake: islandOptions ? { ...intake, islandCooktop: islandOptions.cooktop, islandBothSides: islandOptions.bothSides } : intake,
       layoutType,
       originCorner,
       runDirection,
@@ -241,7 +248,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
       sink: measurement("sink"),
       sinkBaseWidthIn: sinkBaseWidth,
       sinkBaseKind,
-      stove: omitted.stove ? null : measurement("stove"),
+      stove: omitted.stove || islandCooktopChosen ? null : measurement("stove"),
       dishwasher: noDishwasher ? null : optionalMeasurement("dishwasher"),
       skipDishwasher: noDishwasher,
       dishwasherSide: noDishwasher ? "none" : dishwasherSide,
@@ -274,7 +281,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
 	          </DialogDescription>
 	        </DialogHeader>
 	        <div className="grid gap-4">
-	          <AutoDesignIntakeSection intake={intake} onChange={setIntake} />
+	          <AutoDesignIntakeSection intake={intake} onChange={setIntake} ovenCabinetChosen={ovenCabinetChosen} />
 	          {onLoadSixWallTrainingRoom && (
 	            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50/70 p-3">
 	              <div className="min-w-0 text-xs leading-relaxed text-slate-700">
@@ -440,7 +447,9 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
                   <Flame className="mr-1.5 h-3.5 w-3.5" /> Choose a range
                 </Button>
                 <span className="min-w-0 text-xs text-muted-foreground" data-testid="auto-design-range-selection">
-                  {selectedRangeLabel ?? "No range picked — the build seats the standard 30″ range."}
+                  {islandCooktopChosen
+                    ? "Cooktop in the island — no range goes on the wall."
+                    : selectedRangeLabel ?? "No range picked — the build seats the standard 30″ range."}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">

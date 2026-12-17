@@ -7,6 +7,7 @@ import {
   type UtilityId,
   type PreferenceId,
   type IslandOrPeninsula,
+  resolvedIslandCooktop,
 } from "@/lib/autoDesignFifteenRules";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,8 +29,12 @@ import {
 export function AutoDesignIntakeSection(props: {
   intake: AutoDesignIntake;
   onChange: (next: AutoDesignIntake) => void;
+  /** A tall oven cabinet was picked: "Cooktop in the island?" starts at yes. */
+  ovenCabinetChosen?: boolean;
 }) {
-  const { intake, onChange } = props;
+  const { intake, onChange, ovenCabinetChosen = false } = props;
+  const islandCooktop = resolvedIslandCooktop(intake, ovenCabinetChosen);
+  const islandBothSides = intake.islandBothSides !== false;
 
   const missing = intakeMissing(intake);
 
@@ -210,6 +215,44 @@ export function AutoDesignIntakeSection(props: {
               <SelectItem value="peninsula">Peninsula</SelectItem>
             </SelectContent>
           </Select>
+
+          {intake.islandOrPeninsula === "island" ? (
+            <div className="grid gap-2" data-testid="intake-island-options">
+              <p className="text-xs font-semibold text-[#244338]">How do you want your island?</p>
+              <Select
+                value={islandCooktop ? "yes" : "no"}
+                onValueChange={(value) => onChange({ ...intake, islandCooktop: value === "yes" })}
+              >
+                <SelectTrigger size="sm" aria-label="Cooktop in the island" data-testid="intake-island-cooktop">
+                  <SelectValue placeholder="Cooktop in the island?" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">Cooktop in the island</SelectItem>
+                  <SelectItem value="no">No cooktop in the island</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select
+                value={islandBothSides ? "both" : "front"}
+                onValueChange={(value) => onChange({ ...intake, islandBothSides: value === "both" })}
+              >
+                <SelectTrigger size="sm" aria-label="Island cabinet sides" data-testid="intake-island-sides">
+                  <SelectValue placeholder="Cabinets on both sides?" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="both">Cabinets on both sides when there is room</SelectItem>
+                  <SelectItem value="front">Cabinets on one side, seating on the other</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-neutral-500" data-testid="intake-island-cooktop-hint">
+                {islandCooktop
+                  ? "The cooktop sits on a cooktop base in the island, so no range goes on the wall."
+                  : "The range stays on the wall."}
+                {ovenCabinetChosen && intake.islandCooktop == null
+                  ? " Picked for you because an oven cabinet is in the plan; change it if the customer wants a range."
+                  : ""}
+              </p>
+            </div>
+          ) : null}
 
           {intake.islandOrPeninsula === "peninsula" ? (
             <Select
