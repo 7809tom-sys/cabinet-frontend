@@ -144,6 +144,82 @@ export function woodPanelSampleInches(imageWidth: number, imageHeight: number) {
   };
 }
 
+/**
+ * Flat panel of a photographed door, inside the stiles and rails.
+ * The whole photograph is one real door (WOOD_PHOTO_DOOR_WIDTH_IN across),
+ * so this window is that many inches of wood. Tiling it keeps knots the size
+ * they are in the photo. A tighter crop stretched across the door is what
+ * turned Hickory's small knots into large swirls.
+ */
+export const PHOTO_WOOD_WINDOW = { x: 0.16, y: 0.14, width: 0.66, height: 0.68 } as const;
+
+export function photoWoodSampleInches(imageWidth: number, imageHeight: number) {
+  const doorWidth = WOOD_PHOTO_DOOR_WIDTH_IN;
+  const doorHeight = doorWidth * (imageHeight / Math.max(1, imageWidth));
+  return {
+    width: doorWidth * PHOTO_WOOD_WINDOW.width,
+    height: doorHeight * PHOTO_WOOD_WINDOW.height,
+  };
+}
+
+/** One copy of the flat panel. Not mirrored, so a knot is not doubled into a swirl. */
+export function photoWoodCanvas(image: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement | null {
+  if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
+  const rect = woodPanelSourceRect(image.width, image.height, PHOTO_WOOD_WINDOW);
+  const canvas = document.createElement("canvas");
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height);
+  return canvas;
+}
+
+/**
+ * UVs for the unmirrored panel tile. One 0–1 cycle is `sample` inches, the
+ * size of that wood on the photographed door.
+ */
+export function photoWoodPositionUvs(
+  pointsInches: Vec3[],
+  grain: LargeFaceGrain,
+  sample: { width: number; height: number },
+  salt = 0,
+): Array<{ u: number; v: number }> {
+  const uvs = pointsInches.map(() => ({ u: 0, v: 0 }));
+  const groups = new Map<string, number[]>();
+  for (let index = 0; index + 2 < pointsInches.length; index += 3) {
+    const normal = faceNormal(pointsInches[index]!, pointsInches[index + 1]!, pointsInches[index + 2]!);
+    if (lengthOf(normal) < 1e-8) continue;
+    const unit = normalise(normal);
+    const key = `${Math.round(unit.x * 10)},${Math.round(unit.y * 10)},${Math.round(unit.z * 10)}`;
+    const list = groups.get(key) ?? [];
+    list.push(index, index + 1, index + 2);
+    groups.set(key, list);
+  }
+  for (const indices of groups.values()) {
+    const normal = faceNormal(
+      pointsInches[indices[0]!]!,
+      pointsInches[indices[1]!]!,
+      pointsInches[indices[2]!]!,
+    );
+    const points = indices.map((index) => pointsInches[index]!);
+    const { along, across } = axesForFace(normal, grain, points);
+    const alongSpan = projectSpan(points, along);
+    const acrossSpan = projectSpan(points, across);
+    const faceSalt = fractionOf(salt + normalise(normal).x * 0.17 + normalise(normal).y * 0.41 + normalise(normal).z * 0.73 + 0.05);
+    const alongTile = Math.max(sample.height, 0.5);
+    const acrossTile = Math.max(sample.width, 0.5);
+    for (const index of indices) {
+      const point = pointsInches[index]!;
+      uvs[index] = {
+        u: (dot(point, across) - acrossSpan.min) / acrossTile + faceSalt * 0.37,
+        v: (dot(point, along) - alongSpan.min) / alongTile + faceSalt,
+      };
+    }
+  }
+  return uvs;
+}
+
 export type LargeFaceGrain = "vertical" | "along-length";
 
 type Vec3 = { x: number; y: number; z: number };
