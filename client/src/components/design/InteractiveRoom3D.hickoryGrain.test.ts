@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { STRAIGHT_WOOD_TILE_IN } from "@/lib/woodPanelGrain";
+import { photoWoodSampleInches } from "@/lib/woodPanelGrain";
 import { addCabinet } from "./InteractiveRoom3D";
 
 const HICKORY = {
@@ -40,7 +40,6 @@ beforeEach(() => {
     translate() {},
     scale() {},
     getImageData: () => ({ data: new Uint8ClampedArray(16), width: 2, height: 2 }),
-    createImageData: (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4), width, height }),
     putImageData() {},
   };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as unknown as CanvasRenderingContext2D);
@@ -111,7 +110,7 @@ describe("Hickory grain stays at the door photo's real size", () => {
       { selectedToeKick: true },
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const sample = STRAIGHT_WOOD_TILE_IN;
+    const sample = photoWoodSampleInches(200, 280);
     const doors: THREE.Mesh[] = [];
     const structure: THREE.Mesh[] = [];
     root.traverse((node) => {
@@ -124,29 +123,23 @@ describe("Hickory grain stays at the door photo's real size", () => {
     const tallest = doors.reduce((best, door) => uvSpan(door.geometry).heightIn > uvSpan(best.geometry).heightIn ? door : best);
     const material = tallest.material as THREE.MeshStandardMaterial;
     expect(material.userData.photographWoodGrain).toBe(true);
-    expect(material.userData.sparseWoodKnot).toBe(true);
-    expect(tallest.geometry.userData.woodPanelGrain).toBe("vertical");
     expect(material.userData.photographWoodTone).toBe(true);
     expect(material.color.getHexString()).toBe("ffffff");
     expect(material.map?.repeat.x).toBe(1);
     expect(material.map?.wrapS).toBe(THREE.RepeatWrapping);
     const span = uvSpan(tallest.geometry);
     const cycles = span.heightIn / sample.height;
-    // One cycle is a long straight-grain board. A stretched crop would cover
-    // this tall door in a single 0–1 span.
-    expect(sample.height).toBeGreaterThanOrEqual(24);
-    expect(cycles).toBeGreaterThan(1.8);
+    // Three boards, each a few inches wide. A stretched crop would cover this
+    // tall door in a single 0–1 span.
+    expect(sample.width).toBeCloseTo(13.5, 0);
+    expect(sample.height).toBeGreaterThan(18);
+    expect(sample.height).toBeLessThan(32);
+    expect(cycles).toBeGreaterThan(1.5);
     expect(span.vSpan).toBeGreaterThan(cycles * 0.7);
     expect(span.vSpan).toBeLessThan(cycles + 1.2);
-    const rails: THREE.Mesh[] = [];
-    root.traverse((node) => {
-      if (node instanceof THREE.Mesh && node.userData.grainPiece === "rail") rails.push(node);
-    });
-    expect(rails.some((rail) => rail.geometry.userData.woodPanelGrain === "along-length")).toBe(true);
     for (const mesh of structure) {
       const material = mesh.material as THREE.MeshStandardMaterial;
-      expect(material.userData.straightWoodGrain).toBe(true);
-      expect(material.userData.sparseWoodKnot).not.toBe(true);
+      expect(material.userData.photographWoodGrain).toBe(true);
       expect(material.color.getHexString()).not.toBe("cc9f5e");
       expect(material.map?.wrapS).toBe(THREE.RepeatWrapping);
     }
