@@ -72,6 +72,27 @@ const STANDARD_WALLS: WallSide[] = ["top", "right", "bottom", "left"];
 
 type EndKind = "wall-end" | "opening" | "fridge" | "tall" | "cabinet" | "bridge" | "panel" | "inside-corner";
 
+/**
+ * Tom, Dec 16 2026 (HARD RULE, call 5:27 PM CT): a filler never sits next to the range on the
+ * base row, nor next to the microwave / over-range bridge (or its 3/4" board) on the upper row.
+ * This pass seats the leftover on the far side of a segment whenever the near side is the range
+ * assembly; the end-of-build range run guard (autoDesignRangeRunGuard) is the final word.
+ */
+export function isBesideRangeBoundary(item: PlacedCabinet | null | undefined): boolean {
+  if (!item) return false;
+  if (isOverRangeAssemblyPiece(item)) return true;
+  // The bridge's own 3/4" board (WSV30 and the like) is part of the over-range assembly.
+  return isPanelItem(item) && isUpperLevel(item) && (Number(item.width) || 0) <= 1.01;
+}
+
+/** The range and what hangs over it: microwave, over-range bridge, hood. */
+export function isOverRangeAssemblyPiece(p: PlacedCabinet): boolean {
+  if (p.placement === "appliance" && isRangeOrOven(p.masterCode, p.description)) return true;
+  if (p.overRangeMicrowaveBridge === true) return true;
+  if (p.placement === "appliance" && /^MW-/i.test(p.masterCode ?? "")) return true;
+  return /^HOOD/i.test(p.masterCode ?? "");
+}
+
 type Boundary = { start: number; end: number; kind: EndKind; item: PlacedCabinet | null };
 
 type Unit = {
@@ -255,7 +276,15 @@ function planSegment(seg: Segment): SegmentPlan | null {
       });
       const atStart = stripScore(leftover, seg.left.kind, unitSideKind(seg.units[0]!, "start"));
       const atEnd = stripScore(leftover, unitSideKind(seg.units[n - 1]!, "end"), seg.right.kind);
-      const useStart = atStart.score < atEnd.score - EPS;
+      // Tom, Dec 16 2026: never the side against the range / microwave / bridge board when the
+      // other side is a legal seat (not the inside corner, not outside a panel).
+      const rangeStart = isBesideRangeBoundary(seg.left.item);
+      const rangeEnd = isBesideRangeBoundary(seg.right.item);
+      const useStart = leftover >= MINIMUM_FILLER_NOISE_IN && rangeEnd && !rangeStart && atStart.kind !== "panel"
+        ? true
+        : leftover >= MINIMUM_FILLER_NOISE_IN && rangeStart && !rangeEnd && atEnd.kind !== "panel"
+          ? false
+          : atStart.score < atEnd.score - EPS;
       const s = useStart ? atStart : atEnd;
       const score = s.score + changes * 0.3 + delta * 0.01;
       if (!best || score < best.score - 1e-9) best = { widths, leftover, leftoverAt: useStart ? "start" : "end", score, kind: s.kind };
@@ -481,6 +510,15 @@ function rangeGroups(placed: readonly PlacedCabinet[], room: RoomData, wallId: W
       const over = s >= start - 0.5 && e <= end + 0.5;
       if (over && (p.overRangeMicrowaveBridge === true || /^HOOD/i.test(p.masterCode ?? "") || p.placement === "appliance" || isBridge(p))) uids.add(p.uid);
     }
+    // The bridge's 3/4" board travels with the range (Dec 16 2026: a slide used to leave it behind,
+    // opening a hole beside the microwave that a filler then closed).
+    for (const p of placed) {
+      if (uids.has(p.uid) || cabinetWall(p, room) !== wallId || !isUpperLevel(p) || !isPanelItem(p)) continue;
+      const s = wallRunOffset(p, wallId, room);
+      const e = s + wallRunSpan(p, wallId, room);
+      if (e - s > 1.01) continue;
+      if (Math.abs(s - end) <= 0.1 || Math.abs(e - start) <= 0.1) uids.add(p.uid);
+    }
     groups.push({ range, uids });
   }
   return groups;
@@ -496,8 +534,11 @@ export function applyMinimumFiller(input: {
   fillerCatalog: readonly CatalogFillerCandidate[];
   styleId: number | null;
   makeUid: () => string;
-  /** Inches the range may still slide each way (the 3 in wiggle less what the run already used). 0 = locked. */
-  rangeWiggleIn: (range: PlacedCabinet) => number;
+  /**
+   * Inches the range may still slide (the 3 in wiggle less what the run already used). A number is
+   * the same reach both ways; { left, right } is the reach toward the run start / run end. 0 = locked.
+   */
+  rangeWiggleIn: (range: PlacedCabinet) => number | { left: number; right: number };
   glassUppers?: boolean;
   wallLabelOf?: (wallId: string) => string | null | undefined;
   /** Wall-run spans the range may never be slid into (the 27 in economic corner footprint). */
@@ -522,9 +563,14 @@ export function applyMinimumFiller(input: {
     const groups = rangeGroups(working, input.room, side);
     const group = groups.length === 1 ? groups[0]! : null;
     const slideUids = group?.uids ?? new Set<string>();
-    const reach = group ? Math.max(0, Math.min(3, input.rangeWiggleIn(group.range))) : 0;
+    const wiggleRoom = group ? input.rangeWiggleIn(group.range) : 0;
+    const reachLeft = typeof wiggleRoom === "number" ? Math.max(0, Math.min(3, wiggleRoom)) : Math.max(0, Math.min(6, wiggleRoom.left));
+    const reachRight = typeof wiggleRoom === "number" ? Math.max(0, Math.min(3, wiggleRoom)) : Math.max(0, Math.min(6, wiggleRoom.right));
     const deltas: number[] = [0];
-    for (let d = STEP_IN; d <= reach + EPS; d += STEP_IN) deltas.push(round3(d), round3(-d));
+    for (let d = STEP_IN; d <= Math.max(reachLeft, reachRight) + EPS; d += STEP_IN) {
+      if (d <= reachRight + EPS) deltas.push(round3(d));
+      if (d <= reachLeft + EPS) deltas.push(round3(-d));
+    }
     // Economic corner keep-clear: a slide that would put the range (or its bridge) into the footprint is not a candidate.
     const clear = (input.keepClearSpans ?? []).filter((span) => span.wallId === side);
     if (group && clear.length > 0) {

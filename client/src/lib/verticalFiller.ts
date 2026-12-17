@@ -173,3 +173,51 @@ export function normalizeContinuousVerticalFillers(
   });
   return { placed: changed ? next : [...placed], changed };
 }
+
+
+/**
+ * Tom, Dec 16 2026 (front wall, 144"): a base filler stretched into a floor-to-upper-top board
+ * when nothing full height stands beside it is re-cut to 34.5" by the Designer
+ * (normalizeInstalledFillersToAdjacentCabinets, owner = the base it is fitted to), and every
+ * upper pass skips it because it is "full height". The upper band over it was left blank.
+ * A run never keeps a blank spot, so before the upper filler match a continuous base filler
+ * with no tall cabinet, refrigerator or panel beside it goes back to a 34.5" base board; the
+ * matching upper filler (matchUpperFillersToBaseFillers) then closes the band above it.
+ */
+export function dropFullHeightWhenNothingTallBeside(
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+): { placed: PlacedCabinet[]; dropped: PlacedCabinet[] } {
+  const dropped: PlacedCabinet[] = [];
+  const next = placed.map((item) => {
+    if (!isFillerItem(item) || item.islandFace || item.placement !== "base") return item;
+    if (item.fillerContinuousVertical !== true || isBridgeAreaFiller(item)) return item;
+    if ((Number(item.height) || 0) <= STD.BASE_HEIGHT + 1.5) return item;
+    const wallId = item.wallId;
+    if (!wallId) return item;
+    const start = wallRunOffset(item, wallId, room);
+    const end = start + wallRunSpan(item, wallId, room);
+    const tallBeside = placed.some((other) => {
+      if (other.uid === item.uid || other.islandFace || other.wallId !== wallId) return false;
+      const tall = other.placement === "tall" || isRefrigerator(other) || isRefrigeratorEndPanel(other)
+        || Boolean(other.refrigeratorAssemblyId) || isStacker(other)
+        || ((Number(other.mountBottom) || 0) < 1 && (Number(other.height) || 0) > STD.BASE_HEIGHT + 1.5 && !isFillerItem(other));
+      if (!tall) return false;
+      const otherStart = wallRunOffset(other, wallId, room);
+      const otherEnd = otherStart + wallRunSpan(other, wallId, room);
+      return otherStart < end + 0.1 && otherEnd > start - 0.1;
+    });
+    const owner = item.fillerForCabinetUid ? placed.find((other) => other.uid === item.fillerForCabinetUid) : undefined;
+    if (tallBeside || (owner && (owner.placement === "tall" || isRefrigerator(owner)))) return item;
+    const cut: PlacedCabinet = {
+      ...item,
+      mountBottom: 0,
+      height: STD.BASE_HEIGHT,
+      fillerContinuousVertical: false,
+      fillerMatchesFullOwnerEnvelope: false,
+    };
+    dropped.push(cut);
+    return cut;
+  });
+  return { placed: next, dropped };
+}

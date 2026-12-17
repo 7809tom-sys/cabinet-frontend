@@ -125,7 +125,8 @@ import {
 } from "./autoDesignRangeFlanks";
 import { exposedPanelTypeForCatalog } from "./exposedSidePanels";
 import { buildAnchoredRefrigeratorBay } from "./autoDesignRefrigeratorAnchor";
-import { normalizeContinuousVerticalFillers } from "./verticalFiller";
+import { dropFullHeightWhenNothingTallBeside, normalizeContinuousVerticalFillers } from "./verticalFiller";
+import { blankRunGaps, enforceRangeFillerBanAndContinuousRuns, fillersTouchingRangeAssembly } from "./autoDesignRangeRunGuard";
 import {
   autoDesignPeninsulaAttachment,
   buildAutoDesignPeninsula,
@@ -149,6 +150,7 @@ import {
   freeSegmentsOnWall,
   magneticAvailableWallStart,
   isFarmSinkBasePaletteItem,
+  isBlindCorner,
   isFillerItem,
   isPanelItem,
   isRangeOrOven,
@@ -859,7 +861,88 @@ export const FRIDGE_OPENING_TARGET_IN = 37;
 /** How far Auto Design may slide a measured range away from the refrigerator to open its landing base. */
 export const AUTO_DESIGN_RANGE_LANDING_MAX_SHIFT_IN = 12;
 
-export function runAutoDesignLayout(rawArgs: {
+/**
+ * Tom, Dec 16 2026 (voice): a blind corner is a real candidate whenever it absorbs the leftover
+ * width better than a lazy Susan / easy-reach corner plus fillers. The primary build runs exactly
+ * as before. When it seated a lazy Susan or easy-reach corner and still ends with a blank spot or a
+ * filler over 3", the same room is built once more with the blind-corner preference (the blind is
+ * sized, gets its required filler, flank and upper by the existing corner rules; B42 is never
+ * attached to it). The blind plan wins only when it has no more fillers beside the range or
+ * microwave and is strictly better on, in order: blank spots, fillers over 3" (a plan that only
+ * saves a board keeps its lazy Susan: the existing corner rules stand).
+ * A customer who chose a corner type, or budget friendly, is never second-guessed.
+ */
+export type AutoDesignPlanFillerScore = {
+  rangeFillers: number;
+  blankGaps: number;
+  wideFillers: number;
+  fillers: number;
+  fillerInches: number;
+  blindCorners: number;
+};
+
+export function autoDesignPlanFillerScore(placed: readonly PlacedCabinet[], room: RoomData, openings: readonly WallOpening[]): AutoDesignPlanFillerScore {
+  const fillers = placed.filter((item) => isFillerItem(item) && !isPanelItem(item) && !item.islandFace);
+  const walls = Array.from(new Set(placed.map((item) => { try { return cabinetWall(item, room) as string; } catch { return ""; } }).filter(Boolean)));
+  return {
+    rangeFillers: fillersTouchingRangeAssembly(placed, room).length,
+    blankGaps: blankRunGaps(placed, room, openings, walls).length,
+    wideFillers: fillers.filter((item) => (Number(item.width) || 0) > 3.01).length,
+    fillers: fillers.length,
+    fillerInches: Math.round(fillers.reduce((sum, item) => sum + (Number(item.width) || 0), 0) * 1000) / 1000,
+    blindCorners: placed.filter((item) => isBlindCorner(item.masterCode, item.description ?? undefined, item.cornerType ?? null)).length,
+  };
+}
+
+/** The hard rules only: a blind corner never displaces a lazy Susan just to save a board. */
+function planScoreTuple(score: AutoDesignPlanFillerScore): number[] {
+  return [score.blankGaps, score.wideFillers];
+}
+
+function strictlyBetter(a: number[], b: number[]): boolean {
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i]! < b[i]! - 1e-6) return true;
+    if (a[i]! > b[i]! + 1e-6) return false;
+  }
+  return false;
+}
+
+export function runAutoDesignLayout(rawArgs: Parameters<typeof runAutoDesignLayoutOnce>[0]): AutoDesignLayoutResult {
+  const primary = runAutoDesignLayoutOnce(rawArgs);
+  const intake = rawArgs.input.intake;
+  if (!primary.ok || !intake) return primary;
+  if (hasPreference(intake, "blind-corner") || hasPreference(intake, "lazy-susan") || hasPreference(intake, "budget-friendly")) return primary;
+  if (!primary.seatedCorners.some((corner) => corner.family !== "blind")) return primary;
+  const primaryScore = autoDesignPlanFillerScore(primary.placed, rawArgs.room, primary.openings);
+  // Only a plan that still breaks a hard rule (a filler beside the range or microwave, a blank
+  // spot, a filler over 3") is re-tried with a blind corner; otherwise the existing corner rules
+  // (a catalog lazy Susan that fits wins, Tom Nov 2026) stand.
+  if (primaryScore.blankGaps === 0 && primaryScore.wideFillers === 0) return primary;
+  let variant: AutoDesignLayoutResult;
+  try {
+    variant = runAutoDesignLayoutOnce({
+      ...rawArgs,
+      input: { ...rawArgs.input, intake: { ...intake, preferences: [...intake.preferences, "blind-corner"] } },
+    });
+  } catch {
+    return primary;
+  }
+  if (!variant.ok || !variant.seatedCorners.some((corner) => corner.family === "blind")) return primary;
+  const variantScore = autoDesignPlanFillerScore(variant.placed, rawArgs.room, variant.openings);
+  if (variantScore.blindCorners === 0 || variantScore.rangeFillers > primaryScore.rangeFillers
+    || !strictlyBetter(planScoreTuple(variantScore), planScoreTuple(primaryScore))) return primary;
+  const why = "Blind corner chosen over the " + primary.seatedCorners.filter((corner) => corner.family !== "blind").map((corner) => corner.masterCode).join(" / ")
+    + ": " + variantScore.fillers + " filler" + (variantScore.fillers === 1 ? "" : "s") + " (" + variantScore.fillerInches + "″) instead of " + primaryScore.fillers + " (" + primaryScore.fillerInches + "″)"
+    + (primaryScore.blankGaps > variantScore.blankGaps ? ", no blank spot" : "")
+    + (primaryScore.rangeFillers > variantScore.rangeFillers ? ", nothing cut beside the range" : "")
+    + " (Tom, Dec 16 2026).";
+  return {
+    ...variant,
+    notes: [...variant.notes.filter((note) => !/customer asked for a blind/i.test(note)), why],
+  };
+}
+
+function runAutoDesignLayoutOnce(rawArgs: {
   input: AutoDesignInputs;
   room: RoomData;
   openings: readonly WallOpening[];
@@ -2739,7 +2822,9 @@ export function runAutoDesignLayout(rawArgs: {
     notes.push(...fridgeWallSide.notes);
   }
   const rangeUsedBeforeMinimumFiller = new Map<string, number>();
-  for (const move of fifteenRepackMoves) {
+  // Dec 16 2026: the first wiggle (applyAutoDesignWiggleRoom) counts against the range's 3 in cap
+  // too. Leaving it out let the range slide 6 in off the customer's measurement.
+  for (const move of [...wiggle.moves.filter((entry) => entry.kind === "stove"), ...fifteenRepackMoves]) {
     rangeUsedBeforeMinimumFiller.set(move.uid, (rangeUsedBeforeMinimumFiller.get(move.uid) ?? 0) + move.deltaAlongIn);
   }
   if (input.intake) {
@@ -2749,9 +2834,10 @@ export function runAutoDesignLayout(rawArgs: {
       baseCatalog: args.baseCatalog, wallCatalog: args.wallCatalog, fillerCatalog: catalogFillers,
       styleId: args.styleId, makeUid,
       rangeWiggleIn: (range) => {
-        if (lockedAnchorKinds(intakeForWiggle).includes("stove")) return 0;
-        const used = fifteenRepackMoves.filter((move) => move.uid === range.uid).reduce((sum, move) => sum + move.deltaAlongIn, 0);
-        return Math.max(0, 3 - Math.abs(used));
+        if (lockedAnchorKinds(intakeForWiggle).includes("stove") || fixedAnchorUids.includes(range.uid)) return 0;
+        const used = rangeUsedBeforeMinimumFiller.get(range.uid) ?? 0;
+        // Reach each way from where it stands, so the total stays inside 3 in of the measurement.
+        return { left: Math.max(0, 3 + used), right: Math.max(0, 3 - used) };
       },
       glassUppers: hasPreference(input.intake, "glass-uppers"),
       wallLabelOf: (wallId) => flankWallNames[wallId] ?? null,
@@ -2874,6 +2960,8 @@ export function runAutoDesignLayout(rawArgs: {
     styleId: args.styleId,
     makeUid,
     wallHeightIn: upperResult.heightUsedIn ?? stage.input.wallCabinetHeightIn ?? 30,
+    // Tom, Dec 16 2026: no filler beside the microwave; the neighbour may grow to a stock width instead.
+    wallCatalog: args.wallCatalog,
   });
   working = besideMicrowave.placed;
   notes.push(...besideMicrowave.notes.filter((note) => !notes.includes(note)));
@@ -3001,11 +3089,48 @@ export function runAutoDesignLayout(rawArgs: {
   // uppers, so the wall cabinets line up with the bases. The bridge and refrigerator cap keep
   // their own boards; nothing is moved.
   {
+    // Tom, Dec 16 2026 (front wall): a base filler with nothing tall beside it is a 34.5" board,
+    // so the matching upper filler below closes the band over it instead of leaving it blank.
+    const recut = dropFullHeightWhenNothingTallBeside(working, room);
+    if (recut.dropped.length) working = recut.placed;
     const upperMatch = matchUpperFillersToBaseFillers({ placed: working, room, fillers: catalogFillers, makeUid, styleId: args.styleId, wallIds: runWalls });
     if (upperMatch.added.length || upperMatch.notes.length) {
       working = upperMatch.placed;
       notes.push(...upperMatch.notes.filter((note) => !notes.includes(note)));
     }
+  }
+  // Tom, Dec 16 2026 (voice, HARD RULES): never a filler beside the range or the microwave, and
+  // never a blank spot in a run. Every late pass has run; re-plan the range flanks with stock
+  // cabinets, close blank seams, and name anything left on the review list.
+  {
+    const rangeTotalMove = new Map<string, number>();
+    for (const move of [...wiggle.moves.filter((entry) => entry.kind === "stove"), ...fifteenRepackMoves]) {
+      rangeTotalMove.set(move.uid, (rangeTotalMove.get(move.uid) ?? 0) + move.deltaAlongIn);
+    }
+    const stoveLocked = input.intake ? lockedAnchorKinds(input.intake).includes("stove") : false;
+    const guard = enforceRangeFillerBanAndContinuousRuns({
+      placed: working,
+      room,
+      openings: workingOpenings,
+      wallIds: runWalls,
+      baseCatalog: [...stage.drawerBaseCatalog, ...stage.straightBaseCatalog, ...args.baseCatalog] as never,
+      wallCatalog: args.wallCatalog,
+      fillers: catalogFillers,
+      styleId: args.styleId,
+      makeUid,
+      wallHeightIn: upperResult.heightUsedIn ?? stage.input.wallCabinetHeightIn ?? 30,
+      fillerMaxIn: autoDesignFillerMaxIn(),
+      rangeRoom: (range) => {
+        if (stoveLocked || fixedAnchorUids.includes(range.uid)) return { left: 0, right: 0 };
+        const used = rangeTotalMove.get(range.uid) ?? 0;
+        return { left: Math.max(0, 3 + used), right: Math.max(0, 3 - used) };
+      },
+      wallLabelOf: (wallId) => wallNames[wallId] ?? null,
+    });
+    // Budget friendly places no filler or spacer at all (Tom, Nov 19 2026): the guard only reports there.
+    if (guard.changed && !hasPreference(input.intake, "budget-friendly")) working = guard.placed;
+    notes.push(...guard.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...guard.findings);
   }
   // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
   // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
