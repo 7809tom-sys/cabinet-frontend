@@ -13,6 +13,7 @@ import { runAutoDesignLayout, mergeAutoDesignRefrigeratorCaps, type AutoDesignLa
 import { emptyAutoDesignIntake } from "./autoDesignFifteenRules";
 import { fillersOnExposedEnds } from "./autoDesignExposedFillerEnds";
 import { fillersTouchingRangeAssembly } from "./autoDesignRangeRunGuard";
+import { wallRunOffset, wallRunSpan, cabinetWall } from "./design";
 import { appliancesForRoom, applianceAsDesignCabinet, normalizeInstalledFillersToAdjacentCabinets, wallPlacementAt, type DesignCabinet, type PlacedCabinet, type RoomData, type WallOpening } from "./design";
 
 type Pack = { base: DesignCabinet[]; wall: DesignCabinet[]; accessory: DesignCabinet[]; tall?: DesignCabinet[]; surround?: { deepAbove?: DesignCabinet[]; endPanels?: DesignCabinet[] } };
@@ -25,21 +26,21 @@ function piece(uid: string, code: string, along: number, width: number, filler =
   } as PlacedCabinet;
 }
 
-function build(opening: WallOpening, stove: number): { run: AutoDesignLayoutSuccess; room: RoomData } {
+function build(opening: WallOpening | WallOpening[], stove: number, fridgeWall = "Wall 1"): { run: AutoDesignLayoutSuccess; room: RoomData } {
   const pack = l9 as unknown as Pack;
   const room = { ...ROOM } as RoomData;
   let uid = 0;
   const run = runAutoDesignLayout({
     input: {
       layoutType: "u-shape", originCorner: "left", runDirection: "right", wallCabinetHeightIn: 30,
-      sink: { wallLabel: "Wall 1", centerOffsetIn: 100 }, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
+      sink: { wallLabel: "Wall 1", centerOffsetIn: fridgeWall === "Wall 1" ? 100 : 72 }, sinkBaseWidthIn: 36, sinkBaseKind: "regular",
       stove: { wallLabel: "Wall 2", centerOffsetIn: stove },
-      refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36,
+      refrigerator: { wallLabel: fridgeWall, centerOffsetIn: 18 }, refrigeratorWidthIn: 36,
       dishwasherSide: "none", skipDishwasher: true, tallCabinets: null, overRangeAnswer: "microwave-bridge",
       kitchenUsage: { uses: [], skipped: true, acceptedSuggestionIds: [] },
       intake: { ...emptyAutoDesignIntake(), construction: "new", preferences: [], islandOrPeninsula: "none", peninsulaSide: null },
     } as never,
-    room, openings: [opening] as never,
+    room, openings: (Array.isArray(opening) ? opening : [opening]) as never,
     baseCatalog: pack.base, wallCatalog: pack.wall, fillers: pack.accessory,
     appliancePalette: appliancesForRoom("kitchen" as never).map(applianceAsDesignCabinet),
     refrigeratorCaps: mergeAutoDesignRefrigeratorCaps(pack.wall, pack.surround?.deepAbove ?? []),
@@ -107,5 +108,29 @@ describe("Auto Design: no filler on an exposed end of a run (Tom, Dec 16 2026, 6
     const { run } = build(door(74), 57);
     const named = run.reviewFindings.filter((finding) => finding.ruleId === "range-filler-ban" || finding.ruleId === "no-filler-exposed-end");
     expect(named.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Auto Design: the run ends open at a window when the leftover has no legal seat (Tom, Dec 16 2026, 9:02 PM CT)", () => {
+  // Tom: "Leave the 2.75 in open at the window." Refrigerator on Wall 3, window on Wall 3 at 70 in: the uppers are
+  // W361224 | 1/2 in fridge filler | REPV panel | W2730, and the 2.75 in that no stock size fills cannot sit beside
+  // the refrigerator panel (Nov 18 rule) or face the window (Dec 16 rule). It is simply left open at the window.
+  const openings = [
+    { uid: "door", kind: "door", label: "Door", side: "left", offset: 40, width: 32, height: 80, sill: 0 },
+    { uid: "win", kind: "window", label: "Window", side: "bottom", offset: 70, width: 36, height: 42, sill: 42 },
+  ] as WallOpening[];
+  it("fridge-wall window U-shape: W361224 | 1/2 in filler | W2730 | open gap at the window, no warning", () => {
+    const { run, room } = build(openings, 48, "Wall 3");
+    const committed = normalizeInstalledFillersToAdjacentCabinets(run.placed, room);
+    const uppers = committed.filter((item) => cabinetWall(item, room) === "bottom" && (item.placement === "wall" || item.placement === "tall"))
+      .map((item) => ({ code: item.masterCode, start: wallRunOffset(item, "bottom", room), end: wallRunOffset(item, "bottom", room) + wallRunSpan(item, "bottom", room) }))
+      .sort((a, b) => a.start - b.start);
+    const fridgeSide = uppers.filter((item) => item.end <= 70);
+    expect(fridgeSide.map((item) => item.code)).toEqual(["W361224", "F342", "REPV2496", "W2730"]);
+    expect(fridgeSide[1].end - fridgeSide[1].start).toBeCloseTo(0.5, 2); // the fridge-rule 1/2 in filler stays
+    expect(fridgeSide[3].end).toBeCloseTo(64.25, 2); // the run ends 2.75 in + 3 in casing short of the window
+    expect(uppers.some((item) => item.start < 70 - 0.05 && item.end > 64.25 + 0.05)).toBe(false); // nothing in the gap
+    expect(describeFillers(fillersOnExposedEnds(committed, room, run.openings))).toEqual([]);
+    expect(run.reviewFindings.filter((finding) => finding.ruleId === "no-filler-exposed-end" || finding.ruleId === "no-blank-run-gap")).toEqual([]);
   });
 });
