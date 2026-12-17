@@ -288,7 +288,10 @@ function stampFeatheredKnot(
  * The outer band is blended so a repeat has no hard edge.
  * The large center knot of the sample is left out.
  */
-export function photoWoodCanvas(image: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement | null {
+export function photoWoodCanvas(
+  image: CanvasImageSource & { width: number; height: number },
+  options?: { knots?: boolean },
+): HTMLCanvasElement | null {
   if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
   const rects = PHOTO_WOOD_BOARDS.map((window) => woodPanelSourceRect(image.width, image.height, window));
   const height = Math.max(...rects.map((rect) => rect.height));
@@ -304,7 +307,7 @@ export function photoWoodCanvas(image: CanvasImageSource & { width: number; heig
     context.drawImage(image, rect.x, rect.y, rect.width, rect.height, destX, 0, rect.width, height);
     destX += rect.width;
   }
-  for (const knot of PHOTO_WOOD_KNOTS) {
+  if (options?.knots !== false) for (const knot of PHOTO_WOOD_KNOTS) {
     const sourceWidth = Math.max(4, Math.round(image.width * knot.width));
     const sourceHeight = Math.max(4, Math.round(image.height * knot.height));
     const sourceX = Math.max(0, Math.min(image.width - sourceWidth, Math.round(image.width * knot.x)));
