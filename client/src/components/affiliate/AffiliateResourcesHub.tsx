@@ -3,13 +3,13 @@ import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  BookOpen, CheckCircle2, Circle, Copy, Download, ExternalLink, PlayCircle,
+  BookOpen, CheckCircle2, Circle, Copy, Download, ExternalLink, ImageIcon, PlayCircle,
 } from "lucide-react";
 import { resourceMatchesQuery, youtubeNocookieEmbed, type AffiliateResourceMeta } from "@shared/affiliateResources";
 import { SCRIPT_SITUATIONS } from "@shared/affiliateResources";
 import { toast } from "sonner";
 import { LiteratureVideo } from "@/components/library/LiteratureVideo";
-import { isLiteratureVideo, literatureOpenMessage } from "@/lib/literatureVideo";
+import { isLiteratureImage, isLiteratureVideo, literatureOpenMessage } from "@/lib/literatureVideo";
 
 export type EducationResource = {
   id: number;
@@ -35,7 +35,7 @@ export type LiteratureCard = {
   category: string;
   // No `url`: the stored path is private. Open or play through onOpenLiterature.
   filename: string | null;
-  /** `video/mp4` plays in the page. Anything else opens as a document. */
+  /** `video/mp4` plays in the page. PNG, JPG, and WebP show in the page. Anything else opens as a document. */
   mimeType?: string | null;
 };
 
@@ -408,16 +408,26 @@ function Printed({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [openingLiteratureId, setOpeningLiteratureId] = useState<number | null>(null);
   const [playingLiterature, setPlayingLiterature] = useState<{ id: number; url: string } | null>(null);
-  // Documents open in a new tab. MP4s play here from the same signed link.
+  const [viewingLiterature, setViewingLiterature] = useState<{ id: number; url: string } | null>(null);
+  // Documents open in a new tab. MP4s play here, and PNG, JPG, and WebP show here, from the same signed link.
   async function openLiterature(item: LiteratureCard) {
     setOpeningLiteratureId(item.id);
     try {
       const file = await onOpenLiterature(item.id);
-      if (isLiteratureVideo(item.mimeType ?? file.mimeType, item.filename ?? file.filename)) {
+      const mimeType = item.mimeType ?? file.mimeType;
+      const filename = item.filename ?? file.filename;
+      if (isLiteratureVideo(mimeType, filename)) {
+        setViewingLiterature((current) => (current?.id === item.id ? null : current));
         setPlayingLiterature({ id: item.id, url: file.url });
         return;
       }
+      if (isLiteratureImage(mimeType, filename)) {
+        setPlayingLiterature((current) => (current?.id === item.id ? null : current));
+        setViewingLiterature({ id: item.id, url: file.url });
+        return;
+      }
       if (playingLiterature?.id === item.id) setPlayingLiterature(null);
+      setViewingLiterature((current) => (current?.id === item.id ? null : current));
       window.open(file.url, "_blank", "noopener,noreferrer");
     } catch (error) {
       toast.error(literatureOpenMessage(error, `Could not open ${item.title}.`));
@@ -429,7 +439,7 @@ function Printed({
     <div className="space-y-4" data-testid="printed-materials">
       <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
         <p className="font-medium text-foreground">Printed Materials</p>
-        <p className="mt-1">No Cura catalog was found in this project. Brochures, spec sheets, and door-style cards show up here after an admin publishes them. Published MP4 videos play on this page.</p>
+        <p className="mt-1">No Cura catalog was found in this project. Brochures, spec sheets, and door-style cards show up here after an admin publishes them. Published PNG, JPG, and WebP images show on this page. Published MP4 videos play on this page.</p>
         {logoUrl ? (
           <p className="mt-2">Your store logo is on file for {storeName}. Uploaded PDFs download as provided. The business card and phone strip in Share & Promote already use your store name.</p>
         ) : (
@@ -468,14 +478,17 @@ function Printed({
         ))}
         {literature.map((item) => {
           const video = isLiteratureVideo(item.mimeType, item.filename);
+          const viewing = !video && viewingLiterature?.id === item.id ? viewingLiterature : null;
+          const image = !video && (isLiteratureImage(item.mimeType, item.filename) || Boolean(viewing));
           const playing = video && playingLiterature?.id === item.id ? playingLiterature : null;
           return (
-            <article key={`lit-${item.id}`} className={`space-y-3 rounded-lg border border-border p-4${video ? " md:col-span-2" : ""}`} data-testid={video ? `literature-video-card-${item.id}` : undefined}>
+            <article key={`lit-${item.id}`} className={`space-y-3 rounded-lg border border-border p-4${video || image ? " md:col-span-2" : ""}`} data-testid={video ? `literature-video-card-${item.id}` : image ? `literature-image-card-${item.id}` : undefined}>
               <div className="flex items-center gap-2">
                 {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : null}
+                {image ? <ImageIcon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" data-testid={`literature-image-icon-${item.id}`} /> : null}
                 <h3 className="font-medium text-sm">{item.title}</h3>
               </div>
-              <p className="text-xs text-muted-foreground">{item.category}{video ? " · Video" : ""}</p>
+              <p className="text-xs text-muted-foreground">{item.category}{video ? " · Video" : image ? " · Image" : ""}</p>
               {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
               {playing ? (
                 <LiteratureVideo
@@ -486,6 +499,13 @@ function Printed({
                     return file.url;
                   }}
                 />
+              ) : viewing ? (
+                <img
+                  src={viewing.url}
+                  alt={item.title}
+                  className="mx-auto max-h-[32rem] w-full max-w-full rounded-md bg-muted object-contain"
+                  data-testid={`literature-image-${item.id}`}
+                />
               ) : (
                 <Button
                   type="button"
@@ -494,11 +514,11 @@ function Printed({
                   className="h-11 w-full gap-1.5 sm:w-auto"
                   disabled={openingLiteratureId === item.id}
                   onClick={() => void openLiterature(item)}
-                  aria-label={video ? `Watch ${item.title}` : `Open ${item.title}`}
-                  data-testid={video ? `watch-literature-${item.id}` : `open-literature-${item.id}`}
+                  aria-label={video ? `Watch ${item.title}` : image ? `View ${item.title}` : `Open ${item.title}`}
+                  data-testid={video ? `watch-literature-${item.id}` : image ? `view-literature-${item.id}` : `open-literature-${item.id}`}
                 >
-                  {video ? <PlayCircle className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
-                  {openingLiteratureId === item.id ? (video ? "Loading video…" : "Opening…") : video ? "Watch" : "Open published literature"}
+                  {video ? <PlayCircle className="h-3.5 w-3.5" /> : image ? <ImageIcon className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                  {openingLiteratureId === item.id ? (video ? "Loading video…" : image ? "Loading image…" : "Opening…") : video ? "Watch" : image ? "View" : "Open published literature"}
                 </Button>
               )}
             </article>

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, Download, FileText, Lock, LockOpen, PlayCircle, Trash2, Upload } from "lucide-react";
+import { BookOpen, Download, FileText, ImageIcon, Lock, LockOpen, PlayCircle, Trash2, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,9 +27,11 @@ import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
 import {
   LITERATURE_FILE_ACCEPT,
   formatLiteratureBytes,
+  isLiteratureImage,
   isLiteratureVideo,
   literatureChoiceMessage,
   literatureOpenMessage,
+  literatureSelectionPrefix,
   literatureUploadMime,
   readLiteratureDataUrl,
 } from "@/lib/literatureVideo";
@@ -99,6 +101,7 @@ export default function AffiliateLiteratureAdmin({
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [openingId, setOpeningId] = useState<number | null>(null);
   const [player, setPlayer] = useState<{ id: number; title: string; url: string } | null>(null);
+  const [imagePreview, setImagePreview] = useState<{ id: number; title: string; url: string } | null>(null);
 
   const items = (list.data ?? []).map(toLibraryDocument);
   const literature = items.filter((item) => !isReferenceLibraryDocument(item));
@@ -181,12 +184,22 @@ export default function AffiliateLiteratureAdmin({
     setOpeningId(item.id);
     try {
       const file = await utils.affiliateResources.adminSignedFile.fetch({ id: item.id });
-      if (isLiteratureVideo(file.mimeType ?? item.mimeType, file.filename ?? item.filename)) {
+      const mimeType = file.mimeType ?? item.mimeType;
+      const filename = file.filename ?? item.filename;
+      if (isLiteratureVideo(mimeType, filename)) {
         // The stored url is private. Play the signed link; do not navigate to it.
+        setImagePreview(null);
         setPlayer({ id: item.id, title: item.title, url: file.url });
         return;
       }
+      if (isLiteratureImage(mimeType, filename)) {
+        // Show the signed image here. Do not navigate to the private storage path.
+        setPlayer(null);
+        setImagePreview({ id: item.id, title: item.title, url: file.url });
+        return;
+      }
       setPlayer(null);
+      setImagePreview(null);
       window.open(file.url, "_blank", "noopener,noreferrer");
     } catch (error) {
       toast.error(literatureOpenMessage(error, `Could not open ${item.title}.`));
@@ -233,9 +246,10 @@ export default function AffiliateLiteratureAdmin({
     const inferred = inferredReferenceReason(item);
     const toggleNote = affiliateLibraryToggleNote(item);
     const video = isLiteratureVideo(item.mimeType, item.filename);
+    const image = !video && (isLiteratureImage(item.mimeType, item.filename) || imagePreview?.id === item.id);
     return (
       <div key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid={`library-document-${item.id}`}>
-        {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" data-testid={`library-video-icon-${item.id}`} /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
+        {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" data-testid={`library-video-icon-${item.id}`} /> : image ? <ImageIcon className="h-5 w-5 shrink-0 text-primary" data-testid={`library-image-icon-${item.id}`} /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
         <div className="min-w-[240px] flex-1">
           <div className="font-medium">{item.title}</div>
           <div className="text-xs text-muted-foreground">{item.filename} · {formatBytes(item.sizeBytes)} · {item.category}</div>
@@ -284,10 +298,10 @@ export default function AffiliateLiteratureAdmin({
             className="h-11 w-full gap-1.5 sm:h-8 sm:w-auto"
             disabled={openingId === item.id}
             onClick={() => openDocument(item)}
-            aria-label={`${video ? "Play" : "Open"} ${item.title}`}
+            aria-label={`${video ? "Play" : image ? "View" : "Open"} ${item.title}`}
           >
-            {video ? <PlayCircle className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-            {openingId === item.id ? "Opening…" : video ? "Play" : "Open"}
+            {video ? <PlayCircle className="h-3.5 w-3.5" /> : image ? <ImageIcon className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
+            {openingId === item.id ? "Opening…" : video ? "Play" : image ? "View" : "Open"}
           </Button>
         ) : null}
         <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate({ id: item.id })} aria-label={`Delete ${item.title}`}><Trash2 className="h-4 w-4" /></Button>
@@ -300,7 +314,7 @@ export default function AffiliateLiteratureAdmin({
       <div>
         <h2 className="flex items-center gap-2 text-xl font-semibold"><BookOpen className="h-5 w-5 text-primary" /> Literature Library</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Every document here is internal to the admin team by default. Tick <strong className="font-medium text-foreground">{AFFILIATE_LIBRARY_SWITCH_LABEL}</strong> beside a document to also show it to signed-in affiliates in their portal library; untick it to take it back. Catalogs, cost sheets, price lists, and spec books sit in <strong className="font-medium text-foreground">Reference</strong> and are not published unless you tick {AFFILIATE_LIBRARY_SWITCH_LABEL} on that item. This checkbox never puts a document on the public site, and every tick is recorded with your name and the time. MP4 videos up to 24 MB can be added the same way. When Affiliate library is ticked, affiliates play the video in the Marketing Hub.
+          Every document here is internal to the admin team by default. Tick <strong className="font-medium text-foreground">{AFFILIATE_LIBRARY_SWITCH_LABEL}</strong> beside a document to also show it to signed-in affiliates in their portal library; untick it to take it back. Catalogs, cost sheets, price lists, and spec books sit in <strong className="font-medium text-foreground">Reference</strong> and are not published unless you tick {AFFILIATE_LIBRARY_SWITCH_LABEL} on that item. This checkbox never puts a document on the public site, and every tick is recorded with your name and the time. PNG, JPG, and WebP images and MP4 videos up to 24 MB can be added the same way. When Affiliate library is ticked, affiliates view an image or play a video in the Marketing Hub.
         </p>
       </div>
 
@@ -316,10 +330,10 @@ export default function AffiliateLiteratureAdmin({
             <div className="space-y-1.5">
               <Label htmlFor="affiliate-literature-file">Document</Label>
               <Input id="affiliate-literature-file" ref={fileRef} type="file" accept={LITERATURE_FILE_ACCEPT} className="max-w-full" aria-describedby="affiliate-literature-file-hint" onChange={(event) => void onFileChosen(event.target.files?.[0] ?? null)} />
-              <p id="affiliate-literature-file-hint" className="text-xs text-muted-foreground">PDF, DOCX, XLSX, PPTX, TXT, or MP4 up to 24 MB.</p>
+              <p id="affiliate-literature-file-hint" className="text-xs text-muted-foreground">PDF, DOCX, XLSX, PPTX, TXT, PNG, JPG, WebP, or MP4 up to 24 MB.</p>
               {selectedFile ? (
                 <p className="break-all text-xs text-muted-foreground" data-testid="library-selected-file">
-                  {isLiteratureVideo(selectedFile.type, selectedFile.name) ? "MP4 video · " : ""}
+                  {literatureSelectionPrefix(selectedFile)}
                   {selectedFile.name} · {formatLiteratureBytes(selectedFile.size)}
                 </p>
               ) : null}
@@ -363,6 +377,20 @@ export default function AffiliateLiteratureAdmin({
                 const file = await utils.affiliateResources.adminSignedFile.fetch({ id: player.id });
                 return file.url;
               }}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {imagePreview ? (
+        <Card data-testid="library-admin-image">
+          <CardHeader className="pb-3"><CardTitle className="text-base">Viewing {imagePreview.title}</CardTitle></CardHeader>
+          <CardContent>
+            <img
+              src={imagePreview.url}
+              alt={imagePreview.title}
+              className="mx-auto max-h-[32rem] w-full max-w-full rounded-md bg-muted object-contain"
+              data-testid="literature-image"
             />
           </CardContent>
         </Card>
