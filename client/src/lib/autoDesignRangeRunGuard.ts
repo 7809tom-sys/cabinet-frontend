@@ -18,6 +18,12 @@
  *  - It closes any remaining blank gap (up to the line's filler cap) between two pieces of the same
  *    row with one catalog filler, unless that gap touches the range assembly; what it cannot fix is
  *    named on the review list instead of being left silently.
+ * Tom, Dec 16 2026 (6:31 PM CT): "you can never have fillers on an exposed side of a cabinet where it's
+ * outside of the cabinet, facing nothing, or between a range and a microwave." So leftover goes only
+ * where a filler's outer face is legal: against a room wall, in a corner, or butted to another piece.
+ * An open run end (island or peninsula tip, a doorway or window, a run that stops short of a wall) is
+ * never a seat. When no legal seat exists the run is re-tiled with stock sizes; if that fails too, the
+ * review list says so. The same check runs over every filler in the plan at the end of this guard.
  * Nothing here touches corner cabinets, sink bases, appliances other than the range assembly,
  * talls, the refrigerator assembly or required corner fillers.
  */
@@ -48,6 +54,7 @@ import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFiller
 import { isProtectedCornerFiller } from "./autoDesignFillerConsolidation";
 import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
+import { fillersOnExposedEnds, runSideIsLegalEnd } from "./autoDesignExposedFillerEnds";
 
 const EDGE_IN = 0.1;
 const NOISE_IN = 0.125;
@@ -379,6 +386,41 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
     if (!prev || Math.abs(dim(row.depth, 12) - 12) < Math.abs(dim(prev.depth, 12) - 12)) upperByWidth.set(key, row);
   }
   const upperWidths = Array.from(upperByWidth.keys());
+  const fillerFiller = (layer: Layer) => catalogFillerForGap(input.fillers, 1.5, layer === "wall" ? "wall" : "base");
+  /**
+   * True when a filler seated with its outer face at edgeAt would be legal (a wall, a corner, or butted to
+   * another piece). exclude lists the pieces the re-tile is about to remove.
+   */
+  const legalEdge = (edgeAt: number, side: "start" | "end", layer: Layer, wall: WallSide, exclude: ReadonlySet<string>): boolean => {
+    const stockFiller = fillerFiller(layer);
+    if (!stockFiller) return true; // nothing can be seated there anyway
+    const probe = placeFiller(stockFiller, side === "start" ? edgeAt : edgeAt - 1.5, 1.5, layer, wall, room, input.styleId, "exposed-end-probe", { height: layer === "wall" ? input.wallHeightIn : STD.BASE_HEIGHT, mountBottom: STD.WALL_MOUNT_BOTTOM }, "probe");
+    const others = working.filter((item) => !exclude.has(item.uid));
+    // A board against the range, the microwave, the bridge or its 3/4 in board is never a seat (hard ban).
+    const probeSpan = spanOf(probe, wall, room);
+    const edge = side === "start" ? probeSpan.start : probeSpan.end;
+    const rangeIds = new Set(others.filter(isRangeAppliance).flatMap((range) => rangeAssembly(range, others, room).map((item) => item.uid)));
+    if (others.some((item) => rangeIds.has(item.uid) && onWall(item, wall, room) && (() => { const o = spanOf(item, wall, room); return Math.abs((side === "start" ? o.end : o.start) - edge) <= EDGE_IN; })())) return false;
+    return runSideIsLegalEnd(probe, side, [...others, probe], room, input.openings);
+  };
+  /**
+   * Where leftover at edgeAt may go: "filler" (a legal seat), "open" (the run simply ends sooner there: the edge
+   * faces a doorway, a window or open floor, so no board is placed and no blank spot is left between pieces), or
+   * "none" (it would touch the range assembly, sit outside a panel, or leave a blank spot before the next piece).
+   */
+  const edgeSeat = (edgeAt: number, side: "start" | "end", layer: Layer, wall: WallSide, exclude: ReadonlySet<string>): "filler" | "open" | "none" => {
+    if (legalEdge(edgeAt, side, layer, wall, exclude)) return "filler";
+    const gaps = working.filter((item) => !exclude.has(item.uid) && onWall(item, wall, room) && inLayer(item, layer))
+      .map((item) => spanOf(item, wall, room))
+      .filter((o) => side === "start" ? o.end <= edgeAt + EDGE_IN : o.start >= edgeAt - EDGE_IN)
+      .map((o) => side === "start" ? edgeAt - o.end : o.start - edgeAt);
+    const nearest = Math.min(Infinity, ...gaps);
+    if (nearest <= EDGE_IN) return "none";
+    const openingBetween = input.openings.some((opening) => opening.side === wall && (side === "start"
+      ? opening.offset + opening.width <= edgeAt + 0.05 && opening.offset + opening.width >= edgeAt - nearest - 0.05
+      : opening.offset >= edgeAt - 0.05 && opening.offset <= edgeAt + nearest + 0.05));
+    return nearest > BLANK_GAP_MAX_IN || openingBetween ? "open" : "none";
+  };
 
   for (const rangeAtStart of input.placed.filter(isRangeAppliance)) {
     const snapshot = working;
@@ -401,12 +443,18 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
       const upperGapBeside = upperSpans.length > 0 && blankRunGaps(working, room, input.openings, [wall]).some((gap) => gap.layer === "wall"
         && upperSpans.some((u) => Math.abs(gap.end - u.start) <= EDGE_IN || Math.abs(gap.start - u.end) <= EDGE_IN));
       const baseTouch = touching.some((item) => item.placement === "base");
-      if (!touching.length && !baseGapBeside && !upperGapBeside) return;
+      // A loose filler on an open end of this range's flank (Tom, Dec 16 2026, 6:31 PM CT) re-plans the flank too,
+      // so the range's wiggle can help put the leftover on a legal seat.
+      const exposedNear = fillersOnExposedEnds(working, room, input.openings).filter((hit) => hit.wallId === wall && isLooseFiller(hit.filler, working, room)
+        && (() => { const sp = spanOf(hit.filler, wall, room); return sp.end > rSpan.start - 40 && sp.start < rSpan.end + 40; })());
+      const baseExposed = exposedNear.some((hit) => hit.filler.placement === "base");
+      const upperExposed = exposedNear.some((hit) => hit.filler.placement === "wall");
+      if (!touching.length && !baseGapBeside && !upperGapBeside && !baseExposed && !upperExposed) return;
 
       // ---- Base row: real cabinets on both sides of the range, leftover only at the far end.
       let delta = 0;
       let baseRetiled = false;
-      if (baseTouch || baseGapBeside) {
+      if (baseTouch || baseGapBeside || baseExposed) {
         const removable = (item: PlacedCabinet) => onWall(item, wall, room) && inLayer(item, "base") && item.placement !== "tall"
           && ((isPlainBase(item) && !isTiedTo(item, working, room) && !(touchesCornerCabinet(item, working, room) && (/42/.test(item.masterCode ?? "") || /corner/i.test(String(item.autoPlacedReason ?? ""))))) || isLooseFiller(item, working, room));
         const flank = (dir: -1 | 1) => {
@@ -460,6 +508,10 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
             return hit(s.start + d, s.end + d) && !hit(s.start, s.end);
           }));
           const room3 = input.rangeRoom(range);
+          // Leftover goes only to a legal seat (Tom, Dec 16 2026, 6:31 PM CT): a wall, a corner, or butted to a piece.
+          const zoneUidSet = new Set(zoneItems.map((item) => item.uid));
+          const leftSeat = edgeSeat(zone.start, "start", "base", wall, zoneUidSet);
+          const rightSeat = edgeSeat(zone.end, "end", "base", wall, zoneUidSet);
           const originalWidths = zoneItems.filter((item) => !isFillerItem(item)).map((item) => Math.round((Number(item.width) || 0) * 8) / 8);
           const drawerFamily = zoneItems.some((item) => /^\d?DB/i.test(item.masterCode ?? ""));
           let best: { delta: number; left: SideFill; right: SideFill; score: number } | null = null;
@@ -473,13 +525,17 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
               if (leftLen < -0.01 || rightLen < -0.01) continue;
               if (d !== 0 && crossesOpening(d)) continue;
               if (d !== 0 && hitsFixedUpper(d)) continue;
-              const left = bestRangeFlankFill(leftLen, stockWidths, input.fillerMaxIn, 3, originalWidths);
-              const right = bestRangeFlankFill(rightLen, stockWidths, input.fillerMaxIn, 3, originalWidths);
+              // A flank too short for any stock cabinet that ends at an open end (a doorway, a window, open floor)
+              // simply stays open: the range is the last piece of the run, with no board beside it.
+              const openFlank = (len: number, seat: string): SideFill | null => (seat === "open" && len >= NOISE_IN ? { widths: [], leftover: len, score: 100 + len * 10 } : null);
+              const left = bestRangeFlankFill(leftLen, stockWidths, input.fillerMaxIn, 3, originalWidths) ?? openFlank(leftLen, leftSeat);
+              const right = bestRangeFlankFill(rightLen, stockWidths, input.fillerMaxIn, 3, originalWidths) ?? openFlank(rightLen, rightSeat);
               if (!left || !right) continue;
               // Never a board on the outside of an exposed panel (Tom, Nov 18 2026, PERMANENT).
-              if (left.leftover >= NOISE_IN && panelAt(zone.start)) continue;
-              if (right.leftover >= NOISE_IN && panelAt(zone.end)) continue;
-              const score = left.score + right.score + Math.abs(d) * 0.5 + (d !== 0 ? 1 : 0);
+              if (left.leftover >= NOISE_IN && (panelAt(zone.start) || leftSeat === "none")) continue;
+              if (right.leftover >= NOISE_IN && (panelAt(zone.end) || rightSeat === "none")) continue;
+              const openCost = (fill: SideFill, seat: string) => (fill.leftover >= NOISE_IN && seat === "open" ? 30 + fill.leftover * 5 : 0);
+              const score = left.score + right.score + Math.abs(d) * 0.5 + (d !== 0 ? 1 : 0) + openCost(left, leftSeat) + openCost(right, rightSeat);
               if (!best || score < best.score - 1e-9) best = { delta: round3(start - rSpan.start), left, right, score };
             }
           }
@@ -518,6 +574,10 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
             }
             for (const [side, fill] of [["left", best.left], ["right", best.right]] as const) {
               if (fill.leftover < NOISE_IN) continue;
+              if ((side === "left" ? leftSeat : rightSeat) === "open") {
+                notes.push("Range flank on " + label(wall) + ": the " + fmt(fill.leftover) + " left at the far end faces an open end, so the run ends there with no filler (Tom, Dec 16 2026: never a filler on an exposed end).");
+                continue;
+              }
               const at = side === "left" ? zone.start : zone.end - fill.leftover;
               const filler = catalogFillerForGap(input.fillers, fill.leftover, "base");
               if (!filler) {
@@ -557,7 +617,7 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
       }
       const needUpper = fillersTouchingRangeAssembly(working, room).some((item) => item.placement === "wall" && onWall(item, wall, room))
         || blankRunGaps(working, room, input.openings, [wall]).some((gap) => gap.layer === "wall" && (Math.abs(gap.end - aSpan.start) <= EDGE_IN || Math.abs(gap.start - aSpan.end) <= EDGE_IN))
-        || delta !== 0 || baseRetiled;
+        || delta !== 0 || baseRetiled || upperExposed;
       if (!needUpper || !upperWidths.length) return;
       const baseEdges = working.filter((item) => onWall(item, wall, room) && inLayer(item, "base") && item.placement !== "tall")
         .flatMap((item) => { const s = spanOf(item, wall, room); return [s.start, s.end]; });
@@ -593,24 +653,32 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
         let zoneFar = picked.length ? (dir < 0 ? Math.min(...picked.map((item) => spanOf(item, wall, room).start)) : Math.max(...picked.map((item) => spanOf(item, wall, room).end))) : (dir < 0 ? aSpan.start : aSpan.end);
         const runEdge = dir < 0 ? Math.max(0, frame.runStart) : frame.runEnd;
         const limit = Number.isFinite(fixedEdge) ? fixedEdge : runEdge;
-        if (Math.abs(limit - zoneFar) <= BLANK_GAP_MAX_IN) zoneFar = limit;
+        // ... but never across a window or door: the run stops at the opening.
+        const acrossOpening = input.openings.some((opening) => opening.side === wall && opening.offset < Math.max(limit, zoneFar) - 0.05 && opening.offset + opening.width > Math.min(limit, zoneFar) + 0.05);
+        if (Math.abs(limit - zoneFar) <= BLANK_GAP_MAX_IN && !acrossOpening) zoneFar = limit;
         const zone = dir < 0 ? { start: zoneFar, end: aSpan.start } : { start: aSpan.end, end: zoneFar };
+        // A window or door inside the zone ends the run there (3 in casing clearance); a cabinet that crossed it is re-laid.
+        const blocking = input.openings.filter((opening) => opening.side === wall && opening.offset < zone.end - 0.05 && opening.offset + opening.width > zone.start + 0.05);
+        if (blocking.length) {
+          if (dir > 0) zone.end = Math.min(zone.end, Math.min(...blocking.map((opening) => opening.offset)) - 3);
+          else zone.start = Math.max(zone.start, Math.max(...blocking.map((opening) => opening.offset + opening.width)) + 3);
+        }
         const len = round3(zone.end - zone.start);
         if (len < NOISE_IN) continue;
-        if (!touchingFiller && delta === 0 && !baseRetiled && !blankRunGaps(working, room, input.openings, [wall]).some((gap) => gap.layer === "wall" && gap.start >= zone.start - EDGE_IN && gap.end <= zone.end + EDGE_IN)) continue;
-        // Openings (windows) inside the zone stop the re-tile; that side keeps what it has.
-        if (input.openings.some((opening) => opening.side === wall && opening.offset < zone.end - 0.05 && opening.offset + opening.width > zone.start + 0.05)) continue;
+        const exposedHere = exposedNear.some((hit) => hit.filler.placement === "wall" && (() => { const sp = spanOf(hit.filler, wall, room); return sp.start >= Math.min(zone.start, zoneFar) - 12 && sp.end <= Math.max(zone.end, zoneFar) + 12; })());
+        if (!touchingFiller && !exposedHere && delta === 0 && !baseRetiled && !blankRunGaps(working, room, input.openings, [wall]).some((gap) => gap.layer === "wall" && gap.start >= zone.start - EDGE_IN && gap.end <= zone.end + EDGE_IN)) continue;
         const edges = baseEdges.filter((e) => e > zone.start + 0.25 && e < zone.end - 0.25);
         const farEdgeAt = dir < 0 ? zone.start : zone.end;
         const farIsPanel = working.some((item) => onWall(item, wall, room) && isPanelItem(item) && inLayer(item, "wall") && !upperIds.has(item.uid)
           && (() => { const o = spanOf(item, wall, room); return Math.abs(o.end - farEdgeAt) <= EDGE_IN || Math.abs(o.start - farEdgeAt) <= EDGE_IN; })());
+        const farSeat = edgeSeat(farEdgeAt, dir < 0 ? "start" : "end", "wall", wall, new Set(picked.map((item) => item.uid)));
         let best: { widths: number[]; leftover: number; score: number } | null = null;
         const pick: number[] = [];
         const sorted = [...upperWidths].sort((a, b) => b - a);
         const visit = (total: number) => {
           if (pick.length) {
             const leftover = round3(len - total);
-            if (leftover >= -0.01 && leftover <= input.fillerMaxIn + 0.01 && !(leftover >= NOISE_IN && farIsPanel)) {
+            if (leftover >= -0.01 && leftover <= input.fillerMaxIn + 0.01 && !(leftover >= NOISE_IN && (farIsPanel || farSeat === "none"))) {
               // Pieces laid from the assembly outward.
               let cursor = dir < 0 ? zone.end : zone.start;
               let misaligned = 0;
@@ -622,7 +690,7 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
               }
               // Uppers follow the base seams below them (Tom, Nov 2026): a base seam with no upper seam near it costs too.
               const unmatched = edges.filter((e) => !seams.some((seam) => Math.abs(seam - e) <= 1)).length;
-              const score = (leftover >= NOISE_IN ? 100 + leftover * 10 : 0) + pick.length * 2 + misaligned * 3 + unmatched * 3 + pick.filter((w) => w < 12).length;
+              const score = (leftover >= NOISE_IN ? 100 + leftover * 10 + (farSeat === "open" ? 30 : 0) : 0) + pick.length * 2 + misaligned * 3 + unmatched * 3 + pick.filter((w) => w < 12).length;
               if (!best || score < best.score - 1e-9) best = { widths: [...pick], leftover: Math.max(0, leftover), score };
             }
           }
@@ -635,6 +703,9 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
           }
         };
         visit(0);
+        // Too short for any stock upper and facing an open end (a window, open wall): the run ends at the
+        // over-range cabinet with no board beside it.
+        if (!best && farSeat === "open") best = { widths: [], leftover: len, score: 0 };
         if (!best) {
           findings.push({ ruleId: "range-filler-ban", code: "range-upper-not-resolved", severity: "warning", title: "Upper beside the over-range cabinet on " + label(wall), detail: "No stock wall cabinet combination closes the " + fmt(len) + " beside the bridge/microwave without a filler against it.", cabinetUid: range.uid, cabinetCode: range.masterCode });
           continue;
@@ -653,7 +724,9 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
           added.push(placeCatalogRow(row, at, wall, room, styleOf, input.makeUid(), { placement: "wall", mountBottom }, "Upper beside the over-range cabinet (Tom, Dec 16 2026): a real wall cabinet against it, no filler."));
           cursor += dir < 0 ? -w : w;
         }
-        if (chosen.leftover >= NOISE_IN) {
+        if (chosen.leftover >= NOISE_IN && farSeat === "open") {
+          notes.push("Uppers beside the over-range cabinet on " + label(wall) + ": the " + fmt(chosen.leftover) + " left at the far end faces an open end, so the run ends there with no filler (Tom, Dec 16 2026: never a filler on an exposed end).");
+        } else if (chosen.leftover >= NOISE_IN) {
           const filler = catalogFillerForGap(input.fillers, chosen.leftover, "wall");
           const at = dir < 0 ? zone.start : zone.end - chosen.leftover;
           if (filler) added.push(placeFiller(filler, at, chosen.leftover, "wall", wall, room, styleOf, input.makeUid(), { height: input.wallHeightIn, mountBottom }, "Upper leftover (Tom, Dec 16 2026): at the far end, never beside the microwave."));
@@ -690,6 +763,144 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
     }
   }
 
+  // ---- Exposed run ends (Tom, Dec 16 2026, 6:31 PM CT): a filler never faces nothing. A loose filler on an open
+  // end (a peninsula tip, a doorway or window, a run that stops short of a wall) is re-tiled away: the run next
+  // to it is laid again from stock sizes with zero leftover at that end, and any leftover goes to a legal seat at
+  // the far end (a wall, a corner, or butted to a piece). When no stock combination does that, it is named below.
+  const triedExposed = new Set<string>();
+  // The 1/2 in filler between the bridge cabinet and the refrigerator panel (Tom confirmed it stays, Dec 16 2026)
+  // and any board closed against the refrigerator assembly are never moved by this pass.
+  const touchesFridgeAssembly = (item: PlacedCabinet, wall: WallSide): boolean => {
+    const sp = spanOf(item, wall, room);
+    return working.some((other) => other.uid !== item.uid && onWall(other, wall, room) && (isRefrigeratorPiece(other) || (isPanelItem(other) && /refrigerator|fridge/i.test(String(other.masterCode ?? "") + " " + String(other.description ?? ""))))
+      && (() => { const o = spanOf(other, wall, room); return Math.abs(o.end - sp.start) <= EDGE_IN || Math.abs(o.start - sp.end) <= EDGE_IN; })());
+  };
+  const fixExposedEnd = (filler: PlacedCabinet, side: "start" | "end", wall: WallSide): boolean => {
+    const layer: Layer = filler.placement === "wall" ? "wall" : "base";
+    if (layer === "wall" && !upperWidths.length) return false;
+    const dir: -1 | 1 = side === "end" ? -1 : 1; // from the exposed face toward the inside of the run
+    const fs = spanOf(filler, wall, room);
+    const exposedEdge = side === "end" ? fs.end : fs.start;
+    const removable = (item: PlacedCabinet) => onWall(item, wall, room) && inLayer(item, layer) && item.placement !== "tall"
+      && (((layer === "wall" ? isPlainUpper(item) : isPlainBase(item)) && !isTiedTo(item, working, room) && !touchesCornerCabinet(item, working, room)) || (isLooseFiller(item, working, room) && !touchesFridgeAssembly(item, wall)));
+    const picked: PlacedCabinet[] = [filler];
+    let edge = dir < 0 ? fs.start : fs.end;
+    let cabinets = 0;
+    for (let guard = 0; guard < 8; guard += 1) {
+      const next = working.filter((item) => !picked.includes(item) && onWall(item, wall, room) && inLayer(item, layer))
+        .map((item) => ({ item, ...spanOf(item, wall, room) }))
+        .filter((piece) => dir < 0 ? Math.abs(piece.end - edge) <= EDGE_IN : Math.abs(piece.start - edge) <= EDGE_IN)[0];
+      if (!next || !removable(next.item)) break;
+      if (!isFillerItem(next.item)) {
+        if (cabinets >= 3) break;
+        cabinets += 1;
+      }
+      picked.push(next.item);
+      edge = dir < 0 ? next.start : next.end;
+    }
+    if (cabinets === 0) return false;
+    const pickedIds = new Set(picked.map((item) => item.uid));
+    const frame = wallRunFrame(wall, room);
+    if (!frame) return false;
+    const fixedBeyond = working.filter((item) => !pickedIds.has(item.uid) && onWall(item, wall, room) && inLayer(item, layer))
+      .map((item) => spanOf(item, wall, room))
+      .filter((sp) => dir < 0 ? sp.end <= edge + EDGE_IN : sp.start >= edge - EDGE_IN);
+    const fixedEdge = dir < 0 ? Math.max(-Infinity, ...fixedBeyond.map((sp) => sp.end)) : Math.min(Infinity, ...fixedBeyond.map((sp) => sp.start));
+    const runEdge = dir < 0 ? Math.max(0, frame.runStart) : frame.runEnd;
+    const limit = Number.isFinite(fixedEdge) ? fixedEdge : runEdge;
+    const acrossOpening = input.openings.some((opening) => opening.side === wall && opening.offset < Math.max(limit, edge) - 0.05 && opening.offset + opening.width > Math.min(limit, edge) + 0.05);
+    const zoneFar = Math.abs(limit - edge) <= input.fillerMaxIn + EDGE_IN && !acrossOpening ? limit : edge;
+    const zone = dir < 0 ? { start: zoneFar, end: exposedEdge } : { start: exposedEdge, end: zoneFar };
+    const len = round3(zone.end - zone.start);
+    if (len < NOISE_IN) return false;
+    if (input.openings.some((opening) => opening.side === wall && opening.offset < zone.end - 0.05 && opening.offset + opening.width > zone.start + 0.05)) return false;
+    const farIsPanel = working.some((item) => !pickedIds.has(item.uid) && onWall(item, wall, room) && isPanelItem(item) && inLayer(item, layer)
+      && (() => { const o = spanOf(item, wall, room); return Math.abs(o.end - zoneFar) <= EDGE_IN || Math.abs(o.start - zoneFar) <= EDGE_IN; })());
+    const farLegal = !farIsPanel && legalEdge(zoneFar, dir < 0 ? "start" : "end", layer, wall, pickedIds);
+    const original = picked.filter((item) => !isFillerItem(item)).map((item) => Math.round((Number(item.width) || 0) * 8) / 8);
+    const baseEdgesHere = layer === "wall"
+      ? working.filter((item) => onWall(item, wall, room) && inLayer(item, "base") && item.placement !== "tall").flatMap((item) => { const sp = spanOf(item, wall, room); return [sp.start, sp.end]; })
+          .filter((e) => e > zone.start + 0.25 && e < zone.end - 0.25)
+      : [];
+    const drawerFamily = picked.some((item) => /^\d?DB/i.test(item.masterCode ?? ""));
+    const widthsHere = layer === "wall" ? upperWidths : stockWidths;
+    let best: { widths: number[]; leftover: number; score: number } | null = null;
+    const pick: number[] = [];
+    const sortedWidths = [...widthsHere].sort((a, b) => b - a);
+    const visit = (total: number) => {
+      if (pick.length) {
+        const leftover = round3(len - total);
+        if (leftover >= -0.01 && leftover <= input.fillerMaxIn + 0.01 && !(leftover >= NOISE_IN && !farLegal)) {
+          let cursor = exposedEdge;
+          let misaligned = 0;
+          const seams: number[] = [];
+          for (const w of pick) {
+            cursor += dir * w;
+            seams.push(cursor);
+            if (layer === "wall" && Math.abs(cursor - zoneFar) > 1 && !baseEdgesHere.some((e) => Math.abs(e - cursor) <= 1)) misaligned += 1;
+          }
+          const unmatched = layer === "wall" ? baseEdgesHere.filter((e) => !seams.some((seam) => Math.abs(seam - e) <= 1)).length : 0;
+          const remaining = [...original];
+          let changedWidths = 0;
+          for (const w of pick) {
+            const at = remaining.findIndex((k) => Math.abs(k - w) <= 0.01);
+            if (at >= 0) remaining.splice(at, 1);
+            else changedWidths += 1;
+          }
+          const score = (leftover >= NOISE_IN ? 100 + leftover * 10 : 0) + pick.length * 2 + misaligned * 3 + unmatched * 3 + changedWidths * 1.5 + Math.abs(pick.length - original.length) * 1.5 + pick.filter((w) => w < 12).length;
+          if (!best || score < best.score - 1e-9) best = { widths: [...pick], leftover: Math.max(0, leftover), score };
+        }
+      }
+      if (pick.length >= 4) return;
+      for (const w of sortedWidths) {
+        if (total + w > len + 0.01) continue;
+        pick.push(w);
+        visit(total + w);
+        pick.pop();
+      }
+    };
+    visit(0);
+    if (!best) return false;
+    const chosen: { widths: number[]; leftover: number } = best;
+    const template = picked.find((item) => !isFillerItem(item))!;
+    const styleOf = template.styleId ?? input.styleId;
+    const mountBottom = Number(template.mountBottom ?? STD.WALL_MOUNT_BOTTOM) || STD.WALL_MOUNT_BOTTOM;
+    const reason = "Exposed end (Tom, Dec 16 2026): a real cabinet closes the end of the run; no filler faces nothing.";
+    const added: PlacedCabinet[] = [];
+    let cursor = exposedEdge;
+    for (const w of chosen.widths) {
+      const key = Math.round(w * 8) / 8;
+      const at = dir < 0 ? cursor - w : cursor;
+      if (layer === "wall") added.push(placeCatalogRow(upperByWidth.get(key)!, at, wall, room, styleOf, input.makeUid(), { placement: "wall", mountBottom }, reason));
+      else added.push(placeCatalogRow((!drawerFamily ? plainStock.get(key) : undefined) ?? stock.get(key)!, at, wall, room, styleOf, input.makeUid(), { placement: "base" }, reason));
+      cursor += dir * w;
+    }
+    if (chosen.leftover >= NOISE_IN) {
+      const leftoverFiller = catalogFillerForGap(input.fillers, chosen.leftover, layer);
+      if (!leftoverFiller) return false;
+      const at = dir < 0 ? zone.start : zone.end - chosen.leftover;
+      added.push(placeFiller(leftoverFiller, at, chosen.leftover, layer, wall, room, styleOf, input.makeUid(), layer === "wall" ? { height: input.wallHeightIn, mountBottom } : { height: STD.BASE_HEIGHT }, "Run leftover (Tom, Dec 16 2026): at a wall, a corner or against a piece, never at an open end."));
+    }
+    const next = [...working.filter((item) => !pickedIds.has(item.uid)), ...added];
+    const addedIds = new Set(added.map((item) => item.uid));
+    const newlyExposed = fillersOnExposedEnds(next, room, input.openings).some((hit) => addedIds.has(hit.filler.uid));
+    const newlyBesideRange = fillersTouchingRangeAssembly(next, room).some((item) => addedIds.has(item.uid));
+    if (newlyExposed || newlyBesideRange) return false;
+    working = next;
+    changed = true;
+    notes.push("Exposed end on " + label(wall) + " (" + (layer === "wall" ? "upper" : "base") + " row): " + picked.map((item) => item.masterCode).reverse().join(" | ") + " became " + added.filter((item) => !isFillerItem(item)).map((item) => item.masterCode).join(" | ")
+      + (chosen.leftover >= NOISE_IN ? " with the " + fmt(chosen.leftover) + " leftover at the far end" : "") + "; no filler faces nothing (Tom, Dec 16 2026).");
+    return true;
+  };
+  for (let pass = 0; pass < 8; pass += 1) {
+    const hit = fillersOnExposedEnds(working, room, input.openings).find((entry) => entry.wallId != null && entry.side !== "island-end" && !triedExposed.has(entry.filler.uid)
+      && input.wallIds.includes(entry.wallId) && STANDARD_WALLS.includes(entry.wallId as WallSide) && (entry.filler.placement === "base" || entry.filler.placement === "wall") && isLooseFiller(entry.filler, working, room));
+    if (!hit) break;
+    triedExposed.add(hit.filler.uid);
+    if (fixExposedEnd(hit.filler, hit.side as "start" | "end", hit.wallId as WallSide)) continue;
+    // No stock re-tile closes the run: the filler stays and the final pass below names it on the review list.
+  }
+
   // ---- Blank gaps anywhere else in a run: one catalog filler up to the cap, never beside the range.
   for (const gap of blankRunGaps(working, room, input.openings, input.wallIds)) {
     const widthIn = round3(gap.end - gap.start);
@@ -708,6 +919,10 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
   }
   for (const filler of fillersTouchingRangeAssembly(working, room)) {
     findings.push({ ruleId: "range-filler-ban", code: "filler-beside-range", severity: "warning", title: filler.masterCode + " beside the range assembly", detail: "A " + fmt(Number(filler.width) || 0) + " filler still touches the range or the microwave/bridge and no stock re-tile removed it (Tom, Dec 16 2026: never a filler there).", cabinetUid: filler.uid, cabinetCode: filler.masterCode });
+  }
+  for (const hit of fillersOnExposedEnds(working, room, input.openings)) {
+    const where = hit.wallId ? label(hit.wallId) : "the island";
+    findings.push({ ruleId: "no-filler-exposed-end", code: "filler-on-exposed-end", severity: "warning", title: hit.filler.masterCode + " on an exposed end at " + where, detail: "A " + fmt(Number(hit.filler.width) || 0) + " filler's " + (hit.side === "island-end" ? "end" : hit.side + " side") + " faces nothing (open floor, a peninsula or island tip, a doorway or window, or a run that stops short of the wall). No stock re-tile moved it to a wall, a corner or a seam between pieces (Tom, Dec 16 2026: never a filler on an exposed end; finish that end with a 3/4 in panel).", cabinetUid: hit.filler.uid, cabinetCode: hit.filler.masterCode, ...(hit.wallId ? { wallLabel: label(hit.wallId) as never } : {}) } as DesignerReviewFinding);
   }
   return { placed: working, notes, findings, changed };
 }
