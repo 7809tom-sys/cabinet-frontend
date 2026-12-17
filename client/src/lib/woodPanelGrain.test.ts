@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, blendSeamlessEdges, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, blendSeamlessEdges, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, warmHoneyRgb, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
   it("blends only the outer band of a photo tile so the repeat has no hard edge", () => {
@@ -22,6 +22,14 @@ describe("wood panel grain", () => {
     const center = (15 * width + 20) * 4;
     expect(blended[center]).toBe(source[center]);
     expect(blended[center + 1]).toBe(source[center + 1]);
+  });
+
+  it("warms a bright yellow board toward honey without lifting it", () => {
+    const [red, green, blue] = warmHoneyRgb(219, 171, 99);
+    expect(green).toBeLessThan(171);
+    expect(red - green).toBeGreaterThan(219 - 171);
+    expect(red).toBeLessThan(219);
+    expect(blue).toBeLessThan(99);
   });
 
   it("keeps the full-height center strip inside the frame", () => {
