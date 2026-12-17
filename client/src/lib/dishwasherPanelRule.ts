@@ -23,6 +23,17 @@
  * A 90° corner is a flush corner already closed by the adjoining run, so a
  * dishwasher seated at one only gets this panel when its side is truly open.
  *
+ * Tom (voice, Dec 16, 2026): "a dishwasher panel goes on the exposed side of a
+ * dishwasher, even if it's on a 45 degree angle", and the panel is treated as a
+ * cabinet, so the countertop runs over it. Three things keep that true here:
+ *   - a corner on ANOTHER run only closes this side when the dishwasher sits in
+ *     that corner (a dishwasher 60" out is not hidden by it);
+ *   - a filler between the dishwasher and open floor never hides the side, so
+ *     the panel goes beyond the filler (a filler never faces nothing);
+ *   - a dishwasher on an island seats its panel on the island face.
+ * An end that cannot take its panel raises a visible warning; none is skipped
+ * silently.
+ *
  * A side is closed when it meets a base, a tall cabinet (pantry, oven or
  * utility), a refrigerator or refrigerator panel, a filler, or the wall,
  * within the gap one filler can cover. Only a side with nothing there is open.
@@ -40,11 +51,13 @@ import {
   isPanelItem,
   isRefrigerator,
   isRefrigeratorEndPanel,
+  placedFootprint,
   roomWallRunFrames,
   wallPlacementAt,
   wallRunJoinAt,
   wallRunOffset,
   wallRunSpan,
+  type IslandFace,
   type PlacedCabinet,
   type RoomData,
   type WallRunFrame,
@@ -318,7 +331,118 @@ export function syncDishwasherPanels(input: {
     });
   };
 
+  /**
+   * An island dishwasher has no wall to measure along, so its run is the island
+   * face it sits on. Each open end gets the panel on that face (Tom, Dec 16 2026:
+   * the exposed side of a dishwasher, on an island too). A side is closed when a
+   * base, tall cabinet, appliance, refrigerator, filler or panel stands within a
+   * filler gap of it, including a cabinet on the island's adjoining face.
+   */
+  const faceRotationDeg: Record<IslandFace, number> = { front: 0, back: 180, left: 90, right: 270 };
+  const islandPanels = (dishwasher: PlacedCabinet, face: IslandFace) => {
+    const rotation = Number(dishwasher.rotation) || 0;
+    const islandRad = ((((rotation - faceRotationDeg[face]) % 360) + 360) % 360) * Math.PI / 180;
+    // Offsets along a face grow with plan x on front/back and with plan y on left/right, in the island's own frame.
+    const axis = face === "front" || face === "back"
+      ? { x: Math.cos(islandRad), y: Math.sin(islandRad) }
+      : { x: -Math.sin(islandRad), y: Math.cos(islandRad) };
+    const rotRad = rotation * Math.PI / 180;
+    const front = { x: -Math.sin(rotRad), y: Math.cos(rotRad) };
+    const foot = placedFootprint(dishwasher);
+    const center = { x: dishwasher.x + foot.w / 2, y: dishwasher.y + foot.d / 2 };
+    const dwWidth = numeric(dishwasher.width, 24) || 24;
+    const dwDepth = numeric(dishwasher.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
+    const closeGap = closedSideGapIn();
+    const closers = withoutPanels.filter((other) => other.uid !== dishwasher.uid && closesDishwasherSide(other));
+    const seat = (item: PlacedCabinet, centerPoint: { x: number; y: number }): PlacedCabinet => {
+      const box = placedFootprint(item);
+      return { ...item, x: centerPoint.x - box.w / 2, y: centerPoint.y - box.d / 2 };
+    };
+    for (const edge of ["start", "end"] as const) {
+      const sign = edge === "end" ? 1 : -1;
+      const probe = seat({
+        ...dishwasher,
+        uid: `probe:dw-panel:${dishwasher.uid}:${edge}`,
+        width: closeGap,
+        wallId: undefined,
+        wallOffset: undefined,
+      } as PlacedCabinet, { x: center.x + axis.x * sign * (dwWidth / 2 + closeGap / 2), y: center.y + axis.y * sign * (dwWidth / 2 + closeGap / 2) });
+      const closed = closers.some((other) => {
+        const detail = cabinetCollisionDetail(probe, [other]);
+        return detail != null && detail.penetration > EPS;
+      });
+      if (closed) continue;
+      if (!stock || stock.price == null || stock.price <= 0) {
+        warnings.push({
+          id: `missing-price:dw-panel:${dishwasher.uid}:${edge}`,
+          cabinetUid: dishwasher.uid,
+          reason: DISHWASHER_RUN_END_PANEL_REASON,
+          message: `${dishwasher.masterCode} ends here and needs a dishwasher panel (DWR), and the selected line sells no priced dishwasher panel. Nothing was added at $0.`,
+        });
+        continue;
+      }
+      const depth = numeric(stock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
+      const height = numeric(stock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
+      // The panel shares the dishwasher's rear plane, like every other island piece.
+      const shift = (depth - dwDepth) / 2;
+      const along = dwWidth / 2 + width / 2;
+      const draft: PlacedCabinet = {
+        uid: `auto-dw-panel:${dishwasher.uid}:${edge}`,
+        cabinetId: stock.id,
+        masterCode: stock.masterCode,
+        description: stock.description?.trim() || `${stock.masterCode} dishwasher return panel`,
+        category: "Panels",
+        subCategory: "Dishwasher Return Panel",
+        placement: "base",
+        x: 0,
+        y: 0,
+        width,
+        depth,
+        height,
+        nominalWidth: width,
+        nominalHeight: height,
+        nominalDepth: depth,
+        rotation: dishwasher.rotation,
+        mountBottom: 0,
+        numberOfDoors: 0,
+        numberOfDrawers: 0,
+        fieldModificationNote: `${DISHWASHER_PANEL_REASONS[DISHWASHER_RUN_END_PANEL_REASON]}. Cut from ${stock.masterCode}.`,
+        autoPlacedReason: DISHWASHER_RUN_END_PANEL_REASON,
+        autoPlacedForUid: dishwasher.uid,
+        autoPlacedSide: edge,
+        islandFace: face,
+        ...(Number.isFinite(Number(dishwasher.islandOffset))
+          ? { islandOffset: Number(dishwasher.islandOffset) + (edge === "end" ? dwWidth : -width) }
+          : {}),
+      } as PlacedCabinet;
+      const panel = seat(draft, {
+        x: center.x + axis.x * sign * along + front.x * shift,
+        y: center.y + axis.y * sign * along + front.y * shift,
+      });
+      const clash = occupants.some((other) => {
+        if (other.uid === dishwasher.uid) return false;
+        const detail = cabinetCollisionDetail(panel, [other]);
+        return detail != null && detail.penetration > FITTED_ANGLED_CONTACT_IN;
+      });
+      if (clash) {
+        warnings.push({
+          id: `no-room:dw-panel:${dishwasher.uid}:${edge}`,
+          cabinetUid: dishwasher.uid,
+          reason: DISHWASHER_RUN_END_PANEL_REASON,
+          message: `${dishwasher.masterCode} ends here and needs a ${width}" dishwasher panel (DWR) that has no clear ${width}" of run.`,
+        });
+        continue;
+      }
+      occupants.push(panel);
+      panels.push(panel);
+    }
+  };
+
   for (const dishwasher of dishwashers) {
+    if (dishwasher.islandFace) {
+      islandPanels(dishwasher, dishwasher.islandFace);
+      continue;
+    }
     const wallId = cabinetWall(dishwasher, room) as string | null;
     if (!wallId) continue;
     const frame = roomWallRunFrames(room).find((candidate) => candidate.id === wallId) ?? null;
@@ -327,20 +451,38 @@ export function syncDishwasherPanels(input: {
 
     const own = runSpanOf(dishwasher, wallId, room);
     const closeGap = closedSideGapIn();
-    const peers = withoutPanels.filter((other) => (
+    const wallBase = withoutPanels.filter((other) => (
       other.uid !== dishwasher.uid && closesDishwasherSide(other) && cabinetWall(other, room) === wallId
     ));
-    const neighbourAt = (edge: RunEdge): boolean => {
-      const position = edge === "end" ? own.end : own.start;
-      return peers.some((peer) => {
-        const span = runSpanOf(peer, wallId, room);
-        const gap = edge === "end" ? span.start - position : position - span.end;
-        return gap >= -closeGap && gap <= closeGap;
-      });
+    // Fillers are looked through: a filler that leads to open floor is not a finish.
+    const fillerPeers = wallBase.filter((other) => isFillerItem(other) && !isPanelItem(other) && other.placement !== "wall");
+    const peers = wallBase.filter((other) => !fillerPeers.includes(other));
+    const chainFor = (edge: RunEdge): { far: number; fillers: PlacedCabinet[] } => {
+      const fillers: PlacedCabinet[] = [];
+      let far = edge === "end" ? own.end : own.start;
+      for (;;) {
+        const next = fillerPeers.find((filler) => {
+          if (fillers.includes(filler)) return false;
+          const span = runSpanOf(filler, wallId, room);
+          return edge === "end" ? Math.abs(span.start - far) <= 0.25 : Math.abs(span.end - far) <= 0.25;
+        });
+        if (!next) break;
+        fillers.push(next);
+        const span = runSpanOf(next, wallId, room);
+        far = edge === "end" ? span.end : span.start;
+      }
+      return { far, fillers };
     };
+    const neighbourAt = (edge: RunEdge, from: number): boolean => peers.some((peer) => {
+      const span = runSpanOf(peer, wallId, room);
+      const gap = edge === "end" ? span.start - from : from - span.end;
+      return gap >= -closeGap && gap <= closeGap;
+    });
 
     for (const edge of ["start", "end"] as const) {
-      if (neighbourAt(edge)) continue;
+      const chain = chainFor(edge);
+      const chainWidth = Math.abs(chain.far - (edge === "end" ? own.end : own.start));
+      if (neighbourAt(edge, chain.far)) continue;
       if (edgeAlreadyFinished(withoutPanels, dishwasher, wallId, room, edge)) continue;
       const hold = insideCornerHoldIn(45, Number(dishwasher.depth) || STD.BASE_DEPTH);
       const distanceToVertex = edge === "start" ? own.start : Math.max(0, frame.length - own.end);
@@ -348,9 +490,15 @@ export function syncDishwasherPanels(input: {
       // Same rule as the exposed-side check: a wall, a tall cabinet, a
       // refrigerator, a panel, a base, or a filler closes this side, including
       // around a square corner. A 45° turn keeps its fitted return panel.
-      if (turn !== 45 && sideIsConcealed(dishwasher, edge, withoutPanels, room)) continue;
-      if (turn !== 45 && adjoiningRunReachesVertex(room, frame, edge, withoutPanels)) continue;
-      if (turn !== 45 && distanceToVertex <= closeGap) continue;
+      // A filler chain hides the side only when it leads to a wall or a cabinet.
+      const seen = chain.fillers.length === 0 ? withoutPanels : withoutPanels.filter((other) => !chain.fillers.includes(other));
+      if (turn !== 45 && sideIsConcealed(dishwasher, edge, seen, room)) continue;
+      if (turn === 45 && chain.fillers.length > 0) continue;
+      // A run on another wall only hides this side when this dishwasher sits in
+      // that corner; one 60 inches out is not covered by it.
+      if (turn !== 45 && distanceToVertex <= STD.BASE_DEPTH + closeGap
+        && adjoiningRunReachesVertex(room, frame, edge, withoutPanels)) continue;
+      if (turn !== 45 && distanceToVertex - chainWidth <= closeGap) continue;
       // The owner's switches unpublish a rule without disturbing any other panel.
       // The run-end and the 45 degree turn are separate rules, so one can be
       // turned off without losing the other.
@@ -365,8 +513,18 @@ export function syncDishwasherPanels(input: {
         if (hold <= 0 || width > hold + EPS) continue;
       }
 
-      const along = edge === "end" ? own.end : own.start - width;
-      if (along < -EPS || along + width > frame.length + EPS) continue;
+      const along = edge === "end" ? chain.far : chain.far - width;
+      if (along < -EPS || along + width > frame.length + EPS) {
+        // A dishwasher seated in the corner itself is closed by that corner, not exposed.
+        if (distanceToVertex <= closeGap) continue;
+        warnings.push({
+          id: `no-room:dw-panel:${dishwasher.uid}:${edge}`,
+          cabinetUid: dishwasher.uid,
+          reason,
+          message: `${dishwasher.masterCode} ends here and needs a ${width}" dishwasher panel (DWR) that has no clear ${width}" of run.`,
+        });
+        continue;
+      }
 
       if (!stock || stock.price == null || stock.price <= 0) {
         warnings.push({
@@ -381,7 +539,15 @@ export function syncDishwasherPanels(input: {
       const depth = numeric(stock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
       const height = numeric(stock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
       const spot = wallPlacementAt(along, width, depth, wallId as WallSide, room, dishwasher.peninsulaSide ?? null, false);
-      if (Math.abs(numeric(spot.wallOffset, along) - along) > 0.2) continue;
+      if (Math.abs(numeric(spot.wallOffset, along) - along) > 0.2) {
+        warnings.push({
+          id: `no-room:dw-panel:${dishwasher.uid}:${edge}`,
+          cabinetUid: dishwasher.uid,
+          reason,
+          message: `${dishwasher.masterCode} ends here and needs a ${width}" dishwasher panel (DWR) that has no clear ${width}" of run.`,
+        });
+        continue;
+      }
       const panel: PlacedCabinet = {
         uid: `auto-dw-panel:${dishwasher.uid}:${edge}`,
         cabinetId: stock.id,

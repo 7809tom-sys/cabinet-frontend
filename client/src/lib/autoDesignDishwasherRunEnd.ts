@@ -9,7 +9,8 @@
  *     finishes the dishwasher's exposed side instead of a base filler. A line that sells no dishwasher
  *     panel gets a clear report line and no filler.
  *
- * Budget friendly only (the rule Tom gave for budget builds). The panel uses the same uid and
+ * Every build, not only budget friendly (Tom, voice, Dec 16 2026: "a dishwasher panel goes on the exposed side of a
+ * dishwasher"; and a filler never faces nothing), and on angled or measured walls as well as the four room sides. The panel uses the same uid and
  * `autoPlacedReason` as the Designer's `syncDishwasherPanels`, so the post-build sync recognizes it,
  * prices it from the line's own stock, and never doubles it. Nothing is invented: the panel is a row
  * the line offers, or nothing.
@@ -36,7 +37,6 @@ import { dishwasherPanelStock, isDishwasherItem, DISHWASHER_PANEL_DEFAULT_WIDTH_
 const EPS = 0.05;
 /** An opening this close past the run end is what follows it. */
 const OPENING_REACH_IN = 6;
-const STANDARD_WALLS = new Set(["top", "right", "bottom", "left"]);
 
 export type DishwasherRunEndFollower = "wall" | "cabinet" | "opening" | "unknown";
 
@@ -111,7 +111,6 @@ export function applyDishwasherRunEndRule(input: {
   budgetFriendly: boolean;
 }): DishwasherRunEndResult {
   const result: DishwasherRunEndResult = { placed: [...input.placed], notes: [], changes: [] };
-  if (!input.budgetFriendly) return result;
   const { room } = input;
   const stock = dishwasherPanelStock(input.panelCatalog.map((row) => ({
     id: row.id,
@@ -131,7 +130,7 @@ export function applyDishwasherRunEndRule(input: {
 
   for (const dishwasher of input.placed.filter(isDishwasherItem)) {
     const wallId = cabinetWall(dishwasher, room) as WallSide | null;
-    if (!wallId || !STANDARD_WALLS.has(wallId) || dishwasher.wallOffset == null) continue;
+    if (!wallId || dishwasher.islandFace || dishwasher.wallOffset == null) continue;
     for (const edge of ["start", "end"] as const) {
       const current = result.placed;
       const own = span(dishwasher, wallId, room);
@@ -164,7 +163,7 @@ export function applyDishwasherRunEndRule(input: {
       const where = follows === "opening" ? "an opening follows" : "it is not known that a wall follows";
       let panelUid: string | null = null;
       if (!stock) {
-        result.notes.push(`Budget friendly: ${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so it takes a dishwasher panel, not a base filler — the selected line sells no dishwasher panel (DWR), so the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler was removed and the side is left open. Add a panel to finish it.`);
+        result.notes.push(`${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so it takes a dishwasher panel, not a base filler — the selected line sells no dishwasher panel (DWR), so the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler was removed and the side is left open. Add a panel to finish it.`);
       } else {
         const along = edge === "end" ? own.end : own.start - stockWidth;
         const depth = Number(stock.depth) || 24;
@@ -205,11 +204,11 @@ export function applyDishwasherRunEndRule(input: {
           && Number(o.offset) < panelSpan.end - EPS && Number(o.offset) + Number(o.width) > panelSpan.start + EPS);
         const outside = panelSpan.start < segment.start - EPS || panelSpan.end > segment.start + segment.length + EPS;
         if (blockedByOpening || outside) {
-          result.notes.push(`Budget friendly: ${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so it takes the line's dishwasher panel ${stock.masterCode}, not a base filler — but the ${stockWidth}″ panel has no clear ${stockWidth}″ there, so the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler was removed and the side is left open. Slide the run to make room for the panel.`);
+          result.notes.push(`${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so it takes the line's dishwasher panel ${stock.masterCode}, not a base filler — but the ${stockWidth}″ panel has no clear ${stockWidth}″ there, so the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler was removed and the side is left open. Slide the run to make room for the panel.`);
         } else {
           placed = [...placed, panel];
           panelUid = panel.uid;
-          result.notes.push(`Budget friendly: ${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so its exposed side gets the line's dishwasher panel ${stock.masterCode} (${stockWidth}″) instead of the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler. A base filler is used only where a wall follows.`);
+          result.notes.push(`${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so its exposed side gets the line's dishwasher panel ${stock.masterCode} (${stockWidth}″) instead of the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler. A base filler is used only where a wall follows.`);
         }
       }
       result.placed = placed;
