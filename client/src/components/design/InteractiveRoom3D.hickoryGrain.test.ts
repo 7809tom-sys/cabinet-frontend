@@ -140,8 +140,22 @@ describe("Hickory grain stays at the door photo's real size", () => {
     for (const mesh of structure) {
       const material = mesh.material as THREE.MeshStandardMaterial;
       expect(material.userData.photographWoodGrain).toBe(true);
-      expect(material.color.getHexString()).not.toBe("cc9f5e");
+      expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.color.getHexString()).toBe("ffffff");
       expect(material.map?.wrapS).toBe(THREE.RepeatWrapping);
+    }
+    const stiles: THREE.Mesh[] = [];
+    const drawers: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+      if (node.userData.grainPiece === "stile" || node.userData.grainPiece === "rail") stiles.push(node);
+      if (node.userData.cabinetDrawerFront) drawers.push(node);
+    });
+    expect(stiles.length).toBeGreaterThan(0);
+    for (const mesh of [...stiles, ...drawers]) {
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.color.getHexString()).toBe("ffffff");
     }
   });
 
@@ -174,6 +188,16 @@ describe("Hickory grain stays at the door photo's real size", () => {
       return door!.geometry.getAttribute("uv").getY(0);
     };
     expect(Math.abs(phase("left") - phase("right"))).toBeGreaterThan(0.05);
+    const drawers: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.userData.cabinetDrawerFront) drawers.push(node);
+    });
+    expect(drawers.length).toBeGreaterThan(0);
+    for (const mesh of drawers) {
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.color.getHexString()).toBe("ffffff");
+    }
   });
 
   it("leaves a Preston sample door on its own photograph, not the wood-grain tile", async () => {

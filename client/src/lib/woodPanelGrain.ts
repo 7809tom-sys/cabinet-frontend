@@ -230,11 +230,68 @@ export function blendSeamlessEdges(
 }
 
 /**
+ * A bright yellow wood pixel, pulled a little toward Tom's honey-tan door.
+ * Contrast comes in so the streaks are not harsh. The knot stays darker
+ * than the board around it.
+ */
+export function warmHoneyRgb(red: number, green: number, blue: number): [number, number, number] {
+  const soften = 0.72;
+  let nextRed = red * soften + 192 * (1 - soften);
+  let nextGreen = green * soften + 142 * (1 - soften);
+  let nextBlue = blue * soften + 88 * (1 - soften);
+  nextGreen = nextGreen * 0.94;
+  nextRed = Math.min(255, nextRed * 1.02);
+  const channel = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  return [channel(nextRed), channel(nextGreen), channel(nextBlue)];
+}
+
+/** Small knots in the Hickory sample, outside the large center knot. Fractions of a 206×268 photo. */
+const PHOTO_WOOD_KNOTS = [
+  { x: 24 / 206, y: 148 / 268, width: 18 / 206, height: 22 / 268, u: 0.22, v: 0.3 },
+  { x: 24 / 206, y: 148 / 268, width: 16 / 206, height: 18 / 268, u: 0.7, v: 0.66 },
+  { x: 134 / 206, y: 68 / 268, width: 16 / 206, height: 20 / 268, u: 0.46, v: 0.44 },
+  { x: 134 / 206, y: 68 / 268, width: 14 / 206, height: 16 / 268, u: 0.8, v: 0.18 },
+  { x: 24 / 206, y: 148 / 268, width: 14 / 206, height: 16 / 268, u: 0.36, v: 0.82 },
+] as const;
+
+function stampFeatheredKnot(
+  context: CanvasRenderingContext2D,
+  image: CanvasImageSource,
+  sourceX: number,
+  sourceY: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  destX: number,
+  destY: number,
+) {
+  const knot = document.createElement("canvas");
+  knot.width = Math.max(2, sourceWidth);
+  knot.height = Math.max(2, sourceHeight);
+  const knotContext = knot.getContext("2d");
+  if (!knotContext || typeof knotContext.createRadialGradient !== "function") return;
+  knotContext.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, knot.width, knot.height);
+  knotContext.globalCompositeOperation = "destination-in";
+  const gradient = knotContext.createRadialGradient(
+    knot.width / 2, knot.height / 2, knot.width * 0.12,
+    knot.width / 2, knot.height / 2, knot.width * 0.55,
+  );
+  gradient.addColorStop(0, "rgba(0,0,0,1)");
+  gradient.addColorStop(1, "rgba(0,0,0,0)");
+  knotContext.fillStyle = gradient;
+  knotContext.fillRect(0, 0, knot.width, knot.height);
+  context.drawImage(knot, destX, destY);
+}
+
+/**
  * Three pale strips of the door photo, side by side, at the photo's own
- * resolution. The outer band is blended so a repeat has no hard edge.
+ * resolution. A few of the photo's small knots are set into the boards.
+ * The outer band is blended so a repeat has no hard edge.
  * The large center knot of the sample is left out.
  */
-export function photoWoodCanvas(image: CanvasImageSource & { width: number; height: number }): HTMLCanvasElement | null {
+export function photoWoodCanvas(
+  image: CanvasImageSource & { width: number; height: number },
+  options?: { knots?: boolean },
+): HTMLCanvasElement | null {
   if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
   const rects = PHOTO_WOOD_BOARDS.map((window) => woodPanelSourceRect(image.width, image.height, window));
   const height = Math.max(...rects.map((rect) => rect.height));
@@ -250,9 +307,25 @@ export function photoWoodCanvas(image: CanvasImageSource & { width: number; heig
     context.drawImage(image, rect.x, rect.y, rect.width, rect.height, destX, 0, rect.width, height);
     destX += rect.width;
   }
+  if (options?.knots !== false) for (const knot of PHOTO_WOOD_KNOTS) {
+    const sourceWidth = Math.max(4, Math.round(image.width * knot.width));
+    const sourceHeight = Math.max(4, Math.round(image.height * knot.height));
+    const sourceX = Math.max(0, Math.min(image.width - sourceWidth, Math.round(image.width * knot.x)));
+    const sourceY = Math.max(0, Math.min(image.height - sourceHeight, Math.round(image.height * knot.y)));
+    const destX = Math.round(canvas.width * knot.u - sourceWidth / 2);
+    const destY = Math.round(canvas.height * knot.v - sourceHeight / 2);
+    stampFeatheredKnot(context, image, sourceX, sourceY, sourceWidth, sourceHeight, destX, destY);
+  }
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
   if (pixels.data.length < canvas.width * canvas.height * 4) return canvas;
-  pixels.data.set(blendSeamlessEdges(pixels.data, canvas.width, canvas.height, 0.08));
+  const blended = blendSeamlessEdges(pixels.data, canvas.width, canvas.height, 0.08);
+  for (let index = 0; index < blended.length; index += 4) {
+    const [red, green, blue] = warmHoneyRgb(blended[index] ?? 0, blended[index + 1] ?? 0, blended[index + 2] ?? 0);
+    blended[index] = red;
+    blended[index + 1] = green;
+    blended[index + 2] = blue;
+  }
+  pixels.data.set(blended);
   context.putImageData(pixels, 0, 0);
   return canvas;
 }

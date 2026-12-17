@@ -1091,8 +1091,10 @@ export function applyLoadedWoodPanelGrain(
   // The door photograph is one real door. Three pale strips of it sit side
   // by side, about the width of a Shaker panel, with the edges blended.
   // Each piece starts at a different place so the knots do not line up.
-  const photoBoard = options?.photoWood ? photoWoodCanvas(image) : null;
-  const photoMap = photoBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(photoBoard)) : null;
+  const paleBoard = options?.photoWood ? photoWoodCanvas(image, { knots: false }) : null;
+  const knottedBoard = options?.photoWood ? photoWoodCanvas(image, { knots: true }) : null;
+  const paleMap = paleBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(paleBoard)) : null;
+  const knottedMap = knottedBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(knottedBoard)) : null;
   const evenBoard = options?.photoWood ? null : evenStainGrainCanvas(image);
   const evenMap = evenBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(evenBoard)) : null;
   const flatBoards = {
@@ -1130,6 +1132,7 @@ export function applyLoadedWoodPanelGrain(
     // when the door photograph was never assigned, so a rail crop cannot remain.
     const sideGrain = material.userData?.dlcSideGrain ? null : exposedCabinetSideGrain(userData);
     if (!plain && !doorCenter && !drawerFace && !slabFront && !sideGrain && !material.userData?.centerPanelGrain) return;
+    const photoMap = drawerFace ? paleMap : knottedMap ?? paleMap;
     if (photoMap && ((slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace)) {
       const along = drawerFace || plain === "horizontal" || sideGrain === "horizontal";
       const world = mesh.getWorldPosition(new THREE.Vector3());
@@ -7854,7 +7857,7 @@ export function addCabinet(
   const usesCuratedDrawerGrain = !renderSolidFace && isCuratedCabinetGrainSample(drawerSampleUrl);
   const drawerTexture = useDrawerTexture && drawerSampleUrl
     ? new THREE.TextureLoader().load(drawerSampleUrl, (loaded) => {
-      if (loaded.image && !sampleFaceIsTheDoor) {
+      if (loaded.image && !sampleFaceIsTheDoor && !woodDoorPhotograph) {
         setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true, photoWood: woodDoorPhotograph }), 0);
       }
     })
@@ -7988,26 +7991,9 @@ export function addCabinet(
       // The drawer's own picture, cropped to its center panel, or the door's
       // center grain when there is no drawer picture.
       if (woodDoorPhotograph) {
-        // Keep one frame-free crop of the door's center grain. The drawer
-        // photograph is another framed front; putting it on this short
-        // rectangle is the stacked stripe. Clone the map so the tighter
-        // window does not move the door front off its own crop.
-        const uv = largeFacePreviewUv();
-        const map = source.map ? source.map.clone() : null;
-        if (map) {
-          map.wrapS = THREE.ClampToEdgeWrapping;
-          map.wrapT = THREE.ClampToEdgeWrapping;
-          map.repeat.set(uv.repeatX, uv.repeatY);
-          map.offset.set(uv.offsetX, uv.offsetY);
-          map.rotation = 0;
-          map.center.set(0, 0);
-          map.needsUpdate = true;
-        }
-        material.map = map;
-        material.userData = { ...source.userData, centerPanelGrain: true };
-        matchWoodPhotoBrightness(material);
-        mesh.material = material;
-        textureMaterials.push(material);
+        // The grain pass paints this drawer with the same pale boards as the
+        // door. The center crop of the sample is the large knot, so it must
+        // not be copied onto the drawer here.
         return;
       }
       material.map = drawerTexture;
@@ -8173,7 +8159,9 @@ export function addCabinet(
       // Sides, end skins, toe kicks and the face frame sample the tighter
       // frame-free window. Door fronts keep the wider #532 window. A DLC side
       // grain tile is left on its own repeat.
-      if (woodDoorPhotograph && material.map && !material.userData?.dlcSideGrain) {
+      if (woodDoorPhotograph && material.map && !material.userData?.dlcSideGrain && !material.userData?.photographWoodGrain) {
+        // Do not retarget a surface that already shows the pale board. The
+        // center window of the sample is the large knot.
         const uv = largeFacePreviewUv();
         material.map.wrapS = THREE.ClampToEdgeWrapping;
         material.map.wrapT = THREE.ClampToEdgeWrapping;
