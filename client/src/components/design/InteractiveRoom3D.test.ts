@@ -27,7 +27,7 @@ import { lCornerCountertopFootprintVertices } from "./InteractiveRoom3D";
 import { addThreeDMeasuredWallMiterCountertops, addThreeDStandardCountertops } from "./InteractiveRoom3D";
 import { threeDMiteredRoomWallGeometry, threeDMiteredRoomWallOutlines, threeDWallOpeningHoles } from "./InteractiveRoom3D";
 import { normalizedThreeDCabinetMoveIncrement, parsedThreeDCabinetMoveIncrement, THREE_D_MAX_MOVE_INCREMENT_IN, THREE_D_MIN_MOVE_INCREMENT_IN } from "./InteractiveRoom3D";
-import { addThreeDContinuousToeKicks, threeDContinuousToeKickSegments, threeDToeKickRunStart } from "./InteractiveRoom3D";
+import { addThreeDContinuousToeKicks, syncContinuousToeKickMaterials, threeDContinuousToeKickSegments, threeDToeKickRunStart } from "./InteractiveRoom3D";
 import { COUNTERTOP_DEPTH_IN, DEFAULT_ROOM, STD, cornerLegRatioForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, makeSinkForCabinet, nextAvailableRoomCornerPlacement, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, wallPlacementAt } from "@/lib/design";
 import { wallOpenShelfShelfCenters } from "@/lib/wallOpenShelf";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
@@ -499,6 +499,58 @@ describe("continuous base toe-kick boards", () => {
     const rails = root.children.filter((node) => node.userData.continuousToeKick === true);
     expect(rails).toHaveLength(2);
     expect(rails[0]?.userData).toMatchObject({ runLengthIn: 39, toeKickHeightIn: 4.5, toeKickRecessIn: 3, includesInstalledFiller: true });
+  });
+
+  it("paints a continuous toe kick from the cabinet door grain instead of the flat catalog color", () => {
+    const root = new THREE.Group();
+    const cabinet = new THREE.Group();
+    cabinet.userData = { placedUid: "b36" };
+    const side = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: "#f3e2c4" }));
+    const map = new THREE.Texture();
+    side.material.map = map;
+    side.material.userData = { photographWoodGrain: true, photographWoodTone: true, woodPanelSampleIn: { width: 18, height: 30 }, selectedFinishSideSkin: true };
+    cabinet.add(side);
+    root.add(cabinet);
+    addThreeDContinuousToeKicks(root, [{
+      wallId: "top", start: 0, end: 36, depth: 24, memberUids: ["b36"], includesInstalledFiller: false, anchorUid: "b36",
+    }], DEFAULT_ROOM, undefined, "#cc9f5e");
+    syncContinuousToeKickMaterials(root);
+    const kick = root.children.find((node) => node.userData.continuousToeKick) as THREE.Mesh;
+    const material = kick.material as THREE.MeshStandardMaterial;
+    expect(material.userData.photographWoodGrain).toBe(true);
+    expect(material.map).toBe(map);
+    expect(material.color.getHexString()).toBe("f3e2c4");
+    expect((kick.geometry as THREE.BufferGeometry).userData.woodPanelGrain).toBe("along-length");
+  });
+
+  it("fills the tall pantry door split with a dark reveal instead of a pale gap", () => {
+    const root = new THREE.Group();
+    addCabinet(root, {
+      placementUid: "pantry",
+      distributorSkuId: 1,
+      cabinetId: 1,
+      masterCode: "U1896",
+      description: "pantry",
+      placementType: "tall",
+      width: 18,
+      height: 84,
+      depth: 24,
+      numberOfDoors: 2,
+      numberOfDrawers: 0,
+    }, null, {}, 144, 120, "#cc9f5e", "#f8f8f6");
+    const splits: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.userData.pantryDoorSplit) splits.push(node);
+    });
+    expect(splits).toHaveLength(1);
+    const seam = splits[0]!;
+    const material = seam.material as THREE.MeshStandardMaterial;
+    expect(material.color.getHexString()).toBe("1c1814");
+    expect(material.transparent).toBe(false);
+    expect(seam.userData.cabinetDoorSeam).toBeUndefined();
+    const height = (seam.geometry as THREE.BoxGeometry).parameters.height;
+    expect(height).toBeGreaterThan(0.004);
+    expect(height).toBeLessThan(0.08);
   });
 
   it("keeps a toe kick under bases whose saved wall offset is still zero after they moved", () => {

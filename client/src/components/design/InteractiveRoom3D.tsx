@@ -7731,6 +7731,8 @@ export function addCabinet(
           // replace it with a pale patch and hide the sample's own rails.
           if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage, { photoWood: woodDoorPhotograph });
           applyFarmhouseSideGrain(cabinet, woodImage);
+          // The shared toe-kick board lives outside this cabinet.
+          syncContinuousToeKickMaterials(cabinet.parent ?? cabinet);
         };
         applyWood();
         setTimeout(applyWood, 0);
@@ -9598,8 +9600,32 @@ export function addCabinet(
         }
       }
     };
-    addPantryRow(lowerDoorHeight, -bodyHeight / 2 + 0.05 + lowerDoorHeight / 2, "lower");
-    addPantryRow(upperDoorHeight, bodyHeight / 2 - 0.05 - upperDoorHeight / 2, "upper");
+    const lowerCenterY = -bodyHeight / 2 + 0.05 + lowerDoorHeight / 2;
+    const upperCenterY = bodyHeight / 2 - 0.05 - upperDoorHeight / 2;
+    addPantryRow(lowerDoorHeight, lowerCenterY, "lower");
+    addPantryRow(upperDoorHeight, upperCenterY, "upper");
+    // The two doors leave a slit. The pantry shell's front was removed so the
+    // sides could run to the door, and that slit showed the pale interior as a
+    // bright bar. An opaque dark reveal sits in the slit instead.
+    const lowerDoorTop = lowerCenterY + Math.max(0.08, lowerDoorHeight - 0.025) / 2;
+    const upperDoorBottom = upperCenterY - Math.max(0.08, upperDoorHeight - 0.025) / 2;
+    const splitHeight = upperDoorBottom - lowerDoorTop;
+    if (splitHeight > 0.004 && splitHeight < 0.08) {
+      const splitSeam = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.1, bodyWidth - 0.02), splitHeight, 0.024),
+        shadowRevealMaterial.clone(),
+      );
+      const splitMaterial = splitSeam.material as THREE.MeshStandardMaterial;
+      splitMaterial.opacity = 1;
+      splitMaterial.transparent = false;
+      splitMaterial.depthWrite = true;
+      // Sit in the door plane. A cabinetDoorSeam flag would let the vertical-seam
+      // pass stretch this strip to the full door height.
+      const doorCenterZ = woodDoorPhotograph ? recessedWoodFrontZ(0.066, 0.052) : 0.035;
+      splitSeam.position.set(0, (lowerDoorTop + upperDoorBottom) / 2, doorCenterZ);
+      splitSeam.userData = { pantryDoorSplit: true, cabinetDoorReveal: true };
+      frontGroup.add(splitSeam);
+    }
   } else if (specialty.kind === "wall-angle-end") {
     // The hypotenuse is the only door. It faces the room and tapers toward the
     // open end; the full-depth side stays against the neighboring cabinet.
@@ -12210,10 +12236,95 @@ export function addThreeDContinuousToeKicks(
       toeKickRecessIn: 3,
       includesInstalledFiller: segment.includesInstalledFiller,
       selectedFinishStructuralSurface: true,
+      baseToeKick: true,
       sharesOwnerCabinetFinishMaterial: Boolean(ownerFinishMaterial),
     };
     root.add(board);
+    // The door photo is drawn unlit, so a same-finish kick set three inches
+    // back has no shadow and the run looks flush to the floor. This dark
+    // ceiling fills that recess, under the doors and in front of the kick.
+    const soffitDepth = 2.7 * INCH;
+    const soffit = new THREE.Mesh(
+      new THREE.BoxGeometry(length * INCH + 0.01, 0.045, soffitDepth),
+      new THREE.MeshStandardMaterial({ color: "#1c1814", roughness: 1, metalness: 0 }),
+    );
+    const soffitInset = Math.max(0, segment.depth - 0.2 - 2.7 / 2);
+    const soffitCenter = {
+      x: frame.start.x + frame.tangent.x * midpoint + frame.inward.x * soffitInset,
+      y: frame.start.y + frame.tangent.y * midpoint + frame.inward.y * soffitInset,
+    };
+    soffit.position.set(soffitCenter.x * INCH, (STD.TOE_KICK - 0.25) * INCH, soffitCenter.y * INCH);
+    soffit.rotation.y = board.rotation.y;
+    soffit.userData = { toeKickSoffit: true, wallId: segment.wallId, toeKickRecessIn: 3 };
+    root.add(soffit);
   }
+}
+
+/**
+ * The continuous toe-kick board is a separate mesh. Door grain is cloned onto
+ * the cabinet's own faces, so the board was left on the flat catalog color.
+ * Copy the finished door material and run its grain along the kick.
+ */
+export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
+  const finishByUid = new Map<string, { material: THREE.MeshStandardMaterial; rank: number }>();
+  const placedUidOf = (node: THREE.Object3D) => {
+    let current: THREE.Object3D | null = node;
+    while (current) {
+      const uid = current.userData?.placedUid;
+      if (typeof uid === "string" && uid) return uid;
+      current = current.parent;
+    }
+    return "";
+  };
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    const material = node.material;
+    if (!(material instanceof THREE.MeshStandardMaterial)) return;
+    const rank = material.userData?.photographWoodGrain ? 2
+      : (material.userData?.samplePhotographFace || material.userData?.photographWoodTone) ? 1
+        : 0;
+    if (!rank) return;
+    const uid = placedUidOf(node);
+    if (!uid) return;
+    const current = finishByUid.get(uid);
+    if (!current || rank > current.rank) finishByUid.set(uid, { material, rank });
+  });
+  const fallback = [...finishByUid.values()].sort((left, right) => right.rank - left.rank)[0]?.material;
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    if (node.userData?.continuousToeKick !== true) return;
+    const members = Array.isArray(node.userData?.memberUids) ? node.userData.memberUids.map(String) : [];
+    const anchor = String(node.userData?.placementUid ?? "");
+    const source = members.map((id) => finishByUid.get(id)?.material).find(Boolean)
+      ?? finishByUid.get(anchor)?.material
+      ?? fallback;
+    if (!source) return;
+    const current = node.material as THREE.MeshStandardMaterial;
+    const sample = source.userData?.woodPanelSampleIn as { width?: number; height?: number } | undefined;
+    const needsGrainUv = Boolean(
+      source.userData?.photographWoodGrain
+      && sample
+      && typeof sample.width === "number"
+      && typeof sample.height === "number"
+      && node.geometry.userData?.photoWoodUv !== true
+    );
+    const alreadyFinished = current instanceof THREE.MeshStandardMaterial
+      && current.map === source.map
+      && current.userData?.photographWoodGrain === source.userData?.photographWoodGrain
+      && current.userData?.photographWoodTone === source.userData?.photographWoodTone
+      && current.color.getHex() === source.color.getHex();
+    if (alreadyFinished && !needsGrainUv) return;
+    if (!alreadyFinished) {
+      const next = source.clone();
+      next.userData = { ...source.userData };
+      node.material = next;
+    }
+    if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
+      const previous = node.geometry;
+      node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
+      if (previous !== node.geometry) previous.dispose();
+    }
+  });
 }
 
 export type ThreeDGlassStackerRearSupportSpec = {
@@ -17047,9 +17158,10 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		          addMasterTracConceptStorage(catalogRoot, cabinet, room, fixedTopIn ?? undefined);
 		        }
 		      }
-	      if (toeKick && continuousToeKickSegments.length > 0) {
-	        addThreeDContinuousToeKicks(catalogRoot, continuousToeKickSegments, room, visibleCabinetFinishOverrides, finish);
-	      }
+      if (toeKick && continuousToeKickSegments.length > 0) {
+        addThreeDContinuousToeKicks(catalogRoot, continuousToeKickSegments, room, visibleCabinetFinishOverrides, finish);
+        syncContinuousToeKickMaterials(catalogRoot);
+      }
 	      addThreeDStandardCountertops(catalogRoot, room, renderedPlaced, materialDefaults.countertop, countertopTexture, island, ponyWalls, sinks);
 	      if (roomOverride) {
 	        addThreeDMeasuredWallMiterCountertops(catalogRoot, roomOverride, renderedPlaced, materialDefaults.countertop, countertopTexture, sinks);
