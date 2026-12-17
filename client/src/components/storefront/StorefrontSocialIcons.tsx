@@ -1,6 +1,14 @@
 import { Facebook, Instagram, Link2, Linkedin, Twitter, Youtube } from "lucide-react";
 import type { PublicAffiliateSocialLink, AffiliateSocialPlatform } from "@shared/affiliateSocialLinks";
-import { SOCIAL_PLATFORM_LABELS } from "@shared/affiliateSocialLinks";
+import { SOCIAL_BRAND_PATHS } from "@/components/storefront/socialBrandMarks";
+
+function BrandMark({ platform }: { platform: keyof typeof SOCIAL_BRAND_PATHS }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <path fill="currentColor" d={SOCIAL_BRAND_PATHS[platform]} />
+    </svg>
+  );
+}
 
 function Glyph({ platform }: { platform: AffiliateSocialPlatform }) {
   const className = "h-5 w-5";
@@ -9,14 +17,23 @@ function Glyph({ platform }: { platform: AffiliateSocialPlatform }) {
   if (platform === "youtube") return <Youtube className={className} aria-hidden="true" />;
   if (platform === "linkedin") return <Linkedin className={className} aria-hidden="true" />;
   if (platform === "x") return <Twitter className={className} aria-hidden="true" />;
-  if (platform === "custom") return <Link2 className={className} aria-hidden="true" />;
-  const letter = SOCIAL_PLATFORM_LABELS[platform].slice(0, 1);
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <text x="12" y="16" textAnchor="middle" fontSize="11" fontFamily="Arial, sans-serif" fill="currentColor">{letter}</text>
-    </svg>
-  );
+  if (platform === "tiktok") return <BrandMark platform="tiktok" />;
+  if (platform === "pinterest") return <BrandMark platform="pinterest" />;
+  if (platform === "houzz") return <BrandMark platform="houzz" />;
+  if (platform === "google_business") return <BrandMark platform="google_business" />;
+  if (platform === "yelp") return <BrandMark platform="yelp" />;
+  if (platform === "nextdoor") return <BrandMark platform="nextdoor" />;
+  return <Link2 className={className} aria-hidden="true" />;
+}
+
+function isPublicIconLink(url: string | null | undefined): url is string {
+  const trimmed = url?.trim() ?? "";
+  if (!trimmed) return false;
+  try {
+    return new URL(trimmed).protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 export function StorefrontSocialIcons({
@@ -28,10 +45,11 @@ export function StorefrontSocialIcons({
   className?: string;
   iconClassName?: string;
 }) {
-  if (!links.length) return null;
+  const visible = links.filter((link) => isPublicIconLink(link.url));
+  if (!visible.length) return null;
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`} data-testid="storefront-social-icons">
-      {links.map((link) => (
+      {visible.map((link) => (
         <a
           key={`${link.platform}-${link.url}`}
           href={link.url}

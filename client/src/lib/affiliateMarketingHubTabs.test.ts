@@ -45,7 +45,8 @@ describe("Marketing Hub tab row", () => {
     expect(hub).toContain("> Social Media</TabsTrigger>");
     const panel = hub.slice(hub.indexOf('data-testid="social-media-panel"'));
     expect(panel).toContain('section="social"');
-    expect(panel).toContain("<AffiliateSocialLinksPanel affiliateId={affiliate.id} />");
+    expect(panel).toContain("<AffiliateSocialLinksPanel affiliateId={affiliate.id}");
+    expect(panel).toContain("AffiliateSocialSetupNote");
     expect(panel.indexOf('section="social"')).toBeLessThan(panel.indexOf("<AffiliateSocialLinksPanel"));
   });
 });

@@ -15,8 +15,8 @@ describe("affiliate storefront opening notice", () => {
     const dashboard = readFileSync(resolve(process.cwd(), "client/src/pages/AffiliateDashboard.tsx"), "utf8");
     expect(dashboard).toContain("Get the most from your storefront");
     expect(dashboard).toContain("Add social media links");
-    expect(dashboard).toContain('setSection("marketing")');
+    expect(dashboard).toContain('openSection("marketing", "social")');
     expect(dashboard).toContain("Connect Google reviews");
-    expect(dashboard).toContain('setSection("plugins")');
+    expect(dashboard).toContain('openSection("plugins")');
   });
 });

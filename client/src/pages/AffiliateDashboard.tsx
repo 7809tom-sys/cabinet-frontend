@@ -19,6 +19,7 @@ import { publicSocialLinks } from "@shared/affiliateSocialLinks";
 import AffiliateAnalyticsPanel from "@/components/affiliate/AffiliateAnalyticsPanel";
 import { AffiliateImageCabinet } from "@/components/affiliate/AffiliateImageCabinet";
 import AffiliateMarketingHub from "@/components/affiliate/AffiliateMarketingHub";
+import type { MarketingHubTab } from "@/lib/affiliateMarketingHubTabs";
 import AffiliatePromotionsPanel from "@/components/affiliate/AffiliatePromotionsPanel";
 import CountertopPoolPanel from "@/components/affiliate/CountertopPoolPanel";
 import { AffiliatePluginsPanel } from "@/components/affiliate/AffiliatePluginsPanel";
@@ -155,6 +156,7 @@ export default function AffiliateDashboard() {
       : "overview"
   ) as AffiliateSection;
   const [section, setSection] = useState<AffiliateSection>(initialSection);
+  const [marketingEntry, setMarketingEntry] = useState<MarketingHubTab | null>(null);
   const [catalogVendor, setCatalogVendor] = useState<string | null>(null);
   const affiliatePublish = useAffiliateFeaturePublish();
   const gateFeature = (feature: AffiliateFeatureKey, label: string, node: ReactElement) => {
@@ -315,6 +317,11 @@ export default function AffiliateDashboard() {
     );
   }
 
+  function openSection(next: AffiliateSection, marketingTab?: MarketingHubTab) {
+    if (next === "marketing") setMarketingEntry(marketingTab ?? "start");
+    setSection(next);
+  }
+
   function renderSection() {
     switch (section) {
       case "pool":
@@ -421,13 +428,13 @@ export default function AffiliateDashboard() {
             <div className="rounded-xl border border-border bg-card p-5">
               <p className="font-semibold">Get the most from your storefront</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Add every social profile and connect your Google Business Profile so customers can follow you and read your reviews.
+                Add your social icons so customers can find you. Live Google and Yelp reviews are added separately.
               </p>
               <div className="mt-3 flex flex-wrap gap-3 text-sm">
-                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => setSection("marketing")}>
+                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => openSection("marketing", "social")}>
                   Add social media links
                 </button>
-                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => setSection("plugins")}>
+                <button type="button" className="font-semibold underline underline-offset-4" onClick={() => openSection("plugins")}>
                   Connect Google reviews
                 </button>
               </div>
@@ -501,7 +508,7 @@ export default function AffiliateDashboard() {
               ] as const).map((item) => (
                 <button
                   key={`${item.section}-${item.label}`}
-                  onClick={() => setSection(item.section)}
+                  onClick={() => openSection(item.section)}
                   className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 text-left hover:border-primary hover:bg-primary/5 transition-colors"
                 >
                   <item.icon className="h-5 w-5 text-primary shrink-0" />
@@ -667,7 +674,7 @@ export default function AffiliateDashboard() {
       case "installation":
         return gateFeature("installation_estimates", "Installation estimates", <InstallationEstimatesPanel affiliateId={affiliate.id} />);
       case "marketing":
-        return <AffiliateMarketingHub affiliate={affiliate} />;
+        return <AffiliateMarketingHub affiliate={affiliate} entryTab={marketingEntry} onOpenPlugins={() => openSection("plugins")} />;
       case "bundles":
         return gateFeature("kitchen_packages", "Kitchen packages", <AffiliateBundleDealsPanel affiliateId={affiliate.id} />);
       case "tax":
@@ -712,7 +719,7 @@ export default function AffiliateDashboard() {
   return (
     <AffiliateDashboardLayout
       section={section}
-      onSection={setSection}
+      onSection={openSection}
       storeName={affiliate.storeName}
       storeSlug={affiliate.slug}
       affiliateId={affiliate.id}

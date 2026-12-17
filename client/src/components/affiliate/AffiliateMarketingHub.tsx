@@ -10,8 +10,8 @@ import { affiliateDashboardLinks, affiliateStorefrontUrl } from "@/lib/affiliate
 import { affiliateGuidePath, affiliateGuidesMatchingQuery } from "@/lib/affiliateGuides";
 import { CredentialsPanel } from "@/components/affiliate/CredentialsPanel";
 import { AffiliateResourceBrowser, type EducationResource } from "@/components/affiliate/AffiliateResourcesHub";
-import { AffiliateSocialLinksPanel } from "@/components/affiliate/AffiliateSocialLinksPanel";
-import { marketingHubTabFromSearch } from "@/lib/affiliateMarketingHubTabs";
+import { AffiliateSocialLinksPanel, AffiliateSocialSetupNote } from "@/components/affiliate/AffiliateSocialLinksPanel";
+import { marketingHubTabFromSearch, type MarketingHubTab } from "@/lib/affiliateMarketingHubTabs";
 import {
   BookOpen, CreditCard, Download, FileText, HelpCircle, Megaphone, PlayCircle, Printer, QrCode, Search,
   Share2, Sparkles,
@@ -85,7 +85,16 @@ export type MarketingAffiliate = {
   logoUrl?: string | null;
 };
 
-export default function AffiliateMarketingHub({ affiliate }: { affiliate: MarketingAffiliate }) {
+export default function AffiliateMarketingHub({
+  affiliate,
+  entryTab = null,
+  onOpenPlugins,
+}: {
+  affiliate: MarketingAffiliate;
+  /** Set when a button opens Marketing Hub on a specific tab. Null keeps the address-bar tab. */
+  entryTab?: MarketingHubTab | null;
+  onOpenPlugins?: () => void;
+}) {
   const [query, setQuery] = useState("");
   const resources = trpc.affiliateResources.published.useQuery();
   const literature = trpc.affiliateResources.publishedLiterature.useQuery();
@@ -98,6 +107,12 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
   const { storefrontUrl, referralUrl } = affiliateDashboardLinks(affiliate);
   const qrDataUrl = useQRCode(storefrontUrl);
   const items = (resources.data ?? []) as EducationResource[];
+  const [tab, setTab] = useState<MarketingHubTab>(
+    () => entryTab ?? marketingHubTabFromSearch(typeof window === "undefined" ? "" : window.location.search),
+  );
+  useEffect(() => {
+    if (entryTab) setTab(entryTab);
+  }, [entryTab]);
 
   async function openFile(id: number, kind: "file" | "thumbnail") {
     return utils.affiliateResources.signedFile.fetch({ id, kind });
@@ -122,7 +137,7 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
       </div>
       {resources.isLoading ? <div className="flex justify-center py-8"><Spinner className="h-6 w-6 text-primary" /></div> : null}
       {resources.error ? <p className="text-sm text-destructive">{resources.error.message}</p> : null}
-      <Tabs defaultValue={marketingHubTabFromSearch(typeof window === "undefined" ? "" : window.location.search)}>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as MarketingHubTab)}>
         <TabsList className="flex h-auto flex-wrap justify-start gap-1" data-testid="marketing-hub-tabs">
           <TabsTrigger value="start" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Start Here</TabsTrigger>
           <TabsTrigger value="scripts" className="gap-1.5"><Megaphone className="h-3.5 w-3.5" /> Sales Scripts</TabsTrigger>
@@ -191,6 +206,7 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
           />
         </TabsContent>
         <TabsContent value="social" className="space-y-8 pt-4" data-testid="social-media-panel">
+          <AffiliateSocialSetupNote onOpenPlugins={onOpenPlugins} />
           <AffiliateResourceBrowser
             section="social"
             items={items}
@@ -206,7 +222,7 @@ export default function AffiliateMarketingHub({ affiliate }: { affiliate: Market
             onOpenLiterature={openLiterature}
           />
           <div className="border-t border-border pt-8">
-            <AffiliateSocialLinksPanel affiliateId={affiliate.id} />
+            <AffiliateSocialLinksPanel affiliateId={affiliate.id} onOpenPlugins={onOpenPlugins} />
           </div>
         </TabsContent>
         <TabsContent value="share" className="space-y-6 pt-4">
