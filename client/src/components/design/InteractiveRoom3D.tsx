@@ -7134,10 +7134,11 @@ export function addCabinet(
     }
     }
   }
-  if (isFloorDishwasher) {
+  if (isFloorDishwasher && !surfaceTextures?.suppressContinuousBaseToeKick) {
     // A built-in dishwasher is a floor appliance inside a base opening: its
     // appliance face begins above the same 4½-inch recessed kick as adjacent
     // base cabinets, while its full catalog envelope remains authoritative.
+    // A continuous run paints one board through this opening instead.
     const toeKickHeight = THREE_D_TOE_KICK * INCH;
     // A shallow recess in the design finish, strictly inside the appliance
     // face. The old deep gray block was wider than the stainless front, so
@@ -7265,7 +7266,11 @@ export function addCabinet(
     // Its body must still occupy the exact approved 30-inch placement width:
     // shrinking the chassis created a visible gap beside an edge-snapped DB18
     // even though the plan, collision model, and order takeoff were flush.
-    const footHeight = Math.min(0.12, bodyHeight * 0.06);
+    // A continuous run puts one recessed kick through the range opening. Lift
+    // the chassis to that kick and drop the front feet so the floor does not
+    // show under the oven.
+    const continuousRangeKick = Boolean(surfaceTextures?.suppressContinuousBaseToeKick);
+    const footHeight = continuousRangeKick ? THREE_D_TOE_KICK * INCH : Math.min(0.12, bodyHeight * 0.06);
     const topClearance = 0.06;
     const chassisHeight = Math.max(0.2, bodyHeight - footHeight - topClearance);
     const chassisMaterial = new THREE.MeshStandardMaterial({ color: rangeAppearance?.bodyColor ?? "#1b2026", roughness: 0.34, metalness: 0.58 });
@@ -7274,6 +7279,7 @@ export function addCabinet(
     chassis.userData = { applianceCode: sku.masterCode, freestandingRangeChassis: true, rangeFloorClearanceIn: footHeight / INCH, rangeFinish: rangeAppearance?.finish, rangeFuel: rangeAppearance?.fuel };
     cabinet.add(chassis);
 
+    if (!continuousRangeKick) {
     const footWidth = Math.max(0.07, Math.min(0.11, bodyWidth * 0.055));
     const footDepth = Math.max(0.09, Math.min(0.14, bodyDepth * 0.07));
     for (const xSign of [-1, 1] as const) {
@@ -7296,6 +7302,7 @@ export function addCabinet(
     toeRecess.position.set(0, -bodyHeight / 2 + footHeight * 0.72, bodyDepth / 2 + 0.122);
     toeRecess.userData = { applianceCode: sku.masterCode, freestandingRangeToeRecess: true };
     cabinet.add(toeRecess);
+    }
   } else if (isCountertopOpeningAppliance) {
     // A built-in cooktop is a thin opening appliance on a standard base box,
     // not a sink-base fixture and not a freestanding range chassis.
@@ -7753,6 +7760,8 @@ export function addCabinet(
           // replace it with a pale patch and hide the sample's own rails.
           if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage, { photoWood: woodDoorPhotograph });
           applyFarmhouseSideGrain(cabinet, woodImage);
+          // Continuous boards and dishwasher kicks live outside this cabinet.
+          syncContinuousToeKickMaterials(cabinet.parent ?? cabinet);
         };
         applyWood();
         setTimeout(applyWood, 0);
@@ -9620,8 +9629,32 @@ export function addCabinet(
         }
       }
     };
-    addPantryRow(lowerDoorHeight, -bodyHeight / 2 + 0.05 + lowerDoorHeight / 2, "lower");
-    addPantryRow(upperDoorHeight, bodyHeight / 2 - 0.05 - upperDoorHeight / 2, "upper");
+    const lowerCenterY = -bodyHeight / 2 + 0.05 + lowerDoorHeight / 2;
+    const upperCenterY = bodyHeight / 2 - 0.05 - upperDoorHeight / 2;
+    addPantryRow(lowerDoorHeight, lowerCenterY, "lower");
+    addPantryRow(upperDoorHeight, upperCenterY, "upper");
+    // The two doors leave a slit. The pantry shell's front was removed so the
+    // sides could run to the door, and that slit showed the pale interior as a
+    // bright bar. An opaque dark reveal sits in the slit instead.
+    const lowerDoorTop = lowerCenterY + Math.max(0.08, lowerDoorHeight - 0.025) / 2;
+    const upperDoorBottom = upperCenterY - Math.max(0.08, upperDoorHeight - 0.025) / 2;
+    const splitHeight = upperDoorBottom - lowerDoorTop;
+    if (splitHeight > 0.004 && splitHeight < 0.08) {
+      const splitSeam = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.1, bodyWidth - 0.02), splitHeight, 0.024),
+        shadowRevealMaterial.clone(),
+      );
+      const splitMaterial = splitSeam.material as THREE.MeshStandardMaterial;
+      splitMaterial.opacity = 1;
+      splitMaterial.transparent = false;
+      splitMaterial.depthWrite = true;
+      // Sit in the door plane. A cabinetDoorSeam flag would let the vertical-seam
+      // pass stretch this strip to the full door height.
+      const doorCenterZ = woodDoorPhotograph ? recessedWoodFrontZ(0.066, 0.052) : 0.035;
+      splitSeam.position.set(0, (lowerDoorTop + upperDoorBottom) / 2, doorCenterZ);
+      splitSeam.userData = { pantryDoorSplit: true, cabinetDoorReveal: true };
+      frontGroup.add(splitSeam);
+    }
   } else if (specialty.kind === "wall-angle-end") {
     // The hypotenuse is the only door. It faces the room and tapers toward the
     // open end; the full-depth side stays against the neighboring cabinet.
@@ -12144,7 +12177,11 @@ function threeDToeKickWallId(cabinet: PlacedCabinet, room: RoomData): string | n
 
 export function threeDContinuousToeKickSegments(placed: PlacedCabinet[], room: RoomData): ThreeDContinuousToeKickSegment[] {
   const candidates = placed.flatMap((cabinet) => {
-    const floorRun = cabinet.placement === "base" || cabinet.placement === "tall";
+    const applianceLabel = `${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`;
+    const floorAppliance = cabinet.placement === "appliance"
+      && !/hood|cooktop/i.test(applianceLabel)
+      && (/\b(?:range|stove|dishwasher)\b/i.test(applianceLabel) || /(?:^|[-_])DW(?:[-_]|\d|$)/i.test(applianceLabel));
+    const floorRun = cabinet.placement === "base" || cabinet.placement === "tall" || floorAppliance;
     const endPanel = /REPV|refrigerator end panel|fridge end panel/i.test(`${cabinet.masterCode ?? ""} ${cabinet.description ?? ""}`);
     if (!floorRun || isKneeDrawerItem(cabinet) || endPanel || placedCornerGeometryKind(cabinet) !== "standard") return [];
     const wallId = threeDToeKickWallId(cabinet, room);
@@ -12232,10 +12269,80 @@ export function addThreeDContinuousToeKicks(
       toeKickRecessIn: 3,
       includesInstalledFiller: segment.includesInstalledFiller,
       selectedFinishStructuralSurface: true,
+      baseToeKick: true,
       sharesOwnerCabinetFinishMaterial: Boolean(ownerFinishMaterial),
     };
     root.add(board);
   }
+}
+
+/**
+ * Continuous boards and appliance kicks are separate meshes. Door grain is
+ * cloned onto the cabinet's own faces, so these boards were left on the flat
+ * catalog color. Copy the finished door material and run its grain along the kick.
+ */
+export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
+  const finishByUid = new Map<string, { material: THREE.MeshStandardMaterial; rank: number }>();
+  const placedUidOf = (node: THREE.Object3D) => {
+    let current: THREE.Object3D | null = node;
+    while (current) {
+      const uid = current.userData?.placedUid;
+      if (typeof uid === "string" && uid) return uid;
+      current = current.parent;
+    }
+    return "";
+  };
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    const material = node.material;
+    if (!(material instanceof THREE.MeshStandardMaterial)) return;
+    const rank = material.userData?.photographWoodGrain ? 2
+      : (material.userData?.samplePhotographFace || material.userData?.photographWoodTone) ? 1
+        : 0;
+    if (!rank) return;
+    const uid = placedUidOf(node);
+    if (!uid) return;
+    const current = finishByUid.get(uid);
+    if (!current || rank > current.rank) finishByUid.set(uid, { material, rank });
+  });
+  const fallback = [...finishByUid.values()].sort((left, right) => right.rank - left.rank)[0]?.material;
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    const continuous = node.userData?.continuousToeKick === true;
+    const dishwasher = node.userData?.dishwasherToeKick === true;
+    if (!continuous && !dishwasher) return;
+    const members = Array.isArray(node.userData?.memberUids) ? node.userData.memberUids.map(String) : [];
+    const anchor = String(node.userData?.placementUid ?? "");
+    const source = members.map((id) => finishByUid.get(id)?.material).find(Boolean)
+      ?? finishByUid.get(anchor)?.material
+      ?? fallback;
+    if (!source) return;
+    const current = node.material as THREE.MeshStandardMaterial;
+    const sample = source.userData?.woodPanelSampleIn as { width?: number; height?: number } | undefined;
+    const needsGrainUv = Boolean(
+      source.userData?.photographWoodGrain
+      && sample
+      && typeof sample.width === "number"
+      && typeof sample.height === "number"
+      && node.geometry.userData?.photoWoodUv !== true
+    );
+    const alreadyFinished = current instanceof THREE.MeshStandardMaterial
+      && current.map === source.map
+      && current.userData?.photographWoodGrain === source.userData?.photographWoodGrain
+      && current.userData?.photographWoodTone === source.userData?.photographWoodTone
+      && current.color.getHex() === source.color.getHex();
+    if (alreadyFinished && !needsGrainUv) return;
+    if (!alreadyFinished) {
+      const next = source.clone();
+      next.userData = { ...source.userData };
+      node.material = next;
+    }
+    if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
+      const previous = node.geometry;
+      node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
+      if (previous !== node.geometry) previous.dispose();
+    }
+  });
 }
 
 export type ThreeDGlassStackerRearSupportSpec = {
@@ -17069,9 +17176,10 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		          addMasterTracConceptStorage(catalogRoot, cabinet, room, fixedTopIn ?? undefined);
 		        }
 		      }
-	      if (toeKick && continuousToeKickSegments.length > 0) {
-	        addThreeDContinuousToeKicks(catalogRoot, continuousToeKickSegments, room, visibleCabinetFinishOverrides, finish);
-	      }
+      if (toeKick && continuousToeKickSegments.length > 0) {
+        addThreeDContinuousToeKicks(catalogRoot, continuousToeKickSegments, room, visibleCabinetFinishOverrides, finish);
+        syncContinuousToeKickMaterials(catalogRoot);
+      }
 	      addThreeDStandardCountertops(catalogRoot, room, renderedPlaced, materialDefaults.countertop, countertopTexture, island, ponyWalls, sinks);
 	      if (roomOverride) {
 	        addThreeDMeasuredWallMiterCountertops(catalogRoot, roomOverride, renderedPlaced, materialDefaults.countertop, countertopTexture, sinks);

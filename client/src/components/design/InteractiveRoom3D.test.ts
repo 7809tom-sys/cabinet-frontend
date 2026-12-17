@@ -27,7 +27,7 @@ import { lCornerCountertopFootprintVertices } from "./InteractiveRoom3D";
 import { addThreeDMeasuredWallMiterCountertops, addThreeDStandardCountertops } from "./InteractiveRoom3D";
 import { threeDMiteredRoomWallGeometry, threeDMiteredRoomWallOutlines, threeDWallOpeningHoles } from "./InteractiveRoom3D";
 import { normalizedThreeDCabinetMoveIncrement, parsedThreeDCabinetMoveIncrement, THREE_D_MAX_MOVE_INCREMENT_IN, THREE_D_MIN_MOVE_INCREMENT_IN } from "./InteractiveRoom3D";
-import { addThreeDContinuousToeKicks, threeDContinuousToeKickSegments, threeDToeKickRunStart } from "./InteractiveRoom3D";
+import { addThreeDContinuousToeKicks, syncContinuousToeKickMaterials, threeDContinuousToeKickSegments, threeDToeKickRunStart } from "./InteractiveRoom3D";
 import { COUNTERTOP_DEPTH_IN, DEFAULT_ROOM, STD, cornerLegRatioForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, makeSinkForCabinet, nextAvailableRoomCornerPlacement, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, wallPlacementAt } from "@/lib/design";
 import { wallOpenShelfShelfCenters } from "@/lib/wallOpenShelf";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
@@ -501,6 +501,58 @@ describe("continuous base toe-kick boards", () => {
     expect(rails[0]?.userData).toMatchObject({ runLengthIn: 39, toeKickHeightIn: 4.5, toeKickRecessIn: 3, includesInstalledFiller: true });
   });
 
+  it("paints a continuous toe kick from the cabinet door grain instead of the flat catalog color", () => {
+    const root = new THREE.Group();
+    const cabinet = new THREE.Group();
+    cabinet.userData = { placedUid: "b36" };
+    const side = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: "#f3e2c4" }));
+    const map = new THREE.Texture();
+    side.material.map = map;
+    side.material.userData = { photographWoodGrain: true, photographWoodTone: true, woodPanelSampleIn: { width: 18, height: 30 }, selectedFinishSideSkin: true };
+    cabinet.add(side);
+    root.add(cabinet);
+    addThreeDContinuousToeKicks(root, [{
+      wallId: "top", start: 0, end: 36, depth: 24, memberUids: ["b36"], includesInstalledFiller: false, anchorUid: "b36",
+    }], DEFAULT_ROOM, undefined, "#cc9f5e");
+    syncContinuousToeKickMaterials(root);
+    const kick = root.children.find((node) => node.userData.continuousToeKick) as THREE.Mesh;
+    const material = kick.material as THREE.MeshStandardMaterial;
+    expect(material.userData.photographWoodGrain).toBe(true);
+    expect(material.map).toBe(map);
+    expect(material.color.getHexString()).toBe("f3e2c4");
+    expect((kick.geometry as THREE.BufferGeometry).userData.woodPanelGrain).toBe("along-length");
+  });
+
+  it("fills the tall pantry door split with a dark reveal instead of a pale gap", () => {
+    const root = new THREE.Group();
+    addCabinet(root, {
+      placementUid: "pantry",
+      distributorSkuId: 1,
+      cabinetId: 1,
+      masterCode: "U1896",
+      description: "pantry",
+      placementType: "tall",
+      width: 18,
+      height: 84,
+      depth: 24,
+      numberOfDoors: 2,
+      numberOfDrawers: 0,
+    }, null, {}, 144, 120, "#cc9f5e", "#f8f8f6");
+    const splits: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.userData.pantryDoorSplit) splits.push(node);
+    });
+    expect(splits).toHaveLength(1);
+    const seam = splits[0]!;
+    const material = seam.material as THREE.MeshStandardMaterial;
+    expect(material.color.getHexString()).toBe("1c1814");
+    expect(material.transparent).toBe(false);
+    expect(seam.userData.cabinetDoorSeam).toBeUndefined();
+    const height = (seam.geometry as THREE.BoxGeometry).parameters.height;
+    expect(height).toBeGreaterThan(0.004);
+    expect(height).toBeLessThan(0.08);
+  });
+
   it("keeps a toe kick under bases whose saved wall offset is still zero after they moved", () => {
     const stale = (uid: string, x: number, width: number, extra: Partial<PlacedCabinet> = {}): PlacedCabinet => ({
       ...base(uid, x, width),
@@ -549,15 +601,15 @@ describe("continuous base toe-kick boards", () => {
     ];
     const segments = threeDContinuousToeKickSegments(cabinets, DEFAULT_ROOM);
     const covering = (uid: string, at: number) => segments.find((segment) => segment.memberUids.includes(uid) && segment.start <= at + 0.01 && segment.end >= at + 0.01);
-    expect(covering("beside-range-left", 10)?.end).toBeCloseTo(30);
-    expect(covering("beside-range-right", 70)?.start).toBeCloseTo(60);
-    expect(covering("beside-dw", 110)?.start).toBeCloseTo(108);
-    expect(segments.some((segment) => segment.memberUids.includes("range") || segment.memberUids.includes("dw"))).toBe(false);
+    expect(covering("beside-range-left", 10)?.memberUids).toEqual(expect.arrayContaining(["beside-range-left", "range", "beside-range-right", "dw", "beside-dw"]));
+    expect(covering("beside-range-left", 10)?.end).toBeCloseTo(126);
+    expect(covering("beside-dw", 110)?.start).toBeCloseTo(0);
+    expect(segments.some((segment) => segment.memberUids.includes("range") && segment.memberUids.includes("dw"))).toBe(true);
     const corner = segments.find((segment) => segment.memberUids.includes("return"));
     expect(corner).toMatchObject({ wallId: "left", start: 36 });
     expect(covering("tall", 140)?.start).toBeCloseTo(132);
-    const bridged = segments.find((segment) => segment.start < 30 && segment.end > 60);
-    expect(bridged).toBeUndefined();
+    const throughAppliances = segments.find((segment) => segment.start < 30 && segment.end > 60);
+    expect(throughAppliances?.memberUids).toEqual(expect.arrayContaining(["range", "dw"]));
     expect(threeDToeKickRunStart({ ...base("shifted", 60, 24), wallOffset: 12 }, "top")).toBe(60);
     expect(threeDToeKickRunStart({ ...base("peninsula", 80, 24), wallId: "pen-1", wallOffset: 40 }, "pen-1")).toBe(40);
   });
