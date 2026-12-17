@@ -1,21 +1,30 @@
 /**
- * Affiliate literature videos.
+ * Affiliate literature files.
  *
- * The admin upload stores an MP4 as `video/mp4` (even when the browser leaves
- * `file.type` empty). Affiliates and the admin Open button play it from a
- * short-lived signed URL, never from the private storage path.
+ * The admin upload stores an MP4 as `video/mp4`, and a PNG, JPG/JPEG, or WebP
+ * as `image/png`, `image/jpeg`, or `image/webp`, even when the browser leaves
+ * `file.type` empty or reports `image/jpg`. Affiliates and the admin Open,
+ * View, and Play buttons use a short-lived signed URL, never the private
+ * storage path.
  */
 
 export const LITERATURE_VIDEO_MIME = "video/mp4";
+export const LITERATURE_PNG_MIME = "image/png";
+export const LITERATURE_JPEG_MIME = "image/jpeg";
+export const LITERATURE_WEBP_MIME = "image/webp";
+
+/** Shown when the chosen file is an image this library cannot store. */
+export const LITERATURE_UNSUPPORTED_IMAGE_MESSAGE =
+  "Choose a PNG, JPG, or WebP image. SVG, HEIC, and other image types cannot be added here.";
 
 /** Decoded file limit shared with affiliateLiterature.adminUpload. */
 export const LITERATURE_MAX_BYTES = 24 * 1024 * 1024;
 
 /**
- * Kept as a prefix of the previous document list so existing document types
- * stay accepted, with MP4 added on the end.
+ * Document types stay at the front and MP4 follows them, so existing document
+ * and video acceptance is unchanged. PNG, JPG/JPEG, and WebP are added after.
  */
-export const LITERATURE_FILE_ACCEPT = ".pdf,.docx,.xlsx,.pptx,.txt,application/pdf,.mp4,video/mp4";
+export const LITERATURE_FILE_ACCEPT = ".pdf,.docx,.xlsx,.pptx,.txt,application/pdf,.mp4,video/mp4,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
 
 export function formatLiteratureBytes(value: number): string {
   if (!Number.isFinite(value) || value < 1024) return `${Math.max(0, Math.round(value))} bytes`;
@@ -25,20 +34,81 @@ export function formatLiteratureBytes(value: number): string {
 
 /** True when the row or the chosen file is an MP4 the library can play. */
 export function isLiteratureVideo(mimeType?: string | null, filename?: string | null): boolean {
-  const base = (mimeType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  const base = declaredLiteratureMime(mimeType);
   if (base === LITERATURE_VIDEO_MIME) return true;
-  return (filename ?? "").trim().toLowerCase().endsWith(".mp4");
+  return literatureExtension(filename) === ".mp4";
+}
+
+/**
+ * PNG, JPG/JPEG, or WebP stored for this row or file.
+ * `.jpg` and `.jpeg` both become `image/jpeg`. `image/jpg` does too.
+ * An explicit unsupported image type (SVG, HEIC, GIF) stays null so the
+ * caller can reject it instead of guessing from the filename.
+ */
+export function literatureImageMime(mimeType?: string | null, filename?: string | null): string | null {
+  const base = declaredLiteratureMime(mimeType);
+  if (base === LITERATURE_PNG_MIME) return LITERATURE_PNG_MIME;
+  if (base === LITERATURE_WEBP_MIME) return LITERATURE_WEBP_MIME;
+  if (base === LITERATURE_JPEG_MIME || base === "image/jpg") return LITERATURE_JPEG_MIME;
+  if (base.startsWith("image/")) return null;
+  if (base !== "" && base !== "application/octet-stream") return null;
+  const ext = literatureExtension(filename);
+  if (ext === ".png") return LITERATURE_PNG_MIME;
+  if (ext === ".jpg" || ext === ".jpeg") return LITERATURE_JPEG_MIME;
+  if (ext === ".webp") return LITERATURE_WEBP_MIME;
+  return null;
+}
+
+/** True when the row or the chosen file is a PNG, JPG/JPEG, or WebP image. */
+export function isLiteratureImage(mimeType?: string | null, filename?: string | null): boolean {
+  return literatureImageMime(mimeType, filename) != null;
+}
+
+/** Label in front of a chosen filename: "MP4 video · ", "PNG image · ", or "". */
+export function literatureSelectionPrefix(file: { name: string; type: string }): string {
+  if (isLiteratureVideo(file.type, file.name)) return "MP4 video · ";
+  const mime = literatureImageMime(file.type, file.name);
+  if (mime === LITERATURE_PNG_MIME) return "PNG image · ";
+  if (mime === LITERATURE_JPEG_MIME) return "JPG image · ";
+  if (mime === LITERATURE_WEBP_MIME) return "WebP image · ";
+  return "";
 }
 
 /**
  * MIME sent to adminUpload. An MP4 is always `video/mp4`, including when the
  * browser reports an empty type or a codec parameter (`video/mp4;codecs=avc1`).
+ * A supported image is always `image/png`, `image/jpeg`, or `image/webp`.
  * Other files keep the previous fallback.
  */
 export function literatureUploadMime(file: { name: string; type: string }): string {
   if (isLiteratureVideo(file.type, file.name)) return LITERATURE_VIDEO_MIME;
+  const image = literatureImageMime(file.type, file.name);
+  if (image) return image;
   const type = file.type.trim();
   return type || "application/pdf";
+}
+
+function declaredLiteratureMime(mimeType?: string | null): string {
+  return (mimeType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+}
+
+function literatureExtension(filename?: string | null): string {
+  const name = (filename ?? "").trim().toLowerCase();
+  const slash = Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\"));
+  const base = slash >= 0 ? name.slice(slash + 1) : name;
+  const dot = base.lastIndexOf(".");
+  return dot >= 0 ? base.slice(dot) : "";
+}
+
+const UNSUPPORTED_IMAGE_EXTENSIONS = new Set([
+  ".svg", ".svgz", ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".ico", ".jfif",
+]);
+
+function isUnsupportedLiteratureImage(file: { name: string; type: string }): boolean {
+  if (isLiteratureVideo(file.type, file.name) || literatureImageMime(file.type, file.name)) return false;
+  const base = declaredLiteratureMime(file.type);
+  if (base.startsWith("image/")) return true;
+  return UNSUPPORTED_IMAGE_EXTENSIONS.has(literatureExtension(file.name));
 }
 
 /** Why a chosen file cannot be uploaded, or null when it can. */
@@ -47,13 +117,14 @@ export function literatureChoiceMessage(file: { name: string; type: string; size
     return "That file is empty. Choose a file between 1 byte and 24 MB.";
   }
   if (file.size > LITERATURE_MAX_BYTES) {
-    return `That file is ${formatLiteratureBytes(file.size)}. Literature files, including MP4 videos, must be 24 MB or smaller.`;
+    return `That file is ${formatLiteratureBytes(file.size)}. Literature files, including PNG, JPG, and WebP images and MP4 videos, must be 24 MB or smaller.`;
   }
-  const type = (file.type || "").split(";")[0]?.trim().toLowerCase() ?? "";
+  const type = declaredLiteratureMime(file.type);
   const name = file.name.toLowerCase();
   const otherVideo = (type.startsWith("video/") || name.endsWith(".webm") || name.endsWith(".mov") || name.endsWith(".m4v"))
     && !isLiteratureVideo(file.type, file.name);
   if (otherVideo) return "Choose an MP4 video. Other video types cannot be added here.";
+  if (isUnsupportedLiteratureImage(file)) return LITERATURE_UNSUPPORTED_IMAGE_MESSAGE;
   return null;
 }
 
