@@ -342,6 +342,9 @@ export function fillersTouchingRangeAssembly(placed: readonly PlacedCabinet[], r
 }
 
 /** Open gaps (NOISE..12 in) between two pieces of the same row on a run wall. */
+/** Opening words of the note the guard writes when it moves a microwave-side leftover (read by the plan chooser). */
+export const MICROWAVE_GAP_NOTE_PREFIX = "Blank spot beside the microwave on ";
+
 export function blankRunGaps(placed: readonly PlacedCabinet[], room: RoomData, openings: readonly WallOpening[], wallIds: readonly string[]): Array<{ wall: WallSide; layer: Layer; start: number; end: number; left: PlacedCabinet; right: PlacedCabinet }> {
   const out: Array<{ wall: WallSide; layer: Layer; start: number; end: number; left: PlacedCabinet; right: PlacedCabinet }> = [];
   for (const wall of wallIds) {
@@ -951,6 +954,61 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
     // exposed face looks at a window or a doorway, the filler comes out and the run simply ends short of the
     // opening. No filler, no 3/4 in panel, no warning. Anything else stays and is named on the review list.
     if (leaveOpenAtOpening(hit.filler, hit.side as "start" | "end", hit.wallId as WallSide)) continue;
+  }
+
+  // ---- Blank upper gap beside the microwave / over-range cabinet (Tom, Dec 16 2026, 10:32 PM CT: "fix the
+  // microwave gap"). No board may sit beside the microwave and no blank spot may stay, so the plain uppers on that
+  // side slide over to close against the over-range cabinet, and the leftover moves to the far end of that short
+  // run: against the corner cabinet or the wall, where a board is legal. Corner-leg uppers may slide too.
+  const inRangeAssembly = (item: PlacedCabinet): boolean => isRangeAppliance(item) || item.overRangeMicrowaveBridge === true || /^MW-|^HOOD/i.test(item.masterCode ?? "")
+    || working.some((r) => isRangeAppliance(r) && rangeAssembly(r, working, room).some((piece) => piece.uid === item.uid));
+  for (let pass = 0; pass < 4; pass += 1) {
+    const gap = blankRunGaps(working, room, input.openings, input.wallIds).find((entry) => entry.layer === "wall"
+      && (inRangeAssembly(entry.left) !== inRangeAssembly(entry.right)));
+    if (!gap) break;
+    const wall = gap.wall;
+    const towardAssemblyIsEnd = inRangeAssembly(gap.right); // the uppers sit before the gap and slide toward its end
+    const widthIn = gap.end - gap.start;
+    const chain: PlacedCabinet[] = [];
+    let edge = towardAssemblyIsEnd ? gap.start : gap.end;
+    let farPiece: PlacedCabinet | null = null;
+    for (let guard = 0; guard < 4; guard += 1) {
+      const next = working.filter((item) => !chain.includes(item) && onWall(item, wall, room) && inLayer(item, "wall"))
+        .map((item) => ({ item, ...spanOf(item, wall, room) }))
+        .find((piece) => towardAssemblyIsEnd ? Math.abs(piece.end - edge) <= EDGE_IN : Math.abs(piece.start - edge) <= EDGE_IN);
+      if (!next) break;
+      if (!isPlainUpper(next.item) || isTiedTo(next.item, working, room)) { farPiece = next.item; break; }
+      chain.push(next.item);
+      edge = towardAssemblyIsEnd ? next.start : next.end;
+    }
+    let fixed = false;
+    if (chain.length && widthIn <= input.fillerMaxIn + 0.01) {
+      const shift = towardAssemblyIsEnd ? widthIn : -widthIn;
+      const moved = chain.map((item) => {
+        const sp = spanOf(item, wall, room);
+        return { ...item, ...wallPlacementAt(sp.start + shift, Number(item.width) || sp.end - sp.start, Number(item.depth) || 0, wall, room) };
+      });
+      const crosses = moved.some((item) => { const sp = spanOf(item, wall, room); return input.openings.some((opening) => opening.side === wall && opening.offset - 3 < sp.end - 0.05 && opening.offset + opening.width + 3 > sp.start + 0.05); });
+      const stockFiller = catalogFillerForGap(input.fillers, widthIn, "wall");
+      if (!crosses && stockFiller) {
+        const seatAt = towardAssemblyIsEnd ? edge : edge - widthIn;
+        const neighbor = chain[chain.length - 1];
+        const board = placeFiller(stockFiller, seatAt, widthIn, "wall", wall, room, neighbor.styleId ?? input.styleId, input.makeUid(), { height: Number(neighbor.height) || input.wallHeightIn, mountBottom: Number(neighbor.mountBottom ?? STD.WALL_MOUNT_BOTTOM) || STD.WALL_MOUNT_BOTTOM }, "Microwave leftover (Tom, Dec 16 2026): moved off the microwave to the corner or wall end of the run.");
+        const ids = new Set(chain.map((item) => item.uid));
+        const next = [...working.filter((item) => !ids.has(item.uid)), ...moved, board];
+        // The board must butt a wall, a corner or a piece, never beside the range assembly, and leave no new gap.
+        const legal = !fillersOnExposedEnds(next, room, input.openings).some((hit) => hit.filler.uid === board.uid)
+          && !fillersTouchingRangeAssembly(next, room).some((item) => item.uid === board.uid)
+          && blankRunGaps(next, room, input.openings, [wall]).filter((entry) => entry.layer === "wall").length < blankRunGaps(working, room, input.openings, [wall]).filter((entry) => entry.layer === "wall").length;
+        if (legal) {
+          working = next;
+          changed = true;
+          fixed = true;
+          notes.push(MICROWAVE_GAP_NOTE_PREFIX + label(wall) + ": " + chain.map((item) => item.masterCode).join(" | ") + " slid " + fmt(widthIn) + " to close against the over-range cabinet, and the " + fmt(widthIn) + " " + stockFiller.masterCode + " moved to the " + (farPiece ? farPiece.masterCode + " end" : "wall end") + " (Tom, Dec 16 2026: no board beside the microwave, no blank spot).");
+        }
+      }
+    }
+    if (!fixed) break;
   }
 
   // ---- Blank gaps anywhere else in a run: one catalog filler up to the cap, never beside the range.

@@ -126,7 +126,7 @@ import {
 import { exposedPanelTypeForCatalog } from "./exposedSidePanels";
 import { buildAnchoredRefrigeratorBay } from "./autoDesignRefrigeratorAnchor";
 import { dropFullHeightWhenNothingTallBeside, normalizeContinuousVerticalFillers } from "./verticalFiller";
-import { blankRunGaps, enforceRangeFillerBanAndContinuousRuns, fillersTouchingRangeAssembly } from "./autoDesignRangeRunGuard";
+import { blankRunGaps, enforceRangeFillerBanAndContinuousRuns, fillersTouchingRangeAssembly, MICROWAVE_GAP_NOTE_PREFIX } from "./autoDesignRangeRunGuard";
 import {
   autoDesignPeninsulaAttachment,
   buildAutoDesignPeninsula,
@@ -917,7 +917,11 @@ export function runAutoDesignLayout(rawArgs: Parameters<typeof runAutoDesignLayo
   // Only a plan that still breaks a hard rule (a filler beside the range or microwave, a blank
   // spot, a filler over 3") is re-tried with a blind corner; otherwise the existing corner rules
   // (a catalog lazy Susan that fits wins, Tom Nov 2026) stand.
-  if (primaryScore.blankGaps === 0 && primaryScore.wideFillers === 0) return primary;
+  // The guard closes a blank spot beside the microwave by moving the leftover off it (Tom, Dec 16 2026, 10:32 PM
+  // CT). That plan would have had a blank spot, so when it still keeps a filler beside the range it is re-tried
+  // with a blind corner exactly as before (the blind-corner pull is a valid way to absorb width).
+  const closedMicrowaveGap = primary.notes.some((note) => note.startsWith(MICROWAVE_GAP_NOTE_PREFIX));
+  if (primaryScore.blankGaps === 0 && primaryScore.wideFillers === 0 && !(closedMicrowaveGap && primaryScore.rangeFillers > 0)) return primary;
   let variant: AutoDesignLayoutResult;
   try {
     variant = runAutoDesignLayoutOnce({
@@ -929,8 +933,11 @@ export function runAutoDesignLayout(rawArgs: Parameters<typeof runAutoDesignLayo
   }
   if (!variant.ok || !variant.seatedCorners.some((corner) => corner.family === "blind")) return primary;
   const variantScore = autoDesignPlanFillerScore(variant.placed, rawArgs.room, variant.openings);
+  // Fewer fillers beside the range wins (a hard rule) when the microwave gap had to be closed, as long as no blank
+  // spot is added; the blind corner's pull board may be wider than 3".
+  const clearsRange = closedMicrowaveGap && variantScore.rangeFillers < primaryScore.rangeFillers && variantScore.blankGaps <= primaryScore.blankGaps;
   if (variantScore.blindCorners === 0 || variantScore.rangeFillers > primaryScore.rangeFillers
-    || !strictlyBetter(planScoreTuple(variantScore), planScoreTuple(primaryScore))) return primary;
+    || (!clearsRange && !strictlyBetter(planScoreTuple(variantScore), planScoreTuple(primaryScore)))) return primary;
   const why = "Blind corner chosen over the " + primary.seatedCorners.filter((corner) => corner.family !== "blind").map((corner) => corner.masterCode).join(" / ")
     + ": " + variantScore.fillers + " filler" + (variantScore.fillers === 1 ? "" : "s") + " (" + variantScore.fillerInches + "″) instead of " + primaryScore.fillers + " (" + primaryScore.fillerInches + "″)"
     + (primaryScore.blankGaps > variantScore.blankGaps ? ", no blank spot" : "")
