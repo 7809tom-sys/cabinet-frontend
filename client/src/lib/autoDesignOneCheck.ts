@@ -52,6 +52,7 @@ import {
 import { autoDesignGlassStackerCatalog, autoDesignUpperRuns, glassStackerRowFor, AUTO_DESIGN_GLASS_STACKER_HEIGHTS_IN } from "./autoDesignFormOptions";
 import { cornerLegSpanOnWall } from "./autoDesignUpperAlignment";
 import { fillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
+import { fridgePanelClearanceSpans } from "./autoDesignFridgePanelOutsideFiller";
 import { isRequiredBlindCornerFillerGroupId } from "./blindCornerRequiredFiller";
 
 export const ONE_CHECK_IDS = [
@@ -242,9 +243,12 @@ function checkBasesPresent(o: OneCheckOptions, out: Collector) {
     if (!spans.length) continue;
     const doors = doorLikeOpenings(o.openings, wall);
     const overDoor = (s: Span) => doors.some((d) => s.start >= d.start - 1 && s.end <= d.end + 1);
+    // The 1/2" open clearance between a refrigerator and its end panel is deliberate (Tom, Dec 16 2026): not a missing base.
+    const clearances = fridgePanelClearanceSpans(placed, room).filter((c) => c.wallId === wall);
+    const isClearance = (s: Span) => clearances.some((c) => Math.abs(c.start - s.start) <= 0.1 && Math.abs(c.end - s.end) <= 0.1);
     const report = (s: Span, where: "between" | "start" | "end") => {
       const width = s.end - s.start;
-      if (width <= TOL || overDoor(s)) return;
+      if (width <= TOL || overDoor(s) || isClearance(s)) return;
       if (where !== "between" && width < 3) return;
       const missing = width >= 6;
       out.add({

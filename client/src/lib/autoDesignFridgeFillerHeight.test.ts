@@ -99,7 +99,9 @@ describe("Auto Design: no base filler beside the refrigerator bay is taller than
           const s = wallRunOffset(item, wall, r);
           return s < fridgeEnd + 3 && s + wallRunSpan(item, wall, r) > fridgeStart - 3;
         })());
-      expect(nearBay.length).toBeGreaterThan(0);
+      // Tom, Dec 16 2026: the 1/2" inside the panel is now open clearance, so a board near the bay is the 1/2" outside the panel. Where a range
+      // pins the run beyond the panel (the 147 in left-wall case) no board can be seated and the build names it, so none is required there.
+      if (fridgeAt == null) expect(nearBay.length).toBeGreaterThan(0);
       for (const board of nearBay) expect(board.height, `${board.masterCode} at ${wallRunOffset(board, wall, r)}`).toBeLessThanOrEqual(34.5);
       // The 3D view draws from the same normalizer: still 34.5 there.
       for (const board of normalizeInstalledFillersToAdjacentCabinets(nearBay.length ? result.placed : [], r).filter((item) => nearBay.some((n) => n.uid === item.uid))) {

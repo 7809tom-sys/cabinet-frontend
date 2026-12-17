@@ -285,8 +285,9 @@ function audit(spec: CaseSpec, run: AutoDesignLayoutSuccess, room: RoomData): st
     const fridgeWall = cabinetWall(fridge, room);
     const fridgeFrame = wallRunFrame(fridgeWall, room);
     const fridgeStart = wallRunOffset(fridge, fridgeWall, room);
-    const atWall = fridgeFrame != null && (fridgeStart - Math.max(0, fridgeFrame.runStart) <= 0.05
-      || fridgeFrame.runEnd - (fridgeStart + wallRunSpan(fridge, fridgeWall, room)) <= 0.05);
+    // Tom, Dec 16 2026 (9:29 PM CT): a refrigerator at a wall stands 1/2" off it (37 in opening), so "at the wall" is within 0.55 in.
+    const atWall = fridgeFrame != null && (fridgeStart - Math.max(0, fridgeFrame.runStart) <= 0.55
+      || fridgeFrame.runEnd - (fridgeStart + wallRunSpan(fridge, fridgeWall, room)) <= 0.55);
     if (panels.length < (atWall ? 1 : 2)) issues.push(`fridge panels ${panels.length}`);
     if (!bridge || bridge.depth < 20) issues.push(`fridge cap depth ${bridge?.depth ?? "missing"}`);
   }

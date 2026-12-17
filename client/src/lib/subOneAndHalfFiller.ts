@@ -5,6 +5,7 @@
  * wider than 3 inches; this pass only sees gaps that are already under 1.5.
  */
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
+import { isFridgePanelClearanceSeam } from "./autoDesignFridgePanelOutsideFiller";
 import {
   COLLISION_EPSILON_IN,
   STD,
@@ -132,6 +133,12 @@ export function fillGapsUnderOneAndAHalf(input: {
   styleId: number | null;
   /** A seam the person already refused, or a filler they already deleted. */
   suppress?: (draft: PlacedCabinet) => boolean;
+  /**
+   * Tom, Dec 16 2026: the 1/2" between a refrigerator and its end panel is the refrigerator clearance and stays OPEN on the floor,
+   * so the plan commit never fills it. The measured build (autoDesignLayout) passes true for its mid-build passes only, so those
+   * keep their pre-rule behaviour; its last step (seatFridgePanelOutsideFillers) then clears the board out of the clearance.
+   */
+  fillFridgeClearance?: boolean;
 }): SubOneAndHalfFillerResult {
   let placed = [...input.placed];
   const notes: string[] = [];
@@ -160,6 +167,8 @@ export function fillGapsUnderOneAndAHalf(input: {
         if (gap <= SUB_ONE_AND_HALF_MIN_IN || gap > SUB_ONE_AND_HALF_MAX_IN + 1e-6) continue;
         if (gap > 3 + 1e-6) continue;
         if (!qualifies(left.item, right.item)) continue;
+        // Tom, Dec 16 2026 (9:23 PM CT): the 1/2" clearance between a refrigerator and its end panel stays open on the floor.
+        if (layer === "base" && !input.fillFridgeClearance && isFridgePanelClearanceSeam(left.item, right.item)) continue;
         // A wall-layer board needs a wall cabinet beside it. Two tall pieces (a tall
         // cabinet and a refrigerator panel) share one full-height seam, closed on the base pass.
         if (layer === "wall" && ![left.item, right.item].some((item) => item.placement === "wall" && !isPanelOrFridge(item))) continue;

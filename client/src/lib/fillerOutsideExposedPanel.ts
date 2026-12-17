@@ -19,6 +19,9 @@
  *   resort for a small leftover gap (Nov 16 rule). A filler on the OUTSIDE of a
  *   refrigerator panel, the side away from the refrigerator, is never placed, even
  *   when a cabinet stands beyond it.
+ *   EXCEPTION, Tom, voice, Dec 16 2026 (9:23 PM CT): the single 1/2" board autoDesignFridgePanelOutsideFiller seats on the outside of a
+ *   refrigerator panel (base cabinet | 1/2" filler | panel | 1/2" open clearance | refrigerator) is tagged "fridge-panel-outside-..."
+ *   and is never flagged or removed here. Any other filler outside a refrigerator panel is still removed.
  *
  * Required corner fillers (blind-corner 3 inch filler, 45 degree miter pair,
  * angled wedge, provisional corner board, the wall blind filler) are tagged by the
@@ -103,6 +106,9 @@ export function fillersOutsideExposedPanels(input: {
   for (const filler of placed) {
     if (!isFillerItem(filler) || !filler.wallId || filler.islandFace) continue;
     if (isProtectedCornerFiller(filler)) continue;
+    // Tom, voice, Dec 16 2026 (9:23 PM CT): the 1/2" board seated on the OUTSIDE of a refrigerator end panel (base cabinet | 1/2" filler | panel |
+    // 1/2" clearance | refrigerator) is the one deliberate exception to the Nov 18 rule above. It is tagged, so every pass leaves it.
+    if (String(filler.fillerPieceGroupId ?? "").startsWith("fridge-panel-outside")) continue;
     const wallId = cabinetWall(filler, room);
     const mine = interval(filler, wallId, room);
     for (const panel of panels) {

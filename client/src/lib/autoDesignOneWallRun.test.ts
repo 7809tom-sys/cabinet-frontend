@@ -114,15 +114,12 @@ describe("one-wall Auto-Design keeps the run continuous", () => {
     expect(cursor).toBeCloseTo(panel.start, 2);
   });
 
-  it("fills the half inch between the refrigerator and its end panel, and does not hide the pantry inside the fridge", () => {
+  it("leaves the half inch between the refrigerator and its end panel OPEN, and does not hide the pantry inside the fridge", () => {
     const fridgeStart = wallRunOffset(fridge, "top", room);
+    // Tom, Dec 16 2026 (9:23 PM CT): that 1/2" is the refrigerator's clearance - no filler on the floor row; the board is on the OUTSIDE of the panel.
     const between = floor.filter((entry) => entry.start >= panel.end - 0.05 && entry.end <= fridgeStart + 0.05);
-    expect(between.length, between.map((entry) => entry.item.masterCode).join(",")).toBeGreaterThan(0);
-    expect(between.every((entry) => isFillerItem(entry.item))).toBe(true);
-    expect(between[0]!.end).toBeCloseTo(fridgeStart, 2);
-    expect(between[0]!.item.styleId).toBe(390019);
-    // Tom, Dec 10 2026: "the base filler should only be 34.5 inch tall"; the bridge board covers the top.
-    expect(between[0]!.item.height).toBe(34.5);
+    expect(between.map((entry) => entry.item.masterCode)).toEqual([]);
+    expect(fridgeStart - panel.end).toBeCloseTo(0.5, 2);
     const pantry = result.placed.find((item) => item.masterCode === "U249624");
     expect(pantry, "a 144 in wall has no free 24 in end once the appliances are seated").toBeUndefined();
     const finding = result.reviewFindings.find((entry) => entry.code === "tall-cabinet-blocked");
@@ -216,16 +213,20 @@ describe("an L-shape with the refrigerator at the left wall end", () => {
     const base = rowOn(result.placed, room, wall, false);
     const uppers = rowOn(result.placed, room, wall, true);
     const fridgeStart = wallRunOffset(fridge, wall, room);
-    expect(fridgeStart, "the refrigerator sits on the left wall, or a filler closes that side").toBeLessThanOrEqual(0.125);
+    // Tom, Dec 16 2026 (9:29 PM CT): the refrigerator stands 1/2" off the wall (the bridge gets its wall-side board, a 37 in opening).
+    expect(fridgeStart, "the refrigerator sits on the left wall (1/2 in clearance off it)").toBeLessThanOrEqual(0.625);
     const panel = base.find((entry) => isPanelItem(entry.item) && entry.start >= fridgeStart)!;
     const nextBase = base.find((entry) => entry.start >= panel.end - 0.05 && !isFillerItem(entry.item) && !isPanelItem(entry.item))!;
     const baseAroundFridge = base.filter((entry) => entry.end <= nextBase.end + 0.05);
     const nextUpper = uppers.find((entry) => entry.start >= panel.end - 0.05 && entry.item.placement === "wall" && !isFillerItem(entry.item) && !isPanelItem(entry.item));
     const upperLimit = nextUpper ? nextUpper.end : panel.end + 36;
     const uppersAroundFridge = uppers.filter((entry) => entry.start <= upperLimit + 0.05);
-    expect(openSeams(baseAroundFridge), `base ${baseAroundFridge.map((entry) => entry.item.masterCode).join(" ")}`).toEqual([]);
+    // The only open seams on the floor row are the 1/2" refrigerator clearances (wall side and panel side).
+    const floorSeams = openSeams(baseAroundFridge);
+    expect(floorSeams.every((seam) => /\(0\.50 in\)/.test(seam) && /FRIDGE-36/.test(seam)), `base ${baseAroundFridge.map((entry) => entry.item.masterCode).join(" ")}: ${floorSeams.join("; ")}`).toBe(true);
     expect(openSeams(uppersAroundFridge), `uppers ${uppersAroundFridge.map((entry) => entry.item.masterCode).join(" ")}`).toEqual([]);
-    const besidePanel = baseAroundFridge.filter((entry) => isFillerItem(entry.item) && entry.end <= panel.start + 0.05 && entry.start >= fridgeStart - 0.05);
+    // The 1/2" board now stands on the OUTSIDE of the panel, between the panel and the next base.
+    const besidePanel = baseAroundFridge.filter((entry) => isFillerItem(entry.item) && entry.start >= panel.end - 0.05 && entry.end <= nextBase.start + 0.05);
     expect(besidePanel.length).toBeGreaterThan(0);
     expect(besidePanel.every((entry) => entry.item.styleId === 390019)).toBe(true);
     expect(besidePanel[0]!.item.height).toBe(34.5);
