@@ -1,7 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
+import { FLAT_GRAIN_SAMPLE_IN, WOOD_FLAT_CENTER, WOOD_LARGE_FACE_WINDOW, WOOD_PANEL_WINDOW, drawerGrainPositionUvs, evenStainPixels, exposedCabinetSideGrain, flatGrainPositionUvs, largeFacePositionUvs, largeFacePreviewUv, largeWoodFaceGrain, plainWoodMemberGrain, straightWoodRgb, woodPanelPieceCrop, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, woodPanelSourceRect } from "./woodPanelGrain";
 
 describe("wood panel grain", () => {
+  it("meets itself at the edges so a straight-grain tile has no block seam", () => {
+    const base = [210, 176, 120] as const;
+    const width = 96;
+    const height = 192;
+    for (const y of [0, 40, 100, 191]) {
+      const left = straightWoodRgb(0, y, width, height, base, false);
+      const right = straightWoodRgb(width, y, width, height, base, false);
+      expect(left).toEqual(right);
+      const almost = straightWoodRgb(width - 1, y, width, height, base, false);
+      expect(Math.abs(almost[0] - left[0])).toBeLessThan(8);
+    }
+    for (const x of [0, 20, 50, 95]) {
+      expect(straightWoodRgb(x, 0, width, height, base, false)).toEqual(straightWoodRgb(x, height, width, height, base, false));
+    }
+    const knot = straightWoodRgb(Math.round(width * 0.38), Math.round(height * 0.44), width, height, base, true);
+    const clean = straightWoodRgb(Math.round(width * 0.38), Math.round(height * 0.44), width, height, base, false);
+    expect(knot[0]).toBeLessThan(clean[0] - 20);
+  });
+
   it("keeps the full-height center strip inside the frame", () => {
     const rect = woodPanelSourceRect(454, 715);
     expect(rect.x).toBeGreaterThanOrEqual(Math.floor(454 * WOOD_PANEL_WINDOW.x));

@@ -144,6 +144,163 @@ export function woodPanelSampleInches(imageWidth: number, imageHeight: number) {
   };
 }
 
+/**
+ * One seamless straight-grain board, in inches. Fine lines, and at most one
+ * small knot on the door tile, so a kitchen does not repeat a big knot.
+ */
+export const STRAIGHT_WOOD_TILE_IN = { width: 14, height: 28 } as const;
+
+function woodChannel(value: number) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+/**
+ * Pale wood from the flat center. Dark knot pixels are left out so the board
+ * does not turn orange. A blank or unread image falls back to light hickory.
+ */
+export function paleWoodBase(image: CanvasImageSource & { width: number; height: number }): [number, number, number] {
+  const fallback: [number, number, number] = [216, 184, 128];
+  if (typeof document === "undefined" || image.width < 4 || image.height < 4) return fallback;
+  const rect = woodPanelSourceRect(image.width, image.height, { x: 0.28, y: 0.3, width: 0.44, height: 0.4 });
+  const probe = document.createElement("canvas");
+  probe.width = Math.max(4, Math.min(32, rect.width));
+  probe.height = Math.max(4, Math.min(32, rect.height));
+  const context = probe.getContext("2d", { willReadFrequently: true });
+  if (!context) return fallback;
+  context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, probe.width, probe.height);
+  const pixels = context.getImageData(0, 0, probe.width, probe.height).data;
+  const samples: Array<[number, number, number, number]> = [];
+  for (let index = 0; index < pixels.length; index += 4) {
+    const red = pixels[index] ?? 0;
+    const green = pixels[index + 1] ?? 0;
+    const blue = pixels[index + 2] ?? 0;
+    const lum = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    if (lum < 24) continue;
+    samples.push([red, green, blue, lum]);
+  }
+  if (samples.length < 4) return fallback;
+  const lums = samples.map((sample) => sample[3]).sort((a, b) => a - b);
+  // The lightest part of the panel, so a dark knot in the photo does not
+  // turn the whole board orange.
+  const cutoff = lums[Math.floor(lums.length * 0.7)] ?? 0;
+  const pale = samples.filter((sample) => sample[3] >= cutoff);
+  const used = pale.length > 0 ? pale : samples;
+  const average = (channel: 0 | 1 | 2) => used.reduce((sum, sample) => sum + sample[channel], 0) / used.length;
+  return [average(0), average(1), average(2)];
+}
+
+/**
+ * Soft straight grain. A whole number of waves fits the tile, so the color
+ * and the slope match on every edge. The lines are a few inches apart, not
+ * a corduroy of hairlines, and they do not reverse in the middle of the board.
+ */
+export function straightWoodRgb(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  base: readonly [number, number, number],
+  knot: boolean,
+): [number, number, number] {
+  const across = width <= 0 ? 0 : x / width;
+  const along = height <= 0 ? 0 : y / height;
+  const wander = Math.sin(along * Math.PI * 2) * 0.035;
+  const phase = (across + wander) * Math.PI * 2;
+  const wave = Math.sin(phase * 3) * 0.72 + Math.sin(phase * 6 + 0.8) * 0.28;
+  const shift = (wave + Math.sin(along * Math.PI * 2) * 0.18) * 7;
+  let red = base[0] + shift;
+  let green = base[1] + shift * 0.82;
+  let blue = base[2] + shift * 0.55;
+  if (knot) {
+    // About an inch across on the 14 in tile. Inset so the repeat does not slice it.
+    const dx = (x - width * 0.38) / Math.max(4.5, width * 0.055);
+    const dy = (y - height * 0.44) / Math.max(6, height * 0.04);
+    const distance = dx * dx + dy * dy;
+    if (distance < 1) {
+      const falloff = (1 - distance) ** 2;
+      red = red * (1 - falloff) + 92 * falloff;
+      green = green * (1 - falloff) + 58 * falloff;
+      blue = blue * (1 - falloff) + 32 * falloff;
+    }
+  }
+  return [woodChannel(red), woodChannel(green), woodChannel(blue)];
+}
+
+/** Seamless straight hickory. `knot` adds one small knot for a door or drawer tile. */
+export function straightWoodCanvas(
+  image: CanvasImageSource & { width: number; height: number },
+  knot: boolean,
+): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const base = paleWoodBase(image);
+  const width = 96;
+  const height = 192;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const imageData = context.createImageData(width, height);
+  const { data } = imageData;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const [red, green, blue] = straightWoodRgb(x, y, width, height, base, knot);
+      const offset = (y * width + x) * 4;
+      data[offset] = red;
+      data[offset + 1] = green;
+      data[offset + 2] = blue;
+      data[offset + 3] = 255;
+    }
+  }
+  context.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+/**
+ * UVs for the unmirrored panel tile. One 0–1 cycle is `sample` inches, the
+ * size of that wood on the photographed door.
+ */
+export function photoWoodPositionUvs(
+  pointsInches: Vec3[],
+  grain: LargeFaceGrain,
+  sample: { width: number; height: number },
+  salt = 0,
+): Array<{ u: number; v: number }> {
+  const uvs = pointsInches.map(() => ({ u: 0, v: 0 }));
+  const groups = new Map<string, number[]>();
+  for (let index = 0; index + 2 < pointsInches.length; index += 3) {
+    const normal = faceNormal(pointsInches[index]!, pointsInches[index + 1]!, pointsInches[index + 2]!);
+    if (lengthOf(normal) < 1e-8) continue;
+    const unit = normalise(normal);
+    const key = `${Math.round(unit.x * 10)},${Math.round(unit.y * 10)},${Math.round(unit.z * 10)}`;
+    const list = groups.get(key) ?? [];
+    list.push(index, index + 1, index + 2);
+    groups.set(key, list);
+  }
+  for (const indices of groups.values()) {
+    const normal = faceNormal(
+      pointsInches[indices[0]!]!,
+      pointsInches[indices[1]!]!,
+      pointsInches[indices[2]!]!,
+    );
+    const points = indices.map((index) => pointsInches[index]!);
+    const { along, across } = axesForFace(normal, grain, points);
+    const alongSpan = projectSpan(points, along);
+    const acrossSpan = projectSpan(points, across);
+    const faceSalt = fractionOf(salt + normalise(normal).x * 0.17 + normalise(normal).y * 0.41 + normalise(normal).z * 0.73 + 0.05);
+    const alongTile = Math.max(sample.height, 0.5);
+    const acrossTile = Math.max(sample.width, 0.5);
+    for (const index of indices) {
+      const point = pointsInches[index]!;
+      uvs[index] = {
+        u: (dot(point, across) - acrossSpan.min) / acrossTile + faceSalt * 0.37,
+        v: (dot(point, along) - alongSpan.min) / alongTile + faceSalt,
+      };
+    }
+  }
+  return uvs;
+}
+
 export type LargeFaceGrain = "vertical" | "along-length";
 
 type Vec3 = { x: number; y: number; z: number };

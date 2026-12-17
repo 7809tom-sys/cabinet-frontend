@@ -117,7 +117,7 @@ import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
 import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
-import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodPositionUvs, pieceGrainCanvas, plainWoodMemberGrain, STRAIGHT_WOOD_TILE_IN, straightWoodCanvas, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -533,6 +533,18 @@ function writeSampleColorToScreen(material: THREE.MeshStandardMaterial, cacheKey
     );
   };
   material.customProgramCacheKey = () => cacheKey;
+  material.needsUpdate = true;
+}
+
+/**
+ * A photographed wood face, shown as the sample's own pixels.
+ * Room lights were turning pale hickory into a flat orange and a stretched
+ * knot. The grain scale comes from the mesh UVs; this only keeps the color.
+ */
+export function applyPhotographWoodTone(material: THREE.MeshStandardMaterial): void {
+  material.color.set("#ffffff");
+  writeSampleColorToScreen(material, "photograph-wood-tone");
+  material.userData = { ...material.userData, photographWoodTone: true };
   material.needsUpdate = true;
 }
 
@@ -952,6 +964,29 @@ function configureLargeFaceGrainMap(map: THREE.Texture): THREE.Texture {
   return map;
 }
 
+/** Real-inch UVs for a photographed wood tile. One cycle is the flat panel. */
+export function applyPhotoWoodUv(
+  geometry: THREE.BufferGeometry,
+  grain: "vertical" | "along-length",
+  sample: { width: number; height: number },
+  salt = 0,
+): THREE.BufferGeometry {
+  const source = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  const position = source.getAttribute("position");
+  if (!position) return source;
+  const points: Array<{ x: number; y: number; z: number }> = [];
+  for (let index = 0; index < position.count; index += 1) {
+    points.push({ x: position.getX(index) * 12, y: position.getY(index) * 12, z: position.getZ(index) * 12 });
+  }
+  const mapped = photoWoodPositionUvs(points, grain, sample, salt);
+  const uv = new THREE.Float32BufferAttribute(mapped.length * 2, 2);
+  mapped.forEach((point, index) => uv.setXY(index, point.u, point.v));
+  source.setAttribute("uv", uv);
+  uv.needsUpdate = true;
+  source.userData = { ...source.userData, photoWoodUv: true, woodPanelSampleIn: sample, woodPanelGrain: grain };
+  return source;
+}
+
 /** Real-inch UVs for one large face. Door pieces never call this. */
 export function applyLargeFaceWoodUv(
   geometry: THREE.BufferGeometry,
@@ -1049,10 +1084,16 @@ export function applyFarmhouseSideGrain(root: THREE.Object3D, image: CanvasImage
 export function applyLoadedWoodPanelGrain(
   root: THREE.Object3D,
   image: CanvasImageSource & { width: number; height: number },
-  options?: { drawersOnly?: boolean },
+  options?: { drawersOnly?: boolean; photoWood?: boolean },
 ): boolean {
-  const sample = woodPanelSampleInches(image.width, image.height);
-  const evenBoard = evenStainGrainCanvas(image);
+  const sample = options?.photoWood ? STRAIGHT_WOOD_TILE_IN : woodPanelSampleInches(image.width, image.height);
+  // Seamless straight grain in the photo's pale color. Doors and drawers may
+  // carry one small knot; the box, frames, and sides stay clean.
+  const cleanBoard = options?.photoWood ? straightWoodCanvas(image, false) : null;
+  const knotBoard = options?.photoWood ? straightWoodCanvas(image, true) : null;
+  const cleanMap = cleanBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(cleanBoard)) : null;
+  const knotMap = knotBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(knotBoard)) : null;
+  const evenBoard = options?.photoWood ? null : evenStainGrainCanvas(image);
   const evenMap = evenBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(evenBoard)) : null;
   const flatBoards = {
     vertical: flatStainGrainCanvas(image, "vertical"),
@@ -1089,6 +1130,34 @@ export function applyLoadedWoodPanelGrain(
     // when the door photograph was never assigned, so a rail crop cannot remain.
     const sideGrain = material.userData?.dlcSideGrain ? null : exposedCabinetSideGrain(userData);
     if (!plain && !doorCenter && !drawerFace && !slabFront && !sideGrain && !material.userData?.centerPanelGrain) return;
+    const woodFace = (slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace;
+    if ((cleanMap || knotMap) && woodFace) {
+      const along = drawerFace || plain === "horizontal" || sideGrain === "horizontal";
+      const sparseKnot = Boolean(drawerFace || slabFront || doorCenter);
+      const map = sparseKnot ? knotMap ?? cleanMap : cleanMap ?? knotMap;
+      if (!map) return;
+      const world = mesh.getWorldPosition(new THREE.Vector3());
+      const salt = ((world.x * 17.3 + world.y * 9.7 + world.z * 13.1) % 1 + 1) % 1;
+      index += 1;
+      const previousGeometry = mesh.geometry;
+      mesh.geometry = applyPhotoWoodUv(previousGeometry, along ? "along-length" : "vertical", sample, salt);
+      if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
+      const next = material.clone();
+      next.map = map;
+      applyPhotographWoodTone(next);
+      next.userData = {
+        ...next.userData,
+        photographWoodGrain: true,
+        straightWoodGrain: !sparseKnot,
+        sparseWoodKnot: sparseKnot,
+        centerPanelGrain: true,
+        woodPanelSampleIn: sample,
+      };
+      mesh.material = next;
+      if (!options?.drawersOnly && (slabFront || doorCenter)) mesh.userData = { ...mesh.userData, plainDoorGrain: true };
+      applied = true;
+      return;
+    }
     if (drawerFace && evenMap) {
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9) % 1;
       index += 1;
@@ -7652,6 +7721,17 @@ export function addCabinet(
 	  // callback can run before that assignment, so this starts false.
 	  let woodDoorPhotograph = false;
 	  const usesCuratedCabinetGrain = !renderSolidFace && isCuratedCabinetGrainSample(doorSampleUrl);
+	  // The loader can fire before the faces exist. Decide the wood-photo path
+	  // first so that callback tiles the grain at real size instead of the
+	  // stretched center crop.
+	  const grainTileOwnsFinishEarly = Boolean(surfaceTextures?.faceCrop?.grainUrl)
+	    || (doorSampleUrl ?? "").trim().toLowerCase().startsWith("blob:")
+	    || /\/dlc-fr26\/(?:door|drawer)\//i.test(doorSampleUrl ?? "");
+	  woodDoorPhotograph = !paintedFinish
+	    && !usesCuratedCabinetGrain
+	    && !isFrameFreeGrainTexture(doorSampleUrl)
+	    && !grainTileOwnsFinishEarly
+	    && surfaceTextures?.faceCrop?.grainSubstituted !== true;
 	  // Assigned once the texture exists. The loader callback runs after the
 	  // face meshes are built, which is when box skins receive the sample.
 	  let stampCabinetWoodGrain = () => {};
@@ -7673,7 +7753,7 @@ export function addCabinet(
         const applyWood = () => {
           // The photograph is already the door. A center-panel crop would
           // replace it with a pale patch and hide the sample's own rails.
-          if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage);
+          if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage, { photoWood: woodDoorPhotograph });
           applyFarmhouseSideGrain(cabinet, woodImage);
         };
         applyWood();
@@ -7780,7 +7860,7 @@ export function addCabinet(
   const drawerTexture = useDrawerTexture && drawerSampleUrl
     ? new THREE.TextureLoader().load(drawerSampleUrl, (loaded) => {
       if (loaded.image && !sampleFaceIsTheDoor) {
-        setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true }), 0);
+        setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true, photoWood: woodDoorPhotograph }), 0);
       }
     })
     : null;
