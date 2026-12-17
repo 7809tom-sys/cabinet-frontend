@@ -7260,12 +7260,13 @@ export function addCabinet(
     cabinet.add(wedge);
     bodyMeshes.push(wedge);
   } else if (isFreestandingRange) {
-    // A range is a floor appliance, not a cabinet carcass. A dedicated chassis,
-    // lower recess, and four feet keep the product front from reading as a box.
+    // A range is a floor appliance, not a cabinet carcass. A slide-in range has
+    // no visible legs: its bottom drawer panel runs down to about 1/2 inch above
+    // the floor, in line with the cabinet toe area, and any levelers stay hidden.
     // Its body must still occupy the exact approved 30-inch placement width:
     // shrinking the chassis created a visible gap beside an edge-snapped DB18
     // even though the plan, collision model, and order takeoff were flush.
-    const footHeight = Math.min(0.12, bodyHeight * 0.06);
+    const footHeight = 0.5 * INCH;
     const topClearance = 0.06;
     const chassisHeight = Math.max(0.2, bodyHeight - footHeight - topClearance);
     const chassisMaterial = new THREE.MeshStandardMaterial({ color: rangeAppearance?.bodyColor ?? "#1b2026", roughness: 0.34, metalness: 0.58 });
@@ -7273,29 +7274,6 @@ export function addCabinet(
     chassis.position.y = -bodyHeight / 2 + footHeight + chassisHeight / 2;
     chassis.userData = { applianceCode: sku.masterCode, freestandingRangeChassis: true, rangeFloorClearanceIn: footHeight / INCH, rangeFinish: rangeAppearance?.finish, rangeFuel: rangeAppearance?.fuel };
     cabinet.add(chassis);
-
-    const footWidth = Math.max(0.07, Math.min(0.11, bodyWidth * 0.055));
-    const footDepth = Math.max(0.09, Math.min(0.14, bodyDepth * 0.07));
-    for (const xSign of [-1, 1] as const) {
-      for (const zSign of [-1, 1] as const) {
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(footWidth, footHeight, footDepth), chassisMaterial);
-        const isFrontFoot = zSign === 1;
-        foot.position.set(
-          xSign * (bodyWidth / 2 - footWidth * 0.8),
-          -bodyHeight / 2 + footHeight / 2,
-          isFrontFoot ? bodyDepth / 2 + 0.12 : -bodyDepth / 2 + footDepth * 0.8,
-        );
-        foot.userData = { applianceCode: sku.masterCode, freestandingRangeFoot: true, visibleFreestandingRangeFoot: isFrontFoot, floorApplianceSupport: true };
-        cabinet.add(foot);
-      }
-    }
-    const toeRecess = new THREE.Mesh(
-      new THREE.BoxGeometry(bodyWidth * 0.72, Math.max(0.06, footHeight * 0.78), 0.028),
-      new THREE.MeshStandardMaterial({ color: "#080b0e", roughness: 0.5, metalness: 0.28 }),
-    );
-    toeRecess.position.set(0, -bodyHeight / 2 + footHeight * 0.72, bodyDepth / 2 + 0.122);
-    toeRecess.userData = { applianceCode: sku.masterCode, freestandingRangeToeRecess: true };
-    cabinet.add(toeRecess);
   } else if (isCountertopOpeningAppliance) {
     // A built-in cooktop is a thin opening appliance on a standard base box,
     // not a sink-base fixture and not a freestanding range chassis.

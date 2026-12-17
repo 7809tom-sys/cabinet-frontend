@@ -10065,11 +10065,11 @@ describe("interactive 3D room scene helpers", () => {
     });
 
     expect(chassis).not.toBeNull();
-    expect(toeRecess).not.toBeNull();
+    expect(toeRecess).toBeNull();
     expect(cooktopSurface).not.toBeNull();
     expect(backguard).not.toBeNull();
-    expect(feet).toHaveLength(4);
-    expect(visibleFrontFeet).toHaveLength(2);
+    expect(feet).toHaveLength(0);
+    expect(visibleFrontFeet).toHaveLength(0);
     expect(cabinetSkins).toHaveLength(0);
     expect(productFronts).toHaveLength(0);
     expect(selectionHitboxes).toHaveLength(1);
@@ -10086,16 +10086,12 @@ describe("interactive 3D room scene helpers", () => {
     const chassisBounds = new THREE.Box3().setFromObject(chassis!);
     const cooktopBounds = new THREE.Box3().setFromObject(cooktopSurface!);
     const backguardBounds = new THREE.Box3().setFromObject(backguard!);
-    const footBounds = feet.reduce(
-      (bounds, foot) => bounds.union(new THREE.Box3().setFromObject(foot)),
-      new THREE.Box3().makeEmpty(),
-    );
-    expect(footBounds.min.y).toBeCloseTo(0, 8);
-    expect(footBounds.max.y).toBeCloseTo(chassisBounds.min.y, 6);
+    // Slide-in look: no legs, the chassis runs down to 1/2 inch above the floor.
+    expect(chassisBounds.min.y).toBeCloseTo(0.5 / 12, 6);
     expect(cooktopBounds.max.y).toBeCloseTo(36 / 12, 6);
     expect(backguardBounds.max.y).toBeCloseTo(47 / 12, 6);
     expect(backguard!.userData.rangeBackguardTopIn).toBe(47);
-    expect(chassis!.userData.rangeFloorClearanceIn).toBeGreaterThan(0);
+    expect(chassis!.userData.rangeFloorClearanceIn).toBeCloseTo(0.5, 6);
   });
 
   it("renders a selected Black Gas Range with a black chassis and five visible gas controls", () => {
