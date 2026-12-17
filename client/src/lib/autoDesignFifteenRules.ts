@@ -171,7 +171,57 @@ export type AutoDesignIntake = {
   preferences: PreferenceId[];
   islandOrPeninsula: IslandOrPeninsula;
   peninsulaSide: "left" | "right" | null;
+  /**
+   * Island options (Tom, Dec 16 2026): "How do you want your island? Do you want
+   * a cooktop in the island?" null means not answered: an oven cabinet makes
+   * yes the default, otherwise no. The customer's answer always wins.
+   * Optional so older saved answers and callers keep working.
+   */
+  islandCooktop?: boolean | null;
+  /** Cabinets on both island faces when there is room. null means yes (Tom, Dec 16 2026). */
+  islandBothSides?: boolean | null;
 };
+
+/**
+ * True when a tall pick is an oven cabinet. The dialog only sees the picked
+ * master codes (for example "O339624" or "UOC3390(O339024)"), so this reads the
+ * oven code families and the word "oven".
+ */
+export function tallPickIncludesOvenCabinet(summaryOrCodes: string | readonly string[] | null | undefined): boolean {
+  if (!summaryOrCodes) return false;
+  const text = typeof summaryOrCodes === "string" ? summaryOrCodes : summaryOrCodes.join(", ");
+  if (/\boven\b/i.test(text)) return true;
+  return text
+    .split(/[\s,;()—-]+/)
+    .some((token) => /^(?:U?OC|O|OV|TO[SD]|WO|DO)\d{2,}/i.test(token.trim()));
+}
+
+/**
+ * Tom, Dec 16 2026: "If you have an oven cabinet put in there, you're not gonna
+ * have a range most likely. You're gonna have a cooktop in the island."
+ * Only an island can take the cooktop. The customer's answer wins; when they
+ * have not answered, an oven cabinet makes the cooktop the default.
+ */
+export function resolvedIslandCooktop(
+  intake: AutoDesignIntake | null | undefined,
+  ovenCabinetChosen: boolean,
+): boolean {
+  if (!intake || intake.islandOrPeninsula !== "island") return false;
+  if (intake.islandCooktop === true || intake.islandCooktop === false) return intake.islandCooktop;
+  return ovenCabinetChosen;
+}
+
+/** The island answers the build uses, or null when no island was picked. */
+export function resolvedIslandOptions(
+  intake: AutoDesignIntake | null | undefined,
+  ovenCabinetChosen: boolean,
+): { cooktop: boolean; bothSides: boolean } | null {
+  if (!intake || intake.islandOrPeninsula !== "island") return null;
+  return {
+    cooktop: resolvedIslandCooktop(intake, ovenCabinetChosen),
+    bothSides: intake.islandBothSides !== false,
+  };
+}
 
 export function emptyAutoDesignIntake(): AutoDesignIntake {
   return {
@@ -185,6 +235,8 @@ export function emptyAutoDesignIntake(): AutoDesignIntake {
     preferences: [],
     islandOrPeninsula: "none",
     peninsulaSide: null,
+    islandCooktop: null,
+    islandBothSides: null,
   };
 }
 
@@ -841,7 +893,9 @@ export function fifteenRuleFindings(input: {
       prefFindings.push({
         id: "island" as PreferenceId,
         label: "Island",
-        detail: "Island: a measured island is placed on the floor with a 42 in work aisle to the perimeter counters, built from the same source-priced base rows. Adjust its size and countertop from the island tool.",
+        detail: "Island: a measured island is placed on the floor with a 42 in work aisle to the perimeter counters, built from the line's kitchen base cabinets only (never vanities). When the floor has room for two base depths, cabinets go on both faces."
+          + (intake.islandCooktop === true ? " The customer asked for a cooktop in the island, so it sits on a cooktop base there and the wall gets no range." : "")
+          + " Adjust its size and countertop from the island tool.",
       });
     }
     for (const pf of prefFindings) {

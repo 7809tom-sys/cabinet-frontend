@@ -16,6 +16,7 @@ import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFiller
 import { formatFillerInches } from "./autoDesignFillerConsolidation";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
+import { isVanityCabinetRow } from "./kitchenBaseEligibility";
 import { autoDesignFillerMaxIn } from "./autoDesignSeamFillers";
 import {
   WALL_OPENING_CLEARANCE_IN,
@@ -57,7 +58,9 @@ function widthOf(row: { width?: string | number | null }): number {
 function sellable(row: DesignCabinet, layer: "base" | "wall"): boolean {
   if (row.id <= 0) return false;
   if (layer === "wall") return row.placement === "wall" && widthOf(row) >= 9 && !/filler|scribe|panel|hood|bridge/i.test(`${row.masterCode} ${row.description} ${row.subCategory ?? ""}`);
+  // Kitchen bases only: a 48 in gap is never closed with a VSD48 vanity (Tom, Dec 1 2026).
   return (row.placement === "base" || !row.placement) && widthOf(row) >= 9
+    && !isVanityCabinetRow(row)
     && !/filler|scribe|panel|corner|lazy|susan|blind|sink|SB\d/i.test(`${row.masterCode} ${row.description} ${row.subCategory ?? ""}`);
 }
 

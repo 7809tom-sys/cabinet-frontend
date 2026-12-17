@@ -1,5 +1,6 @@
 import { dim, type DesignCabinet } from "./design";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
+import { isVanityCabinetRow, type KitchenEligibilityRow } from "./kitchenBaseEligibility";
 
 /** Short answers the customer can pick before auto-design. Saving does not require one. */
 export const KITCHEN_USE_OPTIONS = [
@@ -125,6 +126,7 @@ export function preferDrawerBasesBesideRange<T extends DrawerItem>(
   const swap = (item: T): T => {
     if (item.isFiller) return item;
     const drawer = catalog.find((candidate) => isDrawerBaseCatalog(candidate)
+      && !isVanityCabinetRow(candidate as unknown as KitchenEligibilityRow)
       && Math.abs(dim(candidate.width as string | null | undefined, Number(candidate.width) || 0) - item.width) <= 0.05);
     return drawer ? { ...item, cabinet: drawer } : item;
   };
@@ -138,6 +140,8 @@ export function preferDrawerBasesBesideRange<T extends DrawerItem>(
 /** A three-drawer base: no doors, three drawers (3DB##, DB##). */
 export function isThreeDrawerBaseCatalog(item: CatalogLike): boolean {
   if (!isDrawerBaseCatalog(item)) return false;
+  // A vanity drawer base (3VDB##) is never a kitchen drawer base (Tom, Dec 1 2026).
+  if (isVanityCabinetRow(item as unknown as KitchenEligibilityRow)) return false;
   if ((item.placement ?? "base") !== "base") return false;
   const code = `${item.masterCode ?? ""}`.toUpperCase();
   return /^(?:3DB|DB)-?\d+$/.test(code) || ((item.numberOfDrawers ?? 0) === 3 && /^[A-Z0-9-]*DB/.test(code) && !/FH|TCPO|PO/.test(code));
