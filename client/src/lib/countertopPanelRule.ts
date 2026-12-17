@@ -11,8 +11,11 @@
  * cabinet or a panel.
  */
 import {
+  DISHWASHER_FORTY_FIVE_PANEL_REASON,
+  DISHWASHER_RUN_END_PANEL_REASON,
   cabinetWall,
   countertopSurfaces,
+  isHandPlacedDishwasherReturnPanel,
   isPanelItem,
   placedFootprint,
   wallRunSpan,
@@ -58,6 +61,11 @@ function overlapArea(a: Rect, b: Rect): number {
  */
 export function isCountertopBearingPanel(panel: PlacedCabinet, room: RoomData): boolean {
   if (!isPanelItem(panel)) return false;
+  // Tom, Dec 16 2026: the dishwasher panel is treated as a cabinet, so the top runs over it,
+  // at a run end, at a 45-degree turn, and for a hand-placed DWR.
+  if (panel.autoPlacedReason === DISHWASHER_RUN_END_PANEL_REASON
+    || panel.autoPlacedReason === DISHWASHER_FORTY_FIVE_PANEL_REASON
+    || isHandPlacedDishwasherReturnPanel(panel)) return true;
   const wall = cabinetWall(panel, room);
   const along = wall ? wallRunSpan(panel, wall, room) : Number(panel.width) || 0;
   return along > 0 && along <= DISHWASHER_PANEL_MAX_WIDTH_IN + 0.05;

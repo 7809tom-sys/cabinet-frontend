@@ -13729,6 +13729,28 @@ export function unifiedFortyFivePeninsulaCountertopSurfaces(
 }
 
 /**
+ * A dishwasher return panel (DWR) a person placed by hand. It is the narrow board the top sits on
+ * (at most 6 inches wide); a refrigerator, wall, tall, or decorative end panel, and every wide
+ * base end panel, still stops the slab at its face.
+ */
+export function isHandPlacedDishwasherReturnPanel(p: {
+  masterCode?: string | null;
+  description?: string | null;
+  subCategory?: string | null;
+  category?: string | null;
+  width?: number | string | null;
+  depth?: number | string | null;
+}): boolean {
+  if (!isPanelItem(p)) return false;
+  const text = ((p.category ?? '') + ' ' + (p.subCategory ?? '') + ' ' + (p.description ?? '')).toLowerCase();
+  if (/refrigerator|fridge|\bwall\b|\btall\b|decorative/.test(text)) return false;
+  const code = (p.masterCode ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/DWR/.test(code) && !/dishwasher\s*(?:return|end|side)?\s*panel/.test(text)) return false;
+  const faces = [Number(p.width), Number(p.depth)].filter((value) => Number.isFinite(value) && value > 0);
+  return faces.length > 0 && Math.min(...faces) <= 6;
+}
+
+/**
  * Compute the visible countertop surfaces for a layout. Every base cabinet gets
  * a slab the width of the cabinet and the standard countertop depth, pinned to
  * the wall the cabinet sits on (so the overhang projects into the room). The
@@ -13750,6 +13772,8 @@ export function unifiedFortyFivePeninsulaCountertopSurfaces(
 // Tall cabinets and appliances are already excluded by the placement check.
 export function bearsCountertop(p: {
 	  placement: Placement;
+	  width?: number | string | null;
+	  depth?: number | string | null;
 	  category?: string | null;
 	  masterCode?: string | null;
 	  description?: string | null;
@@ -13778,7 +13802,12 @@ export function bearsCountertop(p: {
   // Tom: the DWP is the dishwasher panel, about 3 inches wide on the exposed side,
   // and the counter sits ON it. That is the only panel that bears a counter - a
   // taller or larger panel stops the slab at its face.
-  if (p.autoPlacedReason === DISHWASHER_RUN_END_PANEL_REASON) {
+  // Tom, voice, Dec 16 2026: "treat it as a cabinet, so countertop goes on top of a dishwasher panel" -
+  // the auto-placed panel at a run end AND at a 45-degree turn, and a hand-placed dishwasher return
+  // panel (DWR), all carry the top, exactly as the cabinet beside them does.
+  if (p.autoPlacedReason === DISHWASHER_RUN_END_PANEL_REASON
+    || p.autoPlacedReason === DISHWASHER_FORTY_FIVE_PANEL_REASON
+    || isHandPlacedDishwasherReturnPanel(p)) {
     const panelHeight = Number(p.height);
     return !Number.isFinite(panelHeight) || panelHeight <= STD.BASE_HEIGHT + 4;
   }
