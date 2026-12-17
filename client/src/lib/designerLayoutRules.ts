@@ -1083,6 +1083,8 @@ export function applyDesignerLayoutRules(input: {
    * a caller that has already exhausted real cabinets, may pass true.
    */
   allowAutoFillers?: boolean;
+  /** Measured build only: keep filling the refrigerator-to-panel 1/2" in mid-build passes (the last step clears it). */
+  fillFridgeClearance?: boolean;
 }): DesignerLayoutRuleResult {
   let placed = normalizeOverApplianceWallMounts(normalizeGlassStackersToParentFronts(
     normalizeStandardWallMounts(
@@ -1144,6 +1146,7 @@ export function applyDesignerLayoutRules(input: {
     fillers: input.fillers,
     makeUid: input.makeUid,
     styleId: input.styleId,
+    fillFridgeClearance: input.fillFridgeClearance,
   });
   placed = narrowGaps.placed;
   const sinks = normalizeSinkFixturesToBases([...(input.sinks ?? [])], placed, input.room);

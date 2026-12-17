@@ -11,6 +11,7 @@ import {
   applyBridgeAreaFillerRule, buildBridgeHalfInchFillers, isBridgeAreaFiller, isBridgeHalfInchFiller, seatRequiredBridgeFillers,
 } from "./bridgeHalfInchFillers";
 import { isCombinedSmallFiller } from "./fillerBilling";
+import { isFridgePanelOutsideFiller } from "./autoDesignFridgePanelOutsideFiller";
 
 /**
  * Rich's bridge filler rule (Tom, Nov 19 2026): a 1/2" filler on each side of every bridge over a refrigerator, in
@@ -110,18 +111,21 @@ describe("bridge 1/2 inch fillers: Auto Design, standard flow", () => {
   it("allows no other wall-level filler in the bridge area", () => {
     const bridge = span(bridgeOf(placed), room);
     const stray = topWall(placed, room).filter((item) => item.placement === "wall" && isFillerItem(item) && !isPanelItem(item) && !isBridgeAreaFiller(item)
+      && !isFridgePanelOutsideFiller(item) // Tom, Dec 16 2026: the 1/2" filler on the outside of the fridge panel is the one allowed neighbour
       && item.fillerContinuousVertical !== true
       && span(item, room).end >= bridge.start - 3.5 && span(item, room).start <= bridge.end + 3.5);
     expect(stray).toEqual([]);
   });
 
-  it("at a wall-end refrigerator keeps only the open-side board and the panel stands beyond it", () => {
+  // Tom, Dec 16 2026 (9:29 PM CT): "a fridge cabinet should have a 1/2 inch filler on both sides ... so the opening is 37 inch". At a
+  // wall-end refrigerator the bridge, the refrigerator and the panel therefore stand 1/2" off the wall and the wall side gets its board too.
+  it("at a wall-end refrigerator keeps a board on BOTH sides (37 in opening, 1/2 in off the wall) and the panel stands beyond it", () => {
     const wallRoom = roomFor(144);
     const wallEnd = run(false, 21, 100, 144).placed as PlacedCabinet[];
     const bridge = span(bridgeOf(wallEnd), wallRoom);
-    expect(bridge.start).toBeCloseTo(0, 3);
+    expect(bridge.start).toBeCloseTo(0.5, 3);
     expect(junctionBoard(wallEnd, wallRoom, "right")).toBeTruthy();
-    expect(wallEnd.filter(isBridgeHalfInchFiller).map((item) => item.refrigeratorAssemblyRole)).toEqual(["bridge-right-filler"]);
+    expect(wallEnd.filter(isBridgeHalfInchFiller).map((item) => item.refrigeratorAssemblyRole).sort()).toEqual(["bridge-left-filler", "bridge-right-filler"]);
     const panel = span(wallEnd.find((item) => item.refrigeratorAssemblyRole === "right-panel")!, wallRoom);
     expect(panel.start).toBeCloseTo(bridge.end + 0.5, 3);
   });

@@ -89,6 +89,7 @@ import { placeSinkBridges } from "./autoDesignSinkBridge";
 import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
+import { seatFridgePanelOutsideFillers } from "./autoDesignFridgePanelOutsideFiller";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
 import { applySinkFlankingWallHinges, ensureSingleDoorBase, pairAdjacentSingleDoorHandles, normalizeUpperHeights } from "./designerFaceRules";
@@ -2074,6 +2075,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
     // Owner rule: filler is the last resort, never automatic. Real cabinets first
     // (shared pass below), and no end-of-run filler at all.
     allowAutoFillers: false,
+    fillFridgeClearance: true,
   });
   working = baseRules.placed;
   // The shared "real cabinets before filler" pass runs on EVERY wall and both
@@ -2240,6 +2242,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
     // The automatic small-gap pass is off for the whole measured build: filler is
     // the last resort, and a run closes with one board at most (below).
     allowAutoFillers: false,
+    fillFridgeClearance: true,
   });
   working = capAutoDesignFillerWidth(finishedRules.placed);
   const finalBlindFillers = ensureRequiredBlindCornerBaseFillers({
@@ -3138,6 +3141,24 @@ function runAutoDesignLayoutOnce(rawArgs: {
     if (guard.changed && !hasPreference(input.intake, "budget-friendly")) working = guard.placed;
     notes.push(...guard.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...guard.findings);
+  }
+  // Tom, voice, Dec 16 2026 (9:23 and 9:25 PM CT): at a refrigerator end panel the run is cabinet | 1/2" filler | panel |
+  // 1/2" open clearance | refrigerator, on the base row and the upper row. Last, so no pass above re-tiles it away.
+  if (refrigerator && !budgetFriendly && !hasPreference(input.intake, "budget-friendly")) {
+    const outside = seatFridgePanelOutsideFillers({ placed: working, room, fillers: catalogFillers, styleId: args.styleId, makeUid, lockedUids: new Set(fixedAnchorUids), wallLabelOf: (wallId) => wallNames[wallId] ?? null });
+    working = outside.placed;
+    notes.push(...outside.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...outside.findings);
+    // The wall-side 1/2" move can complete the 37" opening the earlier measure found short: drop the stale finding.
+    const openingBridge = working.find((item) => item.refrigeratorAssemblyRole === "bridge");
+    if (openingBridge) {
+      const openingNow = working
+        .filter((item) => isBridgeHalfInchFiller(item) && item.fillerForCabinetUid === openingBridge.uid)
+        .reduce((sum, board) => sum + (Number(board.width) || 0), Number(openingBridge.width) || 0);
+      if (Math.abs(openingNow - FRIDGE_OPENING_TARGET_IN) <= 0.05) {
+        for (let i = reviewFindings.length - 1; i >= 0; i -= 1) if (reviewFindings[i]!.code === "refrigerator-opening-not-37") reviewFindings.splice(i, 1);
+      }
+    }
   }
   // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
   // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the

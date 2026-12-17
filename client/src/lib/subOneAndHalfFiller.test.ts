@@ -135,7 +135,17 @@ describe("filler height beside a refrigerator end panel (Tom, Dec 10 2026: base 
     expect(result.skipped).toHaveLength(0);
   });
 
-  it("cuts the 1/2 in board between the panel and the refrigerator to 34.5 in so it clears the bridge board above", () => {
+  // Tom, Dec 16 2026 (9:23 PM CT): the base row's 1/2" between the panel and the refrigerator is the refrigerator clearance and
+  // stays OPEN, so the plan commit (default) leaves it. The measured build's mid-build passes still pass fillFridgeClearance.
+  it("leaves the 1/2 in between the panel and the refrigerator open on the base row (the refrigerator clearance)", () => {
+    const panel = panelAt(0);
+    const fridge = box({ uid: "fridge", masterCode: "FRIDGE-36", width: 36, placement: "appliance", category: "Appliance", height: 70 }, 1.25);
+    const result = fillGapsUnderOneAndAHalf({ placed: [panel, fridge], room, fillers: fillerStock, makeUid: () => "fill-seam", styleId: 1 });
+    expect(result.placed.find((item) => item.uid === "fill-seam")).toBeUndefined();
+    expect(result.skipped).toHaveLength(0);
+  });
+
+  it("mid-build (fillFridgeClearance) still cuts that 1/2 in board to 34.5 in; the build lifts it out as its last step", () => {
     const panel = panelAt(0);
     const fridge = box({ uid: "fridge", masterCode: "FRIDGE-36", width: 36, placement: "appliance", category: "Appliance", height: 70 }, 1.25);
     const boardSpot = wallPlacementAt(0.75, 0.5, 24, "top", room);
@@ -144,7 +154,7 @@ describe("filler height beside a refrigerator end panel (Tom, Dec 10 2026: base 
       placement: "wall", ...boardSpot, width: 0.5, depth: 24, height: 24, mountBottom: 72, rotation: boardSpot.rotation,
       refrigeratorAssemblyRole: "bridge-left-filler", refrigeratorAssemblyId: "fridge",
     } as PlacedCabinet;
-    const result = fillGapsUnderOneAndAHalf({ placed: [panel, fridge, bridgeBoard], room, fillers: fillerStock, makeUid: () => "fill-seam", styleId: 1 });
+    const result = fillGapsUnderOneAndAHalf({ placed: [panel, fridge, bridgeBoard], room, fillers: fillerStock, makeUid: () => "fill-seam", styleId: 1, fillFridgeClearance: true });
     const filler = result.placed.find((item) => item.uid === "fill-seam");
     expect(filler).toBeTruthy();
     expect(filler?.height).toBe(34.5);

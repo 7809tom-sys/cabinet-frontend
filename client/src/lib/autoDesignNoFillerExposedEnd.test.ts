@@ -112,24 +112,26 @@ describe("Auto Design: no filler on an exposed end of a run (Tom, Dec 16 2026, 6
 });
 
 describe("Auto Design: the run ends open at a window when the leftover has no legal seat (Tom, Dec 16 2026, 9:02 PM CT)", () => {
-  // Tom: "Leave the 2.75 in open at the window." Refrigerator on Wall 3, window on Wall 3 at 70 in: the uppers are
-  // W361224 | 1/2 in fridge filler | REPV panel | W2730, and the 2.75 in that no stock size fills cannot sit beside
-  // the refrigerator panel (Nov 18 rule) or face the window (Dec 16 rule). It is simply left open at the window.
+  // Tom: "Leave the 2.75 in open at the window." Refrigerator on Wall 3, window on Wall 3 at 70 in. Updated for Tom's fridge rule of
+  // Dec 16 2026 (9:23-9:29 PM CT): a 1/2 in board on BOTH sides of the bridge (a 37 in opening, the refrigerator 1/2 in off the wall),
+  // and a 1/2 in filler on the OUTSIDE of the refrigerator panel: F342 | W361224 | F342 | REPV | F342 | W2730. The 1/2 in clearance
+  // between the panel and the refrigerator stays open on the base row. What no stock size fills is still left open at the window.
   const openings = [
     { uid: "door", kind: "door", label: "Door", side: "left", offset: 40, width: 32, height: 80, sill: 0 },
     { uid: "win", kind: "window", label: "Window", side: "bottom", offset: 70, width: 36, height: 42, sill: 42 },
   ] as WallOpening[];
-  it("fridge-wall window U-shape: W361224 | 1/2 in filler | W2730 | open gap at the window, no warning", () => {
+  it("fridge-wall window U-shape: F342 | W361224 | F342 | REPV | F342 | W2730 | open gap at the window, no warning", () => {
     const { run, room } = build(openings, 48, "Wall 3");
     const committed = normalizeInstalledFillersToAdjacentCabinets(run.placed, room);
     const uppers = committed.filter((item) => cabinetWall(item, room) === "bottom" && (item.placement === "wall" || item.placement === "tall"))
       .map((item) => ({ code: item.masterCode, start: wallRunOffset(item, "bottom", room), end: wallRunOffset(item, "bottom", room) + wallRunSpan(item, "bottom", room) }))
       .sort((a, b) => a.start - b.start);
     const fridgeSide = uppers.filter((item) => item.end <= 70);
-    expect(fridgeSide.map((item) => item.code)).toEqual(["W361224", "F342", "REPV2496", "W2730"]);
-    expect(fridgeSide[1].end - fridgeSide[1].start).toBeCloseTo(0.5, 2); // the fridge-rule 1/2 in filler stays
-    expect(fridgeSide[3].end).toBeCloseTo(64.25, 2); // the run ends 2.75 in + 3 in casing short of the window
-    expect(uppers.some((item) => item.start < 70 - 0.05 && item.end > 64.25 + 0.05)).toBe(false); // nothing in the gap
+    expect(fridgeSide.map((item) => item.code)).toEqual(["F342", "W361224", "F342", "REPV2496", "F342", "W2730"]);
+    for (const index of [0, 2, 4]) expect(fridgeSide[index].end - fridgeSide[index].start).toBeCloseTo(0.5, 2); // the fridge-rule 1/2 in boards stay (wall side, panel side, outside of the panel)
+    expect(fridgeSide[1].start).toBeCloseTo(0.5, 2); // the bridge (and the refrigerator) stand 1/2 in off the wall
+    expect(fridgeSide[5].end).toBeCloseTo(65.25, 2); // the run ends 1 in short of where it did (the 1/2 in wall board and the 1/2 in panel board), still open at the window
+    expect(uppers.some((item) => item.start < 70 - 0.05 && item.end > 65.25 + 0.05)).toBe(false); // nothing in the gap
     expect(describeFillers(fillersOnExposedEnds(committed, room, run.openings))).toEqual([]);
     expect(run.reviewFindings.filter((finding) => finding.ruleId === "no-filler-exposed-end" || finding.ruleId === "no-blank-run-gap")).toEqual([]);
   });
