@@ -70,7 +70,7 @@ const STEP_IN = 0.25;
 const MAX_COMBOS = 20000;
 const STANDARD_WALLS: WallSide[] = ["top", "right", "bottom", "left"];
 
-type EndKind = "wall-end" | "opening" | "fridge" | "tall" | "cabinet" | "bridge" | "panel" | "inside-corner";
+type EndKind = "wall-end" | "open-end" | "opening" | "fridge" | "tall" | "cabinet" | "bridge" | "panel" | "inside-corner";
 
 /**
  * Tom, Dec 16 2026 (HARD RULE, call 5:27 PM CT): a filler never sits next to the range on the
@@ -119,7 +119,7 @@ type SegmentPlan = {
   leftover: number;
   leftoverAt: "start" | "end";
   score: number;
-  kind: "friendly" | "cabinet" | "bridge" | "panel" | "none";
+  kind: "friendly" | "cabinet" | "bridge" | "panel" | "exposed" | "none";
   keepOpen?: boolean;
 };
 
@@ -217,6 +217,19 @@ function kindOf(p: PlacedCabinet): EndKind {
   return "cabinet";
 }
 
+/** A strip that touches this faces nothing: a doorway or window, a peninsula tip, a run with no wall at its end. */
+function faceless(kind: EndKind): boolean {
+  return kind === "opening" || kind === "open-end";
+}
+
+/** The run's end at "at" meets no room wall (a peninsula tip, or a wall with no joined wall beyond it). */
+function isOpenRunEnd(wallId: string, at: "start" | "end", room: RoomData): boolean {
+  const frame = wallRunFrame(wallId, room);
+  if (!frame) return false;
+  if (frame.kind === "peninsula") return true;
+  return wallRunJoinAt(frame, at, room) == null;
+}
+
 function friendly(kind: EndKind): boolean {
   return kind === "wall-end" || kind === "opening" || kind === "fridge" || kind === "tall";
 }
@@ -232,6 +245,10 @@ function stripScore(width: number, a: EndKind, b: EndKind): { score: number; kin
   }
   // Worse than a panel-outside board, so leftover prefers the fridge even when
   // the only other seat is beside a refrigerator panel.
+  // Tom, Dec 16 2026, 6:31 PM CT: never a filler on an exposed side, outside the cabinet, facing nothing.
+  // A strip against a doorway, a window or an open run end is the worst seat; it is only used (and then
+  // left unseated, named in the notes) when no stock width closes the run.
+  if (faceless(a) || faceless(b)) return { score: base + 20000 + width * 5000, kind: "exposed" };
   if (a === "inside-corner" || b === "inside-corner") {
     return { score: base + 5000 + width * 2000, kind: "cabinet" };
   }
@@ -453,9 +470,9 @@ function buildRow(input: {
     merged.push(b);
   }
   const ends: Boundary[] = [
-    { start: runStart - 1, end: runStart, kind: isInsideCornerEnd(wallId, "start", room, input.runWallIds) ? "inside-corner" : "wall-end", item: null },
+    { start: runStart - 1, end: runStart, kind: isInsideCornerEnd(wallId, "start", room, input.runWallIds) ? "inside-corner" : isOpenRunEnd(wallId, "start", room) ? "open-end" : "wall-end", item: null },
     ...merged.filter((b) => b.end > runStart + EPS && b.start < runEnd - EPS),
-    { start: runEnd, end: runEnd + 1, kind: isInsideCornerEnd(wallId, "end", room, input.runWallIds) ? "inside-corner" : "wall-end", item: null },
+    { start: runEnd, end: runEnd + 1, kind: isInsideCornerEnd(wallId, "end", room, input.runWallIds) ? "inside-corner" : isOpenRunEnd(wallId, "end", room) ? "open-end" : "wall-end", item: null },
   ];
   const segments: Segment[] = [];
   for (let i = 0; i + 1 < ends.length; i += 1) {
@@ -670,6 +687,13 @@ export function applyMinimumFiller(input: {
         });
         if (plan.keepOpen) {
           if (plan.leftover >= MINIMUM_FILLER_NOISE_IN) layerInches += plan.leftover;
+          return;
+        }
+        if (plan.leftover >= MINIMUM_FILLER_NOISE_IN && plan.kind === "exposed") {
+          // No legal seat: a strip here would face nothing. Left unseated; the guard names it.
+          const note = `Minimum filler: the ${formatFillerInches(plan.leftover)} left on ${label} (${layer === "wall" ? "wall" : "base"} row) has no seat that is not an exposed end, so no filler is placed (Tom, Dec 16 2026).`;
+          wallChanges.push({ wallId: side, layer, kind: "gap-open", uid: "", from: "", to: "", widthIn: plan.leftover, note });
+          layerInches += plan.leftover;
           return;
         }
         if (plan.leftover >= MINIMUM_FILLER_NOISE_IN) {
