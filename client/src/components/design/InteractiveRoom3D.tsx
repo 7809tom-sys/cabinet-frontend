@@ -117,7 +117,7 @@ import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
 import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
-import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodCanvas, photoWoodPositionUvs, photoWoodSampleInches, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodPositionUvs, pieceGrainCanvas, plainWoodMemberGrain, STRAIGHT_WOOD_TILE_IN, straightWoodCanvas, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -1086,11 +1086,13 @@ export function applyLoadedWoodPanelGrain(
   image: CanvasImageSource & { width: number; height: number },
   options?: { drawersOnly?: boolean; photoWood?: boolean },
 ): boolean {
-  const sample = options?.photoWood ? photoWoodSampleInches(image.width, image.height) : woodPanelSampleInches(image.width, image.height);
-  // The door photograph is one real door. Tile its flat panel at that inch
-  // size, without mirroring, so a small knot stays small.
-  const photoBoard = options?.photoWood ? photoWoodCanvas(image) : null;
-  const photoMap = photoBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(photoBoard)) : null;
+  const sample = options?.photoWood ? STRAIGHT_WOOD_TILE_IN : woodPanelSampleInches(image.width, image.height);
+  // Seamless straight grain in the photo's pale color. Doors and drawers may
+  // carry one small knot; the box, frames, and sides stay clean.
+  const cleanBoard = options?.photoWood ? straightWoodCanvas(image, false) : null;
+  const knotBoard = options?.photoWood ? straightWoodCanvas(image, true) : null;
+  const cleanMap = cleanBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(cleanBoard)) : null;
+  const knotMap = knotBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(knotBoard)) : null;
   const evenBoard = options?.photoWood ? null : evenStainGrainCanvas(image);
   const evenMap = evenBoard ? configureLargeFaceGrainMap(new THREE.CanvasTexture(evenBoard)) : null;
   const flatBoards = {
@@ -1128,19 +1130,26 @@ export function applyLoadedWoodPanelGrain(
     // when the door photograph was never assigned, so a rail crop cannot remain.
     const sideGrain = material.userData?.dlcSideGrain ? null : exposedCabinetSideGrain(userData);
     if (!plain && !doorCenter && !drawerFace && !slabFront && !sideGrain && !material.userData?.centerPanelGrain) return;
-    if (photoMap && ((slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace)) {
+    const woodFace = (slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace;
+    if ((cleanMap || knotMap) && woodFace) {
       const along = drawerFace || plain === "horizontal" || sideGrain === "horizontal";
-      const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9 + mesh.position.z * 1.3) % 1;
+      const sparseKnot = Boolean(drawerFace || slabFront || doorCenter);
+      const map = sparseKnot ? knotMap ?? cleanMap : cleanMap ?? knotMap;
+      if (!map) return;
+      const world = mesh.getWorldPosition(new THREE.Vector3());
+      const salt = ((world.x * 17.3 + world.y * 9.7 + world.z * 13.1) % 1 + 1) % 1;
       index += 1;
       const previousGeometry = mesh.geometry;
       mesh.geometry = applyPhotoWoodUv(previousGeometry, along ? "along-length" : "vertical", sample, salt);
       if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
       const next = material.clone();
-      next.map = photoMap;
+      next.map = map;
       applyPhotographWoodTone(next);
       next.userData = {
         ...next.userData,
         photographWoodGrain: true,
+        straightWoodGrain: !sparseKnot,
+        sparseWoodKnot: sparseKnot,
         centerPanelGrain: true,
         woodPanelSampleIn: sample,
       };
