@@ -27,7 +27,7 @@
 
 @media (min-width: 1280px) {
   [data-designer-route="true"] [data-testid="site-toolbar-row"] {
-    min-height: 3rem;
+    min-height: 3.75rem;
     flex-wrap: nowrap;
     padding-block: 0;
   }
@@ -66,7 +66,7 @@
     max-width: none;
     margin-inline: 0;
     padding-inline: 0.5rem;
-    min-height: 2.25rem;
+    min-height: 3.75rem;
     flex-wrap: nowrap;
     padding-block: 0;
   }
@@ -93,7 +93,7 @@
     max-width: none;
     margin-inline: 0;
     padding-inline: 1rem;
-    min-height: 2.25rem;
+    min-height: 3.75rem;
     flex-wrap: nowrap;
   }
 
@@ -116,13 +116,13 @@
 
 /* Designer: the site header is one slim row so the room gets the screen. */
 [data-designer-route="true"] [data-testid="site-toolbar-row"] {
-  min-height: 2.25rem;
+  min-height: 3.75rem;
   padding-block: 0;
   row-gap: 0;
 }
 
 [data-designer-route="true"] [data-testid="site-toolbar-logo"] img {
-  height: 2.5rem;
+  height: 3.5rem;
   width: auto;
 }
 
@@ -144,7 +144,7 @@
 }
 
 [data-site-header] .slide-up {
-  max-height: calc(100dvh - max(0px, env(safe-area-inset-top, 0px)) - 3.5rem);
+  max-height: calc(100dvh - max(0px, env(safe-area-inset-top, 0px)) - 6.5rem);
   overflow-y: auto;
   padding-left: max(0px, env(safe-area-inset-left, 0px));
   padding-right: max(0px, env(safe-area-inset-right, 0px));

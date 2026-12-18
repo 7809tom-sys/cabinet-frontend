@@ -186,7 +186,7 @@ export default function DesignPresentation() {
   }
 
   const siteName = branding?.siteName || "Old Guys Cabinetry";
-  const logoUrl = branding?.logoUrl || "/logo-256.png";
+  const logoUrl = branding?.logoUrl || "/logo-512.png";
   const primaryColor = branding?.primaryColor || "#1a2b4a";
 
   return (
@@ -237,7 +237,7 @@ export default function DesignPresentation() {
           <div className="flex items-center justify-between border-b-2 pb-4 mb-6" style={{ borderColor: primaryColor }}>
             <div className="flex items-center gap-3">
               {logoUrl && (
-                <img src={logoUrl} alt={siteName} className="h-12 w-auto object-contain" />
+                <img src={logoUrl} alt={siteName} className="h-24 w-auto object-contain" />
               )}
               <div>
                 <h1 className="text-2xl font-bold" style={{ color: primaryColor }}>{siteName}</h1>

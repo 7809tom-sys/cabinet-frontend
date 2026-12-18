@@ -16,7 +16,7 @@ export function SiteFooter() {
           {/* Brand + Contact */}
           <div>
             <div className="mb-3">
-              <SiteBrandLogo imgClassName="h-24 w-auto object-contain" />
+              <SiteBrandLogo imgClassName="h-36 w-auto object-contain sm:h-40" />
             </div>
             <p className="text-sm leading-relaxed mb-4">
               {t("home_footer_blurb")}

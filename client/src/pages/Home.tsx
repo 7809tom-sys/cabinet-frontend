@@ -1005,7 +1005,7 @@ function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-8 mb-10">
           <div className="col-span-2 md:col-span-1">
             <div className="mb-3">
-              <SiteBrandLogo imgClassName="h-24 w-auto object-contain" />
+              <SiteBrandLogo imgClassName="h-36 w-auto object-contain sm:h-40" />
             </div>
             <p className="text-sm leading-relaxed">
               {t("home_footer_blurb")}

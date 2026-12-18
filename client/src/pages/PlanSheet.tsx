@@ -96,7 +96,7 @@ export default function PlanSheet() {
           <div className="flex items-start justify-between gap-4 border-b-2 border-[var(--color-navy)] pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <SiteBrandLogo imgClassName="h-16 w-auto object-contain" />
+                <SiteBrandLogo imgClassName="h-28 w-auto object-contain" />
               </div>
               <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("ps_worksheet")}

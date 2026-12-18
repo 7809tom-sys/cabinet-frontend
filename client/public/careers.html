@@ -32,7 +32,8 @@
   }
   header .container { display: flex; align-items: center; justify-content: space-between; }
   header a { color: #fff; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; }
-  header img { height: 64px; width: auto; display: block; }
+  header img { height: 80px; width: auto; display: block; }
+  @media (min-width: 640px) { header img { height: 104px; } }
   main { max-width: 720px; margin: 0 auto; padding: 2rem 1rem 4rem; }
   h1 { font-size: 1.75rem; margin: 0 0 0.5rem; }
   .intro { color: var(--text-muted); margin-bottom: 2rem; }
@@ -141,7 +142,7 @@
 
 <header>
   <div class="container">
-    <a href="/" aria-label="Old Guys Cabinetry home"><img src="/logo-160.png" alt="Old Guys Cabinetry" /></a>
+    <a href="/" aria-label="Old Guys Cabinetry home"><img src="/logo-512.png" srcset="/logo-256.png 293w, /logo-512.png 586w, /logo.png 971w" sizes="(max-width: 640px) 96px, 128px" alt="Old Guys Cabinetry" width="586" height="512" /></a>
   </div>
 </header>
 

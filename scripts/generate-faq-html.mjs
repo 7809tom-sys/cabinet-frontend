@@ -103,9 +103,10 @@ const html = `<!DOCTYPE html>
     a:hover { color: var(--navy); }
     header { background: var(--navy); color: #fff; }
     header .bar, footer .inner, main { width: min(880px, calc(100% - 2rem)); margin: 0 auto; }
-    header .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; padding: 0.9rem 0; }
+    header .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; padding: 1rem 0; }
     .logo { color: #fff; text-decoration: none; display: inline-flex; align-items: center; }
-    .logo img { height: 64px; width: auto; display: block; }
+    .logo img { height: 104px; width: auto; display: block; }
+    @media (max-width: 640px) { .logo img { height: 80px; } }
     header nav { display: flex; flex-wrap: wrap; gap: 0.85rem 1.15rem; }
     header nav a { color: rgba(255,255,255,0.88); text-decoration: none; font-size: 0.92rem; }
     header nav a:hover { color: #fff; }
@@ -127,7 +128,7 @@ const html = `<!DOCTYPE html>
 <body>
   <header>
     <div class="bar">
-      <a class="logo" href="/" aria-label="Old Guys Cabinetry home"><img src="/logo-160.png" alt="Old Guys Cabinetry" /></a>
+      <a class="logo" href="/" aria-label="Old Guys Cabinetry home"><img src="/logo-512.png" srcset="/logo-256.png 293w, /logo-512.png 586w, /logo.png 971w" sizes="(max-width: 640px) 96px, 128px" alt="Old Guys Cabinetry" width="586" height="512" /></a>
       <nav aria-label="Primary">
         <a href="/kitchens">Kitchen Packages</a>
         <a href="/styles">Shop by Style</a>

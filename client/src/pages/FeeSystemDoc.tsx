@@ -109,7 +109,7 @@ export default function FeeSystemDoc() {
           <div className="flex items-start justify-between gap-4 border-b-2 border-[var(--color-navy)] pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <SiteBrandLogo imgClassName="h-16 w-auto object-contain" />
+                <SiteBrandLogo imgClassName="h-28 w-auto object-contain" />
               </div>
               <h1 className="mt-3 font-serif text-2xl font-bold">Fee System &amp; Price Ladder</h1>
               <p className="text-sm text-muted-foreground">Internal reference — how every order is priced.</p>
