@@ -463,6 +463,7 @@ import { WallPicker } from "@/components/design/WallPicker";
 import { OpeningSizeEditor } from "@/components/design/OpeningSizeEditor";
 import { DoorAttributesDialog } from "@/components/design/DoorAttributesDialog";
 import { DesignHelp } from "@/components/design/DesignHelp";
+import { canUseMultiUnitBuilder } from "@shared/multiUnitBuilder";
 import { CountertopQuoteDialog } from "@/components/design/CountertopQuoteDialog";
 import { CountertopFabricationSheetActions } from "@/components/design/CountertopFabricationSheetActions";
 import { buildCountertopFabricationSheet, type CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
@@ -19348,6 +19349,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           )}
           <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{t("dt_sh_items", { n: placed.length })}</Badge>
         </div>
+        {canUseMultiUnitBuilder(signedInRole) && !multiUnitContext && (
+          <a
+            href="/multi-unit-builder"
+            data-testid="designer-multi-unit-builder-link"
+            title="Multi-Unit Builder (admin preview)"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 text-[11px] font-semibold text-amber-950 transition-colors hover:bg-amber-100"
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Multi-Unit Builder</span>
+            <span className="sm:hidden">Multi-Unit</span>
+          </a>
+        )}
         {/* Auto-Design sits at the LEFT of the toolbar (Tom, Nov 26 2026). The
             room plan and the door style are already chosen by the time this bar
             is in use, so the measured build is one click away instead of only

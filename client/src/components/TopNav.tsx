@@ -4,6 +4,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { Menu, X, ShoppingCart, ChevronDown, Languages, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { canUseMultiUnitBuilder } from "@shared/multiUnitBuilder";
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useZhCopy } from "@/hooks/useZhCopy";
@@ -150,6 +151,13 @@ export function TopNav() {
   // admin with at least one store still gets the button. A partner keeps using
   // `myReferrals`, and a plain shopper gets neither.
   const isAdminUser = user?.role === "admin" || user?.role === "designer";
+  const canUseMultiUnit = canUseMultiUnitBuilder(user?.role);
+  const visibleMoreLinks = canUseMultiUnit
+    ? MORE_LINKS
+    : MORE_LINKS.filter((link) => link.href !== "/multi-unit-builder");
+  const visibleAllLinks = canUseMultiUnit
+    ? ALL_LINKS
+    : ALL_LINKS.filter((link) => link.href !== "/multi-unit-builder");
   // The generated AppRouter in this checkout does not carry these two affiliate
   // procedures, so they are read through a typed shim — the same approach
   // `lib/crmFormLetterContext` already uses for `myReferrals`. Both are read-only
@@ -196,7 +204,7 @@ export function TopNav() {
   const currentAffiliate = affiliateBrand || affiliateBySlug;
 
   const isActive = (href: string) => location.startsWith(href);
-  const moreActive = [...MORE_LINKS, ...PORTAL_LINKS].some((l) => isActive(l.href));
+  const moreActive = [...visibleMoreLinks, ...PORTAL_LINKS].some((l) => isActive(l.href));
 
   // On affiliate pages, hide internal portals (Supplier Portal, Dealer Portal)
   const visiblePortalLinks = currentAffiliate
@@ -305,7 +313,7 @@ export function TopNav() {
                 className="absolute right-0 top-full mt-1 w-52 rounded-lg border border-border bg-popover shadow-lg py-1 fade-in"
                 onMouseLeave={() => setMoreOpen(false)}
               >
-                {MORE_LINKS.map((link) => (
+                {visibleMoreLinks.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
@@ -470,7 +478,7 @@ export function TopNav() {
       {mobileOpen && (
         <div className="xl:hidden border-t border-border bg-background slide-up">
           <nav className="container py-4 flex flex-col gap-1">
-            {ALL_LINKS.map((link) => (
+            {visibleAllLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
