@@ -18,7 +18,8 @@ const DRIFTWOOD = {
   profileDescription: "1) Style: shaker\n2) Frame: present; cope-and-stick\n3) Rail width and stile width: 3 inches\n4) Panel: recessed flat",
 };
 const VERSA = {
-  id: 600004, approvedVersionId: 780022, approvedOverallScore: 10, approvedRenderConstruction: null,
+  id: 600004, distributorId: 450001, styleCode: "DL-VS", ourName: "Versa Shaker",
+  approvedVersionId: 780022, approvedOverallScore: 10, approvedRenderConstruction: null,
   renderHex: null, doorSampleImageUrl: "https://static.wixstatic.com/media/versa.png", approvedReferenceImageUrl: "https://static.wixstatic.com/media/versa.png",
   doorColorSource: "approved-ai-image", doorColorSourceValue: null, doorColorSourceUpdatedAt: "2026-12-02T09:42:06.000Z",
   profileDescription: null,
@@ -51,15 +52,16 @@ describe("auditBuilderFrontFor record branch follows the featured choice", () =>
     expect(front.profile.railWidth).toBe(3);
     expect(front.kindOverride).toBe("shaker");
   });
-  it("Versa: the approved photo is the face; a stale renderHex is never the color", () => {
+  it("Versa: clean built-in grain is the face; a stale renderHex is never the color", () => {
     const front = auditBuilderFrontFor({ ...VERSA, renderHex: "#e9d3ab" }, APPEARANCE)!;
-    expect(front.samplePhotoUrl).toBe(VERSA.approvedReferenceImageUrl);
+    expect(front.samplePhotoUrl).toBe("/textures/dlc-fr26/grain/versa-shaker.png");
+    expect(front.samplePhotoUrl).not.toBe(VERSA.approvedReferenceImageUrl);
     expect(front.finishHex).not.toBe("#e9d3ab");
   });
-  it("no confirmed choice: unchanged (raw renderHex and the door sample photo)", () => {
+  it("no confirmed choice: Versa still uses its clean grain, and the raw renderHex stays the color", () => {
     const front = auditBuilderFrontFor({ ...VERSA, doorColorSource: null, renderHex: "#e9d3ab" }, APPEARANCE)!;
     expect(front.finishHex).toBe("#e9d3ab");
-    expect(front.samplePhotoUrl).toBe(VERSA.doorSampleImageUrl);
+    expect(front.samplePhotoUrl).toBe("/textures/dlc-fr26/grain/versa-shaker.png");
   });
   it("a door that does not qualify gets nothing", () => {
     expect(auditBuilderFrontFor({ ...DRIFTWOOD, approvedOverallScore: 9 }, APPEARANCE)).toBeNull();

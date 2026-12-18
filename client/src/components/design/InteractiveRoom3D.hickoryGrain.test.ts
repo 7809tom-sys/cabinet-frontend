@@ -12,6 +12,7 @@ import { addCabinet } from "./InteractiveRoom3D";
 
 const HICKORY = {
   distributorId: 210001,
+  ourName: "Hickory Shaker",
   doorStyle: "Shaker",
   doorPanelType: "shaker",
   paintedFinish: false,
@@ -112,14 +113,17 @@ describe("Hickory grain stays at the door photo's real size", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const sample = photoWoodSampleInches(200, 280);
     const doors: THREE.Mesh[] = [];
-    const structure: THREE.Mesh[] = [];
+    const frames: THREE.Mesh[] = [];
+    const sides: THREE.Mesh[] = [];
     root.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
       if (node.userData.flushPhysicalFace || node.userData.cabinetFront && !node.userData.cabinetFaceFrame && !node.userData.grainPiece) doors.push(node);
-      if (node.userData.carcassShell || node.userData.baseToeKick || node.userData.cabinetFaceFrame) structure.push(node);
+      if (node.userData.cabinetFaceFrame) frames.push(node);
+      if (node.userData.carcassShell || node.userData.baseToeKick) sides.push(node);
     });
     expect(doors.length).toBeGreaterThan(0);
-    expect(structure.length).toBeGreaterThan(0);
+    expect(frames.length).toBeGreaterThan(0);
+    expect(sides.length).toBeGreaterThan(0);
     const tallest = doors.reduce((best, door) => uvSpan(door.geometry).heightIn > uvSpan(best.geometry).heightIn ? door : best);
     const material = tallest.material as THREE.MeshStandardMaterial;
     expect(material.userData.photographWoodGrain).toBe(true);
@@ -137,12 +141,18 @@ describe("Hickory grain stays at the door photo's real size", () => {
     expect(cycles).toBeGreaterThan(1.5);
     expect(span.vSpan).toBeGreaterThan(cycles * 0.7);
     expect(span.vSpan).toBeLessThan(cycles + 1.2);
-    for (const mesh of structure) {
+    for (const mesh of frames) {
       const material = mesh.material as THREE.MeshStandardMaterial;
       expect(material.userData.photographWoodGrain).toBe(true);
       expect(material.userData.photographWoodTone).toBe(true);
       expect(material.color.getHexString()).toBe("ffffff");
       expect(material.map?.wrapS).toBe(THREE.RepeatWrapping);
+    }
+    for (const mesh of sides) {
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      expect(material.userData.photographWoodGrain).not.toBe(true);
+      expect(material.userData.plainSideGrain).toBe(true);
+      expect(mesh.userData.plainSideGrain).toBe(true);
     }
     const stiles: THREE.Mesh[] = [];
     const drawers: THREE.Mesh[] = [];
