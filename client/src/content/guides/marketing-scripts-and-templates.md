@@ -151,4 +151,4 @@
 
 ---
 
-*Old Guys Cabinetry Affiliate Program — cabinetdealz.com*
+*Old Guys Cabinetry Affiliate Program*

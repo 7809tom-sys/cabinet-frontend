@@ -13,11 +13,11 @@ export function buildSalesRepAgreementText(): string {
     `Version: sales-rep-agreement@${SALES_REP_AGREEMENT_VERSION}`,
     "",
     "1. Independent contractor",
-    "You are a 1099 independent contractor. You are not an employee of Cabinet Dealz. You are responsible for your own taxes. You have no authority to bind Cabinet Dealz.",
+    "You are a 1099 independent contractor. You are not an employee of Old Guys Cabinetry. You are responsible for your own taxes. You have no authority to bind Old Guys Cabinetry.",
     "Authorized reps for this program are expected in Florida and Wisconsin. An admin still has to approve you before you count as a sales rep.",
     "",
     "2. What you are paid",
-    "When you sell an affiliate account, you earn the flat fee and the residual rate saved in Cabinet Dealz commission settings at the time that account pays. Those amounts are copied onto the commission. A later settings change does not rewrite commissions already earned.",
+    "When you sell an affiliate account, you earn the flat fee and the residual rate saved in Old Guys Cabinetry commission settings at the time that account pays. Those amounts are copied onto the commission. A later settings change does not rewrite commissions already earned.",
     "The residual applies only to material sales on that affiliate's confirmed orders, for as long as the account remains a customer. Material sales means the merchandise subtotal. Freight, shipping, tax, fees, and affiliate-only cost fees are not included. If an order has no separate material subtotal, that order is flagged and no residual is calculated for it.",
     "",
     "3. Signup fee",
@@ -27,6 +27,6 @@ export function buildSalesRepAgreementText(): string {
     "After approval, the Job Boarding packet still applies: your information, the non-compete, Form W-9, and a government ID. This page does not collect a Social Security number or an EIN.",
     "",
     "5. Governing law",
-    "This agreement is governed by the laws of the State of Florida. Disputes are brought in the courts of Sarasota County, Florida, the county of Cabinet Dealz's principal place of business.",
+    "This agreement is governed by the laws of the State of Florida. Disputes are brought in the courts of Sarasota County, Florida, the county of Old Guys Cabinetry's principal place of business.",
   ].join("\n");
 }

@@ -195,7 +195,7 @@ function TabContent({ tab }: { tab: string }) {
     case "analytics":
       return <Panel title="Analytics" note="Visits and orders on your store (sample)."><SampleTable head={["Page", "Visits"]} rows={[["Storefront", "Sample"], ["3D designer", "Sample"], ["Shop", "Sample"]]} /></Panel>;
     case "branding":
-      return <Panel title="Branding"><div className="flex items-center gap-3"><img src={DEMO_DISTRIBUTOR.logoUrl} alt="Logo (placeholder)" className="h-10" /><span className="inline-block h-6 w-6 rounded" style={{ backgroundColor: DEMO_DISTRIBUTOR.primaryColor }} /><span className="inline-block h-6 w-6 rounded" style={{ backgroundColor: DEMO_DISTRIBUTOR.accentColor }} /></div></Panel>;
+      return <Panel title="Branding"><div className="flex items-center gap-3"><img src={DEMO_DISTRIBUTOR.logoUrl} alt="Old Guys Cabinetry Demo Distributor logo" className="h-12" /><span className="inline-block h-6 w-6 rounded" style={{ backgroundColor: DEMO_DISTRIBUTOR.primaryColor }} /><span className="inline-block h-6 w-6 rounded" style={{ backgroundColor: DEMO_DISTRIBUTOR.accentColor }} /></div></Panel>;
     default:
       return (
         <div className="space-y-4">

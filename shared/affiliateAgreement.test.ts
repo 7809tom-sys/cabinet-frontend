@@ -27,9 +27,9 @@ describe("affiliate agreement", () => {
   });
 
   it("covers the commercial points and both membership prices", () => {
-    expect(text).toContain("not an employee, agent, joint venturer, or partner of Cabinet Dealz");
+    expect(text).toContain("not an employee, agent, joint venturer, or partner of Old Guys Cabinetry");
     expect(text).toContain("solely responsible for its own taxes");
-    expect(text).toContain("no authority to bind Cabinet Dealz");
+    expect(text).toContain("no authority to bind Old Guys Cabinetry");
     expect(text).toContain("when an order is completed");
     expect(text).toContain(`$${AFFILIATE_MEMBERSHIP.priceUsd.toLocaleString("en-US")}`);
     expect(text).toContain(`$${AFFILIATE_MEMBERSHIP.monthlyPriceUsd}`);

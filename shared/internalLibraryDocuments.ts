@@ -76,8 +76,8 @@ export const INTERNAL_LIBRARY_DOCUMENTS: readonly InternalLibraryDocument[] = [
     category: "Internal",
     file: "how-to-create-an-app-for-an-affiliate.md",
     mimeType: "text/plain",
-    sizeBytes: 6714,
-    sha256: "a1508ffa79195ed9258eb7f792de61e66369a761f3acc267c6d51793881111bf",
+    sizeBytes: 6786,
+    sha256: "1103d4fca4ddc650cf321629b02940a47f43729e160f9a1303fee40fb796cd2b",
     sortOrder: 901,
   }),
 ];

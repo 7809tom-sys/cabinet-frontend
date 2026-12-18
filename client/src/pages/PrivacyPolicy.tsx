@@ -8,13 +8,13 @@ import { PublishedLegalSlot } from "@/components/legal/PublishedLegalSlot";
 // keep the original wording (usePageZh only translates when the site language
 // is 中文). Keys with a trailing/leading space carry the separator around a
 // link so the Chinese sentence joins without an English-style gap. Brand names
-// (CabinetDealz, First Class Flooring & Cabinet Design), the address, and the
+// (Old Guys Cabinetry, First Class Flooring & Cabinet Design), the address, and the
 // contact details stay as-is, as do Stripe, W-9, SSL/TLS and other legal terms.
 const PAGE_ZH: Record<string, string> = {
   // SEO
-  "Privacy Policy | CabinetDealz": "隐私政策 | CabinetDealz",
-  "How CabinetDealz collects, uses, shares, and protects your personal information.":
-    "CabinetDealz 如何收集、使用、共享和保护您的个人信息。",
+  "Privacy Policy | Old Guys Cabinetry": "隐私政策 | Old Guys Cabinetry",
+  "How Old Guys Cabinetry collects, uses, shares, and protects your personal information.":
+    "Old Guys Cabinetry 如何收集、使用、共享和保护您的个人信息。",
 
   // Header
   "Privacy Policy": "隐私政策",
@@ -22,8 +22,8 @@ const PAGE_ZH: Record<string, string> = {
 
   // 1. Who We Are
   "1. Who We Are": "1. 关于我们",
-  'CabinetDealz ("we," "us," or "our") is located at 470 N Tamiami Trail, Osprey, FL 34229. We operate the website cabinetdealz.com and related services. This Privacy Policy explains how we collect, use, and protect your personal information.':
-    "CabinetDealz（以下简称“我们”）位于 470 N Tamiami Trail, Osprey, FL 34229。我们运营网站 cabinetdealz.com 及相关服务。本隐私政策说明我们如何收集、使用和保护您的个人信息。",
+  'Old Guys Cabinetry ("we," "us," or "our") is located at 470 N Tamiami Trail, Osprey, FL 34229. We operate the website cabinetdealz.com and related services. This Privacy Policy explains how we collect, use, and protect your personal information.':
+    "Old Guys Cabinetry（以下简称“我们”）位于 470 N Tamiami Trail, Osprey, FL 34229。我们运营网站 cabinetdealz.com 及相关服务。本隐私政策说明我们如何收集、使用和保护您的个人信息。",
 
   // 2. Information We Collect
   "2. Information We Collect": "2. 我们收集的信息",
@@ -116,9 +116,9 @@ export default function PrivacyPolicy() {
   const z = usePageZh(PAGE_ZH);
 
   useSeo({
-    title: z("Privacy Policy | CabinetDealz"),
+    title: z("Privacy Policy | Old Guys Cabinetry"),
     description: z(
-      "How CabinetDealz collects, uses, shares, and protects your personal information."
+      "How Old Guys Cabinetry collects, uses, shares, and protects your personal information."
     ),
     lang,
   });
@@ -139,7 +139,7 @@ export default function PrivacyPolicy() {
         <section>
           <h2 className="text-xl font-semibold mb-3">{z("1. Who We Are")}</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {z('CabinetDealz ("we," "us," or "our") is located at 470 N Tamiami Trail, Osprey, FL 34229. We operate the website cabinetdealz.com and related services. This Privacy Policy explains how we collect, use, and protect your personal information.')}
+            {z('Old Guys Cabinetry ("we," "us," or "our") is located at 470 N Tamiami Trail, Osprey, FL 34229. We operate the website cabinetdealz.com and related services. This Privacy Policy explains how we collect, use, and protect your personal information.')}
           </p>
         </section>
 
@@ -227,7 +227,7 @@ export default function PrivacyPolicy() {
           <h2 className="text-xl font-semibold mb-3">{z("10. Contact")}</h2>
           <p className="text-muted-foreground leading-relaxed">
             {z("For privacy-related questions, contact us at:")}<br />
-            CabinetDealz / First Class Flooring &amp; Cabinet Design<br />
+            Old Guys Cabinetry / First Class Flooring &amp; Cabinet Design<br />
             470 N Tamiami Trail, Osprey, FL 34229<br />
             <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline">sales@cabinetdealz.com</a><br />
             <a href="tel:+19418993288" className="text-[var(--color-gold)] hover:underline">(941) 899-3288</a>
