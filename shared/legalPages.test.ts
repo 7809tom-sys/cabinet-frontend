@@ -111,7 +111,7 @@ describe("legal page slots", () => {
   it("does not rewrite the existing Terms or warranty pages", () => {
     const terms = readFileSync(resolve(root, "client/src/pages/Terms.tsx"), "utf8");
     const returns = readFileSync(resolve(root, "client/src/pages/ReturnPolicy.tsx"), "utf8");
-    expect(terms).toContain("By accessing or using the CabinetDealz website");
+    expect(terms).toContain("By accessing or using the Old Guys Cabinetry website");
     expect(terms).toContain("These Terms are governed by the laws of the State of Florida.");
     expect(returns).toContain("Vendor warrants to the original consumer purchaser");
     expect(returns).toContain("This limited warranty is governed by the laws of the State of New Jersey.");

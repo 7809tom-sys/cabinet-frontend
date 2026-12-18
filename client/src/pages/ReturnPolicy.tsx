@@ -8,7 +8,7 @@ import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel"
 // keep the original wording (usePageZh only translates when the site language
 // is 中文). Sentences that interpolate a dynamic supplier/store name are
 // rendered from an explicit zh branch below instead of an exact map hit, so the
-// supplier name stays dynamic in both languages. Brand names (CabinetDealz,
+// supplier name stays dynamic in both languages. Brand names (Old Guys Cabinetry,
 // Clark & Son, Forevermark Cabinetry, TSG, LLC), the source domain, the email
 // address, the phone number, and industry acronyms (POD, RMA, SKU) stay as-is.
 const PAGE_ZH: Record<string, string> = {
@@ -18,8 +18,8 @@ const PAGE_ZH: Record<string, string> = {
 
   // Overview
   "Overview": "概述",
-  "CabinetDealz acts as an authorized dealer for the cabinet manufacturers listed below. All returns, exchanges, and warranty claims are governed directly by the policies of the manufacturer who fulfilled your order, reproduced in full below. CabinetDealz facilitates the claims process on your behalf and will work with you and the vendor to resolve any issues.":
-    "CabinetDealz 是下列橱柜制造商的授权经销商。所有退货、换货和保修索赔均直接受履行您订单的制造商政策约束，相关政策的全文转载如下。CabinetDealz 代表您协助处理索赔流程，并将与您及供应商合作解决任何问题。",
+  "Old Guys Cabinetry acts as an authorized dealer for the cabinet manufacturers listed below. All returns, exchanges, and warranty claims are governed directly by the policies of the manufacturer who fulfilled your order, reproduced in full below. Old Guys Cabinetry facilitates the claims process on your behalf and will work with you and the vendor to resolve any issues.":
+    "Old Guys Cabinetry 是下列橱柜制造商的授权经销商。所有退货、换货和保修索赔均直接受履行您订单的制造商政策约束，相关政策的全文转载如下。Old Guys Cabinetry 代表您协助处理索赔流程，并将与您及供应商合作解决任何问题。",
 
   // Clark & Son — Return / Refund Policy
   "Return / Refund Policy": "退货 / 退款政策",
@@ -124,8 +124,8 @@ const PAGE_ZH: Record<string, string> = {
   "Governing Law": "适用法律",
 
   // How to File a Claim
-  "How to File a Claim Through CabinetDealz":
-    "如何通过 CabinetDealz 提交索赔",
+  "How to File a Claim Through Old Guys Cabinetry":
+    "如何通过 Old Guys Cabinetry 提交索赔",
   "Email ": "请发送电子邮件至 ",
   " with your order number and a description of the issue.":
     "，并附上您的订单号和问题描述。",
@@ -146,10 +146,10 @@ export default function ReturnPolicy() {
   const { lang } = useLanguage();
   const z = usePageZh(PAGE_ZH);
   useSeo({
-    title: lang === "zh" ? "退货政策与保修 | CabinetDealz" : "Return Policy & Warranty | CabinetDealz",
+    title: lang === "zh" ? "退货政策与保修 | Old Guys Cabinetry" : "Return Policy & Warranty | Old Guys Cabinetry",
     description: lang === "zh"
-      ? "CabinetDealz 橱柜订单的退货、退款、补货费与保修政策。"
-      : "Return, refund, restocking-fee, and warranty policies for CabinetDealz cabinet orders.",
+      ? "Old Guys Cabinetry 橱柜订单的退货、退款、补货费与保修政策。"
+      : "Return, refund, restocking-fee, and warranty policies for Old Guys Cabinetry cabinet orders.",
     lang,
     canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/return-policy`,
   });
@@ -180,7 +180,7 @@ export default function ReturnPolicy() {
                 <>{affiliateLabel} will work with you and the manufacturer who fulfilled your order. The manufacturer's return and warranty terms are below.</>
               )
             ) : (
-              z("CabinetDealz acts as an authorized dealer for the cabinet manufacturers listed below. All returns, exchanges, and warranty claims are governed directly by the policies of the manufacturer who fulfilled your order, reproduced in full below. CabinetDealz facilitates the claims process on your behalf and will work with you and the vendor to resolve any issues.")
+              z("Old Guys Cabinetry acts as an authorized dealer for the cabinet manufacturers listed below. All returns, exchanges, and warranty claims are governed directly by the policies of the manufacturer who fulfilled your order, reproduced in full below. Old Guys Cabinetry facilitates the claims process on your behalf and will work with you and the vendor to resolve any issues.")
             )}
           </p>
         </section>
@@ -424,7 +424,7 @@ export default function ReturnPolicy() {
 
         {/* ── How to File a Claim ───────────────────────────────────────────── */}
         <section>
-          <h2 className="text-xl font-semibold mb-3">{z("How to File a Claim Through CabinetDealz")}</h2>
+          <h2 className="text-xl font-semibold mb-3">{z("How to File a Claim Through Old Guys Cabinetry")}</h2>
           <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
             <li>
               {z("Email ")}

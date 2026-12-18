@@ -154,4 +154,4 @@ Your storefront is live. Your tools are ready. Now go find your next customer.
 
 ---
 
-*Old Guys Cabinetry Affiliate Program — cabinetdealz.com*
+*Old Guys Cabinetry Affiliate Program*

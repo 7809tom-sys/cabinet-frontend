@@ -37,7 +37,7 @@ const updateSql = read(UPDATE_SQL_FILE);
 const GUIDE_AS_REGISTERED_IN_0268 = {
   ...guide,
   description:
-    "Internal ops guide for Tom. One shared Old Guys Cabinetry codebase for every affiliate, with a separate Google Play listing and a separate Apple App Store listing per affiliate brand (own name, icon, screenshots). The app resolves the affiliate at login from the signed-in account and that affiliate custom domain, not from which store listing was installed. Internal only: never shown on the public site or in an affiliate portal until Tom adds it to the affiliate library.",
+    "Internal ops guide for Tom. One shared Cabinetdealz codebase for every affiliate, with a separate Google Play listing and a separate Apple App Store listing per affiliate brand (own name, icon, screenshots). The app resolves the affiliate at login from the signed-in account and that affiliate custom domain, not from which store listing was installed. Internal only: never shown on the public site or in an affiliate portal until Tom adds it to the affiliate library.",
   sizeBytes: 8025,
   sha256: "66c0e9043fb15caad4d57283be87692c412ba66c80f2ab33d029617780579336",
 };

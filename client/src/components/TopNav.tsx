@@ -109,8 +109,8 @@ export function TopNav() {
   const { t } = useLanguage();
   const { copy: z } = useZhCopy();
   const isDesignerMobile = useIsMobile(1024) && location.startsWith("/design");
-  // Tablet full-screen design mode: the header collapses to a small CD button
-  // so the kitchen gets the whole screen. Tapping CD brings the header back.
+  // Tablet full-screen design mode: the header collapses to a small logo button
+  // so the kitchen gets the whole screen. Tapping the logo brings the header back.
   const tabletTier = useTabletWorkspace();
   const isDesignerTablet = tabletTier.tablet && !isDesignerMobile && location.startsWith("/design");
   const [immersive, setImmersive] = useDesignerImmersive();
@@ -221,9 +221,9 @@ export function TopNav() {
           onClick={() => setImmersive(false)}
           aria-label={z("Show site menu")}
           title={z("Show site menu")}
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-navy)] font-serif text-sm font-bold text-white shadow-md active:scale-95"
+          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-navy)] shadow-md active:scale-95"
         >
-          CD
+          <img src="/logo-96.png" alt="" className="h-9 w-9 object-contain" />
         </button>
       </div>
     );

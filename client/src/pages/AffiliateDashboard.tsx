@@ -1448,7 +1448,7 @@ function CustomizeTab({
             <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground"><Eye className="h-3.5 w-3.5" /> Mini homepage preview <Tooltip><TooltipTrigger asChild><button type="button" aria-label="About the mini homepage preview" className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent side="right">This updates as you enter your name, logo, and colors. It is not public until you publish.</TooltipContent></Tooltip></div>
             <div className="rounded-md p-5 text-white" style={{ backgroundColor: form.primaryColor || "#1a2b4a" }}>
               <div className="flex items-center gap-2">
-                {form.logoUrl ? <img src={form.logoUrl} alt="Store logo preview" className="h-8 max-w-[120px] object-contain" /> : <span className="rounded bg-white/15 px-2 py-1 text-xs font-semibold">{form.storeName.slice(0, 2).toUpperCase() || "CD"}</span>}
+                {form.logoUrl ? <img src={form.logoUrl} alt="Store logo preview" className="h-8 max-w-[120px] object-contain" /> : <span className="rounded bg-white/15 px-2 py-1 text-xs font-semibold">{form.storeName.slice(0, 2).toUpperCase() || "OG"}</span>}
                 <span className="font-semibold">{form.storeName || "Your storefront"}</span>
                 <Tooltip><TooltipTrigger asChild><button type="button" aria-label="About your brand preview" className="ml-auto rounded p-0.5 text-white/80 hover:bg-white/15"><Info className="h-3.5 w-3.5" /></button></TooltipTrigger><TooltipContent side="left">Your logo and brand colors appear here, then on your published customer storefront.</TooltipContent></Tooltip>
               </div>

@@ -17,7 +17,7 @@
  *   no written threshold, so it is not assessed for our own site.
  */
 export const CABINETDEALZ_SITE_SNAPSHOT = {
-  label: "Cabinetdealz.com",
+  label: "Old Guys Cabinetry",
   measuredOn: "Nov 25, 2026",
   mobilePageSpeed: 93 as number | null,
   desktopPageSpeed: 99 as number | null,

@@ -220,9 +220,9 @@ function ConsentForm({ onSigned }: { onSigned: () => void }) {
         <p className="font-semibold">Independent Contractor Acknowledgment & 1099-NEC Consent</p>
         <p>By signing below, I acknowledge and agree that:</p>
         <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-          <li>I am an independent contractor, not an employee of CabinetDealz.</li>
+          <li>I am an independent contractor, not an employee of Old Guys Cabinetry.</li>
           <li>I am responsible for paying all applicable federal, state, and local taxes on my commission income.</li>
-          <li>CabinetDealz will issue a Form 1099-NEC for any calendar year in which my total commissions equal or exceed $600.</li>
+          <li>Old Guys Cabinetry will issue a Form 1099-NEC for any calendar year in which my total commissions equal or exceed $600.</li>
           <li>The banking and identity information I have provided is accurate and belongs to me.</li>
           <li>I consent to receiving my 1099-NEC electronically via my affiliate dashboard.</li>
         </ul>

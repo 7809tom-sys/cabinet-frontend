@@ -162,7 +162,7 @@ export function DistributorPreviewBanner({ active, actions }: { active: NavId | 
     <header className="sticky top-0 z-[100] border-b bg-white/95 backdrop-blur shadow-sm" style={{ borderBottomColor: DEMO_DISTRIBUTOR.accentColor, borderBottomWidth: 2 }}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2">
         <Link href="/distributor-preview" className="flex items-center gap-2 min-w-0" aria-label={`${DEMO_BRAND_NAME} home`}>
-          <img src={DEMO_DISTRIBUTOR.logoUrl} alt={`${DEMO_BRAND_NAME} logo (placeholder)`} className="h-8 sm:h-9 w-auto" />
+          <img src={DEMO_DISTRIBUTOR.logoUrl} alt={`${DEMO_BRAND_NAME} logo`} className="h-10 sm:h-11 w-auto" />
         </Link>
         <nav className="flex flex-wrap items-center gap-1 sm:gap-1.5" aria-label="Distributor demo sections">
           {DISTRIBUTOR_PREVIEW_NAV.map((item) => (

@@ -152,4 +152,4 @@ Affiliates who follow the full system — including consistent CRM use — repor
 
 ---
 
-*Old Guys Cabinetry Affiliate Program — cabinetdealz.com*
+*Old Guys Cabinetry Affiliate Program*

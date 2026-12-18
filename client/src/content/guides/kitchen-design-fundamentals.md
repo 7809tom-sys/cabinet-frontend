@@ -147,7 +147,7 @@ Corners are the most challenging part of any kitchen layout. There are four main
 
 ## Part 8: Using the Old Guys Cabinetry Design Tool
 
-The 2D design tool at cabinetdealz.com lets you plan a kitchen layout visually before ordering.
+The 2D design tool at Old Guys Cabinetry lets you plan a kitchen layout visually before ordering.
 
 **How to get the most from it:**
 1. Enter your room dimensions first — set the wall lengths accurately
@@ -181,4 +181,4 @@ A complete, accurate order avoids delays, returns, and unhappy customers.
 
 ---
 
-*Old Guys Cabinetry Affiliate Program — cabinetdealz.com*
+*Old Guys Cabinetry Affiliate Program*
