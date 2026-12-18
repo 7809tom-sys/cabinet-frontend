@@ -44,6 +44,7 @@ const MORE_LINKS: NavLink[] = [
   { key: "nav_kitchen_planning", href: "/kitchen-planning" },
   { key: "nav_faq", href: "/faq" },
   { key: "nav_build_an_order", href: "/order/new" },
+  { key: "nav_multi_unit_builder", href: "/multi-unit-builder" },
   { key: "nav_photo_to_cart", href: "/photo-to-cart" },
   { key: "nav_fixture_photo", href: "/fixture-photo" },
   { key: "nav_price_shop", href: "/price-shop" },
