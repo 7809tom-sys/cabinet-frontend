@@ -4,16 +4,15 @@ import { describe, expect, it } from "vitest";
 
 const source = readFileSync(resolve(process.cwd(), "client/src/App.tsx"), "utf8");
 
-describe("Designer admin edit notice", () => {
-  it("keeps the edit-mode banner off both direct and affiliate Designer routes while retaining it on other shells", () => {
-    expect(source).toContain("hideAdminEditModeBar = false");
-    expect(source).toContain("{!hideAdminEditModeBar && <AdminEditModeBar />}");
-    expect(source).toContain('<AffiliateShell slug={affiliateSlug} fullHeight hideAdminEditModeBar>{designerWorkspace}</AffiliateShell>');
-    expect(source).toContain('<AffiliateShell slug={params.slug} fullHeight hideAdminEditModeBar>');
-    const directDesigner = source.slice(source.indexOf("function DesignerRoute"), source.indexOf("function DistributorPortalRedirect"));
-    expect(directDesigner).not.toContain("<AdminEditModeBar />");
-    // The shared page shell still renders the bar, now behind the route rule
-    // that drops it on every admin route.
-    expect(source).toContain("{showAdminEditModeBar && <AdminEditModeBar />}\n      <TopNav />");
+describe("Admin edit-mode banner", () => {
+  it("does not render the purple admin strip on any shell", () => {
+    expect(source).not.toContain("AdminEditModeBar");
+    expect(source).not.toContain("hideAdminEditModeBar");
+    expect(source).not.toContain("adminChrome");
+    const layout = source.slice(source.indexOf("function AppLayout"), source.indexOf("function CartWithLayout"));
+    expect(layout).toContain("<TopNav />");
+    const homeRoute = source.slice(source.indexOf('<Route path="/">'), source.indexOf("{/* Branded affiliate storefront"));
+    expect(homeRoute).toContain("<Home />");
+    expect(homeRoute).not.toContain("AdminEditModeBar");
   });
 });
