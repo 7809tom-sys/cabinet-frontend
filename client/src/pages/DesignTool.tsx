@@ -466,7 +466,8 @@ import { DesignHelp } from "@/components/design/DesignHelp";
 import { CountertopQuoteDialog } from "@/components/design/CountertopQuoteDialog";
 import { CountertopFabricationSheetActions } from "@/components/design/CountertopFabricationSheetActions";
 import { buildCountertopFabricationSheet, type CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
-import { isCountertopSeamMode, withSlabSinkZones, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import { countertopSlabPlan, isCountertopSeamMode, withSlabSinkZones, type CountertopSeamMode } from "@/lib/countertopSlabPieces";
+import { MultiUnitDesignerBar } from "@/components/design/MultiUnitDesignerBar";
 import { CountertopSeamConfirmDialog } from "@/components/design/CountertopSeamConfirmDialog";
 import { SurfacesPickerDialog, type SelectedSurface } from "@/components/design/SurfacesPickerDialog";
 import { ShowerBuilderWizard } from "@/components/shower/ShowerBuilderWizard";
@@ -742,6 +743,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const signedInRole = (user as { role?: string | null } | null)?.role ?? null;
   const isAdmin = signedInRole === "admin";
   const search = useSearch();
+  const multiUnitContext = useMemo(() => {
+    const params = new URLSearchParams(search);
+    const projectId = Number(params.get("multiUnitProject"));
+    const roomId = Number(params.get("multiUnitRoom"));
+    return Number.isInteger(projectId) && projectId > 0 && Number.isInteger(roomId) && roomId > 0
+      ? { projectId, roomId }
+      : null;
+  }, [search]);
   // Room type: kitchen cabinets (default), bathroom, laundry, closet parts, or other.
   // Declared here because the Designer's feature gates (auto-design, palette
   // defaults) need to read the room before the rest of the workspace state loads.
@@ -860,6 +869,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [verifiedEmail, setVerifiedEmail] = useState(contactHandoff?.email ?? "");
   const [verifiedName, setVerifiedName] = useState(contactHandoff?.name ?? "");
   const [verifiedPhone, setVerifiedPhone] = useState(contactHandoff?.phone ?? "");
+  // A signed-in Multi-Unit Builder opens the normal Designer directly from the
+  // project. The email gate is for new shoppers, not for that builder.
+  useEffect(() => {
+    if (!multiUnitContext || verified || !isAuthenticated) return;
+    const signedIn = user as { email?: string | null; name?: string | null } | null;
+    setVerifiedEmail(signedIn?.email ?? "");
+    setVerifiedName(signedIn?.name ?? "");
+    setVerified(true);
+  }, [multiUnitContext, verified, isAuthenticated, user]);
   // The demo distributor shell shows its Save / Get my price buttons only once
   // the designer is open (past the email form). No-op on every other route.
   const reportDesignerOpen = useDesignerOpenReporter();
@@ -9102,6 +9120,87 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }),
     [autoFillCabinets, catalogFillers, conflictUids, island, openings, placed, room],
   );
+  // Multi-Unit Builder hand-off: the normal Designer measures its own layout
+  // once, and the project receives these takeoff numbers alongside the plan.
+  // No price or price-derived number is part of this snapshot.
+  const multiUnitTakeoff = useMemo(() => {
+    const countertopMeasurement = countertop
+      ? countertopArea(
+          placed,
+          island,
+          island ? [...islandCountertopVisibleRects(island, placed), ...islandRaisedBarRects(island, placed)] : null,
+          room,
+          sinks,
+        )
+      : null;
+    const slabPlan = countertopSlabSheet && countertopSlabPick?.size
+      ? countertopSlabPlan(countertopSlabSheet, countertopSlabPick.size, countertopSeamMode)
+      : null;
+    const slabFit = slabPlan ? (countertopSeamMode === "seams" ? slabPlan.seams : slabPlan.noSeams) : null;
+    const countertopSqFt = countertopMeasurement?.squareFeet ?? 0;
+    const backsplashSqFt = backsplashEnabled
+      ? threeDBacksplashTakeoffSqFt(threeDRenderedBacksplashSegments(
+          placed,
+          openings,
+          room,
+          backsplashHeightMode,
+          countertopBacksplashHeightIn,
+        ))
+      : 0;
+    return {
+      countertopSqFt,
+      countertopSlabs: slabFit?.slabCount ?? (countertopSqFt > 0 ? Math.ceil(countertopSqFt / 55.1) : 0),
+      countertopLinearFeet: countertopMeasurement?.linearFeet ?? 0,
+      backsplashSqFt,
+      sinkCount: sinks.length,
+      faucetCount: sinks.filter((sink) => sink.faucet).length,
+      flooringSqFt: Math.round(((room.width * room.depth) / 144) * 10) / 10,
+      hardwareKnobs: hwSchedule.knobs,
+      hardwarePulls: hwSchedule.barPulls,
+      hardwareCupPulls: hwSchedule.cupPulls,
+    };
+  }, [
+    countertop, placed, island, room, sinks, countertopSlabSheet, countertopSlabPick, countertopSeamMode,
+    openings, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, hwSchedule,
+  ]);
+  const multiUnitAttentionFindings = useMemo(
+    () => preSavePlanReview.findings
+      .filter((finding) => finding.severity === "attention")
+      .map((finding) => ({ title: finding.title, description: finding.description })),
+    [preSavePlanReview],
+  );
+  const multiUnitDesignSnapshot = useMemo(() => ({
+    roomData: roomWithPersistedEntities(room, { openings, sinks, potFillers, island, furniture, ponyWalls }),
+    placedCabinets: placed,
+    selectedSurfaces: normalizeInstalledMaterialSelections(selectedSurfaces),
+    threeDPresentation: threeDPresentationForSave,
+    selectedStyleId: designStyleId ?? null,
+    selectedDistributorId: lockedDistributorId ?? null,
+    roomType: roomType ?? null,
+    trimSettings: {
+      crown,
+      toeKick,
+      batten,
+      lightRail,
+      valance,
+      qty: trimQtyOverride,
+      dishwasherSide: dishwasherSidePreference,
+    },
+    hardwareStyleId,
+    catalogHardwareSelection,
+    takeoff: multiUnitTakeoff,
+    nkbaReview: {
+      physicalConflicts: conflictUids.size,
+      attentionFindings: multiUnitAttentionFindings.length,
+      recommendationFindings: preSavePlanReview.findings.filter((finding) => finding.severity === "recommendation").length,
+      noteCount: preSavePlanReview.notes.length,
+    },
+  }), [
+    room, openings, sinks, potFillers, island, furniture, ponyWalls, placed, selectedSurfaces,
+    threeDPresentationForSave, designStyleId, lockedDistributorId, roomType, crown, toeKick, batten,
+    lightRail, valance, trimQtyOverride, dishwasherSidePreference, hardwareStyleId,
+    catalogHardwareSelection, multiUnitTakeoff, conflictUids, multiUnitAttentionFindings, preSavePlanReview,
+  ]);
   const reviewPreSavePlanFinding = useCallback((finding: PreSavePlanReviewFinding) => {
     if (finding.action.kind === "filler") {
       setSmallGapFillerPrompt(finding.action.opportunity);
@@ -19170,6 +19269,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         data-canvas-only={canvasOnly ? "true" : undefined}
         className={canvasOnly ? "fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-background" : "flex flex-col h-full min-h-0"}
       >
+      {multiUnitContext && !canvasOnly && (
+        <MultiUnitDesignerBar
+          projectId={multiUnitContext.projectId}
+          roomId={multiUnitContext.roomId}
+          snapshot={multiUnitDesignSnapshot}
+          takeoff={multiUnitTakeoff}
+          conflictCount={conflictUids.size}
+          nkbaAttentionFindings={multiUnitAttentionFindings}
+        />
+      )}
       {showsDesignerRuleChecks(signedInRole) && designCheckNotice.visible && designCheckWarnings.length > 0 && !canvasOnly && (
         <div data-testid="design-check-panel" role="status" className="flex items-start justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950">
           <div>

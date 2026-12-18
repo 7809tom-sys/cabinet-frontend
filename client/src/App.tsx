@@ -74,6 +74,9 @@ const DistributorPreview = lazy(() => import("@/pages/DistributorPreview"));
 import { demoDesignerCatalogFilter } from "@/lib/demoDesignerCatalog";
 const DistributorDesignerShell = lazy(() => import("@/pages/DistributorPreview").then((m) => ({ default: m.DistributorDesignerShell })));
 const ContractorDashboard = lazy(() => import("@/pages/ContractorDashboard"));
+const MultiUnitBuilder = lazy(() => import("@/pages/MultiUnitBuilder"));
+const MultiUnitProject = lazy(() => import("@/pages/MultiUnitProject"));
+const MultiUnitAdmin = lazy(() => import("@/pages/MultiUnitAdmin"));
 const Cart = lazy(() => import("@/pages/Cart"));
 const VendorPortal = lazy(() => import("@/pages/VendorPortal"));
 const CatalogDensityPreview = lazy(() => import("@/pages/CatalogDensityPreview"));
@@ -262,12 +265,13 @@ function DesignerRoute() {
     setDesignerAdminChecked(true);
   }, [designerAuthLoading, designerAuthUser]);
   const affiliateSlug = new URLSearchParams(search).get("affiliate")?.trim() || null;
+  const multiUnitBuilderDesigner = Boolean(new URLSearchParams(search).get("multiUnitProject"));
   if (!designerAdminChecked) return <PageLoader />;
   const designer = (
     <ErrorBoundary>
       <Suspense fallback={<PageLoader />}>
         <DesignerErrorBoundary surface="designer">
-          <DesignTool affiliateSlug={affiliateSlug ?? undefined} />
+          <DesignTool affiliateSlug={affiliateSlug ?? undefined} hidePrices={multiUnitBuilderDesigner} />
         </DesignerErrorBoundary>
       </Suspense>
     </ErrorBoundary>
@@ -1106,6 +1110,30 @@ export default function App() {
           </AppLayout>
         </Route>
 
+        <Route path="/multi-unit-builder/admin">
+          <AppLayout>
+            <Suspense fallback={<PageLoader />}>
+              <MultiUnitAdmin />
+            </Suspense>
+          </AppLayout>
+        </Route>
+
+        <Route path="/multi-unit-builder/:id">
+          <AppLayout>
+            <Suspense fallback={<PageLoader />}>
+              <MultiUnitProject />
+            </Suspense>
+          </AppLayout>
+        </Route>
+
+        <Route path="/multi-unit-builder">
+          <AppLayout>
+            <Suspense fallback={<PageLoader />}>
+              <MultiUnitBuilder />
+            </Suspense>
+          </AppLayout>
+        </Route>
+
         <Route path="/order/new">
           <AppLayout>
             <Suspense fallback={<PageLoader />}>
@@ -1381,4 +1409,3 @@ export default function App() {
     </AffiliateOwnerScopeGuard>
   );
 }
-
