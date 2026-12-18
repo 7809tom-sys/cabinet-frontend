@@ -12,6 +12,7 @@ import { StorefrontSocialIcons } from "@/components/storefront/StorefrontSocialI
 import { StoreCornerMenu } from "@/components/storefront/StoreCornerMenu";
 import { GoogleAnalyticsTracker } from "@/components/GoogleAnalyticsTracker";
 import { DesignerErrorBoundary } from "@/components/design/DesignerErrorBoundary";
+import { MultiUnitAccessGate } from "@/components/multiUnit/MultiUnitAccessGate";
 import { AffiliatePublishedFeature } from "@/components/affiliate/AffiliatePublishedFeature";
 import Home from "@/pages/Home";
 import NotFound from "@/pages/NotFound";
@@ -1112,25 +1113,31 @@ export default function App() {
 
         <Route path="/multi-unit-builder/admin">
           <AppLayout>
-            <Suspense fallback={<PageLoader />}>
-              <MultiUnitAdmin />
-            </Suspense>
+            <MultiUnitAccessGate>
+              <Suspense fallback={<PageLoader />}>
+                <MultiUnitAdmin />
+              </Suspense>
+            </MultiUnitAccessGate>
           </AppLayout>
         </Route>
 
         <Route path="/multi-unit-builder/:id">
           <AppLayout>
-            <Suspense fallback={<PageLoader />}>
-              <MultiUnitProject />
-            </Suspense>
+            <MultiUnitAccessGate>
+              <Suspense fallback={<PageLoader />}>
+                <MultiUnitProject />
+              </Suspense>
+            </MultiUnitAccessGate>
           </AppLayout>
         </Route>
 
         <Route path="/multi-unit-builder">
           <AppLayout>
-            <Suspense fallback={<PageLoader />}>
-              <MultiUnitBuilder />
-            </Suspense>
+            <MultiUnitAccessGate>
+              <Suspense fallback={<PageLoader />}>
+                <MultiUnitBuilder />
+              </Suspense>
+            </MultiUnitAccessGate>
           </AppLayout>
         </Route>
 
