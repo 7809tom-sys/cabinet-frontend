@@ -42,6 +42,7 @@ import {
   isStacker,
   wallPlacementAt,
   wallRunFrame,
+  wallRunJoinAt,
   wallRunOffset,
   wallRunSpan,
   type DesignCabinet,
@@ -55,9 +56,12 @@ import { isProtectedCornerFiller } from "./autoDesignFillerConsolidation";
 import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
 import { fillersOnExposedEnds, runSideIsLegalEnd } from "./autoDesignExposedFillerEnds";
+import { lazySusanCornerClass } from "./autoDesignLazySusanCornerUppers";
 
 const EDGE_IN = 0.1;
 const NOISE_IN = 0.125;
+/** Tom, Dec 18 2026: the lazy Susan corner filler beside the range may narrow to 3/4 in if needed. */
+export const LAZY_SUSAN_RANGE_FILLER_MIN_IN = 0.75;
 const STEP_IN = 0.125;
 /** Casing clearance (3 in) plus slack: a run edge this close to a window or door ends at the opening. */
 const OPENING_GAP_REACH_IN = 3.5;
@@ -1011,6 +1015,210 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
     if (!fixed) break;
   }
 
+  // ---- Lazy Susan corner filler beside the range (Tom, Dec 18 2026): "the filler could go down to 3/4 inch if
+  // needed". When a lazy Susan corner's own base filler stands between it and the range and is wider than 3/4 in,
+  // and the far side of the range has room at a legal end, the range (with the microwave and over-range cabinet)
+  // slides toward the lazy Susan, the corner filler narrows (never below 3/4 in), and the freed width goes to the
+  // far end of the other flank, against the corner or the wall. Uppers follow the base seams. Skipped for rooms
+  // with openings on the range wall (the slide could cross a casing) and for budget friendly.
+  for (const rangeAtStart of input.placed.filter(isRangeAppliance)) {
+    const range = working.find((item) => item.uid === rangeAtStart.uid);
+    if (!range) continue;
+    const wall = cabinetWall(range, room) as WallSide;
+    if (!STANDARD_WALLS.includes(wall) || !input.wallIds.includes(wall)) continue;
+    if (input.openings.some((opening) => opening.side === wall)) continue;
+    const rSpan = spanOf(range, wall, room);
+    const bases = () => working.filter((item) => onWall(item, wall, room) && inLayer(item, "base") && item.placement !== "tall")
+      .map((item) => ({ item, ...spanOf(item, wall, room) }));
+    for (const dir of [-1, 1] as const) {
+      // dir -1: lazy Susan before the range; +1: after it.
+      const near = dir < 0 ? rSpan.start : rSpan.end;
+      const board = bases().find((p) => isFillerItem(p.item) && !isPanelItem(p.item) && (dir < 0 ? Math.abs(p.end - near) <= EDGE_IN : Math.abs(p.start - near) <= EDGE_IN));
+      if (!board) continue;
+      const boardW = board.end - board.start;
+      if (boardW <= LAZY_SUSAN_RANGE_FILLER_MIN_IN + NOISE_IN) continue;
+      const cornerEdge = dir < 0 ? board.start : board.end;
+      const corner = bases().find((p) => p.item.uid !== board.item.uid && lazySusanCornerClass(p.item) != null && (dir < 0 ? Math.abs(p.end - cornerEdge) <= EDGE_IN : Math.abs(p.start - cornerEdge) <= EDGE_IN));
+      if (!corner) continue;
+      // Chain of plain bases / loose fillers on the far side of the range.
+      const farSide = -dir as -1 | 1;
+      const chain: PlacedCabinet[] = [];
+      let edge = dir < 0 ? rSpan.end : rSpan.start;
+      let stop: { item: PlacedCabinet; start: number; end: number } | null = null;
+      for (let guard = 0; guard < 8; guard += 1) {
+        const next = bases().filter((p) => !chain.includes(p.item) && p.item.uid !== range.uid)
+          .find((p) => farSide > 0 ? Math.abs(p.start - edge) <= EDGE_IN : Math.abs(p.end - edge) <= EDGE_IN);
+        if (!next) break;
+        const movable = (isPlainBase(next.item) && !isTiedTo(next.item, working, room)) || (isLooseFiller(next.item, working, room) && !touchesFridgeAssembly(next.item, wall));
+        if (!movable) { stop = next; break; }
+        chain.push(next.item);
+        edge = farSide > 0 ? next.end : next.start;
+      }
+      if (!chain.length && !stop) {
+        // open end: leftover there would face nothing
+      }
+      const movableBase = (item: PlacedCabinet) => chain.includes(item) || (isFillerItem(item) && chain.includes(item));
+      void movableBase;
+      // How far can the freed width go at the far end?
+      let room3 = 0;
+      if (stop) {
+        const stopEdge = farSide > 0 ? stop.start : stop.end;
+        if (Math.abs(stopEdge - edge) > EDGE_IN) continue;
+        room3 = boardW - LAZY_SUSAN_RANGE_FILLER_MIN_IN; // the stop is a corner / cabinet: a board against it is legal
+      } else {
+        // Nothing beyond the chain on this wall: legal only if the chain ends in the inside corner square (the
+        // corner cabinet on the adjoining wall stands there), never at an open end.
+        const runLen = wall === "top" || wall === "bottom" ? room.width : room.depth;
+        const inCorner = farSide > 0 ? runLen - edge <= 36 + 3.5 && runLen - edge >= -0.5 : edge <= 36 + 3.5 && edge >= -0.5;
+        const frame = wallRunFrame(wall, room);
+        const joined = frame ? wallRunJoinAt(frame, farSide > 0 ? "end" : "start", room) : null;
+        if (!inCorner || !joined || !chain.length) continue;
+        room3 = boardW - LAZY_SUSAN_RANGE_FILLER_MIN_IN;
+      }
+      const shiftMax = Math.min(boardW - LAZY_SUSAN_RANGE_FILLER_MIN_IN, room3);
+      if (shiftMax < NOISE_IN) continue;
+      // Prefer the smallest slide that leaves the corner filler at 3 in or less; else as far as allowed (>= 3/4 in).
+      let shift = Math.min(shiftMax, Math.max(0, boardW - 3));
+      if (shift < NOISE_IN) shift = shiftMax;
+      shift = Math.round(shift * 8) / 8;
+      if (shift < NOISE_IN) continue;
+      const d = dir * shift; // range moves toward the lazy Susan
+      const assembly = rangeAssembly(range, working, room);
+      const assemblyIds = new Set(assembly.map((item) => item.uid));
+      // The over-range wall cabinet (W3012 bridge) sits over the range too; it moves with it.
+      for (const item of working) {
+        if (assemblyIds.has(item.uid) || !onWall(item, wall, room) || item.placement !== "wall" || isFillerItem(item) || isPanelItem(item)) continue;
+        const sp = spanOf(item, wall, room);
+        if (sp.start >= rSpan.start - 1.01 && sp.end <= rSpan.end + 1.01) assemblyIds.add(item.uid);
+      }
+      for (const item of working) {
+        if (assemblyIds.has(item.uid) || !onWall(item, wall, room) || item.placement !== "wall" || !(isPanelItem(item) || isFillerItem(item))) continue;
+        const sp = spanOf(item, wall, room);
+        if (sp.end - sp.start > 1.01) continue;
+        if (working.some((o) => assemblyIds.has(o.uid) && o.placement === "wall" && (() => { const os = spanOf(o, wall, room); return Math.abs(os.end - sp.start) <= EDGE_IN || Math.abs(os.start - sp.end) <= EDGE_IN; })())) assemblyIds.add(item.uid);
+      }
+      const chainIds = new Set(chain.map((item) => item.uid));
+      const newBoardW = Math.round((boardW - shift) * 8) / 8;
+      const moved = working.map((item) => {
+        if (assemblyIds.has(item.uid) || chainIds.has(item.uid)) {
+          const sp = spanOf(item, wall, room);
+          return { ...item, ...wallPlacementAt(sp.start + d, Number(item.width) || sp.end - sp.start, Number(item.depth) || 0, wall, room) };
+        }
+        if (item.uid === board.item.uid) {
+          const at = dir < 0 ? board.start : board.end - newBoardW;
+          return { ...item, ...wallPlacementAt(at, newBoardW, Number(item.depth) || 24, wall, room), width: newBoardW, fillerTotalWidth: newBoardW };
+        }
+        return item;
+      });
+      // Freed width at the far end of the chain: an existing loose filler there grows, otherwise a new board.
+      const farEnd = farSide > 0 ? edge + d : edge + d; // chain moved by d
+      const existing = chain.find((item) => isFillerItem(item) && (() => { const sp = spanOf(item, wall, room); return farSide > 0 ? Math.abs(sp.end - edge) <= EDGE_IN : Math.abs(sp.start - edge) <= EDGE_IN; })());
+      let next = moved;
+      if (existing) {
+        const sp0 = spanOf(existing, wall, room);
+        const grown = sp0.end - sp0.start + shift;
+        if (grown > input.fillerMaxIn + 0.01) continue;
+        next = moved.map((item) => {
+          if (item.uid !== existing.uid) return item;
+          const sp = spanOf(item, wall, room);
+          const at = farSide > 0 ? sp.start : sp.end - grown;
+          return { ...item, ...wallPlacementAt(at, grown, Number(item.depth) || 24, wall, room), width: grown, fillerTotalWidth: grown };
+        });
+      } else if (!stop && shift <= 3.0 + 0.01) {
+        // The chain ends in the corner square: the corner cabinet closes it, so the freed width stays open there
+        // (a board there reads as facing nothing). Nothing is added.
+      } else {
+        const stockFiller = catalogFillerForGap(input.fillers, shift, "base");
+        if (!stockFiller || shift > input.fillerMaxIn + 0.01) continue;
+        const at = farSide > 0 ? farEnd : farEnd - shift;
+        const neighbor = chain[chain.length - 1];
+        next = [...moved, placeFiller(stockFiller, at, shift, "base", wall, room, neighbor.styleId ?? input.styleId, input.makeUid(), { height: STD.BASE_HEIGHT }, "Lazy Susan corner filler narrowed toward the range (Tom: down to 3/4 in if needed); the freed width sits at the far end.")];
+      }
+      // Uppers: the uppers over the moved chain follow it; upper fillers on the lazy Susan side of the over-range
+      // cabinet that the slide closes against are removed.
+      const upperChain = working.filter((item) => onWall(item, wall, room) && inLayer(item, "wall") && item.placement === "wall" && !assemblyIds.has(item.uid)
+        && (() => { const sp = spanOf(item, wall, room); const c0 = Math.min(...chain.map((c) => spanOf(c, wall, room).start)); const c1 = Math.max(...chain.map((c) => spanOf(c, wall, room).end)); return sp.start >= c0 - EDGE_IN && sp.end <= c1 + EDGE_IN; })());
+      const upperIds = new Set(upperChain.map((item) => item.uid));
+      next = next.map((item) => {
+        if (!upperIds.has(item.uid)) return item;
+        const sp = spanOf(item, wall, room);
+        return { ...item, ...wallPlacementAt(sp.start + d, Number(item.width) || sp.end - sp.start, Number(item.depth) || 12, wall, room) };
+      });
+      const before = working;
+      working = next;
+      // Uppers on the lazy Susan side: the corner-leg uppers kept their seats while the over-range cabinet slid
+      // toward them by shift, so they now overlap it by shift. Slide them back toward the corner by shift;
+      // a loose upper filler in that stretch that the slide runs over is absorbed (removed) by it.
+      {
+        const overNow = working.filter((item) => assemblyIds.has(item.uid) && item.placement === "wall" && !isPanelItem(item) && !isFillerItem(item)).map((item) => spanOf(item, wall, room));
+        const legSide = dir < 0 ? Math.min(rSpan.start + d, ...overNow.map((x) => x.start)) : Math.max(rSpan.end + d, ...overNow.map((x) => x.end));
+        const cS = corner.start, cE = corner.end;
+        const inLeg = (sp: { start: number; end: number }) => dir < 0 ? sp.start >= cS - EDGE_IN && sp.end <= legSide + shift + EDGE_IN : sp.end <= cE + EDGE_IN && sp.start >= legSide - shift - EDGE_IN;
+        const legPieces = working.filter((item) => onWall(item, wall, room) && item.placement === "wall" && !assemblyIds.has(item.uid) && !upperIds.has(item.uid) && inLeg(spanOf(item, wall, room)));
+        const overlaps = legPieces.some((item) => { const sp = spanOf(item, wall, room); return dir < 0 ? sp.end > legSide + EDGE_IN : sp.start < legSide - EDGE_IN; });
+        if (overlaps) {
+          const legShift = dir < 0 ? -shift : shift;
+          const legIds = new Set(legPieces.filter((item) => !isFillerItem(item)).map((item) => item.uid));
+          let trial = working.map((item) => {
+            if (!legIds.has(item.uid)) return item;
+            const sp = spanOf(item, wall, room);
+            return { ...item, ...wallPlacementAt(sp.start + legShift, Number(item.width) || sp.end - sp.start, Number(item.depth) || 12, wall, room) };
+          });
+          const absorb = trial.filter((item) => legPieces.includes(item) && isFillerItem(item) && !isPanelItem(item) && isLooseFiller(item, working, room));
+          const absorbIds = new Set(absorb.map((item) => item.uid));
+          trial = trial.filter((item) => !absorbIds.has(item.uid));
+          if (blankRunGaps(trial, room, input.openings, [wall]).length <= blankRunGaps(working, room, input.openings, [wall]).length) working = trial;
+        }
+      }
+      const gapsBefore = blankRunGaps(before, room, input.openings, [wall]).length;
+      // Loose upper fillers / boards left lying inside (or overlapping) the moved over-range cabinet are absorbed.
+      {
+        const over = working.filter((item) => onWall(item, wall, room) && item.placement === "wall" && !isFillerItem(item)).map((item) => spanOf(item, wall, room));
+        const inside = working.filter((item) => onWall(item, wall, room) && item.placement === "wall" && !assemblyIds.has(item.uid) && isFillerItem(item) && !isPanelItem(item)
+          && (() => { const sp = spanOf(item, wall, room); return over.some((o) => sp.start < o.end - EDGE_IN && sp.end > o.start + EDGE_IN); })());
+        if (inside.length) { const ids = new Set(inside.map((item) => item.uid)); working = working.filter((item) => !ids.has(item.uid)); }
+      }
+      // A loose upper filler / board on the lazy Susan side that now lies inside a corner-leg upper (the over-range
+      // cabinet's own 3/4 in board slid into it): swap that leg upper for the stock width that ends where the board
+      // starts, and put the difference at the corner end of the leg, where a board is legal.
+      for (let guard = 0; guard < 3; guard += 1) {
+        const legUppers = working.filter((item) => onWall(item, wall, room) && item.placement === "wall" && !assemblyIds.has(item.uid) && !isFillerItem(item) && !isPanelItem(item) && isPlainUpper(item)
+          && (() => { const sp = spanOf(item, wall, room); return dir < 0 ? sp.start >= corner.start - EDGE_IN && sp.end <= rSpan.start + 1.5 : sp.end <= corner.end + EDGE_IN && sp.start >= rSpan.end - 1.5; })());
+        const hit = working.find((item) => onWall(item, wall, room) && item.placement === "wall" && isFillerItem(item) && !isPanelItem(item)
+          && legUppers.some((leg) => { const a1 = spanOf(item, wall, room); const b1 = spanOf(leg, wall, room); return a1.start < b1.end - EDGE_IN && a1.end > b1.start + EDGE_IN; }));
+        if (!hit) break;
+        const leg = legUppers.find((item) => { const a1 = spanOf(hit, wall, room); const b1 = spanOf(item, wall, room); return a1.start < b1.end - EDGE_IN && a1.end > b1.start + EDGE_IN; })!;
+        const ls = spanOf(leg, wall, room);
+        const hs = spanOf(hit, wall, room);
+        const legW = ls.end - ls.start;
+        const span = dir < 0 ? hs.start - ls.start : ls.end - hs.end;
+        const row = upperWidths.filter((w) => w <= span + 0.05 && w >= 9 - 0.05).sort((x, y) => y - x)[0];
+        if (row == null) break;
+        const diff = Math.round((span - row) * 8) / 8;
+        void legW;
+        if (row == null || diff < NOISE_IN || diff > input.fillerMaxIn + 0.01) break;
+        const src = upperByWidth.get(row);
+        if (!src) break;
+        // the corner end of the leg must be free for the board (butted to the corner cabinet / wall)
+        const cornerSidePiece = working.filter((item) => item.uid !== leg.uid && onWall(item, wall, room) && item.placement === "wall")
+          .map((item) => ({ item, ...spanOf(item, wall, room) }))
+          .find((p) => dir < 0 ? Math.abs(p.end - ls.start) <= EDGE_IN : Math.abs(p.start - ls.end) <= EDGE_IN);
+        const stockFiller = catalogFillerForGap(input.fillers, diff, "wall");
+        if (!stockFiller) break;
+        const newLegAt = dir < 0 ? ls.start + diff : ls.start;
+        const replacement = placeCatalogRow(src, newLegAt, wall, room, leg.styleId ?? input.styleId, input.makeUid(), { placement: "wall", mountBottom: leg.mountBottom }, "Lazy Susan corner filler narrowed beside the range (Tom: down to 3/4 in if needed): the corner-leg upper gives up the overlap.");
+        const boardAt = dir < 0 ? ls.start : ls.end - diff;
+        const board = placeFiller(stockFiller, boardAt, diff, "wall", wall, room, leg.styleId ?? input.styleId, input.makeUid(), { height: Number(leg.height) || input.wallHeightIn, mountBottom: Number(leg.mountBottom ?? STD.WALL_MOUNT_BOTTOM) || STD.WALL_MOUNT_BOTTOM }, "Lazy Susan corner filler narrowed beside the range: leftover at the corner end of the leg.");
+        void cornerSidePiece;
+        working = [...working.filter((item) => item.uid !== leg.uid), replacement, board];
+      }
+      const worse = blankRunGaps(working, room, input.openings, [wall]).length > gapsBefore
+        || fillersOnExposedEnds(working, room, input.openings).length > fillersOnExposedEnds(before, room, input.openings).length;
+      changed = true;
+      notes.push("Lazy Susan corner filler on " + label(wall) + " narrowed from " + fmt(boardW) + " to " + fmt(newBoardW) + " beside the range (Tom: down to 3/4 in if needed); the range moved " + fmt(shift) + " toward the corner and the " + fmt(shift) + " freed went to the far end of the other flank.");
+    }
+  }
+
   // ---- Blank gaps anywhere else in a run: one catalog filler up to the cap, never beside the range.
   for (const gap of blankRunGaps(working, room, input.openings, input.wallIds)) {
     const widthIn = round3(gap.end - gap.start);
@@ -1027,7 +1235,26 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
     }
     findings.push({ ruleId: "no-blank-run-gap", code: "blank-run-gap", severity: "warning", title: fmt(widthIn) + " blank spot on " + label(gap.wall) + " (" + (gap.layer === "wall" ? "upper" : "base") + " row)", detail: "Between " + gap.left.masterCode + " and " + gap.right.masterCode + ". " + (besideRange ? "It touches the range or the microwave, where no filler may go, and no stock cabinet closed it." : "It is wider than the line's filler cap or no filler fits; a run should read as one piece."), cabinetUid: gap.left.uid, cabinetCode: gap.left.masterCode });
   }
-  for (const filler of fillersTouchingRangeAssembly(working, room)) {
+  // Tom, Dec 18 2026: the lazy Susan corner's own filler between it and the range is that corner's clearance
+  // (it may narrow to 3/4 in if needed), not a stray board beside the range, while it is 3/4 in to 3 in wide.
+  const lazySusanClearance = (filler: PlacedCabinet): boolean => {
+    if (filler.placement !== "base") return false;
+    const w = Number(filler.width) || 0;
+    if (w < LAZY_SUSAN_RANGE_FILLER_MIN_IN - 0.01 || w > 3.0 + 0.01) return false;
+    let wall: WallSide;
+    try { wall = cabinetWall(filler, room) as WallSide; } catch { return false; }
+    const fs = spanOf(filler, wall, room);
+    const bases = working.filter((item) => item.uid !== filler.uid && onWall(item, wall, room) && item.placement === "base");
+    const susanBefore = bases.some((item) => lazySusanCornerClass(item) != null && Math.abs(spanOf(item, wall, room).end - fs.start) <= EDGE_IN);
+    const susanAfter = bases.some((item) => lazySusanCornerClass(item) != null && Math.abs(spanOf(item, wall, room).start - fs.end) <= EDGE_IN);
+    const rangeBefore = working.some((item) => isRangeAppliance(item) && onWall(item, wall, room) && Math.abs(spanOf(item, wall, room).end - fs.start) <= EDGE_IN);
+    const rangeAfter = working.some((item) => isRangeAppliance(item) && onWall(item, wall, room) && Math.abs(spanOf(item, wall, room).start - fs.end) <= EDGE_IN);
+    return (susanBefore && rangeAfter) || (susanAfter && rangeBefore);
+  };
+  if (fillersTouchingRangeAssembly(working, room).every((item) => lazySusanClearance(item))) {
+    for (let i = findings.length - 1; i >= 0; i -= 1) if (findings[i]!.code === "range-filler-not-resolved") findings.splice(i, 1);
+  }
+  for (const filler of fillersTouchingRangeAssembly(working, room).filter((item) => !lazySusanClearance(item))) {
     findings.push({ ruleId: "range-filler-ban", code: "filler-beside-range", severity: "warning", title: filler.masterCode + " beside the range assembly", detail: "A " + fmt(Number(filler.width) || 0) + " filler still touches the range or the microwave/bridge and no stock re-tile removed it (Tom, Dec 16 2026: never a filler there).", cabinetUid: filler.uid, cabinetCode: filler.masterCode });
   }
   for (const hit of fillersOnExposedEnds(working, room, input.openings)) {
