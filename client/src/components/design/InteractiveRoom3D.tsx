@@ -103,7 +103,7 @@ import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import { DLC_FRAME_DETAIL, dlcFaceGrainRepeat, dlcFaceTextureWindow, dlcFrameStrips, dlcPhotoCompensationApplies, dlcPhotoLightCompensation, type DlcFaceCrop } from "@shared/dlcFr26Textures";
 import { isDlStyle } from "@shared/dlcFr26Mapping";
 import { dlShakerDoorBox, slimShakerDoorBox } from "@shared/doorBoxBlueprint";
-import { shakerDoorFamily } from "@shared/shakerDoorBlueprint";
+import { isHickoryDoor, shakerDoorFamily } from "@shared/shakerDoorBlueprint";
 import { SHAKER_NOTCH_THICKNESS, shakerNotchMaterial, shakerNotchPieces } from "./shakerNotch";
 import { attachShakerFrameOutline } from "@/lib/shakerFrameOutline";
 import { exposedSideSolidHex } from "@shared/exposedSideFinish";
@@ -1082,6 +1082,16 @@ export function applyFarmhouseSideGrain(root: THREE.Object3D, image: CanvasImage
   });
 }
 
+function auditDoorFrontRole(mesh: THREE.Object3D): string | null {
+  let node: THREE.Object3D | null = mesh;
+  while (node) {
+    const role = node.userData?.auditFrontRole;
+    if (typeof role === "string" && role) return role;
+    node = node.parent;
+  }
+  return null;
+}
+
 export function applyLoadedWoodPanelGrain(
   root: THREE.Object3D,
   image: CanvasImageSource & { width: number; height: number },
@@ -1124,17 +1134,27 @@ export function applyLoadedWoodPanelGrain(
     if (!material || typeof material.clone !== "function") return;
     const userData = mesh.userData as Record<string, unknown>;
     if (options?.drawersOnly && userData.plainDoorGrain) return;
-    const doorCenter = Boolean(userData.raisedCenterPanel) && !userData.drawerRaisedCenter && userData.faceRole !== "drawer";
+    const auditRole = auditDoorFrontRole(mesh);
+    const auditSlab = Boolean(userData.auditDoorSlab);
+    const doorCenter = (Boolean(userData.raisedCenterPanel) && !userData.drawerRaisedCenter && userData.faceRole !== "drawer")
+      || (auditSlab && auditRole !== "drawer" && auditRole !== "panel");
     const slabFront = Boolean(userData.cabinetFront) && !userData.cabinetDrawerFront && !userData.raisedDoorBacking && !userData.raisedCenterPanel && !userData.grainPiece;
-    const drawerFace = Boolean(userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter);
+    const drawerFace = Boolean(userData.cabinetDrawerFront || userData.falseDrawerFront || userData.drawerRaisedCenter)
+      || (auditSlab && auditRole === "drawer");
     const plain = doorCenter || drawerFace || slabFront ? null : plainWoodMemberGrain(userData);
     // Sides, end panels, and the carcass are large faces. They are painted even
     // when the door photograph was never assigned, so a rail crop cannot remain.
-    const sideGrain = material.userData?.dlcSideGrain ? null : exposedCabinetSideGrain(userData);
+    // Score-10 finished ends are audit slabs tagged role "panel": plain vertical grain.
+    const sideGrain = material.userData?.dlcSideGrain
+      ? null
+      : (auditSlab && auditRole === "panel" ? "vertical" : exposedCabinetSideGrain(userData));
     if (!plain && !doorCenter && !drawerFace && !slabFront && !sideGrain && !material.userData?.centerPanelGrain) return;
     const photoMap = drawerFace ? paleMap : knottedMap ?? paleMap;
-    if (photoMap && ((slabFront || doorCenter || plain || sideGrain) && !options?.drawersOnly || drawerFace)) {
-      const along = drawerFace || plain === "horizontal" || sideGrain === "horizontal";
+    // Flat slab sides, end panels, and toe kicks never take the Hickory board
+    // strips. Those faces stay one continuous straight grain with no rails,
+    // seams, or fake panels. Door fronts, frames, and drawers still can.
+    if (photoMap && !sideGrain && ((slabFront || doorCenter || plain) && !options?.drawersOnly || drawerFace)) {
+      const along = drawerFace || plain === "horizontal";
       const world = mesh.getWorldPosition(new THREE.Vector3());
       index += 1;
       const saltAlong = ((world.y * 5.3 + world.x * 2.1 + index * 0.37) % 1 + 1) % 1;
@@ -1465,6 +1485,11 @@ export type ThreeDDoorProfile = {
   styleId?: number | null;
   styleCode?: string | null;
   distributorId?: number | null;
+  /** Catalog names used to keep the Hickory board treatment on Hickory only. */
+  ourName?: string | null;
+  aliasName?: string | null;
+  woodSpecies?: string | null;
+  finish?: string | null;
   /**
    * Painted / HDF / MDF finish. A painted face is a solid of the resolved color:
    * no door photo, no grain tile, no per-piece wood grain. See
@@ -1529,9 +1554,9 @@ export function photoFaceSkipsToneMapping(style: {
 
 /** Copies catalog id, style code, and distributor onto the 3D door profile the renderer matches. */
 export function withCatalogDoorStyleIdentity<T extends object>(
-  style: ({ id: number; styleCode?: string | null; distributorId?: number | null } & AuditBuilderStyle) | null | undefined,
+  style: ({ id: number; styleCode?: string | null; distributorId?: number | null; ourName?: string | null; aliasName?: string | null; woodSpecies?: string | null; finish?: string | null } & AuditBuilderStyle) | null | undefined,
   profile: T | null,
-): T | (T & { styleId: number; styleCode: string | null; distributorId: number | null; auditBuilder?: AuditBuilderFront }) | null {
+): T | (T & { styleId: number; styleCode: string | null; distributorId: number | null; ourName: string | null; aliasName: string | null; woodSpecies: string | null; finish: string | null; auditBuilder?: AuditBuilderFront }) | null {
   if (!profile) return null;
   if (!style) return profile;
   // Score 10 AND approved, this door only (never its line-mates). Every other
@@ -1548,8 +1573,24 @@ export function withCatalogDoorStyleIdentity<T extends object>(
     styleId: style.id,
     styleCode: style.styleCode ?? null,
     distributorId: style.distributorId ?? null,
+    ourName: style.ourName ?? null,
+    aliasName: style.aliasName ?? null,
+    woodSpecies: style.woodSpecies ?? null,
+    finish: style.finish ?? null,
     ...(auditBuilder ? { auditBuilder } : {}),
   };
+}
+
+/**
+ * The pale Hickory board strip (PHOTO_WOOD_BOARDS + warmHoneyRgb) was built for
+ * Hickory sample photos. Other wood-photo styles keep their own grain.
+ */
+export function usesHickoryPhotoWoodBoard(
+  profile: { ourName?: string | null; aliasName?: string | null; woodSpecies?: string | null; finish?: string | null } | null | undefined,
+  sampleUrl?: string | null,
+): boolean {
+  if (isHickoryDoor(profile ?? {})) return true;
+  return /\bhickory\b/i.test(sampleUrl ?? "");
 }
 
 export function resolvedThreeDVanityFaceLayout(layoutSpec: string | null | undefined): VanityFaceLayout | null {
@@ -7708,6 +7749,10 @@ export function addCabinet(
 	    && !isFrameFreeGrainTexture(doorSampleUrl)
 	    && !grainTileOwnsFinishEarly
 	    && surfaceTextures?.faceCrop?.grainSubstituted !== true;
+	  // Hickory honey boards stay on Hickory. Versa, oak, and the other wood
+	  // photos keep their own grain instead of the Hickory sample windows.
+	  const hickoryPhotoWood = woodDoorPhotograph && usesHickoryPhotoWoodBoard(doorProfile, doorSampleUrl);
+	  const cleanGrainOwnsFinish = Boolean(surfaceTextures?.faceCrop?.grainUrl) || isFrameFreeGrainTexture(doorSampleUrl);
 	  // Assigned once the texture exists. The loader callback runs after the
 	  // face meshes are built, which is when box skins receive the sample.
 	  let stampCabinetWoodGrain = () => {};
@@ -7729,7 +7774,7 @@ export function addCabinet(
         const applyWood = () => {
           // The photograph is already the door. A center-panel crop would
           // replace it with a pale patch and hide the sample's own rails.
-          if (!sampleFaceIsTheDoor) applyLoadedWoodPanelGrain(cabinet, woodImage, { photoWood: woodDoorPhotograph });
+          if (!sampleFaceIsTheDoor && !cleanGrainOwnsFinish) applyLoadedWoodPanelGrain(cabinet, woodImage, { photoWood: hickoryPhotoWood });
           applyFarmhouseSideGrain(cabinet, woodImage);
           // The shared toe-kick board lives outside this cabinet.
           syncContinuousToeKickMaterials(cabinet.parent ?? cabinet);
@@ -7837,8 +7882,8 @@ export function addCabinet(
   const usesCuratedDrawerGrain = !renderSolidFace && isCuratedCabinetGrainSample(drawerSampleUrl);
   const drawerTexture = useDrawerTexture && drawerSampleUrl
     ? new THREE.TextureLoader().load(drawerSampleUrl, (loaded) => {
-      if (loaded.image && !sampleFaceIsTheDoor && !woodDoorPhotograph) {
-        setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true, photoWood: woodDoorPhotograph }), 0);
+      if (loaded.image && !sampleFaceIsTheDoor && !woodDoorPhotograph && !cleanGrainOwnsFinish) {
+        setTimeout(() => applyLoadedWoodPanelGrain(cabinet, loaded.image as CanvasImageSource & { width: number; height: number }, { drawersOnly: true, photoWood: hickoryPhotoWood }), 0);
       }
     })
     : null;
