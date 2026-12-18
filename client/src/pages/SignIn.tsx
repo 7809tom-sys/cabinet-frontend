@@ -445,7 +445,7 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
 
   const onStoreSignIn = typeof window !== "undefined" && /\/store\/[^/]+\/signin\/?$/.test(window.location.pathname);
   const showChooser = onStoreSignIn || portal != null || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("ref"));
-  const title = portal === "contractor" ? "Contractor sign in" : portal === "customer" ? "Customer sign in" : portal === "affiliate" ? "Affiliate sign in" : "Welcome to CabinetDealz";
+  const title = portal === "contractor" ? "Contractor sign in" : portal === "customer" ? "Customer sign in" : portal === "affiliate" ? "Affiliate sign in" : "Welcome to Old Guys Cabinetry";
   const description = portal === "contractor"
     ? "Sign in to save designs, organize customers, and estimate labor."
     : portal === "customer"

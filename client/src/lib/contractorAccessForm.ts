@@ -65,7 +65,7 @@ export type AffiliateMarkupResult = {
   markupPercent: number | null;
   siteDefaultPercent: number;
   /**
-   * Tom's floors (Nov 16, 2026), as multipliers on Cabinet Dealz cost. Sent by
+   * Tom's floors (Nov 16, 2026), as multipliers on Old Guys Cabinetry cost. Sent by
    * cabinet-backend feat/price-floor-enforcement; optional until it ships.
    */
   contractorFloorMultiplier?: number;
@@ -259,7 +259,7 @@ export function validateAffiliateContractorDraft(
   };
 }
 
-/** Default contractor floor and hard floor on Cabinet Dealz cost (Tom, Nov 16, 2026). */
+/** Default contractor floor and hard floor on Old Guys Cabinetry cost (Tom, Nov 16, 2026). */
 export const CONTRACTOR_FLOOR_MULTIPLIER = 1.38;
 export const HARD_FLOOR_MULTIPLIER = 1.15;
 
@@ -274,8 +274,8 @@ export function contractorFloorNote(
 ): string {
   const floor = data.contractorFloorMultiplier ?? CONTRACTOR_FLOOR_MULTIPLIER;
   const whose = audience === "admin" ? "their" : "your";
-  const parts = [`Contractor prices never go below Cabinet Dealz cost × ${formatMultiplier(floor)}`];
-  if (data.adminOverrideMultiplier != null) parts[0] += " (Cabinet Dealz override)";
+  const parts = [`Contractor prices never go below Old Guys Cabinetry cost × ${formatMultiplier(floor)}`];
+  if (data.adminOverrideMultiplier != null) parts[0] += " (Old Guys Cabinetry override)";
   if (data.minMarkupPercent != null) parts.push(`The lowest markup over ${whose} cost is ${formatMarkupPercent(data.minMarkupPercent)}%`);
   return `${parts.join(". ")}.`;
 }
@@ -283,7 +283,7 @@ export function contractorFloorNote(
 /** Client-side hint before saving; the server makes the final check. */
 export function belowContractorFloorMessage(markupPercent: number, minMarkupPercent: number | null | undefined): string | null {
   if (minMarkupPercent == null || markupPercent >= minMarkupPercent) return null;
-  return `That is below the minimum of ${formatMarkupPercent(minMarkupPercent)}%. Contractor pricing below cost × 1.38 needs an override from Cabinet Dealz.`;
+  return `That is below the minimum of ${formatMarkupPercent(minMarkupPercent)}%. Contractor pricing below cost × 1.38 needs an override from Old Guys Cabinetry.`;
 }
 
 /** Parse an admin override multiplier such as "1.20". Must be 1.15 to 1.38. */

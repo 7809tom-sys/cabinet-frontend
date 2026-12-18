@@ -138,9 +138,9 @@ export function ClosetStudioGuidedFlow({
 
   return <div className={`flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain bg-[#f5f2ec] text-[#25332c] ${FOCUS}`} data-testid={id("gate")} data-guided-step={step}>
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#e2dcd0] bg-[#fbfaf7] px-4 py-3 sm:px-8">
-      <a href="/" aria-label="CabinetDealz home" className="flex min-w-0 items-center gap-2.5">
+      <a href="/" aria-label="Old Guys Cabinetry home" className="flex min-w-0 items-center gap-2.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#244338] text-lg font-semibold text-[#f2e3c3]">M</span>
-        <span className="min-w-0"><strong className="block truncate font-serif text-base leading-none sm:text-lg">Closet Planner</strong><span className="mt-1 block truncate text-[10px] uppercase tracking-[0.18em] text-[#8a8276]">CabinetDealz</span></span>
+        <span className="min-w-0"><strong className="block truncate font-serif text-base leading-none sm:text-lg">Closet Planner</strong><span className="mt-1 block truncate text-[10px] uppercase tracking-[0.18em] text-[#8a8276]">Old Guys Cabinetry</span></span>
       </a>
       <div className="flex shrink-0 items-center gap-2">
         <span className="hidden text-[11px] font-semibold text-[#8a8276] sm:inline">Step {step} of 2</span>

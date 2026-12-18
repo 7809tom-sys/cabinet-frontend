@@ -8,7 +8,7 @@ import { affiliateStorefrontPath } from "@/lib/affiliateStorefrontUrl";
 type DesignerHistoryNavProps = {
   /**
    * Where Back goes when this tab has no previous entry — a direct link, a
-   * bookmark, or the tab's first page. Defaults to the CabinetDealz front page,
+   * bookmark, or the tab's first page. Defaults to the Old Guys Cabinetry front page,
    * or the affiliate storefront when `affiliateSlug` is set.
    */
   fallbackHref?: string;

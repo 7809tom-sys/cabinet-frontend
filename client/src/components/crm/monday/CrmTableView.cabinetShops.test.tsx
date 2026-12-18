@@ -18,7 +18,7 @@ const shop: TableDeal = {
 describe("CRM table site comparison for cabinet shops", () => {
   it("shows the column for cabinet shop rows, with 'not measured' when the list has no site check", () => {
     render(<CrmTableView deals={[base, shop]} lang="en" showAffiliate onOpen={vi.fn()} onPatch={vi.fn()} />);
-    expect(screen.getByText("Site vs Cabinetdealz")).toBeTruthy();
+    expect(screen.getByText("Site vs Old Guys Cabinetry")).toBeTruthy();
     expect(screen.getAllByTestId("crm-distributor-compare")).toHaveLength(1);
     expect(screen.getByTestId("crm-compare-theirs").textContent).toContain("Quality not measured · Mobile not measured · platform unknown · not assessed");
     expect(screen.queryByTestId("crm-compare-ahead")).toBeNull();

@@ -89,8 +89,8 @@ export function ContractorPricingCard({
         <h2 className="text-xl font-bold">{heading}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {audience === "admin"
-            ? "Set or clear this affiliate's markup over their cost (what they pay Cabinet Dealz) for their contractors."
-            : "Set the markup you charge contractors over your cost (what you pay Cabinet Dealz). Leave it unset to use the site default."}
+            ? "Set or clear this affiliate's markup over their cost (what they pay Old Guys Cabinetry) for their contractors."
+            : "Set the markup you charge contractors over your cost (what you pay Old Guys Cabinetry). Leave it unset to use the site default."}
         </p>
       </div>
       <div className="space-y-1 max-w-xs">
@@ -141,9 +141,9 @@ export function ContractorPricingCard({
       </div>
       {audience === "admin" ? (
         <div className="space-y-2 border-t border-border pt-3" data-testid="contractor-override">
-          <Label htmlFor={overrideId}>Admin override: lowest contractor price (× Cabinet Dealz cost)</Label>
+          <Label htmlFor={overrideId}>Admin override: lowest contractor price (× Old Guys Cabinetry cost)</Label>
           <p className="text-xs text-muted-foreground">
-            Only Cabinet Dealz admins can go below cost × 1.38. The override can never go below cost × 1.15. Leave it clear to keep 1.38.
+            Only Old Guys Cabinetry admins can go below cost × 1.38. The override can never go below cost × 1.15. Leave it clear to keep 1.38.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Input

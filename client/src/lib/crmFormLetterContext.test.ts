@@ -43,7 +43,7 @@ describe("CRM form-letter sender identity per role", () => {
     expect(profile.email).toBeNull();
   });
 
-  it("keeps house letters on the Cabinet Dealz brand", () => {
-    expect(ADMIN_CRM_SENDER_PROFILE).toMatchObject({ role: "admin", companyName: "Cabinet Dealz" });
+  it("keeps house letters on the Old Guys Cabinetry brand", () => {
+    expect(ADMIN_CRM_SENDER_PROFILE).toMatchObject({ role: "admin", companyName: "Old Guys Cabinetry" });
   });
 });

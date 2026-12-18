@@ -14,7 +14,7 @@ describe("customer order emails", () => {
     expect(email.text).toContain("Hi Tom,");
     expect(email.text).toContain("we have your order CD-20261022-OLOUT");
     expect(email.text).toContain("Style: Carmel Shaker");
-    expect(email.text).toContain("Cabinet Dealz");
+    expect(email.text).toContain("Old Guys Cabinetry");
   });
 
   it("compliments the order, promises shipping information soon, and thanks the customer", () => {

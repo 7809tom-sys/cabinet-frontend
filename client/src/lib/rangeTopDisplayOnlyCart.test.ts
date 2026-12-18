@@ -9,7 +9,7 @@ import { isRangeTopPlacement } from "./rangeTopDisplayOnly";
 import type { PlacedCabinet } from "@/lib/design";
 
 /**
- * Owner rule (Tom, CabinetDealz): the eight range tops stay available in the 3D
+ * Owner rule (Tom, Old Guys Cabinetry): the eight range tops stay available in the 3D
  * Designer for show, but they are never added to the cart, quote, or order. The
  * cabinet under the range top — the sink/range base — stays billable.
  */

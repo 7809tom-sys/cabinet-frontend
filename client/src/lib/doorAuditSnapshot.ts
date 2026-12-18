@@ -25,6 +25,8 @@ import {
   type DoorDescriptionSpec,
 } from "@shared/doorDescriptionSpec";
 import { aiTilePicture, selectedDoorHex, selectionForStyle } from "@shared/doorColorSourceSelection";
+import { findDlcFinishForStyle } from "@shared/dlcFr26Mapping";
+import { isFrameFreeGrainTexture } from "@shared/doorFrontFinish";
 import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 
 export const AUDIT_RENDER_SNAPSHOT_VERSION = 1 as const;
@@ -274,6 +276,9 @@ export type AuditBuilderStyle = AuditBuilderDoor & {
   doorSampleImageUrl?: string | null;
   distributorId?: number | null;
   distributorName?: string | null;
+  styleCode?: string | null;
+  ourName?: string | null;
+  aliasName?: string | null;
 };
 
 /** The style fields the confirmed door color source reads (a subset of doorStyles.list). */
@@ -322,7 +327,7 @@ export function auditBuilderFrontFor(
       styleId: snapshot.styleId ?? (style.id ?? null),
       finishHex: resolved.finishHex,
       stainedWood: snapshot.stainedWood,
-      samplePhotoUrl: snapshot.samplePhotoUrl,
+      samplePhotoUrl: designerAuditSampleUrl(style, snapshot.samplePhotoUrl),
       profile: resolved.profile,
       kindOverride: resolved.kindOverride,
       spec,
@@ -347,13 +352,26 @@ export function auditBuilderFrontFor(
     styleId: style.id ?? null,
     finishHex: resolved.finishHex,
     stainedWood: choice?.hex ? false : appearance.stainedWood,
-    samplePhotoUrl: choice?.hex ? null : choice?.photoUrl ?? str(style.doorSampleImageUrl),
+    samplePhotoUrl: choice?.hex ? null : designerAuditSampleUrl(style, choice?.photoUrl ?? str(style.doorSampleImageUrl)),
     profile: resolved.profile,
     kindOverride: resolved.kindOverride,
     spec,
     source: "record",
     notes: resolved.notes,
   });
+}
+
+/**
+ * A DL finish with a clean built-in grain keeps that grain on score-10 fronts.
+ * The approved Versa sample is a framed drawer-over-door photo; cropping and
+ * tiling it is what split the frames from the pale center panels.
+ */
+function designerAuditSampleUrl(style: AuditBuilderStyle, samplePhotoUrl: string | null): string | null {
+  if (!samplePhotoUrl) return samplePhotoUrl;
+  if (isFrameFreeGrainTexture(samplePhotoUrl)) return samplePhotoUrl;
+  const finish = findDlcFinishForStyle(style);
+  if (finish?.grainFrameFree && finish.grain) return finish.grain;
+  return samplePhotoUrl;
 }
 
 function withSamplePhotograph<T extends { samplePhotoUrl: string | null }>(

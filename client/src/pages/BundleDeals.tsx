@@ -71,7 +71,7 @@ export default function BundleDeals({ affiliateSlug }: { affiliateSlug?: string 
   const origin = publicOrigin();
   const basePath = affiliateSlug ? `/store/${affiliateSlug}` : "";
   const canonical = `${origin}${basePath}/bundles`;
-  const storeName = (affiliate.data?.storeName ?? "CabinetDealz").trim().replace(/[.]+$/, "");
+  const storeName = (affiliate.data?.storeName ?? "Old Guys Cabinetry").trim().replace(/[.]+$/, "");
   const title = affiliateSlug
     ? z("Kitchen Packages with {store}").replace("{store}", storeName)
     : z("Kitchen Packages");

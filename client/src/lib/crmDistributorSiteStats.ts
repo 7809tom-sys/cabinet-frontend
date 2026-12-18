@@ -50,7 +50,7 @@ export function parseDistributorSiteStats(
   };
 }
 
-/** Is Cabinetdealz ahead, behind or even on a higher-is-better number? Null when either side is missing. */
+/** Is Old Guys Cabinetry ahead, behind or even on a higher-is-better number? Null when either side is missing. */
 export function compareHigherIsBetter(ours: number | null, theirs: number | null): SiteComparison {
   if (ours == null || theirs == null) return null;
   if (ours > theirs) return "ahead";

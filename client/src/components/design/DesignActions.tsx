@@ -215,7 +215,7 @@ export function buildSheetCsv(args: BuildSheetArgs): string | null {
   const priceColumns = hidePrices ? [] : ["Unit Price", "Adj %", "Line Total"];
   const header = ["Item Code", "Description", "Color / Finish", "Size (W x H x D)", "W (in)", "H (in)", "D (in)", "Type", "Swing", "Qty", ...priceColumns];
   const lines: string[] = [];
-  lines.push(`${brandName?.trim() || "CabinetDealz"} Build Sheet`);
+  lines.push(`${brandName?.trim() || "Old Guys Cabinetry"} Build Sheet`);
   lines.push(`Door Style:,${csvEscape(styleName ?? "(not selected)")}`);
   if (!hidePrices) lines.push(`Pricing Tier:,${csvEscape(tier)}`);
   lines.push(`Room:,${csvEscape(`${room.width}in x ${room.depth}in`)}`);
@@ -315,7 +315,7 @@ function downloadProjectCsv(
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const lines: string[] = [];
-  const brand = brandName?.trim() || "CabinetDealz";
+  const brand = brandName?.trim() || "Old Guys Cabinetry";
   const slugBrand = brand.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "project";
   lines.push(`${brand} Project Plan`);
   lines.push(`Project:,${esc(projectName)}`);

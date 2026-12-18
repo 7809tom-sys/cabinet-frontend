@@ -52,7 +52,7 @@ const rows: Row[] = [
   },
   {
     id: 8,
-    title: "Cabinet Dealz Affiliate Portal Sales Brochure",
+    title: "Old Guys Cabinetry Affiliate Portal Sales Brochure",
     description: "Customer-facing overview of the affiliate storefront.",
     category: "Sales & Marketing",
     filename: "CabinetDealz_Affiliate_Portal_Sales_Brochure.pdf",
@@ -68,7 +68,7 @@ const rows: Row[] = [
   },
   {
     id: 7,
-    title: "Cabinet Dealz Designer User Guide",
+    title: "Old Guys Cabinetry Designer User Guide",
     description: "Step-by-step guide for setting up a room and saving.",
     category: "Training",
     filename: "CabinetDealz_Designer_User_Guide.pdf",

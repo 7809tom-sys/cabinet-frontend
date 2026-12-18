@@ -4,6 +4,7 @@ import { useZhCopy } from "@/hooks/useZhCopy";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { GoogleReviewLink } from "@/components/GoogleReviewLink";
 import { GOOGLE_REVIEW_URL } from "@/lib/googleReviewLink";
+import { SiteBrandLogo } from "@/components/SiteBrandLogo";
 
 export function SiteFooter() {
   const { t } = useLanguage();
@@ -14,13 +15,8 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
           {/* Brand + Contact */}
           <div>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-[var(--color-gold)] text-[var(--color-navy)] font-bold text-xs">
-                CD
-              </div>
-              <span className="font-serif text-lg font-bold text-white">
-                Cabinet<span className="text-[var(--color-gold)]">Dealz</span>
-              </span>
+            <div className="mb-3">
+              <SiteBrandLogo imgClassName="h-36 w-auto object-contain sm:h-40" />
             </div>
             <p className="text-sm leading-relaxed mb-4">
               {t("home_footer_blurb")}
@@ -87,7 +83,7 @@ export function SiteFooter() {
                 { label: t("home_aud_affiliates_cta"), href: "/affiliate" },
                 { label: z("Subscription Plans"), href: "/plans" },
                 { label: t("nav_admin"), href: "/admin" },
-                { label: z("About CabinetDealz"), href: "/about" },
+                { label: z("About Old Guys Cabinetry"), href: "/about" },
                 { label: z("Contact Us"), href: "/contact" },
               ].map((item) => (
                 <li key={item.label}>
@@ -126,7 +122,7 @@ export function SiteFooter() {
         </div>
 
         <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/60">
-          <span>&copy; {new Date().getFullYear()} CabinetDealz. {t("footer_rights")}</span>
+          <span>&copy; {new Date().getFullYear()} Old Guys Cabinetry. {t("footer_rights")}</span>
           <span>{t("home_footer_members_only")}</span>
         </div>
       </div>

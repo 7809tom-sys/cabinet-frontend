@@ -61,7 +61,7 @@ export const INTERNAL_LIBRARY_DOCUMENTS: readonly InternalLibraryDocument[] = [
   internalDocument({
     title: "Website Improvement Proposal — Lessons from Marazzi USA",
     description:
-      "Internal strategy proposal for Tom. Adapts Marazzi USA merchandising patterns (shop-by-look, room-first product pages, sample doors as CRM leads, find-a-dealer) to Cabinetdealz, in three phases. Internal only: never shown on the public site or in an affiliate portal.",
+      "Internal strategy proposal for Tom. Adapts Marazzi USA merchandising patterns (shop-by-look, room-first product pages, sample doors as CRM leads, find-a-dealer) to Old Guys Cabinetry, in three phases. Internal only: never shown on the public site or in an affiliate portal.",
     category: "Internal",
     file: "website-improvement-proposal-marazzi-lessons-cabinetdealz.pdf",
     mimeType: "application/pdf",
@@ -72,7 +72,7 @@ export const INTERNAL_LIBRARY_DOCUMENTS: readonly InternalLibraryDocument[] = [
   internalDocument({
     title: "How to Create an App for an Affiliate",
     description:
-      "Internal ops guide for Tom. Affiliates get their white-label web storefront, which a customer installs with Add to Home Screen under the affiliate's own name and icon from a per-store web manifest. Separate App Store or Google Play apps per affiliate are not recommended (Apple guidelines 4.2.6 and 4.3(a)). One Cabinetdealz store app with a dealer picker is a future option only. Internal only: never shown on the public site or in an affiliate portal until Tom adds it to the affiliate library.",
+      "Internal ops guide for Tom. Affiliates get their white-label web storefront, which a customer installs with Add to Home Screen under the affiliate's own name and icon from a per-store web manifest. Separate App Store or Google Play apps per affiliate are not recommended (Apple guidelines 4.2.6 and 4.3(a)). One Old Guys Cabinetry store app with a dealer picker is a future option only. Internal only: never shown on the public site or in an affiliate portal until Tom adds it to the affiliate library.",
     category: "Internal",
     file: "how-to-create-an-app-for-an-affiliate.md",
     mimeType: "text/plain",

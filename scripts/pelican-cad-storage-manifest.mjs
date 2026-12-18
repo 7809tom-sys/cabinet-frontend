@@ -1,7 +1,7 @@
 /**
  * Manifest for Pelican manufacturer drawings.
  *
- * CabinetDealz keeps large binaries on the backend at /manus-storage/, and the
+ * Old Guys Cabinetry keeps large binaries on the backend at /manus-storage/, and the
  * frontend proxies that path to the Railway API. This environment has no
  * storage credentials and the backend has no public call that accepts a CAD or
  * GLB upload, so these files ship from client/public and Vite serves them.

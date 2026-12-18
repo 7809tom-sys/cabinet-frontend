@@ -256,7 +256,7 @@ function FamilyCabinetCard({
                   {lang === "es" ? "Cotización requerida" : "Quote required"}
                 </span>
                 <span className="block">
-                  {lang === "es" ? "Pida a su equipo la disponibilidad y el precio." : "Ask your CabinetDealz team for current availability and pricing."}
+                  {lang === "es" ? "Pida a su equipo la disponibilidad y el precio." : "Ask your Old Guys Cabinetry team for current availability and pricing."}
                 </span>
               </div>
             )}

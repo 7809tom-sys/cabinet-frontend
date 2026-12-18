@@ -12,7 +12,7 @@ const config: SequenceConfigResult = {
   demoLink: "",
   cadenceEnabled: false,
   cadenceDailyCap: 30,
-  fromDisplayName: "Cabinetdealz",
+  fromDisplayName: "Old Guys Cabinetry",
   capBounds: { min: 20, max: 50, default: 30 },
 };
 
@@ -28,7 +28,7 @@ const status: CadenceStatusResult = {
   email1sHeldUntil: null,
   overallRemaining: 12,
   overall: { total: 12, started: 0, remaining: 12 },
-  fromDisplayName: "Cabinetdealz",
+  fromDisplayName: "Old Guys Cabinetry",
   segments: [
     { segment: "A", label: "Shops with no website", total: 12, started: 0, remaining: 12, paused: 0, queued: 0, sentToday: 0 },
     { segment: "B", label: "Shops with a website", total: 0, started: 0, remaining: 0, paused: 0, queued: 0, sentToday: 0 },

@@ -55,7 +55,7 @@ describe("customer checkout calls against locked confirm and charge", () => {
     expect(success).toContain("trpc.orders.stripeCheckoutStatus.useQuery");
     expect(success).toContain('get("session_id")');
     expect(success).not.toContain("orders.confirm");
-    expect(success).toContain("CabinetDealz");
+    expect(success).toContain("Old Guys Cabinetry");
   });
 
   it("sends the order access token with a card charge when one was issued", () => {

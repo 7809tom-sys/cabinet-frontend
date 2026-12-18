@@ -1,5 +1,5 @@
 /**
- * A stand-in for the CabinetDealz API, for browser tests that need the real app
+ * A stand-in for the Old Guys Cabinetry API, for browser tests that need the real app
  * shell without a database.
  *
  * It exists to make one thing observable end to end: **who the API thinks is

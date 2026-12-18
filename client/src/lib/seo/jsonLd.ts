@@ -14,7 +14,7 @@
  *   in markup).
  */
 
-const SITE_NAME = "CabinetDealz";
+const SITE_NAME = "Old Guys Cabinetry";
 const BRAND = { "@type": "Brand", name: SITE_NAME } as const;
 
 /** Drop keys whose value is undefined, null, or an empty string. */
@@ -69,7 +69,7 @@ export function buildMainSiteJsonLd(origin: string): Record<string, unknown>[] {
       "@type": "Organization",
       name: SITE_NAME,
       url: origin,
-      logo: `${origin}/favicon.svg`,
+      logo: `${origin}/logo-512.png`,
     },
     {
       "@context": "https://schema.org",

@@ -87,10 +87,10 @@ describe("role-aware CRM form letters", () => {
 
   it("names the missing field for the role that is reading the letter", () => {
     expect(crmSenderMergeFields(null, "admin")).toEqual({
-      senderCompany: "Cabinet Dealz",
-      senderLocation: "[Cabinet Dealz location]",
-      senderPhone: "[Cabinet Dealz phone]",
-      senderEmail: "[Cabinet Dealz email]",
+      senderCompany: "Old Guys Cabinetry",
+      senderLocation: "[Old Guys Cabinetry location]",
+      senderPhone: "[Old Guys Cabinetry phone]",
+      senderEmail: "[Old Guys Cabinetry email]",
     });
     expect(crmSenderMergeFields(null, "affiliate").senderCompany).toBe("[store name]");
     expect(crmSenderMergeFields(null, "contractor").senderLocation).toBe("[business location]");
@@ -113,8 +113,8 @@ describe("role-aware CRM form letters", () => {
     expect(affiliateCrmSenderProfile(null).companyName).toBeNull();
   });
 
-  it("signs house letters with the Cabinet Dealz brand", () => {
-    expect(ADMIN_CRM_SENDER_PROFILE.companyName).toBe("Cabinet Dealz");
+  it("signs house letters with the Old Guys Cabinetry brand", () => {
+    expect(ADMIN_CRM_SENDER_PROFILE.companyName).toBe("Old Guys Cabinetry");
     const letter = CRM_FORM_LETTERS.admin.find((item) => item.key === "post_delivery_check_in")!;
     expect(fillCrmFormLetter(letter, crmFormLetterMergeFields({ role: "admin", profile: ADMIN_CRM_SENDER_PROFILE, deal })).bodyHtml)
       .toContain("our team will make it right");

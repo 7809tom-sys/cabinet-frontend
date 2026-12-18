@@ -36,21 +36,34 @@ function trimmedImageUrl(value: string | null | undefined): string {
   return value?.trim() ?? "";
 }
 
+/** DL finishes that ship a clean, frame-free grain tile (Versa Shaker and the rest). */
+export function dlFinishCleanGrainUrl(style: DesignerFaceStyle | null | undefined): string | null {
+  const finish = findDlcFinishForStyle(style ?? {});
+  if (!finish?.grainFrameFree) return null;
+  const grain = (finish.grain ?? "").trim();
+  return grain || null;
+}
+
 /**
  * True when an accepted render's picture would be a framed door photograph on a plain shaker.
  * The 3D renderer maps such a photo once onto the slab AND onto every rail and stile, so its baked
  * frame lines, shadows and grain doubled the real geometry and read as scratches (Tom, Nov 23
  * 2026). A shaker keeps the DL Shaker blueprint, the finish's grain swatch and the accepted
  * render's COLOR instead; a frame-free grain image is still used as is.
+ *
+ * A checkmarked photo stays the face for a shaker that has no clean grain of its own.
+ * A DL finish with a built-in frame-free grain (Versa Shaker) keeps that grain even when
+ * Approved AI image is checkmarked: the live Versa sample is a framed drawer-over-door
+ * photograph, and tiling it reprints rails on the doors and the slab sides.
  */
 function acceptedPhotoWouldFrameShaker(style: DesignerFaceStyle, accepted: CabinetFacePlan | null): boolean {
   if (!accepted?.doorUrl) return false;
   if (isFrameFreeGrainTexture(accepted.doorUrl)) return false;
-  // A checkmarked image (uploaded sample or AI picture) is the owner's explicit choice of face
-  // (Tom, Nov 20 2026: used as is). Only the automatic accepted-render layer is changed here.
-  if (style.checkedDoorSource) return false;
   const input = style as ShakerStyleInput;
-  return shakerDoorFamily(input) === "shaker" && !isHickoryDoor(input);
+  if (shakerDoorFamily(input) !== "shaker" || isHickoryDoor(input)) return false;
+  // Checkmarked image: keep the photo unless this finish already has clean grain.
+  if (style.checkedDoorSource && !dlFinishCleanGrainUrl(style)) return false;
+  return true;
 }
 
 /**
@@ -60,7 +73,9 @@ function acceptedPhotoWouldFrameShaker(style: DesignerFaceStyle, accepted: Cabin
  */
 function shakerGrainFacePlan(style: DesignerFaceStyle, placement: string | null | undefined): CabinetFacePlan | null {
   const input = style as ShakerStyleInput & DesignerFaceStyle;
-  return finishGrainSwatchFacePlan(input, placement) ?? standardShakerDlFacePlan(input, placement);
+  return finishGrainSwatchFacePlan(input, placement)
+    ?? standardShakerDlFacePlan(input, placement)
+    ?? (findDlcFinishForStyle(style) ? resolveCabinetFaceImages(style, placement) : null);
 }
 
 /**
