@@ -378,7 +378,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={MASTER_AFFILIATE_FILTER_ALL}>All affiliates</SelectItem>
-                <SelectItem value="house">Cabinet Dealz (house)</SelectItem>
+                <SelectItem value="house">Old Guys Cabinetry (house)</SelectItem>
                 {affiliateOptions.map(([id, affiliate]) => (
                   <SelectItem key={id} value={id}>{affiliate.storeName}</SelectItem>
                 ))}
@@ -556,7 +556,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
               deal={deal}
               lang={lang}
               onOpen={() => setOpenDealId(deal.id)}
-              affiliateName={isMasterView ? (deal.affiliateId ? affiliateNames?.[deal.affiliateId] : "Cabinet Dealz") : undefined}
+              affiliateName={isMasterView ? (deal.affiliateId ? affiliateNames?.[deal.affiliateId] : "Old Guys Cabinetry") : undefined}
               affiliateBrand={isMasterView && deal.affiliateId ? affiliateBranding?.[deal.affiliateId] : undefined}
               summary={summaryByDeal[deal.id]}
             />
@@ -1460,7 +1460,7 @@ function QuickInvoiceDialog({
               <div className="flex items-center justify-between bg-muted/30 px-3 py-3 text-sm font-bold"><span>{label("Invoice total", "Total de la factura")}</span><span>{formatMoney(invoiceTotal)}</span></div>
             </div>
             {selectedDesign && <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><strong>{label("Linked design:", "Diseño vinculado:")}</strong> {selectedDesign.designName}</div>}
-            <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"><strong className="text-foreground">{brand?.storeName ?? "CabinetDealz"}</strong>{brand?.logoUrl ? label(" logo and colors will appear on both the PDF and customer email.", " aparecerán con su logo y colores en el PDF y el correo al cliente.") : label(" branding will appear on both the PDF and customer email.", " aparecerá en el PDF y el correo al cliente.")}</div>
+            <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"><strong className="text-foreground">{brand?.storeName ?? "Old Guys Cabinetry"}</strong>{brand?.logoUrl ? label(" logo and colors will appear on both the PDF and customer email.", " aparecerán con su logo y colores en el PDF y el correo al cliente.") : label(" branding will appear on both the PDF and customer email.", " aparecerá en el PDF y el correo al cliente.")}</div>
             <Field label={label("Homeowner email", "Correo del propietario")}>
               <Input
                 aria-label={label("Homeowner email", "Correo del propietario")}

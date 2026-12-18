@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { RANGE_TOP_DISPLAY_ONLY_PRICE_LABEL } from "@/lib/rangeTopDisplayOnly";
 
 /**
- * Owner rule (Tom, CabinetDealz): where the Designer currently shows a price for
+ * Owner rule (Tom, Old Guys Cabinetry): where the Designer currently shows a price for
  * a range top, it shows "display only, not sold" instead. Placement, the
  * countertop, the cutout, and the rendering stay exactly as they were.
  */

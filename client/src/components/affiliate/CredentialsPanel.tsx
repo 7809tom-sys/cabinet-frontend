@@ -44,7 +44,7 @@ export function CredentialsPanel({ affiliate, storeUrl, refLink, onCopy }: Crede
                 <Copy className="h-4 w-4" />
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">Sign in with your CabinetDealz account to access this dashboard.</p>
+            <p className="text-xs text-muted-foreground">Sign in with your Old Guys Cabinetry account to access this dashboard.</p>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Referral Code</Label>

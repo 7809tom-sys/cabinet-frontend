@@ -217,9 +217,9 @@ describe("affiliate site on the PO header", () => {
     });
     const text = buildPoText(doc);
     expect(text).toContain("Affiliate site: Reaves Way Cabinet Shop · reaves-way.cabinetdealz.com");
-    // The sender stays Cabinet Dealz, and the totals are untouched.
+    // The sender stays Old Guys Cabinetry, and the totals are untouched.
     expect(text).toContain("Total: $355.79");
-    expect(text.endsWith("Cabinet Dealz")).toBe(true);
+    expect(text.endsWith("Old Guys Cabinetry")).toBe(true);
   });
 
   it("prints an em dash for a direct order instead of guessing an affiliate", () => {

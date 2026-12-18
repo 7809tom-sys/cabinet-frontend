@@ -33,9 +33,9 @@ describe("auto room scene status", () => {
     expect(nextAutoRoomScenePoll(null, false)).toBe(false);
   });
 
-  it("tells vendors that CabinetDealz confirms both photos before generation", () => {
+  it("tells vendors that Old Guys Cabinetry confirms both photos before generation", () => {
     expect(VENDOR_AUTO_ROOM_SCENE_COPY).toBe(
-      "CabinetDealz confirms your door and drawer photos before a room scene is generated.",
+      "Old Guys Cabinetry confirms your door and drawer photos before a room scene is generated.",
     );
   });
 });

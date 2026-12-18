@@ -158,7 +158,7 @@ function SequenceSettingsForm({ fixture, unavailable = false }: CardProps) {
       <div className="space-y-1">
         <h4 className="font-semibold text-foreground">Sequence settings</h4>
         <p className="text-sm text-muted-foreground">
-          Cabinetdealz shop and fabricator emails. Email 1 is scheduled on each contact. Emails 2 and 3 follow five business days later. Nothing on this card sends email.
+          Old Guys Cabinetry shop and fabricator emails. Email 1 is scheduled on each contact. Emails 2 and 3 follow five business days later. Nothing on this card sends email.
         </p>
       </div>
 
@@ -250,7 +250,7 @@ function SequenceSettingsForm({ fixture, unavailable = false }: CardProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Turn on the send cadence?</AlertDialogTitle>
             <AlertDialogDescription>
-              Cabinetdealz will queue shop and fabricator emails Monday through Friday, up to the daily cap. This does not save the change and does not send email. The cadence stays off until you confirm, then click Save sequence settings.
+              Old Guys Cabinetry will queue shop and fabricator emails Monday through Friday, up to the daily cap. This does not save the change and does not send email. The cadence stays off until you confirm, then click Save sequence settings.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

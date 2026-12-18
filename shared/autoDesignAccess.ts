@@ -88,7 +88,7 @@ export const PHONE_INPUT_ERROR =
   "Enter a valid mobile number with country code, or a 10-digit U.S./Canada mobile number.";
 
 export interface AutoDesignAccessStatus {
-  /** Signed in to a CabinetDealz account. */
+  /** Signed in to an Old Guys Cabinetry account. */
   signedIn: boolean;
   /** E.164 phone that passed SMS verification for this account, or null. */
   verifiedPhoneE164: string | null;

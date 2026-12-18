@@ -204,7 +204,7 @@ export function CrmEmailWorkspaceView({
     contactName: selected?.contactName || prefill?.contactName || "",
     contactEmail: to,
     dealTitle: selected?.title || prefill?.dealTitle || "",
-    storeName: prefill?.storeName || "Cabinet Dealz",
+    storeName: prefill?.storeName || "Old Guys Cabinetry",
     estimatedValue: selected?.estimatedValue != null ? String(selected.estimatedValue) : prefill?.estimatedValue || "",
     stage: selected?.stage || prefill?.stage || "",
     designLink: prefill?.designLink || "",
@@ -282,7 +282,7 @@ export function CrmEmailWorkspaceView({
             <span className="block text-sm font-semibold text-[#1a2b4a]">Email setup</span>
             <span className="text-xs text-slate-500">
               {audience === "affiliate"
-                ? (settings?.connected ? `Connected via ${settings.provider}` : "Not connected — CRM mail falls back to Cabinet Dealz")
+                ? (settings?.connected ? `Connected via ${settings.provider}` : "Not connected — CRM mail falls back to Old Guys Cabinetry")
                 : "Affiliate connection status. Passwords stay on the server."}
             </span>
           </span>
@@ -420,7 +420,7 @@ export function CrmEmailWorkspaceView({
           <section className="rounded-lg border border-amber-200 bg-amber-50/60 p-2" aria-label="Ready-made form letters">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-[#1a2b4a]">
-                Form letters · {role === "admin" ? "Cabinet Dealz" : role === "affiliate" ? "your store" : "your business"}
+                Form letters · {role === "admin" ? "Old Guys Cabinetry" : role === "affiliate" ? "your store" : "your business"}
               </span>
               <Button type="button" size="sm" variant="outline" aria-expanded={letterPickerOpen} onClick={() => setLetterPickerOpen((open) => !open)}>
                 {letterPickerOpen ? "Hide form letters" : "Insert a form letter"}
@@ -487,7 +487,7 @@ export function CrmEmailWorkspaceView({
             <Button type="button" variant="outline" onClick={() => onSaveDraft({ id: draftId, dealId: dealId === "" ? null : dealId, toEmail: to, subject, bodyHtml: html() })}>Save draft</Button>
             {draftId != null && <Button type="button" variant="ghost" onClick={() => onDeleteDraft(draftId)}>Delete draft</Button>}
           </div>
-          <p className="text-xs text-slate-500">Mail goes out only when you click Send. Affiliate deals use that store's mailbox, or Cabinet Dealz with the store name and public reply-to.</p>
+          <p className="text-xs text-slate-500">Mail goes out only when you click Send. Affiliate deals use that store's mailbox, or Old Guys Cabinetry with the store name and public reply-to.</p>
         </form>
       </div>
 

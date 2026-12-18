@@ -38,7 +38,7 @@ export default function AffiliateLanding() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-1.5 text-sm font-medium">
               <Sparkles className="h-4 w-4 text-[var(--color-gold)]" />
-              CabinetDealz Affiliate Program
+              Old Guys Cabinetry Affiliate Program
             </span>
             <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold mt-6 leading-tight">
               Launch Your Own{" "}
@@ -52,7 +52,7 @@ export default function AffiliateLanding() {
             </p>
             <p className="text-white/80 text-base mt-4 leading-relaxed">
               An affiliate is a contractor first: the same trade work, and the same contractor treatment. The difference is that
-              an affiliate also owns a website, a branded CabinetDealz storefront that brings in homeowners and designs. Because of
+              an affiliate also owns a website, a branded Old Guys Cabinetry storefront that brings in homeowners and designs. Because of
               that website, an affiliate is expected to sell more than a typical contractor.
             </p>
             <div className="mt-10 flex flex-wrap items-end gap-6">
@@ -97,7 +97,7 @@ export default function AffiliateLanding() {
           </h2>
           <p className="text-muted-foreground text-lg mt-4">
             Built independently, this is a multi-thousand-dollar project plus a developer on retainer.
-            With CabinetDealz, you get it all for an annual or monthly membership.
+            With Old Guys Cabinetry, you get it all for an annual or monthly membership.
           </p>
         </div>
 

@@ -9,7 +9,7 @@ export default function Contact() {
   const { copy: z } = useZhCopy();
   const { lang } = useLanguage();
   useSeo({
-    title: lang === "zh" ? "联系我们 — CabinetDealz" : "Contact Us — CabinetDealz",
+    title: lang === "zh" ? "联系我们 — Old Guys Cabinetry" : "Contact Us — Old Guys Cabinetry",
     description: z("We're here to help with cabinet orders, design questions, affiliate inquiries, and vendor partnerships."),
     lang,
     canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/contact`,
@@ -145,12 +145,12 @@ export default function Contact() {
 
       <div className="bg-muted/40 rounded-xl p-6 text-sm text-muted-foreground">
         <p className="font-semibold text-foreground mb-2">
-          <EditableText pageKey="contact" field="about_title" defaultValue="About CabinetDealz">
+          <EditableText pageKey="contact" field="about_title" defaultValue="About Old Guys Cabinetry">
             {(v) => <>{z(v)}</>}
           </EditableText>
         </p>
         <p>
-          <EditableText pageKey="contact" field="about_body" defaultValue="CabinetDealz is the trade platform connecting cabinet professionals, contractors, interior designers, and homeowners with wholesale cabinet pricing and a full suite of design tools. We are based in Osprey, Florida and serve customers nationwide through our network of affiliate partners and distributor relationships." multiline>
+          <EditableText pageKey="contact" field="about_body" defaultValue="Old Guys Cabinetry is the trade platform connecting cabinet professionals, contractors, interior designers, and homeowners with wholesale cabinet pricing and a full suite of design tools. We are based in Osprey, Florida and serve customers nationwide through our network of affiliate partners and distributor relationships." multiline>
             {(v) => <>{z(v)}</>}
           </EditableText>
         </p>

@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { makeQrDataUrl } from "@/lib/qr";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSeo } from "@/hooks/useSeo";
+import { SiteBrandLogo } from "@/components/SiteBrandLogo";
 
 /**
  * Printable graph-paper design sheet.
@@ -16,7 +17,7 @@ import { useSeo } from "@/hooks/useSeo";
  * Design choices:
  * - 1/4" grid (every square = 3 real inches at the printed scale key), with a
  *   bolder line every 4 squares (= 1 ft) so it reads like architect's paper.
- * - Header carries the CabinetDealz brand mark + project / customer / date
+ * - Header carries the Old Guys Cabinetry brand mark + project / customer / date
  *   fields and a scale key, plus a QR to the live Design Tool.
  * - A dedicated print stylesheet hides the on-screen controls and fits one
  *   sheet to a US-Letter page.
@@ -95,12 +96,7 @@ export default function PlanSheet() {
           <div className="flex items-start justify-between gap-4 border-b-2 border-[var(--color-navy)] pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded bg-[var(--color-navy)] text-sm font-bold text-white">
-                  CD
-                </div>
-                <span className="font-serif text-2xl font-bold text-[var(--color-navy)]">
-                  Cabinet<span className="text-[var(--color-gold)]">Dealz</span>
-                </span>
+                <SiteBrandLogo imgClassName="h-16 w-auto object-contain" />
               </div>
               <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("ps_worksheet")}

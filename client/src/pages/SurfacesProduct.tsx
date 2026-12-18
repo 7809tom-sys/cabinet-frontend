@@ -33,7 +33,7 @@ import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBa
 // strings this page renders. Keys with a trailing or leading space carry the
 // separator around a dynamic value (product name, category label, price) so the
 // Chinese sentence joins without an English-style gap. Brand names (StoneCreek,
-// Pelican, CabinetDealz), model codes, and Pelican's per-SKU catalog copy are
+// Pelican, Old Guys Cabinetry), model codes, and Pelican's per-SKU catalog copy are
 // intentionally left untranslated. English and Spanish keep the originals.
 const PAGE_ZH: Record<string, string> = {
   // Shared labels and actions
@@ -142,8 +142,8 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
 
   useSeo({
     title: data
-      ? `${z(displayName)} — ${z("Surfaces & Fixtures")} | CabinetDealz`
-      : `${z("Product")} — ${z("Surfaces & Fixtures")} | CabinetDealz`,
+      ? `${z(displayName)} — ${z("Surfaces & Fixtures")} | Old Guys Cabinetry`
+      : `${z("Product")} — ${z("Surfaces & Fixtures")} | Old Guys Cabinetry`,
     description: catalogDescription ? z(catalogDescription.slice(0, 160)) : undefined,
     type: "product",
     image: data?.imageUrl ?? undefined,

@@ -15,7 +15,7 @@ describe("vendor door-style automatic room scenes", () => {
     const editor = source.slice(source.indexOf("function VendorFeaturedStyleEditor"), source.indexOf("function VendorFeaturedStylesPage"));
     expect(source).toContain("VENDOR_AUTO_ROOM_SCENE_COPY");
     expect(readFileSync(resolve(process.cwd(), "client/src/lib/autoRoomScene.ts"), "utf8")).toContain(
-      "CabinetDealz confirms your door and drawer photos before a room scene is generated.",
+      "Old Guys Cabinetry confirms your door and drawer photos before a room scene is generated.",
     );
     expect(doorStyles).toContain("<VendorAutoRoomSceneBadge styleId={style.id} distributorId={adminDistId} live />");
     expect(featured).toContain("snapshot={style.autoRoomScene ?? null}");

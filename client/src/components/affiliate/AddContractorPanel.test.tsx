@@ -298,7 +298,7 @@ describe("Add a contractor", () => {
   it("saves a markup over the affiliate's cost and can clear it back to the site default", () => {
     render(<AddContractorPanel />);
     expect(screen.getByRole("heading", { name: "Contractor pricing" })).toBeTruthy();
-    expect(screen.getByText("Set the markup you charge contractors over your cost (what you pay Cabinet Dealz). Leave it unset to use the site default.")).toBeTruthy();
+    expect(screen.getByText("Set the markup you charge contractors over your cost (what you pay Old Guys Cabinetry). Leave it unset to use the site default.")).toBeTruthy();
     expect(screen.getByText("Site default is 20%.")).toBeTruthy();
     expect(screen.getByTestId("contractor-markup-example").textContent).toBe("A $100.00 cost sells to your contractors at $120.00");
 

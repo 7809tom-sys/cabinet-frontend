@@ -27,6 +27,7 @@ import { membershipOptionsLabel, AFFILIATE_MEMBERSHIP, formatMembershipPrice } f
 import { EditableText } from "@/components/admin/EditableText";
 import { HomepageWelcomeBanner } from "@/components/home/HomepageWelcomeBanner";
 import { PublicRoomSceneLightbox, type PublicSceneGroup } from "@/components/PublicRoomScenes";
+import { SiteBrandLogo } from "@/components/SiteBrandLogo";
 import { groupRoomScenes } from "@shared/vendorRoomScenes";
 
 const CDN = "/manus-storage/legacy-cdn";
@@ -833,7 +834,7 @@ function AffiliatePromo() {
     {
       icon: Star,
       title: z("Your Own Branded Storefront"),
-      description: z("Get a custom-branded storefront powered by the full CabinetDealz catalog. Your name, your brand, our backend."),
+      description: z("Get a custom-branded storefront powered by the full Old Guys Cabinetry catalog. Your name, your brand, our backend."),
     },
     {
       icon: Sparkles,
@@ -1003,13 +1004,8 @@ function Footer() {
       <div className="container py-12">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-8 mb-10">
           <div className="col-span-2 md:col-span-1">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-[var(--color-gold)] text-[var(--color-navy)] font-bold text-xs">
-                CD
-              </div>
-              <span className="font-serif text-lg font-bold text-white">
-                Cabinet<span className="text-[var(--color-gold)]">Dealz</span>
-              </span>
+            <div className="mb-3">
+              <SiteBrandLogo imgClassName="h-24 w-auto object-contain" />
             </div>
             <p className="text-sm leading-relaxed">
               {t("home_footer_blurb")}
@@ -1062,7 +1058,7 @@ function Footer() {
         </div>
 
         <div className="border-t border-white/10 pt-6 flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-white/60">
-          <span>&copy; {new Date().getFullYear()} CabinetDealz. {t("footer_rights")}</span>
+          <span>&copy; {new Date().getFullYear()} Old Guys Cabinetry. {t("footer_rights")}</span>
           <span>{t("home_footer_members_only")}</span>
         </div>
       </div>

@@ -1,5 +1,5 @@
 /**
- * Owner rule (Tom, CabinetDealz): the eight range tops in the Pelican catalog
+ * Owner rule (Tom, Old Guys Cabinetry): the eight range tops in the Pelican catalog
  * stay available in the 3D Designer so a kitchen can be drawn and rendered with
  * the right cooking surface, but they are NEVER sold. They must not become a
  * cart, quote, or order line — whether they arrive by manual placement on a

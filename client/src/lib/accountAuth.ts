@@ -2,7 +2,7 @@ import { TRPCClientError } from "@trpc/client";
 import { UNAUTHED_ERR_MSG } from "@shared/const";
 
 /** Shown when Supabase has a session but auth.me did not return an app user. */
-export const PROFILE_UNAVAILABLE_MESSAGE = "We couldn't load your CabinetDealz profile";
+export const PROFILE_UNAVAILABLE_MESSAGE = "We couldn't load your Old Guys Cabinetry profile";
 
 /**
  * Supabase returns a user with an empty identities list, and sends no mail,

@@ -5,7 +5,7 @@
  * The 0227 columns (`orderVerifiedBy`, `orderShippedBy`, `orderSignedBy`) are
  * VARCHAR(255), so the actor is stored as "Name <email>" — readable on a report
  * and still a real address you can copy. The *At columns are TIMESTAMP and hold
- * the exact moment; they are rendered in Cabinet Dealz's own timezone (Central),
+ * the exact moment; they are rendered in Old Guys Cabinetry's own timezone (Central),
  * because "2:47 PM" on an order means Central to everyone who works these.
  */
 

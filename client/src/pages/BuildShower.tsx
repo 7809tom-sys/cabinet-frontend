@@ -9,7 +9,7 @@ import { ShowerBuilderWizard } from "@/components/shower/ShowerBuilderWizard";
  */
 export default function BuildShower() {
   useSeo({
-    title: "Build a Shower — pan, panels, heads, niches and door | CabinetDealz",
+    title: "Build a Shower — pan, panels, heads, niches and door | Old Guys Cabinetry",
     description:
       "Pick a shower pan, wall panels, valve and head, niches and glass door from Pelican's live catalog. Every step is optional and each part goes on the wall you choose.",
   });

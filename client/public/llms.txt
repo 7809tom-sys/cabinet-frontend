@@ -1,6 +1,6 @@
-# Cabinet Dealz
+# Old Guys Cabinetry
 
-> Cabinet Dealz is an online platform for kitchen cabinets. Visitors can browse cabinet door styles, plan a kitchen layout in the online designer, and order cabinets, hardware, countertops and fixtures in one place.
+> Old Guys Cabinetry is an online platform for kitchen cabinets. Visitors can browse cabinet door styles, plan a kitchen layout in the online designer, and order cabinets, hardware, countertops and fixtures in one place.
 
 ## Planning guides
 

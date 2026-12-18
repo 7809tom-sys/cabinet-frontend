@@ -128,7 +128,7 @@ describe("library visibility rules", () => {
     })).toBe(false);
 
     // Sales literature is unchanged: both flags, no tick required.
-    const brochure = { title: "Cabinet Dealz Affiliate Portal Sales Brochure", filename: "CabinetDealz_Affiliate_Portal_Sales_Brochure.pdf", category: "Sales & Marketing", documentRole: "literature" };
+    const brochure = { title: "Old Guys Cabinetry Affiliate Portal Sales Brochure", filename: "CabinetDealz_Affiliate_Portal_Sales_Brochure.pdf", category: "Sales & Marketing", documentRole: "literature" };
     expect(isReferenceLibraryDocument(brochure)).toBe(false);
     expect(isAffiliateLibraryDocument({ ...brochure, visibility: "affiliate", isPublished: true })).toBe(true);
     // The description can mention a catalog. The rule does not read it: the row type has no description field.

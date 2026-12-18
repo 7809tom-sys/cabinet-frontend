@@ -266,7 +266,7 @@ export function AffiliateEmailSettingsPanel({ affiliateId, canEdit, storeName, o
       <div>
         <h2 className="text-xl font-bold">Email</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The email address your customers see, and the mailbox CabinetDealz uses to send quotes and invoices
+          The email address your customers see, and the mailbox Old Guys Cabinetry uses to send quotes and invoices
           {storeName ? ` from ${storeName}` : ""}.
         </p>
       </div>
@@ -322,7 +322,7 @@ export function AffiliateEmailSettingsPanel({ affiliateId, canEdit, storeName, o
               </p>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              This is not your CabinetDealz sign-in. It is the mailbox you already use with your customers.
+              This is not your Old Guys Cabinetry sign-in. It is the mailbox you already use with your customers.
             </p>
             {fieldErrorFor("email") ? <p role="alert" className="text-xs text-destructive">{fieldErrorFor("email")}</p> : null}
           </div>
@@ -467,7 +467,7 @@ export function AffiliateEmailSettingsPanel({ affiliateId, canEdit, storeName, o
             <p className="flex items-start gap-2">
               <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <span>
-                <span className="font-medium">Copy to CabinetDealz.</span>{" "}
+                <span className="font-medium">Copy to Old Guys Cabinetry.</span>{" "}
                 {AFFILIATE_INVOICE_COPY_NOTE}
               </span>
             </p>
@@ -602,11 +602,11 @@ function AffiliateEmailReadOnly({ storeName }: { storeName?: string }) {
       <div className="rounded-xl border border-border p-4 text-sm">
         <p className="flex items-center gap-2">
           <Lock className="h-4 w-4 text-muted-foreground" aria-hidden />
-          Only the store owner or a CabinetDealz administrator can see or change these email settings.
+          Only the store owner or an Old Guys Cabinetry administrator can see or change these email settings.
         </p>
       </div>
       <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
-        <span className="font-medium">Copy to CabinetDealz.</span> {AFFILIATE_INVOICE_COPY_NOTE}
+        <span className="font-medium">Copy to Old Guys Cabinetry.</span> {AFFILIATE_INVOICE_COPY_NOTE}
       </div>
     </div>
   );

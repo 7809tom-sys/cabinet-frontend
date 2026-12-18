@@ -37,7 +37,7 @@ const updateSql = read(UPDATE_SQL_FILE);
 const GUIDE_AS_REGISTERED_IN_0268 = {
   ...guide,
   description:
-    "Internal ops guide for Tom. One shared Cabinetdealz codebase for every affiliate, with a separate Google Play listing and a separate Apple App Store listing per affiliate brand (own name, icon, screenshots). The app resolves the affiliate at login from the signed-in account and that affiliate custom domain, not from which store listing was installed. Internal only: never shown on the public site or in an affiliate portal until Tom adds it to the affiliate library.",
+    "Internal ops guide for Tom. One shared Old Guys Cabinetry codebase for every affiliate, with a separate Google Play listing and a separate Apple App Store listing per affiliate brand (own name, icon, screenshots). The app resolves the affiliate at login from the signed-in account and that affiliate custom domain, not from which store listing was installed. Internal only: never shown on the public site or in an affiliate portal until Tom adds it to the affiliate library.",
   sizeBytes: 8025,
   sha256: "66c0e9043fb15caad4d57283be87692c412ba66c80f2ab33d029617780579336",
 };
@@ -193,21 +193,21 @@ describe("the affiliate app guide document", () => {
     const bytes = readFileSync(resolve(root, GUIDE_FILE));
     const text = bytes.toString("utf8");
     expect(text.startsWith("# How to Create an App for an Affiliate")).toBe(true);
-    expect(text).toContain("**Internal only.** Admin library document for Cabinetdealz.");
+    expect(text).toContain("**Internal only.** Admin library document for Old Guys Cabinetry.");
     expect(text).toContain("Add to Home Screen");
     expect(text).toContain("/store/<slug>/manifest.webmanifest");
     expect(text).toContain("### Why per-affiliate store apps are not recommended");
     expect(text).toContain("**4.2.6:**");
     expect(text).toContain("**4.3(a):**");
-    expect(text).toContain("## Future option: one Cabinetdealz store app with a dealer picker");
-    expect(text.trimEnd().endsWith("*Cabinetdealz internal — affiliate_literature library*")).toBe(true);
+    expect(text).toContain("## Future option: one Old Guys Cabinetry store app with a dealer picker");
+    expect(text.trimEnd().endsWith("*Old Guys Cabinetry internal — affiliate_literature library*")).toBe(true);
     // Stored as text/plain, so it must be valid UTF-8 with no NUL bytes.
     expect(text.includes("\u0000")).toBe(false);
   });
 
-  it("no longer tells anyone to cut per-affiliate store listings or submit them from Cabinetdealz accounts", () => {
+  it("no longer tells anyone to cut per-affiliate store listings or submit them from Old Guys Cabinetry accounts", () => {
     const text = read(GUIDE_FILE);
-    expect(text).not.toMatch(/under Cabinetdealz accounts/i);
+    expect(text).not.toMatch(/under Old Guys Cabinetry accounts/i);
     expect(text).not.toContain("## Checklist — Google Play (Android)");
     expect(text).not.toContain("## Checklist — Apple App Store (iOS)");
     expect(text).not.toMatch(/Upload the shared (Android|iOS) build/);

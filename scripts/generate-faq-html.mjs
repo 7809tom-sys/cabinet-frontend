@@ -82,7 +82,7 @@ const html = `<!DOCTYPE html>
   <meta name="description" content="${esc(data.description)}" />
   <link rel="canonical" href="${esc(data.canonical)}" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <meta property="og:site_name" content="CabinetDealz" />
+  <meta property="og:site_name" content="Old Guys Cabinetry" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${esc(data.title)}" />
   <meta property="og:description" content="${esc(data.description)}" />
@@ -104,8 +104,8 @@ const html = `<!DOCTYPE html>
     header { background: var(--navy); color: #fff; }
     header .bar, footer .inner, main { width: min(880px, calc(100% - 2rem)); margin: 0 auto; }
     header .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; padding: 0.9rem 0; }
-    .logo { color: #fff; text-decoration: none; font-weight: 700; font-size: 1.15rem; letter-spacing: 0.01em; }
-    .logo span { color: var(--gold); }
+    .logo { color: #fff; text-decoration: none; display: inline-flex; align-items: center; }
+    .logo img { height: 64px; width: auto; display: block; }
     header nav { display: flex; flex-wrap: wrap; gap: 0.85rem 1.15rem; }
     header nav a { color: rgba(255,255,255,0.88); text-decoration: none; font-size: 0.92rem; }
     header nav a:hover { color: #fff; }
@@ -127,7 +127,7 @@ const html = `<!DOCTYPE html>
 <body>
   <header>
     <div class="bar">
-      <a class="logo" href="/">Cabinet<span>Dealz</span></a>
+      <a class="logo" href="/" aria-label="Old Guys Cabinetry home"><img src="/logo-160.png" alt="Old Guys Cabinetry" /></a>
       <nav aria-label="Primary">
         <a href="/kitchens">Kitchen Packages</a>
         <a href="/styles">Shop by Style</a>
@@ -144,7 +144,7 @@ const html = `<!DOCTYPE html>
   </main>
   <footer>
     <div class="inner">
-      <p class="nap">CabinetDealz<br />470 N Tamiami Trail, Osprey, FL 34229<br /><a href="tel:+19418993288">(941) 899-3288</a> · <a href="mailto:sales@cabinetdealz.com">sales@cabinetdealz.com</a><br />Monday–Friday, 9:00 AM–5:00 PM ET · Saturday by appointment · Sunday closed</p>
+      <p class="nap">Old Guys Cabinetry<br />470 N Tamiami Trail, Osprey, FL 34229<br /><a href="tel:+19418993288">(941) 899-3288</a> · <a href="mailto:sales@cabinetdealz.com">sales@cabinetdealz.com</a><br />Monday–Friday, 9:00 AM–5:00 PM ET · Saturday by appointment · Sunday closed</p>
       <nav aria-label="Footer">
         <a href="/about">About</a>
         <a href="/contact">Contact</a>

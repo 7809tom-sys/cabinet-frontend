@@ -35,7 +35,7 @@ describe("InstallationEstimatesPanel room and cost controls", () => {
     expect(source).toContain("installationEstimates.create.useMutation");
     expect(source).toContain("installationEstimates.saveKitchenCostDefaults.useMutation");
     expect(source).toContain("installationEstimates.updateStatus.useMutation");
-    expect(source).toContain("This estimate is your installation and labor invoice. CabinetDealz materials are invoiced separately.");
-    expect(source).toContain("Your installation and labor invoice. CabinetDealz materials are invoiced separately.");
+    expect(source).toContain("This estimate is your installation and labor invoice. Old Guys Cabinetry materials are invoiced separately.");
+    expect(source).toContain("Your installation and labor invoice. Old Guys Cabinetry materials are invoiced separately.");
   });
 });

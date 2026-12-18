@@ -90,7 +90,7 @@ describe("fabrication sheet formatting", () => {
 describe("fabrication sheet PDF", () => {
   it("builds a real PDF from a design", async () => {
     const JsPdf = await ensureJsPdf();
-    const doc = buildFabricationSheetPdf(sampleSheet(), "CabinetDealz", JsPdf);
+    const doc = buildFabricationSheetPdf(sampleSheet(), "Old Guys Cabinetry", JsPdf);
     const bytes = new Uint8Array(doc.output("arraybuffer") as ArrayBuffer);
     expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
     expect(bytes.byteLength).toBeGreaterThan(5000);
@@ -124,14 +124,14 @@ describe("fabrication sheet PDF", () => {
     // Four slabs, plus the corner top that now closes an inside corner where one run reaches the wall
     // and the other stops short (Tom, Nov 19: the countertop runs all the way back to the wall).
     expect(sheet.runs.length).toBeGreaterThanOrEqual(4);
-    const doc = buildFabricationSheetPdf(sheet, "CabinetDealz", JsPdf);
+    const doc = buildFabricationSheetPdf(sheet, "Old Guys Cabinetry", JsPdf);
     expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(2);
   });
 
   it("still produces a document for a design with no countertop", async () => {
     const JsPdf = await ensureJsPdf();
     const empty = buildCountertopFabricationSheet({ room, placed: [], now: FIXED_NOW });
-    const doc = buildFabricationSheetPdf(empty, "CabinetDealz", JsPdf);
+    const doc = buildFabricationSheetPdf(empty, "Old Guys Cabinetry", JsPdf);
     const bytes = new Uint8Array(doc.output("arraybuffer") as ArrayBuffer);
     expect(bytes.byteLength).toBeGreaterThan(1000);
   });

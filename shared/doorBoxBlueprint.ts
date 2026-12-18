@@ -224,7 +224,7 @@ export const DL_DESIGN_CATALOG_URL = "https://www.dlcabinetry.com/_files/ugd/036
 
 /**
  * Slim Shaker rail and stile, inches. Same value as `SLIM_SHAKER_FRAME_INCHES` in
- * client/src/lib/doorFrameMetrics.ts ("All CabinetDealz Slim Shaker styles use a
+ * client/src/lib/doorFrameMetrics.ts ("All Old Guys Cabinetry Slim Shaker styles use a
  * one-inch rail and stile") and `SLIM_SHAKER_FACE_FRAME_INCHES` in
  * client/src/lib/elevationFrameGeometry.ts. A test keeps them equal.
  * dlcabinetry.com describes Slim Shaker only as "ultra-narrow stiles and rails"

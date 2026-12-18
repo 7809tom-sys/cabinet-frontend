@@ -417,7 +417,7 @@ export function buildFabricationSheetPdf(
   }
   const JsPdf = jsPDFConstructor ?? defaultJsPdf!;
   const doc = new JsPdf({ orientation: "portrait", unit: "pt", format: "letter" });
-  const brand = (brandName ?? "").trim() || "CabinetDealz";
+  const brand = (brandName ?? "").trim() || "Old Guys Cabinetry";
   let y = drawHeader(doc, sheet, brand);
 
   y = drawKeyValues(doc, [
@@ -504,7 +504,7 @@ export function fabricationSheetEmailBody(
   sheet: CountertopFabricationSheet,
   options: { brandName?: string | null; note?: string | null } = {},
 ): { subject: string; text: string } {
-  const brand = (options.brandName ?? "").trim() || "CabinetDealz";
+  const brand = (options.brandName ?? "").trim() || "Old Guys Cabinetry";
   const job = fabricationField(sheet.job.projectName);
   const design = fabricationField(sheet.job.designName);
   const subject = `Countertop fabrication sheet — ${job !== em ? job : design !== em ? design : "kitchen design"}`;

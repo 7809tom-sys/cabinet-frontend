@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Price floors (Tom, Nov 16, 2026, voice 11:54 and 11:55 AM CT).
 //
-// Every floor is a multiple of Cabinet Dealz cost (yourCost: the line's landed
+// Every floor is a multiple of Old Guys Cabinetry cost (yourCost: the line's landed
 // cost, e.g. USCD list × 0.23 × 1.07). A floor is never computed from list.
 //
 //   1. Hard floor: no sell price (homeowner, affiliate retail, contractor, any
@@ -120,7 +120,7 @@ export function contractorStoreCostFloorCents(storeCostCents: number | null | un
 export interface ContractorFloorInput {
   /** The computed contractor price before floors (cents). */
   priceCents: number;
-  /** Cabinet Dealz cost for the SKU (cents). Null = unknown: only the store-cost floor applies. */
+  /** Old Guys Cabinetry cost for the SKU (cents). Null = unknown: only the store-cost floor applies. */
   yourCostCents: number | null | undefined;
   /** What the contractor's store pays for this SKU (cents). Null for site-level contractors. */
   storeCostCents?: number | null;
@@ -160,15 +160,15 @@ export function effectiveMultiplierBps(basisMultiplierBps: number, markupBps: nu
 export function floorRejectionMessage(kind: "retail" | "contractor", effectiveBps: number, floorBps: number): string {
   const fmt = (bps: number) => (bps / NEUTRAL).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
   if (kind === "retail") {
-    return `That markup would price items at Cabinet Dealz cost × ${fmt(effectiveBps)}, below the minimum of cost × ${fmt(floorBps)}. Choose a higher markup.`;
+    return `That markup would price items at Old Guys Cabinetry cost × ${fmt(effectiveBps)}, below the minimum of cost × ${fmt(floorBps)}. Choose a higher markup.`;
   }
-  return `That contractor price would be Cabinet Dealz cost × ${fmt(effectiveBps)}, below the minimum of cost × ${fmt(floorBps)}. Contractor pricing below cost × 1.38 needs an override from Cabinet Dealz.`;
+  return `That contractor price would be Old Guys Cabinetry cost × ${fmt(effectiveBps)}, below the minimum of cost × ${fmt(floorBps)}. Contractor pricing below cost × 1.38 needs an override from Old Guys Cabinetry.`;
 }
 
 // ─── Write-time checks (server-side rejection of below-floor saves) ──────────
 
 /**
- * What a store pays per unit of Cabinet Dealz cost, as a multiplier (bps):
+ * What a store pays per unit of Old Guys Cabinetry cost, as a multiplier (bps):
  * a cost_multiplier tier's basis points, else 1 + the platform affiliate markup
  * (500 → 10500 = cost × 1.05). A list_discount tier depends on each SKU's list,
  * so it returns null: those stores are covered by the sell-time clamp only.

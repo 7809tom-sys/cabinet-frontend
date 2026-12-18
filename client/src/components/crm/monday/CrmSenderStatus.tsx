@@ -65,7 +65,7 @@ export function CrmSenderStatus({
       </p>
       <p className="mt-1 text-xs leading-relaxed">
         {state.kind === "unavailable" && "Email still works the usual way. Your sender settings need a database update before they can show here. We have logged the details."}
-        {state.kind === "not_connected" && "Until you connect it, CRM email goes out from CabinetDealz with your store name and your reply-to address."}
+        {state.kind === "not_connected" && "Until you connect it, CRM email goes out from Old Guys Cabinetry with your store name and your reply-to address."}
         {state.kind === "off" && "Turn it on in Email settings so CRM email goes out from your own address."}
         {state.kind === "connected" && state.test === "ok" && "Connected. The last test email was delivered."}
         {state.kind === "connected" && state.test === "never" && "Connected. You have not sent a test email yet. Send one from Email settings."}

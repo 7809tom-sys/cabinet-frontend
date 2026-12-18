@@ -37,7 +37,7 @@ export default function SalesRepApply() {
       <div>
         <h1 className="font-serif text-4xl font-bold">Become an authorized sales rep</h1>
         <p className="mt-3 text-muted-foreground">
-          Sales reps are 1099 independent contractors, not employees of Cabinet Dealz. Approval is required. Reps for this program are expected in Florida and Wisconsin.
+          Sales reps are 1099 independent contractors, not employees of Old Guys Cabinetry. Approval is required. Reps for this program are expected in Florida and Wisconsin.
         </p>
       </div>
       <form

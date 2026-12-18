@@ -42,8 +42,8 @@ describe("site FAQ content", () => {
 
   it("uses a unique title, description, and canonical", () => {
     expect(FAQ_SEO.title).toContain("Kitchen Cabinet FAQ");
-    expect(FAQ_SEO.title).toContain("CabinetDealz");
-    expect(FAQ_SEO.title).not.toBe("CabinetDealz — Professional Cabinet Platform");
+    expect(FAQ_SEO.title).toContain("Old Guys Cabinetry");
+    expect(FAQ_SEO.title).not.toBe("Old Guys Cabinetry — Professional Cabinet Platform");
     expect(FAQ_SEO.description.length).toBeGreaterThan(80);
     expect(FAQ_SEO.canonical).toBe("https://www.cabinetdealz.com/faq");
   });
@@ -61,7 +61,7 @@ describe("site FAQ content", () => {
       "Yes. Sample doors are available now for $30 and can be ordered right away through the website.",
     );
     expect(byQuestion["Can cabinets be modified, or can I buy doors only?"]).toBe(
-      "No. CabinetDealz does not modify anything. We do not offer door modifications or custom modifications. The catalog is sold as complete cabinets and related kitchen products, in the options and finishes each line already offers.",
+      "No. Old Guys Cabinetry does not modify anything. We do not offer door modifications or custom modifications. The catalog is sold as complete cabinets and related kitchen products, in the options and finishes each line already offers.",
     );
     expect(byQuestion["Is warehouse pickup available?"]).toBe(
       "Yes. Warehouse pickup is available. Contact us if you would like to arrange pickup for an order.",

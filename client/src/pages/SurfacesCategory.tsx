@@ -132,8 +132,8 @@ export default function SurfacesCategory({ slug, affiliateSlug }: { slug: string
 
   useSeo({
     title: category
-      ? `${z(pelicanCategoryLabel(category))} — ${z("Surfaces & Fixtures")} | CabinetDealz`
-      : `${z("Surfaces & Fixtures")} | CabinetDealz`,
+      ? `${z(pelicanCategoryLabel(category))} — ${z("Surfaces & Fixtures")} | Old Guys Cabinetry`
+      : `${z("Surfaces & Fixtures")} | Old Guys Cabinetry`,
     description: category ? z(CATEGORY_BLURB[category]) : undefined,
     lang,
   });

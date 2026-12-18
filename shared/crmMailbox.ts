@@ -195,7 +195,7 @@ export function resolveCrmOutbound(input: {
   affiliate: StoredAffiliateEmailSettings | null;
   platform: PlatformSmtpRow;
 }): CrmOutboundPlan {
-  const storeName = input.storeName.trim() || "Cabinet Dealz";
+  const storeName = input.storeName.trim() || "Old Guys Cabinetry";
   const publicEmail = input.publicEmail?.trim() || undefined;
   if (input.dealAffiliateId != null && affiliateSmtpReady(input.affiliate) && input.affiliate) {
     const fromEmail = (input.affiliate.smtpFrom || input.affiliate.smtpUser).trim();
@@ -369,7 +369,7 @@ export function summarizeAffiliatePipelines(
     if (!row) {
       row = {
         affiliateId,
-        name: affiliateId == null ? "Cabinet Dealz (house)" : names[affiliateId] ?? `Affiliate #${affiliateId}`,
+        name: affiliateId == null ? "Old Guys Cabinetry (house)" : names[affiliateId] ?? `Affiliate #${affiliateId}`,
         openCount: 0,
         openValue: 0,
         wonCount: 0,

@@ -17,7 +17,7 @@ describe("public Auto-Design Designer wiring", () => {
     expect(pageSource).toContain('const autoDesignAvailable = roomType === "kitchen";');
     // Nothing may reintroduce an admin/affiliate condition on the feature.
     expect(pageSource).not.toContain("isAdmin || Boolean(affiliateSlug)");
-    expect(pageSource).not.toContain("Auto-Design layout is available in affiliate Designers and for CabinetDealz admins.");
+    expect(pageSource).not.toContain("Auto-Design layout is available in affiliate Designers and for Old Guys Cabinetry admins.");
     // The old toolbar buttons are gone: Auto-Design opens from the Kitchen section
     // of the "Start with a room layout" popup, on the same shared control.
     expect(pageSource).not.toContain('data-testid="admin-auto-design-auto-build"');

@@ -2,7 +2,7 @@
  * PLATFORM DEFAULT DOOR STYLE (Tom, voice, Nov 21 2026, 1:54 PM CT).
  *
  * DL Shaker is the default starter door style and blueprint for EVERY distributor
- * on the CabinetDealz platform. When a distributor has no saved door style, the door
+ * on the Old Guys Cabinetry platform. When a distributor has no saved door style, the door
  * editor and the Door Box Blueprint screen start on DL Shaker. The other approved
  * styles (raised panel, slim shaker, slab) are offered alongside it.
  *

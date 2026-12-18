@@ -68,7 +68,7 @@ export default function StorefrontDraftPreview({ draft, socialLinks = [] }: { dr
           <span data-testid="social-links-slot-footer" className="inline-flex items-center">
             <StorefrontSocialIcons links={socialLinks} />
           </span>
-          {!draft.hidePlatformBranding && <span className="text-muted-foreground">Powered by CabinetDealz</span>}
+          {!draft.hidePlatformBranding && <span className="text-muted-foreground">Powered by Old Guys Cabinetry</span>}
         </div>
       </footer>
     </div>

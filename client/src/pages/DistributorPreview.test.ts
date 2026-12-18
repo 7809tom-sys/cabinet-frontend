@@ -68,14 +68,14 @@ describe("demo distributor preview page", () => {
     expect(`${pageSource}\n${libSource}`).not.toMatch(/US Cabinet Depot|USCD|Pelican|StoneCreek/);
   });
 
-  it("spells the brand Cabinetdealz on the preview, its data, and its logo", () => {
-    expect(pageSource).not.toMatch(/Cabinet Deals|CabinetDealz/);
-    expect(libSource).not.toMatch(/Cabinet Deals|CabinetDealz/);
-    expect(libSource).toContain('export const DEMO_BRAND_NAME = "Cabinetdealz Demo Distributor"');
+  it("spells the brand Old Guys Cabinetry on the preview, its data, and its logo", () => {
+    expect(pageSource).not.toMatch(/Cabinet Deals|Old Guys Cabinetry/);
+    expect(libSource).not.toMatch(/Cabinet Deals|Old Guys Cabinetry/);
+    expect(libSource).toContain('export const DEMO_BRAND_NAME = "Old Guys Cabinetry Demo Distributor"');
     expect(pageSource).toContain('body: "Browse every cabinet in each line, then plan the whole kitchen in 3D."');
     const logo = readFileSync(new URL("../../public/demo/demo-distributor-logo.svg", import.meta.url), "utf8");
-    expect(logo).toContain(">Cabinetdealz<");
-    expect(logo).not.toMatch(/Cabinet Deals|CabinetDealz/);
+    expect(logo).toContain(">Old Guys Cabinetry<");
+    expect(logo).not.toMatch(/Cabinet Deals|Old Guys Cabinetry/);
     const hero = pageSource.slice(pageSource.indexOf("function LinesHero"), pageSource.indexOf("function EasyUploadStep"));
     expect(hero).toContain("{HERO_COPY.cta} <ArrowRight");
     expect(hero).not.toContain("PenTool");
@@ -83,7 +83,7 @@ describe("demo distributor preview page", () => {
 
   it("links the demo from Affiliates admin and from the Vendors tab", () => {
     expect(affiliatesAdminSource).toContain('href="/distributor-preview"');
-    expect(affiliatesAdminSource).toContain("CabinetDealz Demo Distributor");
+    expect(affiliatesAdminSource).toContain("Old Guys Cabinetry Demo Distributor");
     const vendors = groupedTabsSource.indexOf('<TabsContent value="vendors"');
     const next = groupedTabsSource.indexOf('<TabsContent value="approved-vendors"');
     const block = groupedTabsSource.slice(vendors, next);

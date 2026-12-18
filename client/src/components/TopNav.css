@@ -121,15 +121,9 @@
   row-gap: 0;
 }
 
-[data-designer-route="true"] [data-testid="site-toolbar-logo"] > div {
-  height: 1.5rem;
-  width: 1.5rem;
-  font-size: 0.75rem;
-}
-
-[data-designer-route="true"] [data-testid="site-toolbar-logo"] > span {
-  font-size: 1rem;
-  line-height: 1.25rem;
+[data-designer-route="true"] [data-testid="site-toolbar-logo"] img {
+  height: 2.5rem;
+  width: auto;
 }
 
 [data-designer-route="true"] [data-testid="site-toolbar-actions"] button,

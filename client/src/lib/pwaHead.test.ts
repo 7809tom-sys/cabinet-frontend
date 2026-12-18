@@ -13,7 +13,7 @@ describe("web app manifest and install icons", () => {
     expect(html).toContain('sizes="180x180"');
     expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />');
     expect(html).toContain('<meta name="mobile-web-app-capable" content="yes" />');
-    expect(html).toContain('<meta name="apple-mobile-web-app-title" content="CabinetDealz" />');
+    expect(html).toContain('<meta name="apple-mobile-web-app-title" content="Old Guys Cabinetry" />');
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />');
     expect(html).toContain("viewport-fit=cover");
     expect(html).not.toContain('href="/favicon.svg" sizes');
@@ -45,10 +45,10 @@ describe("web app manifest and install icons", () => {
 });
 
 describe("affiliate storefront home-screen install", () => {
-  it("keeps the platform manifest static and named CabinetDealz for the main site", () => {
+  it("keeps the platform manifest static and named Old Guys Cabinetry for the main site", () => {
     const manifest = JSON.parse(read("client/public/manifest.json"));
-    expect(manifest.name).toBe("CabinetDealz");
-    expect(manifest.short_name).toBe("CabinetDealz");
+    expect(manifest.name).toBe("Old Guys Cabinetry");
+    expect(manifest.short_name).toBe("Old Guys Cabinetry");
     expect(manifest.start_url).toBe("/");
     expect(manifest.scope).toBe("/");
   });

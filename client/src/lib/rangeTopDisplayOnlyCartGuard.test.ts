@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { isRangeTopCartLine } from "./rangeTopDisplayOnly";
 
 /**
- * Owner rule (Tom, CabinetDealz): a display-only range top is never stored in
+ * Owner rule (Tom, Old Guys Cabinetry): a display-only range top is never stored in
  * the cart. This is the cart's last guard, which catches a stale persisted row
  * or a direct hand-off that bypassed the Designer's own line builders.
  */

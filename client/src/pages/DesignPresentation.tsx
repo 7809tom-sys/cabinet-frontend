@@ -185,8 +185,8 @@ export default function DesignPresentation() {
     );
   }
 
-  const siteName = branding?.siteName || "CabinetDealz";
-  const logoUrl = branding?.logoUrl || "";
+  const siteName = branding?.siteName || "Old Guys Cabinetry";
+  const logoUrl = branding?.logoUrl || "/logo-256.png";
   const primaryColor = branding?.primaryColor || "#1a2b4a";
 
   return (

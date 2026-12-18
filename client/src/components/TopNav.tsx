@@ -21,6 +21,7 @@ import {
 import { affiliateStorefrontPath } from "@/lib/affiliateStorefrontUrl";
 import { affiliateSlugForStoreScope, resolveStoreScope } from "@/lib/affiliateContext";
 import { DesignerHelperNotice } from "@/components/design/DesignerHelperNotice";
+import { SiteBrandLogo } from "@/components/SiteBrandLogo";
 import { toast } from "sonner";
 import "./TopNav.css";
 
@@ -221,7 +222,7 @@ export function TopNav() {
   }
   return (
     <header data-site-header data-designer-route={location.startsWith("/design") ? "true" : undefined} data-canvas-only-hidden={designerCanvasOnly && location.startsWith("/design") ? "true" : undefined} className={`sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/80 ${designerCanvasOnly && location.startsWith("/design") ? "hidden" : ""}`}>
-      <div data-testid="site-toolbar-row" className="container flex min-h-16 items-center justify-between gap-2 py-1">
+      <div data-testid="site-toolbar-row" className="container flex min-h-[5rem] items-center justify-between gap-2 py-1.5">
         {/* Logo — show affiliate branding when on affiliate storefront or ?ref= present */}
         {currentAffiliate ? (
           <a
@@ -246,13 +247,8 @@ export function TopNav() {
             )}
           </a>
         ) : (
-          <Link href="/" data-testid="site-toolbar-logo" className="flex items-center gap-2 shrink-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-[var(--color-navy)] text-white font-bold text-sm">
-              CD
-            </div>
-            <span className="font-serif text-xl font-bold text-[var(--color-navy)] dark:text-foreground">
-              Cabinet<span className="text-[var(--color-gold-ink)]">Dealz</span>
-            </span>
+          <Link href="/" data-testid="site-toolbar-logo" className="flex items-center shrink-0" aria-label="Old Guys Cabinetry home">
+            <SiteBrandLogo imgClassName="h-14 w-auto object-contain sm:h-[4.25rem]" />
           </Link>
         )}
 

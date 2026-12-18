@@ -66,7 +66,7 @@ export function CartRemindersPanel() {
         <p className="text-sm text-muted-foreground">
           One email to a signed-in shopper {days} days after they last changed their cart without ordering. No discount.
           Guests are never emailed. Each affiliate store turns this on or off for its own shoppers. A store's reminders
-          are in its name and go out from its own mailbox, or from the main CabinetDealz address (replies to the store's
+          are in its name and go out from its own mailbox, or from the main Old Guys Cabinetry address (replies to the store's
           public email) when it has no mailbox set up.
         </p>
       </div>
@@ -136,7 +136,7 @@ export function CartRemindersPanel() {
                 {data.recent.map((row) => (
                   <tr key={row.id} className="border-t border-border">
                     <td className="py-1 pr-3">{when(row.createdAt)}</td>
-                    <td className="pr-3">{row.store ?? "CabinetDealz"}</td>
+                    <td className="pr-3">{row.store ?? "Old Guys Cabinetry"}</td>
                     <td className="pr-3">{row.shopperEmail}</td>
                     <td className="pr-3">{row.toEmail}{row.testMode ? " (test)" : ""}</td>
                     <td className="pr-3">{row.status === "sent" ? "Sent" : `Failed: ${row.error ?? ""}`}</td>

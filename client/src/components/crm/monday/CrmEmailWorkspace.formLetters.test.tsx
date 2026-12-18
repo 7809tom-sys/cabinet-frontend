@@ -153,9 +153,9 @@ describe("CRM one-click form letters", () => {
     renderWorkspace({
       audience: "admin",
       senderRole: "admin",
-      senderProfile: { role: "admin", companyName: "Cabinet Dealz", location: null, phone: null, email: null },
+      senderProfile: { role: "admin", companyName: "Old Guys Cabinetry", location: null, phone: null, email: null },
     });
-    expect(screen.getByText(/Form letters · Cabinet Dealz/)).toBeTruthy();
+    expect(screen.getByText(/Form letters · Old Guys Cabinetry/)).toBeTruthy();
     expect(screen.getByText(/\[Brackets\] are details only you know/)).toBeTruthy();
   });
 });
