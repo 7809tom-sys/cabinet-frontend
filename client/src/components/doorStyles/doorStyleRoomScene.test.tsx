@@ -102,7 +102,7 @@ describe("auto room scene status", () => {
       />,
     );
     expect(html).toContain("Room scene failed");
-    expect(html).toContain("CabinetDealz confirms your door and drawer photos before a room scene is generated.");
+    expect(html).toContain("Old Guys Cabinetry confirms your door and drawer photos before a room scene is generated.");
     expect(html).not.toContain("provider exploded");
     expect(html).not.toContain(">Retry<");
     expect(html).not.toContain(">Publish<");

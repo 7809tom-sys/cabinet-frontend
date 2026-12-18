@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Affiliate white-label branding + markup resolution (pure, unit-tested)
 //
-// An affiliate sells the central CabinetDealz catalog under their OWN brand:
+// An affiliate sells the central Old Guys Cabinetry catalog under their OWN brand:
 //   • Brand NAME override — they can rename a door style (e.g. central "Aspen
 //     White" → their "Coastal White") without touching the shared catalog.
 //   • MARKUP — they set a default markup % applied on top of their affiliate
@@ -153,7 +153,7 @@ export function resolveAffiliateStorefrontSale(
   const affiliateCostCents = resolved.affiliateCostCents
     ?? priceLadder(source, platformSettings).affiliateCents;
   const retail = resolveAffiliateRetail(affiliateCostCents, markup, opts);
-  // Hard floor (Tom, Nov 16, 2026): no storefront price below Cabinet Dealz
+  // Hard floor (Tom, Nov 16, 2026): no storefront price below Old Guys Cabinetry
   // cost × 1.15, whatever the stored markup, buy-cost tier (including a 0%
   // list_discount), or attach split produced. Basis is supplier cost, never list.
   const retailCents = clampToHardFloorCents(retail.retailCents, source, opts.floors);

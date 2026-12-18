@@ -118,11 +118,11 @@ export function newDesignSaveScope(input: {
 
 /**
  * Human store label for a saved design. A house design is the person's own
- * CabinetDealz account, not "unknown" and not the platform operator's store.
+ * Old Guys Cabinetry account, not "unknown" and not the platform operator's store.
  */
 export function designStoreLabel(
   design: Pick<SavedDesignOwnership, "affiliateSlug" | "affiliateName"> | null | undefined,
-  fallback = "CabinetDealz",
+  fallback = "Old Guys Cabinetry",
 ): string {
   const name = (design?.affiliateName ?? "").trim();
   if (name) return name;

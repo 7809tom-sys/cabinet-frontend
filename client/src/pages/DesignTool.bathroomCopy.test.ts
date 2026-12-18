@@ -35,9 +35,9 @@ describe("Bathroom Designer copy and gates", () => {
     expect(designActions).toContain("`Save ${planRoomLabel.toLowerCase()} design`");
   });
 
-  it("does not print the CabinetDealz brand inside an affiliate plan's filler help", () => {
-    expect(designTool).not.toContain("installed strip uses existing CabinetDealz filler stock");
-    expect(attributesDialog).not.toContain("Short cuts use real CabinetDealz filler stock");
+  it("does not print the Old Guys Cabinetry brand inside an affiliate plan's filler help", () => {
+    expect(designTool).not.toContain("installed strip uses existing Old Guys Cabinetry filler stock");
+    expect(attributesDialog).not.toContain("Short cuts use real Old Guys Cabinetry filler stock");
     expect(designTool).toContain("Each installed strip uses the selected line’s existing filler stock");
     expect(attributesDialog).toContain("Short cuts use real filler stock from the selected line.");
   });

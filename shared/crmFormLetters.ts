@@ -31,7 +31,7 @@ export type CrmSenderProfile = {
 };
 
 const PLACEHOLDER_LABELS: Record<CrmFormLetterRole, { company: string; location: string; phone: string; email: string }> = {
-  admin: { company: "Cabinet Dealz", location: "Cabinet Dealz location", phone: "Cabinet Dealz phone", email: "Cabinet Dealz email" },
+  admin: { company: "Old Guys Cabinetry", location: "Old Guys Cabinetry location", phone: "Old Guys Cabinetry phone", email: "Old Guys Cabinetry email" },
   affiliate: { company: "store name", location: "store location", phone: "store phone", email: "store email" },
   contractor: { company: "business name", location: "business location", phone: "business phone", email: "business email" },
 };
@@ -52,7 +52,7 @@ export function crmSenderMergeFields(
 ): Record<"senderCompany" | "senderLocation" | "senderPhone" | "senderEmail", string> {
   const labels = PLACEHOLDER_LABELS[role];
   // The house brand is always known; a store or business name is not.
-  const companyName = present(profile?.companyName) ?? (role === "admin" ? "Cabinet Dealz" : null);
+  const companyName = present(profile?.companyName) ?? (role === "admin" ? "Old Guys Cabinetry" : null);
   return {
     senderCompany: companyName ?? bracket(labels.company),
     senderLocation: present(profile?.location) ?? bracket(labels.location),
@@ -102,7 +102,7 @@ export function contractorCrmSenderProfile(
 
 export const ADMIN_CRM_SENDER_PROFILE: CrmSenderProfile = {
   role: "admin",
-  companyName: "Cabinet Dealz",
+  companyName: "Old Guys Cabinetry",
   location: null,
   phone: null,
   email: null,

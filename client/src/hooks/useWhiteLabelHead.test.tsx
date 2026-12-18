@@ -12,7 +12,7 @@ const attr = (selector: string, name: string) => document.head.querySelector(sel
 
 beforeEach(() => {
   document.head.innerHTML = platformHead;
-  document.title = "CabinetDealz — Professional Cabinet Platform";
+  document.title = "Old Guys Cabinetry — Professional Cabinet Platform";
   window.history.replaceState(null, "", "/");
 });
 
@@ -41,10 +41,10 @@ describe("useWhiteLabelHead home-screen install", () => {
     unmount();
     expect(attr('link[rel="manifest"]', "href")).toBe("/manifest.json");
     expect(attr('link[rel="apple-touch-icon"]', "href")).toBe("/apple-touch-icon.png");
-    expect(attr('meta[name="apple-mobile-web-app-title"]', "content")).toBe("CabinetDealz");
+    expect(attr('meta[name="apple-mobile-web-app-title"]', "content")).toBe("Old Guys Cabinetry");
     expect(attr('link[rel="icon"]', "href")).toBe("/favicon.svg");
     expect(attr('link[rel="icon"]', "type")).toBe("image/svg+xml");
-    expect(document.title).toBe("CabinetDealz — Professional Cabinet Platform");
+    expect(document.title).toBe("Old Guys Cabinetry — Professional Cabinet Platform");
   });
 
   it("adds the store manifest when the server shell has none and removes it on unmount", () => {
@@ -59,7 +59,7 @@ describe("useWhiteLabelHead home-screen install", () => {
   it("leaves the platform manifest alone on the main site", () => {
     renderHook(() => useWhiteLabelHead({ storeName: null }));
     expect(attr('link[rel="manifest"]', "href")).toBe("/manifest.json");
-    expect(attr('meta[name="apple-mobile-web-app-title"]', "content")).toBe("CabinetDealz");
+    expect(attr('meta[name="apple-mobile-web-app-title"]', "content")).toBe("Old Guys Cabinetry");
   });
 
   it("only treats real storefront routes as installable stores", () => {

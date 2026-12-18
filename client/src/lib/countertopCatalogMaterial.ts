@@ -5,7 +5,7 @@
  * Pelican quartz map still win. Every other selected slab uses its own catalog
  * picture: tiled across the published slab size, with the same polished-quartz
  * roughness the 3D counters already use for a real stone map. The picture has
- * to be a CabinetDealz or manufacturer URL. A slab with no usable picture stays
+ * to be an Old Guys Cabinetry or manufacturer URL. A slab with no usable picture stays
  * on the neutral preview; a loaded picture that cannot be repeated can still
  * supply its dominant stone color.
  */
@@ -46,7 +46,7 @@ function trimmed(value: string | null | undefined): string {
 }
 
 /**
- * CabinetDealz asset paths and the manufacturer's own published photography.
+ * Old Guys Cabinetry asset paths and the manufacturer's own published photography.
  * Anything else — a data URL, a blob, a placeholder, or another site — is not
  * a countertop texture.
  */
@@ -162,7 +162,7 @@ export function countertopFollowsCatalogPhoto(
 /**
  * Catalog photo for a slab that `resolvePelicanDesignerMaterial` could not map.
  * Returns null when a dedicated swatch should be used instead, or when the
- * picture is missing or not a CabinetDealz/manufacturer image.
+ * picture is missing or not an Old Guys Cabinetry/manufacturer image.
  */
 export function countertopCatalogPhotoMaterial(input: {
   name?: string | null;

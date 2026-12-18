@@ -19,7 +19,7 @@ const PLATFORM_AREAS = [
   {
     icon: Handshake,
     title: "Work through a local network",
-    description: "CabinetDealz supports the affiliate and dealer relationships that help move a project from planning toward an order.",
+    description: "Old Guys Cabinetry supports the affiliate and dealer relationships that help move a project from planning toward an order.",
   },
 ];
 
@@ -27,7 +27,7 @@ export default function About() {
   const { copy: z } = useZhCopy();
   const { lang } = useLanguage();
   useSeo({
-    title: lang === "zh" ? "关于我们 — CabinetDealz" : "About CabinetDealz",
+    title: lang === "zh" ? "关于我们 — Old Guys Cabinetry" : "About Old Guys Cabinetry",
     description: z("A practical place to plan a cabinet project."),
     lang,
     canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/about`,
@@ -36,12 +36,12 @@ export default function About() {
     <div className="bg-background">
       <section className="border-b border-border bg-[var(--color-navy)] text-white">
         <div className="container py-16 sm:py-20">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-[var(--color-gold)]">{z("About CabinetDealz")}</p>
+          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-[var(--color-gold)]">{z("About Old Guys Cabinetry")}</p>
           <h1 className="max-w-3xl font-serif text-4xl font-bold leading-tight sm:text-5xl">
             {z("A practical place to plan a cabinet project.")}
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
-            {z("CabinetDealz brings a cabinet catalog, kitchen design tools, and an affiliate and dealer network together so homeowners and trade professionals can take a project from selection to a supported next step.")}
+            {z("Old Guys Cabinetry brings a cabinet catalog, kitchen design tools, and an affiliate and dealer network together so homeowners and trade professionals can take a project from selection to a supported next step.")}
           </p>
         </div>
       </section>
@@ -51,7 +51,7 @@ export default function About() {
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">{z("What the platform is for")}</p>
           <h2 className="mt-3 text-3xl font-bold text-foreground">{z("Clearer choices, connected workflows.")}</h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            {z("A kitchen project involves many decisions. CabinetDealz is designed to make those decisions easier to organize by keeping product exploration, design activity, and follow-up pathways connected without requiring visitors to start from a blank page.")}
+            {z("A kitchen project involves many decisions. Old Guys Cabinetry is designed to make those decisions easier to organize by keeping product exploration, design activity, and follow-up pathways connected without requiring visitors to start from a blank page.")}
           </p>
         </div>
 
@@ -71,7 +71,7 @@ export default function About() {
           <div className="max-w-2xl">
             <h2 className="text-3xl font-bold text-foreground">{z("Start with your project, not a complicated process.")}</h2>
             <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-              {z("Browse cabinet options, begin a room layout, or contact CabinetDealz when you are ready to discuss a project. The platform is built to help visitors and members work from the same organized information.")}
+              {z("Browse cabinet options, begin a room layout, or contact Old Guys Cabinetry when you are ready to discuss a project. The platform is built to help visitors and members work from the same organized information.")}
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row md:flex-col">

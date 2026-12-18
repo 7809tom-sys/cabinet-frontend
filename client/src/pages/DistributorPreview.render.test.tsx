@@ -25,8 +25,8 @@ describe("DistributorPreview render", () => {
       expect(html.split(DEMO_NOTICE).length - 1).toBe(1);
     }
     expect(html).not.toContain("Demo price, not a quote");
-    expect(html).toContain("Cabinetdealz Demo Distributor");
-    expect(html).not.toMatch(/Cabinet Deals|CabinetDealz/);
+    expect(html).toContain("Old Guys Cabinetry Demo Distributor");
+    expect(html).not.toMatch(/Cabinet Deals|Old Guys Cabinetry/);
     expect(html).toContain("Demo Distributor Designer");
   });
 

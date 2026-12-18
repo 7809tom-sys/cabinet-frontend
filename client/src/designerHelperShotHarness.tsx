@@ -136,7 +136,7 @@ function NoticeShot() {
   return (
     <div className="stack">
       <div className="header-mock">
-        <span className="header-logo">Cabinet<em>Dealz</em></span>
+        <span className="header-logo">Old Guys Cabinetry</span>
         <span className="fake-btn">Shop by Style</span>
         <span className="fake-btn">All Cabinets</span>
         <HelperNoticeBadge count={2} href={designPath} />

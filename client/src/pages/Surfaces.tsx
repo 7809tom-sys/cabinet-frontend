@@ -26,12 +26,12 @@ const DEPARTMENT_ICON = {
 // Page-local English -> Simplified Chinese copy. Keys are the exact English
 // strings this page renders, so English and Spanish still get the originals
 // (usePageZh only translates when the site language is 中文). Brand names
-// (Pelican, CabinetDealz) and product codes stay untranslated.
+// (Pelican, Old Guys Cabinetry) and product codes stay untranslated.
 const PAGE_ZH: Record<string, string> = {
   // Hero + SEO
   "Surfaces & Fixtures": "台面与配件",
-  "Surfaces & Fixtures — Quartz, Flooring, Tile, Sinks & Baths | CabinetDealz":
-    "台面与配件 — 石英石、地板、瓷砖、水槽与卫浴 | CabinetDealz",
+  "Surfaces & Fixtures — Quartz, Flooring, Tile, Sinks & Baths | Old Guys Cabinetry":
+    "台面与配件 — 石英石、地板、瓷砖、水槽与卫浴 | Old Guys Cabinetry",
   "Shop Pelican surfaces and fixtures: quartz countertops, waterproof flooring, tile & mosaic, sinks, faucets, showers, tubs, toilets and bidets — with trade pricing.":
     "选购 Pelican 台面与配件：石英石台面、防水地板、瓷砖与马赛克、水槽、龙头、淋浴、浴缸、马桶与坐便器——享贸易价格。",
   "Finish the whole room, not just the cabinets.": "完成整个空间，而不只是橱柜。",
@@ -79,7 +79,7 @@ export default function Surfaces({ affiliateSlug }: { affiliateSlug?: string }) 
   const z = usePageZh(PAGE_ZH);
 
   useSeo({
-    title: z("Surfaces & Fixtures — Quartz, Flooring, Tile, Sinks & Baths | CabinetDealz"),
+    title: z("Surfaces & Fixtures — Quartz, Flooring, Tile, Sinks & Baths | Old Guys Cabinetry"),
     description: z(
       "Shop Pelican surfaces and fixtures: quartz countertops, waterproof flooring, tile & mosaic, sinks, faucets, showers, tubs, toilets and bidets — with trade pricing."
     ),

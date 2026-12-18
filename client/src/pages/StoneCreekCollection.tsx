@@ -26,7 +26,7 @@ type Finish = (typeof FINISHES)[number];
 
 // Page-local English -> Simplified Chinese copy. The keys are the exact English
 // strings rendered by this page, so English and Spanish keep their original
-// wording via usePageZh. Brand names (CabinetDealz, StoneCreek) stay as-is.
+// wording via usePageZh. Brand names (Old Guys Cabinetry, StoneCreek) stay as-is.
 const PAGE_ZH: Record<string, string> = {
   // Hero
   "StoneCreek Collection": "StoneCreek 系列",
@@ -136,8 +136,8 @@ export default function StoneCreekCollection() {
   useSeo({
     title:
       lang === "zh"
-        ? "StoneCreek 系列 — 优质水槽与龙头 | CabinetDealz"
-        : "StoneCreek Collection — Premium Sinks & Faucets | CabinetDealz",
+        ? "StoneCreek 系列 — 优质水槽与龙头 | Old Guys Cabinetry"
+        : "StoneCreek Collection — Premium Sinks & Faucets | Old Guys Cabinetry",
     description:
       lang === "zh"
         ? "探索 StoneCreek 优质厨房与浴室龙头系列。全黄铜结构、陶瓷阀芯、终身保修，提供 5 种饰面。"

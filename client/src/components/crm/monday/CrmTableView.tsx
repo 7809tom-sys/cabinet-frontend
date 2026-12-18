@@ -66,7 +66,7 @@ export function CrmTableView({
             <th className="px-3 py-2">Last activity</th>
             <th className="px-3 py-2">{CRM_DESIGN_STAMP_LABELS.first[lang]}</th>
             <th className="px-3 py-2">{CRM_DESIGN_STAMP_LABELS.last[lang]}</th>
-            {showSiteCompare && <th className="px-3 py-2">Site vs Cabinetdealz</th>}
+            {showSiteCompare && <th className="px-3 py-2">Site vs Old Guys Cabinetry</th>}
           </tr>
         </thead>
         <tbody>
@@ -133,7 +133,7 @@ function CrmTableRow({
         </span>
       </td>
       {showAffiliate && (
-        <td className="px-3 py-2 text-xs">{deal.affiliateId == null ? "Cabinet Dealz" : affiliateNames?.[deal.affiliateId] ?? `#${deal.affiliateId}`}</td>
+        <td className="px-3 py-2 text-xs">{deal.affiliateId == null ? "Old Guys Cabinetry" : affiliateNames?.[deal.affiliateId] ?? `#${deal.affiliateId}`}</td>
       )}
       <td className="px-3 py-2">
         <input

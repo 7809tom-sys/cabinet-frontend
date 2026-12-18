@@ -218,7 +218,7 @@ describe("vendor onboarding portal", () => {
       });
     });
     expect(screen.queryByTestId("flagged-row-1")).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("B12 went to CabinetDealz cabinet conflict review and stays public.");
+    expect(screen.getByRole("status").textContent).toBe("B12 went to Old Guys Cabinetry cabinet conflict review and stays public.");
   });
 
   it("shows a BAD_REQUEST on the row and leaves other errors off the row", () => {

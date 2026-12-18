@@ -34,7 +34,7 @@ test("KBIS booth panel shows the featured image, the deck, and the supplier filt
   await expect(document).toContainText("9 slides");
   await expect(document).toContainText("439 KB");
 
-  await expect(page.getByTestId("kbis-booth-copy")).toContainText("Be an affiliate. Be the face of Cabinetdealz.");
+  await expect(page.getByTestId("kbis-booth-copy")).toContainText("Be an affiliate. Be the face of Old Guys Cabinetry.");
 
   await page.screenshot({ path: "test-artifacts/kbis-booth/kbis-booth-panel.png", fullPage: true });
 

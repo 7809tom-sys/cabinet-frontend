@@ -89,8 +89,8 @@ describe("ownership is the account, not the store", () => {
     expect(designBelongsToAccount({ userId: null }, 7)).toBe(false);
   });
 
-  it("labels a house design as the person's own CabinetDealz account", () => {
-    expect(designStoreLabel(richDesign)).toBe("CabinetDealz");
+  it("labels a house design as the person's own Old Guys Cabinetry account", () => {
+    expect(designStoreLabel(richDesign)).toBe("Old Guys Cabinetry");
     expect(designStoreLabel(firstClassDesign)).toBe("First Class Flooring & Cabinet Design");
     expect(designStoreLabel({ affiliateSlug: "reaves-way-cabinet-shop" })).toBe("reaves way cabinet shop");
     expect(designStoreLabel({ affiliateSlug: "owner" }, "My account")).toBe("My account");

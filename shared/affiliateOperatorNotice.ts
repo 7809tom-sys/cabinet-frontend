@@ -4,7 +4,7 @@
 
 export const AFFILIATE_OPERATOR_NOTICE = {
   independent:
-    "You are an independent operator. You are not an employee of Cabinet Dealz.",
+    "You are an independent operator. You are not an employee of Old Guys Cabinetry.",
   paidOnCompletion: "You get paid on completion of an order.",
 } as const;
 

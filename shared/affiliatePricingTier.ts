@@ -6,7 +6,7 @@
 // This module does not replace that decision and must not write a buy-cost
 // tier into users.pricingTier.
 //
-// resolveAffiliateTierCost is only what an affiliate pays Cabinetdealz.
+// resolveAffiliateTierCost is only what an affiliate pays Old Guys Cabinetry.
 // The affiliate's own markup still sits on top for their customers. On an
 // affiliate storefront that customer price is the price every viewer pays,
 // including an approved contractor. Volume thresholds are assignment guidance
@@ -19,7 +19,7 @@ export type AffiliateTierBasis = "cost_multiplier" | "list_discount";
 
 export interface AffiliatePricingTierRule {
   basis: AffiliateTierBasis;
-  /** cost_multiplier: 10000 = ×1.00 of Cabinetdealz cost.
+  /** cost_multiplier: 10000 = ×1.00 of Old Guys Cabinetry cost.
       list_discount: basis points taken off list. 0 = pay the full list. */
   basisPoints: number;
 }
@@ -74,7 +74,7 @@ function wholeBps(value: number | null | undefined): number | null {
   return Math.round(value);
 }
 
-/** Flooring and appliances share markup 40% Cabinetdealz / 60% affiliate. */
+/** Flooring and appliances share markup 40% Old Guys Cabinetry / 60% affiliate. */
 export function isAttachProductCategory(category: string | null | undefined): boolean {
   const name = (category ?? "").trim().toLowerCase();
   return name.includes("flooring") || name.includes("appliance");
@@ -85,7 +85,7 @@ export function classifyAffiliateProduct(category: string | null | undefined): A
 }
 
 /**
- * The affiliate's Cabinetdealz cost for one item.
+ * The affiliate's Old Guys Cabinetry cost for one item.
  * Cabinets use the assigned tier, or the platform affiliate markup when no
  * active tier is assigned. Flooring and appliances ignore the cabinet tier
  * and use the 40/60 markup split against the reference retail price.
@@ -187,7 +187,7 @@ export function affiliateTierCodeFromName(name: string): string {
 
 export function formatAffiliateTierPrice(basis: AffiliateTierBasis, basisPoints: number): string {
   if (basis === "cost_multiplier") {
-    return `×${(basisPoints / 10000).toFixed(2)} of Cabinetdealz cost`;
+    return `×${(basisPoints / 10000).toFixed(2)} of Old Guys Cabinetry cost`;
   }
   return `${(basisPoints / 100).toFixed(2)}% off list`;
 }

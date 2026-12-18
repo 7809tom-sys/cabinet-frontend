@@ -17,7 +17,7 @@ export type AutoRoomScene = {
 };
 
 export const VENDOR_AUTO_ROOM_SCENE_COPY =
-  "CabinetDealz confirms your door and drawer photos before a room scene is generated.";
+  "Old Guys Cabinetry confirms your door and drawer photos before a room scene is generated.";
 
 export const AUTO_ROOM_SCENE_POLL_MS = 2000;
 

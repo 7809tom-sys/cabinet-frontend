@@ -119,7 +119,7 @@ export default function AffiliatesAdmin() {
           {/* Demo distributor — sales tool: storefront, designer, back office and signup with placeholder data */}
           <a href="/distributor-preview" target="_blank" rel="noreferrer">
             <Button variant="outline" size="sm" className="gap-1.5">
-              <Eye className="h-3.5 w-3.5" /> CabinetDealz Demo Distributor
+              <Eye className="h-3.5 w-3.5" /> Old Guys Cabinetry Demo Distributor
             </Button>
           </a>
           <SalesDemoInviteDialog />
@@ -343,7 +343,7 @@ function SalesDemoInviteDialog() {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Invite to CabinetDealz Sales Demo</DialogTitle>
+          <DialogTitle>Invite to Old Guys Cabinetry Sales Demo</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Send a guided training invitation for the Sales Demo storefront, designer, order walkthrough, and CRM. The recipient cannot access First Class or other live affiliate records.</p>

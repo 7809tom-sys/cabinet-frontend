@@ -123,7 +123,7 @@ export function isFillerOverlay(candidate: { masterCode?: string | null; descrip
 export function isCatalogFiller(candidate: Pick<CatalogFillerCandidate, "masterCode" | "description" | "category" | "subCategory">): boolean {
   if (isCatalogPanel(candidate) || isCatalogDecorativeLeg(candidate) || isFillerOverlay(candidate)) return false;
   const text = `${candidate.masterCode} ${candidate.description ?? ""} ${candidate.category ?? ""} ${candidate.subCategory ?? ""}`.toLowerCase();
-  // Only CabinetDealz filler stock may be field-cut. Dishwasher panels and
+  // Only Old Guys Cabinetry filler stock may be field-cut. Dishwasher panels and
   // toe-kick/utility trim are not filler boards and must never be substituted
   // into a measured cabinet seam, even when an import classified them as
   // "Filler".

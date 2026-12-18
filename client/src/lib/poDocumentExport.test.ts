@@ -58,7 +58,7 @@ describe("PO PDF rows", () => {
   });
 
   it("states which price basis the PO uses", () => {
-    expect(poPdfBasisNote(doc)).toBe("Prices shown are Cabinet Dealz distributor cost.");
+    expect(poPdfBasisNote(doc)).toBe("Prices shown are Old Guys Cabinetry distributor cost.");
   });
 
   it("names the downloaded files after the order", () => {

@@ -73,7 +73,7 @@ function BankInfoForm({ onSaved }: { onSaved: () => void }) {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-amber-300/50 bg-amber-50 dark:bg-amber-950/20 p-3 flex gap-2 text-sm text-amber-800 dark:text-amber-300">
         <ShieldCheck className="h-4 w-4 flex-shrink-0 mt-0.5" />
-        <span>Your banking information is stored securely and used only for ACH direct deposit of your commissions. This information is visible only to CabinetDealz administrators.</span>
+        <span>Your banking information is stored securely and used only for ACH direct deposit of your commissions. This information is visible only to Old Guys Cabinetry administrators.</span>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -349,7 +349,7 @@ export default function AffiliatePayoutSetup({ storeName }: Props) {
             {s?.bankDone ? (
               <div className="space-y-3">
                 <div className="rounded-lg border border-green-500/30 bg-green-50 dark:bg-green-950/20 p-3 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> Bank account verified by CabinetDealz.
+                  <CheckCircle2 className="h-4 w-4" /> Bank account verified by Old Guys Cabinetry.
                 </div>
                 <p className="text-xs text-muted-foreground">To update your bank info, submit new information below. This will reset verification and require admin re-approval.</p>
                 <BankInfoForm onSaved={refetch} />
@@ -378,11 +378,11 @@ export default function AffiliatePayoutSetup({ storeName }: Props) {
           <AccordionContent className="px-4 pb-4 space-y-3">
             <div className="rounded-lg border border-blue-300/50 bg-blue-50 dark:bg-blue-950/20 p-3 flex gap-2 text-sm text-blue-800 dark:text-blue-300">
               <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
-              <span>Upload your Social Security card and both sides of your driver's license. Documents are stored securely and are only accessible to CabinetDealz administrators for verification. <strong>Documents can be replaced but not deleted.</strong></span>
+              <span>Upload your Social Security card and both sides of your driver's license. Documents are stored securely and are only accessible to Old Guys Cabinetry administrators for verification. <strong>Documents can be replaced but not deleted.</strong></span>
             </div>
             {s?.idDone && (
               <div className="rounded-lg border border-green-500/30 bg-green-50 dark:bg-green-950/20 p-3 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4" /> Identity verified by CabinetDealz.
+                <CheckCircle2 className="h-4 w-4" /> Identity verified by Old Guys Cabinetry.
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-1">

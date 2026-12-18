@@ -45,7 +45,7 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode; category?: string
 // Page-local English -> Simplified Chinese copy. Keys are the exact English
 // strings rendered by this page (plus catalog/AI fixture-type values shown in
 // the photo-match results), so English and Spanish keep their wording via
-// usePageZh. Brand names (CabinetDealz, StoneCreek) stay as-is.
+// usePageZh. Brand names (Old Guys Cabinetry, StoneCreek) stay as-is.
 const PAGE_ZH: Record<string, string> = {
   // Hero
   "Modern bathroom with premium fixtures": "配备优质卫浴配件的现代浴室",
@@ -135,8 +135,8 @@ export default function PlumbersChoice() {
   useSeo({
     title:
       lang === "zh"
-        ? "StoneCreek 水暖工之选系列 | CabinetDealz"
-        : "StoneCreek Plumber's Choice Collection | CabinetDealz",
+        ? "StoneCreek 水暖工之选系列 | Old Guys Cabinetry"
+        : "StoneCreek Plumber's Choice Collection | Old Guys Cabinetry",
     description:
       lang === "zh"
         ? "水暖工完成整套卫浴安装所需的一切——淋浴、马桶、坐便器与卫浴配件。贸易价格，一次下单，一次发货。"

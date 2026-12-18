@@ -147,19 +147,19 @@ export const KBIS_BOOTH_COPY_LINES: readonly KbisBoothCopyLine[] = [
   {
     slug: "be-the-face",
     title: "Affiliate poster line",
-    text: "Be an affiliate. Be the face of Cabinetdealz.",
+    text: "Be an affiliate. Be the face of Old Guys Cabinetry.",
     sortOrder: 10,
   },
   {
     slug: "purchasing-power",
     title: "Purchasing power line",
-    text: "Cabinetdealz purchasing power and technology for your local influence.",
+    text: "Old Guys Cabinetry purchasing power and technology for your local influence.",
     sortOrder: 20,
   },
   {
     slug: "closets-like-kitchens",
     title: "Closets line",
-    text: "Cabinetdealz covers closets the same way as kitchens: design, quote, order, all in one, with the same white-label affiliate model.",
+    text: "Old Guys Cabinetry covers closets the same way as kitchens: design, quote, order, all in one, with the same white-label affiliate model.",
     sortOrder: 30,
   },
 ];

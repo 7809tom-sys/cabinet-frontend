@@ -136,7 +136,7 @@ export default function AffiliateMembershipCheckout() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Card payment opens Stripe in test mode. Cabinet Dealz does not see the card number. Live membership charges stay off until Tom turns them on.
+        Card payment opens Stripe in test mode. Old Guys Cabinetry does not see the card number. Live membership charges stay off until Tom turns them on.
       </p>
 
       {loading ? null : !isAuthenticated ? (

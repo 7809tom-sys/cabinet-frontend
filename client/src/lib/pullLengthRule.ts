@@ -1,6 +1,6 @@
 // Cabinet pull length must fit the cabinet it lands on.
 //
-// Tom (Cabinetdealz) asked for one place to tune this. Edit the table below.
+// Tom (Old Guys Cabinetry) asked for one place to tune this. Edit the table below.
 // Callers only ask `pullPlacementForCabinet` / `pullOfferDecision`. They do
 // not repeat the brackets.
 //

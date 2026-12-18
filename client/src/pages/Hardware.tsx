@@ -27,7 +27,7 @@ const ALL_TYPES = "__all_types__";
 
 const PAGE_ZH: Record<string, string> = {
   // Header
-  "Cabinet Hardware Styles & Finishes | CabinetDealz": "橱柜五金款式与饰面 | CabinetDealz",
+  "Cabinet Hardware Styles & Finishes | Old Guys Cabinetry": "橱柜五金款式与饰面 | Old Guys Cabinetry",
   "Explore decorative cabinet hardware styles and select an available finish for each exact product configuration.":
     "探索装饰性橱柜五金款式，并为每种确切的产品配置选择可订购的饰面。",
   "Decorative Hardware": "装饰五金",
@@ -92,7 +92,7 @@ export default function Hardware() {
   const [selectedVariantIds, setSelectedVariantIds] = useState<Record<string, number>>({});
 
   useSeo({
-    title: z("Cabinet Hardware Styles & Finishes | CabinetDealz"),
+    title: z("Cabinet Hardware Styles & Finishes | Old Guys Cabinetry"),
     description: z("Explore decorative cabinet hardware styles and select an available finish for each exact product configuration."),
     lang,
   });

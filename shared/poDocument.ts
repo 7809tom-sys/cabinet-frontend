@@ -2,7 +2,7 @@
  * The single source of truth for PO / invoice money.
  *
  * Every place a purchase order is shown or exported — the admin order page PO
- * view, the downloadable PO PDF and CSV, and the PO email Cabinet Dealz sends a
+ * view, the downloadable PO PDF and CSV, and the PO email Old Guys Cabinetry sends a
  * distributor — builds its numbers here. Before this existed each surface
  * assembled its own rows, so a line could render with no price and the total
  * still looked plausible (shipping + tax only). `buildPoDocument` never drops a
@@ -10,7 +10,7 @@
  * `completePricing` turns false so the document can say so.
  *
  * WHAT PRICE A PO SHOWS
- * A purchase order is Cabinet Dealz ordering from the distributor, so the
+ * A purchase order is Old Guys Cabinetry ordering from the distributor, so the
  * amounts a distributor sees are OUR COST — the stored distributor cost of the
  * line (`distributorUnitCost` / `unitCost` / `myCost`, extended by
  * `distributorLineCost` / `lineCost`). The customer price (`unitPrice` /
@@ -354,7 +354,7 @@ export function buildPoText(doc: PoDocument, opts?: { distributorName?: string |
     out.push(`      Unit ${unit} × ${line.qty} = Line total ${total}`);
   }
   out.push("");
-  if (doc.basis === "distributor_cost") out.push("Prices shown are Cabinet Dealz distributor cost.");
+  if (doc.basis === "distributor_cost") out.push("Prices shown are Old Guys Cabinetry distributor cost.");
   else if (doc.basis === "customer_price") out.push("Prices shown are customer price (no distributor cost is stored on this order).");
   else if (doc.basis === "mixed") out.push("Prices shown mix distributor cost and customer price; review this PO before sending.");
   for (const row of poSummaryRows(doc)) {
@@ -373,7 +373,7 @@ export function buildPoText(doc: PoDocument, opts?: { distributorName?: string |
   }
   const footer = (opts?.footer ?? "").trim();
   out.push("");
-  out.push(footer || "Cabinet Dealz");
+  out.push(footer || "Old Guys Cabinetry");
   return out.join("\n");
 }
 

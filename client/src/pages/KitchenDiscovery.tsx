@@ -68,7 +68,7 @@ export default function KitchenDiscovery({ affiliateSlug }: KitchenDiscoveryProp
   const origin = publicOrigin();
   const basePath = affiliateSlug ? `/store/${affiliateSlug}` : "";
   const canonical = `${origin}${basePath}/kitchens`;
-  const storeName = (affiliate.data?.storeName ?? "CabinetDealz").trim().replace(/[.]+$/, "");
+  const storeName = (affiliate.data?.storeName ?? "Old Guys Cabinetry").trim().replace(/[.]+$/, "");
   const title = affiliateSlug
     ? `与 ${storeName} 一起规划整套厨房`
     : z("Plan Your Complete Kitchen");

@@ -133,7 +133,7 @@ export function DesignerHelperShare({
               Get a designer helper
             </DialogTitle>
             <DialogDescription>
-              This shares your current design and asks an available CabinetDealz designer to look at it with you.
+              This shares your current design and asks an available Old Guys Cabinetry designer to look at it with you.
               Your plan is not changed.
             </DialogDescription>
           </DialogHeader>

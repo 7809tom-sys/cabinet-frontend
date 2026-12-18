@@ -62,7 +62,7 @@ export const DEFAULT_AFFILIATE_EMAIL_PROVIDER: AffiliateEmailProvider = "yahoo";
 
 /** Read-only notice shown in the settings panel. It is not an editable option. */
 export const AFFILIATE_INVOICE_COPY_NOTE =
-  "CabinetDealz gets a copy of every invoice you send to a customer. This is built into invoicing and cannot be turned off.";
+  "Old Guys Cabinetry gets a copy of every invoice you send to a customer. This is built into invoicing and cannot be turned off.";
 
 /** Yahoo shows the app-password page behind Account Info > Account Security. */
 export const YAHOO_APP_PASSWORD_HELP =
@@ -112,7 +112,7 @@ export const AFFILIATE_EMAIL_SETUP_GUIDES: AffiliateEmailSetupGuide[] = [
     steps: [
       "Open Yahoo Mail, click your name at the top right, then click Account Info.",
       "Click Account Security, then click Generate app password. Yahoo may ask you to sign in again.",
-      "Type a name like CabinetDealz and click Generate. Copy the password Yahoo shows you.",
+      "Type a name like Old Guys Cabinetry and click Generate. Copy the password Yahoo shows you.",
       "Come back to this page. Type your Yahoo address, keep Yahoo selected, paste the app password, and click Save email settings.",
       "Click Send test email. When the test arrives in your inbox, you are done.",
     ],
@@ -128,7 +128,7 @@ export const AFFILIATE_EMAIL_SETUP_GUIDES: AffiliateEmailSetupGuide[] = [
     steps: [
       "Open your Google Account, click Security, then turn on 2-Step Verification if it is off.",
       "On the same Security page, click App passwords, or go straight to myaccount.google.com/apppasswords. If you do not see it, 2-Step Verification is not on yet, or your account is managed by an organization that blocks app passwords.",
-      "Type a name like CabinetDealz and click Create. Copy the 16-character password Google shows you.",
+      "Type a name like Old Guys Cabinetry and click Create. Copy the 16-character password Google shows you.",
       "Come back to this page. Type your Gmail address, choose Gmail, paste the app password, and click Save email settings.",
       "Click Send test email. When the test arrives in your inbox, you are done.",
     ],
@@ -652,7 +652,7 @@ export const AFFILIATE_EMAIL_STATUS_LABELS: Record<ReturnType<typeof affiliateEm
 // these settings, even with a hand-made request.
 
 export type AffiliateEmailActor = {
-  /** "admin" is the CabinetDealz platform administrator. */
+  /** "admin" is the Old Guys Cabinetry platform administrator. */
   role: string;
   /** Affiliate this login directly owns, when it owns one. */
   ownAffiliateId: number | null;
@@ -676,7 +676,7 @@ export function canManageAffiliateEmailSettings(
     (membership) => membership.affiliateId === affiliateId && membership.isOwner && membership.isActive,
   );
   if (owner) return { ok: true };
-  return { ok: false, message: "Only the store owner or a CabinetDealz administrator can change these email settings." };
+  return { ok: false, message: "Only the store owner or an Old Guys Cabinetry administrator can change these email settings." };
 }
 
 export function canViewAffiliateEmailSettings(

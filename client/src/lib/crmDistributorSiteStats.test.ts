@@ -50,7 +50,7 @@ describe("parseDistributorSiteStats", () => {
   });
 });
 
-describe("Cabinetdealz comparison", () => {
+describe("Old Guys Cabinetry comparison", () => {
   it("marks ahead, behind and even, and stays silent when a side is missing", () => {
     expect(compareHigherIsBetter(93, 29)).toBe("ahead");
     expect(compareHigherIsBetter(93, 95)).toBe("behind");
@@ -59,7 +59,7 @@ describe("Cabinetdealz comparison", () => {
     expect(compareHigherIsBetter(93, null)).toBeNull();
   });
 
-  it("never compares quality while Cabinetdealz quality is not scored", () => {
+  it("never compares quality while Old Guys Cabinetry quality is not scored", () => {
     expect(CABINETDEALZ_SITE_SNAPSHOT.quality).toBeNull();
     const result = compareWithCabinetdealz(parseDistributorSiteStats(flagged));
     expect(result.quality).toBeNull();

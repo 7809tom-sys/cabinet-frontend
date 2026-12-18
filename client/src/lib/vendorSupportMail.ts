@@ -48,7 +48,7 @@ export type VendorInboxMail = {
   subject?: string | null;
   fromAddress?: string | null;
   toAddress?: string | null;
-  /** CabinetDealz staff the mail is addressed to. */
+  /** Old Guys Cabinetry staff the mail is addressed to. */
   assignedToName?: string | null;
   assignedToEmail?: string | null;
   receivedAt?: string | Date | null;
