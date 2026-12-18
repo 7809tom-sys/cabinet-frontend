@@ -18,12 +18,12 @@ export function SiteBrandLogo({
       <source
         type="image/webp"
         srcSet={SRCSET_WEBP}
-        sizes="(max-width: 640px) 96px, 180px"
+        sizes="(max-width: 1279px) 96px, 180px"
       />
       <img
         src="/logo-512.png"
         srcSet={SRCSET_PNG}
-        sizes="(max-width: 640px) 96px, 180px"
+        sizes="(max-width: 1279px) 96px, 180px"
         alt={alt}
         width={586}
         height={512}

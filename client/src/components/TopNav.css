@@ -59,6 +59,57 @@
   }
 }
 
+/* Desktop storefront: the badge fills the left column across the controls
+   row and the shopping-links row, so the unused space under the logo goes
+   to the artwork instead of empty header. */
+@media (min-width: 1280px) {
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-row"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 1.25rem;
+    row-gap: 0.1rem;
+    flex-wrap: nowrap;
+    min-height: 0;
+    padding-block: 0.25rem;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) .site-toolbar-brand {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) .site-toolbar-chat {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-actions"] {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    margin-left: 0;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-navigation"] {
+    grid-column: 2;
+    grid-row: 2;
+    order: initial;
+    flex-basis: auto;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-logo"] img {
+    height: 9.75rem;
+    width: auto;
+  }
+}
+
 /* Designer header stays one row from a typical laptop width so the drawing
    gets the vertical space a second navigation row used to take. */
 @media (min-width: 1280px) {
