@@ -25,7 +25,7 @@ describe("compact Designer top toolbar", () => {
     expect(toolbar).toContain('className="designer-toolbar-short-label">Layout</span>');
     expect(toolbar).toContain('className="designer-toolbar-short-label">Materials</span>');
     expect(toolbar).toContain('onClick={openPeninsulaWizard}');
-    expect(toolbar).toContain('onClick={() => setMaterialsListOpen(true)}');
+    expect(toolbar).toContain('onClick={() => openMaterialsList()}');
     expect(toolbar).toContain('onClick={() => setLayoutStarterOpen(true)}');
   });
 
@@ -47,5 +47,19 @@ describe("compact Designer top toolbar", () => {
     expect(css).toContain('.designer-top-toolbar[data-tablet-workspace="true"]');
     expect(css).toContain("min-height: 40px");
     expect(css).not.toContain("transform: scale");
+  });
+
+  it("sizes the Multi-Unit Builder link to the same toolbar height and compact labels as sibling buttons", () => {
+    const css = readFileSync(new URL("./DesignTool.toolbar.css", import.meta.url), "utf8");
+    const linkStart = toolbar.indexOf('data-testid="designer-multi-unit-builder-link"');
+    const link = toolbar.slice(linkStart, toolbar.indexOf("</a>", linkStart));
+
+    expect(linkStart).toBeGreaterThan(-1);
+    expect(link).toContain('aria-label="Multi-Unit Builder"');
+    expect(link).toContain('className="designer-toolbar-full-label">Multi-Unit Builder</span>');
+    expect(link).toContain('className="designer-toolbar-short-label">Multi-Unit</span>');
+    expect(link).not.toContain("h-7");
+    expect(css).toContain('a[data-testid="designer-multi-unit-builder-link"]');
+    expect(css).toContain("height: 48px !important");
   });
 });

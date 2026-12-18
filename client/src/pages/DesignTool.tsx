@@ -19354,11 +19354,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             href="/multi-unit-builder"
             data-testid="designer-multi-unit-builder-link"
             title="Multi-Unit Builder (admin preview)"
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 text-[11px] font-semibold text-amber-950 transition-colors hover:bg-amber-100"
+            aria-label="Multi-Unit Builder"
+            className="inline-flex h-12 shrink-0 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-950 transition-colors hover:bg-amber-100"
           >
-            <Building2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Multi-Unit Builder</span>
-            <span className="sm:hidden">Multi-Unit</span>
+            <Building2 className="h-3.5 w-3.5 shrink-0" />
+            <span className="designer-toolbar-full-label">Multi-Unit Builder</span>
+            <span aria-hidden="true" className="designer-toolbar-short-label">Multi-Unit</span>
           </a>
         )}
         {/* Auto-Design sits at the LEFT of the toolbar (Tom, Nov 26 2026). The
