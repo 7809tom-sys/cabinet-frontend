@@ -21,7 +21,7 @@ describe("tablet workspace layout (1024–1366px or touch)", () => {
     expect(designTool).toContain('data-testid="tablet-add-cabinet"');
     expect(designTool).toContain('data-testid="tablet-undo-redo"');
     expect(designTool).toContain('data-testid="tablet-running-total"');
-    expect(designTool).toContain('{isTabletWorkspace ? "More tools" : "More"}');
+    expect(designTool).toContain('DesignerToolbarStackedLabel text={isTabletWorkspace ? "More tools" : "More"}');
     expect(designTool).toContain('data-testid="tablet-workspace-more-section"');
     expect(designTool).toContain('data-testid="tablet-more-room-size"');
     expect(designTool).toContain('data-testid="tablet-more-selected-actions"');

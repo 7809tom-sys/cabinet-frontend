@@ -13,6 +13,7 @@ import {
   type WallSide, type WallCeiling, wallCeiling, clampCeilingHeight,
 } from "@/lib/design";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { DesignerToolbarStackedLabel } from "@/components/design/DesignerToolbarStackedLabel";
 
 interface Props {
   room: RoomData;
@@ -347,7 +348,7 @@ export function RoomSizeControl({ room, onChange, minimumDepthIn, drawMode, onTo
             aria-label="Open room size"
           >
             <Maximize className="h-3.5 w-3.5" />
-            <span>Room size</span>
+            <DesignerToolbarStackedLabel text="Room size" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-80 max-h-[80vh] overflow-y-auto" align="start">

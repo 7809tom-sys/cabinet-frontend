@@ -19,7 +19,7 @@ describe("Designer Compact Workspace", () => {
     expect(source).toContain(') : "Catalog"}');
     expect(source).toContain('data-testid="tablet-mastertrac-reference-total"');
     expect(source).toContain('masterTracListSubtotal.toFixed(2)');
-    expect(source).toContain("Price &amp; cart");
+    expect(source).toContain('DesignerToolbarStackedLabel text="Price & cart"');
   });
 
   it("routes positioned Closet drawer/shoe/rod mixes to their own 3D/elevation and List-only reference takeoff", () => {
