@@ -21,9 +21,11 @@ describe("color style quick picker", () => {
     expect(room).not.toContain("three-d-color-style-picker\" className={`hidden");
   });
 
-  it("drops the wide Color style label and truncates the closed name", () => {
+  it("drops the wide Color style label and wraps the closed toolbar name onto two lines", () => {
     expect(picker).not.toContain(">Color style<");
     expect(picker).toContain('aria-label="Color style"');
+    expect(picker).toContain("designer-toolbar-wrap-label");
+    expect(picker).toContain("ToolbarStackedLabel");
     expect(picker).toContain("max-w-[6.75rem]");
     expect(picker).toContain("truncate");
     expect(picker).toContain("max-[720px]:max-w-[5.25rem]");

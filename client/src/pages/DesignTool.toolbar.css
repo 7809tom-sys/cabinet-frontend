@@ -65,13 +65,13 @@
 
   .designer-top-toolbar:not([data-tablet-workspace="true"]) > button.designer-toolbar-edit-window,
   .designer-top-toolbar[data-tablet-workspace="true"] > button.designer-toolbar-edit-window {
-    width: 96px;
-    min-width: 96px;
-    max-width: 96px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
     height: 48px;
     min-height: 48px;
     max-height: 48px;
-    padding-inline: 4px;
+    padding-inline: 6px;
     font-size: 12px;
   }
 
@@ -252,4 +252,54 @@
   min-height: 48px !important;
   max-height: 48px !important;
   align-items: center;
+}
+
+/* Multi-word toolbar labels stack onto two compact lines inside the existing
+   48px control height, so the rail gets shorter without growing taller. */
+.designer-toolbar-stacked-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.designer-toolbar-wrap-label,
+.designer-toolbar-pelican-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.05;
+  max-width: 4.25rem;
+  text-align: left;
+}
+
+.designer-top-toolbar .designer-toolbar-stacked-label,
+.designer-top-toolbar .designer-toolbar-wrap-label,
+.designer-top-toolbar .designer-toolbar-pelican-label {
+  max-height: 36px;
+}
+
+.designer-top-toolbar [data-testid="color-style-quick-picker"] {
+  gap: 4px;
+  padding-inline: 6px;
+  max-width: 8.5rem;
+}
+
+.designer-top-toolbar [data-testid="designer-pelican-trigger"] {
+  gap: 4px;
+}
+
+.designer-top-toolbar [data-testid="designer-real-hardware-trigger"] .truncate {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.05;
+  max-width: 5.5rem;
 }

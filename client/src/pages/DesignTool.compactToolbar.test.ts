@@ -56,7 +56,7 @@ describe("compact Designer top toolbar", () => {
 
     expect(linkStart).toBeGreaterThan(-1);
     expect(link).toContain('aria-label="Multi-Unit Builder"');
-    expect(link).toContain('className="designer-toolbar-full-label">Multi-Unit Builder</span>');
+    expect(link).toContain('className="designer-toolbar-full-label"><ToolbarStackedLabel text="Multi-Unit Builder" /></span>');
     expect(link).toContain('className="designer-toolbar-short-label">Multi-Unit</span>');
     expect(link).not.toContain("h-7");
     expect(css).toContain('a[data-testid="designer-multi-unit-builder-link"]');

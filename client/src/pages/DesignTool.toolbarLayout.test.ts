@@ -111,7 +111,7 @@ describe("designer toolbar layout", () => {
   // Tablets fold Room Size into the More tools sheet instead.
   expect(source).toContain('data-testid="tablet-more-room-size"');
 	  expect(roomSizeSource).toContain('aria-label="Open room size"');
-	  expect(roomSizeSource).toContain("<span>Room size</span>");
+	  expect(roomSizeSource).toContain('<ToolbarStackedLabel text="Room size" />');
 	  expect(source).toContain("<RoomSizeControl");
 	});
 

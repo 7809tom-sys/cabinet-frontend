@@ -127,7 +127,7 @@ describe("only the Demo Distributor Designer route hides prices", () => {
   });
 
   it("the running total, side-list line prices and the estimated total sit behind hidePrices", () => {
-    expect(designTool).toContain('hidePrices ? <>Cabinet list</> : <>Price &amp; cart <span data-testid="tablet-running-total"');
+    expect(designTool).toContain('hidePrices ? <ToolbarStackedLabel text="Cabinet list" /> : <><ToolbarStackedLabel text="Price & cart" /> <span data-testid="tablet-running-total"');
     expect(designTool).toContain('{!hidePrices && <span className="font-serif text-2xl font-bold text-foreground">${total.toFixed(2)}</span>}');
     expect(designTool).toContain('{!hidePrices && <div className="text-right">');
     expect(designTool).toContain("if (sub <= 0 || hidePrices) return null;");

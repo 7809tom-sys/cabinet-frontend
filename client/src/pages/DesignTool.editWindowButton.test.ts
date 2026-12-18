@@ -16,6 +16,6 @@ describe("toolbar Edit window button", () => {
     expect(source).toContain("Garden photo");
     expect(css).toContain("button.designer-toolbar-edit-window");
     expect(css).toContain("height: 48px");
-    expect(css).toContain("width: 96px");
+    expect(css).toContain("designer-toolbar-stacked-label");
   });
 });
