@@ -9721,7 +9721,7 @@ describe("interactive 3D room scene helpers", () => {
         const front = bounds.max.z;
         const carcass = group.children.find((node) => node.userData.selectedStyleSideSkin && !node.userData.baseToeKick) as THREE.Mesh;
         const carcassFront = new THREE.Box3().setFromObject(carcass).max.z;
-        expect(carcassFront - front, fixture.masterCode).toBeCloseTo(3 / 12, 5);
+        expect(carcassFront - front, fixture.masterCode).toBeCloseTo(0, 5);
       }
     }
   });
