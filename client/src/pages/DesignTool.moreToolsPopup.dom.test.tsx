@@ -238,6 +238,9 @@ describe("Designer More tools popup", () => {
       expect(menu.hidden).toBe(false);
       expect(screen.getByTestId("desktop-toolbar-overflow-close")).toBeTruthy();
       expect(Number.parseFloat(menu.style.top)).toBeGreaterThanOrEqual(112);
+      expect(menu.textContent).toContain("Import 2020 Design CSV");
+      expect(menu.textContent).toContain("Export");
+      expect(menu.textContent).toContain("Presentation");
 
       fireEvent.pointerDown(document.body);
       await act(async () => {});
