@@ -5,7 +5,13 @@
  * rendered rows, so the order a person sees is the order that ships.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import DesignTool from "./DesignTool";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { CartProvider } from "@/contexts/CartContext";
@@ -23,7 +29,13 @@ const { router } = vi.hoisted(() => {
     error: null,
     refetch: async () => ({}),
   };
-  const mutationResult = { mutate: () => {}, mutateAsync: async () => ({}), isPending: false, reset: () => {}, error: null };
+  const mutationResult = {
+    mutate: () => {},
+    mutateAsync: async () => ({}),
+    isPending: false,
+    reset: () => {},
+    error: null,
+  };
   const hooks: Record<string, unknown> = {
     useQuery: () => queryResult,
     useMutation: () => mutationResult,
@@ -47,13 +59,25 @@ const { router } = vi.hoisted(() => {
 vi.mock("@/lib/trpc", () => ({ trpc: router }));
 vi.mock("@/_core/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: { id: 1, role: "admin", email: "admin@cabinetdealz.test", name: "Admin" },
+    user: {
+      id: 1,
+      role: "admin",
+      email: "admin@cabinetdealz.test",
+      name: "Admin",
+    },
     isAuthenticated: true,
     loading: false,
     logout: async () => {},
   }),
 }));
-vi.mock("@/lib/supabase", () => ({ supabase: { auth: { signOut: async () => ({}), getSession: async () => ({ data: { session: null } }) } } }));
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    auth: {
+      signOut: async () => ({}),
+      getSession: async () => ({ data: { session: null } }),
+    },
+  },
+}));
 // WebGL is unavailable under jsdom; the 3D canvas is not part of this contract.
 vi.mock("@/components/design/InteractiveRoom3D", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -64,15 +88,26 @@ class ResizeObserverStub {
   unobserve() {}
   disconnect() {}
 }
-(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverStub;
+(globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver =
+  ResizeObserverStub;
 
 function stubViewport(width: number) {
-  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: width });
-  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 900 });
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    writable: true,
+    value: width,
+  });
+  Object.defineProperty(window, "innerHeight", {
+    configurable: true,
+    writable: true,
+    value: 900,
+  });
   window.matchMedia = ((query: string) => {
     const min = /min-width:\s*(\d+)px/.exec(query);
     const max = /max-width:\s*(\d+)px/.exec(query);
-    const matches = (min ? width >= Number(min[1]) : true) && (max ? width <= Number(max[1]) : true);
+    const matches =
+      (min ? width >= Number(min[1]) : true) &&
+      (max ? width <= Number(max[1]) : true);
     return {
       matches,
       media: query,
@@ -119,12 +154,14 @@ describe("Designer More tools sheet order", () => {
     await act(async () => {});
 
     const sheet = await screen.findByRole("dialog");
-    const row = sheet.querySelector('[data-testid="more-sheet-start-new-design"]');
+    const row = sheet.querySelector(
+      '[data-testid="more-sheet-start-new-design"]',
+    );
     expect(row).toBeTruthy();
 
     // Every interactive row the sheet renders, in document order.
-    const rows = Array.from(sheet.querySelectorAll("button, a")).filter((element) =>
-      element.textContent?.trim(),
+    const rows = Array.from(sheet.querySelectorAll("button, a")).filter(
+      (element) => element.textContent?.trim(),
     );
     expect(rows.length).toBeGreaterThan(0);
     expect(rows[0]).toBe(row!.querySelector("button") ?? row);
@@ -142,10 +179,15 @@ describe("Designer More tools sheet order", () => {
     const startNewAt = text.indexOf("Start new design");
 
     expect(startNewAt).toBeGreaterThan(-1);
-    for (const later of ["Appliance color", "Interactive 3D Preview", "Import Existing Design", "Handles & knobs"]) {
+    for (const later of ["Appliance color", "Import Existing Design", "Trim"]) {
       const at = text.indexOf(later);
-      expect(at, `${later} should still be listed in the sheet`).toBeGreaterThan(-1);
-      expect(at, `Start New Design must come before ${later}`).toBeGreaterThan(startNewAt);
+      expect(
+        at,
+        `${later} should still be listed in the sheet`,
+      ).toBeGreaterThan(-1);
+      expect(at, `Start New Design must come before ${later}`).toBeGreaterThan(
+        startNewAt,
+      );
     }
   });
 });

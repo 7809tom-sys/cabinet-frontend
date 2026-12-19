@@ -84,7 +84,7 @@ describe("Designer Compact Workspace", () => {
     expect(source).toContain('data-testid="compact-workspace-more-trigger"');
     expect(source).toContain('data-testid="compact-workspace-island-zone-trigger"');
     expect(source).toContain("onClick={openOrCreateIsland}");
-    expect(source).toContain('onClick={() => setMoreSheetOpen(true)}');
+    expect(source).toContain("onClick={() => setMoreSheetOpen((open) => !open)}");
     expect(source).toContain('data-testid="compact-workspace-more-trigger"\n              className={`hidden lg:inline-flex shrink-0');
     expect(source).toContain('data-testid="compact-workspace-island-zone-trigger"\n              className={`${isTabletWorkspace ? "hidden" : "hidden lg:inline-flex"} shrink-0`}');
     expect(source).toContain("!isCompactWorkspace && moreToolsPortalElement");
