@@ -7902,10 +7902,14 @@ export function addCabinet(
       grainRepeat: dlcDrawerGrain,
     });
     if (drawerMapping.wrap === "clamp") {
+      // A combined drawer-over-door sample passed as the drawer picture still
+      // shows only the drawer band, never the door underneath it.
+      const compositeDrawerWindow = sampleFaceIsTheDoor ? prestonCompositeSwatchWindow(drawerSampleUrl, "drawer") : null;
       drawerTexture.wrapS = THREE.ClampToEdgeWrapping;
       drawerTexture.wrapT = THREE.ClampToEdgeWrapping;
-      drawerTexture.repeat.set(1, 1);
-      drawerTexture.offset.set(0, 0);
+      drawerTexture.repeat.set(compositeDrawerWindow?.repeatX ?? 1, compositeDrawerWindow?.repeatY ?? 1);
+      drawerTexture.offset.set(compositeDrawerWindow?.offsetX ?? 0, compositeDrawerWindow?.offsetY ?? 0);
+      if (compositeDrawerWindow) drawerTexture.userData = { ...drawerTexture.userData, compositeSwatchFace: "drawer" };
     } else {
       drawerTexture.wrapS = dlcDrawerGrain ? THREE.MirroredRepeatWrapping : usesCuratedDrawerGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
       drawerTexture.wrapT = dlcDrawerGrain ? THREE.MirroredRepeatWrapping : usesCuratedDrawerGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;

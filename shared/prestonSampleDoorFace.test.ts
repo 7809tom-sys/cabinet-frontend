@@ -74,3 +74,22 @@ describe("Preston composite samples outside the Milestone folder (Tom, Dec 15 20
     expect(isPrestonCompositeSwatch("/manus-storage/door-samples/milestone/390025_33e59aac.jpg")).toBe(true);
   });
 });
+
+describe("Aspen Charcoal accepted composite sample (Dec 18 2026)", () => {
+  const charcoalAccepted = "/manus-storage/aspen-charcoal-ac-door-reference_c039c830.jpg";
+  const charcoalMilestone = "/manus-storage/door-samples/milestone/390012_af604ace.jpg";
+  const rusticWoodDoor = "/manus-storage/media-library/1785509493760_rustic_wood_door_6fae4a95";
+  it("the accepted Carbon Frost face is the same drawer-over-door swatch as the Milestone sample", () => {
+    expect(isPrestonCompositeSwatch(charcoalAccepted)).toBe(true);
+    expect(isPrestonCompositeSwatch("https://www.cabinetdealz.com" + charcoalAccepted)).toBe(true);
+    expect(isPrestonCompositeSwatch(charcoalMilestone)).toBe(true);
+    const door = prestonCompositeSwatchWindow(charcoalAccepted, "door")!;
+    expect(1 - (door.offsetY + door.repeatY)).toBeCloseTo(0.255, 6);
+    expect(prestonCompositeSwatchWindow(charcoalAccepted, "drawer")).not.toBeNull();
+  });
+  it("door-only accepted faces stay whole: Rustic Wood and Shaker Gray", () => {
+    expect(isPrestonCompositeSwatch(rusticWoodDoor)).toBe(false);
+    expect(prestonCompositeSwatchWindow(rusticWoodDoor, "door")).toBeNull();
+    expect(isPrestonCompositeSwatch("/manus-storage/media-library/1785436538723_shaker_gray_door_6180caf3")).toBe(false);
+  });
+});
