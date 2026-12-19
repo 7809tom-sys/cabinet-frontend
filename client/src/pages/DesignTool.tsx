@@ -19224,6 +19224,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      onMoveCabinet={cabinetsLocked ? undefined : moveCabinetFrom3D}
 	      onMoveCabinetTo={cabinetsLocked ? undefined : moveCabinetToFrom3D}
 		      cabinetConfigHref={isAdmin ? (cabinet) => cabinetEditConfigHref(cabinet.masterCode, cabinet.cabinetId) : undefined}
+	      showSelectedCabinetTelemetry={isAdmin}
 	      shareContext={selectedStyleDistributorId != null && styleId != null ? { layoutPresetId: activeSceneLayoutPresetId, distributorId: selectedStyleDistributorId, styleId } : undefined}
 	      temporaryPreviewMessage={smartGapPreview.length > 0 ? "Smart Gap preview only — use ←/→ to compare; not saved to plan, cart, or invoice." : undefined}
 	      temporaryPreviewCounter={smartGapPreviewPosition ?? undefined}
@@ -21280,14 +21281,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         </div>
       )}
       {((!isMobile && selectedCab) || selectedOpening || drawMode) && !measureMode && !canvasOnly && (
-        <div data-testid="selected-cabinet-toolbar" className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-1">
+        <div data-testid="selected-cabinet-toolbar" className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#d4a75a]/35 bg-[#f7f5f0] px-2 py-0.5">
           {selectedCab && !drawMode && !isMobile && (
             <>
               {/* Cabinet image — click to open the Door & Drawer Layout popover */}
               {!masterTracProduct(selectedCab.masterCode) && <Popover>
                 <PopoverTrigger asChild>
                   <button
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-transparent hover:border-border hover:bg-muted/50 transition-colors cursor-pointer"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-transparent hover:border-border hover:bg-muted/50 transition-colors cursor-pointer"
                     title="Door & Drawer Layout"
                   >
                     <CabinetImage cabinet={selectedCab} className="h-full w-auto max-w-full" />
@@ -21306,6 +21307,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 const identity = doorIdentityForCab(selectedCab);
                 return (identity.photoUrl || identity.styleId) ? (
                   <SelectedCabinetDoorIdentity
+                    compact
                     photoUrl={identity.photoUrl}
                     styleName={identity.styleName}
                     distributorName={identity.distributorName}
@@ -21381,7 +21383,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       data-testid="tablet-cabinet-lock-toggle"
                       variant={selectedCab.locked ? "default" : "outline"}
                       size="sm"
-                      className={`h-8 w-8 shrink-0 p-0 ${selectedCab.locked ? "bg-amber-600 text-white hover:bg-amber-700" : ""}`}
+                      className={`h-7 w-7 shrink-0 p-0 ${selectedCab.locked ? "bg-amber-600 text-white hover:bg-amber-700" : ""}`}
                       aria-pressed={Boolean(selectedCab.locked)}
                       aria-label={selectedCab.locked ? `Unlock ${selectedCab.masterCode}` : `Lock ${selectedCab.masterCode}`}
                       onClick={() => toggleCabinetLock(selectedCab.uid)}
@@ -21398,7 +21400,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   data-testid="desktop-touch-attributes-trigger"
                   variant="outline"
                   size="sm"
-                  className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold"
+                  className="h-7 shrink-0 gap-1 px-2 text-xs font-semibold"
                   onClick={() => openAttributes(selectedCab.uid)}
                   title="Open every property for this cabinet, including exact wall position and corner clearance"
                 >
@@ -21436,15 +21438,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               {designStyleId && uniqueDoorStyles.length > 0 && !cabinetsLocked && !isClosetPart(selectedCab.masterCode) && (
                 <>
                   <div className="h-4 w-px bg-border" />
-                  <div className="flex items-center gap-1 rounded-md bg-[#d4a75a]/10 px-1.5 py-1 ring-1 ring-[#d4a75a]/30">
+                  <div className="flex items-center gap-1 rounded-md bg-[#d4a75a]/10 px-1 py-0.5 ring-1 ring-[#d4a75a]/30">
                     <Palette className="h-3.5 w-3.5 text-[#1a2744]" />
-                    <span className="text-[11px] font-semibold text-[#1a2744] mr-0.5">{t("dt_cx_finish_this")}</span>
+                    <span className="hidden text-[11px] font-semibold text-[#1a2744] xl:inline">{t("dt_cx_finish_this")}</span>
                     <Select
                       value={selectedCab.styleId != null ? String(selectedCab.styleId) : "__match__"}
                       onValueChange={(v) => setCabinetStyle(v === "__match__" ? null : Number(v))}
                     >
-                      <SelectTrigger className="h-7 w-[150px] text-[11px] bg-white">
-                        <SelectValue placeholder={t("dt_cx_match_design")} />
+                      <SelectTrigger className="h-7 w-[138px] text-[11px] bg-white" aria-label={t("dt_cx_finish_this")}>
+                        <SelectValue placeholder={t("dt_cx_match_design")}>
+                          {selectedCab.styleId != null
+                            ? (affiliateStyleName(uniqueDoorStyles.find((style) => style.id === selectedCab.styleId) ?? designStyle ?? uniqueDoorStyles[0]) || t("dt_cx_match_design"))
+                            : t("dt_cx_match_design")}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__match__" data-testid="selected-cabinet-finish-match-option">
@@ -21598,7 +21604,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 </>
               )}
               {!isMobile && (
-                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="flex w-full min-w-0 basis-full flex-wrap items-center gap-1" />
+                <div ref={setSelectedCabinetDockHost} data-testid="designer-selected-cabinet-dock" className="flex min-w-0 flex-1 flex-wrap items-center gap-1" />
               )}
             </>
           )}
@@ -28671,6 +28677,7 @@ function SelectedCabinetDoorIdentity({
   fallbackEdge,
   fallbackLabel,
   doorLabel,
+  compact = false,
 }: {
   photoUrl: string | null;
   styleName: string | null;
@@ -28679,34 +28686,38 @@ function SelectedCabinetDoorIdentity({
   fallbackEdge: string;
   fallbackLabel: string;
   doorLabel: string;
+  compact?: boolean;
 }) {
+  const title = [`Door style: ${styleName || "selected style"}`, distributorName].filter(Boolean).join(" · ");
   return (
     <div
       data-testid="selected-cabinet-door-identity"
-      className="flex shrink-0 flex-col items-center gap-0.5"
-      title={`Door style: ${styleName || "selected style"}`}
+      className={compact ? "flex shrink-0 items-center" : "flex shrink-0 flex-col items-center gap-0.5"}
+      title={title}
     >
       {photoUrl ? (
         <img
           src={photoUrl}
           alt={`${styleName || "Door"} door sample`}
           loading="lazy"
-          className="h-16 w-12 rounded border border-neutral-200 bg-white object-contain"
+          className={compact ? "h-7 w-7 rounded border border-neutral-200 bg-white object-contain" : "h-16 w-12 rounded border border-neutral-200 bg-white object-contain"}
         />
       ) : (
         <span
           data-testid="selected-cabinet-door-color-chip"
-          className="flex h-16 w-12 items-center justify-center rounded border text-[8px] font-semibold"
+          className={compact ? "flex h-7 w-7 items-center justify-center rounded border text-[8px] font-semibold" : "flex h-16 w-12 items-center justify-center rounded border text-[8px] font-semibold"}
           style={{ backgroundColor: fallbackFace, borderColor: fallbackEdge, color: fallbackLabel }}
         >
           {doorLabel}
         </span>
       )}
-      <span className="max-w-[4.75rem] truncate text-center text-[10px] font-medium leading-tight text-foreground/80">
-        {styleName || "—"}
-      </span>
+      {!compact && (
+        <span className="max-w-[4.75rem] truncate text-center text-[10px] font-medium leading-tight text-foreground/80">
+          {styleName || "—"}
+        </span>
+      )}
       {distributorName ? (
-        <span data-testid="selected-cabinet-door-distributor" className="max-w-[4.75rem] truncate text-center text-[10px] leading-tight text-muted-foreground">
+        <span data-testid="selected-cabinet-door-distributor" className={compact ? "sr-only" : "max-w-[4.75rem] truncate text-center text-[10px] leading-tight text-muted-foreground"}>
           {distributorName}
         </span>
       ) : null}
