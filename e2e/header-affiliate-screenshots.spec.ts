@@ -55,8 +55,7 @@ for (const account of ACCOUNTS) {
       await mockApi(page);
       await seedSession(page, account.id, account.email);
       // `/design` renders the real site TopNav as a single compact row, which is
-      // the header in the owner's screenshots. It also omits the Admin Edit Mode
-      // bar, so the strip captured is the header itself.
+      // the header in the owner's screenshots.
       await page.goto("/design");
       // The designer re-renders continuously, which makes a "visible" wait flaky
       // even though the row is present; wait for attachment, then settle.

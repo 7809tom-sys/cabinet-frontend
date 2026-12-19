@@ -3,8 +3,6 @@ import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { TopNav } from "@/components/TopNav";
 import { SiteFooter } from "@/components/SiteFooter";
-import { AdminEditModeBar } from "@/components/admin/AdminEditModeBar";
-import { hideAdminEditModeBarForRoute } from "@/lib/adminChrome";
 import ChatWidget from "@/components/ChatWidget";
 import { useWhiteLabelHead } from "@/hooks/useWhiteLabelHead";
 import { StorefrontEmbed } from "@/components/storefront/StorefrontEmbed";
@@ -142,16 +140,8 @@ function PageLoader() {
 }
 
 function AppLayout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
-  // The admin panel names the workspace in its own header, so the purple admin
-  // strip (and its "Admin Panel" link back to where you already are) is skipped
-  // on every /admin route.
-  const showAdminEditModeBar = !hideAdminEditModeBarForRoute(
-    location || window.location.pathname,
-  );
   return (
     <div className="min-h-screen flex flex-col">
-      {showAdminEditModeBar && <AdminEditModeBar />}
       <TopNav />
       <main className="flex-1">
         {children}
@@ -185,7 +175,7 @@ function CartWithLayout() {
   );
 }
 
-function AffiliateShell({ slug, children, fullHeight = false, hideAdminEditModeBar = false }: { slug: string; children?: React.ReactNode; fullHeight?: boolean; hideAdminEditModeBar?: boolean }) {
+function AffiliateShell({ slug, children, fullHeight = false }: { slug: string; children?: React.ReactNode; fullHeight?: boolean }) {
   const { data } = trpc.affiliates.bySlug.useQuery({ slug });
   const storeName = data?.storeName ?? "Store";
   const logoUrl = data?.logoUrl ?? null;
@@ -218,7 +208,6 @@ function AffiliateShell({ slug, children, fullHeight = false, hideAdminEditModeB
   });
   return (
     <div className={`flex flex-col ${fullHeight ? "h-[100dvh] overflow-hidden" : "min-h-screen"}`} style={{ ...brandStyle, background: "var(--sf-bg, transparent)", color: "var(--sf-text, inherit)", fontFamily: "var(--sf-font-body, inherit)" }}>
-      {!hideAdminEditModeBar && <AdminEditModeBar />}
       <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur px-4 py-3 flex items-center justify-between" style={{ borderBottomColor: accentColor, borderBottomWidth: 2 }}>
         <a href={`/store/${slug}`} className="flex items-center gap-2">
           {logoUrl ? (
@@ -284,7 +273,7 @@ function DesignerRoute() {
   );
 
   if (affiliateSlug) {
-    return <AffiliateShell slug={affiliateSlug} fullHeight hideAdminEditModeBar>{designerWorkspace}</AffiliateShell>;
+    return <AffiliateShell slug={affiliateSlug} fullHeight>{designerWorkspace}</AffiliateShell>;
   }
 
   return (
@@ -424,7 +413,6 @@ export default function App() {
         </Route>
         <Route path="/invoice" element={<InvoicePage />} />
         <Route path="/">
-          <AdminEditModeBar />
           <Home />
         </Route>
 
@@ -521,7 +509,7 @@ export default function App() {
           {(params) => (
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
-                <AffiliateShell slug={params.slug} fullHeight hideAdminEditModeBar>
+                <AffiliateShell slug={params.slug} fullHeight>
                   <DesignerErrorBoundary surface="designer">
                     <DesignTool affiliateSlug={params.slug} />
                   </DesignerErrorBoundary>
