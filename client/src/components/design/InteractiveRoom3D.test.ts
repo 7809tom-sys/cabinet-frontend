@@ -10018,6 +10018,92 @@ describe("interactive 3D room scene helpers", () => {
     expect(rangeChassis).not.toBeNull();
   });
 
+  it("builds a full-depth solid over-range microwave housing even when the plan tags it countertop-opening", () => {
+    const root = new THREE.Group();
+    const widthIn = 30;
+    const heightIn = 16;
+    const depthIn = 15;
+    addCabinet(root, {
+      distributorSkuId: 51,
+      cabinetId: 51,
+      masterCode: "MW-30",
+      description: "30 inch over-range microwave",
+      placementType: "appliance",
+      applianceRole: "countertop-opening",
+      width: widthIn,
+      height: heightIn,
+      depth: depthIn,
+      mountBottom: 56,
+      numberOfDoors: 0,
+      numberOfDrawers: 0,
+      catalogImageUrl: "/manus-storage/zline_over_range_microwave_front.webp",
+    } as never, null, {}, 144, 120, "#1f3a2e", "#f4f1ea", undefined, { x: 48, z: 12, rotation: 0, bottom: 56 });
+
+    let chassis: THREE.Mesh | null = null;
+    const cooktops: THREE.Object3D[] = [];
+    const burners: THREE.Object3D[] = [];
+    const cabinetFinishMeshes: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      if (node.userData.overRangeMicrowaveChassis) chassis = node;
+      if (node.userData.countertopOpeningCooktop) cooktops.push(node);
+      if (node.userData.countertopOpeningBurner) burners.push(node);
+      if (node.userData.selectedFinishSideSkin || node.userData.selectedStyleSideSkin || node.userData.carcassShell) {
+        cabinetFinishMeshes.push(node);
+      }
+    });
+
+    expect(chassis).not.toBeNull();
+    expect(chassis!.userData).toMatchObject({
+      overRangeMicrowaveChassis: true,
+      solidFullDepthHousing: true,
+      flushInstalledEnvelope: true,
+    });
+    const chassisBox = (chassis!.geometry as THREE.BoxGeometry).parameters;
+    expect(chassisBox.width).toBeCloseTo(widthIn / 12, 5);
+    expect(chassisBox.height).toBeCloseTo(heightIn / 12, 5);
+    expect(chassisBox.depth).toBeCloseTo(depthIn / 12, 5);
+    expect(chassisBox.depth).toBeGreaterThan(1);
+    expect(chassis!.visible).toBe(true);
+    expect((chassis!.material as THREE.Material).transparent).toBe(false);
+    expect(cooktops).toHaveLength(0);
+    expect(burners).toHaveLength(0);
+    expect(cabinetFinishMeshes).toHaveLength(0);
+  });
+
+  it("paints the over-range microwave housing in the selected appliance finish", () => {
+    const finishes = [
+      ["stainless", "c5ccd1"],
+      ["black-stainless", "3b4148"],
+      ["black", "17191c"],
+      ["white", "e6e8ea"],
+    ] as const;
+    for (const [finish, hex] of finishes) {
+      const root = new THREE.Group();
+      addCabinet(root, {
+        distributorSkuId: 51,
+        cabinetId: 51,
+        masterCode: "MW-30",
+        description: "30 inch over-range microwave",
+        placementType: "appliance",
+        applianceRole: "countertop-opening",
+        applianceFinish: finish === "stainless" ? null : finish,
+        width: 30,
+        height: 16,
+        depth: 15,
+        mountBottom: 56,
+        numberOfDoors: 0,
+        numberOfDrawers: 0,
+      } as never, null, {}, 144, 120, "#8a9ba8", "#f8f8f6");
+      let chassis: THREE.Mesh | null = null;
+      root.traverse((node) => {
+        if (node instanceof THREE.Mesh && node.userData.overRangeMicrowaveChassis) chassis = node;
+      });
+      expect(chassis, finish).not.toBeNull();
+      expect((chassis!.material as THREE.MeshStandardMaterial).color.getHexString(), finish).toBe(hex);
+    }
+  });
+
   it("uses a neutral appliance chassis at a dishwasher edge instead of a cabinet-finish side mesh", () => {
     const root = new THREE.Group();
     addCabinet(root, {

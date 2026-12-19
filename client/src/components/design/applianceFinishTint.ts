@@ -108,6 +108,17 @@ export function loadApplianceFrontTexture(url: string, finish: PlacedCabinet["ap
   return texture;
 }
 
+/** Over-range microwave housing color to match the selected appliance finish. */
+export function microwaveBodyMaterialParams(finish: PlacedCabinet["applianceFinish"] | undefined): THREE.MeshPhysicalMaterialParameters {
+  const common = { clearcoat: 0.16, clearcoatRoughness: 0.34 };
+  switch (finish) {
+    case "white": return { ...common, color: "#e6e8ea", roughness: 0.4, metalness: 0.08 };
+    case "black": return { ...common, color: "#17191c", roughness: 0.34, metalness: 0.2 };
+    case "black-stainless": return { ...common, color: "#3b4148", roughness: 0.3, metalness: 0.5 };
+    default: return { ...common, color: "#c5ccd1", roughness: 0.28, metalness: 0.86 };
+  }
+}
+
 /** Refrigerator side/top shell color to match the recolored front. */
 export function refrigeratorBodyMaterialParams(finish: PlacedCabinet["applianceFinish"] | undefined): THREE.MeshPhysicalMaterialParameters {
   const common = { clearcoat: 0.08, clearcoatRoughness: 0.28, envMapIntensity: 1.02 };

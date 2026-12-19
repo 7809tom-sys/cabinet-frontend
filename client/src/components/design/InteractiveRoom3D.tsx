@@ -120,7 +120,7 @@ import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@sha
 import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodCanvas, photoWoodPositionUvs, photoWoodSampleInches, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
-import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
+import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, microwaveBodyMaterialParams, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
 import { matchCabinetColorName } from "@shared/cabinetColorNames";
 import { runColorGate, type ColorGateResult } from "@shared/colorGate";
 import { doorLightsForFinish, type DoorLightRig } from "@shared/doorRenderLights";
@@ -6729,7 +6729,6 @@ export function addCabinet(
   const isTall = placement === "tall";
   const isBaseCabinet = placement === "base";
   const isPlacedAppliance = placement === "appliance";
-  const isCountertopOpeningAppliance = isPlacedAppliance && sku.applianceRole === "countertop-opening";
   const isRefrigeratorAppliance = isPlacedAppliance && /FRIDGE/i.test(sku.masterCode);
   const isPanelReadyAppliance = /panel[-\s]?ready|integrated appliance/i.test(sku.description ?? "");
   const isFloorDishwasher = placement === "appliance" && /(?:^|[-_])DW(?:[-_]|\d|$)|dishwasher/i.test(`${sku.masterCode} ${sku.description ?? ""}`);
@@ -6737,7 +6736,14 @@ export function addCabinet(
   // MW-30 is the over-the-range appliance, not a wall microwave cabinet. It fills
   // its own opening as one stainless unit. A cabinet-finish carcass around it
   // left a raw side and a lighter frame beside the product front.
+  // Auto-Design also tags that microwave `applianceRole: "countertop-opening"`
+  // so the plan does not treat it as a floor obstacle. That layout flag must
+  // not send the 3D view down the thin cooktop path, which left a paper-thin
+  // front with no sides, bottom, or body.
   const isOverRangeMicrowaveAppliance = isPlacedAppliance && /^MW-/i.test(sku.masterCode ?? "");
+  const isCountertopOpeningAppliance = isPlacedAppliance
+    && sku.applianceRole === "countertop-opening"
+    && !isOverRangeMicrowaveAppliance;
   const rangeOrStoveCode = /^(?:RANGE|RNG|STOVE|STV)[\s_-]*(?:\d+)?$/i.test(sku.masterCode);
   const nonRangeApplianceCode = /^(?:FRIDGE|HOOD|DW|DISHWASHER|WINE|MW|MICROWAVE|OVEN)[\s_-]*/i.test(sku.masterCode);
   const rangeOrStoveDescription = /\b(?:freestanding\s+)?(?:range|stove)\b/i.test(sku.description ?? "")
@@ -7658,13 +7664,7 @@ export function addCabinet(
     // second housing that sticks out past the product front.
     const microwaveChassisMaterial = isPanelReadyAppliance
       ? bodyMaterial
-      : new THREE.MeshPhysicalMaterial({
-        color: "#c5ccd1",
-        metalness: 0.86,
-        roughness: 0.28,
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.34,
-      });
+      : new THREE.MeshPhysicalMaterial(microwaveBodyMaterialParams(sku.applianceFinish));
     const microwaveChassis = new THREE.Mesh(
       new THREE.BoxGeometry(bodyWidth, bodyHeight, bodyDepth),
       microwaveChassisMaterial,
@@ -7673,12 +7673,31 @@ export function addCabinet(
       applianceCode: sku.masterCode,
       overRangeMicrowaveChassis: true,
       flushInstalledEnvelope: true,
+      solidFullDepthHousing: true,
       usesDoorImage: false,
+      applianceFinish: sku.applianceFinish ?? "stainless",
       ...(isPanelReadyAppliance
         ? { selectedFinishSideSkin: true, panelReadyMicrowave: true }
         : { neutralApplianceSidesAndTop: true }),
     };
     cabinet.add(microwaveChassis);
+    if (!isPanelReadyAppliance) {
+      const undersideMaterial = new THREE.MeshStandardMaterial({ color: "#2a3036", roughness: 0.42, metalness: 0.46 });
+      const vent = new THREE.Mesh(
+        new THREE.BoxGeometry(bodyWidth * 0.62, 0.012, Math.min(0.18, bodyDepth * 0.22)),
+        undersideMaterial,
+      );
+      vent.position.set(0, -bodyHeight / 2 - 0.004, bodyDepth * 0.18);
+      vent.userData = { applianceCode: sku.masterCode, overRangeMicrowaveUndersideVent: true, dimensionalApplianceDetail: true };
+      cabinet.add(vent);
+      const lightMaterial = new THREE.MeshStandardMaterial({ color: "#f4f1e6", roughness: 0.28, metalness: 0.08, emissive: "#f3ead2", emissiveIntensity: 0.18 });
+      for (const side of [-1, 1] as const) {
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 16), lightMaterial);
+        lamp.position.set(side * bodyWidth * 0.28, -bodyHeight / 2 - 0.005, bodyDepth * 0.22);
+        lamp.userData = { applianceCode: sku.masterCode, overRangeMicrowaveUndersideLight: side === -1 ? "left" : "right", dimensionalApplianceDetail: true };
+        cabinet.add(lamp);
+      }
+    }
 	  } else if (!isPlacedHood && sku.noDoor === true
       && (specialty.kind === "standard" || specialty.kind === "blind-corner")
       && !isFrontFlushFillerBoard
