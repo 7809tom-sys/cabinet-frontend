@@ -64,6 +64,7 @@ describe("compact Designer top toolbar", () => {
     expect(css).toContain(".designer-toolbar-stacked-label");
     expect(source).toContain('<DesignerToolbarStackedLabel text="Auto-Design" />');
     expect(source).toContain('<DesignerToolbarStackedLabel text="Edit window" />');
+    expect(readFileSync(new URL("../components/design/DoorStyleEditButton.tsx", import.meta.url), "utf8")).toContain('<DesignerToolbarStackedLabel text={text} />');
     expect(source).toContain('text={currentSavedDesignId != null ? "Update design" : "Save design"}');
   });
 });

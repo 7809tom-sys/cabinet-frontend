@@ -34,7 +34,23 @@ describe("DoorStyleEditButton", () => {
     expect(link.getAttribute("href")).toContain("cabinet=cab-7");
     expect(link.getAttribute("href")).toContain("from=designer-door");
     expect(link.getAttribute("href")).toContain("returnTo=%2Fdesign");
-    expect(link.textContent).toBe("Edit door style");
+    expect(link.textContent?.replace(/\s+/g, "")).toBe("Editdoorstyle");
+    expect([...link.querySelectorAll(".designer-toolbar-stacked-label > span")].map((node) => node.textContent)).toEqual(["Edit door", "style"]);
+  });
+
+  it("stacks the Designer toolbar Edit door label onto two lines", () => {
+    render(
+      <DoorStyleEditButton
+        isAdmin
+        styleId={330021}
+        hrefFor={doorStyleEditUrl}
+        variant="button"
+        label="Edit door"
+        testId="designer-edit-door-style"
+      />,
+    );
+    const link = screen.getByTestId("designer-edit-door-style");
+    expect([...link.querySelectorAll(".designer-toolbar-stacked-label > span")].map((node) => node.textContent)).toEqual(["Edit", "door"]);
   });
 
   it("renders nothing for a shopper", () => {
