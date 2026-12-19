@@ -19,7 +19,7 @@ import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel"
 // (Clark & Son, Forevermark Cabinetry, TSG, LLC) stay as-is.
 const PAGE_ZH: Record<string, string> = {
   // SEO
-  "Warranty | CabinetDealz": "保修 | CabinetDealz",
+  "Warranty | Old Guys Cabinetry": "保修 | Old Guys Cabinetry",
   "Warranty coverage and claim terms for Clark & Son cabinetry and Forevermark Cabinetry, with the manufacturer warranty wording reproduced in full.": "Clark & Son 橱柜与 Forevermark Cabinetry 的保修范围与索赔条款，完整转载制造商保修原文。",
 
   // Header
@@ -227,7 +227,7 @@ export default function Warranty() {
   const { lang } = useLanguage();
   const z = usePageZh(PAGE_ZH);
   useSeo({
-    title: z("Warranty | CabinetDealz"),
+    title: z("Warranty | Old Guys Cabinetry"),
     description: z("Warranty coverage and claim terms for Clark & Son cabinetry and Forevermark Cabinetry, with the manufacturer warranty wording reproduced in full."),
     lang,
   });

@@ -11,8 +11,8 @@ const accessProcedures = readFileSync(resolve(process.cwd(), "client/src/lib/con
 describe("approved contractor portal", () => {
   it("keeps pending applicants on the approval message", () => {
     const applicant = dashboard.slice(dashboard.indexOf('view.mode === "applicant"'), dashboard.indexOf("function ContractorHome"));
-    expect(applicant).toContain("until your affiliate or CabinetDealz approves it.");
-    expect(applicant).toContain("Contractor tools stay closed until your affiliate or CabinetDealz approves this request. Your account remains a customer in the meantime.");
+    expect(applicant).toContain("until your affiliate or Old Guys Cabinetry approves it.");
+    expect(applicant).toContain("Contractor tools stay closed until your affiliate or Old Guys Cabinetry approves this request. Your account remains a customer in the meantime.");
     expect(applicant).not.toContain("InstallationEstimatesPanel");
     expect(applicant).not.toContain("<CrmBoard");
     expect(dashboard.indexOf("<InstallationEstimatesPanel")).toBeGreaterThan(dashboard.indexOf("function ContractorHome"));
@@ -30,7 +30,7 @@ describe("approved contractor portal", () => {
     expect(home).toContain("contractorPortalScope(contractorUserId)");
     expect(home).toContain('<CrmBoard lang="en" contractorUserId={contractorUserId} />');
     expect(home).toContain('audience="contractor" contractorUserId={contractorUserId} readOnly={staffPreview}');
-    expect(home).toContain("This estimate is your installation and labor invoice. CabinetDealz materials are invoiced separately.");
+    expect(home).toContain("This estimate is your installation and labor invoice. Old Guys Cabinetry materials are invoiced separately.");
     expect(portal).toContain("optional contractorUserId");
     expect(portal).toContain("Cast until AppRouter includes it");
   });

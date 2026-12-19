@@ -9,6 +9,18 @@
  * The same file is kept in cabinet-backend/shared and cabinet-frontend/shared.
  */
 
+/**
+ * Rollout gate. While true, only the Cabinet Deals admin role can open or use
+ * Multi-Unit Builder. Flip this one flag in both shared copies when the feature
+ * is ready for builder accounts. The entry links, Designer button, page gate
+ * and API all read this helper.
+ */
+export const MULTI_UNIT_BUILDER_ADMIN_ONLY = true;
+
+export function canUseMultiUnitBuilder(role: string | null | undefined): boolean {
+  return !MULTI_UNIT_BUILDER_ADMIN_ONLY || role === "admin";
+}
+
 export const MULTI_UNIT_PROJECT_STATUSES = [
   "designing",
   "quote_requested",
@@ -60,6 +72,49 @@ export const MULTI_UNIT_ROOM_TYPES = [
   "Room furniture",
   "Other",
 ] as const;
+
+export const MULTI_UNIT_PROJECT_TYPES = [
+  "apartment",
+  "hotel",
+  "mixed_use",
+  "other",
+  "bathroom_builder",
+] as const;
+
+export type MultiUnitProjectType = (typeof MULTI_UNIT_PROJECT_TYPES)[number];
+
+export type MultiUnitDefaultRoom = {
+  name: string;
+  roomType: string;
+};
+
+/**
+ * The room designs every new floor plan starts with. A Bathroom builder plan
+ * opens the existing Bathroom Designer for both of its seeded rooms; it does
+ * not introduce a second bathroom designer.
+ */
+export function defaultMultiUnitRoomsFor(projectType: string): MultiUnitDefaultRoom[] {
+  if (projectType === "hotel") {
+    return [
+      { name: "Bathroom", roomType: "Bathroom" },
+      { name: "Vanity", roomType: "Vanity" },
+      { name: "Closets", roomType: "Closets" },
+      { name: "Room furniture", roomType: "Room furniture" },
+    ];
+  }
+  if (projectType === "bathroom_builder") {
+    return [
+      { name: "Bathroom", roomType: "Bathroom" },
+      { name: "Vanity", roomType: "Vanity" },
+    ];
+  }
+  return [
+    { name: "Kitchen", roomType: "Kitchen" },
+    { name: "Bathroom", roomType: "Bathroom" },
+    { name: "Laundry", roomType: "Laundry" },
+    { name: "Closets", roomType: "Closets" },
+  ];
+}
 
 export const MULTI_UNIT_FINISH_TYPES = ["paint", "stain"] as const;
 export type MultiUnitFinishType = (typeof MULTI_UNIT_FINISH_TYPES)[number];

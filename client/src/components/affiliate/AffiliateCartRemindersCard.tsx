@@ -1,5 +1,5 @@
 // Affiliate dashboard → Email → Cart reminders. The store owner (or a
-// CabinetDealz admin) turns the one abandoned-cart reminder on or off for this
+// Old Guys Cabinetry admin) turns the one abandoned-cart reminder on or off for this
 // store's own shoppers. The server re-checks ownership on every call.
 
 import { toast } from "sonner";
@@ -44,7 +44,7 @@ export function AffiliateCartRemindersCard({ affiliateId }: { affiliateId: numbe
         <CardDescription>
           When a signed-in shopper leaves items in their cart at your store, we send them one friendly reminder
           {` ${days} days later`}, in your store's name, with a link back to their cart. It goes out from your own
-          email address once your mailbox above is set up; until then it goes out from the main CabinetDealz address,
+          email address once your mailbox above is set up; until then it goes out from the main Old Guys Cabinetry address,
           and replies go to your public email if you have added one. No discount is offered, and they can unsubscribe
           in one click. Shoppers who are not signed in are never emailed.
         </CardDescription>
@@ -74,7 +74,7 @@ export function AffiliateCartRemindersCard({ affiliateId }: { affiliateId: numbe
         ) : null}
         {data.enabled && !data.platformLive ? (
           <p className="text-xs text-muted-foreground">
-            CabinetDealz has not switched cart reminders on for shoppers yet. Your choice is saved and takes effect when it does.
+            Old Guys Cabinetry has not switched cart reminders on for shoppers yet. Your choice is saved and takes effect when it does.
           </p>
         ) : null}
       </CardContent>

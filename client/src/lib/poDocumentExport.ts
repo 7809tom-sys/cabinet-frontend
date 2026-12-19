@@ -25,7 +25,7 @@ export function poPdfSummaryRows(doc: PoDocument): string[] {
 }
 
 export function poPdfBasisNote(doc: PoDocument): string {
-  if (doc.basis === "distributor_cost") return "Prices shown are Cabinet Dealz distributor cost.";
+  if (doc.basis === "distributor_cost") return "Prices shown are Old Guys Cabinetry distributor cost.";
   if (doc.basis === "customer_price") return "Prices shown are customer price (no distributor cost is stored on this order).";
   if (doc.basis === "mixed") return "Prices shown mix distributor cost and customer price; review this PO before sending.";
   return "This PO has no prices.";

@@ -149,7 +149,7 @@ createRoot(document.getElementById("panel")!).render(
   <trpcLoose.Provider client={harnessClient} queryClient={harnessQueryClient}>
     <QueryClientProvider client={harnessQueryClient}>
       <LanguageProvider>
-        <CountertopFabricationSheetActions input={sheetInput} brandName="CabinetDealz" />
+        <CountertopFabricationSheetActions input={sheetInput} brandName="Old Guys Cabinetry" />
       </LanguageProvider>
     </QueryClientProvider>
   </trpcLoose.Provider>,
@@ -161,7 +161,7 @@ createRoot(document.getElementById("panel-sidebar")!).render(
   <trpcLoose.Provider client={harnessClient} queryClient={harnessQueryClient}>
     <QueryClientProvider client={harnessQueryClient}>
       <LanguageProvider>
-        <CountertopFabricationSheetActions input={sheetInput} brandName="CabinetDealz" />
+        <CountertopFabricationSheetActions input={sheetInput} brandName="Old Guys Cabinetry" />
       </LanguageProvider>
     </QueryClientProvider>
   </trpcLoose.Provider>,
@@ -170,7 +170,7 @@ createRoot(document.getElementById("panel-sidebar")!).render(
 // Build the PDF the panel would download, so the spec can save it as an artifact.
 void (async () => {
   const JsPdf = await ensureJsPdf();
-  const pdf = buildFabricationSheetPdf(sheet, "CabinetDealz", JsPdf);
+  const pdf = buildFabricationSheetPdf(sheet, "Old Guys Cabinetry", JsPdf);
   const bytes = new Uint8Array(pdf.output("arraybuffer") as ArrayBuffer);
   let binary = "";
   for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]!);
@@ -178,14 +178,14 @@ void (async () => {
   window.__fabricationSheet = {
     status: "ok",
     sheet,
-    email: fabricationSheetEmailBody(sheet, { brandName: "CabinetDealz" }),
+    email: fabricationSheetEmailBody(sheet, { brandName: "Old Guys Cabinetry" }),
     pdfBase64: btoa(binary),
   };
 })().catch((error: unknown) => {
   window.__fabricationSheet = {
     status: "error",
     sheet,
-    email: fabricationSheetEmailBody(sheet, { brandName: "CabinetDealz" }),
+    email: fabricationSheetEmailBody(sheet, { brandName: "Old Guys Cabinetry" }),
     error: error instanceof Error ? error.message : String(error),
   };
 });

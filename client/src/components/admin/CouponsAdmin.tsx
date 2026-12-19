@@ -572,7 +572,7 @@ export default function CouponsAdmin() {
               <Select value={testStore} onValueChange={setTestStore}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">CabinetDealz / any store</SelectItem>
+                  <SelectItem value="all">Old Guys Cabinetry / any store</SelectItem>
                   {storeList.map((store) => (
                     <SelectItem key={store.id} value={String(store.id)}>
                       {store.storeName} ({store.slug})

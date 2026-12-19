@@ -492,13 +492,13 @@ export function largeWoodFaceGrain(userData: Record<string, unknown> | null | un
     userData.baseToeKick
     || userData.floorStandingToeKick
     || userData.selectedToeKickFinishSkin
+    || userData.cabinetSideToFloor
+    || userData.decorativeEndToFloor
   ) return "along-length";
   if (
     userData.selectedStyleSideSkin
     || userData.selectedFinishSideSkin
     || userData.decorativeEndPanel
-    || userData.decorativeEndToFloor
-    || userData.cabinetSideToFloor
     || userData.carcassShell
     || userData.refrigeratorEndPanel
     || userData.selectedFinishStructuralSurface

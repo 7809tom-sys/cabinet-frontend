@@ -10,7 +10,7 @@ import { policyName, useAffiliatePolicyLabel } from "@/lib/affiliatePolicyLabel"
 // inline <strong> or link so the sentences still join cleanly. Dynamic values
 // (affiliateLabel, depot, others) are composed outside the map; a sentence that
 // embeds them translates the static remainder. Program names (Express Advantage,
-// Rush Advantage, LTL), brand/vendor names (CabinetDealz, U.S. Cabinet Depot,
+// Rush Advantage, LTL), brand/vendor names (Old Guys Cabinetry, U.S. Cabinet Depot,
 // Clark & Son Cabinets, Forevermark Cabinetry), the email address, and the phone
 // number intentionally stay as-is.
 const PAGE_ZH: Record<string, string> = {
@@ -125,7 +125,7 @@ const PAGE_ZH: Record<string, string> = {
   "will not accept shipping damage claims for warehouse pickup orders that are later shipped at the dealer's discretion.":
     "不受理仓库自提订单之后由经销商自行安排发货所产生的运输损坏索赔。",
 
-  // ── General CabinetDealz notes ──
+  // ── General Old Guys Cabinetry notes ──
   "General Shipping Notes": "一般配送说明",
   "We ship to the ": "我们仅配送至",
   "48 contiguous United States": "美国本土 48 个州",
@@ -144,10 +144,10 @@ export default function ShippingPolicy() {
   const { lang } = useLanguage();
   const z = usePageZh(PAGE_ZH);
   useSeo({
-    title: lang === "zh" ? "配送政策 | CabinetDealz" : "Shipping Policy | CabinetDealz",
+    title: lang === "zh" ? "配送政策 | Old Guys Cabinetry" : "Shipping Policy | Old Guys Cabinetry",
     description: lang === "zh"
-      ? "CabinetDealz 订单的配送、货运、自提与损坏索赔政策。"
-      : "Shipping, delivery, freight, pickup, and damage-claim policies for CabinetDealz orders.",
+      ? "Old Guys Cabinetry 订单的配送、货运、自提与损坏索赔政策。"
+      : "Shipping, delivery, freight, pickup, and damage-claim policies for Old Guys Cabinetry orders.",
     lang,
     canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/shipping-policy`,
   });
@@ -167,13 +167,13 @@ export default function ShippingPolicy() {
           `${affiliateLabel} ${z("ships orders fulfilled by the manufacturer. The terms below use that manufacturer's shipping rules.")}`
         ) : lang === "zh" ? (
           <>
-            CabinetDealz 负责配送由我们授权供应商网络履行的订单。以下政策反映{" "}
+            Old Guys Cabinetry 负责配送由我们授权供应商网络履行的订单。以下政策反映{" "}
             <strong className="text-foreground">U.S. Cabinet Depot</strong>
             （我们框式橱柜的主要供应商）的官方条款。由 {z(others)} 履行的订单可能适用其他供应商的特定条款。
           </>
         ) : (
           <>
-            CabinetDealz ships orders fulfilled by our authorized vendor network. The following policies reflect the official terms of{" "}
+            Old Guys Cabinetry ships orders fulfilled by our authorized vendor network. The following policies reflect the official terms of{" "}
             <strong className="text-foreground">U.S. Cabinet Depot</strong>, our primary vendor for framed cabinetry. Additional vendor-specific terms may apply for orders fulfilled by {others}.
           </>
         )}
@@ -255,9 +255,9 @@ export default function ShippingPolicy() {
           </section>
         </section>
 
-        {/* ── General CabinetDealz Notes ── */}
+        {/* ── General Old Guys Cabinetry Notes ── */}
         <section>
-          <h2 className="text-2xl font-bold mb-4 border-b border-border pb-2">CabinetDealz — {z("General Shipping Notes")}</h2>
+          <h2 className="text-2xl font-bold mb-4 border-b border-border pb-2">Old Guys Cabinetry — {z("General Shipping Notes")}</h2>
           <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
             <li>{z("We ship to the ")}<strong className="text-foreground">{z("48 contiguous United States")}</strong>{z(" only. We do not ship to Alaska, Hawaii, Puerto Rico, or international destinations.")}</li>
             <li>{z("Shipping costs are calculated based on order size, weight, delivery zip code, and the fulfilling distributor's warehouse location.")}</li>

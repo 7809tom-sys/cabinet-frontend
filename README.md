@@ -1,4 +1,4 @@
-# Cabinet Dealz — frontend
+# Old Guys Cabinetry — frontend
 
 React 19 + Vite + Tailwind single-page app. Deployed on **Vercel**; the API lives in the separate backend repository
 (`cabinet-backend`, on Railway).

@@ -58,7 +58,7 @@ export const SUMMARY_EXPLANATIONS: Record<keyof OnboardingSummaryCounts, { label
   },
 };
 
-export const CONFLICT_REVIEW_MESSAGE = "went to CabinetDealz cabinet conflict review and stays public";
+export const CONFLICT_REVIEW_MESSAGE = "went to Old Guys Cabinetry cabinet conflict review and stays public";
 
 export type OnboardingDoor = { id: number; name: string; color: string | null };
 

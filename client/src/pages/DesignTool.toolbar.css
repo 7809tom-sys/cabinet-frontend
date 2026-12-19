@@ -12,6 +12,20 @@
   display: none;
 }
 
+.designer-top-toolbar .designer-toolbar-stacked-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.designer-top-toolbar .designer-toolbar-stacked-label > span {
+  display: block;
+}
+
 /* A 1920px workstation still has to share its width with the catalog and
    materials panels. Keep the Designer's direct tools in one short rail before
    it starts taking vertical drawing space. Tablet controls retain their own
@@ -35,6 +49,7 @@
 
   .designer-top-toolbar:not([data-tablet-workspace="true"]) > button,
   .designer-top-toolbar:not([data-tablet-workspace="true"]) > label,
+  .designer-top-toolbar:not([data-tablet-workspace="true"]) > a[data-testid="designer-multi-unit-builder-link"],
   .designer-top-toolbar:not([data-tablet-workspace="true"]) [data-testid="primary-floor-plan-3d-switch"] button,
   .designer-top-toolbar:not([data-tablet-workspace="true"]) [data-testid="designer-handles-control"],
   .designer-top-toolbar:not([data-tablet-workspace="true"]) [data-testid="designer-real-hardware-trigger"],
@@ -64,13 +79,13 @@
 
   .designer-top-toolbar:not([data-tablet-workspace="true"]) > button.designer-toolbar-edit-window,
   .designer-top-toolbar[data-tablet-workspace="true"] > button.designer-toolbar-edit-window {
-    width: 96px;
-    min-width: 96px;
-    max-width: 96px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
     height: 48px;
     min-height: 48px;
     max-height: 48px;
-    padding-inline: 4px;
+    padding-inline: 6px;
     font-size: 12px;
   }
 
@@ -84,6 +99,7 @@
 /* Compact the text and horizontal padding, not the tablet tap height. */
 @media (min-width: 1024px) {
   .designer-top-toolbar > button,
+  .designer-top-toolbar > a[data-testid="designer-multi-unit-builder-link"],
   .designer-top-toolbar [data-testid="primary-floor-plan-3d-switch"] button,
   .designer-top-toolbar button[aria-label="Open room size"] {
     font-size: 11px;
@@ -91,12 +107,14 @@
     padding-inline: 6px;
   }
 
-  .designer-top-toolbar > button > svg {
+  .designer-top-toolbar > button > svg,
+  .designer-top-toolbar > a[data-testid="designer-multi-unit-builder-link"] > svg {
     margin-right: 0;
     flex-shrink: 0;
   }
 
   .designer-top-toolbar[data-tablet-workspace="true"] > button,
+  .designer-top-toolbar[data-tablet-workspace="true"] > a[data-testid="designer-multi-unit-builder-link"],
   .designer-top-toolbar[data-tablet-workspace="true"] [data-testid="primary-floor-plan-3d-switch"] button {
     min-height: 40px;
     min-width: 44px;
@@ -221,7 +239,8 @@
 .designer-top-toolbar button,
 .designer-top-toolbar [data-testid="color-style-quick-picker"],
 .designer-top-toolbar [data-testid="primary-floor-plan-3d-switch"],
-.designer-top-toolbar a[data-testid="designer-edit-door-style"] {
+.designer-top-toolbar a[data-testid="designer-edit-door-style"],
+.designer-top-toolbar a[data-testid="designer-multi-unit-builder-link"] {
   height: 48px !important;
   min-height: 48px !important;
   max-height: 48px !important;

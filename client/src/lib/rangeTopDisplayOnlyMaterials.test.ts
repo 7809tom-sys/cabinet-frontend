@@ -7,7 +7,7 @@ import {
 } from "./designMaterialsList";
 
 /**
- * Owner rule (Tom, CabinetDealz): the eight range tops are shown and rendered in
+ * Owner rule (Tom, Old Guys Cabinetry): the eight range tops are shown and rendered in
  * the Designer but are never quoted, invoiced, or ordered. This covers the
  * Materials & Parts list (the Designer's quote sheet) and the build sheet that
  * feeds it.

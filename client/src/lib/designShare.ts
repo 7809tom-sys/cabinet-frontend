@@ -24,7 +24,7 @@ function isLocalOrPreviewHost(hostname: string): boolean {
 }
 
 /**
- * The origin a shared design link should point at. Public CabinetDealz hosts —
+ * The origin a shared design link should point at. Public Old Guys Cabinetry hosts —
  * including affiliate subdomains — resolve to the main site, because the
  * read-only shared view only exists there. Local and preview hosts keep their
  * own origin so the link is testable before deploy.

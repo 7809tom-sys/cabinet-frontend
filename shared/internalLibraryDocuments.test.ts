@@ -193,21 +193,21 @@ describe("the affiliate app guide document", () => {
     const bytes = readFileSync(resolve(root, GUIDE_FILE));
     const text = bytes.toString("utf8");
     expect(text.startsWith("# How to Create an App for an Affiliate")).toBe(true);
-    expect(text).toContain("**Internal only.** Admin library document for Cabinetdealz.");
+    expect(text).toContain("**Internal only.** Admin library document for Old Guys Cabinetry.");
     expect(text).toContain("Add to Home Screen");
     expect(text).toContain("/store/<slug>/manifest.webmanifest");
     expect(text).toContain("### Why per-affiliate store apps are not recommended");
     expect(text).toContain("**4.2.6:**");
     expect(text).toContain("**4.3(a):**");
-    expect(text).toContain("## Future option: one Cabinetdealz store app with a dealer picker");
-    expect(text.trimEnd().endsWith("*Cabinetdealz internal — affiliate_literature library*")).toBe(true);
+    expect(text).toContain("## Future option: one Old Guys Cabinetry store app with a dealer picker");
+    expect(text.trimEnd().endsWith("*Old Guys Cabinetry internal — affiliate_literature library*")).toBe(true);
     // Stored as text/plain, so it must be valid UTF-8 with no NUL bytes.
     expect(text.includes("\u0000")).toBe(false);
   });
 
-  it("no longer tells anyone to cut per-affiliate store listings or submit them from Cabinetdealz accounts", () => {
+  it("no longer tells anyone to cut per-affiliate store listings or submit them from Old Guys Cabinetry accounts", () => {
     const text = read(GUIDE_FILE);
-    expect(text).not.toMatch(/under Cabinetdealz accounts/i);
+    expect(text).not.toMatch(/under Old Guys Cabinetry accounts/i);
     expect(text).not.toContain("## Checklist — Google Play (Android)");
     expect(text).not.toContain("## Checklist — Apple App Store (iOS)");
     expect(text).not.toMatch(/Upload the shared (Android|iOS) build/);

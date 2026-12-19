@@ -29,7 +29,7 @@ function greeting(name: string | null | undefined): string {
   return first ? `Hi ${first},` : "Hi,";
 }
 
-const SIGN_OFF = ["", "Thank you for your order,", "Cabinet Dealz"].join("\n");
+const SIGN_OFF = ["", "Thank you for your order,", "Old Guys Cabinetry"].join("\n");
 
 /** Acknowledgement that we have the order in hand. */
 export function buildOrderReceivedEmail(input: OrderCustomerEmailInput): OrderCustomerEmail {
@@ -49,7 +49,7 @@ export function buildOrderReceivedEmail(input: OrderCustomerEmailInput): OrderCu
     SIGN_OFF
   );
   return {
-    subject: `We received your order ${input.orderNumber} — Cabinet Dealz`,
+    subject: `We received your order ${input.orderNumber} — Old Guys Cabinetry`,
     text: lines.join("\n"),
   };
 }
@@ -72,7 +72,7 @@ export function buildOrderVerifiedEmail(input: OrderCustomerEmailInput): OrderCu
     SIGN_OFF
   );
   return {
-    subject: `Your order ${input.orderNumber} is confirmed — Cabinet Dealz`,
+    subject: `Your order ${input.orderNumber} is confirmed — Old Guys Cabinetry`,
     text: lines.join("\n"),
   };
 }

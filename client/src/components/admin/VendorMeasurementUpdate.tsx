@@ -104,7 +104,7 @@ function VendorUpdateDialog({ submission, style, styleNames, onClose }: { submis
           <p className="text-[#244338]/80" data-testid="vendor-update-applies">Applies to {applies.length} style{applies.length === 1 ? "" : "s"}: {applies.map((id) => styleNames?.[id] ?? `#${id}`).join(", ") || "—"}</p>
           <label className="flex items-start gap-2 rounded-lg border border-[#d7a46c] bg-[#d7a46c]/10 p-3">
             <input type="checkbox" checked={physicalSampleMeasured} onChange={(e) => setPhysicalSampleMeasured(e.target.checked)} />
-            <span><strong>CabinetDealz measured the physical sample door.</strong><br /><span className="text-[#244338]/70">Required before these values may render in Designer.</span></span>
+            <span><strong>Old Guys Cabinetry measured the physical sample door.</strong><br /><span className="text-[#244338]/70">Required before these values may render in Designer.</span></span>
           </label>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1"><Label>Team-measured rail (in)</Label><Input type="number" step="0.0625" min="0.01" value={rail} onChange={(e) => setRail(e.target.value)} /></div>

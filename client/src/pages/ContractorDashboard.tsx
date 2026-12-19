@@ -74,7 +74,7 @@ export default function ContractorDashboard() {
   const application = trpc.contractorAccess.mine.useQuery(undefined, { enabled: isAuthenticated && !preview, retry: false });
   const submit = trpc.contractorAccess.submit.useMutation({
     onSuccess: async () => {
-      toast.success("Application sent. You'll stay a customer until your affiliate or CabinetDealz approves it.");
+      toast.success("Application sent. You'll stay a customer until your affiliate or Old Guys Cabinetry approves it.");
       await application.refetch();
     },
     onError: (error) => toast.error(error.message),
@@ -97,7 +97,7 @@ export default function ContractorDashboard() {
         <ContractorIntro />
         <div className="mt-8 rounded-xl border border-border bg-card p-6">
           <h2 className="font-serif text-2xl font-bold">Sign in to your contractor portal</h2>
-          <p className="text-muted-foreground mt-2 mb-6">Use the same CabinetDealz sign-in. Google and email both work.</p>
+          <p className="text-muted-foreground mt-2 mb-6">Use the same Old Guys Cabinetry sign-in. Google and email both work.</p>
           <PortalSignInChooser active="contractor" />
           <Button asChild size="lg" className="w-full sm:w-auto bg-[var(--color-navy,#1a2b4a)] text-white">
             <a href="/contractor/login?portal=contractor&returnTo=%2Fcontractor">Continue to contractor sign-in</a>
@@ -127,7 +127,7 @@ export default function ContractorDashboard() {
         <div className="mt-8 rounded-xl border border-border bg-card p-6 space-y-4">
           {pending ? (
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-              Your contractor application is pending approval. You can keep using your customer dashboard until your affiliate or CabinetDealz approves it.
+              Your contractor application is pending approval. You can keep using your customer dashboard until your affiliate or Old Guys Cabinetry approves it.
               <div className="mt-3"><Button asChild variant="outline"><Link href="/customer">Go to your customer dashboard</Link></Button></div>
             </div>
           ) : (
@@ -141,7 +141,7 @@ export default function ContractorDashboard() {
                 ...(storeScope ? { storeScope } : {}),
               });
             }}>
-              <p className="text-sm text-muted-foreground">Contractor tools stay closed until your affiliate or CabinetDealz approves this request. Your account remains a customer in the meantime.</p>
+              <p className="text-sm text-muted-foreground">Contractor tools stay closed until your affiliate or Old Guys Cabinetry approves this request. Your account remains a customer in the meantime.</p>
               <ContractorApplicationFields
                 businessName={businessName}
                 phone={phone}
@@ -238,7 +238,7 @@ function ContractorHome({ preview, justUpgraded, contractorUserId, staffPreviewR
             <HardHat className="h-6 w-6 text-[var(--color-navy,#1a2b4a)]" />
             <h1 className="font-serif text-3xl font-bold">Contractor portal</h1>
           </div>
-          <p className="text-muted-foreground">Save designs from the 3D Designer, keep them on your own CRM, and price your installation and labor invoice separately from CabinetDealz materials.</p>
+          <p className="text-muted-foreground">Save designs from the 3D Designer, keep them on your own CRM, and price your installation and labor invoice separately from Old Guys Cabinetry materials.</p>
           <p className="text-muted-foreground mt-1">Closets too: lay out closets, pantries, and mudrooms one tower at a time in Closet Studio.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -388,7 +388,7 @@ function ContractorHome({ preview, justUpgraded, contractorUserId, staffPreviewR
           </div>
         </TabsContent>
         <TabsContent value="labor" className="mt-6">
-          {preview ? <p className="text-sm text-muted-foreground">The labor estimator loads after you sign in. This estimate is your installation and labor invoice. CabinetDealz materials are invoiced separately.</p> : <InstallationEstimatesPanel audience="contractor" contractorUserId={contractorUserId} readOnly={staffPreview} />}
+          {preview ? <p className="text-sm text-muted-foreground">The labor estimator loads after you sign in. This estimate is your installation and labor invoice. Old Guys Cabinetry materials are invoiced separately.</p> : <InstallationEstimatesPanel audience="contractor" contractorUserId={contractorUserId} readOnly={staffPreview} />}
         </TabsContent>
         {contractorUserId == null ? (
           <TabsContent value="orders" className="mt-6">
@@ -418,7 +418,7 @@ function ContractorIntro() {
         <HardHat className="h-4 w-4" /> For contractors
       </span>
       <h1 className="font-serif text-4xl font-bold mt-4">Designs, customers, and labor in one place</h1>
-      <p className="text-muted-foreground text-lg mt-3 max-w-2xl">Save a kitchen in the 3D Designer, attach it to a customer on your CRM, and build your installation and labor invoice separately from CabinetDealz materials.</p>
+      <p className="text-muted-foreground text-lg mt-3 max-w-2xl">Save a kitchen in the 3D Designer, attach it to a customer on your CRM, and build your installation and labor invoice separately from Old Guys Cabinetry materials.</p>
       <p className="text-muted-foreground mt-3 max-w-2xl">Want your own website and higher sales volume while staying a contractor? <a href="/affiliate" className="underline underline-offset-4">Learn about the Affiliate Program</a>.</p>
     </div>
   );

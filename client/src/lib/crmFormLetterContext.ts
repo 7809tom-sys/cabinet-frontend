@@ -5,7 +5,7 @@
  * The role comes from the account (`users.role`), not from the mailbox
  * audience, so a contractor always gets contractor letters. Each identity is
  * read from data that already exists:
- *   • admin      → the Cabinet Dealz house brand
+ *   • admin      → the Old Guys Cabinetry house brand
  *   • affiliate  → that affiliate's store record (store name, public address or
  *                  service area, public phone, public email), the same record
  *                  the storefront branding uses

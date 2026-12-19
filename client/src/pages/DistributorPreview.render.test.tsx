@@ -25,7 +25,7 @@ describe("DistributorPreview render", () => {
       expect(html.split(DEMO_NOTICE).length - 1).toBe(1);
     }
     expect(html).not.toContain("Demo price, not a quote");
-    expect(html).toContain("Cabinetdealz Demo Distributor");
+    expect(html).toContain("Old Guys Cabinetry Demo Distributor");
     expect(html).not.toMatch(/Cabinet Deals|CabinetDealz/);
     expect(html).toContain("Demo Distributor Designer");
   });
@@ -175,7 +175,7 @@ describe("DistributorPreview render", () => {
     expect(html).toContain('id="designer-slot"');
     // One header bar, one logo.
     expect(html.match(/<header/g)).toHaveLength(1);
-    expect(html.match(/logo \(placeholder\)/g)).toHaveLength(1);
+    expect(html.match(/Old Guys Cabinetry Demo Distributor logo/g)).toHaveLength(1);
     // The old second bar and guide sentence are gone.
     expect(html).not.toContain("Line: Gray Shaker");
     expect(html).not.toContain(DESIGNER_LINES_NOTE.replace(/'/g, "&#x27;"));

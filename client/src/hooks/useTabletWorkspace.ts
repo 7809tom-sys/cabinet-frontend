@@ -48,7 +48,7 @@ export function useTabletWorkspace(): TabletWorkspaceState {
   return state;
 }
 
-/** Session flag so a tablet user can bring the site header back with the CD button. */
+/** Session flag so a tablet user can bring the site header back with the logo button. */
 export const DESIGNER_IMMERSIVE_EVENT = "cabinetdealz:designer-immersive";
 
 export function useDesignerImmersive(): [boolean, (next: boolean) => void] {

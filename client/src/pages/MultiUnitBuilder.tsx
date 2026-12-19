@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  ArrowRight, Building2, CheckCircle2, DoorOpen, FileSpreadsheet, Layers,
+  ArrowRight, Bath, Building2, CheckCircle2, DoorOpen, FileSpreadsheet, Layers,
   PackageCheck, Palette, Plus, ShieldCheck, Truck, UserRound,
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -9,7 +9,11 @@ import { getSiteSignInUrl } from "@/const";
 import { useSeo } from "@/hooks/useSeo";
 import { multiUnitApi } from "@/lib/multiUnitApi";
 import { PROJECT_TYPE_OPTIONS, formatShortDate, projectTypeLabel, statusBadgeClass } from "@/lib/multiUnitUi";
-import { MULTI_UNIT_STATUS_LABELS, type MultiUnitProjectStatus } from "@shared/multiUnitBuilder";
+import {
+  MULTI_UNIT_STATUS_LABELS,
+  defaultMultiUnitRoomsFor,
+  type MultiUnitProjectStatus,
+} from "@shared/multiUnitBuilder";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +33,7 @@ const STEPS = [
     icon: Layers,
     step: "01",
     title: "Design each floor plan once",
-    body: "Kitchen, bathroom, laundry and closets. Use the normal Designer, Instant Design and the NKBA rules engine.",
+    body: "Kitchen, bathroom, laundry and closets. Bathroom builder plans open the existing Bathroom Designer for every Bathroom and Vanity room.",
   },
   {
     icon: Building2,
@@ -63,6 +67,7 @@ export default function MultiUnitBuilder() {
   const [location, setLocation] = useState("");
   const [totalUnitCount, setTotalUnitCount] = useState("100");
   const [projectType, setProjectType] = useState("apartment");
+  const defaultRoomNames = defaultMultiUnitRoomsFor(projectType).map((room) => room.name).join(", ");
   const projects = multiUnitApi.listProjects.useQuery(undefined, {
     enabled: isAuthenticated,
     retry: false,
@@ -74,6 +79,7 @@ export default function MultiUnitBuilder() {
       setName("");
       setLocation("");
       setTotalUnitCount("100");
+      setProjectType("apartment");
       navigate(`/multi-unit-builder/${result.id}`);
     },
     onError: (error: { message?: string }) => {
@@ -99,6 +105,16 @@ export default function MultiUnitBuilder() {
     });
   };
 
+  const openCreate = (initialType = "apartment") => {
+    setProjectType(initialType);
+    setCreateOpen(true);
+  };
+
+  const closeCreate = () => {
+    setCreateOpen(false);
+    setProjectType("apartment");
+  };
+
   return (
     <div className="min-h-screen bg-stone-50">
       <section className="relative overflow-hidden bg-[#101c2c] text-white">
@@ -114,14 +130,24 @@ export default function MultiUnitBuilder() {
               Design one floor plan.<br /><span className="text-amber-300">Roll it up for every unit.</span>
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-              Multi-Unit Builder is a mode inside the Cabinet Deals Designer for apartment complexes and hotels.
-              Design each distinct plan once, assign its unit count, choose the project finish and get one build order.
+              Multi-Unit Builder is a mode inside the Cabinet Deals Designer for apartment complexes, hotels and bathroom builders.
+              Design each distinct plan once, assign its unit count, choose the project finish and get one build order. Bathroom plans open the existing Bathroom Designer.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               {isAuthenticated ? (
-                <Button size="lg" className="bg-amber-400 text-[#142033] hover:bg-amber-300" onClick={() => setCreateOpen(true)}>
-                  <Plus className="mr-2 h-4 w-4" /> New project
-                </Button>
+                <>
+                  <Button size="lg" className="bg-amber-400 text-[#142033] hover:bg-amber-300" onClick={() => openCreate()}>
+                    <Plus className="mr-2 h-4 w-4" /> New project
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="border-white/20 bg-white/[0.055] text-white hover:bg-white/10 hover:text-white"
+                    onClick={() => openCreate("bathroom_builder")}
+                  >
+                    <Bath className="mr-2 h-4 w-4" /> Bathroom builder
+                  </Button>
+                </>
               ) : loading ? (
                 <Skeleton className="h-11 w-48 bg-white/10" />
               ) : (
@@ -161,7 +187,7 @@ export default function MultiUnitBuilder() {
             <h2 className="mt-1 font-serif text-3xl text-stone-900">Multi-unit pipeline</h2>
           </div>
           {isAuthenticated && (
-            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+            <Button variant="outline" onClick={() => openCreate()}>
               <Plus className="mr-2 h-4 w-4" /> New project
             </Button>
           )}
@@ -204,7 +230,7 @@ export default function MultiUnitBuilder() {
                 normal Designer.
               </p>
               {isAuthenticated && (
-                <Button className="mt-5" onClick={() => setCreateOpen(true)}>
+                <Button className="mt-5" onClick={() => openCreate()}>
                   <Plus className="mr-2 h-4 w-4" /> Create your first project
                 </Button>
               )}
@@ -303,12 +329,16 @@ export default function MultiUnitBuilder() {
         )}
       </main>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={(open) => { if (!open) closeCreate(); else setCreateOpen(true); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="font-serif text-2xl">New multi-unit project</DialogTitle>
+            <DialogTitle className="font-serif text-2xl">
+              {projectType === "bathroom_builder" ? "New bathroom builder project" : "New multi-unit project"}
+            </DialogTitle>
             <DialogDescription>
-              Name the project and enter the total units it contains. You will add floor plans next.
+              {projectType === "bathroom_builder"
+                ? "Name the project and enter the total units it contains. Each plan starts with Bathroom and Vanity rooms that open the existing Bathroom Designer."
+                : "Name the project and enter the total units it contains. You will add floor plans next."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
@@ -337,9 +367,14 @@ export default function MultiUnitBuilder() {
                 </Select>
               </div>
             </div>
+            {projectType === "bathroom_builder" && (
+              <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-950">
+                Starts with {defaultRoomNames} rooms. They open the existing Bathroom Designer; other room types can still be added later.
+              </p>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={closeCreate}>Cancel</Button>
             <Button onClick={submitCreate} disabled={createProject.isPending}>
               {createProject.isPending ? "Creating…" : "Create project"}
               <ArrowRight className="ml-2 h-4 w-4" />

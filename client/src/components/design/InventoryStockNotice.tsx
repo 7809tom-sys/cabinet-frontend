@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { InventoryCabinetNotice, InventoryChoicePrompt, InventorySuggestion } from "@/lib/inventoryAlternatives";
 import type { ReadjustOption, StockPromptChoice } from "@/lib/stockPrompt";
+import { DesignerToolbarStackedLabel } from "@/components/design/DesignerToolbarStackedLabel";
 
 function suggestionLabel(suggestion: InventorySuggestion): string {
   if (suggestion.kind === "single") return suggestion.displayLabel ?? suggestion.candidate.masterCode;
@@ -290,7 +291,7 @@ export function InventoryDesignStockControl({
           aria-label={`${notices.length} out of stock cabinets. Show alternatives.`}
         >
           <TriangleAlert className="h-3 w-3" aria-hidden="true" />
-          Out of stock ({notices.length})
+          <DesignerToolbarStackedLabel text={`Out of stock (${notices.length})`} />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-96 w-96 space-y-3 overflow-y-auto p-3" data-testid="inventory-design-stock-panel">

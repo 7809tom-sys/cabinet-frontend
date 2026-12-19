@@ -73,7 +73,7 @@ describe("CRM outbound mail", () => {
   it("keeps house deals on the platform mailbox", () => {
     const plan = resolveCrmOutbound({
       dealAffiliateId: null,
-      storeName: "Cabinet Dealz",
+      storeName: "Old Guys Cabinetry",
       publicEmail: null,
       affiliate: null,
       platform,
@@ -142,7 +142,7 @@ describe("pipeline attach and monday filters", () => {
       { id: 1, title: "A", stage: "new", priority: "high", contactName: null, contactEmail: null, company: null, estimatedValue: "100", nextFollowUpAt: null, affiliateId: null },
       { id: 2, title: "B", stage: "won", priority: "low", contactName: null, contactEmail: null, company: null, estimatedValue: "50", nextFollowUpAt: null, affiliateId: 7 },
     ], { 7: "Reaves Way" });
-    expect(totals.map((row) => row.name)).toEqual(["Cabinet Dealz (house)", "Reaves Way"]);
+    expect(totals.map((row) => row.name)).toEqual(["Old Guys Cabinetry (house)", "Reaves Way"]);
     expect(totals[0]).toMatchObject({ openCount: 1, openValue: 100, wonCount: 0 });
     expect(totals[1]).toMatchObject({ openCount: 0, wonCount: 1 });
     expect(filterMondayDeals([

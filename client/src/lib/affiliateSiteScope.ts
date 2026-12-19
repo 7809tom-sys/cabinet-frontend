@@ -1,7 +1,7 @@
 import { affiliateSlugFromHostname, affiliateSlugFromPath } from "@/lib/affiliateContext";
 
 /** Label the directory API uses for a customer with no affiliate store. */
-export const DIRECT_CUSTOMER_STORE_LABEL = "Cabinet Dealz (direct)";
+export const DIRECT_CUSTOMER_STORE_LABEL = "Old Guys Cabinetry (direct)";
 
 export type DirectoryQuery =
   | { affiliateId: number }
@@ -10,7 +10,7 @@ export type DirectoryQuery =
 
 /**
  * Customer directory scope from cabinet-backend#44.
- * A store id selects that store. `house` selects unattributed Cabinet Dealz rows.
+ * A store id selects that store. `house` selects unattributed Old Guys Cabinetry rows.
  * Otherwise `adminAll`, which the server allows only when role === "admin".
  *
  * list, get, and summaries accept this object. setStatus, addNote, setFollowUp,

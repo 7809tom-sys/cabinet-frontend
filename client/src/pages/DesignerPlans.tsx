@@ -147,7 +147,7 @@ export default function DesignerPlans() {
       </div>
 
       <p className="text-xs text-center text-muted-foreground">
-        Card payment opens Stripe. Cabinet Dealz does not see the card number. Cancelling stops the next charge; your plan stays on until the end of the year already paid.
+        Card payment opens Stripe. Old Guys Cabinetry does not see the card number. Cancelling stops the next charge; your plan stays on until the end of the year already paid.
       </p>
     </div>
   );

@@ -16,6 +16,7 @@ import {
 import { pullOfferDecision } from "@/lib/pullLengthRule";
 import type { PlacedCabinet } from "@/lib/design";
 import { trpc } from "@/lib/trpc";
+import { DesignerToolbarStackedLabel } from "@/components/design/DesignerToolbarStackedLabel";
 
 const ALL_STYLES = "__all_hardware_styles__";
 const ALL_TYPES = "__all_hardware_types__";
@@ -117,7 +118,7 @@ export function HardwareCatalogPicker({ value, onSelect, onClear, affiliateSlug,
       >
         <span className="h-3 w-3 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: value ? catalogHardwareFinishAccent(value.finish) : "#b8bbc0" }} />
         <Wrench className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">{selectedLabel}</span>
+        <span className="truncate"><DesignerToolbarStackedLabel text={selectedLabel} /></span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] max-w-5xl overflow-y-auto p-0 sm:rounded-xl">

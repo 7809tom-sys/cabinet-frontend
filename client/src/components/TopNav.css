@@ -27,7 +27,7 @@
 
 @media (min-width: 1280px) {
   [data-designer-route="true"] [data-testid="site-toolbar-row"] {
-    min-height: 3rem;
+    min-height: 3.75rem;
     flex-wrap: nowrap;
     padding-block: 0;
   }
@@ -59,6 +59,57 @@
   }
 }
 
+/* Desktop storefront: the badge fills the left column across the controls
+   row and the shopping-links row, so the unused space under the logo goes
+   to the artwork instead of empty header. */
+@media (min-width: 1280px) {
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-row"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 1.25rem;
+    row-gap: 0.1rem;
+    flex-wrap: nowrap;
+    min-height: 0;
+    padding-block: 0.25rem;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) .site-toolbar-brand {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) .site-toolbar-chat {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-actions"] {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    margin-left: 0;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-navigation"] {
+    grid-column: 2;
+    grid-row: 2;
+    order: initial;
+    flex-basis: auto;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  [data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-logo"] img {
+    height: 9.75rem;
+    width: auto;
+  }
+}
+
 /* Designer header stays one row from a typical laptop width so the drawing
    gets the vertical space a second navigation row used to take. */
 @media (min-width: 1280px) {
@@ -66,7 +117,7 @@
     max-width: none;
     margin-inline: 0;
     padding-inline: 0.5rem;
-    min-height: 2.25rem;
+    min-height: 3.75rem;
     flex-wrap: nowrap;
     padding-block: 0;
   }
@@ -93,7 +144,7 @@
     max-width: none;
     margin-inline: 0;
     padding-inline: 1rem;
-    min-height: 2.25rem;
+    min-height: 3.75rem;
     flex-wrap: nowrap;
   }
 
@@ -116,20 +167,22 @@
 
 /* Designer: the site header is one slim row so the room gets the screen. */
 [data-designer-route="true"] [data-testid="site-toolbar-row"] {
-  min-height: 2.25rem;
+  min-height: 3.75rem;
   padding-block: 0;
   row-gap: 0;
 }
 
-[data-designer-route="true"] [data-testid="site-toolbar-logo"] > div {
-  height: 1.5rem;
-  width: 1.5rem;
-  font-size: 0.75rem;
+[data-designer-route="true"] [data-testid="site-toolbar-logo"] img {
+  height: 3.5rem;
+  width: auto;
 }
 
-[data-designer-route="true"] [data-testid="site-toolbar-logo"] > span {
-  font-size: 1rem;
-  line-height: 1.25rem;
+/* Compact widths hide the shopping links, so the open designer is named here. */
+[data-testid="site-toolbar-active-designer"] {
+  min-width: 0;
+  max-width: 9.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 [data-designer-route="true"] [data-testid="site-toolbar-actions"] button,
@@ -150,7 +203,7 @@
 }
 
 [data-site-header] .slide-up {
-  max-height: calc(100dvh - max(0px, env(safe-area-inset-top, 0px)) - 3.5rem);
+  max-height: calc(100dvh - max(0px, env(safe-area-inset-top, 0px)) - 6.5rem);
   overflow-y: auto;
   padding-left: max(0px, env(safe-area-inset-left, 0px));
   padding-right: max(0px, env(safe-area-inset-right, 0px));

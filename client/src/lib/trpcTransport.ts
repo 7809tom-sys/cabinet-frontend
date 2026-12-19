@@ -47,7 +47,7 @@ export async function fetchTrpcJson(
 	}
 
 	if (isHtmlApiFallback(response)) {
-	  throw new Error("The CabinetDealz API is temporarily restarting. Please try again in a moment.");
+	  throw new Error("The Old Guys Cabinetry API is temporarily restarting. Please try again in a moment.");
 	}
 	return response;
 }

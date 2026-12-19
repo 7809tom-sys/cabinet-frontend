@@ -9,14 +9,14 @@ import { PublishedLegalSlot } from "@/components/legal/PublishedLegalSlot";
 // keep the original wording (usePageZh only translates when the site language
 // is 中文). Keys with a trailing/leading space carry the separator around a link
 // or an interpolated number so the Chinese sentence joins without an
-// English-style gap. Brand names (CabinetDealz, First Class Flooring & Cabinet
+// English-style gap. Brand names (Old Guys Cabinetry, First Class Flooring & Cabinet
 // Design), the address, and the contact details stay as-is, as do Stripe, W-9,
 // 1099-NEC, and other legal terms.
 const PAGE_ZH: Record<string, string> = {
   // SEO
-  "Terms & Conditions | CabinetDealz": "条款与条件 | CabinetDealz",
-  "Terms and conditions for using the CabinetDealz website, placing orders, and participating in the affiliate program.":
-    "使用 CabinetDealz 网站、下单及参与联盟伙伴计划所适用的条款与条件。",
+  "Terms & Conditions | Old Guys Cabinetry": "条款与条件 | Old Guys Cabinetry",
+  "Terms and conditions for using the Old Guys Cabinetry website, placing orders, and participating in the affiliate program.":
+    "使用 Old Guys Cabinetry 网站、下单及参与联盟伙伴计划所适用的条款与条件。",
 
   // Header
   "Terms & Conditions": "条款与条件",
@@ -24,13 +24,13 @@ const PAGE_ZH: Record<string, string> = {
 
   // 1. Acceptance of Terms
   "1. Acceptance of Terms": "1. 条款的接受",
-  "By accessing or using the CabinetDealz website (cabinetdealz.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.":
-    "访问或使用 CabinetDealz 网站（cabinetdealz.com）或下订单，即表示您同意受本条款与条件的约束。如果您不同意，请勿使用我们的服务。本条款适用于所有用户，包括客户、联盟伙伴、承包商和供应商。",
+  "By accessing or using the Old Guys Cabinetry website (cabinetdealz.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.":
+    "访问或使用 Old Guys Cabinetry 网站（cabinetdealz.com）或下订单，即表示您同意受本条款与条件的约束。如果您不同意，请勿使用我们的服务。本条款适用于所有用户，包括客户、联盟伙伴、承包商和供应商。",
 
-  // 2. About CabinetDealz
-  "2. About CabinetDealz": "2. 关于 CabinetDealz",
-  "CabinetDealz is operated by First Class Flooring & Cabinet Design, 470 N Tamiami Trail, Osprey, FL 34229. We are a marketplace platform that connects buyers with authorized cabinet distributors and manufacturers. CabinetDealz acts as the seller of record for all transactions processed through our platform.":
-    "CabinetDealz 由 First Class Flooring & Cabinet Design 运营，地址为 470 N Tamiami Trail, Osprey, FL 34229。我们是一个市场平台，连接买家与经授权的橱柜分销商和制造商。对于通过我们平台处理的所有交易，CabinetDealz 均作为记录在案的卖方。",
+  // 2. About Old Guys Cabinetry
+  "2. About Old Guys Cabinetry": "2. 关于 Old Guys Cabinetry",
+  "Old Guys Cabinetry is operated by First Class Flooring & Cabinet Design, 470 N Tamiami Trail, Osprey, FL 34229. We are a marketplace platform that connects buyers with authorized cabinet distributors and manufacturers. Old Guys Cabinetry acts as the seller of record for all transactions processed through our platform.":
+    "Old Guys Cabinetry 由 First Class Flooring & Cabinet Design 运营，地址为 470 N Tamiami Trail, Osprey, FL 34229。我们是一个市场平台，连接买家与经授权的橱柜分销商和制造商。对于通过我们平台处理的所有交易，Old Guys Cabinetry 均作为记录在案的卖方。",
 
   // 3. Orders and Payments
   "3. Orders and Payments": "3. 订单与付款",
@@ -68,14 +68,14 @@ const PAGE_ZH: Record<string, string> = {
 
   // 7. Affiliate Program
   "7. Affiliate Program": "7. 联盟伙伴计划",
-  "Affiliates are independent contractors, not employees of CabinetDealz. An affiliate is a contractor who also owns a branded CabinetDealz website and is expected to sell more than a typical contractor.":
-    "联盟伙伴是独立承包商，而非 CabinetDealz 的员工。联盟伙伴是指同时拥有 CabinetDealz 品牌网站的承包商，且其销售额应高于一般承包商。",
+  "Affiliates are independent contractors, not employees of Old Guys Cabinetry. An affiliate is a contractor who also owns a branded Old Guys Cabinetry website and is expected to sell more than a typical contractor.":
+    "联盟伙伴是独立承包商，而非 Old Guys Cabinetry 的员工。联盟伙伴是指同时拥有 Old Guys Cabinetry 品牌网站的承包商，且其销售额应高于一般承包商。",
   "Affiliates earning $600 or more in a calendar year will receive a 1099-NEC tax form.":
     "在一个日历年内收入达到 600 美元或以上的联盟伙伴将收到 1099-NEC 税表。",
   "Affiliates must provide accurate W-9 information and a valid government-issued ID before receiving payouts.":
     "联盟伙伴在收到付款前，必须提供准确的 W-9 信息和有效的政府签发身份证件。",
-  "CabinetDealz reserves the right to terminate any affiliate account for violation of these terms or misrepresentation.":
-    "对于违反本条款或作出虚假陈述的联盟伙伴账户，CabinetDealz 保留终止该账户的权利。",
+  "Old Guys Cabinetry reserves the right to terminate any affiliate account for violation of these terms or misrepresentation.":
+    "对于违反本条款或作出虚假陈述的联盟伙伴账户，Old Guys Cabinetry 保留终止该账户的权利。",
   "Affiliates may not make false or misleading claims about products or pricing.":
     "联盟伙伴不得对产品或价格作出虚假或误导性陈述。",
 
@@ -84,12 +84,12 @@ const PAGE_ZH: Record<string, string> = {
   "Draft — attorney review required before use.": "草稿——使用前需经律师审核。",
   "This proposed restrictive-covenant language is intended for the Affiliate Agreement and is subject to applicable law and legal review.":
     "本拟议的限制性条款文本拟用于《联盟伙伴协议》，并受适用法律及法律审核的约束。",
-  "To the fullest extent permitted by applicable law, during an Affiliate’s relationship with CabinetDealz and for ":
-    "在适用法律允许的最大范围内，联盟伙伴与 CabinetDealz 保持关系期间，以及因任何原因终止后的 ",
-  " months after its termination for any reason, the Affiliate shall not use CabinetDealz confidential information, pricing, customer relationships, platform materials, white-label storefront technology, or design-system data to operate, assist, or promote a competing cabinet marketplace or white-label cabinet-affiliate program in the territory where the Affiliate used the CabinetDealz Platform.":
-    " 个月内，联盟伙伴不得利用 CabinetDealz 的保密信息、定价、客户关系、平台资料、白标店面技术或设计系统数据，在联盟伙伴使用 CabinetDealz 平台的区域内经营、协助或推广相互竞争的橱柜市场平台或白标橱柜联盟计划。",
-  "Upon CabinetDealz’s documented good-faith determination of a violation, CabinetDealz may immediately suspend the Affiliate’s platform access and disable its affiliate storefront. Suspension of the storefront is a platform-protection measure and does not replace any notice, dispute-resolution, or other process required by applicable law or the signed Affiliate Agreement.":
-    "一旦 CabinetDealz 基于有据可查的善意判断认定存在违约，CabinetDealz 可立即暂停联盟伙伴对平台的访问并禁用其联盟店面。暂停店面是一项平台保护措施，不替代适用法律或已签署的《联盟伙伴协议》所要求的任何通知、争议解决或其他程序。",
+  "To the fullest extent permitted by applicable law, during an Affiliate’s relationship with Old Guys Cabinetry and for ":
+    "在适用法律允许的最大范围内，联盟伙伴与 Old Guys Cabinetry 保持关系期间，以及因任何原因终止后的 ",
+  " months after its termination for any reason, the Affiliate shall not use Old Guys Cabinetry confidential information, pricing, customer relationships, platform materials, white-label storefront technology, or design-system data to operate, assist, or promote a competing cabinet marketplace or white-label cabinet-affiliate program in the territory where the Affiliate used the Old Guys Cabinetry Platform.":
+    " 个月内，联盟伙伴不得利用 Old Guys Cabinetry 的保密信息、定价、客户关系、平台资料、白标店面技术或设计系统数据，在联盟伙伴使用 Old Guys Cabinetry 平台的区域内经营、协助或推广相互竞争的橱柜市场平台或白标橱柜联盟计划。",
+  "Upon Old Guys Cabinetry’s documented good-faith determination of a violation, Old Guys Cabinetry may immediately suspend the Affiliate’s platform access and disable its affiliate storefront. Suspension of the storefront is a platform-protection measure and does not replace any notice, dispute-resolution, or other process required by applicable law or the signed Affiliate Agreement.":
+    "一旦 Old Guys Cabinetry 基于有据可查的善意判断认定存在违约，Old Guys Cabinetry 可立即暂停联盟伙伴对平台的访问并禁用其联盟店面。暂停店面是一项平台保护措施，不替代适用法律或已签署的《联盟伙伴协议》所要求的任何通知、争议解决或其他程序。",
   "The Affiliate agrees that a material violation may cause damages that are difficult to measure. Subject to applicable law and a signed Affiliate Agreement, the parties propose liquidated damages of $":
     "联盟伙伴同意，重大违约可能造成难以衡量的损失。在适用法律及已签署的《联盟伙伴协议》的约束下，双方提议每次违约的约定赔偿金为 ",
   " per violation as a reasonable pre-estimate of loss and not as a penalty, in addition to any other relief available at law or in equity.":
@@ -97,13 +97,13 @@ const PAGE_ZH: Record<string, string> = {
 
   // 8. Intellectual Property
   "8. Intellectual Property": "8. 知识产权",
-  "All content on this website — including text, images, logos, design tool software, and product data — is the property of CabinetDealz or its licensors and is protected by copyright and trademark law. You may not reproduce, distribute, or create derivative works without our express written permission.":
-    "本网站上的所有内容——包括文字、图片、标识、设计工具软件和产品数据——均为 CabinetDealz 或其许可方的财产，受版权法和商标法保护。未经我们明确的书面许可，您不得复制、分发或创作衍生作品。",
+  "All content on this website — including text, images, logos, design tool software, and product data — is the property of Old Guys Cabinetry or its licensors and is protected by copyright and trademark law. You may not reproduce, distribute, or create derivative works without our express written permission.":
+    "本网站上的所有内容——包括文字、图片、标识、设计工具软件和产品数据——均为 Old Guys Cabinetry 或其许可方的财产，受版权法和商标法保护。未经我们明确的书面许可，您不得复制、分发或创作衍生作品。",
 
   // 9. Limitation of Liability
   "9. Limitation of Liability": "9. 责任限制",
-  "To the maximum extent permitted by law, CabinetDealz shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of our services or products. Our total liability for any claim shall not exceed the amount you paid for the order giving rise to the claim.":
-    "在法律允许的最大范围内，CabinetDealz 对因您使用我们的服务或产品而产生的任何间接、附带、特殊或后果性损害不承担责任。对于任何索赔，我们的总责任不超过您为引起该索赔的订单所支付的金额。",
+  "To the maximum extent permitted by law, Old Guys Cabinetry shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of our services or products. Our total liability for any claim shall not exceed the amount you paid for the order giving rise to the claim.":
+    "在法律允许的最大范围内，Old Guys Cabinetry 对因您使用我们的服务或产品而产生的任何间接、附带、特殊或后果性损害不承担责任。对于任何索赔，我们的总责任不超过您为引起该索赔的订单所支付的金额。",
 
   // 10. Governing Law
   "10. Governing Law": "10. 适用法律",
@@ -125,9 +125,9 @@ export default function Terms() {
   const z = usePageZh(PAGE_ZH);
 
   useSeo({
-    title: z("Terms & Conditions | CabinetDealz"),
+    title: z("Terms & Conditions | Old Guys Cabinetry"),
     description: z(
-      "Terms and conditions for using the CabinetDealz website, placing orders, and participating in the affiliate program."
+      "Terms and conditions for using the Old Guys Cabinetry website, placing orders, and participating in the affiliate program."
     ),
     lang,
   });
@@ -148,14 +148,14 @@ export default function Terms() {
         <section>
           <h2 className="text-xl font-semibold mb-3">{z("1. Acceptance of Terms")}</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {z("By accessing or using the CabinetDealz website (cabinetdealz.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.")}
+            {z("By accessing or using the Old Guys Cabinetry website (cabinetdealz.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.")}
           </p>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3">{z("2. About CabinetDealz")}</h2>
+          <h2 className="text-xl font-semibold mb-3">{z("2. About Old Guys Cabinetry")}</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {z("CabinetDealz is operated by First Class Flooring & Cabinet Design, 470 N Tamiami Trail, Osprey, FL 34229. We are a marketplace platform that connects buyers with authorized cabinet distributors and manufacturers. CabinetDealz acts as the seller of record for all transactions processed through our platform.")}
+            {z("Old Guys Cabinetry is operated by First Class Flooring & Cabinet Design, 470 N Tamiami Trail, Osprey, FL 34229. We are a marketplace platform that connects buyers with authorized cabinet distributors and manufacturers. Old Guys Cabinetry acts as the seller of record for all transactions processed through our platform.")}
           </p>
         </section>
 
@@ -199,10 +199,10 @@ export default function Terms() {
         <section>
           <h2 className="text-xl font-semibold mb-3">{z("7. Affiliate Program")}</h2>
           <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
-            <li>{z("Affiliates are independent contractors, not employees of CabinetDealz. An affiliate is a contractor who also owns a branded CabinetDealz website and is expected to sell more than a typical contractor.")}</li>
+            <li>{z("Affiliates are independent contractors, not employees of Old Guys Cabinetry. An affiliate is a contractor who also owns a branded Old Guys Cabinetry website and is expected to sell more than a typical contractor.")}</li>
             <li>{z("Affiliates earning $600 or more in a calendar year will receive a 1099-NEC tax form.")}</li>
             <li>{z("Affiliates must provide accurate W-9 information and a valid government-issued ID before receiving payouts.")}</li>
-            <li>{z("CabinetDealz reserves the right to terminate any affiliate account for violation of these terms or misrepresentation.")}</li>
+            <li>{z("Old Guys Cabinetry reserves the right to terminate any affiliate account for violation of these terms or misrepresentation.")}</li>
             <li>{z("Affiliates may not make false or misleading claims about products or pricing.")}</li>
           </ul>
         </section>
@@ -215,12 +215,12 @@ export default function Terms() {
           </div>
           <div className="mt-3 space-y-3 text-muted-foreground leading-relaxed">
             <p>
-              {z("To the fullest extent permitted by applicable law, during an Affiliate’s relationship with CabinetDealz and for ")}
+              {z("To the fullest extent permitted by applicable law, during an Affiliate’s relationship with Old Guys Cabinetry and for ")}
               {AFFILIATE_NON_COMPETE_TERM_MONTHS}
-              {z(" months after its termination for any reason, the Affiliate shall not use CabinetDealz confidential information, pricing, customer relationships, platform materials, white-label storefront technology, or design-system data to operate, assist, or promote a competing cabinet marketplace or white-label cabinet-affiliate program in the territory where the Affiliate used the CabinetDealz Platform.")}
+              {z(" months after its termination for any reason, the Affiliate shall not use Old Guys Cabinetry confidential information, pricing, customer relationships, platform materials, white-label storefront technology, or design-system data to operate, assist, or promote a competing cabinet marketplace or white-label cabinet-affiliate program in the territory where the Affiliate used the Old Guys Cabinetry Platform.")}
             </p>
             <p>
-              {z("Upon CabinetDealz’s documented good-faith determination of a violation, CabinetDealz may immediately suspend the Affiliate’s platform access and disable its affiliate storefront. Suspension of the storefront is a platform-protection measure and does not replace any notice, dispute-resolution, or other process required by applicable law or the signed Affiliate Agreement.")}
+              {z("Upon Old Guys Cabinetry’s documented good-faith determination of a violation, Old Guys Cabinetry may immediately suspend the Affiliate’s platform access and disable its affiliate storefront. Suspension of the storefront is a platform-protection measure and does not replace any notice, dispute-resolution, or other process required by applicable law or the signed Affiliate Agreement.")}
             </p>
             <p>
               {z("The Affiliate agrees that a material violation may cause damages that are difficult to measure. Subject to applicable law and a signed Affiliate Agreement, the parties propose liquidated damages of $")}
@@ -233,14 +233,14 @@ export default function Terms() {
         <section>
           <h2 className="text-xl font-semibold mb-3">{z("8. Intellectual Property")}</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {z("All content on this website — including text, images, logos, design tool software, and product data — is the property of CabinetDealz or its licensors and is protected by copyright and trademark law. You may not reproduce, distribute, or create derivative works without our express written permission.")}
+            {z("All content on this website — including text, images, logos, design tool software, and product data — is the property of Old Guys Cabinetry or its licensors and is protected by copyright and trademark law. You may not reproduce, distribute, or create derivative works without our express written permission.")}
           </p>
         </section>
 
         <section>
           <h2 className="text-xl font-semibold mb-3">{z("9. Limitation of Liability")}</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {z("To the maximum extent permitted by law, CabinetDealz shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of our services or products. Our total liability for any claim shall not exceed the amount you paid for the order giving rise to the claim.")}
+            {z("To the maximum extent permitted by law, Old Guys Cabinetry shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of our services or products. Our total liability for any claim shall not exceed the amount you paid for the order giving rise to the claim.")}
           </p>
         </section>
 
@@ -262,7 +262,7 @@ export default function Terms() {
           <h2 className="text-xl font-semibold mb-3">{z("12. Contact")}</h2>
           <p className="text-muted-foreground leading-relaxed">
             {z("For questions about these Terms, contact us at:")}<br />
-            {z("CabinetDealz / First Class Flooring & Cabinet Design")}<br />
+            {z("Old Guys Cabinetry / First Class Flooring & Cabinet Design")}<br />
             {z("470 N Tamiami Trail, Osprey, FL 34229")}<br />
             <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline">{z("sales@cabinetdealz.com")}</a><br />
             <a href="tel:+19418993288" className="text-[var(--color-gold)] hover:underline">{z("(941) 899-3288")}</a>

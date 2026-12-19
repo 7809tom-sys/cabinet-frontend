@@ -51,7 +51,7 @@ const HOW_TO_STEPS = [
   {
     step: "3",
     title: "Launch from Home Screen",
-    desc: "Open the CabinetDealz icon on your home screen — it runs like a native app, no App Store needed.",
+    desc: "Open the Old Guys Cabinetry icon on your home screen — it runs like a native app, no App Store needed.",
   },
 ];
 
@@ -75,7 +75,7 @@ export default function MobileApp() {
                 <span className="text-[#d4a75a]">From Your Phone</span>
               </h1>
               <p className="text-[#8a9bb8] text-lg leading-relaxed mb-8">
-                The CabinetDealz app puts the full power of our trade platform
+                The Old Guys Cabinetry app puts the full power of our trade platform
                 in your pocket — 3D kitchen designer, AR tape measure, full
                 catalog, and trade pricing all in one place. Install it directly
                 from this page in seconds.
@@ -123,16 +123,14 @@ export default function MobileApp() {
             {/* Right: App icon + install card */}
             <div className="flex flex-col items-center gap-6">
               {/* App icon */}
-              <div className="w-28 h-28 rounded-3xl bg-[#1a2744] border-2 border-[#d4a75a]/30 flex items-center justify-center shadow-2xl">
-                <div className="w-20 h-20 rounded-2xl bg-[#d4a75a] flex items-center justify-center">
-                  <span className="text-3xl font-extrabold text-[#1a2744]">CD</span>
-                </div>
+              <div className="w-28 h-28 rounded-3xl bg-[#1a2744] border-2 border-[#d4a75a]/30 flex items-center justify-center shadow-2xl overflow-hidden">
+                <img src="/android-chrome-192x192.png" alt="Old Guys Cabinetry" className="h-full w-full object-cover" />
               </div>
 
               {/* Install card */}
               <div className="bg-[#1e2e4a] border border-[#2a3a5c] rounded-2xl p-6 text-center max-w-xs w-full">
                 <p className="text-sm font-semibold text-[#d4a75a] mb-4">
-                  CabinetDealz App
+                  Old Guys Cabinetry App
                 </p>
                 <div className="space-y-2 text-left mb-5">
                   {["Free to install", "Works offline", "No App Store required", "iOS, Android & Desktop"].map((item) => (
@@ -170,7 +168,7 @@ export default function MobileApp() {
             Everything You Need, On the Go
           </h2>
           <p className="text-[#8a9bb8] text-center mb-12">
-            All the tools of the CabinetDealz trade platform — now in your pocket.
+            All the tools of the Old Guys Cabinetry trade platform — now in your pocket.
           </p>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-6">
             {FEATURES.map((f) => {
@@ -227,7 +225,7 @@ export default function MobileApp() {
         <div className="max-w-xl mx-auto">
           <h2 className="text-3xl font-bold mb-4">Ready to Design Your Kitchen?</h2>
           <p className="text-[#8a9bb8] mb-8">
-            Join contractors and homeowners using CabinetDealz to plan and order their dream kitchens.
+            Join contractors and homeowners using Old Guys Cabinetry to plan and order their dream kitchens.
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <Link href="/design">

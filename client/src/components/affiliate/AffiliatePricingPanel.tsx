@@ -12,7 +12,7 @@ import { AffiliateTierCard } from "@/components/affiliate/AffiliateTierCard";
 import type { AffiliateTierDashboard } from "@shared/affiliatePricingTier";
 
 // ─── Fee constants ────────────────────────────────────────────────────────────
-const BASELINE_PCT = 0.05;   // 5% CabinetDealz margin on affiliate
+const BASELINE_PCT = 0.05;   // 5% Old Guys Cabinetry margin on affiliate
 const DAMAGE_PCT   = 0.01;   // 1% damage fee
 const CC_PCT       = 0.04;   // 4% credit card processing
 const IT_PCT       = 0.10;   // 10% IT/platform fee
@@ -186,7 +186,7 @@ export default function AffiliatePricingPanel({ affiliateId, isAdminView = false
         <p className="text-sm text-muted-foreground mt-1">
           {isAdminView
             ? "Set the selected affiliate’s customer-facing overlay. The platform baseline is managed separately and is not overwritten here."
-            : "Set your markup over your cost floor. Your customers see your prices — CabinetDealz is never shown."}
+            : "Set your markup over your cost floor. Your customers see your prices — Old Guys Cabinetry is never shown."}
         </p>
       </div>
 
@@ -194,7 +194,7 @@ export default function AffiliatePricingPanel({ affiliateId, isAdminView = false
 
       <Card className="border-blue-200 bg-blue-50/60">
         <CardContent className="p-4 text-sm text-blue-950">
-          <strong>Two pricing layers:</strong> Your Cabinetdealz cost comes from the pricing tier an administrator assigns. The markup on this page is added on top for your customers. Blank category fields inherit the affiliate default; a saved 0% means no additional affiliate markup. Flooring and appliances use the 40/60 markup split instead of the cabinet tier.
+          <strong>Two pricing layers:</strong> Your Old Guys Cabinetry cost comes from the pricing tier an administrator assigns. The markup on this page is added on top for your customers. Blank category fields inherit the affiliate default; a saved 0% means no additional affiliate markup. Flooring and appliances use the 40/60 markup split instead of the cabinet tier.
         </CardContent>
       </Card>
 
@@ -245,7 +245,7 @@ export default function AffiliatePricingPanel({ affiliateId, isAdminView = false
         <CardContent className="space-y-4">
           <div className="flex items-end gap-3">
             <div className="space-y-1.5 flex-1 max-w-xs">
-              <Label>CabinetDealz retail price ($)</Label>
+              <Label>Old Guys Cabinetry retail price ($)</Label>
               <Input
                 type="number"
                 value={calcRetail}
@@ -261,7 +261,7 @@ export default function AffiliatePricingPanel({ affiliateId, isAdminView = false
             </div>
             <div className="divide-y divide-border">
               <div className="flex justify-between px-4 py-2">
-                <span className="text-muted-foreground">CabinetDealz retail</span>
+                <span className="text-muted-foreground">Old Guys Cabinetry retail</span>
                 <span className="tabular-nums">${retail.toFixed(2)}</span>
               </div>
               <div className="flex justify-between px-4 py-2">

@@ -199,7 +199,7 @@ export function StripeInvoicesView({
               <ReceiptText className="h-5 w-5" /> Stripe invoices
             </CardTitle>
             <CardDescription className="mt-1 max-w-3xl">
-              Every Stripe charge recorded for Cabinet Dealz, including orders placed through an affiliate and
+              Every Stripe charge recorded for Old Guys Cabinetry, including orders placed through an affiliate and
               affiliate membership payments. Receipt email is sent by Stripe only in live mode when the charge has a
               receipt address. Test-mode charges are listed here but Stripe does not email them.
             </CardDescription>

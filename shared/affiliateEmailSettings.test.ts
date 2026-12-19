@@ -243,7 +243,7 @@ describe("affiliate email access", () => {
     const denied = canManageAffiliateEmailSettings(otherOwner, 7);
     expect(denied).toEqual({
       ok: false,
-      message: "Only the store owner or a CabinetDealz administrator can change these email settings.",
+      message: "Only the store owner or an Old Guys Cabinetry administrator can change these email settings.",
     });
     expect(canViewAffiliateEmailSettings(otherOwner, 7).ok).toBe(false);
     // Its own store stays reachable, so the rule is scope, not a blanket lock.
@@ -267,8 +267,8 @@ describe("affiliate email access", () => {
 });
 
 describe("affiliate invoice copy notice", () => {
-  it("states that CabinetDealz receives every invoice and cannot switch it off", () => {
-    expect(AFFILIATE_INVOICE_COPY_NOTE).toContain("CabinetDealz gets a copy of every invoice you send to a customer");
+  it("states that Old Guys Cabinetry receives every invoice and cannot switch it off", () => {
+    expect(AFFILIATE_INVOICE_COPY_NOTE).toContain("Old Guys Cabinetry gets a copy of every invoice you send to a customer");
     expect(AFFILIATE_INVOICE_COPY_NOTE).toContain("cannot be turned off");
   });
 });

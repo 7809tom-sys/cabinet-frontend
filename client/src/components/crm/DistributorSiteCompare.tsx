@@ -8,8 +8,8 @@ type CompareDeal = { company?: string | null; notes?: string | null };
 function Indicator({ result, diff }: { result: SiteComparison; diff?: number | null }) {
   if (result == null) return null;
   const amount = diff != null && diff !== 0 ? ` ${Math.abs(diff)}` : "";
-  if (result === "ahead") return <span className="font-semibold text-emerald-700" title="Cabinetdealz is ahead" data-testid="crm-compare-ahead">▲{amount}</span>;
-  if (result === "behind") return <span className="font-semibold text-red-600" title="Cabinetdealz is behind" data-testid="crm-compare-behind">▼{amount}</span>;
+  if (result === "ahead") return <span className="font-semibold text-emerald-700" title="Old Guys Cabinetry is ahead" data-testid="crm-compare-ahead">▲{amount}</span>;
+  if (result === "behind") return <span className="font-semibold text-red-600" title="Old Guys Cabinetry is behind" data-testid="crm-compare-behind">▼{amount}</span>;
   return <span className="font-semibold text-slate-500" title="Even" data-testid="crm-compare-even">=</span>;
 }
 
@@ -24,7 +24,7 @@ function needsLabel(value: boolean | null, rank: number | null) {
  * comparison row underneath. Also used for cabinet shop prospects, whose
  * notes may not carry site stats yet ("not measured" / "not assessed").
  * Renders nothing for regular sales contacts.
- * Arrows sit on the Cabinetdealz row: ▲ ahead, ▼ behind, = even.
+ * Arrows sit on the Old Guys Cabinetry row: ▲ ahead, ▼ behind, = even.
  */
 export function DistributorSiteCompare({ deal }: { deal: CompareDeal }) {
   if (!isDistributorProspect(deal) && !isCabinetShopProspect(deal)) return null;

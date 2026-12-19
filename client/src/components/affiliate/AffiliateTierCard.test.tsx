@@ -10,7 +10,7 @@ describe("AffiliateTierCard", () => {
           assigned: true,
           inactive: false,
           tierName: "Tier 1 (example)",
-          summary: "×1.00 of Cabinetdealz cost · example placeholder",
+          summary: "×1.00 of Old Guys Cabinetry cost · example placeholder",
           examplePlaceholder: true,
           volumeLabel: null,
         }}
@@ -18,7 +18,7 @@ describe("AffiliateTierCard", () => {
     );
     expect(html).toContain("Your pricing tier");
     expect(html).toContain("Tier 1 (example)");
-    expect(html).toContain("×1.00 of Cabinetdealz cost");
+    expect(html).toContain("×1.00 of Old Guys Cabinetry cost");
     expect(html).toContain("Example placeholder");
     expect(html).toContain("40/60");
   });

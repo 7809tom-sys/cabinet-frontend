@@ -232,6 +232,7 @@ describe("Aspen Charcoal (Preston) accepted composite sample in the 3D designer"
     }
   });
 
+
   it("when the combined sample is also the drawer picture, drawers still show only the drawer band", () => {
     const face = render(BASE, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, ASPEN_CHARCOAL_ACCEPTED);
     expect(face.drawers).toHaveLength(2);

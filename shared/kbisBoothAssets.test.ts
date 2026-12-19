@@ -53,10 +53,10 @@ describe("KBIS 2027 booth asset manifest", () => {
 
   it("carries the three taglines the booth is printed with", () => {
     const texts = KBIS_BOOTH_COPY_LINES.map((line) => line.text);
-    expect(texts).toContain("Be an affiliate. Be the face of Cabinetdealz.");
-    expect(texts).toContain("Cabinetdealz purchasing power and technology for your local influence.");
+    expect(texts).toContain("Be an affiliate. Be the face of Old Guys Cabinetry.");
+    expect(texts).toContain("Old Guys Cabinetry purchasing power and technology for your local influence.");
     expect(texts).toContain(
-      "Cabinetdealz covers closets the same way as kitchens: design, quote, order, all in one, with the same white-label affiliate model.",
+      "Old Guys Cabinetry covers closets the same way as kitchens: design, quote, order, all in one, with the same white-label affiliate model.",
     );
   });
 

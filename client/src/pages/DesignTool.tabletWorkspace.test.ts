@@ -21,7 +21,7 @@ describe("tablet workspace layout (1024–1366px or touch)", () => {
     expect(designTool).toContain('data-testid="tablet-add-cabinet"');
     expect(designTool).toContain('data-testid="tablet-undo-redo"');
     expect(designTool).toContain('data-testid="tablet-running-total"');
-    expect(designTool).toContain('{isTabletWorkspace ? "More tools" : "More"}');
+    expect(designTool).toContain('DesignerToolbarStackedLabel text={isTabletWorkspace ? "More tools" : "More"}');
     expect(designTool).toContain('data-testid="tablet-workspace-more-section"');
     expect(designTool).toContain('data-testid="tablet-more-room-size"');
     expect(designTool).toContain('data-testid="tablet-more-selected-actions"');
@@ -59,9 +59,11 @@ describe("tablet workspace layout (1024–1366px or touch)", () => {
     expect(room3d).toContain('data-testid="three-d-mobile-canvas-tools-trigger"');
   });
 
-  it("hides the site header behind a CD button in full-screen design mode", () => {
+  it("hides the site header behind a logo button in full-screen design mode", () => {
     expect(topNav).toContain('data-testid="designer-immersive-restore"');
     expect(topNav).toContain('data-testid="designer-immersive-hide"');
     expect(topNav).toContain("if (isDesignerTablet && immersive)");
+    expect(topNav).toContain('src="/logo-96.png"');
+    expect(topNav).not.toMatch(/>\s*CD\s*</);
   });
 });

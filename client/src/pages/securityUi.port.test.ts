@@ -12,7 +12,7 @@ describe("affiliate and QuickBooks security UI", () => {
     expect(dashboard).toContain("hasIdDocument");
     expect(dashboard).not.toContain("w9.w9IdDocumentUrl");
     expect(dashboard).not.toContain("setIdPreview(data.url)");
-    expect(dashboard).toContain("CabinetDealz");
+    expect(dashboard).toContain("Old Guys Cabinetry");
     expect(admin).toContain("adminW9IdDocumentLink.fetch");
     expect(admin).toContain("a.w9TaxIdMasked");
     expect(admin).not.toContain("a.w9IdDocumentUrl");
@@ -25,7 +25,7 @@ describe("affiliate and QuickBooks security UI", () => {
     expect(qbo).toContain("credentials: \"include\"");
     expect(qbo).toContain("sameSiteApiUrl(\"/api/qbo/connect\")");
     expect(qbo).not.toContain('window.location.href = "/api/qbo/connect"');
-    expect(qbo).toContain("CabinetDealz");
+    expect(qbo).toContain("Old Guys Cabinetry");
   });
 
   it("limits the public storefront to opt-in contact fields and scopes team edits to one affiliate", () => {

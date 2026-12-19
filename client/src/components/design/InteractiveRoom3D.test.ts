@@ -77,7 +77,7 @@ describe("customer manual AI render handoff", () => {
     const source = readFileSync(new URL("./InteractiveRoom3D.tsx", import.meta.url), "utf8");
     expect(source).toContain("prepareManualAiHandoff.useMutation");
     expect(source).toContain("manualAiHandoffMutation.mutateAsync");
-    expect(source).toContain("selected CabinetDealz and Pelican product references");
+    expect(source).toContain("selected Old Guys Cabinetry and Pelican product references");
     expect(source).toContain("Send plan to render team");
     expect(source).toContain("if (!isPhotoQualityTest)");
     expect(source).toContain("photoRenderMutation.mutateAsync");
@@ -320,14 +320,15 @@ describe("source-measured Pelican bathroom fixtures", () => {
 });
 
 describe("embedded 3D workspace viewport", () => {
-  it("keeps kitchen details open but starts selected MasterTrac boards compact on tablets with a Details action", () => {
+  it("starts the selected-cabinet inspector collapsed and lets staff expand placement details", () => {
     const source = readFileSync(new URL("./InteractiveRoom3D.tsx", import.meta.url), "utf8");
     expect(source).toContain("selectedCabinetInspectorExpanded");
     expect(source).toContain('data-testid="three-d-cabinet-attributes-compact"');
     expect(source).toContain('data-testid="three-d-expand-cabinet-attributes"');
     expect(source).toContain('data-testid="three-d-collapse-cabinet-attributes"');
-    expect(source).toContain("const [selectedCabinetInspectorExpanded, setSelectedCabinetInspectorExpanded] = useState(true);");
-    expect(source).toContain('setSelectedCabinetInspectorExpanded(!(tabletOverlay && Boolean(masterTracProduct(selectedCabinet?.masterCode ?? ""))));');
+    expect(source).toContain("const [selectedCabinetInspectorExpanded, setSelectedCabinetInspectorExpanded] = useState(false);");
+    expect(source).toContain("setSelectedCabinetInspectorExpanded(false);");
+    expect(source).toContain("showSelectedCabinetTelemetry");
     expect(source).toContain('onClick={() => setSelectedCabinetInspectorExpanded(true)}');
   });
 });
@@ -3206,7 +3207,7 @@ describe("interactive 3D room scene helpers", () => {
     }
   });
 
-  it("uses an exact unlit material for supplied CabinetDealz door samples", () => {
+  it("uses an exact unlit material for supplied Old Guys Cabinetry door samples", () => {
     expect(threeDUsesExactDoorSampleMaterial(true)).toBe(true);
     expect(threeDUsesExactDoorSampleMaterial(false)).toBe(false);
   });

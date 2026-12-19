@@ -11,6 +11,7 @@
  */
 import { ExternalLink, Pencil } from "lucide-react";
 import { shouldOfferDoorStyleEdit } from "@/lib/doorStyleEditLink";
+import { DesignerToolbarStackedLabel } from "@/components/design/DesignerToolbarStackedLabel";
 
 export type DoorStyleEditButtonProps = {
   isAdmin: boolean;
@@ -76,7 +77,7 @@ export function DoorStyleEditButton({
       onClick={() => onNavigate?.()}
     >
       {variant === "badge" ? <Pencil className="h-2.5 w-2.5" /> : <ExternalLink className="h-3 w-3" />}
-      {text}
+      {variant === "button" ? <DesignerToolbarStackedLabel text={text} /> : text}
     </a>
   );
 }

@@ -4,6 +4,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { Menu, X, ShoppingCart, ChevronDown, Languages, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { canUseMultiUnitBuilder } from "@shared/multiUnitBuilder";
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useZhCopy } from "@/hooks/useZhCopy";
@@ -13,6 +14,8 @@ import { trpc } from "@/lib/trpc";
 import { useIsMobile } from "@/hooks/useMobile";
 import { useDesignerImmersive, useTabletWorkspace } from "@/hooks/useTabletWorkspace";
 import { useDesignerCanvasOnly } from "@/hooks/useDesignerCanvasOnly";
+import { useActiveDesigner } from "@/hooks/useActiveDesigner";
+import { resolveActiveDesigner } from "@/lib/activeDesigner";
 import {
   designerMobileCartCount,
   requestDesignerMobileCartOpen,
@@ -21,6 +24,7 @@ import {
 import { affiliateStorefrontPath } from "@/lib/affiliateStorefrontUrl";
 import { affiliateSlugForStoreScope, resolveStoreScope } from "@/lib/affiliateContext";
 import { DesignerHelperNotice } from "@/components/design/DesignerHelperNotice";
+import { SiteBrandLogo } from "@/components/SiteBrandLogo";
 import { toast } from "sonner";
 import "./TopNav.css";
 
@@ -107,8 +111,8 @@ export function TopNav() {
   const { t } = useLanguage();
   const { copy: z } = useZhCopy();
   const isDesignerMobile = useIsMobile(1024) && location.startsWith("/design");
-  // Tablet full-screen design mode: the header collapses to a small CD button
-  // so the kitchen gets the whole screen. Tapping CD brings the header back.
+  // Tablet full-screen design mode: the header collapses to a small logo button
+  // so the kitchen gets the whole screen. Tapping the logo brings the header back.
   const tabletTier = useTabletWorkspace();
   const isDesignerTablet = tabletTier.tablet && !isDesignerMobile && location.startsWith("/design");
   const [immersive, setImmersive] = useDesignerImmersive();
@@ -116,6 +120,8 @@ export function TopNav() {
   // Designer route. The flag comes from the Designer through a custom event,
   // because the header is rendered above it in the tree.
   const [designerCanvasOnly] = useDesignerCanvasOnly();
+  const publishedDesigner = useActiveDesigner();
+  const activeDesigner = resolveActiveDesigner(location.split("?")[0] || location, search, publishedDesigner);
   const [designCartCount, setDesignCartCount] = useState(designerMobileCartCount);
 
   useEffect(() => {
@@ -150,6 +156,13 @@ export function TopNav() {
   // admin with at least one store still gets the button. A partner keeps using
   // `myReferrals`, and a plain shopper gets neither.
   const isAdminUser = user?.role === "admin" || user?.role === "designer";
+  const canUseMultiUnit = canUseMultiUnitBuilder(user?.role);
+  const visibleMoreLinks = canUseMultiUnit
+    ? MORE_LINKS
+    : MORE_LINKS.filter((link) => link.href !== "/multi-unit-builder");
+  const visibleAllLinks = canUseMultiUnit
+    ? ALL_LINKS
+    : ALL_LINKS.filter((link) => link.href !== "/multi-unit-builder");
   // The generated AppRouter in this checkout does not carry these two affiliate
   // procedures, so they are read through a typed shim — the same approach
   // `lib/crmFormLetterContext` already uses for `myReferrals`. Both are read-only
@@ -196,7 +209,13 @@ export function TopNav() {
   const currentAffiliate = affiliateBrand || affiliateBySlug;
 
   const isActive = (href: string) => location.startsWith(href);
-  const moreActive = [...MORE_LINKS, ...PORTAL_LINKS].some((l) => isActive(l.href));
+  const designerSlotActive = Boolean(activeDesigner);
+  const designerSlotHref = activeDesigner?.href ?? "/design";
+  const designerSlotLabel = activeDesigner ? t(activeDesigner.labelKey) : t("nav_design_tool");
+  const moreActive = [...visibleMoreLinks, ...PORTAL_LINKS].some((l) => {
+    if (activeDesigner && (l.href === "/closet" || l.href === "/multi-unit-builder")) return false;
+    return isActive(l.href);
+  });
 
   // On affiliate pages, hide internal portals (Supplier Portal, Dealer Portal)
   const visiblePortalLinks = currentAffiliate
@@ -212,21 +231,21 @@ export function TopNav() {
           onClick={() => setImmersive(false)}
           aria-label={z("Show site menu")}
           title={z("Show site menu")}
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-navy)] font-serif text-sm font-bold text-white shadow-md active:scale-95"
+          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-lg bg-[var(--color-navy)] shadow-md active:scale-95"
         >
-          CD
+          <img src="/logo-96.png" alt="" className="h-9 w-9 object-contain" />
         </button>
       </div>
     );
   }
   return (
     <header data-site-header data-designer-route={location.startsWith("/design") ? "true" : undefined} data-canvas-only-hidden={designerCanvasOnly && location.startsWith("/design") ? "true" : undefined} className={`sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur-sm supports-[backdrop-filter]:bg-background/80 ${designerCanvasOnly && location.startsWith("/design") ? "hidden" : ""}`}>
-      <div data-testid="site-toolbar-row" className="container flex min-h-16 items-center justify-between gap-2 py-1">
+      <div data-testid="site-toolbar-row" className="container flex min-h-[6.25rem] items-center justify-between gap-2 py-2">
         {/* Logo — show affiliate branding when on affiliate storefront or ?ref= present */}
         {currentAffiliate ? (
           <a
             href={affiliateStorefrontPath(currentAffiliate.slug)}
-            className="flex items-center gap-2 shrink-0 max-w-[200px]"
+            className="site-toolbar-brand flex items-center gap-2 shrink-0 max-w-[200px]"
           >
             {currentAffiliate.logoUrl ? (
               <img
@@ -246,36 +265,48 @@ export function TopNav() {
             )}
           </a>
         ) : (
-          <Link href="/" data-testid="site-toolbar-logo" className="flex items-center gap-2 shrink-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded bg-[var(--color-navy)] text-white font-bold text-sm">
-              CD
-            </div>
-            <span className="font-serif text-xl font-bold text-[var(--color-navy)] dark:text-foreground">
-              Cabinet<span className="text-[var(--color-gold-ink)]">Dealz</span>
-            </span>
+          <Link href="/" data-testid="site-toolbar-logo" className="site-toolbar-brand flex items-center shrink-0" aria-label="Old Guys Cabinetry home">
+            <SiteBrandLogo imgClassName="h-20 w-auto object-contain xl:h-[9.75rem]" />
           </Link>
         )}
 
         {/* Chat trigger — right after logo, out of the way */}
-        <div className="hidden 2xl:block">
+        <div className="site-toolbar-chat hidden 2xl:block">
           <ChatTrigger />
         </div>
 
+        {activeDesigner && (
+          <Link
+            href={designerSlotHref}
+            data-testid="site-toolbar-active-designer"
+            className="xl:hidden max-w-[9.5rem] truncate rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
+          >
+            {designerSlotLabel}
+          </Link>
+        )}
+
         {/* Desktop nav */}
         <nav data-testid="site-toolbar-navigation" className="hidden xl:flex items-center gap-0" aria-label={z("Shopping navigation")}>
-          {PRIMARY_LINKS.map((link) => (
+          {PRIMARY_LINKS.map((link) => {
+            const designerLink = link.href === "/design";
+            const href = designerLink ? designerSlotHref : link.href;
+            const label = designerLink ? designerSlotLabel : t(link.key);
+            const active = designerLink ? designerSlotActive || isActive(link.href) : isActive(link.href);
+            return (
             <Link
               key={link.href}
-              href={link.href}
+              href={href}
+              data-testid={designerLink ? "site-toolbar-designer-link" : undefined}
               className={`px-1 py-2 2xl:px-2.5 rounded-md xl:text-[13px] 2xl:text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
-                isActive(link.href)
+                active
                   ? "bg-primary/10 text-primary"
                   : "text-foreground/70 hover:text-foreground hover:bg-muted"
               }`}
             >
-              {t(link.key)}
+              {label}
             </Link>
-          ))}
+            );
+          })}
           <Link
             href="/hardware"
             className={`px-1 py-2 2xl:px-2.5 rounded-md xl:text-[13px] 2xl:text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
@@ -305,13 +336,13 @@ export function TopNav() {
                 className="absolute right-0 top-full mt-1 w-52 rounded-lg border border-border bg-popover shadow-lg py-1 fade-in"
                 onMouseLeave={() => setMoreOpen(false)}
               >
-                {MORE_LINKS.map((link) => (
+                {visibleMoreLinks.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
                     onClick={() => setMoreOpen(false)}
                     className={`block px-4 py-2 text-sm transition-colors ${
-                      isActive(link.href)
+                      isActive(link.href) && !(activeDesigner && (link.href === "/closet" || link.href === "/multi-unit-builder"))
                         ? "bg-primary/10 text-primary"
                         : "text-popover-foreground hover:bg-muted"
                     }`}
@@ -470,20 +501,28 @@ export function TopNav() {
       {mobileOpen && (
         <div className="xl:hidden border-t border-border bg-background slide-up">
           <nav className="container py-4 flex flex-col gap-1">
-            {ALL_LINKS.map((link) => (
+            {visibleAllLinks.map((link) => {
+              const designerLink = link.href === "/design";
+              const href = designerLink ? designerSlotHref : link.href;
+              const label = designerLink ? designerSlotLabel : t(link.key);
+              const active = designerLink
+                ? designerSlotActive || isActive(link.href)
+                : isActive(link.href) && !(activeDesigner && (link.href === "/closet" || link.href === "/multi-unit-builder"));
+              return (
               <Link
                 key={link.href}
-                href={link.href}
+                href={href}
                 onClick={() => setMobileOpen(false)}
                 className={`px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
-                  isActive(link.href)
+                  active
                     ? "bg-primary/10 text-primary"
                     : "text-foreground/70 hover:text-foreground hover:bg-muted"
                 }`}
               >
-                {t(link.key)}
+                {label}
               </Link>
-            ))}
+              );
+            })}
             <Link
               href="/hardware"
               onClick={() => setMobileOpen(false)}

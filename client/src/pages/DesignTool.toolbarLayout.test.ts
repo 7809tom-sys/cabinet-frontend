@@ -93,7 +93,7 @@ describe("designer toolbar layout", () => {
     expect(source).toContain('data-testid="compact-workspace-materials-trigger"');
     expect(source).toContain('data-testid="tablet-more-materials-trigger"');
     expect(source).toContain('ariaLabel="Materials"');
-    expect(source).toContain("Materials &amp; Parts");
+    expect(source).toContain('DesignerToolbarStackedLabel text="Materials & Parts"');
     expect(source).not.toContain("Materials &amp; Parts List");
   });
 
@@ -111,7 +111,7 @@ describe("designer toolbar layout", () => {
   // Tablets fold Room Size into the More tools sheet instead.
   expect(source).toContain('data-testid="tablet-more-room-size"');
 	  expect(roomSizeSource).toContain('aria-label="Open room size"');
-	  expect(roomSizeSource).toContain("<span>Room size</span>");
+	  expect(roomSizeSource).toContain('<DesignerToolbarStackedLabel text="Room size" />');
 	  expect(source).toContain("<RoomSizeControl");
 	});
 
@@ -150,8 +150,8 @@ describe("designer toolbar layout", () => {
 	    expect(split).toBeGreaterThan(front);
 	    expect(group).toContain('title={t("dt_sh_front_view")}');
 	    expect(group).toContain('title={t("dt_sh_split")}');
-	    expect(group).toContain("designer-toolbar-short-label\">Front");
-	    expect(group).toContain("designer-toolbar-short-label\">Split");
+	    expect(group).toContain('designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Front"');
+	    expect(group).toContain('designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Split"');
 	    expect(source).not.toContain("bg-muted/30 p-0.5 gap-0.5");
 	  });
 

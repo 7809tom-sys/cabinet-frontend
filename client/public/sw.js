@@ -1,4 +1,4 @@
-// CabinetDealz — Service Worker
+// Old Guys Cabinetry — Service Worker
 // Provides offline shell caching so the app loads even without a network.
 
 // Do not cache application HTML or navigation responses. The Designer changes

@@ -44,7 +44,7 @@ export default function CrmCustomerDesignPreview() {
   return (
     <main className="min-h-screen bg-slate-100 p-6">
       <header className="mb-5">
-        <p className="text-xs uppercase tracking-wide text-[#c9a227]">Cabinet Dealz</p>
+        <p className="text-xs uppercase tracking-wide text-[#c9a227]">Old Guys Cabinetry</p>
         <h1 className="text-2xl font-semibold text-[#1a2b4a]">CRM customer — saved designs</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">
           Sample data shaped like the real CRM response. Only designs with a stored link to the

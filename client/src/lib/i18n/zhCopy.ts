@@ -7,7 +7,7 @@
 // in English. `useZhCopy()` in hooks/useZhCopy.ts resolves those literals
 // against this table. Keys are the exact English strings rendered by the UI.
 //
-// Keep entries grouped by area. Brand names (CabinetDealz, StoneCreek) and
+// Keep entries grouped by area. Brand names (Old Guys Cabinetry, StoneCreek) and
 // product model numbers are intentionally left as-is.
 
 export const ZH_COPY: Record<string, string> = {
@@ -142,8 +142,8 @@ export const ZH_COPY: Record<string, string> = {
 
   // ---- Home: affiliate program -----------------------------------------
   "Your Own Branded Storefront": "您的专属品牌店面",
-  "Get a custom-branded storefront powered by the full CabinetDealz catalog. Your name, your brand, our backend.":
-    "基于完整 CabinetDealz 产品目录打造专属品牌店面。您的名称、您的品牌、我们的后台。",
+  "Get a custom-branded storefront powered by the full Old Guys Cabinetry catalog. Your name, your brand, our backend.":
+    "基于完整 Old Guys Cabinetry 产品目录打造专属品牌店面。您的名称、您的品牌、我们的后台。",
   "Earn on Every Order": "每笔订单都能获利",
   "Thousands of Products": "数千种产品",
   "Cabinets, countertops, tile, flooring, sinks, faucets, showers, toilets — your customers get access to everything.":
@@ -182,7 +182,7 @@ export const ZH_COPY: Record<string, string> = {
   "Kitchen Design FAQ": "厨房设计常见问题",
   "Fixture Photo Match": "配件照片匹配",
   "Subscription Plans": "订阅方案",
-  "About CabinetDealz": "关于 CabinetDealz",
+  "About Old Guys Cabinetry": "关于 Old Guys Cabinetry",
   "Contact Us": "联系我们",
   "Career opportunities": "职业机会",
   "Legal": "法律条款",
@@ -384,12 +384,12 @@ export const ZH_COPY: Record<string, string> = {
 
   // ---- About / Contact -------------------------------------------------
   "A practical place to plan a cabinet project.": "一个务实规划橱柜项目的平台。",
-  "CabinetDealz brings a cabinet catalog, kitchen design tools, and an affiliate and dealer network together so homeowners and trade professionals can take a project from selection to a supported next step.":
-    "CabinetDealz 将橱柜目录、厨房设计工具以及联盟与经销商网络整合在一起，让房主与专业人士能够从选品顺利推进到有支持的下一步。",
+  "Old Guys Cabinetry brings a cabinet catalog, kitchen design tools, and an affiliate and dealer network together so homeowners and trade professionals can take a project from selection to a supported next step.":
+    "Old Guys Cabinetry 将橱柜目录、厨房设计工具以及联盟与经销商网络整合在一起，让房主与专业人士能够从选品顺利推进到有支持的下一步。",
   "What the platform is for": "平台用途",
   "Clearer choices, connected workflows.": "更清晰的选择，更连贯的流程。",
-  "A kitchen project involves many decisions. CabinetDealz is designed to make those decisions easier to organize by keeping product exploration, design activity, and follow-up pathways connected without requiring visitors to start from a blank page.":
-    "厨房项目涉及许多决策。CabinetDealz 将产品浏览、设计操作与后续沟通串联起来，让这些决策更容易梳理，访客也无需从空白页面开始。",
+  "A kitchen project involves many decisions. Old Guys Cabinetry is designed to make those decisions easier to organize by keeping product exploration, design activity, and follow-up pathways connected without requiring visitors to start from a blank page.":
+    "厨房项目涉及许多决策。Old Guys Cabinetry 将产品浏览、设计操作与后续沟通串联起来，让这些决策更容易梳理，访客也无需从空白页面开始。",
   "Explore the catalog": "浏览产品目录",
   "Browse cabinet styles and related kitchen products in one organized place before you begin a design.":
     "在开始设计前，于一个井然有序的平台浏览橱柜款式和相关厨房产品。",
@@ -397,11 +397,11 @@ export const ZH_COPY: Record<string, string> = {
   "Use the kitchen design tools to explore a layout, review selections, and prepare for a conversation with a cabinet professional.":
     "使用厨房设计工具探索布局、检查所选产品，并为与橱柜专业人士的沟通做好准备。",
   "Work through a local network": "借助本地网络",
-  "CabinetDealz supports the affiliate and dealer relationships that help move a project from planning toward an order.":
-    "CabinetDealz 支持联盟伙伴与经销商关系，帮助项目从规划推进到下单。",
+  "Old Guys Cabinetry supports the affiliate and dealer relationships that help move a project from planning toward an order.":
+    "Old Guys Cabinetry 支持联盟伙伴与经销商关系，帮助项目从规划推进到下单。",
   "Start with your project, not a complicated process.": "从您的项目出发，而不是复杂的流程。",
-  "Browse cabinet options, begin a room layout, or contact CabinetDealz when you are ready to discuss a project. The platform is built to help visitors and members work from the same organized information.":
-    "浏览橱柜选项、开始规划房间布局，或在准备讨论项目时联系 CabinetDealz。平台让访客与会员基于同一套有序信息协作。",
+  "Browse cabinet options, begin a room layout, or contact Old Guys Cabinetry when you are ready to discuss a project. The platform is built to help visitors and members work from the same organized information.":
+    "浏览橱柜选项、开始规划房间布局，或在准备讨论项目时联系 Old Guys Cabinetry。平台让访客与会员基于同一套有序信息协作。",
   "Browse Cabinets": "浏览橱柜",
   "Open 3D Designer": "打开 3D 设计器",
   "We're here to help with cabinet orders, design questions, affiliate inquiries, and vendor partnerships.":
@@ -419,8 +419,8 @@ export const ZH_COPY: Record<string, string> = {
   "By appointment": "预约到访",
   "Sunday": "周日",
   "Closed": "休息",
-  "CabinetDealz is the trade platform connecting cabinet professionals, contractors, interior designers, and homeowners with wholesale cabinet pricing and a full suite of design tools. We are based in Osprey, Florida and serve customers nationwide through our network of affiliate partners and distributor relationships.":
-    "CabinetDealz 是一个贸易平台，为橱柜专业人士、承包商、室内设计师和房主提供批发橱柜价格与完整的设计工具。我们位于美国佛罗里达州奥斯特里，并通过联盟伙伴与经销商网络服务全国客户。",
+  "Old Guys Cabinetry is the trade platform connecting cabinet professionals, contractors, interior designers, and homeowners with wholesale cabinet pricing and a full suite of design tools. We are based in Osprey, Florida and serve customers nationwide through our network of affiliate partners and distributor relationships.":
+    "Old Guys Cabinetry 是一个贸易平台，为橱柜专业人士、承包商、室内设计师和房主提供批发橱柜价格与完整的设计工具。我们位于美国佛罗里达州奥斯特里，并通过联盟伙伴与经销商网络服务全国客户。",
 
   // ---- Complete kitchen journey (/kitchens) ------------------------------
   "Start with the whole kitchen": "从整套厨房开始",
@@ -513,8 +513,8 @@ export const ZH_COPY: Record<string, string> = {
   "Ready to put the plan on your walls?": "准备把方案落到墙面上了吗？",
   "Start with the rough measurements you have. You can revise the layout, style, and cabinet selections as the project develops.":
     "先从现有的粗略尺寸开始。随着项目推进，您可以随时调整布局、风格和橱柜选择。",
-  "Plan your kitchen with practical answers about measurements, layouts, work triangles, clearances, corners, storage, and the next steps in the CabinetDealz designer.":
-    "通过关于测量、布局、工作三角、通道间距、转角、收纳以及 CabinetDealz 设计器后续步骤的实用解答，规划您的厨房。",
+  "Plan your kitchen with practical answers about measurements, layouts, work triangles, clearances, corners, storage, and the next steps in the Old Guys Cabinetry designer.":
+    "通过关于测量、布局、工作三角、通道间距、转角、收纳以及 Old Guys Cabinetry 设计器后续步骤的实用解答，规划您的厨房。",
   "Start with how you use the kitchen, not the colors. Think about where you prep, cook, clean up, and store things. Then open the designer and lay out those areas on your walls. Style is the easy part once the layout works.":
     "先想清楚您如何使用厨房，而不是先挑颜色。想想您在哪里备餐、烹饪、清洁和收纳，然后打开设计器，把这些区域布置到墙面上。只要布局合理，风格就是最容易的部分。",
   "What do I need to measure?": "我需要测量什么？",
@@ -545,11 +545,11 @@ export const ZH_COPY: Record<string, string> = {
   "From the first cabinet you place. The quote and materials list update with each change, including fillers and crown molding where they apply.":
     "从您放置第一件橱柜起就能看到。报价和材料清单会随每次修改更新，包括适用的填充板和顶角线。",
   "Can I see it before I buy?": "购买前能先看效果吗？",
-  "Yes. You can inspect the layout in 3D and work with your local CabinetDealz store on a photo-quality presentation before anything is ordered.":
-    "可以。您可以用 3D 查看布局，并在下单前与当地的 CabinetDealz 门店一起完成照片级的效果演示。",
+  "Yes. You can inspect the layout in 3D and work with your local Old Guys Cabinetry store on a photo-quality presentation before anything is ordered.":
+    "可以。您可以用 3D 查看布局，并在下单前与当地的 Old Guys Cabinetry 门店一起完成照片级的效果演示。",
   "Should I do this myself or work with a designer?": "我应该自己做，还是找设计师合作？",
-  "Both work well. Build the first plan yourself in minutes, then let your local CabinetDealz store review it with you before ordering to catch anything that may need adjustment.":
-    "两种方式都很好。您可以先花几分钟做出第一版方案，下单前再让当地的 CabinetDealz 门店与您一起审核，以便发现任何需要调整的地方。",
+  "Both work well. Build the first plan yourself in minutes, then let your local Old Guys Cabinetry store review it with you before ordering to catch anything that may need adjustment.":
+    "两种方式都很好。您可以先花几分钟做出第一版方案，下单前再让当地的 Old Guys Cabinetry 门店与您一起审核，以便发现任何需要调整的地方。",
 };
 
 const ZH_PRODUCT_TOKENS: Array<[RegExp, string]> = [

@@ -1,6 +1,6 @@
 {
-  "name": "CabinetDealz",
-  "short_name": "CabinetDealz",
+  "name": "Old Guys Cabinetry",
+  "short_name": "Old Guys Cabinetry",
   "description": "The trade platform for kitchen cabinets. Browse door styles, get member pricing, and design your kitchen.",
   "start_url": "/",
   "display": "standalone",
@@ -14,6 +14,12 @@
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png",
       "purpose": "any"
     },
     {

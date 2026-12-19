@@ -135,8 +135,8 @@ describe("affiliate Email settings area", () => {
   it("shows the read-only invoice copy note", () => {
     configure(savedView);
     const note = screen.getByTestId("affiliate-invoice-copy-note");
-    expect(note.textContent).toContain("Copy to CabinetDealz");
-    expect(note.textContent).toContain("CabinetDealz gets a copy of every invoice you send to a customer");
+    expect(note.textContent).toContain("Copy to Old Guys Cabinetry");
+    expect(note.textContent).toContain("Old Guys Cabinetry gets a copy of every invoice you send to a customer");
     expect(note.textContent).toContain("cannot be turned off");
     expect(note.querySelector("input, textarea, [role=switch]")).toBeNull();
   });
@@ -248,10 +248,10 @@ describe("affiliate Email settings area", () => {
   it("shows the server message when the save is rejected", () => {
     configure(savedView);
     act(() => {
-      updateOptions.current?.onError?.({ message: "Only the store owner or a CabinetDealz administrator can change these email settings." });
+      updateOptions.current?.onError?.({ message: "Only the store owner or an Old Guys Cabinetry administrator can change these email settings." });
     });
     expect(screen.getByRole("alert").textContent)
-      .toContain("Only the store owner or a CabinetDealz administrator can change these email settings.");
+      .toContain("Only the store owner or an Old Guys Cabinetry administrator can change these email settings.");
     expect(toast.error).toHaveBeenCalled();
   });
 
@@ -261,7 +261,7 @@ describe("affiliate Email settings area", () => {
     expect(screen.queryByRole("button", { name: /Save email settings/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Send test email/ })).toBeNull();
     expect(screen.queryByLabelText("Yahoo app password")).toBeNull();
-    expect(screen.getByText(/Only the store owner or a CabinetDealz administrator/)).toBeTruthy();
+    expect(screen.getByText(/Only the store owner or an Old Guys Cabinetry administrator/)).toBeTruthy();
     // No address or server leaks to a login that is not this store's owner.
     expect(document.body.textContent).not.toContain("rich@reaveswaycabinets.com");
     expect(document.body.textContent).not.toContain("smtp.mail.yahoo.com");

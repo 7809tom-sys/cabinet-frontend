@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Printer, ArrowLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { SiteBrandLogo } from "@/components/SiteBrandLogo";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@shared/pricing";
 
 /**
- * CabinetDealz — Fee System reference sheet (admin/owner).
+ * Old Guys Cabinetry — Fee System reference sheet (admin/owner).
  *
  * A self-contained, print-optimized document that lays out the complete price
  * ladder and order fee stack with a worked example, using the LIVE platform
@@ -108,12 +109,7 @@ export default function FeeSystemDoc() {
           <div className="flex items-start justify-between gap-4 border-b-2 border-[var(--color-navy)] pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded bg-[var(--color-navy)] text-sm font-bold text-white">
-                  CD
-                </div>
-                <span className="font-serif text-2xl font-bold text-[var(--color-navy)]">
-                  Cabinet<span className="text-[var(--color-gold)]">Dealz</span>
-                </span>
+                <SiteBrandLogo imgClassName="h-28 w-auto object-contain" />
               </div>
               <h1 className="mt-3 font-serif text-2xl font-bold">Fee System &amp; Price Ladder</h1>
               <p className="text-sm text-muted-foreground">Internal reference — how every order is priced.</p>

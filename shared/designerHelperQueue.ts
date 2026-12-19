@@ -297,7 +297,7 @@ export function helperRequestEmailBody(args: {
   return [
     `Hi ${helperName},`,
     "",
-    `${customer} is working on ${design} in the CabinetDealz 3D Designer and asked for a designer helper.`,
+    `${customer} is working on ${design} in the Old Guys Cabinetry 3D Designer and asked for a designer helper.`,
     note ? `What they need help with: ${note}` : "They did not type a note — they want a designer to look over the plan.",
     `Requested: ${helperRequestTimeLabel(request.requestedAt) || "just now"} (request #${request.id}).`,
     "",
@@ -305,6 +305,6 @@ export function helperRequestEmailBody(args: {
     "",
     "You are getting this because your Helper sign is on. Turn it off on your Designer Workspace helper tab to stop receiving these.",
     "",
-    "CabinetDealz",
+    "Old Guys Cabinetry",
   ].join("\n");
 }

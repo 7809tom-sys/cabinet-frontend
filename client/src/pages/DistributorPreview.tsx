@@ -13,7 +13,7 @@
 //                Faucets set with sink-base compatibility
 //   dashboard  — sample back office: orders, leads, affiliates, labor, CRM
 //   signup     — terms summary + CTA into the existing vendor application
-//   features   — "Everything you get": one card per real Cabinetdealz
+//   features   — "Everything you get": one card per real Old Guys Cabinetry
 //                feature (@/lib/demoDistributorFeatures); a compact version
 //                also sits on the storefront front page
 //   auto-design / contractors / affiliates — short spotlight sub-pages
@@ -109,10 +109,10 @@ const COMMISSION_RANGE_LABEL = `${formatPercent(DISTRIBUTOR_COMMISSION_RANGE.min
 export const PITCH_COPY = {
   eyebrow: "Example distributor website",
   headline: "We can build a site like this for your distributorship.",
-  body: "This is a working example of the website Cabinetdealz can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come straight to you.",
+  body: "This is a working example of the website Old Guys Cabinetry can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come straight to you.",
   cta: "Get a site like this",
   // Tom's selling point (Nov 25): the commission range is his figure, no other numbers.
-  addOns: `Cabinetdealz is also your hub for add-on sales: cross-sell countertops and other accessories through the same platform and earn extra revenue beyond the ${COMMISSION_RANGE_LABEL} commission on cabinet sales.`,
+  addOns: `Old Guys Cabinetry is also your hub for add-on sales: cross-sell countertops and other accessories through the same platform and earn extra revenue beyond the ${COMMISSION_RANGE_LABEL} commission on cabinet sales.`,
 } as const;
 
 export const DEMO_NOTICE = "Example site with demo data. Names, prices, orders and leads are placeholders, not real records or quotes.";
@@ -162,7 +162,7 @@ export function DistributorPreviewBanner({ active, actions }: { active: NavId | 
     <header className="sticky top-0 z-[100] border-b bg-white/95 backdrop-blur shadow-sm" style={{ borderBottomColor: DEMO_DISTRIBUTOR.accentColor, borderBottomWidth: 2 }}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2">
         <Link href="/distributor-preview" className="flex items-center gap-2 min-w-0" aria-label={`${DEMO_BRAND_NAME} home`}>
-          <img src={DEMO_DISTRIBUTOR.logoUrl} alt={`${DEMO_BRAND_NAME} logo (placeholder)`} className="h-8 sm:h-9 w-auto" />
+          <img src={DEMO_DISTRIBUTOR.logoUrl} alt={`${DEMO_BRAND_NAME} logo`} className="h-10 sm:h-11 w-auto" />
         </Link>
         <nav className="flex flex-wrap items-center gap-1 sm:gap-1.5" aria-label="Distributor demo sections">
           {DISTRIBUTOR_PREVIEW_NAV.map((item) => (
@@ -205,17 +205,17 @@ export const GUIDE_STEPS = [
   {
     id: "design",
     title: DEMO_DESIGNER_LABEL,
-    text: "Your customers plan their kitchen in 3D on your site and send the cabinet list to the cart. Cabinetdealz provides and maintains the designer.",
+    text: "Your customers plan their kitchen in 3D on your site and send the cabinet list to the cart. Old Guys Cabinetry provides and maintains the designer.",
   },
   {
     id: "dashboard",
     title: "Back office",
-    text: "Your orders, leads, affiliates, labor and customer notes in one dashboard. Cabinetdealz hosts it for you.",
+    text: "Your orders, leads, affiliates, labor and customer notes in one dashboard. Old Guys Cabinetry hosts it for you.",
   },
   {
     id: "signup",
     title: "Become a Distributor",
-    text: "Review the terms and apply. Cabinetdealz sets up your branded site after approval.",
+    text: "Review the terms and apply. Old Guys Cabinetry sets up your branded site after approval.",
   },
 ] as const satisfies readonly { id: NavId; title: string; text: string }[];
 
@@ -334,7 +334,7 @@ function useScrollToHash(key: string) {
 function DemoFooter() {
   return (
     <footer className="border-t py-6 px-4 text-center text-xs text-muted-foreground">
-      {DEMO_BRAND_NAME} · an example distributor website built on Cabinetdealz.
+      {DEMO_BRAND_NAME} · an example distributor website built on Old Guys Cabinetry.
     </footer>
   );
 }
@@ -447,7 +447,7 @@ function ExampleNoteBar() {
 /** Sales pitch sits under the hero so Shop and Design stay on screen. */
 function PitchSection() {
   return (
-    <section className="border-b bg-white" aria-label="What Cabinetdealz can build">
+    <section className="border-b bg-white" aria-label="What Old Guys Cabinetry can build">
       <div className="container flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="text-lg sm:text-xl font-semibold">{PITCH_COPY.headline}</h2>
@@ -847,7 +847,7 @@ function SignupSection() {
         <div className="space-y-2 text-center">
           <h1 className="text-3xl font-bold">Get your own branded distributor storefront</h1>
           <p className="text-muted-foreground">
-            Your logo, your colors, your cabinet lines, and the Cabinetdealz 3D designer, on your own storefront address.
+            Your logo, your colors, your cabinet lines, and the Old Guys Cabinetry 3D designer, on your own storefront address.
           </p>
         </div>
 
@@ -922,7 +922,7 @@ function SignupSection() {
 
 export const FEATURES_COPY = {
   headline: "Everything you get",
-  body: "Every feature below already runs on Cabinetdealz today. Your site gets all of it under your brand.",
+  body: "Every feature below already runs on Old Guys Cabinetry today. Your site gets all of it under your brand.",
   seeAll: "See every feature",
 } as const;
 

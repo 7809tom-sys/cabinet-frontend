@@ -14,7 +14,7 @@ import {
 const PIETRA_PHOTO = "/manus-storage/pelican/products/4/pietra-grey.webp";
 
 describe("countertop catalog photos", () => {
-  it("accepts only CabinetDealz and manufacturer image URLs", () => {
+  it("accepts only Old Guys Cabinetry and manufacturer image URLs", () => {
     expect(isCabinetDealzOrManufacturerImageUrl(PIETRA_PHOTO)).toBe(true);
     expect(
       isCabinetDealzOrManufacturerImageUrl("/textures/quartz/pietra.webp"),

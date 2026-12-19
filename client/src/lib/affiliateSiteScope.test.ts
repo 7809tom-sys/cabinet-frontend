@@ -58,12 +58,12 @@ describe("affiliate site scope inputs", () => {
     })).toBe("ada-kitchens");
   });
 
-  it("shows the store name and labels an unattributed account as Cabinet Dealz direct", () => {
+  it("shows the store name and labels an unattributed account as Old Guys Cabinetry direct", () => {
     expect(customerOwnerStoreLabel({ ownerStoreName: "Ada Store" })).toBe("Ada Store");
     expect(customerOwnerStoreLabel({ ownerStoreName: "  Ada Store  " })).toBe("Ada Store");
-    expect(customerOwnerStoreLabel({ ownerStoreName: DIRECT_CUSTOMER_STORE_LABEL })).toBe("Cabinet Dealz (direct)");
-    expect(customerOwnerStoreLabel({ ownerAffiliateId: null })).toBe("Cabinet Dealz (direct)");
-    expect(customerOwnerStoreLabel({ ownerStoreName: "", ownerAffiliateId: null })).toBe("Cabinet Dealz (direct)");
+    expect(customerOwnerStoreLabel({ ownerStoreName: DIRECT_CUSTOMER_STORE_LABEL })).toBe("Old Guys Cabinetry (direct)");
+    expect(customerOwnerStoreLabel({ ownerAffiliateId: null })).toBe("Old Guys Cabinetry (direct)");
+    expect(customerOwnerStoreLabel({ ownerStoreName: "", ownerAffiliateId: null })).toBe("Old Guys Cabinetry (direct)");
     expect(customerOwnerStoreLabel({ ownerAffiliateId: 7 })).toBeNull();
     expect(customerOwnerStoreLabel({})).toBeNull();
   });

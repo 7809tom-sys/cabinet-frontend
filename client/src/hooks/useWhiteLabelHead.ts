@@ -27,7 +27,7 @@ function isSvgIcon(url: string): boolean {
 /**
  * White-label the browser tab for an affiliate storefront.
  *
- * The base index.html ships the platform title ("CabinetDealz — Professional
+ * The base index.html ships the platform title ("Old Guys Cabinetry — Professional
  * Cabinet Platform") and the platform favicon. On an affiliate storefront that
  * is a branding leak: the affiliate's customers see the platform name in the
  * tab, in bookmarks, and in shared links. This hook swaps the document title,
@@ -37,7 +37,7 @@ function isSvgIcon(url: string): boolean {
  * On a /store/:slug route it also points "Add to Home Screen" at that store:
  * the store's own web manifest, a PNG touch icon (iOS ignores SVG), and the
  * iOS home-screen title. The platform's static /manifest.json is restored on
- * unmount, so the main CabinetDealz site keeps installing as CabinetDealz.
+ * unmount, so the main Old Guys Cabinetry site keeps installing as Old Guys Cabinetry.
  */
 export function useWhiteLabelHead(opts: {
   storeName?: string | null;

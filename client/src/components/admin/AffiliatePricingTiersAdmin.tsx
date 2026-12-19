@@ -128,7 +128,7 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
         <div>
           <h2 className="text-xl font-bold">Affiliate pricing tiers</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            A tier sets what an affiliate pays Cabinetdealz. Their own markup still applies on top for their customers. Example rows are placeholders, not live discounts.
+            A tier sets what an affiliate pays Old Guys Cabinetry. Their own markup still applies on top for their customers. Example rows are placeholders, not live discounts.
           </p>
         </div>
         {rows.length === 0 ? (
@@ -178,7 +178,7 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tier-value">{form.basis === "cost_multiplier" ? "Multiplier (1.00 = pay Cabinetdealz cost)" : "Percent off list"}</Label>
+            <Label htmlFor="tier-value">{form.basis === "cost_multiplier" ? "Multiplier (1.00 = pay Old Guys Cabinetry cost)" : "Percent off list"}</Label>
             <Input id="tier-value" inputMode="decimal" value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} />
           </div>
           <div className="space-y-1.5">

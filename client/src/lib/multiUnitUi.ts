@@ -3,6 +3,7 @@ import type { MultiUnitProjectStatus } from "@shared/multiUnitBuilder";
 export const PROJECT_TYPE_OPTIONS = [
   { value: "apartment", label: "Apartment complex" },
   { value: "hotel", label: "Hotel / hospitality" },
+  { value: "bathroom_builder", label: "Bathroom builder" },
   { value: "mixed_use", label: "Mixed-use" },
   { value: "other", label: "Other multi-unit project" },
 ] as const;
@@ -41,3 +42,25 @@ export function formatNumber(value: number | null | undefined, digits = 0): stri
   return value.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
+/** The existing Designer room that a Multi-Unit room opens. */
+export function multiUnitRoomParam(roomType: string): "kitchen" | "bathroom" | "laundry" | "closet" | "other" {
+  const value = roomType.toLowerCase();
+  if (value === "kitchen") return "kitchen";
+  if (value === "bathroom" || value === "vanity") return "bathroom";
+  if (value === "laundry") return "laundry";
+  if (value === "closets" || value === "closet") return "closet";
+  return "other";
+}
+
+/** True for the rooms that reuse the existing Bathroom Designer (`?room=bathroom`). */
+export function isBathroomDesignerRoomType(roomType: string): boolean {
+  return multiUnitRoomParam(roomType) === "bathroom";
+}
+
+/** Button copy for opening a room in the existing Designer. */
+export function multiUnitRoomDesignerLabel(roomType: string, hasDesign: boolean): string {
+  if (isBathroomDesignerRoomType(roomType)) {
+    return hasDesign ? "Open in Bathroom Designer" : "Design in Bathroom Designer";
+  }
+  return hasDesign ? "Open in Designer" : "Design room";
+}

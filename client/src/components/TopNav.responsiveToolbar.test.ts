@@ -8,7 +8,7 @@ describe("site toolbar account visibility", () => {
   it("gives the site toolbar an auto-height wrapping row rather than a clipped fixed-height row", () => {
     expect(source).toContain('import "./TopNav.css"');
     expect(source).toContain('data-testid="site-toolbar-row"');
-    expect(source).toContain("min-h-16");
+    expect(source).toContain("min-h-[6.25rem]");
     expect(source).not.toContain('className="container flex h-16 items-center justify-between gap-2"');
     expect(css()).toContain("flex-wrap: wrap;");
   });
@@ -22,6 +22,17 @@ describe("site toolbar account visibility", () => {
     expect(css()).toContain("flex-basis: 100%;");
     expect(css()).toContain("max-width: 100%;");
     expect(css()).not.toMatch(/overflow(?:-x)?:\s*(?:hidden|auto|scroll)/);
+  });
+
+  it("lets the desktop badge span the controls row and the shopping-links row", () => {
+    const styles = css();
+    expect(source).toContain("site-toolbar-brand");
+    expect(source).toContain("xl:h-[9.75rem]");
+    expect(styles).toContain("@media (min-width: 1280px)");
+    expect(styles).toContain('[data-site-header]:not([data-designer-route="true"]) [data-testid="site-toolbar-row"]');
+    expect(styles).toContain("grid-template-columns: auto minmax(0, 1fr);");
+    expect(styles).toContain("grid-row: 1 / span 2;");
+    expect(styles).toContain("height: 9.75rem;");
   });
 
   it("uses the full wide Designer viewport for a compact, left-aligned single navigation row", () => {
@@ -50,9 +61,9 @@ describe("site toolbar account visibility", () => {
     }
     expect(source).toContain("Affiliate Portal");
     expect(source).toContain("My Account");
-    expect(source).toContain('aria-label="Sign out"');
+    expect(source).toContain('aria-label={z("Sign out")}');
     expect(source).toContain('onClick={handleLogout}');
     expect(source).toContain('data-testid="designer-immersive-header"');
-    expect(source).toContain('aria-label="Toggle menu"');
+    expect(source).toContain('aria-label={z("Toggle menu")}');
   });
 });
