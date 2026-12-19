@@ -548,6 +548,27 @@ export function applyPhotographWoodTone(material: THREE.MeshStandardMaterial): v
   material.needsUpdate = true;
 }
 
+/**
+ * Three.js drops onBeforeCompile when a material is cloned. A toe kick that
+ * copies a finished door then renders lit, so Hickory turns warmer and darker
+ * than the unlit doors and sides. Put the same finish shader back on the clone.
+ */
+export function restoreThreeDFinishShader(material: THREE.MeshStandardMaterial): void {
+  if (material.userData?.photographWoodTone || material.userData?.photographWoodGrain) {
+    applyPhotographWoodTone(material);
+    return;
+  }
+  if (material.userData?.samplePhotographFace) {
+    applySamplePhotographFace(material);
+    return;
+  }
+  if (material.userData?.sampleMatchedStructure) {
+    applySampleMatchedStructure(material, `#${material.color.getHexString()}`);
+    return;
+  }
+  if (material.userData?.cleanWoodSurface) applyCleanWoodSurface(material);
+}
+
 export function applySamplePhotographFace(material: THREE.MeshStandardMaterial): void {
   material.color.set("#ffffff");
   writeSampleColorToScreen(material, "sample-photograph-face");
@@ -3428,7 +3449,8 @@ const THREE_D_SIDE_THICKNESS_IN = 0.75;
 
 /**
  * Side panels of a toe-kick cabinet run to the floor. The front 3 inches stay
- * open so the kick recess is only behind the front, between the two sides.
+ * open so the recessed toe kick is continuous and no side fin sticks out into
+ * that recess. An exposed end return sits back on the same recess line.
  */
 export function addThreeDSidePanelsToFloor(
   cabinet: THREE.Group,
@@ -12306,7 +12328,7 @@ export function addThreeDContinuousToeKicks(
     const soffitDepth = 2.7 * INCH;
     const soffit = new THREE.Mesh(
       new THREE.BoxGeometry(length * INCH + 0.01, 0.045, soffitDepth),
-      new THREE.MeshStandardMaterial({ color: "#1c1814", roughness: 1, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 1, metalness: 0 }),
     );
     const soffitInset = Math.max(0, segment.depth - 0.2 - 2.7 / 2);
     const soffitCenter = {
@@ -12373,18 +12395,39 @@ export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
       && current.map === source.map
       && current.userData?.photographWoodGrain === source.userData?.photographWoodGrain
       && current.userData?.photographWoodTone === source.userData?.photographWoodTone
-      && current.color.getHex() === source.color.getHex();
-    if (alreadyFinished && !needsGrainUv) return;
-    if (!alreadyFinished) {
-      const next = source.clone();
-      next.userData = { ...source.userData };
-      node.material = next;
+      && current.color.getHex() === source.color.getHex()
+      && current.customProgramCacheKey() === source.customProgramCacheKey();
+    if (!(alreadyFinished && !needsGrainUv)) {
+      if (!alreadyFinished) {
+        const next = source.clone();
+        next.userData = { ...source.userData };
+        // clone() keeps the map and the color, and drops the unlit finish shader.
+        restoreThreeDFinishShader(next);
+        node.material = next;
+      } else {
+        restoreThreeDFinishShader(current);
+      }
+      if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
+        const previous = node.geometry;
+        node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
+        if (previous !== node.geometry) previous.dispose();
+      }
     }
-    if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
-      const previous = node.geometry;
-      node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
-      if (previous !== node.geometry) previous.dispose();
-    }
+  });
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || node.userData?.toeKickSoffit !== true || Array.isArray(node.material)) return;
+    const material = node.material as THREE.MeshStandardMaterial;
+    const source = fallback;
+    if (!source) return;
+    material.map = source.map;
+    material.color.copy(source.color);
+    material.toneMapped = source.toneMapped;
+    material.roughness = 1;
+    material.metalness = 0;
+    restoreThreeDFinishShader(material);
+    material.color.multiplyScalar(0.42);
+    material.needsUpdate = true;
+    material.userData = { ...material.userData, toeKickSoffitFinish: true };
   });
 }
 
