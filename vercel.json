@@ -17,7 +17,7 @@
       "permanent": false
     },
     {
-      "source": "/:path((?!api/|store/|_shell/|affiliate$|affiliate/|admin$|admin/|manus-storage/|assets/|health$|robots\\.txt$|sitemap\\.xml$|version\\.json$|og-image\\.jpg$|.*\\.(?:css|js|mjs|map|ico|png|jpe?g|gif|webp|svg|woff2?|ttf|json|txt|xml)$).+)",
+      "source": "/:path((?!api/|store/|_shell/|affiliate$|affiliate/|admin$|admin/|manus-storage/|assets/|health$|robots\\.txt$|sitemap\\.xml$|version\\.json$|og-image\\.jpg$|old-guys-cabinetry-affiliate-welcome-guide\\.pdf$|.*\\.(?:css|js|mjs|map|ico|png|jpe?g|gif|webp|svg|woff2?|ttf|json|txt|xml|pdf)$).+)",
       "has": [{ "type": "host", "value": "(?<slug>(?!(?:www|api)\\.)[a-z0-9-]+)\\.cabinetdealz\\.com" }],
       "destination": "/store/:slug/:path",
       "permanent": false
@@ -29,6 +29,7 @@
     { "source": "/faq/", "destination": "/faq.html" },
     { "source": "/api/:path*", "destination": "https://cabinet-backend-production-2670.up.railway.app/api/:path*" },
     { "source": "/manus-storage/:path*", "destination": "https://cabinet-backend-production-2670.up.railway.app/manus-storage/:path*" },
+    { "source": "/old-guys-cabinetry-affiliate-welcome-guide.pdf", "destination": "https://cabinet-backend-production-2670.up.railway.app/old-guys-cabinetry-affiliate-welcome-guide.pdf" },
     { "source": "/robots.txt", "destination": "https://cabinet-backend-production-2670.up.railway.app/robots.txt" },
     { "source": "/sitemap.xml", "destination": "https://cabinet-backend-production-2670.up.railway.app/sitemap.xml" },
     { "source": "/store/:path*", "destination": "https://cabinet-backend-production-2670.up.railway.app/_shell/store/:path*" },

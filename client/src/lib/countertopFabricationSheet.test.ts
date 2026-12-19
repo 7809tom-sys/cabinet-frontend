@@ -273,7 +273,7 @@ describe("countertop fabrication sheet", () => {
       ...baseInput,
       job: { projectName: "123 Oak St — Whole Home" },
     });
-    expect(fabricationSheetFileName(sheet)).toBe("cabinetdealz-countertop-fabrication-123-oak-st-whole-home.pdf");
+    expect(fabricationSheetFileName(sheet)).toBe("old-guys-cabinetry-countertop-fabrication-123-oak-st-whole-home.pdf");
     expect(fabricationSheetFileName(sheet, "Reaves Way Cabinet Shop")).toBe(
       "reaves-way-cabinet-shop-countertop-fabrication-123-oak-st-whole-home.pdf",
     );
@@ -286,6 +286,6 @@ describe("countertop fabrication sheet", () => {
     const named = buildCountertopFabricationSheet({ ...baseInput, job: { designName: "Rivera Kitchen" } });
     expect(fabricationSheetFileName(named)).toContain("rivera-kitchen");
     const bare = buildCountertopFabricationSheet(baseInput);
-    expect(fabricationSheetFileName(bare)).toBe("cabinetdealz-countertop-fabrication-design.pdf");
+    expect(fabricationSheetFileName(bare)).toBe("old-guys-cabinetry-countertop-fabrication-design.pdf");
   });
 });
