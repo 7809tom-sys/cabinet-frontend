@@ -150,9 +150,11 @@ describe("Hickory grain stays at the door photo's real size", () => {
     }
     for (const mesh of sides) {
       const material = mesh.material as THREE.MeshStandardMaterial;
-      expect(material.userData.photographWoodGrain).not.toBe(true);
-      expect(material.userData.plainSideGrain).toBe(true);
-      expect(mesh.userData.plainSideGrain).toBe(true);
+      expect(material.userData.photographWoodGrain).toBe(true);
+      expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.color.getHexString()).toBe("ffffff");
+      expect(material.toneMapped).toBe(false);
+      expect(mesh.userData.plainSideGrain).not.toBe(true);
     }
     const stiles: THREE.Mesh[] = [];
     const drawers: THREE.Mesh[] = [];
