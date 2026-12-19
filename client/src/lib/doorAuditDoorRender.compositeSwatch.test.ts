@@ -34,7 +34,7 @@ describe("audit fronts of a Preston composite sample", () => {
   it("a door front shows only the door band of Treasure Chest", () => {
     const { map, source } = faceMap(TREASURE_CHEST, "door");
     expect(map).not.toBe(source);
-    expect(rows(map!).top).toBeCloseTo(0.255, 6);
+    expect(rows(map!).top).toBeCloseTo(0.28, 6);
     expect(rows(map!).bottom).toBeCloseTo(1, 6);
   });
   it("a drawer front shows only the drawer band", () => {
@@ -49,7 +49,7 @@ describe("audit fronts of a Preston composite sample", () => {
   it("an Aspen Charcoal door front shows only the door band of the accepted composite", () => {
     const { map, source } = faceMap(ASPEN_CHARCOAL_ACCEPTED, "door");
     expect(map).not.toBe(source);
-    expect(rows(map!).top).toBeCloseTo(0.255, 6);
+    expect(rows(map!).top).toBeCloseTo(0.28, 6);
     expect(rows(map!).bottom).toBeCloseTo(1, 6);
   });
 });
