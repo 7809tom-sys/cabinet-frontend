@@ -7867,9 +7867,9 @@ export function addCabinet(
 	    doorPhotographMappedOnce = doorMapping.wrap === "clamp";
 	    if (doorPhotographMappedOnce) {
 	      // One copy of the door photograph. faceTileIn must not reprint its frame.
-	      // A Skyline Milestone (Preston) sample is a drawer over a door: every
-	      // generated door shows only its door band, never the sample's drawer.
-	      const compositeDoorWindow = sampleFaceIsTheDoor ? prestonCompositeSwatchWindow(doorSampleUrl, "door") : null;
+	      // A drawer-over-door sample, on any line, shows only its door band on
+	      // every generated door. Door-only photos return null and stay whole.
+	      const compositeDoorWindow = prestonCompositeSwatchWindow(doorSampleUrl, "door");
 	      doorTexture.wrapS = THREE.ClampToEdgeWrapping;
 	      doorTexture.wrapT = THREE.ClampToEdgeWrapping;
 	      doorTexture.repeat.set(compositeDoorWindow?.repeatX ?? 1, compositeDoorWindow?.repeatY ?? 1);
@@ -7956,7 +7956,7 @@ export function addCabinet(
     if (drawerMapping.wrap === "clamp") {
       // A combined drawer-over-door sample passed as the drawer picture still
       // shows only the drawer band, never the door underneath it.
-      const compositeDrawerWindow = sampleFaceIsTheDoor ? prestonCompositeSwatchWindow(drawerSampleUrl, "drawer") : null;
+      const compositeDrawerWindow = prestonCompositeSwatchWindow(drawerSampleUrl, "drawer");
       drawerTexture.wrapS = THREE.ClampToEdgeWrapping;
       drawerTexture.wrapT = THREE.ClampToEdgeWrapping;
       drawerTexture.repeat.set(compositeDrawerWindow?.repeatX ?? 1, compositeDrawerWindow?.repeatY ?? 1);
@@ -8033,9 +8033,9 @@ export function addCabinet(
       return;
     }
     if (!drawerTexture) {
-      // No drawer photo: a drawer on a Skyline Milestone composite sample takes
-      // the sample's drawer band, not the door picture squeezed into a drawer.
-      const drawerBand = sampleFaceIsTheDoor && doorTexture ? prestonCompositeSwatchWindow(doorSampleUrl, "drawer") : null;
+      // No drawer photo: a drawer whose door picture is a drawer-over-door
+      // sample takes that sample's drawer band, not the door squeezed into a drawer.
+      const drawerBand = doorTexture ? prestonCompositeSwatchWindow(doorSampleUrl, "drawer") : null;
       if (!drawerBand || !doorTexture) return;
       root.traverse((node) => {
         const mesh = node as THREE.Mesh;
@@ -8177,6 +8177,10 @@ export function addCabinet(
   // is already those boards, so the face texture is only the flat center panel.
   const centerPanelPreview = (source: THREE.Texture | null | undefined) => {
     if (!source || !woodDoorPhotograph) return source ?? null;
+    // A drawer-over-door sample is already cropped to the door band. The wood
+    // center window starts at 15% of the photo, which is still inside that
+    // sample's drawer, so it must not replace the door-band crop.
+    if (source.userData?.compositeSwatchFace === "door") return source;
     const uv = woodPanelPreviewUv();
     const map = source.clone();
     map.wrapS = THREE.ClampToEdgeWrapping;
