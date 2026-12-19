@@ -815,7 +815,7 @@ function CustomerListImportDialog({ lang, affiliateId }: { lang: Lang; affiliate
     const url = URL.createObjectURL(new Blob([CRM_CUSTOMER_LIST_TEMPLATE], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "cabinetdealz-customer-import-template.csv";
+    anchor.download = "old-guys-cabinetry-customer-import-template.csv";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();

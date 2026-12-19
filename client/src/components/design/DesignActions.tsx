@@ -257,7 +257,7 @@ export function exportBuildSheet(args: BuildSheetArgs): boolean {
   a.href = url;
   // Filename follows the brand too, so an affiliate's customer never receives a
   // file named after the platform.
-  const slugBrand = (args.brandName?.trim() || "cabinet-dealz")
+  const slugBrand = (args.brandName?.trim() || "old-guys-cabinetry")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || "build";

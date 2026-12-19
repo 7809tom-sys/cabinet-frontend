@@ -34,11 +34,12 @@ describe("affiliate Marketing Hub share links", () => {
 });
 
 describe("affiliate dead links", () => {
-  it("links the hashed Welcome Guide PDF and never the missing unhashed key", () => {
-    expect(AFFILIATE_WELCOME_GUIDE_PDF).toBe("/manus-storage/Cabinet-Dealz-Affiliate-Welcome-Guide_f17152cc.pdf");
+  it("links the rebranded Welcome Guide PDF and never the retired Cabinet Dealz keys", () => {
+    expect(AFFILIATE_WELCOME_GUIDE_PDF).toBe("/old-guys-cabinetry-affiliate-welcome-guide.pdf");
     expect(credentialsPanel).toContain("AFFILIATE_WELCOME_GUIDE_PDF");
     for (const source of [marketingHub, credentialsPanel, affiliatesAdmin]) {
       expect(source).not.toContain("/manus-storage/Cabinet-Dealz-Affiliate-Welcome-Guide.pdf");
+      expect(source).not.toContain("Cabinet-Dealz-Affiliate-Welcome-Guide_f17152cc.pdf");
     }
   });
 

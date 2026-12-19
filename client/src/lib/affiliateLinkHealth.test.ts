@@ -56,13 +56,14 @@ describe("affiliate link health", () => {
     expect(scan(/Cabinet-Dealz-Affiliate-Welcome-Guide\.pdf/)).toEqual([]);
   });
 
-  it("keeps the hashed Welcome Guide PDF as the only published address", () => {
-    const hits = scan(/Cabinet-Dealz-Affiliate-Welcome-Guide_f17152cc\.pdf/);
+  it("never links the retired hashed Cabinet Dealz Welcome Guide PDF", () => {
+    expect(scan(/Cabinet-Dealz-Affiliate-Welcome-Guide_f17152cc\.pdf/)).toEqual([]);
+  });
+
+  it("keeps the rebranded Welcome Guide PDF as the only published address", () => {
+    const hits = scan(/old-guys-cabinetry-affiliate-welcome-guide\.pdf/);
     expect(hits.map((hit) => hit.file)).toContain("client/src/lib/affiliateWelcomeGuide.ts");
-    for (const hit of hits) {
-      expect(hit.text, `${hit.file}:${hit.line}`).toContain("_f17152cc.pdf");
-      expect(hit.text).not.toMatch(/Guide\.pdf/);
-    }
+    expect(hits.map((hit) => hit.file)).toContain("vercel.json");
   });
 
   it("has no references to the retired YouTube handles or Houzz handle", () => {

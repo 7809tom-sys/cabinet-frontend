@@ -157,7 +157,7 @@ export async function downloadWallBuilderPng(
   wallHeightIn: number,
 ) {
   const canvas = await exportCanvas(segments, viewRotationDeg, wallHeightIn);
-  downloadBlob(await canvasToBlob(canvas, "image/png"), "cabinetdealz-room-layout.png");
+  downloadBlob(await canvasToBlob(canvas, "image/png"), "old-guys-cabinetry-room-layout.png");
 }
 
 export async function downloadWallBuilderPdf(
@@ -175,5 +175,5 @@ export async function downloadWallBuilderPdf(
   const width = canvas.width * ratio;
   const height = canvas.height * ratio;
   pdf.addImage(canvas.toDataURL("image/png"), "PNG", (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, undefined, "FAST");
-  pdf.save("cabinetdealz-room-layout.pdf");
+  pdf.save("old-guys-cabinetry-room-layout.pdf");
 }

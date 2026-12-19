@@ -293,7 +293,7 @@ export default function SurfacesWizard() {
     if (!previewUrl) return;
     const a = document.createElement("a");
     a.href = previewUrl;
-    a.download = "cabinet-dealz-kitchen-preview.png";
+    a.download = "old-guys-cabinetry-kitchen-preview.png";
     a.target = "_blank";
     a.rel = "noopener";
     document.body.appendChild(a);

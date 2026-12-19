@@ -17522,7 +17522,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     renderer.render(threeScene, camera);
     const download = document.createElement("a");
     download.href = renderer.domElement.toDataURL("image/png");
-    download.download = `cabinet-dealz-3d-room-${Date.now()}.png`;
+    download.download = `old-guys-cabinetry-3d-room-${Date.now()}.png`;
     download.click();
     renderer.setPixelRatio(currentPixelRatio);
     renderer.setSize(currentSize.x, currentSize.y, false);
@@ -18304,7 +18304,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 
   const exportPdf = async () => {
     const pdf = await buildQuotePdf();
-    if (pdf) pdf.save(`cabinet-dealz-3d-quote-${Date.now()}.pdf`);
+    if (pdf) pdf.save(`old-guys-cabinetry-3d-quote-${Date.now()}.pdf`);
   };
 
   const printPdf = async () => {

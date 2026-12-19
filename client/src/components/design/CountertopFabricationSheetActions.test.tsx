@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
 import type { PlacedCabinet, RoomData } from "@/lib/design";
 
-const downloadFabricationSheetPdf = vi.fn(async () => "cabinetdealz-countertop-fabrication-design.pdf");
+const downloadFabricationSheetPdf = vi.fn(async () => "old-guys-cabinetry-countertop-fabrication-design.pdf");
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
