@@ -3446,8 +3446,9 @@ const THREE_D_TOE_KICK_RECESS_IN = 3;
 const THREE_D_SIDE_THICKNESS_IN = 0.75;
 
 /**
- * Side panels of a toe-kick cabinet run to the floor and to the cabinet front.
- * The front kick stays recessed behind the doors.
+ * Side panels of a toe-kick cabinet run to the floor. The front 3 inches stay
+ * open so the recessed toe kick is continuous and no side fin sticks out into
+ * that recess. An exposed end return sits back on the same recess line.
  */
 export function addThreeDSidePanelsToFloor(
   cabinet: THREE.Group,
@@ -3464,10 +3465,8 @@ export function addThreeDSidePanelsToFloor(
 ) {
   const depth = size.frontFlushBoard ? Math.min(size.bodyDepth, size.boardDepth ?? size.bodyDepth) : size.bodyDepth;
   const sideThickness = Math.min(THREE_D_SIDE_THICKNESS_IN * INCH, Math.max(0.02, size.bodyWidth / 2));
-  // The front kick stays recessed. The side itself runs to the cabinet front
-  // and down to the floor, so an exposed end does not show a notch or a step
-  // beside the toe kick.
-  const sideDepth = Math.max(sideThickness, depth);
+  const recess = THREE_D_TOE_KICK_RECESS_IN * INCH;
+  const sideDepth = Math.max(sideThickness, depth - recess);
   const sideY = -size.bodyHeight / 2 - size.toeKickHeight / 2;
   const sideZ = -depth / 2 + sideDepth / 2 + (size.frontFlushBoard ? (size.bodyDepth / 2 - depth / 2) : 0);
   for (const side of [-1, 1] as const) {
@@ -3475,7 +3474,7 @@ export function addThreeDSidePanelsToFloor(
     panel.position.set(side * (size.bodyWidth / 2 - sideThickness / 2), sideY, sideZ);
     panel.userData = {
       cabinetSideToFloor: true,
-      toeKickNotchIn: 0,
+      toeKickNotchIn: THREE_D_TOE_KICK_RECESS_IN,
       side: side === -1 ? "left" : "right",
     };
     cabinet.add(panel);
