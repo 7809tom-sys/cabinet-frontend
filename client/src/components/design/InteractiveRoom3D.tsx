@@ -1232,29 +1232,38 @@ export function applyLoadedWoodPanelGrain(
     }
     if (sideGrain && !options?.drawersOnly) {
       // The door photograph's center still contains the pantry rails. A side
-      // copies none of those pixels: fine straight grain in the panel color.
+      // copies none of those framed pixels. Hickory doors are pale honey boards
+      // written straight to the screen, so the carcass, end panels, fillers that
+      // missed the frame path, and every toe kick take that same honey board and
+      // the same unlit tone. Other woods keep straight grain in the panel color.
       const direction = sideGrain;
-      const map = flatMapFor(direction);
+      const honeySide = Boolean(options?.photoWood && paleMap);
+      const map = honeySide ? paleMap : flatMapFor(direction);
       if (!map) return;
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9 + mesh.position.z * 1.3) % 1;
       index += 1;
       const previousGeometry = mesh.geometry;
-      mesh.geometry = applyFlatWoodUv(previousGeometry, direction, salt);
+      mesh.geometry = honeySide
+        ? applyPhotoWoodUv(previousGeometry, direction === "horizontal" ? "along-length" : "vertical", sample, salt, salt)
+        : applyFlatWoodUv(previousGeometry, direction, salt);
       if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
       const next = material.clone();
       next.map = map;
       next.userData = {
         ...material.userData,
         centerPanelGrain: true,
-        plainSideGrain: true,
+        plainSideGrain: !honeySide,
+        photographWoodGrain: honeySide,
         plainWoodGrain: direction,
         largeFaceWoodUv: false,
         usesDoorImage: false,
         usesDoorSample: false,
+        ...(honeySide ? { woodPanelSampleIn: sample } : {}),
       };
-      applyCleanWoodSurface(next);
+      if (honeySide) applyPhotographWoodTone(next);
+      else applyCleanWoodSurface(next);
       mesh.material = next;
-      mesh.userData = { ...mesh.userData, plainSideGrain: true, usesDoorImage: false };
+      mesh.userData = { ...mesh.userData, plainSideGrain: !honeySide, usesDoorImage: false };
       applied = true;
       return;
     }
@@ -12329,9 +12338,10 @@ export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
     if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
     const material = node.material;
     if (!(material instanceof THREE.MeshStandardMaterial)) return;
-    const rank = material.userData?.photographWoodGrain ? 2
-      : (material.userData?.samplePhotographFace || material.userData?.photographWoodTone) ? 1
-        : 0;
+    const rank = material.userData?.photographWoodGrain ? 3
+      : (material.userData?.samplePhotographFace || material.userData?.photographWoodTone) ? 2
+        : (material.userData?.plainSideGrain || material.userData?.cleanWoodSurface || material.userData?.sampleMatchedStructure) ? 1
+          : 0;
     if (!rank) return;
     const uid = placedUidOf(node);
     if (!uid) return;
