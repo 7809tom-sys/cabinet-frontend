@@ -5,6 +5,7 @@ import {
   disposeApplianceFrontTextureCache,
   isCachedApplianceFrontTexture,
   loadApplianceFrontTexture,
+  microwaveBodyMaterialParams,
   refrigeratorBodyMaterialParams,
   tintApplianceRgb,
 } from "./applianceFinishTint";
@@ -81,5 +82,13 @@ describe("appliance front photo cache", () => {
     expect(white).not.toBe(stainless);
     expect(load).toHaveBeenCalledTimes(1);
     expect(imageLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps each appliance finish onto the microwave housing color", () => {
+    expect(microwaveBodyMaterialParams(null).color).toBe("#c5ccd1");
+    expect(microwaveBodyMaterialParams("stainless").color).toBe("#c5ccd1");
+    expect(microwaveBodyMaterialParams("black-stainless").color).toBe("#3b4148");
+    expect(microwaveBodyMaterialParams("black").color).toBe("#17191c");
+    expect(microwaveBodyMaterialParams("white").color).toBe("#e6e8ea");
   });
 });
