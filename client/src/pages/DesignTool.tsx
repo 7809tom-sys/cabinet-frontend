@@ -28,6 +28,7 @@ import {
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { SelectedCabinetDropActions } from "@/components/design/SelectedCabinetDropActions";
 import DesignerHistoryNav from "@/components/design/DesignerHistoryNav";
+import { DesignerToolbarStackedLabel } from "@/components/design/DesignerToolbarStackedLabel";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -19358,8 +19359,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             className="inline-flex h-12 shrink-0 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-950 transition-colors hover:bg-amber-100"
           >
             <Building2 className="h-3.5 w-3.5 shrink-0" />
-            <span className="designer-toolbar-full-label">Multi-Unit Builder</span>
-            <span aria-hidden="true" className="designer-toolbar-short-label">Multi-Unit</span>
+            <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Multi-Unit Builder" /></span>
+            <span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Multi-Unit" /></span>
           </a>
         )}
         {/* Auto-Design sits at the LEFT of the toolbar (Tom, Nov 26 2026). The
@@ -19381,7 +19382,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             className="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-[#d4a75a] bg-white px-2.5 text-xs font-semibold text-[#765416] transition-colors hover:bg-[#fff8e8] disabled:opacity-60 lg:inline-flex"
           >
             <Ruler className="h-3.5 w-3.5 shrink-0" />
-            <span>Auto-Design</span>
+            <DesignerToolbarStackedLabel text="Auto-Design" />
           </button>
         )}
         <InventoryDesignStockControl
@@ -19419,7 +19420,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             data-testid="switch-to-floor-plan"
             aria-label="Floor Plan"
           >
-            <LayoutGrid className="h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">Floor Plan</span><span aria-hidden="true" className="designer-toolbar-short-label">Plan</span>
+            <LayoutGrid className="h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Floor Plan" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Plan" /></span>
           </Button>
           {isTabletWorkspace && (
             <Button
@@ -19432,7 +19433,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               data-testid="switch-to-elevation"
               title={t("dt_sh_front_view")}
             >
-              <Eye className="h-3.5 w-3.5" /> Elevation
+                <Eye className="h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="Elevation" />
             </Button>
           )}
           <Button
@@ -19447,7 +19448,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             title={canLoadInteractive3d ? "Open the synchronized 3D view" : "Choose a room layout and door style first"}
             aria-label="3D View"
           >
-            <Boxes className="h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">3D View</span><span aria-hidden="true" className="designer-toolbar-short-label">3D</span>
+            <Boxes className="h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="3D View" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="3D" /></span>
           </Button>
           {!isCompactWorkspace && (
             <>
@@ -19464,8 +19465,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 aria-label={t("dt_sh_front_view")}
               >
                 <Eye className="h-3.5 w-3.5" />
-                <span className="designer-toolbar-full-label">{t("dt_sh_front_view")}</span>
-                <span aria-hidden="true" className="designer-toolbar-short-label">Front</span>
+                <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text={t("dt_sh_front_view")} /></span>
+                <span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Front" /></span>
               </Button>
               <Button
                 type="button"
@@ -19479,8 +19480,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 aria-label={t("dt_sh_split")}
               >
                 <Columns3 className="h-3.5 w-3.5" />
-                <span className="designer-toolbar-full-label">{t("dt_sh_split")}</span>
-                <span aria-hidden="true" className="designer-toolbar-short-label">Split</span>
+                <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text={t("dt_sh_split")} /></span>
+                <span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Split" /></span>
               </Button>
               {island && (
                 <Button
@@ -19550,7 +19551,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             className="min-h-8 shrink-0 gap-1.5 border-[#a87f33] text-[#7a5c24] hover:bg-[#a87f33]/10"
           >
             <Waves className="h-3.5 w-3.5 shrink-0" />
-            <span className="designer-toolbar-pelican-label">{bathroomFixtureCatalogVendorLabel()}</span>
+            <span className="designer-toolbar-pelican-label"><DesignerToolbarStackedLabel text={bathroomFixtureCatalogVendorLabel()} /></span>
             {selectedSurfaces.length > 0 && (
               <span className="rounded-full bg-[#a87f33] px-1.5 text-[10px] font-bold leading-4 text-white" aria-hidden="true">{selectedSurfaces.length}</span>
             )}
@@ -19565,9 +19566,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               aria-label="Edit window"
               title="Edit window"
               onClick={openEditWindow}
-              className="designer-toolbar-edit-window hidden h-12 w-24 shrink-0 px-1 text-xs font-semibold leading-tight lg:inline-flex"
+              className="designer-toolbar-edit-window hidden h-12 shrink-0 px-1 text-xs font-semibold leading-tight lg:inline-flex"
             >
-              Edit window
+              <DesignerToolbarStackedLabel text="Edit window" />
             </Button>
           </PopoverAnchor>
           <PopoverContent className="w-64 space-y-3 p-3" align="start" data-testid="edit-window-choices">
@@ -19640,12 +19641,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           aria-label="Activate 45° Compass"
           data-testid="compact-workspace-wall-compass"
         >
-          <Compass className="h-3.5 w-3.5" /> Drag 45°
+          <Compass className="h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="Drag 45°" />
         </Button>
 
         <span title={roomPlanLockTitle} className={`${isTabletWorkspace ? "hidden" : "hidden lg:inline-flex"}`}>
           <Button variant="outline" size="sm" className="shrink-0" data-testid="toolbar-room-layout" onClick={() => setLayoutStarterOpen(true)} disabled={roomPlanLocked} aria-label="Room layout" title={roomPlanLockTitle ?? "Choose a room layout"}>
-            <LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">Room layout</span><span aria-hidden="true" className="designer-toolbar-short-label">Layout</span>
+            <LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Room layout" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Layout" /></span>
           </Button>
         </span>
         <Button
@@ -19658,7 +19659,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           title="Build a peninsula from your exact cabinet list"
           aria-label="Peninsula Wizard"
         >
-          <Wand2 className="h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">{isTabletWorkspace ? "Peninsula" : "Peninsula Wizard"}</span><span aria-hidden="true" className="designer-toolbar-short-label">Peninsula</span>
+          <Wand2 className="h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text={isTabletWorkspace ? "Peninsula" : "Peninsula Wizard"} /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Peninsula" /></span>
         </Button>
         {showTabletPreviewToggle && (
           <Button
@@ -19670,7 +19671,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             onClick={() => setTabletPreviewMode("portrait")}
             title="Preview the Designer at iPad portrait and landscape size"
           >
-            Tablet preview
+            <DesignerToolbarStackedLabel text="Tablet preview" />
           </Button>
         )}
         <div className={`${isCompactWorkspace ? "hidden" : "hidden lg:flex"} shrink-0 items-center gap-1`}>
@@ -19682,7 +19683,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             title="View, print, or export complete materials & parts list"
             aria-label="Materials & Parts"
           >
-            <FileText className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">Materials &amp; Parts</span><span aria-hidden="true" className="designer-toolbar-short-label">Materials</span>
+            <FileText className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Materials & Parts" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Materials" /></span>
           </Button>
           <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} />
         </div>
@@ -19695,7 +19696,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           aria-label={isCompactWorkspace ? "Show Catalog and Price & cart panels beside the canvas" : "Hide Catalog and Price & cart panels to focus the canvas"}
           data-testid="compact-workspace-show-panels-trigger"
         >
-          <Columns3 className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">{isCompactWorkspace ? "Show panels" : "Focus canvas"}</span><span aria-hidden="true" className="designer-toolbar-short-label">{isCompactWorkspace ? "Show panels" : "Focus"}</span>
+          <Columns3 className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text={isCompactWorkspace ? "Show panels" : "Focus canvas"} /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text={isCompactWorkspace ? "Show panels" : "Focus"} /></span>
         </Button>
         {isCompactWorkspace && (
           <>
@@ -19729,7 +19730,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 title="View every cabinet, material, fixture, and part in this design"
                 aria-label="Materials & Parts"
               >
-                <FileText className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label">Materials &amp; Parts</span><span aria-hidden="true" className="designer-toolbar-short-label">Materials</span>
+                <FileText className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Materials & Parts" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Materials" /></span>
               </Button>
               <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} />
             </div>
@@ -19744,7 +19745,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               }}
               title="Choose flooring, countertops, backsplash, faucets, and sinks"
             >
-              <Waves className="mr-1.5 h-3.5 w-3.5" /> Surfaces
+              <Waves className="mr-1.5 h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="Surfaces" />
             </Button>
             <Button
               variant="outline"
@@ -19754,7 +19755,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               onClick={() => setMobilePanel((panel) => panel === "cart" ? null : "cart")}
               title={paletteType === "closetparts" ? "MasterTrac March 2022 List prices are reference only, not added to checkout" : undefined}
             >
-              {paletteType === "closetparts" ? <FileText className="mr-1.5 h-3.5 w-3.5" /> : <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />} {isTabletWorkspace ? paletteType === "closetparts" ? <>2022 List · reference {!hidePrices && <span data-testid="tablet-mastertrac-reference-total" className="font-serif text-sm font-bold text-[#1a2744]">${masterTracListSubtotal.toFixed(2)}</span>}</> : hidePrices ? <>Cabinet list</> : <>Price &amp; cart <span data-testid="tablet-running-total" className="font-serif text-sm font-bold text-[#1a2744]">${total.toFixed(2)}</span></> : paletteType === "closetparts" ? <>MasterTrac List · reference</> : hidePrices ? <>Cabinet list</> : <>Price &amp; cart</>}
+              {paletteType === "closetparts" ? <FileText className="mr-1.5 h-3.5 w-3.5" /> : <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />} {isTabletWorkspace ? paletteType === "closetparts" ? <><DesignerToolbarStackedLabel text="2022 List" />{!hidePrices && <span data-testid="tablet-mastertrac-reference-total" className="font-serif text-sm font-bold text-[#1a2744]">${masterTracListSubtotal.toFixed(2)}</span>}</> : hidePrices ? <DesignerToolbarStackedLabel text="Cabinet list" /> : <><DesignerToolbarStackedLabel text="Price & cart" /><span data-testid="tablet-running-total" className="font-serif text-sm font-bold text-[#1a2744]">${total.toFixed(2)}</span></> : paletteType === "closetparts" ? <DesignerToolbarStackedLabel text="MasterTrac List" /> : hidePrices ? <DesignerToolbarStackedLabel text="Cabinet list" /> : <DesignerToolbarStackedLabel text="Price & cart" />}
             </Button>
             <Button
               variant="outline"
@@ -19764,7 +19765,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               onClick={openOrCreateIsland}
               title={island ? "Edit island zone and choose the active placement face" : "Add an island zone and choose its placement face"}
             >
-              <Square className="mr-1.5 h-3.5 w-3.5" /> Island zone
+              <Square className="mr-1.5 h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="Island zone" />
             </Button>
             <Button
               variant="outline"
@@ -19774,7 +19775,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               onClick={() => setMoreSheetOpen(true)}
               title="Open more Designer tools"
             >
-              <MoreHorizontal className="mr-1.5 h-3.5 w-3.5" /> {isTabletWorkspace ? "More tools" : "More"}
+              <MoreHorizontal className="mr-1.5 h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text={isTabletWorkspace ? "More tools" : "More"} />
             </Button>
             <label className={`${isTabletWorkspace ? "hidden" : "hidden lg:inline-flex"} h-9 shrink-0 items-center rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground`}>
               <span className="mr-1.5 text-muted-foreground">Wall</span>
@@ -19855,7 +19856,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           disabled={placed.length === 0}
           onClick={() => setSaveSignal((n) => n + 1)}
         >
-          <Save className="h-3.5 w-3.5" /> {currentSavedDesignId != null ? "Update design" : "Save design"}
+          <Save className="h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text={currentSavedDesignId != null ? "Update design" : "Save design"} />
         </Button>
         {automaticSaveNotice.visible && automaticSaveAt != null && (
           <span
@@ -19935,10 +19936,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 className="inline-flex h-8 min-w-0 shrink-0 items-center gap-1 rounded-md border border-[#d4a75a] px-2 text-[11px] font-semibold text-[#765416] transition-colors hover:bg-[#fff8e8] disabled:opacity-60"
               >
                 <Ruler className="h-4 w-4 shrink-0" />
-                <span className="truncate">Auto-Design</span>
+                <DesignerToolbarStackedLabel text="Auto-Design" />
               </button>
               <label className="inline-flex min-w-0 items-center gap-1 text-[11px] text-[#765416]" data-testid="mobile-dishwasher-side-control" data-auto-design-dishwasher-side="true">
-                <span className="truncate">Dishwasher side</span>
+                <DesignerToolbarStackedLabel text="Dishwasher side" />
                 <select
                   aria-label="Dishwasher side"
                   className="h-8 min-w-0 max-w-[7.5rem] rounded-md border border-[#d4a75a] bg-white px-1 text-[11px] text-[#1a2744]"
@@ -21204,7 +21205,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           className={cn("hidden h-8 shrink-0 gap-1 lg:inline-flex", toolbarOverflowHidden.length === 0 && "lg:hidden")}
           onClick={() => setToolbarOverflowOpen((open) => !open)}
         >
-          <MoreHorizontal className="h-3.5 w-3.5" /> More tools
+          <MoreHorizontal className="h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="More tools" />
         </Button>
       </div>
       <div

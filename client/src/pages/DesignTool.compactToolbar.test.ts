@@ -20,10 +20,10 @@ describe("compact Designer top toolbar", () => {
     expect(toolbar).toContain('aria-label="Room layout"');
     expect(toolbar).toContain('aria-label="Peninsula Wizard"');
     expect(toolbar).toContain('aria-label="Materials & Parts"');
-    expect(toolbar).toContain('className="designer-toolbar-short-label">Plan</span>');
-    expect(toolbar).toContain('className="designer-toolbar-short-label">3D</span>');
-    expect(toolbar).toContain('className="designer-toolbar-short-label">Layout</span>');
-    expect(toolbar).toContain('className="designer-toolbar-short-label">Materials</span>');
+    expect(toolbar).toContain('className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Plan" /></span>');
+    expect(toolbar).toContain('className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="3D" /></span>');
+    expect(toolbar).toContain('className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Layout" /></span>');
+    expect(toolbar).toContain('className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Materials" /></span>');
     expect(toolbar).toContain('onClick={openPeninsulaWizard}');
     expect(toolbar).toContain('onClick={() => openMaterialsList()}');
     expect(toolbar).toContain('onClick={() => setLayoutStarterOpen(true)}');
@@ -56,10 +56,14 @@ describe("compact Designer top toolbar", () => {
 
     expect(linkStart).toBeGreaterThan(-1);
     expect(link).toContain('aria-label="Multi-Unit Builder"');
-    expect(link).toContain('className="designer-toolbar-full-label">Multi-Unit Builder</span>');
-    expect(link).toContain('className="designer-toolbar-short-label">Multi-Unit</span>');
+    expect(link).toContain('<DesignerToolbarStackedLabel text="Multi-Unit Builder" />');
+    expect(link).toContain('<DesignerToolbarStackedLabel text="Multi-Unit" />');
     expect(link).not.toContain("h-7");
     expect(css).toContain('a[data-testid="designer-multi-unit-builder-link"]');
     expect(css).toContain("height: 48px !important");
+    expect(css).toContain(".designer-toolbar-stacked-label");
+    expect(source).toContain('<DesignerToolbarStackedLabel text="Auto-Design" />');
+    expect(source).toContain('<DesignerToolbarStackedLabel text="Edit window" />');
+    expect(source).toContain('text={currentSavedDesignId != null ? "Update design" : "Save design"}');
   });
 });
