@@ -172,3 +172,57 @@ describe("Treasure Chest / Aurum Vault (Preston) composite sample in the 3D desi
     expect(render(WALL, PRESTON, TREASURE_CHEST_DOOR, TREASURE_CHEST_DRAWER).drawers).toHaveLength(0);
   });
 });
+
+// Live bug, Dec 18 2026: Aspen Charcoal / Carbon Frost (Preston 390012) is a
+// raised-panel Milestone composite, but the accepted 3D face is stored as
+// aspen-charcoal-ac-door-reference. The Milestone crop missed that copy, so
+// every wall door showed the sample's drawer across the top.
+describe("Aspen Charcoal (Preston) accepted composite sample in the 3D designer", () => {
+  const ASPEN_CHARCOAL_ACCEPTED = "/manus-storage/aspen-charcoal-ac-door-reference_c039c830.jpg";
+  const ASPEN_CHARCOAL_PROFILE = { distributorId: 180001, doorStyle: "Raised Panel", doorPanelType: "Raised Panel", panelConstruction: "raised" };
+  beforeEach(() => {
+    vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(((url: string) => {
+      const texture = new THREE.Texture();
+      texture.name = url;
+      return texture;
+    }) as THREE.TextureLoader["load"]);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["wall W3030", WALL, 2],
+    ["base B36", BASE, 2],
+  ] as const)("%s: doors show only the door band, never the sample's drawer", (_label, cabinet, doors) => {
+    const face = render(cabinet, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, null);
+    const photographed = face.doors.filter((door) => door.photo && door.map?.name === ASPEN_CHARCOAL_ACCEPTED);
+    expect(photographed).toHaveLength(doors);
+    for (const door of photographed) {
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.255);
+      expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("a wall cabinet still draws no drawer", () => {
+    expect(render(WALL, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, null).drawers).toHaveLength(0);
+  });
+
+  it("without a drawer photo, base drawers take only the sample's drawer band", () => {
+    const face = render(BASE, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, null);
+    expect(face.drawers).toHaveLength(2);
+    for (const drawer of face.drawers) {
+      expect(drawer.map?.name).toBe(ASPEN_CHARCOAL_ACCEPTED);
+      expect(photoRows(drawer.map!).bottom).toBeLessThanOrEqual(0.2 + 1e-9);
+    }
+  });
+
+  it("when the combined sample is also the drawer picture, drawers still show only the drawer band", () => {
+    const face = render(BASE, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, ASPEN_CHARCOAL_ACCEPTED);
+    expect(face.drawers).toHaveLength(2);
+    for (const drawer of face.drawers) {
+      expect(photoRows(drawer.map!).bottom).toBeLessThanOrEqual(0.2 + 1e-9);
+    }
+    for (const door of face.doors.filter((item) => item.photo)) {
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.255);
+    }
+  });
+});

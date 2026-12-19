@@ -53,10 +53,22 @@ export const PRESTON_COMPOSITE_SWATCH_MEDIA_IDS: readonly string[] = [
   "1785510786737_10279_c89fe895", // Treasure Chest / Aurum Vault (390009)
 ];
 
+/**
+ * Accepted copies of a Milestone drawer-over-door swatch whose stored filename
+ * is not the Milestone path and not a media-library id. Aspen Charcoal /
+ * Carbon Frost (390012) is the live case: the catalog sample is the Milestone
+ * composite, but the accepted 3D face is this reference photograph, so every
+ * wall door showed the sample's drawer until the copy was recognised.
+ */
+export const PRESTON_COMPOSITE_SWATCH_FILE_TOKENS: readonly string[] = [
+  "aspen-charcoal-ac-door-reference", // Aspen Charcoal / Carbon Frost (390012)
+];
+
 export function isPrestonCompositeSwatch(url: string | null | undefined): boolean {
   const value = url ?? "";
   if (/\/door-samples\/milestone\//i.test(value)) return true;
-  return PRESTON_COMPOSITE_SWATCH_MEDIA_IDS.some((id) => value.includes(`/media-library/${id}`));
+  if (PRESTON_COMPOSITE_SWATCH_MEDIA_IDS.some((id) => value.includes(`/media-library/${id}`))) return true;
+  return PRESTON_COMPOSITE_SWATCH_FILE_TOKENS.some((token) => value.includes(token));
 }
 
 /**
