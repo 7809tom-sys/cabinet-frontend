@@ -246,7 +246,7 @@ import { createPriceSafeToast, stripPriceText } from "@/lib/designerPriceVisibil
 import { DESIGNER_ROOM_FEATURE, designerRoomOffered } from "@shared/affiliateFeaturePublish";
 import { useAffiliateFeaturePublish } from "@/lib/useAffiliateFeaturePublish";
 import { cn } from "@/lib/utils";
-import { ToolbarOverflowGroup, useToolbarOverflow, type ToolbarOverflowGroupId } from "@/lib/toolbarOverflow";
+import { ToolbarOverflowGroup, ToolbarOverflowMenu, useToolbarOverflow, type ToolbarOverflowGroupId } from "@/lib/toolbarOverflow";
 import { AEF_PRINTED_GEOMETRY_MARKER } from "@shared/aefFramelessGeometry";
 import {
           PlacedCabinet, RoomData, DEFAULT_ROOM, DesignCabinet, type WallCabinetFitMeasure, type PeninsulaRun, type PeninsulaTurn, type PeninsulaDirection, type PeninsulaCabinetSide,
@@ -1118,10 +1118,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // layout with the always-open catalog column — owner preference.
   const isTabletWorkspace = !isMobile && isCompactWorkspace && tabletTier.tablet;
   const designerToolbarRef = useRef<HTMLDivElement>(null);
+  const toolbarMoreButtonRef = useRef<HTMLButtonElement>(null);
   const [toolbarOverflowMenu, setToolbarOverflowMenu] = useState<HTMLElement | null>(null);
   const [toolbarOverflowOpen, setToolbarOverflowOpen] = useState(false);
-  const toolbarOverflowHidden = useToolbarOverflow(designerToolbarRef, !isMobile && !isTabletWorkspace);
+  const toolbarOverflowHidden = useToolbarOverflow(designerToolbarRef, verified && !isMobile && !isTabletWorkspace);
   const toolbarParked = (id: ToolbarOverflowGroupId) => toolbarOverflowHidden.includes(id);
+  useEffect(() => {
+    if (toolbarOverflowHidden.length === 0) setToolbarOverflowOpen(false);
+  }, [toolbarOverflowHidden.length]);
   const isTabletPortrait = isTabletWorkspace && tabletTier.portrait;
   const insideTabletPreview = (() => {
     const flag = new URLSearchParams(search).get("tabletPreview");
@@ -19798,7 +19802,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               size="sm"
               data-testid="compact-workspace-more-trigger"
               className={`hidden lg:inline-flex shrink-0 ${isTabletWorkspace ? "h-10 min-w-11" : ""}`}
-              onClick={() => setMoreSheetOpen(true)}
+              onClick={() => setMoreSheetOpen((open) => !open)}
               title="Open more Designer tools"
             >
               <MoreHorizontal className="mr-1.5 h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text={isTabletWorkspace ? "More tools" : "More"} />
@@ -20080,7 +20084,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          {/* More button */}
           <button
             title="More options"
-            onClick={() => setMoreSheetOpen(true)}
+            aria-expanded={moreSheetOpen}
+            onClick={() => setMoreSheetOpen((open) => !open)}
             className="inline-flex items-center justify-center h-8 w-8 rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground hover:bg-muted"
           >
             <MoreHorizontal className="h-4 w-4" />
@@ -20252,10 +20257,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       <span className="flex-1 text-left">{showWallLayer ? "Hide wall cabinets" : "Show wall cabinets"}</span>
                       {showWallLayer && <Check className="h-3.5 w-3.5 text-[#1a2744]" />}
                     </button>
-                    <button onClick={() => { setMoreSheetOpen(false); setSaveSignal((n) => n + 1); }} disabled={placed.length === 0} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted disabled:opacity-50 transition-colors">
-                      <Save className="h-4 w-4 text-muted-foreground shrink-0" />
-                      <span className="flex-1 text-left">Save design</span>
-                    </button>
                     <span title={roomPlanLockTitle} className="block">
                     <button disabled={roomPlanLocked} onClick={() => { setMoreSheetOpen(false); setLayoutStarterOpen(true); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted disabled:opacity-50 transition-colors">
                       <LayoutGrid className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -20309,6 +20310,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 )}
                 {/* Quick-action rows */}
                 <div className="px-1 pb-1">
+	                  {!(isMobile || isTabletWorkspace) && (
 	                  <button
 	                    disabled={!canLoadInteractive3d || interactive3dLoading}
 	                    onClick={() => { setMoreSheetOpen(false); setTimeout(() => setViewMode("threeD"), 120); }}
@@ -20317,11 +20319,14 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     <Boxes className="h-4 w-4 text-muted-foreground shrink-0" />
 	                    <span className="flex-1 text-left">Interactive 3D Preview</span>
 	                  </button>
+	                  )}
+	                  {!(isMobile || isTabletWorkspace) && (
 	                  <button disabled={layoutLocked || roomType !== "kitchen"} onClick={() => { setMoreSheetOpen(false); openPeninsulaWizard(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted disabled:opacity-50 transition-colors">
 	                    <Wand2 className="h-4 w-4 text-muted-foreground shrink-0" />
 	                    <span className="flex-1 text-left">Peninsula Wizard</span>
 	                    <Badge variant="secondary" className="text-[10px]">fast layout</Badge>
 	                  </button>
+	                  )}
 	                  <button disabled={layoutLocked} onClick={autoFillActiveWall} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted disabled:opacity-50 transition-colors">
                     <Wand2 className="h-4 w-4 text-muted-foreground shrink-0" />
                     <span className="flex-1 text-left">{t("dt_sh_autofill_active")}</span>
@@ -20370,10 +20375,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                    <Download className="h-4 w-4 text-muted-foreground shrink-0" />
 	                    <span className="flex-1 text-left">Export Floor Plan image</span>
 	                  </button>
+	                  {!isTabletWorkspace && (
 	                  <button onClick={() => { setMoreSheetOpen(false); void exportFloorPlanPdf(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted transition-colors">
 	                    <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
 	                    <span className="flex-1 text-left">Export Floor Plan PDF</span>
 	                  </button>
+	                  )}
 	                  <div data-testid="mobile-peninsula-snap-feedback-setting" className="mx-2 my-1 flex items-center gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2.5">
 	                    <Compass className="h-4 w-4 shrink-0 text-muted-foreground" />
 	                    <div className="min-w-0 flex-1">
@@ -20387,11 +20394,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                      onCheckedChange={setShowPeninsulaCornerSnapFeedback}
 	                    />
 	                  </div>
+	                  {!isTabletWorkspace && (
 	                  <button onClick={() => { setMoreSheetOpen(false); openOrCreateIsland(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted transition-colors">
                     <Square className="h-4 w-4 text-muted-foreground shrink-0" />
                     <span className="flex-1 text-left">{t("dt_sh_island_zone")}</span>
                     {!!island && <Check className="h-3.5 w-3.5 text-[#1a2744]" />}
                   </button>
+	                  )}
                   <button onClick={() => { setMoreSheetOpen(false); setPonyWalls((prev) => [...prev, makePonyWall(room)]); toast.success("Pony wall added — drag to position, resize with handle"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted transition-colors">
                     <Columns3 className="h-4 w-4 text-muted-foreground shrink-0" />
                     <span className="flex-1 text-left">Add Pony Wall</span>
@@ -20416,6 +20425,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 {/* Save / open plans — the desktop Save toolbar is hidden on phones,
                     so surface it here. */}
                 <div className="px-1 pb-1">
+                  {!(isMobile || isTabletWorkspace) && (
                   <button
                     disabled={placed.length === 0}
                     onClick={() => { setMoreSheetOpen(false); setTimeout(() => setSaveSignal((n) => n + 1), 120); }}
@@ -20424,6 +20434,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     <Save className="h-4 w-4 text-muted-foreground shrink-0" />
                     <span className="flex-1 text-left">{t("dt_sh_save_plan")}</span>
                   </button>
+                  )}
                   <button
                     onClick={() => { setMoreSheetOpen(false); setTimeout(() => setLoadSignal((n) => n + 1), 120); }}
                     className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted transition-colors"
@@ -20475,6 +20486,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   {/* Flooring & Backsplash are now chosen from real Pelican
                       recommendations in the "Surfaces" palette tab (generic
                       swatch pickers removed). */}
+                  {!(isMobile || isTabletWorkspace) && (
                   <button
                     onClick={() => { setMoreSheetOpen(false); setPaletteType("surfaces"); setMobilePanel("catalog"); }}
                     className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-muted transition-colors"
@@ -20483,8 +20495,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     <span className="flex-1 text-left text-sm font-medium">Flooring, Backsplash &amp; Surfaces</span>
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </button>
+                  )}
 
                   {/* Hardware */}
+                  {!isMobile && (
                   <button
                     type="button"
                     data-testid="designer-more-handles"
@@ -20501,6 +20515,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     )}
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   </button>
+                  )}
 
                   {/* Trim */}
                   <button
@@ -20584,8 +20599,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 
                                 <div className="mx-3 my-1 border-t border-border" />
                 {/* Preview modes — mobile menu entry */}
+                {(!(isMobile || isTabletWorkspace) || activeStyle) && (
+                <>
                 <p className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Visualization</p>
                 <div className="px-1 pb-1">
+                  {!(isMobile || isTabletWorkspace) && (
                   <button
                     type="button"
                     disabled={placed.length === 0}
@@ -20595,6 +20613,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     <Eye className="h-5 w-5 shrink-0 text-[#1a2744]" />
                     <span className="font-medium">Interactive 3D Preview</span>
                   </button>
+                  )}
                   {/* The side panel that carries the compact sample door is a
                       closed drawer on a phone, so the comparison needs its own
                       entry here to stay reachable. */}
@@ -20611,6 +20630,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     </button>
                   ) : null}
                 </div>
+                </>
+                )}
                 {/* Keeps the sheet's original bottom padding now that the last
                     section is the Visualization row and not Start New Design. */}
                 <div className="pb-4" />
@@ -21027,7 +21048,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          )}
 
 	          <ToolbarOverflowGroup id="files" label="Saved designs & files" parked={toolbarParked("files")} menu={toolbarOverflowMenu}>
-	          <div className="h-5 w-px bg-border" />
+	          {!toolbarParked("files") && <div className="h-5 w-px bg-border" />}
 
           {/* Save / Load / Export */}
           <DesignActions
@@ -21085,7 +21106,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                });
 	              }
 	            }}
-	            onAutomaticSaveSuccess={(savedAt) => setAutomaticSaveAt(savedAt)}
+	            menuLayout={toolbarParked("files")}
+            onAutomaticSaveSuccess={(savedAt) => setAutomaticSaveAt(savedAt)}
 	            reportSaveTarget={(savedTo) => {
 	              // The server decided the store. Remember the design's own slug so
 	              // every later save and read stays in that store, and refresh the
@@ -21216,11 +21238,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           />
 	          </ToolbarOverflowGroup>
 	          <ToolbarOverflowGroup id="help" label="Help" parked={toolbarParked("help")} menu={toolbarOverflowMenu}>
-          <div className="h-5 w-px bg-border" />
+          {!toolbarParked("help") && <div className="h-5 w-px bg-border" />}
           <DesignHelp />
 	          </ToolbarOverflowGroup>
         </div>
         <Button
+          ref={toolbarMoreButtonRef}
           type="button"
           variant="outline"
           size="sm"
@@ -21234,15 +21257,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           <MoreHorizontal className="h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="More tools" />
         </Button>
       </div>
-      <div
-        id="desktop-toolbar-overflow-menu"
-        ref={setToolbarOverflowMenu}
-        data-testid="desktop-toolbar-overflow-menu"
-        className={cn(
-          "fixed z-[60] max-h-[70vh] w-72 overflow-y-auto rounded-md border border-border bg-popover p-2 text-popover-foreground shadow-lg",
-          (!toolbarOverflowOpen || toolbarOverflowHidden.length === 0) && "hidden",
-        )}
-        style={{ top: 56, right: 12 }}
+      <ToolbarOverflowMenu
+        open={toolbarOverflowOpen}
+        onOpenChange={setToolbarOverflowOpen}
+        triggerRef={toolbarMoreButtonRef}
+        menuRef={setToolbarOverflowMenu}
+        hidden={toolbarOverflowHidden.length === 0}
       />
 
       {showOptionalContactNudge && !verifiedName && !verifiedPhone && !canvasOnly && (

@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(new URL("./DesignTool.tsx", import.meta.url), "utf8");
+const source = readFileSync(
+  new URL("./DesignTool.tsx", import.meta.url),
+  "utf8",
+);
 
 /**
  * The More sheet is the menu the phone and tablet workspaces fold every
@@ -28,7 +31,6 @@ const MENU_ITEMS = [
   "Materials &amp; Parts",
   "Surfaces — flooring, countertops, backsplash, sinks",
   '{showWallLayer ? "Hide wall cabinets" : "Show wall cabinets"}',
-  ">Save design<",
   ">Room layout<",
   '{island ? "Edit island zone" : "Add island zone"}',
   "Drag 45° wall handle",
@@ -97,7 +99,10 @@ describe("Designer More tools menu order", () => {
     expect(sheet).not.toContain("Danger zone");
 
     // The row still runs the one authoritative reset transaction.
-    const row = sheet.slice(startNewAt, sheet.indexOf("{/* Appliance package by color */}"));
+    const row = sheet.slice(
+      startNewAt,
+      sheet.indexOf("{/* Appliance package by color */}"),
+    );
     expect(row).toContain("onClick={clearCurrentDesign}");
     expect(row).toContain('{t("dt_sh_start_new")}');
   });
@@ -109,9 +114,10 @@ describe("Designer More tools menu order", () => {
     // Start New Design first, then monotonically increasing positions.
     expect(positions[0]).toBeGreaterThan(-1);
     for (let index = 1; index < positions.length; index += 1) {
-      expect(positions[index], `${MENU_ITEMS[index]} must follow ${MENU_ITEMS[index - 1]}`).toBeGreaterThan(
-        positions[index - 1],
-      );
+      expect(
+        positions[index],
+        `${MENU_ITEMS[index]} must follow ${MENU_ITEMS[index - 1]}`,
+      ).toBeGreaterThan(positions[index - 1]);
     }
   });
 });
