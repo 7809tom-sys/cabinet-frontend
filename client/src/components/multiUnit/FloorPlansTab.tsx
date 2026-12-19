@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Building2, Calculator, DoorOpen, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
+import { ArrowUpRight, Bath, Building2, Calculator, DoorOpen, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { multiUnitApi } from "@/lib/multiUnitApi";
-import { formatNumber } from "@/lib/multiUnitUi";
-import { MULTI_UNIT_ROOM_TYPES } from "@shared/multiUnitBuilder";
+import {
+  formatNumber,
+  isBathroomDesignerRoomType,
+  multiUnitRoomDesignerLabel,
+  multiUnitRoomParam,
+} from "@/lib/multiUnitUi";
+import { MULTI_UNIT_ROOM_TYPES, defaultMultiUnitRoomsFor } from "@shared/multiUnitBuilder";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,28 +45,23 @@ type Plan = {
   sortOrder: number;
 };
 
-function designerRoomParam(roomType: string): string {
-  const value = roomType.toLowerCase();
-  if (value === "kitchen") return "kitchen";
-  if (value === "bathroom" || value === "vanity") return "bathroom";
-  if (value === "laundry") return "laundry";
-  if (value === "closets" || value === "closet") return "closet";
-  return "other";
-}
-
 function roomDesignerHref(projectId: number, room: Room): string {
   const params = new URLSearchParams();
   if (room.hasDesign && room.kitchenDesignId) params.set("load", String(room.kitchenDesignId));
   else params.set("new", "1");
   params.set("multiUnitProject", String(projectId));
   params.set("multiUnitRoom", String(room.id));
-  params.set("room", designerRoomParam(room.roomType));
+  params.set("room", multiUnitRoomParam(room.roomType));
   return `/design?${params.toString()}`;
 }
 
 export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Promise<unknown> }) {
   const { project, plans, permissions } = data;
   const isHotel = project.projectType === "hotel";
+  const isBathroomBuilder = project.projectType === "bathroom_builder";
+  const defaultRoomNames = defaultMultiUnitRoomsFor(project.projectType)
+    .map((room) => room.name)
+    .join(", ");
   const parentLabel = isHotel ? "Room type" : "Floor plan";
   const [planDialog, setPlanDialog] = useState<{ mode: "add" | "edit"; plan?: Plan } | null>(null);
   const [planName, setPlanName] = useState("");
@@ -166,7 +166,7 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
   };
   const openAddRoom = (plan: Plan) => {
     setRoomName("");
-    setRoomType(isHotel ? "Vanity" : "Kitchen");
+    setRoomType(isHotel ? "Vanity" : isBathroomBuilder ? "Bathroom" : "Kitchen");
     setRoomDialog({ mode: "add", plan });
   };
   const openEditRoom = (plan: Plan, room: Room) => {
@@ -232,6 +232,21 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
         </CardContent>
       </Card>
 
+      {isBathroomBuilder && (
+        <div
+          data-testid="bathroom-designer-integration-note"
+          className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950"
+        >
+          <Bath className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+          <div>
+            <p className="font-semibold">Uses the existing Bathroom Designer</p>
+            <p className="mt-1 leading-6 text-sky-900/80">
+              Bathroom and Vanity rooms on this plan open the same Bathroom Designer used across Cabinet Deals. Design the room once; its takeoff comes back into this Multi-Unit project.
+            </p>
+          </div>
+        </div>
+      )}
+
       {!permissions.canEditFloorPlans && (
         <div className="rounded-xl border border-stone-200 bg-stone-100/70 px-4 py-3 text-sm text-stone-700">
           Plans and room designs are locked at this stage. You can still open a saved room in the Designer to view it.
@@ -242,7 +257,9 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
         <div>
           <h2 className="font-serif text-2xl text-stone-900">{isHotel ? "Room types" : "Floor plans"}</h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-stone-600">
-            A floor plan is one apartment layout; a hotel room type works the same way. Design every room once, then save it to the project from the normal Designer.
+            {isBathroomBuilder
+              ? "A bathroom plan is one unit layout. Its Bathroom and Vanity rooms open the existing Bathroom Designer; design each room once, then save it to the project."
+              : "A floor plan is one apartment layout; a hotel room type works the same way. Design every room once, then save it to the project from the normal Designer."}
           </p>
         </div>
         {permissions.canEditFloorPlans && (
@@ -306,7 +323,9 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
                     <div key={room.id} className="flex flex-col gap-3 rounded-xl border border-stone-200 p-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
                         <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${room.hasDesign ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"}`}>
-                          <DoorOpen className="h-4 w-4" />
+                          {isBathroomDesignerRoomType(room.roomType)
+                            ? <Bath className="h-4 w-4" />
+                            : <DoorOpen className="h-4 w-4" />}
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -319,14 +338,16 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
                           <p className="mt-1 text-xs text-stone-500">
                             {room.hasDesign
                               ? `Saved ${new Date(room.designSavedAt!).toLocaleDateString()} · ${formatNumber(room.cabinetCodeCount)} master code${room.cabinetCodeCount === 1 ? "" : "s"}`
-                              : "Open the normal Designer to place the cabinets for this room."}
+                              : isBathroomDesignerRoomType(room.roomType)
+                                ? "Open the existing Bathroom Designer to lay out this bathroom."
+                                : "Open the normal Designer to place the cabinets for this room."}
                           </p>
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-2">
                         <Button asChild size="sm" variant={room.hasDesign ? "outline" : "default"}>
                           <a href={roomDesignerHref(project.id, room)}>
-                            {room.hasDesign ? "Open in Designer" : "Design room"}
+                            {multiUnitRoomDesignerLabel(room.roomType, room.hasDesign)}
                             <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
                           </a>
                         </Button>
@@ -372,13 +393,13 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
           <DialogHeader>
             <DialogTitle className="font-serif text-2xl">{planDialog?.mode === "edit" ? `Edit ${parentLabel.toLowerCase()}` : `Add ${parentLabel.toLowerCase()}`}</DialogTitle>
             <DialogDescription>
-              The unit count is how many apartments or hotel rooms use this exact plan. Every room in the plan shares that count.
+              The unit count is how many {isHotel ? "hotel rooms" : isBathroomBuilder ? "bathroom units" : "apartments"} use this exact plan. Every room in the plan shares that count.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             <div className="grid gap-2">
               <Label htmlFor="mu-plan-name">Name</Label>
-              <Input id="mu-plan-name" value={planName} onChange={(event) => setPlanName(event.target.value)} placeholder={isHotel ? "e.g. King Suite" : "e.g. Plan A — One bedroom"} autoFocus />
+              <Input id="mu-plan-name" value={planName} onChange={(event) => setPlanName(event.target.value)} placeholder={isHotel ? "e.g. King Suite" : isBathroomBuilder ? "e.g. Plan A — Two-bath unit" : "e.g. Plan A — One bedroom"} autoFocus />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
@@ -392,9 +413,7 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
             </div>
             {planDialog?.mode === "add" && (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
-                {isHotel
-                  ? "Starts with Bathroom, Vanity, Closets and Room furniture room designs."
-                  : "Starts with Kitchen, Bathroom, Laundry and Closets room designs."} Add or remove rooms after the plan is created.
+                Starts with {defaultRoomNames} room designs. Add or remove rooms after the plan is created.
               </p>
             )}
           </div>
