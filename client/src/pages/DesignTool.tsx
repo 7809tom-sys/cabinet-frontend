@@ -67,6 +67,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useIsMobile } from "@/hooks/useMobile";
 import { useDesignerImmersive, useTabletWorkspace } from "@/hooks/useTabletWorkspace";
 import { publishDesignerCanvasOnly, readDesignerCanvasOnly } from "@/hooks/useDesignerCanvasOnly";
+import { publishActiveDesigner } from "@/hooks/useActiveDesigner";
 import {
   browserFullscreenOwnsElement,
   canRequestBrowserFullscreen,
@@ -1616,6 +1617,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  }, [islandFace, islandPlacementMode]);
   const [islandAttributesOpen, setIslandAttributesOpen] = useState(false);
   const [autoDesignOpen, setAutoDesignOpen] = useState(false);
+  // Stays true after Auto-Design draws this kitchen, so the site header can keep
+  // naming Auto Designer after the questions close.
+  const [kitchenDrawnWithAutoDesign, setKitchenDrawnWithAutoDesign] = useState(false);
   // A faucet tap inside the questionnaire must not dismiss this dialog. The
   // faucet pop-up closes in the same click, and Radix then reports that click
   // as outside Auto-Design. The latch covers that handoff.
@@ -5590,6 +5594,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         promptAutoDesignSinkAfterBuild(builtSinkBase);
       }
     }
+    setKitchenDrawnWithAutoDesign(true);
     return { ok: true as const };
     }, [appliancePalette, autoDesignTallPicks, autoFillCabinets, autoFillCabinetsLoading, autoDesignAvailable, autoDesignBlockingPlacements.length, autoPanelCatalog, catalogFillers, dishwasherSidePreference, liveMasterCabinets, openings, placedRef, promptAutoDesignSinkAfterBuild, publishAutoDesignReport, refrigeratorSurroundCatalog, room, roomType, setCountertop, setOpenings, setPlaced, setRoom, startAutoDesignReportRun, tallCabPool, wallCabPool, wallCabPoolLoading]);
 
@@ -5614,6 +5619,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       setSinks([]);
       setSelectedSinkUid(null);
       setAutoDesignCornerStage(null);
+      setKitchenDrawnWithAutoDesign(false);
       return fail(message);
     };
     if (!stage) return fail("The measured appliance stage is no longer active. Start the Auto-Design build again from an empty plan.");
@@ -6010,6 +6016,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       reviewFindings.push(overRangeDefaultedFinding());
     }
     publishAutoDesignReport(reviewFindings);
+    setKitchenDrawnWithAutoDesign(true);
     return { ok: true as const };
   }, [announceFaucetWindowNotes, appliancePalette, catalogFillers, autoDesignCornerStage, openings, publishAutoDesignReport, room, setPlaced, setOpenings, sinks, startAutoDesignReportRun]);
   finishAutoDesignLayoutRef.current = completeAutoDesignLayout;
@@ -17279,6 +17286,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    potFillers,
 	    furniture,
     roomType,
+    drawnWithAutoDesign: kitchenDrawnWithAutoDesign,
     activeWall,
     layoutLocked,
     lockedWalls: Array.from(lockedWalls),
@@ -17576,6 +17584,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          if (Array.isArray(d.sinks)) setSinks(d.sinks);
 	          if (Array.isArray(d.potFillers)) setPotFillers(d.potFillers as PotFillerFixture[]);
 	          if (!Array.isArray(d.placed) && Array.isArray(d.furniture)) setFurniture(restoredFurniture(d.furniture));
+          if (d.drawnWithAutoDesign === true) setKitchenDrawnWithAutoDesign(true);
 	          if (d.roomType) {
 	            const restoredRoom = d.roomType as RoomType;
 	            setRoomType(restoredRoom);
@@ -18111,6 +18120,22 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       }
     };
   }, []);
+  // Tell the site header which designer is open. Auto-Design lives inside this
+  // same /design workspace, so the path alone cannot tell it from a hand-drawn kitchen.
+  const autoDesignActiveForHeader = roomType === "kitchen" && (
+    kitchenDrawnWithAutoDesign
+    || autoDesignOpen
+    || autoDesignCornerStage != null
+    || cabinetStylePopupPurpose === "auto-design"
+  );
+  useEffect(() => {
+    publishActiveDesigner({
+      roomType,
+      autoDesignActive: autoDesignActiveForHeader,
+      multiUnit: Boolean(multiUnitContext),
+    });
+    return () => publishActiveDesigner(null);
+  }, [autoDesignActiveForHeader, multiUnitContext, roomType]);
   // Entering/leaving canvas-only changes the stage's CSS box. The 3D renderer sizes
   // itself from a ResizeObserver on its mount, so the observer fires on its own —
   // but only after layout settles. One extra frame after the state commits keeps
@@ -18450,6 +18475,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setInteractive3dOpen(false);
     setRequestedThreeDPreview(false);
     setIslandAttributesOpen(false);
+    setKitchenDrawnWithAutoDesign(false);
     setIslandSeatingOverhangPrompt(null);
     setIslandCameraFocusRequest(null);
     setIslandPlacementPanelExpanded(false);

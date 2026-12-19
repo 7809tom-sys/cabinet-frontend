@@ -177,6 +177,14 @@
   width: auto;
 }
 
+/* Compact widths hide the shopping links, so the open designer is named here. */
+[data-testid="site-toolbar-active-designer"] {
+  min-width: 0;
+  max-width: 9.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 [data-designer-route="true"] [data-testid="site-toolbar-actions"] button,
 [data-designer-route="true"] [data-testid="site-toolbar-actions"] a {
   min-height: 2rem;

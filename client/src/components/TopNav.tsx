@@ -14,6 +14,8 @@ import { trpc } from "@/lib/trpc";
 import { useIsMobile } from "@/hooks/useMobile";
 import { useDesignerImmersive, useTabletWorkspace } from "@/hooks/useTabletWorkspace";
 import { useDesignerCanvasOnly } from "@/hooks/useDesignerCanvasOnly";
+import { useActiveDesigner } from "@/hooks/useActiveDesigner";
+import { resolveActiveDesigner } from "@/lib/activeDesigner";
 import {
   designerMobileCartCount,
   requestDesignerMobileCartOpen,
@@ -118,6 +120,8 @@ export function TopNav() {
   // Designer route. The flag comes from the Designer through a custom event,
   // because the header is rendered above it in the tree.
   const [designerCanvasOnly] = useDesignerCanvasOnly();
+  const publishedDesigner = useActiveDesigner();
+  const activeDesigner = resolveActiveDesigner(location.split("?")[0] || location, search, publishedDesigner);
   const [designCartCount, setDesignCartCount] = useState(designerMobileCartCount);
 
   useEffect(() => {
@@ -205,7 +209,13 @@ export function TopNav() {
   const currentAffiliate = affiliateBrand || affiliateBySlug;
 
   const isActive = (href: string) => location.startsWith(href);
-  const moreActive = [...visibleMoreLinks, ...PORTAL_LINKS].some((l) => isActive(l.href));
+  const designerSlotActive = Boolean(activeDesigner);
+  const designerSlotHref = activeDesigner?.href ?? "/design";
+  const designerSlotLabel = activeDesigner ? t(activeDesigner.labelKey) : t("nav_design_tool");
+  const moreActive = [...visibleMoreLinks, ...PORTAL_LINKS].some((l) => {
+    if (activeDesigner && (l.href === "/closet" || l.href === "/multi-unit-builder")) return false;
+    return isActive(l.href);
+  });
 
   // On affiliate pages, hide internal portals (Supplier Portal, Dealer Portal)
   const visiblePortalLinks = currentAffiliate
@@ -265,21 +275,38 @@ export function TopNav() {
           <ChatTrigger />
         </div>
 
+        {activeDesigner && (
+          <Link
+            href={designerSlotHref}
+            data-testid="site-toolbar-active-designer"
+            className="xl:hidden max-w-[9.5rem] truncate rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
+          >
+            {designerSlotLabel}
+          </Link>
+        )}
+
         {/* Desktop nav */}
         <nav data-testid="site-toolbar-navigation" className="hidden xl:flex items-center gap-0" aria-label={z("Shopping navigation")}>
-          {PRIMARY_LINKS.map((link) => (
+          {PRIMARY_LINKS.map((link) => {
+            const designerLink = link.href === "/design";
+            const href = designerLink ? designerSlotHref : link.href;
+            const label = designerLink ? designerSlotLabel : t(link.key);
+            const active = designerLink ? designerSlotActive || isActive(link.href) : isActive(link.href);
+            return (
             <Link
               key={link.href}
-              href={link.href}
+              href={href}
+              data-testid={designerLink ? "site-toolbar-designer-link" : undefined}
               className={`px-1 py-2 2xl:px-2.5 rounded-md xl:text-[13px] 2xl:text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
-                isActive(link.href)
+                active
                   ? "bg-primary/10 text-primary"
                   : "text-foreground/70 hover:text-foreground hover:bg-muted"
               }`}
             >
-              {t(link.key)}
+              {label}
             </Link>
-          ))}
+            );
+          })}
           <Link
             href="/hardware"
             className={`px-1 py-2 2xl:px-2.5 rounded-md xl:text-[13px] 2xl:text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
@@ -315,7 +342,7 @@ export function TopNav() {
                     href={link.href}
                     onClick={() => setMoreOpen(false)}
                     className={`block px-4 py-2 text-sm transition-colors ${
-                      isActive(link.href)
+                      isActive(link.href) && !(activeDesigner && (link.href === "/closet" || link.href === "/multi-unit-builder"))
                         ? "bg-primary/10 text-primary"
                         : "text-popover-foreground hover:bg-muted"
                     }`}
@@ -474,20 +501,28 @@ export function TopNav() {
       {mobileOpen && (
         <div className="xl:hidden border-t border-border bg-background slide-up">
           <nav className="container py-4 flex flex-col gap-1">
-            {visibleAllLinks.map((link) => (
+            {visibleAllLinks.map((link) => {
+              const designerLink = link.href === "/design";
+              const href = designerLink ? designerSlotHref : link.href;
+              const label = designerLink ? designerSlotLabel : t(link.key);
+              const active = designerLink
+                ? designerSlotActive || isActive(link.href)
+                : isActive(link.href) && !(activeDesigner && (link.href === "/closet" || link.href === "/multi-unit-builder"));
+              return (
               <Link
                 key={link.href}
-                href={link.href}
+                href={href}
                 onClick={() => setMobileOpen(false)}
                 className={`px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
-                  isActive(link.href)
+                  active
                     ? "bg-primary/10 text-primary"
                     : "text-foreground/70 hover:text-foreground hover:bg-muted"
                 }`}
               >
-                {t(link.key)}
+                {label}
               </Link>
-            ))}
+              );
+            })}
             <Link
               href="/hardware"
               onClick={() => setMobileOpen(false)}
