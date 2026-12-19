@@ -21199,12 +21199,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           </Dialog>
           <Button
             variant="outline"
-            size="icon"
+            size={toolbarParked("files") ? "sm" : "icon"}
             onClick={() => setCsvImportOpen(true)}
             title="Import parts list from 2020 Design CSV"
-            className="h-9 w-9 border-[#d4a75a]/60 text-[#1a2744] hover:bg-[#d4a75a]/10"
+            className={toolbarParked("files")
+              ? "h-8 w-full justify-start gap-2 border-[#d4a75a]/60 px-2 text-xs text-[#1a2744] hover:bg-[#d4a75a]/10"
+              : "h-9 w-9 border-[#d4a75a]/60 text-[#1a2744] hover:bg-[#d4a75a]/10"}
           >
             <FileText className="h-4 w-4" />
+            {toolbarParked("files") ? <span>Import 2020 Design CSV</span> : null}
           </Button>
           <CsvImportDialog open={csvImportOpen} onOpenChange={setCsvImportOpen} />
           <PlanImageImportDialog
