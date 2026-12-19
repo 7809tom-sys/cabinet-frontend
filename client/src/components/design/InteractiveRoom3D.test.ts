@@ -320,14 +320,15 @@ describe("source-measured Pelican bathroom fixtures", () => {
 });
 
 describe("embedded 3D workspace viewport", () => {
-  it("keeps kitchen details open but starts selected MasterTrac boards compact on tablets with a Details action", () => {
+  it("starts the selected-cabinet inspector collapsed and lets staff expand placement details", () => {
     const source = readFileSync(new URL("./InteractiveRoom3D.tsx", import.meta.url), "utf8");
     expect(source).toContain("selectedCabinetInspectorExpanded");
     expect(source).toContain('data-testid="three-d-cabinet-attributes-compact"');
     expect(source).toContain('data-testid="three-d-expand-cabinet-attributes"');
     expect(source).toContain('data-testid="three-d-collapse-cabinet-attributes"');
-    expect(source).toContain("const [selectedCabinetInspectorExpanded, setSelectedCabinetInspectorExpanded] = useState(true);");
-    expect(source).toContain('setSelectedCabinetInspectorExpanded(!(tabletOverlay && Boolean(masterTracProduct(selectedCabinet?.masterCode ?? ""))));');
+    expect(source).toContain("const [selectedCabinetInspectorExpanded, setSelectedCabinetInspectorExpanded] = useState(false);");
+    expect(source).toContain("setSelectedCabinetInspectorExpanded(false);");
+    expect(source).toContain("showSelectedCabinetTelemetry");
     expect(source).toContain('onClick={() => setSelectedCabinetInspectorExpanded(true)}');
   });
 });

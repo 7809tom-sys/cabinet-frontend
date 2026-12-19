@@ -86,7 +86,9 @@ describe("fresh room catalog onboarding", () => {
     expect(identityCount).toBe(1);
     expect(source).toContain("<SelectedCabinetDoorIdentity");
     expect(source.split("<SelectedCabinetDoorIdentity").length - 1).toBe(2);
-    expect(source).toContain('className="h-16 w-12 rounded border border-neutral-200 bg-white object-contain"');
+    expect(source).toContain("h-16 w-12 rounded border border-neutral-200 bg-white object-contain");
+    expect(source).toContain('className={compact ? "h-7 w-7 rounded border border-neutral-200 bg-white object-contain" : "h-16 w-12 rounded border border-neutral-200 bg-white object-contain"}');
+    expect(source).toContain("<SelectedCabinetDoorIdentity\n                    compact");
     expect(source).toContain('data-testid="selected-cabinet-door-distributor"');
     expect(source).toContain("text-[10px] leading-tight text-muted-foreground");
     expect(source).toContain("const activeStyleDistributorName = useMemo(");
