@@ -9,6 +9,7 @@ import { formatNumber, formatShortDate } from "@/lib/multiUnitUi";
 import {
   MULTI_UNIT_SAMPLE_STATUS_LABELS,
   MULTI_UNIT_STATUS_LABELS,
+  bathroomFixtureKindLabel,
   finishStandardLabel,
   type MultiUnitSampleStatus,
   type MultiUnitProjectStatus,
@@ -252,6 +253,11 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
                   {batch.isDefault && <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-900">Project finish</Badge>}
                   <Badge variant="secondary" className="bg-stone-100 text-stone-700">{batch.totalUnits} units</Badge>
                   <Badge variant="secondary" className="bg-stone-100 text-stone-700">{formatNumber(batch.totalCabinets)} cabinets</Badge>
+                  {batch.bathroomFixtureCount > 0 && (
+                    <Badge variant="secondary" className="bg-sky-50 text-sky-800">
+                      {formatNumber(batch.bathroomFixtureCount)} bathroom fixture{batch.bathroomFixtureCount === 1 ? "" : "s"}
+                    </Badge>
+                  )}
                 </div>
                 <CardDescription className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="inline-flex items-center gap-1.5">
@@ -386,7 +392,7 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
 
         <LaneCard
           title="Pelican container order"
-          subtitle="Backsplash, sink, faucet and flooring. Separate from the cabinet factories and ordered by the container load."
+          subtitle="Backsplash, sink, faucet, flooring and bathroom fixtures. Separate from the cabinet factories and ordered by the container load."
           accent="amber"
         >
           <div className="space-y-2">
@@ -423,6 +429,28 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
               </span>
             </div>
           </div>
+          {rollup.bathroomFixtures?.length > 0 && (
+            <div className="mt-3 border-t border-stone-100 pt-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-medium text-stone-900">Bathroom fixtures</p>
+                <span className="text-xs text-stone-500">{formatNumber(rollup.bathroomFixtureCount)} pcs total</span>
+              </div>
+              <ul className="mt-2 space-y-2">
+                {rollup.bathroomFixtures.map((fixture: any, index: number) => (
+                  <li key={`${fixture.kind}-${fixture.product?.id ?? fixture.product?.code ?? index}`} className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-stone-900">{fixture.product?.name ?? "Bathroom fixture"}</p>
+                      <p className="text-xs text-stone-500">
+                        {bathroomFixtureKindLabel(fixture.kind)}
+                        {fixture.product?.code ? ` · ${fixture.product.code}` : ""}
+                      </p>
+                    </div>
+                    <span className="text-right font-semibold tabular-nums text-stone-900">{formatNumber(fixture.quantity)} pcs</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="mt-3 text-xs leading-5 text-stone-500">
             Container count for Pelican items is confirmed by the supplier. It is not added to the cabinet container estimate.
           </p>

@@ -26,6 +26,7 @@ type Batch = {
   notes: string | null;
   allocations: Array<{ floorPlanId: number; units: number }>;
   totalUnits: number;
+  bathroomFixtureCount: number;
 };
 
 function prettyColorCode(code: string | null | undefined): string {
@@ -237,6 +238,11 @@ export function BatchesTab({ data, refetch }: { data: any; refetch: () => Promis
                       <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-900">
                         {batch.totalUnits} unit{batch.totalUnits === 1 ? "" : "s"}
                       </Badge>
+                      {batch.bathroomFixtureCount > 0 && (
+                        <Badge variant="secondary" className="bg-sky-50 text-sky-800">
+                          {batch.bathroomFixtureCount} bathroom fixture{batch.bathroomFixtureCount === 1 ? "" : "s"}
+                        </Badge>
+                      )}
                     </div>
                     <CardDescription className="mt-1">
                       {batch.totalUnits === 0 ? "No units assigned yet — override is saved but not in the order." : "Assigned units use this override."}

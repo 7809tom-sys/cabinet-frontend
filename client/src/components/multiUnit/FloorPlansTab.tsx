@@ -27,6 +27,7 @@ type Room = {
   designSavedAt: string | null;
   itemCount: number;
   cabinetCodeCount: number;
+  bathroomFixtureCount: number;
   sortOrder: number;
 };
 
@@ -39,6 +40,7 @@ type Plan = {
   designSavedAt: string | null;
   itemCount: number;
   cabinetCodeCount: number;
+  bathroomFixtureCount: number;
   designRoomCount: number;
   roomCount: number;
   rooms: Room[];
@@ -315,6 +317,11 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
                     <div className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500">
                       {formatNumber(plan.itemCount)} cabinets / unit
                     </div>
+                    {plan.bathroomFixtureCount > 0 && (
+                      <div className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                        {formatNumber(plan.bathroomFixtureCount)} bathroom fixture{plan.bathroomFixtureCount === 1 ? "" : "s"} / unit
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -334,6 +341,11 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
                             {room.hasDesign
                               ? <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{room.itemCount} cabinets / unit</Badge>
                               : <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">Not designed</Badge>}
+                            {room.bathroomFixtureCount > 0 && (
+                              <Badge variant="outline" className="border-sky-200 bg-sky-50 text-sky-800">
+                                {room.bathroomFixtureCount} fixture{room.bathroomFixtureCount === 1 ? "" : "s"} / unit
+                              </Badge>
+                            )}
                           </div>
                           <p className="mt-1 text-xs text-stone-500">
                             {room.hasDesign
