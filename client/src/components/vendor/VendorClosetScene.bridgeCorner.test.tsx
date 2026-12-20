@@ -91,4 +91,19 @@ describe("VendorClosetScene bridged 90° corners", () => {
     expect(studioBridgedCompanionWalls(design, "back").sort()).toEqual(["left", "right"]);
     unmount();
   });
+
+  it("keeps every 3D Bridge inside a slim real-world bounding box", async () => {
+    const design = autoBuildStudio({
+      mode: "closet", mount: "floor", finish: "Campari", wallWidthIn: 60, roomDepthIn: 108, roomHeightIn: 96,
+    }).design;
+    const { canvas, unmount } = await mountScene(switchStudioWall(design, "back"));
+    expect(Number(canvas.dataset.bridgeCount)).toBeGreaterThan(0);
+    expect(Number(canvas.dataset.bridgeMaxHeightIn)).toBeLessThanOrEqual(1.1);
+    expect(Number(canvas.dataset.bridgeMaxWidthIn)).toBeLessThanOrEqual(1.5);
+    expect(Number(canvas.dataset.bridgeMaxLengthIn)).toBeLessThanOrEqual(14);
+    expect(Number(canvas.dataset.bridgeMaxHeightIn)).toBeGreaterThan(0.75);
+    expect(Number(canvas.dataset.bridgeMaxWidthIn)).toBeLessThanOrEqual(0.7);
+    expect(Number(canvas.dataset.hangRailCount)).toBeGreaterThanOrEqual(2);
+    unmount();
+  });
 });

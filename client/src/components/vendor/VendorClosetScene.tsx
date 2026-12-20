@@ -5,7 +5,7 @@ import { ThreeDRendererHost } from "@/components/design/threeDRendererHost";
 import { ThreeDStartNotice } from "@/components/design/ThreeDStartNotice";
 import { useThreeDRendererRecovery } from "@/components/design/useThreeDRendererRecovery";
 import type { StudioDesign, StudioKind, StudioWall } from "@/lib/vendorClosetStudio";
-import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayCut, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCompanionTowerTransform, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioHardwareFinish, studioMountOffsetIn, studioPanelHeight, studioPullStyle, studioSnapShelfHeight, studioWidth } from "@/lib/vendorClosetStudio";
+import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayCut, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCompanionTowerTransform, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioHardwareFinish, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioPullStyle, studioSnapShelfHeight, studioWidth } from "@/lib/vendorClosetStudio";
 import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxFinishSwatchSrc, clozxHangRailBottomIn } from "@/lib/clozxCatalog";
 import { clozxBridgeColorHex, clozxCamBridgeForFinish } from "@/lib/clozxCamBridge";
 import { CLOSET_FRAME_PADDING, closetCabinetCorners, closetFitDistance, frameClosetStudioCamera, projectClosetPoint, type ClosetAabb, type ClosetCameraFrame, type ClosetCameraView } from "./closetStudioCamera";
@@ -35,23 +35,32 @@ function woodTexture(finish: StudioDesign["finish"]) {
   texture.anisotropy = 4; return texture;
 }
 
+/** Scene units are feet (`IN = 1/12`). Quest H-channel Bridge is a slim ~1/4" cap over a 3/4" shelf seam. */
+export const CLOSET_BRIDGE_INNER_HEIGHT_IN = 0.75;
+export const CLOSET_BRIDGE_FLANGE_IN = 0.06;
+export const CLOSET_BRIDGE_OUTER_HEIGHT_IN = CLOSET_BRIDGE_INNER_HEIGHT_IN + CLOSET_BRIDGE_FLANGE_IN * 2;
+export const CLOSET_BRIDGE_LIP_IN = 0.25;
+export const CLOSET_BRIDGE_WEB_IN = 0.08;
+export const CLOSET_BRIDGE_WIDTH_IN = CLOSET_BRIDGE_LIP_IN * 2 + CLOSET_BRIDGE_WEB_IN;
+
 /** Extruded H-channel: two 3/4" shelf pockets joined by a center web, length along +X. */
 function createBridgeHChannelGeometry(lengthIn: number) {
   const shape = new THREE.Shape();
-  const outer = 0.72;
-  const lip = 0.14;
-  const pocket = 0.4;
-  shape.moveTo(-outer, -pocket - lip);
-  shape.lineTo(outer, -pocket - lip);
+  const outer = (CLOSET_BRIDGE_WIDTH_IN / 2) * IN;
+  const web = (CLOSET_BRIDGE_WEB_IN / 2) * IN;
+  const pocket = (CLOSET_BRIDGE_INNER_HEIGHT_IN / 2) * IN;
+  const flange = CLOSET_BRIDGE_FLANGE_IN * IN;
+  shape.moveTo(-outer, -pocket - flange);
+  shape.lineTo(outer, -pocket - flange);
   shape.lineTo(outer, -pocket);
-  shape.lineTo(lip, -pocket);
-  shape.lineTo(lip, pocket);
+  shape.lineTo(web, -pocket);
+  shape.lineTo(web, pocket);
   shape.lineTo(outer, pocket);
-  shape.lineTo(outer, pocket + lip);
-  shape.lineTo(-outer, pocket + lip);
+  shape.lineTo(outer, pocket + flange);
+  shape.lineTo(-outer, pocket + flange);
   shape.lineTo(-outer, pocket);
-  shape.lineTo(-lip, pocket);
-  shape.lineTo(-lip, -pocket);
+  shape.lineTo(-web, pocket);
+  shape.lineTo(-web, -pocket);
   shape.lineTo(-outer, -pocket);
   shape.closePath();
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: lengthIn * IN, bevelEnabled: false, curveSegments: 1 });
@@ -338,11 +347,17 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     const decorGroups: THREE.Group[] = [];
     decorGroupsRef.current = decorGroups;
     let cursor = 0;
+    const omitStartUpright = studioOmitsCornerUpright(design, design.wall, "start");
+    const omitEndUpright = studioOmitsCornerUpright(design, design.wall, "end");
     for (let index = 0; index < design.bays.length; index++) {
       const bay = design.bays[index];
-      box(0.75, panelHeight, depth, cursor + 0.375, panelHeight / 2 + (studioMountOffsetIn(design)), depth / 2, boardMat);
-      box(bay.widthIn, 0.75, depth, cursor + 0.75 + bay.widthIn / 2, fixedBottom + 0.375 + (studioMountOffsetIn(design)), depth / 2, boardMat);
-      box(bay.widthIn, 0.75, depth, cursor + 0.75 + bay.widthIn / 2, fixedTop + 0.375 + (studioMountOffsetIn(design)), depth / 2, boardMat);
+      const shelfLeadIn = index === 0 && omitStartUpright ? 0 : 0.75;
+      const shelfTrail = index === design.bays.length - 1 && omitEndUpright ? 0.75 : 0;
+      const shelfWidth = bay.widthIn + (index === 0 && omitStartUpright ? 0.75 : 0) + shelfTrail;
+      const shelfMid = cursor + shelfLeadIn + shelfWidth / 2;
+      if (!(index === 0 && omitStartUpright)) box(0.75, panelHeight, depth, cursor + 0.375, panelHeight / 2 + (studioMountOffsetIn(design)), depth / 2, boardMat);
+      box(shelfWidth, 0.75, depth, shelfMid, fixedBottom + 0.375 + (studioMountOffsetIn(design)), depth / 2, boardMat);
+      box(shelfWidth, 0.75, depth, shelfMid, fixedTop + 0.375 + (studioMountOffsetIn(design)), depth / 2, boardMat);
       // Field-cut authority covers straight fixed/adjustable shelves only; no shortened cleat is implied.
       if (!studioBayCut(bay)) {
         const cleat = box(bay.widthIn, 5.5, 0.75, cursor + 0.75 + bay.widthIn / 2, panelHeight - 3 + (studioMountOffsetIn(design)), -0.14, edgeMat);
@@ -351,7 +366,7 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
       const cx = cursor + 0.75 + bay.widthIn / 2;
       for (const item of bay.items) {
         const bottom = item.bottomIn + (studioMountOffsetIn(design));
-        if (item.kind === "shelf") box(bay.widthIn, 0.75, depth, cx, bottom + 0.375, depth / 2, boardMat);
+        if (item.kind === "shelf") box(shelfWidth, 0.75, depth, shelfMid, bottom + 0.375, depth / 2, boardMat);
         else if (item.kind === "shoe") {
           // The front low edge stays at the selected elevation. This owner-approved pitch is illustrative, not a supplier fit/attachment claim.
           const shoeDepth = depth * 0.94;
@@ -434,14 +449,21 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
       targets.push(hit); activeTowerParts.add(hit);
       cursor += bay.widthIn + 0.75;
     }
-    if (design.bays.length) box(0.75, panelHeight, depth, cursor + 0.375, panelHeight / 2 + (studioMountOffsetIn(design)), depth / 2, boardMat);
-    if (design.bays.length && design.mount !== "cleat") {
+    if (design.bays.length && !omitEndUpright) box(0.75, panelHeight, depth, cursor + 0.375, panelHeight / 2 + (studioMountOffsetIn(design)), depth / 2, boardMat);
+    const coverCapMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, metalness: 0.42, roughness: 0.32 });
+    const addHangRail = (parent: THREE.Group, widthIn: number, xIn: number) => {
+      if (design.mount === "cleat" || widthIn <= 0) return;
       const railBottom = clozxHangRailBottomIn(panelHeight) + studioMountOffsetIn(design);
-      const rail = box(Math.max(cursor, 12), 1.15, 0.55, cursor / 2, railBottom + 0.55, -0.18, metalMat);
-      rail.userData = { clozxWallTrack: true, coverCap: true, railBottomIn: railBottom };
-      const cap = box(Math.max(cursor, 12), 0.35, 0.7, cursor / 2, railBottom + 1.2, -0.12, new THREE.MeshStandardMaterial({ color: 0xd9dde0, metalness: 0.35, roughness: 0.4 }));
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(widthIn * IN, 1.7 * IN, 0.95 * IN), metalMat);
+      rail.position.set(xIn * IN, (railBottom + 0.7) * IN, -0.08 * IN);
+      rail.userData = { clozxWallTrack: true, railBottomIn: railBottom, hangRailBelowTopIn: 3.875 };
+      parent.add(rail);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(widthIn * IN, 0.55 * IN, 1.1 * IN), coverCapMat);
+      cap.position.set(xIn * IN, (railBottom + 1.55) * IN, -0.02 * IN);
       cap.userData = { clozxCoverCap: true };
-    }
+      parent.add(cap);
+    };
+    if (design.bays.length) addHangRail(activeTowerParts, Math.max(cursor, 12), cursor / 2);
     if (design.bays.length && design.mount !== "hanging") {
       const toe = box(Math.max(cursor, 12), CLOZX_TOE_KICK_HEIGHT_IN, CLOZX_TOE_KICK_DEPTH_IN, cursor / 2, CLOZX_TOE_KICK_HEIGHT_IN / 2, depth - CLOZX_TOE_KICK_DEPTH_IN / 2, edgeMat);
       toe.userData = { clozxToeKick: true, heightIn: CLOZX_TOE_KICK_HEIGHT_IN, depthIn: CLOZX_TOE_KICK_DEPTH_IN };
@@ -470,17 +492,34 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
       const panelY = panelHeight / 2 + (studioMountOffsetIn(design));
       const shelfY = (value: number) => value + 0.375 + (studioMountOffsetIn(design));
       const upright = (position: number) => add(0.75, panelHeight, depth, position + 0.375, panelY, depth / 2);
-      upright(cursorIn);
-      for (const bay of bays) {
-        const mid = cursorIn + 0.75 + bay.widthIn / 2;
-        add(bay.widthIn, 0.75, depth, mid, shelfY(fixedBottom), depth / 2);
-        add(bay.widthIn, 0.75, depth, mid, shelfY(fixedTop), depth / 2);
-        for (const item of bay.items) if (item.kind === "shelf") add(bay.widthIn, 0.75, depth, mid, shelfY(item.bottomIn), depth / 2);
+      const omitStart = studioOmitsCornerUpright(design, wallId, "start");
+      const omitEnd = studioOmitsCornerUpright(design, wallId, "end");
+      if (!omitStart) upright(cursorIn);
+      bays.forEach((bay, index) => {
+        const shelfLeadIn = index === 0 && omitStart ? 0 : 0.75;
+        const shelfTrail = index === bays.length - 1 && omitEnd ? 0.75 : 0;
+        const shelfWidth = bay.widthIn + (index === 0 && omitStart ? 0.75 : 0) + shelfTrail;
+        const mid = cursorIn + shelfLeadIn + shelfWidth / 2;
+        add(shelfWidth, 0.75, depth, mid, shelfY(fixedBottom), depth / 2);
+        add(shelfWidth, 0.75, depth, mid, shelfY(fixedTop), depth / 2);
+        for (const item of bay.items) if (item.kind === "shelf") add(shelfWidth, 0.75, depth, mid, shelfY(item.bottomIn), depth / 2);
         cursorIn += bay.widthIn + 0.75;
-      }
+      });
       // The trailing upright closes the run at the same width the active tower has. Placing it one
       // bay-pitch short drew it over the last bay's edge and left the run 0.75 in narrow.
-      upright(cursorIn);
+      if (!omitEnd) upright(cursorIn);
+      if (design.mount !== "cleat") {
+        const railBottom = clozxHangRailBottomIn(panelHeight) + studioMountOffsetIn(design);
+        const runWidth = Math.max(cursorIn - run.xMin, 12);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(runWidth * IN, 1.7 * IN, 0.95 * IN), metalMat);
+        rail.position.set((run.xMin + runWidth / 2) * IN, (railBottom + 0.7) * IN, -0.08 * IN);
+        rail.userData = { clozxWallTrack: true, companionRail: true, railBottomIn: railBottom };
+        group.add(rail);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(runWidth * IN, 0.55 * IN, 1.1 * IN), coverCapMat);
+        cap.position.set((run.xMin + runWidth / 2) * IN, (railBottom + 1.55) * IN, -0.02 * IN);
+        cap.userData = { clozxCoverCap: true, companionRail: true };
+        group.add(cap);
+      }
       companion.add(group);
     };
     // The active run is drawn in the canonical frame for every wall, so it is never rotated into the
@@ -500,14 +539,14 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
       const dz = end.z - start.z;
       const lengthIn = Math.hypot(dx, dz) || corner.depthIn;
       for (const elevationIn of corner.elevationsIn) {
-        const geometry = createBridgeHChannelGeometry(lengthIn);
+        const geometry = createBridgeHChannelGeometry(Math.min(lengthIn, corner.depthIn));
         const mesh = new THREE.Mesh(geometry, bridgeMat);
         mesh.position.set(((start.x + end.x) / 2) * IN, (elevationIn + 0.375 + studioMountOffsetIn(design)) * IN, ((start.z + end.z) / 2) * IN);
         mesh.rotation.y = Math.atan2(dz, dx);
         mesh.castShadow = false; mesh.receiveShadow = false;
         mesh.userData = {
           clozxBridgeConnector: true, seatedOnShelf: true, cornerId: corner.cornerId, elevationIn,
-          bridgeColor: corner.bridgeColor, camColor: corner.camColor, lengthIn, depthIn: corner.depthIn,
+          bridgeColor: corner.bridgeColor, camColor: corner.camColor, lengthIn: Math.min(lengthIn, corner.depthIn), depthIn: corner.depthIn,
         };
         bridgeGroup.add(mesh);
       }
@@ -542,6 +581,21 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     dataset.bridgeCount = String(bridgeGroup.children.length);
     dataset.bridgeColor = bridgeColors.bridgeColor;
     dataset.camColor = bridgeColors.camColor;
+    let bridgeMaxHeightIn = 0, bridgeMaxWidthIn = 0, bridgeMaxLengthIn = 0;
+    for (const child of bridgeGroup.children) {
+      const bounds = new THREE.Box3().setFromObject(child);
+      if (bounds.isEmpty()) continue;
+      const sizeX = (bounds.max.x - bounds.min.x) / IN;
+      const sizeY = (bounds.max.y - bounds.min.y) / IN;
+      const sizeZ = (bounds.max.z - bounds.min.z) / IN;
+      bridgeMaxHeightIn = Math.max(bridgeMaxHeightIn, sizeY);
+      bridgeMaxWidthIn = Math.max(bridgeMaxWidthIn, Math.min(sizeX, sizeZ));
+      bridgeMaxLengthIn = Math.max(bridgeMaxLengthIn, Math.max(sizeX, sizeZ));
+    }
+    dataset.bridgeMaxHeightIn = String(round(bridgeMaxHeightIn));
+    dataset.bridgeMaxWidthIn = String(round(bridgeMaxWidthIn));
+    dataset.bridgeMaxLengthIn = String(round(bridgeMaxLengthIn));
+    dataset.hangRailCount = String(activeTowerParts.children.filter((child) => child.userData.clozxWallTrack).length + companion.children.reduce((sum, group) => sum + group.children.filter((child) => child.userData.clozxWallTrack).length, 0));
     if (hasCompanion) {
       dataset.companionBackFt = String(round(companionBounds.min.z));
       dataset.companionFrontFt = String(round(companionBounds.max.z));
@@ -742,7 +796,7 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
           lightShadow.map = null;
         }
       });
-      for (const material of [oak, seamMaterial, wall.material, baseboard.material, boardMat, edgeMat, metalMat, shoeMat, brass, basketLinerMat, basketFrameMat, hintMat, hitMat, bridgeMat, ...decorMaterialList, ...shakerMaterials]) {
+      for (const material of [oak, seamMaterial, wall.material, baseboard.material, boardMat, edgeMat, metalMat, shoeMat, brass, basketLinerMat, basketFrameMat, hintMat, hitMat, bridgeMat, coverCapMat, ...decorMaterialList, ...shakerMaterials]) {
         if (Array.isArray(material)) material.forEach((mat) => mat.dispose()); else material.dispose();
       }
       texture.dispose(); renderer.renderLists.dispose();

@@ -37,7 +37,7 @@ describe("isolated vendor Closet Studio", () => {
     const rightView = switchStudioWall(backAgain, "right");
     expect(studioCornerShelvesForWall(rightView, "right")).toEqual([]);
     expect(studioTakeoff(rightView).lines.some((line) => /CORNER|REVOLVE|CONTINUOUS-CURVED/i.test(line.sku))).toBe(false);
-    expect(studioTakeoff(backAgain).lines.filter((line) => line.section === "panel").reduce((sum, line) => sum + line.qty, 0)).toBe(4);
+    expect(studioTakeoff(backAgain).lines.filter((line) => line.section === "panel").reduce((sum, line) => sum + line.qty, 0)).toBe(3);
     expect(restoreStudioDesign(JSON.stringify(backAgain))).toEqual(backAgain);
 
     const legacy = { version: 1, mode: "closet", mount: "floor", finish: "White Velvet", wall: "left", wallWidthIn: 120, roomDepthIn: 96, bays: [{ id: "legacy-bay", widthIn: 24, items: [{ id: "legacy-shelf", kind: "shelf", bottomIn: 38 }] }] };
@@ -303,7 +303,7 @@ describe("isolated vendor Closet Studio", () => {
   it("rejects unsupported stock, under-planning-width cuts, and cuts in bays that hold unverified drawer or shoe fit", () => {
     const base = createStudioDesign();
     expect(configureStudioBayCut(base, 0, 24, 24.25).ok).toBe(false);
-    expect(configureStudioBayCut(base, 0, 24, 11.75).ok).toBe(false);
+    expect(configureStudioBayCut(base, 0, 24, 8.75).ok).toBe(false);
     expect(configureStudioBayCut(base, 0, 23 as 12 | 18 | 24 | 30 | 36 | 42, 22.5).ok).toBe(false);
     expect(configureStudioBayCut({ ...base, mount: "hanging" }, 0, 24, 22.5).ok).toBe(false);
 

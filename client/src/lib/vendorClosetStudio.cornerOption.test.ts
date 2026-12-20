@@ -4,7 +4,7 @@ import {
   AUTO_LONG_HANG_MIN_BAY_IN, AUTO_SIDE_SECTION_BRIDGES_GUIDE_RANGE, AUTO_SIDE_SECTION_MAX_IN, AUTO_SIDE_SECTION_START_IN,
   autoBuildStudio, autoBuildStudioFromAnswers, fillerTowerSpecs, MODE_AUTO_BUILD_DEFAULTS,
   restoreStudioDesign, studioBays, studioCornerOption, studioCornerShelves, studioCornerShelvesForWall, studioFixedTop,
-  studioItemHeight, studioPanelHeight, studioTakeoff, studioTowerFootprint, STUDIO_CORNER_WALK_IN_MIN_DEPTH_IN, STUDIO_GUIDED_DEFAULTS,
+  studioBayBlocksDrawers, studioItemHeight, studioPanelHeight, studioTakeoff, studioTowerFootprint, STUDIO_CORNER_WALK_IN_MIN_DEPTH_IN, STUDIO_GUIDED_DEFAULTS,
   STUDIO_GUIDED_ROOM_DEFAULTS, STUDIO_STOCK_WIDTHS, STUDIO_WALLS, switchStudioWall,
   type StudioAutoBuildInput, type StudioDesign, type StudioWall,
 } from "./vendorClosetStudio";
@@ -247,15 +247,21 @@ describe("guide rules: walk-in section layout", () => {
     expect(studioCornerShelves(design)).toEqual([]);
     const bays = studioBays(design, "back");
     expect(bays.length).toBeGreaterThanOrEqual(3);
-    expect(bays.some((bay) => bay.items.some((item) => item.kind === "drawer"))).toBe(true);
+    const drawerBay = bays.findIndex((bay) => bay.items.some((item) => item.kind === "drawer"));
+    const drawersAnywhere = STUDIO_WALLS.some((wall) => studioBays(design, wall).some((bay) => bay.items.some((item) => item.kind === "drawer")));
+    expect(drawersAnywhere).toBe(true);
+    if (drawerBay >= 0) expect(drawerBay).toBeGreaterThan(0);
   });
 
-  it("keeps the drawer bank on the back wall even when that wall has only two bays", () => {
-    // A two-bay wall has no middle bay; the nearest-to-centre bay takes the bank rather than the
-    // bank moving off the back wall entirely.
+  it("keeps drawers out of the 18 in corner zone even when the back wall has only two bays", () => {
     const design = build({ wallWidthIn: 120, roomDepthIn: 108, cornerShelves: true }).design;
-    const backHasDrawer = studioBays(design, "back").some((bay) => bay.items.some((item) => item.kind === "drawer"));
-    expect(backHasDrawer).toBe(true);
+    const drawersAnywhere = STUDIO_WALLS.some((wall) => studioBays(design, wall).some((bay) => bay.items.some((item) => item.kind === "drawer")));
+    expect(drawersAnywhere).toBe(true);
+    for (const wall of STUDIO_WALLS) {
+      studioBays(design, wall).forEach((bay, index) => {
+        if (bay.items.some((item) => item.kind === "drawer")) expect(studioBayBlocksDrawers(design, wall, index)).toBe(false);
+      });
+    }
   });
 });
 

@@ -3,8 +3,9 @@ import { CLOZX_PARTS } from "./clozxCatalog";
 import { clozxBridgeSku, clozxCamBridgeForFinish } from "./clozxCamBridge";
 import {
   addStudioBay, autoBuildStudio, createStudioDesign, restoreStudioDesign, snapStudioPart, studioBays,
-  studioBridgeConnectorCount, studioBridgeSeam, studioBridgedCorners, studioCornerShelves, studioTakeoff,
-  studioTowerFootprint, switchStudioWall, type StudioDesign,
+  studioBayBlocksDrawers, studioBridgeConnectorCount, studioBridgeSeam, studioBridgedCorners, studioCornerShelves, studioTakeoff,
+  studioTowerFootprint, switchStudioWall, ensureStudioBridgedCorners, setStudioPartitionCode, studioPanelHeight,
+  STUDIO_CORNER_DRAWER_CLEARANCE_IN, STUDIO_WALLS, studioOmitsCornerUpright, type StudioDesign,
 } from "./vendorClosetStudio";
 
 const walkIn = (overrides: Partial<Parameters<typeof autoBuildStudio>[0]> = {}) => autoBuildStudio({
@@ -94,5 +95,63 @@ describe("Quest CLOzX bridged 90° corners", () => {
     // Fixed top and bottom always meet; the unmatched 38 vs 46 adjustable shelves do not add a third connector.
     expect(corners[0].elevationsIn.length).toBeGreaterThanOrEqual(2);
     expect(restoreStudioDesign(JSON.stringify(design))).toEqual(design);
+  });
+
+  it("auto-places a bridged L or U corner as soon as the walk-in walls meet", () => {
+    const blank = { ...createStudioDesign(), wallWidthIn: 120, roomDepthIn: 108, roomHeightIn: 96 };
+    const placed = ensureStudioBridgedCorners(blank);
+    expect(studioBays(placed, "left").length).toBeGreaterThan(0);
+    expect(studioBays(placed, "right").length).toBeGreaterThan(0);
+    expect(studioBridgedCorners(placed).map((corner) => corner.cornerId).sort()).toEqual(["back-left", "back-right"]);
+    expect(studioBridgeConnectorCount(placed)).toBeGreaterThan(0);
+    expect(studioTakeoff(placed).lines.some((line) => /BRIDGE/i.test(line.sku))).toBe(true);
+    expect(studioOmitsCornerUpright(placed, "left", "start")).toBe(true);
+    expect(studioOmitsCornerUpright(placed, "back", "start")).toBe(false);
+  });
+
+  it("never puts drawers in a bay that starts inside the 18 in corner clearance", () => {
+    expect(STUDIO_CORNER_DRAWER_CLEARANCE_IN).toBe(18);
+    for (const room of [{ wallWidthIn: 60, roomDepthIn: 108 }, { wallWidthIn: 120, roomDepthIn: 108 }]) {
+      const { design } = autoBuildStudio({ mode: "closet", mount: "floor", finish: "Campari", roomHeightIn: 96, ...room });
+      for (const wall of STUDIO_WALLS) {
+        studioBays(design, wall).forEach((bay, index) => {
+          if (!bay.items.some((item) => item.kind === "drawer")) return;
+          expect(studioBayBlocksDrawers(design, wall, index), `${room.wallWidthIn}x${room.roomDepthIn} ${wall} bay ${index}`).toBe(false);
+        });
+      }
+    }
+  });
+
+  it("updates partition height, 3D panel size, and the P-code material SKU together", () => {
+    const design = uShape();
+    const shorter = setStudioPartitionCode(design, "P_48");
+    expect(shorter.ok).toBe(true);
+    if (!shorter.ok) return;
+    expect(studioPanelHeight(shorter.design)).toBe(47.375);
+    expect(studioTakeoff(shorter.design).lines.some((line) => line.sku.includes("47375") && line.section === "panel")).toBe(true);
+    expect(studioBridgeConnectorCount(shorter.design)).toBeGreaterThan(0);
+  });
+
+  it("counts Quest installation hardware and keeps unpublished prices at $0 dealer quote", () => {
+    const design = uShape();
+    const bill = studioTakeoff(design);
+    const partitions = STUDIO_WALLS.reduce((sum, wall) => {
+      const bays = studioBays(design, wall);
+      if (!bays.length) return sum;
+      return sum + bays.length + 1 - (studioOmitsCornerUpright(design, wall, "start") ? 1 : 0) - (studioOmitsCornerUpright(design, wall, "end") ? 1 : 0);
+    }, 0);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-WALL-TRACK")?.qty).toBeGreaterThan(0);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-WALL-TRACK-CAP")?.qty).toBeGreaterThan(0);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-PANEL-HANGER-L")?.qty).toBe(partitions);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-PANEL-HANGER-R")?.qty).toBe(partitions);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-EURO-SCREW-5MM")?.qty).toBe(partitions * 2);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-CAM-LOCK-WHITE")?.qty).toBeGreaterThan(0);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-CONNECTOR-DOWEL")?.qty).toBe(bill.lines.find((line) => line.sku === "CLOZX-CAM-LOCK-WHITE")?.qty);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-SHELF-PIN-5MM")?.qty).toBeGreaterThan(0);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-TOE-KICK-CLEAT")?.qty).toBeGreaterThan(0);
+    for (const sku of ["CLOZX-PANEL-HANGER-L", "CLOZX-CAM-LOCK-WHITE", "CLOZX-SHELF-PIN-5MM", "CLOZX-TOE-KICK-CLEAT"]) {
+      expect(bill.lines.find((line) => line.sku === sku)?.unitUsd).toBe(0);
+      expect(bill.lines.find((line) => line.sku === sku)?.packNote).toMatch(/Quest dealer quote/);
+    }
   });
 });
