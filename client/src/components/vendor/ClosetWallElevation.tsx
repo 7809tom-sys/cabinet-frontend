@@ -193,7 +193,7 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
         const atStart = wall === "back" || wall === "front" ? shelf.cornerId.endsWith("left") : shelf.cornerId.startsWith("back");
         const from = atStart ? 0 : lengthIn - shelf.nominalFootprintIn;
         return <g key={shelf.id} data-item="corner-shelf"><rect x={x(from)} y={y(shelf.elevationIn + 0.75)} width={shelf.nominalFootprintIn * SCALE} height={Math.max(2.5, 0.75 * SCALE)} fill={fill} fillOpacity="0.7" stroke="#8e8576" strokeDasharray="5 3" />
-          <text x={x(from + shelf.nominalFootprintIn / 2)} y={y(shelf.elevationIn + 0.75) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>corner {inches(shelf.elevationIn)}</text></g>;
+          <text x={x(from + shelf.nominalFootprintIn / 2)} y={y(shelf.elevationIn + 0.75) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{(shelf.kind ?? "curvedShelf") === "revolve" ? "Revolve" : (shelf.kind ?? "curvedShelf") === "continuousCurved" ? "cont. curve" : "corner"} {inches(shelf.elevationIn)}</text></g>;
       })}
       {/* Total used vs wall length. A side run starts at `startIn`, and the shared-corner offset and
           the corner shelves are accounted for separately rather than reported as planning gaps. */}

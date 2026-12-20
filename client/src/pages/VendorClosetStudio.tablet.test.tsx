@@ -213,6 +213,7 @@ describe("Closet Studio tablet workspace", () => {
     expect(within(cut).getByRole("combobox", { name: "Cut-to-fit stock shelf width" })).toBeTruthy();
     const measured = within(cut).getByRole("spinbutton", { name: "Installed clear shelf width in inches" });
     fireEvent.change(measured, { target: { value: "22.5" } });
+    fireEvent.click(within(cut).getByRole("checkbox", { name: "Custom width override" }));
     fireEvent.click(within(cut).getByRole("button", { name: "Apply measured width" }));
     expect(within(dock()).getByText("Cut planned")).toBeTruthy();
     const updatedCut = within(dock()).getByTestId("vendor-cut-to-fit");

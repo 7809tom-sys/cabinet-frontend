@@ -199,10 +199,14 @@ describe("guide rules: tight middle filler bays get closely spaced shelves", () 
 
   it("only uses filler spacing in a narrow bay, never as the whole design", () => {
     const { design } = build({ wallWidthIn: 78, roomDepthIn: 30 });
-    const narrowBays = STUDIO_WALLS.flatMap((wall) => studioBays(design, wall)).filter((bay) => bay.widthIn <= 14);
+    const narrowBays = STUDIO_WALLS.flatMap((wall) => studioBays(design, wall)).filter((bay) => bay.widthIn < 12);
     for (const bay of narrowBays) {
       // A filler bay holds shelves only: no rod, drawer or shoe plan is ever squeezed into it.
       expect(bay.items.every((item) => item.kind === "shelf")).toBe(true);
+    }
+    // 12 in is a standard 6-inch CLOzX module, not a leftover filler cut.
+    for (const bay of STUDIO_WALLS.flatMap((wall) => studioBays(design, wall))) {
+      expect(bay.widthIn).toBeGreaterThanOrEqual(12);
     }
   });
 });
@@ -348,7 +352,7 @@ describe("guide rules: every part still resolves to a real SKU", () => {
 
 describe("leftover gaps are always reported", () => {
   it("reports an uncovered span whenever no real width can close it", () => {
-    // Walls that cannot be covered outright by 18–42 in stock must say so, whatever the reason:
+    // Walls that cannot be covered outright by 12–42 in 6-inch stock must say so, whatever the reason:
     // the four-tower Studio limit, or a remainder narrower than the 12 in planning minimum.
     for (const width of [80, 82, 84, 86, 88]) {
       const { design, notices } = build({ wallWidthIn: width, roomDepthIn: 24 });

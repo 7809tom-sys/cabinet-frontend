@@ -10,7 +10,7 @@ const money = (value: number) => new Intl.NumberFormat("en-US", { style: "curren
 const PARTS: Record<StudioKind, { title: string; subtitle: string; filter: string }> = {
   shelf: { title: "Adjustable shelf", subtitle: "Straight shelf · snaps to a free height", filter: "Shelves" },
   rod: { title: "Hanging rod", subtitle: "Matte Nickel rod and cups · snaps to a free height", filter: "Rods" },
-  drawer: { title: "CLOzX drawer", subtitle: "Metal box, soft-close undermount · snaps clear of other parts", filter: "Drawers" },
+  drawer: { title: "CLOzX drawer", subtitle: "Q-Box double-wall metal · 0.625 in TFL bottom/back · full-extension soft-close undermount · min 12×14 in", filter: "Drawers" },
   shoe: { title: "Shoe organizer", subtitle: "Shoe basket · 45° illustrative pitch, snaps to an open span", filter: "Shoes" },
 };
 
@@ -85,9 +85,9 @@ export function ClosetStudioAccessories({ design, selectedBay, hasBay, partToPla
           {product && <span className="shrink-0 text-xs font-semibold tabular-nums text-[#3e4a44]">{money(product.listEachUsd)}</span>}
         </button>;
       })}
-      {show("29.5 inch curved corner shelf", "Corners") && <button type="button" aria-label="Plan 29.5-inch curved corner shelf" data-testid="vendor-accessory-corner" onClick={onOpenCorner} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-[#c8b08f] bg-[#fff8ed] px-3 py-2 text-left hover:border-[#a97946]">
+      {show("29.5 inch curved corner shelf continuous curved CLOzX Revolve", "Corners") && <button type="button" aria-label="Plan 29.5-inch curved corner shelf" data-testid="vendor-accessory-corner" onClick={onOpenCorner} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-[#c8b08f] bg-[#fff8ed] px-3 py-2 text-left hover:border-[#a97946]">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#f6ead6]"><Thumbnail kind="corner" /></span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#60462e]">29.5″ curved corner shelf</span><span className="block text-xs leading-snug text-[#806348]">Opens tower parts so you can plan the corner</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-[#60462e]">Corner options</span><span className="block text-xs leading-snug text-[#806348]">Curved shelf, continuous curved shelving, or CLOzX Revolve · placeholder dimensions where Quest has not published dealer sizes</span></span>
       </button>}
     </div>
   </div>;

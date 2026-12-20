@@ -1,7 +1,7 @@
 import {
-  CLOZX_BASKET_SKUS, CLOZX_DEFAULT_FINISH, CLOZX_FINISHES, CLOZX_HARDWARE_FINISH, CLOZX_P86_HEIGHT_IN, CLOZX_P96_HEIGHT_IN,
-  CLOZX_PARTS, CLOZX_STANDARD_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxCanonicalFinish, clozxCornerSku, clozxProduct,
-  type ClozxFinishName, type ClozxProduct,
+  CLOZX_BASKET_SKUS, CLOZX_CORNER_UNITS, CLOZX_DEFAULT_FINISH, CLOZX_DRAWER_BOX, CLOZX_FINISHES, CLOZX_HARDWARE_FINISH, CLOZX_P86_HEIGHT_IN, CLOZX_P96_HEIGHT_IN,
+  CLOZX_PARTS, CLOZX_PULL_DRILLING_NOTE, CLOZX_PULLS, CLOZX_STANDARD_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxCanonicalFinish, clozxCornerSku, clozxCornerUnitSku, clozxProduct, clozxPullSku,
+  type ClozxFinishName, type ClozxHardwareFinish, type ClozxProduct, type ClozxPullStyle,
 } from "./clozxCatalog";
 
 export type StudioMode = "closet" | "pantry" | "mudroom" | "kids";
@@ -13,13 +13,15 @@ export type StudioReferenceKind = StudioKind | "fixedShelf";
 export type StudioItem = { id: string; kind: StudioKind; bottomIn: number; wallId?: StudioWall };
 export type StudioCornerId = "back-left" | "back-right" | "front-left" | "front-right";
 export type StudioCornerShelfMount = "fixed" | "adjustable";
+export type StudioCornerKind = "curvedShelf" | "continuousCurved" | "revolve";
 /** A planning-only record: the source does not yet provide the board profile, support layout, or installation connection details. */
 export type StudioCornerShelf = {
   id: string;
   sku: string;
   finish: StudioDesign["finish"];
   mount: StudioCornerShelfMount;
-  profile: "curved-illustrative";
+  kind?: StudioCornerKind;
+  profile: "curved-illustrative" | "continuous-curved-illustrative" | "revolve-illustrative";
   cornerId: StudioCornerId;
   wallIds: [StudioWall, StudioWall];
   elevationIn: number;
@@ -77,10 +79,34 @@ export type StudioDesign = {
   kids?: { ageYears: number; heightIn: number };
   /** Finished ceiling height. Optional so older drafts restore; unset behaves as the 96 in default. */
   roomHeightIn?: number;
+  hardwareFinish?: ClozxHardwareFinish;
+  pullStyle?: ClozxPullStyle;
+  doorStyle?: string;
 };
+/** Standard 6-inch CLOzX module widths used by auto-layout, presets, and the default cut list. */
+export const STUDIO_SIX_INCH_WIDTHS = [12, 18, 24, 30, 36, 42] as const;
+export const STUDIO_SIX_INCH_INCREMENT_IN = 6;
+/** CLOzX install guide: leave a 1–2 in gap at each open wall end. */
+export const CLOZX_END_GAP_MIN_IN = 1;
+export const CLOZX_END_GAP_MAX_IN = 2;
+export const CLOZX_DRAWER_MIN_WIDTH_IN = 12;
 /** Every straight shelf/cleat stock width the Quest CLOzX 2025 sheet actually sells for a 14 in floor tower. */
-export const STUDIO_STOCK_WIDTHS = [18, 24, 30, 36, 42] as const;
+export const STUDIO_STOCK_WIDTHS = STUDIO_SIX_INCH_WIDTHS;
 export type StudioStockWidth = typeof STUDIO_STOCK_WIDTHS[number];
+export const studioIsSixInchWidth = (widthIn: number) => (STUDIO_SIX_INCH_WIDTHS as readonly number[]).includes(widthIn);
+/** Snap a measured opening to the nearest 6-inch module that still fits the stock shelf. */
+export function studioSnapSixInchWidth(widthIn: number, maxIn: number = STUDIO_STOCK_WIDTHS[STUDIO_STOCK_WIDTHS.length - 1]): number {
+  const minIn = STUDIO_SIX_INCH_WIDTHS[0];
+  const clamped = Math.max(minIn, Math.min(maxIn, widthIn));
+  const snapped = Math.round(clamped / STUDIO_SIX_INCH_INCREMENT_IN) * STUDIO_SIX_INCH_INCREMENT_IN;
+  return Math.max(minIn, Math.min(maxIn, snapped));
+}
+export const studioOpenEndCount = (wall: StudioWall, cornerCount = 0) => {
+  if (wall === "left" || wall === "right") return 1;
+  return Math.max(0, 2 - cornerCount);
+};
+export const studioFillSpanWithEndGap = (wallLengthIn: number, openEnds: number) =>
+  Math.max(0, Math.round((wallLengthIn - openEnds * CLOZX_END_GAP_MIN_IN) * 100) / 100);
 export type StudioShelfCut = { stockWidthIn: StudioStockWidth; installedWidthIn: number; offcutIn: number };
 export type ReferenceLine = { sku: string; label: string; qty: number; unitUsd: number; section: "cleat" | "panel" | "shelf" | "accessory" | "hardware"; packNote?: string; stockWidthIn?: number; installedWidthIn?: number; offcutIn?: number };
 export type StudioTakeoff = { lines: ReferenceLine[]; subtotalUsd: number; missing: string[] };
@@ -101,7 +127,15 @@ export const STUDIO_CORNER_SHELF_GEOMETRY_REVISION = "mastertrac-np-2026-p13-nom
 export const STUDIO_CORNER_SHELF_SKUS: Record<string, Record<StudioCornerShelfMount, string>> = Object.fromEntries(
   CLOZX_FINISHES.map((finish) => [finish, { fixed: clozxCornerSku(finish, "fixed"), adjustable: clozxCornerSku(finish, "adjustable") }]),
 );
-export const studioCornerShelfSku = (finish: StudioDesign["finish"], mount: StudioCornerShelfMount) => clozxCornerSku(finish, mount);
+export const studioCornerKind = (shelf: Pick<StudioCornerShelf, "kind">): StudioCornerKind => shelf.kind ?? "curvedShelf";
+export const studioCornerDefaultFootprintIn = (kind: StudioCornerKind = "curvedShelf") =>
+  kind === "revolve" ? CLOZX_CORNER_UNITS.revolve.defaultFootprintIn
+    : kind === "continuousCurved" ? CLOZX_CORNER_UNITS.continuousCurved.defaultFootprintIn
+      : STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
+export const studioCornerShelfSku = (finish: StudioDesign["finish"], mount: StudioCornerShelfMount, kind: StudioCornerKind = "curvedShelf") =>
+  kind === "curvedShelf" ? clozxCornerSku(finish, mount) : clozxCornerUnitSku(finish, kind);
+export const studioHardwareFinish = (design: StudioDesign): ClozxHardwareFinish => design.hardwareFinish ?? CLOZX_HARDWARE_FINISH;
+export const studioPullStyle = (design: StudioDesign): ClozxPullStyle => design.pullStyle ?? (design.doorStyle?.startsWith("aluminum") ? "tab" : CLOZX_PULLS.defaultStyle);
 export type StudioFitCapabilityStatus = "referenceOnly" | "visualPlanning" | "fitVerified";
 export type StudioFitCapability = { sku: string; family: "cornerShelf" | "basket"; status: StudioFitCapabilityStatus; source: string; reason: string };
 export type StudioBasketReferenceOption = { sku: string; nominalHeightIn: 6 | 11 | 17; nominalWidthIn: 18 | 24 | 30; finish: "Matte Nickel"; sourceRevision: StudioBasketReference["sourceRevision"] };
@@ -203,7 +237,7 @@ export const studioWallOccupancy = (design: StudioDesign): Record<StudioWall, St
 export function createStudioDesign(): StudioDesign {
   const wallLayouts = blankWallLayouts();
   wallLayouts.back = { wallId: "back", bays: [{ id: "bay-1", wallId: "back", widthIn: 24, items: [{ id: "shelf-1", wallId: "back", kind: "shelf", bottomIn: 38 }] }] };
-  return { version: 2, mode: "closet", mount: "floor", finish: CLOZX_DEFAULT_FINISH, wall: "back", wallWidthIn: 120, roomDepthIn: 96, wallLayouts, bays: wallLayouts.back.bays };
+  return { version: 2, mode: "closet", mount: "floor", finish: CLOZX_DEFAULT_FINISH, wall: "back", wallWidthIn: 120, roomDepthIn: 96, wallLayouts, bays: wallLayouts.back.bays, hardwareFinish: CLOZX_HARDWARE_FINISH, pullStyle: "standard", doorStyle: "quest-pure" };
 }
 /** CLOzX standard partitions are P_86 (86-7/16 in) and P_96 (95-1/4 in); use P_96 only when the room leaves the required ceiling clearance. */
 export const STUDIO_TALL_FLOOR_PANEL_IN = CLOZX_P96_HEIGHT_IN;
@@ -386,21 +420,26 @@ export function studioCornerMeasuredGap(design: StudioDesign, shelf: Pick<Studio
   return { towerGapIn: Math.round((gaps.length ? Math.min(...gaps) : 0) * 100) / 100, footprint };
 }
 
-const studioCornerProduct = (design: StudioDesign, mount: StudioCornerShelfMount) => {
-  const sku = studioCornerShelfSku(design.finish, mount);
+const studioCornerProduct = (design: StudioDesign, mount: StudioCornerShelfMount, kind: StudioCornerKind = "curvedShelf") => {
+  const sku = studioCornerShelfSku(design.finish, mount, kind);
   const product = clozxProduct(sku);
-  return product?.finish === design.finish && product.category === "Shelves" && /Corner Shelf/i.test(product.description) ? product : undefined;
+  if (!product || product.finish !== design.finish) return undefined;
+  if (kind === "curvedShelf") return product.category === "Shelves" && /Corner Shelf/i.test(product.description) ? product : undefined;
+  return /placeholder SKU pending Quest dealer catalog/i.test(product.description) ? product : undefined;
 };
 
 function studioCornerPlacementError(design: StudioDesign, candidate: StudioCornerShelf, excludeId?: string): string | null {
   if (design.mount === "hanging") return "Corner planning is limited to floor-standing CLOzX partitions; hanging support is not verified.";
-  if (candidate.nominalFootprintIn !== STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN || candidate.profile !== "curved-illustrative") return "Use the saved 2026 29.5 in curved-shelf planning envelope; the precise profile is not source-verified.";
+  const kind = studioCornerKind(candidate);
+  const expectedFootprint = studioCornerDefaultFootprintIn(kind);
+  const expectedProfile = kind === "revolve" ? "revolve-illustrative" : kind === "continuousCurved" ? "continuous-curved-illustrative" : "curved-illustrative";
+  if (candidate.nominalFootprintIn !== expectedFootprint || candidate.profile !== expectedProfile) return `Use the saved ${expectedFootprint} in ${kind === "revolve" ? "CLOzX Revolve" : kind === "continuousCurved" ? "continuous curved corner" : "curved-shelf"} planning envelope; the precise profile is not source-verified.`;
   if (candidate.geometryRevision !== STUDIO_CORNER_SHELF_GEOMETRY_REVISION || candidate.geometrySource !== "CLOzX visual-planning envelope") return "This corner shelf geometry source is not supported by the Studio planning registry.";
   if (candidate.wallIds[0] !== CORNER_WALL_IDS[candidate.cornerId][0] || candidate.wallIds[1] !== CORNER_WALL_IDS[candidate.cornerId][1]) return "Choose the two incident walls of a 90° room corner.";
-  if (design.wallWidthIn < candidate.nominalFootprintIn || design.roomDepthIn < candidate.nominalFootprintIn) return "The room is too small for the conservative 29.5 in corner planning envelope.";
+  if (design.wallWidthIn < candidate.nominalFootprintIn || design.roomDepthIn < candidate.nominalFootprintIn) return `The room is too small for the conservative ${candidate.nominalFootprintIn} in corner planning envelope.`;
   if (!Number.isFinite(candidate.elevationIn) || candidate.elevationIn < studioFixedBottom(design) + THICKNESS || candidate.elevationIn + STUDIO_CORNER_SHELF_THICKNESS_IN > studioFixedTop(design)) return `Corner shelf elevation must fit between the fixed shelves (${studioFixedBottom(design) + THICKNESS}–${studioFixedTop(design)} in within the panel).`;
-  const product = studioCornerProduct(design, candidate.mount);
-  if (!product || product.sku !== candidate.sku) return "No matching historical corner shelf SKU is available for the selected finish and fixed/adjustable choice.";
+  const product = studioCornerProduct(design, candidate.mount, kind);
+  if (!product || product.sku !== candidate.sku) return "No matching corner planning SKU is available for the selected finish and corner option.";
   const footprint = studioCornerPlanningFootprint(design, candidate);
   const candidateDesign = candidate.towerConnection === "visualAligned"
     ? { ...design, cornerShelves: [...studioCornerShelves(design).filter((shelf) => shelf.id !== candidate.id), candidate] }
@@ -410,7 +449,7 @@ function studioCornerPlacementError(design: StudioDesign, candidate: StudioCorne
     const tower = studioTowerFootprint(candidateDesign, wallId);
     if (tower.xMin < -EPS || tower.zMin < -EPS || tower.xMax > design.wallWidthIn + EPS || tower.zMax > design.roomDepthIn + EPS)
       return `The ${wallId} wall tower run does not fit outside this conservative 29.5 in corner envelope.`;
-    if (wallBays.length && footprintsOverlap(footprint, tower)) return `This 29.5 in corner planning envelope intersects the ${wallId} wall tower. Move that tower or choose a free room corner; shared support is not verified.`;
+    if (wallBays.length && footprintsOverlap(footprint, tower)) return `This ${candidate.nominalFootprintIn} in corner planning envelope intersects the ${wallId} wall tower. Move that tower or choose a free room corner; shared support is not verified.`;
   }
   for (const existing of studioCornerShelves(design)) {
     if (existing.id === excludeId) continue;
@@ -428,9 +467,17 @@ export function studioCornerDesignError(design: StudioDesign): string | null {
   return null;
 }
 
-export function addStudioCornerShelf(design: StudioDesign, cornerId: StudioCornerId, mount: StudioCornerShelfMount, elevationIn: number, id = `corner-${Date.now()}`):
+const cornerRecord = (design: StudioDesign, cornerId: StudioCornerId, mount: StudioCornerShelfMount, elevationIn: number, id: string, kind: StudioCornerKind, connected = false): StudioCornerShelf => ({
+  id, sku: studioCornerShelfSku(design.finish, mount, kind), finish: design.finish, mount, kind, 
+  profile: kind === "revolve" ? "revolve-illustrative" : kind === "continuousCurved" ? "continuous-curved-illustrative" : "curved-illustrative",
+  cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: studioCornerDefaultFootprintIn(kind),
+  geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "CLOzX visual-planning envelope", capability: "visualPlanning",
+  ...(connected ? { towerConnection: "visualAligned" as const } : {}),
+});
+
+export function addStudioCornerShelf(design: StudioDesign, cornerId: StudioCornerId, mount: StudioCornerShelfMount, elevationIn: number, id = `corner-${Date.now()}`, kind: StudioCornerKind = "curvedShelf"):
   { ok: true; design: StudioDesign; shelf: StudioCornerShelf } | { ok: false; reason: string } {
-  const shelf: StudioCornerShelf = { id, sku: studioCornerShelfSku(design.finish, mount), finish: design.finish, mount, profile: "curved-illustrative", cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "CLOzX visual-planning envelope", capability: "visualPlanning" };
+  const shelf = cornerRecord(design, cornerId, mount, elevationIn, id, kind);
   const error = studioCornerPlacementError(design, shelf);
   if (error) return { ok: false, reason: error };
   return { ok: true, shelf, design: { ...design, cornerShelves: [...studioCornerShelves(design), shelf] } };
@@ -441,7 +488,7 @@ export function addStudioCornerShelf(design: StudioDesign, cornerId: StudioCorne
  * only on an empty incident wall, aligns both incident tower previews to the outside envelope, and
  * saves one shared corner record. It deliberately creates no support, connector, H-joint, or install claim.
  */
-export function addStudioConnectedCorner(design: StudioDesign, cornerId: StudioCornerId, mount: StudioCornerShelfMount, elevationIn: number, id = `corner-${Date.now()}`):
+export function addStudioConnectedCorner(design: StudioDesign, cornerId: StudioCornerId, mount: StudioCornerShelfMount, elevationIn: number, id = `corner-${Date.now()}`, kind: StudioCornerKind = "curvedShelf"):
   { ok: true; design: StudioDesign; shelf: StudioCornerShelf } | { ok: false; reason: string } {
   let candidate = design;
   for (const wallId of CORNER_WALL_IDS[cornerId]) {
@@ -449,7 +496,7 @@ export function addStudioConnectedCorner(design: StudioDesign, cornerId: StudioC
       candidate = replaceStudioWallBays(candidate, wallId, [{ id: `${id}-${wallId}-tower`, wallId, widthIn: 24, items: [] }]);
     }
   }
-  const shelf: StudioCornerShelf = { id, sku: studioCornerShelfSku(candidate.finish, mount), finish: candidate.finish, mount, profile: "curved-illustrative", cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "CLOzX visual-planning envelope", towerConnection: "visualAligned", capability: "visualPlanning" };
+  const shelf = cornerRecord(candidate, cornerId, mount, elevationIn, id, kind, true);
   const error = studioCornerPlacementError(candidate, shelf);
   if (error) return { ok: false, reason: error };
   const next = { ...candidate, cornerShelves: [...studioCornerShelves(candidate), shelf] };
@@ -479,7 +526,7 @@ export function changeStudioFinish(design: StudioDesign, finish: StudioDesign["f
   { ok: true; design: StudioDesign } | { ok: false; reason: string } {
   if (!STUDIO_FINISHES.includes(finish)) return { ok: false, reason: "Choose one of the available CLOzX finishes." };
   if (design.finish === finish) return { ok: true, design };
-  const cornerShelves = studioCornerShelves(design).map((shelf) => ({ ...shelf, finish, sku: studioCornerShelfSku(finish, shelf.mount) }));
+  const cornerShelves = studioCornerShelves(design).map((shelf) => ({ ...shelf, finish, sku: studioCornerShelfSku(finish, shelf.mount, studioCornerKind(shelf)) }));
   const candidate = { ...design, finish, cornerShelves };
   for (const shelf of cornerShelves) {
     const error = studioCornerPlacementError(candidate, shelf, shelf.id);
@@ -1187,8 +1234,8 @@ const AUTO_SHELF_STEP_IN = 12;
  * cover the same span with two fewer uprights and one fewer cleat.
  */
 const AUTO_FILL_BAY_PENALTY_IN = 1.5;
-/** Drawer boxes and shoe shelves are only sourced at 18, 24 and 30 in, so a wider bay hosts hanging and shelving only. */
-const AUTO_STORAGE_WIDTHS = [18, 24, 30] as const;
+/** Drawer boxes and shoe shelves are sourced from the 12 in drawer minimum through 30 in; wider bays host hanging and shelving only. */
+const AUTO_STORAGE_WIDTHS = [12, 18, 24, 30] as const;
 
 /* ----------------------------------------------------------------------------------------------
  * General closet-design rules (Owner brief, Tom, Nov 2026). These come from standard closet
@@ -1203,8 +1250,8 @@ export const AUTO_ANCHOR_LOWER_ROD_IN = 40;
 export const AUTO_ANCHOR_UPPER_ROD_IN = 82;
 /**
  * Long hang (dresses and coats) needs a clear drop. Guides ask for 8–13 in of *extra* width beyond
- * a normal bay, with an 18 in floor. CLOzX's narrowest stocked bay is 18 in, so the floor and
- * the guide's own minimum agree; the extra width is applied to whichever bay hosts the long hang.
+ * a normal bay, with an 18 in floor. CLOzX's 6-inch modules start at 12 in, and long hang still
+ * uses the 18 in floor; the extra width is applied to whichever bay hosts the long hang.
  */
 export const AUTO_LONG_HANG_MIN_BAY_IN = 18;
 export const AUTO_LONG_HANG_EXTRA_IN = 13;
@@ -1256,7 +1303,7 @@ export const AUTO_DOOR_SWING_CLEARANCE_IN = 30;
  *     depth ≥ 24 in hanging + 36 in walkway = 60 in
  *
  * A corner shelf still has to be *usable*, though: it occupies 29.5 in of both incident walls, so
- * every wall must keep at least one real 18 in tower beside it. `studioCornerOption` proves that
+ * every wall must keep at least one real 12 in tower beside it. `studioCornerOption` proves that
  * with the same fill math the builder uses instead of trusting a hardcoded size, and reports the
  * inches involved so the UI can explain it. That keeps the threshold in one place and makes it
  * impossible for the offer to drift away from what the builder can actually place.
@@ -1278,8 +1325,8 @@ export function studioCornerOption(room: { closetType: StudioGuidedClosetType; w
   if (room.closetType === "reachIn") return { offered: false, reason: "A reach-in is one wall, so a corner shelf would only shorten the run you already have." };
   if (room.mount === "hanging") return { offered: false, reason: "Corner shelves are floor-mounted, so they are not offered on a hanging closet." };
   const cornerIn = STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
-  const sideSpanIn = room.roomDepthIn - cornerIn;
-  const backSpanIn = room.wallWidthIn - 2 * cornerIn;
+  const sideSpanIn = studioFillSpanWithEndGap(room.roomDepthIn - cornerIn, studioOpenEndCount("left"));
+  const backSpanIn = studioFillSpanWithEndGap(room.wallWidthIn - 2 * cornerIn, studioOpenEndCount("back", 2));
   if (!studioWallFill(sideSpanIn).widths.length) return { offered: false, reason: `A corner shelf needs ${cornerIn} in of the side wall and still one ${STUDIO_STOCK_WIDTHS[0]} in tower; this room is too shallow for that.` };
   if (!studioWallFill(backSpanIn).widths.length) return { offered: false, reason: `Two corner shelves need ${2 * cornerIn} in of the back wall and still one ${STUDIO_STOCK_WIDTHS[0]} in tower; this back wall is too short for that.` };
   return { offered: true, reason: "This walk-in can keep a real tower on every wall beside the corner shelves." };
@@ -1294,7 +1341,7 @@ type AutoPlan = { specs: AutoSpec[]; role?: AutoPlanRole; /** A narrow middle ba
 const runWidthIn = (widths: number[]) => widths.length ? widths.reduce((sum, width) => sum + width, 0) + THICKNESS * (widths.length + 1) : 0;
 const roundIn = (value: number) => Math.round(value * 100) / 100;
 
-/** The real 18–42 in towers a wall can be covered with, and what that leaves unused. */
+/** The real 12–42 in 6-inch-module towers a wall can be covered with, and what that leaves unused. */
 export type StudioWallFill = { wallId: StudioWall; widths: StudioStockWidth[]; availableIn: number; usedIn: number; leftoverIn: number };
 
 /** Widest first, so every width multiset is generated exactly once and wider bays win a same-span tie. */
@@ -1330,7 +1377,10 @@ export function studioWallFill(availableIn: number, wallId: StudioWall = "back",
   const bestUsedIn = options.reduce((top, option) => Math.max(top, option.usedIn), 0);
   const chosen = options
     .filter((option) => option.usedIn >= bestUsedIn - AUTO_FILL_BAY_PENALTY_IN - EPS)
-    .sort((a, b) => a.widths.length - b.widths.length || b.usedIn - a.usedIn || a.widths.join(",").localeCompare(b.widths.join(",")))[0];
+    .sort((a, b) => a.widths.length - b.widths.length
+      || a.widths.filter((width) => width === 12).length - b.widths.filter((width) => width === 12).length
+      || b.usedIn - a.usedIn
+      || a.widths.join(",").localeCompare(b.widths.join(",")))[0];
   return { wallId, widths: chosen?.widths ?? [], availableIn: span, usedIn: roundIn(chosen?.usedIn ?? 0), leftoverIn: roundIn(span - (chosen?.usedIn ?? 0)) };
 }
 
@@ -1472,6 +1522,7 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   const layouts = blankWallLayouts();
   let design: StudioDesign = {
     version: 2, mode, mount: input.mount, finish: input.finish, wall: "back", wallWidthIn: input.wallWidthIn, roomDepthIn: input.roomDepthIn, roomHeightIn: input.roomHeightIn,
+    hardwareFinish: CLOZX_HARDWARE_FINISH, pullStyle: "standard", doorStyle: "quest-pure",
     ...(mode === "kids" ? { kids } : {}), wallLayouts: layouts, bays: layouts.back.bays,
   };
   if (design.mount !== "hanging" && input.roomHeightIn < CLOZX_P86_HEIGHT_IN + STUDIO_CEILING_CLEARANCE_IN) notices.push(`A ${input.roomHeightIn} in ceiling leaves less than ${STUDIO_CEILING_CLEARANCE_IN} in above the standard CLOzX P_86 partition; confirm the ceiling clearance before ordering.`);
@@ -1519,20 +1570,29 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   const roomPlans: RoomPlan[] = [];
   for (const choice of cornerChoices) {
     const reservedIn = choice.filter((entry) => entry.withCornerShelf).length * STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
-    for (const backOption of studioWallFillOptions(input.wallWidthIn - reservedIn)) {
-      const back = studioWallFill(input.wallWidthIn - reservedIn, "back", backOption);
+    const backOpenEnds = studioOpenEndCount("back", choice.filter((entry) => entry.withCornerShelf).length);
+    const backSpanIn = studioFillSpanWithEndGap(input.wallWidthIn - reservedIn, backOpenEnds);
+    for (const backOption of studioWallFillOptions(backSpanIn)) {
+      const back = studioWallFill(backSpanIn, "back", backOption);
       // A shared corner reserves the back run's bay depth on the side wall; a corner shelf reserves
       // its 29.5 in envelope. `studioWallStartIn` reports the same offset, so the drawn run and the
-      // planned run always start at the same place.
+      // planned run always start at the same place. Each open wall end also keeps the CLOzX 1 in
+      // minimum of the 1–2 in install-guide end gap.
       const sidesForThisChoice = choice.map(({ side, withCornerShelf }): SidePlan => {
-        const span = input.roomDepthIn - (withCornerShelf ? STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN : AUTO_SIDE_CLEAR_IN);
+        const span = studioFillSpanWithEndGap(
+          input.roomDepthIn - (withCornerShelf ? STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN : AUTO_SIDE_CLEAR_IN),
+          studioOpenEndCount(side),
+        );
         return { side, withCornerShelf, ...studioWallFill(span, side) };
       });
       const all = [back, ...sidesForThisChoice];
       const coveredIn = all.reduce((sum, fill) => sum + fill.usedIn, 0);
       const towers = all.reduce((sum, fill) => sum + fill.widths.length, 0);
       const storageBays = all.reduce((sum, fill) => sum + fill.widths.filter((width) => (AUTO_STORAGE_WIDTHS as readonly number[]).includes(width)).length, 0);
-      roomPlans.push({ back, sides: sidesForThisChoice, score: coveredIn - AUTO_FILL_BAY_PENALTY_IN * towers, storageBays, bayCount: towers });
+      const twelveInBays = all.reduce((sum, fill) => sum + fill.widths.filter((width) => width === 12).length, 0);
+      // 12 in is a real CLOzX module and the drawer minimum, but it is a last-resort fill: prefer
+      // 18–42 in bays unless a 12 in tower is what actually covers the wall.
+      roomPlans.push({ back, sides: sidesForThisChoice, score: coveredIn - AUTO_FILL_BAY_PENALTY_IN * towers - 3 * twelveInBays, storageBays, bayCount: towers });
     }
   }
   const rankPlans = (plans: RoomPlan[]) => [...plans].sort((a, b) => b.score - a.score || b.back.usedIn - a.back.usedIn);
@@ -1563,9 +1623,9 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   const finalPlan = sameScore.find((plan) => plan.sides.every((side) => side.widths.length) && plan.back.widths.length)
     ?? sameScore.find((plan) => plan.back.widths.length) ?? bestPlan;
   const fills = new Map<StudioWall, StudioWallFill>(walls.map((wall): [StudioWall, StudioWallFill] => {
-    if (wall === "back") return [wall, finalPlan?.back ?? studioWallFill(input.wallWidthIn, "back")];
+    if (wall === "back") return [wall, finalPlan?.back ?? studioWallFill(studioFillSpanWithEndGap(input.wallWidthIn, studioOpenEndCount("back")), "back")];
     const side = finalPlan?.sides.find((plan) => plan.side === wall);
-    return [wall, side ? { wallId: wall, widths: side.widths, availableIn: side.availableIn, usedIn: side.usedIn, leftoverIn: side.leftoverIn } : studioWallFill(input.roomDepthIn, wall)];
+    return [wall, side ? { wallId: wall, widths: side.widths, availableIn: side.availableIn, usedIn: side.usedIn, leftoverIn: side.leftoverIn } : studioWallFill(studioFillSpanWithEndGap(input.roomDepthIn, studioOpenEndCount(wall)), wall)];
   }));
   /** Sides whose corner is closed by shared geometry instead of a 29.5 in visual corner shelf. */
   const sharedSides = new Set((finalPlan?.sides ?? []).filter((plan) => !plan.withCornerShelf).map((plan) => plan.side));
@@ -1594,7 +1654,12 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   /** Index of the bay furthest from the shared corner: that end is by the door. */
   const doorEnds = (wall: StudioWall) => [...(slotPlans.get(wall) ?? [])].map((_, index) => index).reverse();
   const emptySlots = (wall: StudioWall) => (slotPlans.get(wall) ?? []).map((plan, index) => plan ? -1 : index).filter((index) => index >= 0);
-  const storageSlots = (wall: StudioWall) => emptySlots(wall).filter((index) => (AUTO_STORAGE_WIDTHS as readonly number[]).includes(fills.get(wall)!.widths[index]));
+  const storageSlots = (wall: StudioWall) => emptySlots(wall)
+    .filter((index) => (AUTO_STORAGE_WIDTHS as readonly number[]).includes(fills.get(wall)!.widths[index]))
+    .sort((a, b) => fills.get(wall)!.widths[b] - fills.get(wall)!.widths[a] || a - b);
+  const hangingSlots = (wall: StudioWall) => emptySlots(wall)
+    .filter((index) => fills.get(wall)!.widths[index] >= AUTO_LONG_HANG_MIN_BAY_IN)
+    .sort((a, b) => fills.get(wall)!.widths[b] - fills.get(wall)!.widths[a] || a - b);
   const put = (wall: StudioWall, index: number, plan: AutoPlan) => { slotPlans.get(wall)![index] = plan; };
   /**
    * Placement order matters now that roles claim specific slots: shoes need the door-end bay, and
@@ -1605,7 +1670,8 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   const queue = [...plans].sort((a, b) => (roleOrder[a.role ?? "storage"] ?? 9) - (roleOrder[b.role ?? "storage"] ?? 9));
   for (const plan of queue) {
     const wantsStorage = needsStorage(plan);
-    const candidates = (wall: StudioWall) => wantsStorage ? storageSlots(wall) : emptySlots(wall);
+    const wantsHanging = plan.specs.some((spec) => spec.kind === "rod");
+    const candidates = (wall: StudioWall) => wantsStorage ? storageSlots(wall) : wantsHanging ? (hangingSlots(wall).length ? hangingSlots(wall) : emptySlots(wall)) : emptySlots(wall);
     let placed = false;
     if (plan.role === "shoe") {
       // Shoe shelving by the door: the last bay of each side run, then the entry end of the back
@@ -1694,10 +1760,10 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
     });
   }
 
-  /* ------------------------------------------------------ leftover field cut */
-  // Cut-to-fit planning is only documented for straight fixed/adjustable shelves, so a leftover
-  // span becomes one shelf-only cut tower and never absorbs a rod, drawer or shoe plan.
-  let cutShelves = droppedPlans.reduce((sum, plan) => sum + plan.specs.filter((spec) => spec.kind === "shelf").length, 0);
+  /* ------------------------------------------------ leftover stays a 6-inch module gap */
+  // Auto-build keeps standard 6-inch CLOzX modules. A leftover span is the install-guide end gap
+  // or unused wall; it is never turned into a custom/non-6 in cut unless the user overrides later.
+  notices.push(`Auto-build uses standard 6-inch CLOzX module widths (${STUDIO_SIX_INCH_WIDTHS.join(", ")} in) and keeps a ${CLOZX_END_GAP_MIN_IN}–${CLOZX_END_GAP_MAX_IN} in end gap at each open wall end.`);
   for (const wall of walls) {
     const fill = fills.get(wall)!;
     if (!fill.widths.length) continue;
@@ -1709,26 +1775,17 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
      */
     const unbuiltIn = fill.widths.slice(builtCount).reduce((sum, width) => sum + width + THICKNESS, 0);
     const leftoverIn = roundIn(fill.leftoverIn + unbuiltIn);
-    if (leftoverIn <= THICKNESS) continue;
-    const installedIn = roundIn(leftoverIn - THICKNESS * (builtCount ? 1 : 2));
-    if (builtCount >= AUTO_MAX_BAYS_PER_WALL) notices.push(`The ${wall} wall has ${leftoverIn} in left over after four towers (the Studio limit); it stays empty.`);
-    else if (installedIn < CUT_PLANNING_MIN_IN) notices.push(`The ${wall} wall has ${leftoverIn} in left over, too narrow for another sourced tower (${CUT_PLANNING_MIN_IN} in minimum); it stays empty.`);
-    else if (cutShelves <= 0) notices.push(`The ${wall} wall has ${leftoverIn} in left over after its sourced towers; it stays empty.`);
-    else {
-      design = switchStudioWall(design, wall);
-      const stockIn = STUDIO_STOCK_WIDTHS.find((width) => width >= installedIn) ?? STUDIO_STOCK_WIDTHS[STUDIO_STOCK_WIDTHS.length - 1];
-      const cutIndex = studioBays(design, wall).length;
-      const withTower = replaceStudioWallBays(design, wall, [...studioBays(design, wall), { id: `${wall}-bay-${cutIndex + 1}`, wallId: wall, widthIn: stockIn, items: [] }]);
-      const cut = configureStudioBayCut(withTower, cutIndex, stockIn, installedIn);
-      if (!cut.ok) { notices.push(`The ${wall} wall's last ${installedIn} in stays empty: ${cut.reason}`); continue; }
-      design = cut.design;
-      const shelves = Math.min(cutShelves, 5);
-      cutShelves -= shelves;
-      slots.push({ wall, index: cutIndex, plan: { specs: Array.from({ length: shelves }, (_, i) => ({ kind: "shelf" as const, at: 18 + i * AUTO_SHELF_STEP_IN })) } });
-      notices.push(`The ${wall} wall ends in a ${installedIn} in field-cut shelf tower cut from ${stockIn} in stock; it holds shelves only because drawer, rod and shoe fit is not verified in a cut tower.`);
-    }
+    const wallLeftoverIn = roundIn(studioWallLength(design, wall) - studioWidthForWall(design, wall) - (wall === "back" ? 0 : studioWallStartIn(design, wall)));
+    if (wallLeftoverIn <= THICKNESS && leftoverIn <= THICKNESS) continue;
+    const reportedIn = Math.max(leftoverIn, wallLeftoverIn);
+    const openEnds = studioOpenEndCount(wall, wall === "back" ? studioCornerShelvesForWall(design, "back").length : 0);
+    const perEndIn = openEnds ? roundIn(reportedIn / openEnds) : reportedIn;
+    if (builtCount >= AUTO_MAX_BAYS_PER_WALL) notices.push(`The ${wall} wall has ${reportedIn} in left over after four towers (the Studio limit); it stays empty.`);
+    else if (perEndIn >= CLOZX_END_GAP_MIN_IN - EPS && perEndIn <= CLOZX_END_GAP_MAX_IN + EPS)
+      notices.push(`The ${wall} wall has ${reportedIn} in left over after its 6-inch CLOzX towers; that keeps the ${CLOZX_END_GAP_MIN_IN}–${CLOZX_END_GAP_MAX_IN} in install-guide end gap and stays empty.`);
+    else notices.push(`The ${wall} wall has ${reportedIn} in left over after its sourced 6-inch towers; it stays empty. A custom non-6 in width is only used if you override it by hand.`);
   }
-  const dropped = droppedPlans.reduce((sum, plan) => sum + plan.specs.length, 0) - (droppedPlans.reduce((sum, plan) => sum + plan.specs.filter((spec) => spec.kind === "shelf").length, 0) - cutShelves);
+  const dropped = droppedPlans.reduce((sum, plan) => sum + plan.specs.length, 0);
   if (dropped > 0) notices.push(`${dropped} part${dropped === 1 ? "" : "s"} did not fit in the available wall space and ${dropped === 1 ? "was" : "were"} left out.`);
 
   /* ------------------------------------------------------- corner connection */
@@ -1820,14 +1877,26 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   }
   for (const shelf of studioCornerShelves(design)) {
     const corner = clozxProduct(shelf.sku);
-    const key = `shelf:${shelf.sku}:corner:${shelf.mount}:${shelf.geometryRevision}`;
+    const kind = studioCornerKind(shelf);
+    const key = `shelf:${shelf.sku}:corner:${kind}:${shelf.mount}:${shelf.geometryRevision}`;
     const row = rows.get(key);
-    const cornerLabel = `${corner?.description ?? "Corner Shelf"} · ${shelf.finish} · ${shelf.mount} · 2026 planning envelope 29.5″ × 29.5″ · reference only`;
-    const cornerNote = "Visual planning only · 2026 nominal envelope; 2022 manual lists 29¼″ actual · curved profile, supports, connectors, H-joint applicability, and installation fit are unverified";
-    if (!corner) missing.push(`Corner shelf ${shelf.sku} is not available in the public historical source catalog.`);
+    const unitName = kind === "revolve" ? "CLOzX Revolve rotating corner unit" : kind === "continuousCurved" ? "Continuous curved corner shelving" : (corner?.description ?? "Corner Shelf");
+    const cornerLabel = `${unitName} · ${shelf.finish} · ${shelf.mount} · ${kind === "curvedShelf" ? "2026 " : ""}planning envelope ${shelf.nominalFootprintIn}″ × ${shelf.nominalFootprintIn}″ · ${kind === "curvedShelf" ? "reference only" : "placeholder SKU pending Quest dealer catalog"}`;
+    const cornerNote = kind === "curvedShelf"
+      ? "Visual planning only · 2026 nominal envelope; 2022 manual lists 29¼″ actual · curved profile, supports, connectors, H-joint applicability, and installation fit are unverified"
+      : "Placeholder / estimated dimensions pending Quest's full dealer catalog · not an official Quest SKU or published dealer dimension";
+    if (!corner) missing.push(`Corner unit ${shelf.sku} is not available in the CLOzX planning catalog.`);
     else if (row) row.qty += 1;
-    else rows.set(key, { sku: corner.sku, label: cornerLabel, qty: 1, unitUsd: corner.packQty > 1 ? corner.listPackUsd : corner.listEachUsd, section: "shelf", packNote: cornerNote });
+    else rows.set(key, { sku: corner.sku, label: cornerLabel, qty: 1, unitUsd: corner.packQty > 1 ? corner.listPackUsd : corner.listEachUsd, section: kind === "revolve" ? "accessory" : "shelf", packNote: cornerNote });
   }
+  const drawerCount = STUDIO_WALLS.reduce((sum, wallId) => sum + studioBays(design, wallId).reduce((baySum, bay) => baySum + bay.items.filter((item) => item.kind === "drawer").length, 0), 0);
+  const pullStyle = studioPullStyle(design);
+  const hardwareFinish = studioHardwareFinish(design);
+  if (drawerCount && pullStyle !== "handleless") {
+    add(clozxProduct(clozxPullSku(hardwareFinish, pullStyle)), "hardware", drawerCount, `${pullStyle === "tab" ? "Tab pull" : "Standard pull"} · ${hardwareFinish} · ${CLOZX_PULL_DRILLING_NOTE}`);
+  }
+  missing.push(`Q-Box drawer: ${CLOZX_DRAWER_BOX.construction} with ${CLOZX_DRAWER_BOX.bottomAndBack}; ${CLOZX_DRAWER_BOX.slides}. Min ${CLOZX_DRAWER_BOX.minWidthIn}″ W × ${CLOZX_DRAWER_BOX.minDepthIn}″ D; max depth ${CLOZX_DRAWER_BOX.maxDepthIn}″; max box height ${CLOZX_DRAWER_BOX.maxBoxHeightIn}″. Front heights ${CLOZX_DRAWER_BOX.frontHeightsIn.join(", ")}″ (${CLOZX_DRAWER_BOX.systemHoles.join("–")} system holes). ${CLOZX_DRAWER_BOX.frontNote}. ${CLOZX_DRAWER_BOX.grain}.`);
+  missing.push(`${CLOZX_PULL_DRILLING_NOTE} Selected pull: ${pullStyle === "handleless" ? "Handleless" : `${pullStyle === "tab" ? "Tab pull" : "Standard pull"} · ${hardwareFinish}`}.`);
   for (const placement of studioBasketPlacements(design)) {
     const product = clozxProduct(placement.sku);
     add(product, "accessory", 1, `Visual planning only · ${placement.wallId} wall · ${placement.nominalWidthIn}″ W × ${placement.nominalHeightIn}″ H nominal envelope at ${placement.bottomIn}″ · supplier rail, door, travel, mounting, and clearance verification required`);
@@ -1838,8 +1907,10 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   }
   if (STUDIO_WALLS.some((wallId) => studioBays(design, wallId).some((bay) => bay.items.some((item) => item.kind === "shoe"))))
     missing.push("Shoe organizer 45° pitch is illustrative; verify supplier fit, attachment, and support requirements before ordering or installation.");
-  if (studioCornerShelves(design).length)
+  if (studioCornerShelves(design).some((shelf) => studioCornerKind(shelf) === "curvedShelf"))
     missing.push("Corner shelves use a 2026 29.5″ visual-planning envelope, not the unavailable curved-board profile or installation drawing. The 2022 manual lists 29¼″ actual; verify profile, supports, connectors, adjacent assembly, and fit before ordering or installation.");
+  if (studioCornerShelves(design).some((shelf) => studioCornerKind(shelf) !== "curvedShelf"))
+    missing.push("Continuous curved corner shelving and CLOzX Revolve use placeholder / estimated dimensions and planning SKUs. Quest does not publish official dealer dimensions or SKUs for these units in the public 2025 refresh PDF.");
   if (studioCornerShelves(design).some((shelf) => shelf.towerConnection === "visualAligned"))
     missing.push("Visual tower alignment only: incident tower runs meet the outside edges of the conservative corner envelope in this Studio preview. It does not verify a physical connection, shared support, H-joint, connector, fastener, or installation assembly.");
   if (studioBasketReferences(design).length)
@@ -1847,6 +1918,14 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   if (studioBasketPlacements(design).length)
     missing.push(`${studioBasketPlacements(design).map((placement) => `Basket ${placement.sku} is visual planning only`).join("; ")}. Each uses only its sourced nominal width/height and the Studio 14″ bay depth as a conservative visual envelope; supplier rail/slide inclusion, mounting offsets, door occlusion, extension travel, vertical clearance, hardware, and installation fit remain unverified.`);
   if (STUDIO_WALLS.some((wallId) => studioBays(design, wallId).some((bay) => studioBayCut(bay)))) missing.push("Field-cut shelf planning: measure the finished opening; use the manufacturer’s adjustable-shelf template or fixed-shelf connector-hole jig as applicable. This Studio is not a cutting or drilling guide.");
+  const customBays = STUDIO_WALLS.flatMap((wallId) => studioBays(design, wallId).flatMap((bay, index) => {
+    const cut = studioBayCut(bay);
+    const widthIn = bay.widthIn;
+    if (studioIsSixInchWidth(widthIn) && !cut) return [];
+    return [`${wallId} wall Tower ${index + 1} is ${widthIn} in${cut ? ` cut from ${cut.stockWidthIn} in stock` : ""}; custom/non-6 in widths are used only after a manual override.`];
+  }));
+  if (customBays.length) missing.push(...customBays);
+  else missing.push(`Cut list uses standard 6-inch CLOzX module widths (${STUDIO_SIX_INCH_WIDTHS.join(", ")} in).`);
   missing.push("Wall anchors, cleat fasteners, connector/cam-lock quantities, and drawer slide hardware are not verified by the provided sources; obtain the installation schedule before ordering.");
   if (design.mount === "hanging") missing.push("Hanging-panel installation elevation and fastener locations are not certified here; the 3D height is illustrative.");
   if (design.mode === "kids") missing.push(...kidsGuidance(design));
@@ -1869,12 +1948,14 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
       || (v.basketReferences != null && !Array.isArray(v.basketReferences))
       || (v.basketPlacements != null && !Array.isArray(v.basketPlacements))
       || (v.roomHeightIn != null && (!Number.isFinite(v.roomHeightIn) || v.roomHeightIn < 72 || v.roomHeightIn > 120))
-      || (v.kids != null && !validKids(v.kids)) || (v.mode === "kids" && !validKids(v.kids))) return null;
+      || (v.kids != null && !validKids(v.kids)) || (v.mode === "kids" && !validKids(v.kids))
+      || (v.hardwareFinish != null && !["Matte Nickel", "Matte Black", "Polished Chrome"].includes(v.hardwareFinish))
+      || (v.pullStyle != null && !["standard", "tab", "handleless"].includes(v.pullStyle))) return null;
     const validBays = (bays: unknown, wallId: StudioWall, requireIdentity: boolean): bays is StudioBay[] => Array.isArray(bays) && bays.length <= 4 && bays.every((bay: StudioBay) => !!bay && typeof bay.id === "string" && Number.isFinite(bay.widthIn)
       && bay.widthIn >= CUT_PLANNING_MIN_IN && bay.widthIn <= STUDIO_STOCK_WIDTHS[STUDIO_STOCK_WIDTHS.length - 1]
       && (!requireIdentity || bay.wallId === wallId)
       && (bay.stockWidthIn == null || (WIDTHS.includes(bay.stockWidthIn) && bay.widthIn <= bay.stockWidthIn + EPS))
-      && (bay.stockWidthIn != null || WIDTHS.includes(bay.widthIn as 18 | 24 | 30))
+      && (bay.stockWidthIn != null || WIDTHS.includes(bay.widthIn as StudioStockWidth))
       && Array.isArray(bay.items) && bay.items.every((item: StudioItem) => !!item && typeof item.id === "string" && STUDIO_PART_KINDS.includes(item.kind) && Number.isFinite(item.bottomIn) && (!requireIdentity || item.wallId === wallId)));
     const finish = clozxCanonicalFinish(String(v.finish ?? ""));
     if (!finish) return null;
@@ -1908,11 +1989,12 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
     const seenCornerIds = new Set<string>();
     for (const shelf of studioCornerShelves(design)) {
       if (!shelf || typeof shelf.id !== "string" || seenCornerIds.has(shelf.id)
-        || !Object.values(STUDIO_CORNER_SHELF_SKUS).some((variants) => Object.values(variants).includes(shelf.sku)) || shelf.finish !== design.finish
-        || !["fixed", "adjustable"].includes(shelf.mount) || shelf.profile !== "curved-illustrative"
+        || shelf.sku !== studioCornerShelfSku(design.finish, shelf.mount, studioCornerKind(shelf)) || shelf.finish !== design.finish
+        || !["fixed", "adjustable"].includes(shelf.mount) || !["curved-illustrative", "continuous-curved-illustrative", "revolve-illustrative"].includes(shelf.profile)
+        || (shelf.kind != null && !["curvedShelf", "continuousCurved", "revolve"].includes(shelf.kind))
         || !["back-left", "back-right", "front-left", "front-right"].includes(shelf.cornerId)
         || !Array.isArray(shelf.wallIds) || shelf.wallIds.length !== 2 || !STUDIO_WALLS.includes(shelf.wallIds[0]) || !STUDIO_WALLS.includes(shelf.wallIds[1])
-        || !Number.isFinite(shelf.elevationIn) || shelf.nominalFootprintIn !== STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN
+        || !Number.isFinite(shelf.elevationIn) || shelf.nominalFootprintIn !== studioCornerDefaultFootprintIn(studioCornerKind(shelf))
         || shelf.geometryRevision !== STUDIO_CORNER_SHELF_GEOMETRY_REVISION || shelf.geometrySource !== "CLOzX visual-planning envelope"
         || (shelf.towerConnection != null && shelf.towerConnection !== "visualAligned") || shelf.capability !== "visualPlanning") return null;
       seenCornerIds.add(shelf.id);

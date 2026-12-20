@@ -174,7 +174,7 @@ export function ClosetStudioGuidedFlow({
 
         <div className="mt-3">
           <h2 className="text-[13px] font-bold text-[#2b3a33] sm:text-[14px]">How big is it?</h2>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#7c7468]">Measure across the wall and into the room. We filled in a typical size.</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-[#7c7468]">Measure across the wall and into the room. We filled in a typical size. Auto-build then uses 6-inch CLOzX modules (12–42 in) and a 1–2 in end gap.</p>
           <div className="mt-2 hidden gap-1.5 sm:grid sm:grid-cols-3" data-testid={id("presets")}>
             {presets.map((preset) => {
               const selected = room.width === String(preset.widthIn) && room.depth === String(preset.depthIn);

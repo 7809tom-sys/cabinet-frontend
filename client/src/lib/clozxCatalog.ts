@@ -18,6 +18,12 @@ export const CLOZX_P86_HEIGHT_IN = 86.4375;
 export const CLOZX_P96_HEIGHT_IN = 95.25;
 export const CLOZX_DEFAULT_FINISH = "White Velvet";
 export const CLOZX_HARDWARE_FINISH = "Matte Nickel";
+export const CLOZX_DRAWER_BOX = catalog.drawerBox;
+export const CLOZX_PULLS = catalog.pulls;
+export const CLOZX_CORNER_UNITS = catalog.cornerUnits;
+export const CLOZX_PULL_DRILLING_NOTE = catalog.pulls.drillingNote;
+export type ClozxPullStyle = (typeof catalog.pulls.styles)[number]["id"];
+export type ClozxCornerUnitKind = keyof typeof catalog.cornerUnits extends infer K ? Exclude<K, "note"> : never;
 
 export type ClozxFinishName = (typeof catalog.colors)[number]["name"];
 export type ClozxDoorStyleId = (typeof catalog.doorStyles)[number]["id"];
@@ -167,7 +173,7 @@ function buildParts(): ClozxProduct[] {
         finish: color.name, category: "Toe Kicks", listEachUsd: moneyFor(group, "hardware"),
         depthIn: CLOZX_TOE_KICK_DEPTH_IN, widthIn, heightIn: CLOZX_TOE_KICK_HEIGHT_IN, priceGroup: group, colorCode: color.code, placeable: false,
       }));
-      if (widthIn >= 18 && widthIn <= 30) {
+      if (widthIn >= 12 && widthIn <= 30) {
         parts.push(part({
           sku: `CLOZX-DRAWER-${widthIn}-${color.code}`,
           description: `${widthIn}" Small Drawer w/SC slides`,
@@ -200,6 +206,31 @@ function buildParts(): ClozxProduct[] {
       finish: color.name, category: "Shelves", listEachUsd: moneyFor(group, "shelf", 30) - 2,
       depthIn: 29.5, widthIn: 29.5, heightIn: 0.75, priceGroup: group, colorCode: color.code, placeable: false,
     }));
+    parts.push(part({
+      sku: clozxCornerUnitSku(color.name, "continuousCurved"),
+      description: "Continuous curved corner shelving · placeholder SKU pending Quest dealer catalog",
+      finish: color.name, category: "Shelves", listEachUsd: moneyFor(group, "shelf", 24),
+      depthIn: catalog.cornerUnits.continuousCurved.defaultFootprintIn, widthIn: catalog.cornerUnits.continuousCurved.defaultFootprintIn, heightIn: 0.75,
+      priceGroup: group, colorCode: color.code, placeable: false,
+    }));
+    parts.push(part({
+      sku: clozxCornerUnitSku(color.name, "revolve"),
+      description: "CLOzX Revolve rotating corner unit · placeholder SKU pending Quest dealer catalog",
+      finish: color.name, category: "Accessories", listEachUsd: moneyFor(group, "accessory", 32),
+      depthIn: catalog.cornerUnits.revolve.defaultFootprintIn, widthIn: catalog.cornerUnits.revolve.defaultFootprintIn, heightIn: 36,
+      priceGroup: group, colorCode: color.code, placeable: false,
+    }));
+  }
+  for (const finish of catalog.hardwareFinishes) {
+    for (const style of catalog.pulls.styles) {
+      if (style.id === "handleless") continue;
+      parts.push(part({
+        sku: clozxPullSku(finish.name, style.id),
+        description: `${style.name} · ${finish.name} · placeholder SKU pending Quest dealer catalog`,
+        finish: finish.name, category: "Hardware", listEachUsd: 8, depthIn: 1, widthIn: 4, heightIn: 1,
+        priceGroup: "hardware", placeable: false,
+      }));
+    }
   }
   parts.push(part({
     sku: "CLOZX-ROD-8FT", description: "8' Rod", finish: CLOZX_HARDWARE_FINISH, category: "Accessories",
@@ -251,6 +282,17 @@ export function clozxPublicReferenceCatalog(): ClozxPublicReference[] {
 export function clozxCornerSku(finish: string, mount: "fixed" | "adjustable"): string {
   const color = clozxColor(finish);
   return `CLOZX-CORNER-${mount === "fixed" ? "FIX" : "ADJ"}-${color.code}`;
+}
+
+export function clozxCornerUnitSku(finish: string, kind: "continuousCurved" | "revolve"): string {
+  const color = clozxColor(finish);
+  const prefix = kind === "revolve" ? catalog.cornerUnits.revolve.planningSkuPrefix : catalog.cornerUnits.continuousCurved.planningSkuPrefix;
+  return `${prefix}-${color.code}`;
+}
+
+export function clozxPullSku(finish: string, style: ClozxPullStyle): string {
+  const token = finish.replace(/\s+/g, "-").toUpperCase();
+  return `CLOZX-PLAN-PULL-${style.toUpperCase()}-${token}`;
 }
 
 export const CLOZX_BASKET_SKUS = [

@@ -449,8 +449,23 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
       mesh.scale.set(cornerShelf.scaleX, cornerShelf.scaleZ, 1);
       mesh.position.set(cornerShelf.x * IN, (shelf.elevationIn + STUDIO_CORNER_SHELF_THICKNESS_IN) * IN, cornerShelf.z * IN);
       mesh.castShadow = false; mesh.receiveShadow = false;
-      mesh.userData = { cornerShelfPlanningEnvelope: true, illustrativePieShelf: true, finish: design.finish, sku: shelf.sku, cornerId: shelf.cornerId, mount: shelf.mount, geometryRevision: shelf.geometryRevision, nominalFootprintIn: shelf.nominalFootprintIn, profileIllustrative: true, installationFitToVerify: true };
+      mesh.userData = { cornerShelfPlanningEnvelope: true, illustrativePieShelf: true, finish: design.finish, sku: shelf.sku, cornerId: shelf.cornerId, mount: shelf.mount, kind: shelf.kind ?? "curvedShelf", geometryRevision: shelf.geometryRevision, nominalFootprintIn: shelf.nominalFootprintIn, profileIllustrative: true, installationFitToVerify: true };
       parts.add(mesh);
+      if ((shelf.kind ?? "curvedShelf") === "continuousCurved") {
+        for (const lift of [12, 24]) {
+          const extra = mesh.clone();
+          extra.position.y = (shelf.elevationIn + lift + 0.75) * IN;
+          extra.userData = { ...mesh.userData, continuousCurvedShelf: true };
+          parts.add(extra);
+        }
+      }
+      if ((shelf.kind ?? "curvedShelf") === "revolve") {
+        const radius = shelf.nominalFootprintIn * IN * 0.42;
+        const carousel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 28 * IN, 28), boardMat);
+        carousel.position.set(cornerShelf.x * IN + cornerShelf.scaleX * radius, (shelf.elevationIn + 14) * IN, cornerShelf.z * IN + cornerShelf.scaleZ * radius);
+        carousel.userData = { cornerShelfPlanningEnvelope: true, revolveIllustrative: true, sku: shelf.sku, placeholderDimensions: true };
+        parts.add(carousel);
+      }
       if (shelf.towerConnection === "visualAligned") {
         const companionWall = shelf.wallIds.find((wall) => wall !== design.wall);
         if (companionWall) renderCompanionTower(companionWall);

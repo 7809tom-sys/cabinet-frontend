@@ -16,7 +16,7 @@ const wallCoverage = (design: StudioDesign, wall: (typeof STUDIO_WALLS)[number])
   studioWidthForWall(design, wall) / studioWallLength(design, wall);
 
 describe("studios wall fill uses real CLOzX widths", () => {
-  it("only ever picks widths the March 2022 sheet actually sells", () => {
+  it("only ever picks 6-inch CLOzX module widths the catalog actually sells", () => {
     const stocked = new Set(CLOZX_PARTS.filter((part) => part.category === "Shelves" && part.depthIn === 14
       && /(?:Fixed|Adj|Adjustable) Shelf/i.test(part.description) && !/Corner/i.test(part.description)).map((part) => part.widthIn));
     for (const span of [24, 30, 54.5, 60, 78.5, 84, 96, 108, 120, 144, 200]) {

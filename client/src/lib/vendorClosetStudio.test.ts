@@ -295,7 +295,7 @@ describe("isolated vendor Closet Studio", () => {
   });
 
   it("resolves all offered finish, bay-width and mount combinations to public structural SKUs", () => {
-    for (const finish of STUDIO_FINISHES) for (const mount of ["floor", "hanging"] as const) for (const widthIn of [18, 24, 30] as const) {
+    for (const finish of STUDIO_FINISHES) for (const mount of ["floor", "hanging"] as const) for (const widthIn of [12, 18, 24, 30, 36, 42] as const) {
       const base = createStudioDesign();
       const design: StudioDesign = { ...base, finish, mount, bays: [{ id: "source-check", widthIn, items: [] }] };
       const bill = studioTakeoff(design);
@@ -336,8 +336,13 @@ describe("isolated vendor Closet Studio", () => {
   });
 
   it("offers cut-to-fit only where every selected finish and 18/24/30 stock width resolves to real fixed and adjustable shelves", () => {
-    for (const finish of STUDIO_FINISHES) for (const stockWidthIn of [18, 24, 30] as const) {
+    for (const finish of STUDIO_FINISHES) for (const stockWidthIn of [12, 18, 24, 30, 36, 42] as const) {
       const initial: StudioDesign = { ...createStudioDesign(), finish, bays: [{ id: `cut-${finish}-${stockWidthIn}`, widthIn: 24, items: [] }] };
+      if (stockWidthIn === 12) {
+        const full = configureStudioBayCut(initial, 0, 12, 12);
+        expect(full.ok).toBe(true);
+        continue;
+      }
       const fitted = configureStudioBayCut(initial, 0, stockWidthIn, stockWidthIn - 0.5);
       expect(fitted.ok).toBe(true);
       if (!fitted.ok) continue;
@@ -350,7 +355,7 @@ describe("isolated vendor Closet Studio", () => {
     const base = createStudioDesign();
     expect(configureStudioBayCut(base, 0, 24, 24.25).ok).toBe(false);
     expect(configureStudioBayCut(base, 0, 24, 11.75).ok).toBe(false);
-    expect(configureStudioBayCut(base, 0, 23 as 18 | 24 | 30, 22.5).ok).toBe(false);
+    expect(configureStudioBayCut(base, 0, 23 as 12 | 18 | 24 | 30 | 36 | 42, 22.5).ok).toBe(false);
     expect(configureStudioBayCut({ ...base, mount: "hanging" }, 0, 24, 22.5).ok).toBe(false);
 
     const drawer = snapStudioPart(base, 0, "drawer", 20, "drawer-cut-block");
@@ -545,8 +550,8 @@ describe("Closet Studio room height and auto-build", () => {
   });
 
   it("only reports a leftover gap, and never invents a cut tower just to absorb it", () => {
-    // With 18–42 in stock widths a wall is normally covered outright; a remaining gap is reported
-    // rather than filled with an invented part.
+    // With 12–42 in 6-inch stock widths a wall is normally covered outright; a remaining gap is reported
+    // rather than filled with an invented or auto-cut part.
     const tight = room("closet", 86, 24, { options: { rods: 8, shelves: 8, drawers: 3, shoes: 0 } });
     const leftoverBays = studioBays(tight.design, "back").filter((bay) => studioBayCut(bay));
     for (const bay of leftoverBays) expect(bay.items.every((item) => item.kind === "shelf")).toBe(true);
