@@ -356,7 +356,7 @@ import { autoDesignTallProducts, autoDesignKitchenWallIds, defaultAutoDesignRang
 import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "@/lib/autoDesignRangeHood";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "@/lib/autoDesignBannedFillerGuard";
 import { mergeAutoDesignRefrigeratorCaps, runAutoDesignLayout, stampAutoDesignSingleFinish, uniformCabinetStyleId } from "@/lib/autoDesignLayout";
-import { planAutoDesignIsland, seatAutoDesignIslandRun } from "@/lib/autoDesignIsland";
+import { AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX, planAutoDesignIsland, seatAutoDesignIslandRun } from "@/lib/autoDesignIsland";
 import { buildMandatoryAutoDesignRefrigeratorBay } from "@/lib/autoDesignRefrigeratorBay";
 import { designerFillerDeletionSet, isDesignerPlacedFiller, moveDesignerFiller } from "@/lib/designerFillerActions";
 import { autoDesignRunNotice, overRangeDefaultedFinding, type DesignerReviewFinding } from "@/lib/designerReviewFindings";
@@ -5444,9 +5444,18 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         setIsland(islandSeat.zone);
         placedRef.current = [...placedRef.current, ...islandSeat.cabinets];
         setPlaced((current) => [...current, ...islandSeat.cabinets]);
+        // Island bar stools on the open seating side (Tom, Dec 19 2026). Earlier
+        // island stools are replaced so a new build never leaves orphans.
+        setFurniture((current) => [
+          ...current.filter((item) => !item.uid.startsWith(AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX)),
+          ...islandSeat.furniture,
+        ]);
       } else {
         toast.info(islandPlan.reason, { duration: 12000 });
+        setFurniture((current) => current.filter((item) => !item.uid.startsWith(AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX)));
       }
+    } else {
+      setFurniture((current) => current.filter((item) => !item.uid.startsWith(AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX)));
     }
     // ANCHORED REFRIGERATOR (Tom, Nov 29 2026): a refrigerator already on the plan
     // is measured where it stands and never moved, and the Designer's own bay rule

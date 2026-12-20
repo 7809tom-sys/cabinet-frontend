@@ -79,8 +79,10 @@ describe("Tom rule: islands never use vanities (Dec 16 2026)", () => {
         expect(cabinet.masterCode).not.toMatch(/^(?:VSD|VS|V\d|3VDB|VKD)/);
         expect(Number(cabinet.depth)).toBe(24);
       }
-      // No blank spot and no filler: the front face is exactly the island length.
-      expect(faceSum(seat.cabinets, "front")).toBeCloseTo(seat.zone.width, 3);
+      // No blank spot and no filler: the cabinet face is exactly the island length.
+      // Single-sided islands put their cabinets on the back face (Tom, Dec 19 2026).
+      const cabinetFace = seat.cabinets.some((cabinet) => cabinet.islandFace === "back") && !seat.cabinets.some((cabinet) => cabinet.islandFace === "front") ? "back" : "front";
+      expect(faceSum(seat.cabinets, cabinetFace)).toBeCloseTo(seat.zone.width, 3);
       expect(seat.cabinets.some((cabinet) => /filler/i.test(cabinet.masterCode + " " + cabinet.description))).toBe(false);
       expect(seat.refusedVanityCodes).toContain("VSD48");
     });
@@ -139,11 +141,11 @@ describe("Tom rule: cabinets on both sides of the island when there is room (Dec
     expect(backs.every((cabinet) => cabinet.rotation === 180)).toBe(true);
   });
 
-  it("160 x 144 has room for one base depth only: front face, finished seating back", () => {
+  it("160 x 144 has room for one base depth only: back face, seating on the open front (Dec 19 2026)", () => {
     const { plan, seat } = seatFor(160, 144);
     expect(plan.faces).toEqual(["front"]);
     expect(seat.zone.depth).toBe(ISLAND_BASE_DEPTH_IN);
-    expect(boxes(seat.cabinets).every((cabinet) => cabinet.islandFace === "front")).toBe(true);
+    expect(boxes(seat.cabinets).every((cabinet) => cabinet.islandFace === "back")).toBe(true);
   });
 
   it("the customer can ask for one side only", () => {
@@ -167,7 +169,7 @@ describe("Tom rule: oven cabinet means a cooktop in the island (Dec 16 2026)", (
     const base = seat.cabinets.find((cabinet) => cabinet.uid + ":cooktop" === top!.uid)!;
     expect(base.x).toBe(top!.x);
     expect(base.width).toBe(top!.width);
-    const front = boxes(seat.cabinets).filter((cabinet) => cabinet.islandFace === "front").sort((a, b) => a.x - b.x);
+    const front = boxes(seat.cabinets).filter((cabinet) => cabinet.islandFace === "back").sort((a, b) => a.x - b.x);
     const at = front.findIndex((cabinet) => cabinet.uid === base.uid);
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(front.length - 1);
@@ -175,7 +177,7 @@ describe("Tom rule: oven cabinet means a cooktop in the island (Dec 16 2026)", (
       expect(neighbour.masterCode).not.toMatch(/filler|^F\d|^BF\d/i);
       expect(Number(neighbour.width)).toBeGreaterThanOrEqual(9);
     }
-    expect(faceSum(seat.cabinets, "front")).toBeCloseTo(seat.zone.width, 3);
+    expect(faceSum(seat.cabinets, "back")).toBeCloseTo(seat.zone.width, 3);
     // 390009 sells no cooktop base: a plain B30 is used and the shop is told.
     expect(base.masterCode).toBe("B30");
     expect(base.fieldModificationNote).toMatch(/cooktop base/);
