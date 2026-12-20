@@ -3610,6 +3610,10 @@ export function cabinetCollisionDetail(moving: PlacedCabinet, others: PlacedCabi
     // kind alike; the commit boundary keeps every wallOffset current.
     const sameExplicitRun = Boolean(
       moving.wallId && moving.wallId === o.wallId &&
+      // Island cabinets sit on an island face, never on a wall run: a saved plan
+      // whose island cabinet still carries a stray wallId/wallOffset must be
+      // compared by its real floor footprint, not by wall offsets.
+      !moving.islandFace && !o.islandFace &&
       moving.wallOffset != null && o.wallOffset != null &&
       Number.isFinite(Number(moving.wallOffset)) && Number.isFinite(Number(o.wallOffset)),
     );

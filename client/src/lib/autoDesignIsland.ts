@@ -346,8 +346,10 @@ export function seatAutoDesignIslandRun(input: {
       depth: Number(row.depth) || ISLAND_BASE_DEPTH_IN,
       height: Number(row.height) || 34.5,
       placement: "base",
-      wallId: "top",
-      wallOffset: 0,
+      // An island cabinet belongs to its island face (islandFace/islandOffset),
+      // not to a wall run. Stamping wallId "top" + wallOffset 0 made the overlap
+      // cleanup read it as sitting at the start of the back wall, so every island
+      // cabinet was deleted right after the build and only the outline stayed.
       mountBottom: 0,
     } as unknown as PlacedCabinet;
     return islandFacePlacement(base, zone, face, offset);
@@ -413,8 +415,6 @@ function islandCooktopFor(base: PlacedCabinet): PlacedCabinet {
     height: STD.COUNTERTOP_THICKNESS,
     mountBottom: STD.COUNTERTOP_HEIGHT - STD.COUNTERTOP_THICKNESS,
     rotation: base.rotation,
-    wallId: base.wallId,
-    wallOffset: base.wallOffset,
     islandFace: base.islandFace,
     islandOffset: base.islandOffset,
   } as PlacedCabinet;
