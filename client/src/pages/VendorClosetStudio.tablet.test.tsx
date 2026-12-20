@@ -46,7 +46,7 @@ describe("Closet Studio tablet workspace", () => {
     expect(within(overview).getByRole("button", { name: /Left wall: filled, 25\.5 of \d+ inches used/i })).toBeTruthy();
     const scene = readFileSync(`${process.cwd()}/client/src/components/vendor/VendorClosetScene.tsx`, "utf8");
     expect(scene).toContain("studioCornerShelvesForWall(design)");
-    expect(scene).toContain("if (design.bays.length) box");
+    expect(scene).toContain("if (design.bays.length && !omitEndUpright) box");
   });
 
   it("keeps the room map a small collapsible inset over the canvas instead of a large picture", () => {

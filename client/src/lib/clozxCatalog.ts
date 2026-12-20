@@ -220,6 +220,50 @@ function buildParts(): ClozxProduct[] {
     sku: "CLOZX-WALL-TRACK-CAP", description: "Wall track cover cap", finish: "Aluminum", category: "Hardware",
     listEachUsd: 12, depthIn: 1, widthIn: 96, heightIn: 1, priceGroup: "hardware", placeable: false,
   }));
+  const dealerQuote = "Confirm with Quest dealer quote";
+  parts.push(part({
+    sku: "CLOZX-PANEL-HANGER-L", description: `Left panel hanger · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 1, widthIn: 1, heightIn: 2, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-PANEL-HANGER-R", description: `Right panel hanger · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 1, widthIn: 1, heightIn: 2, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-EURO-SCREW-5MM", description: `5mm Euro-screw · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.2, widthIn: 0.2, heightIn: 0.5, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-CONNECTOR-DOWEL", description: `Connector dowel · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.3, widthIn: 0.3, heightIn: 1, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-SHELF-PIN-5MM", description: `5mm nickel shelf pin · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.2, widthIn: 0.2, heightIn: 0.4, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-ROD-FLANGE-CLOSED", description: `Closed clothes-rod flange · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.5, widthIn: 1.5, heightIn: 1.5, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-ROD-FLANGE-OPEN", description: `Open clothes-rod flange · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.5, widthIn: 1.5, heightIn: 1.5, priceGroup: "hardware", placeable: false,
+  }));
+  parts.push(part({
+    sku: "CLOZX-TOE-KICK-CLEAT", description: `Toe kick cleat · ${dealerQuote}`, finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.75, widthIn: 96, heightIn: 3.75, priceGroup: "hardware", placeable: false,
+  }));
+  for (const [slug, finish] of [
+    ["WHITE", "White"], ["ALMOND", "Almond"], ["LT-SILVER", "Lt. Silver"], ["DK-SILVER", "Dk Silver"],
+    ["BROWN", "Brown"], ["BLACK", "Black"],
+  ] as const) {
+    parts.push(part({
+      sku: `CLOZX-CAM-LOCK-${slug}`,
+      description: `RTA cam lock · ${finish} · ${dealerQuote}`,
+      finish, category: "Hardware",
+      listEachUsd: 0, depthIn: 0.6, widthIn: 0.6, heightIn: 0.5, priceGroup: "hardware", placeable: false,
+    }));
+  }
   for (const [slug, finish] of [
     ["WHITE", "White"], ["LT-SILVER", "Lt. Silver"], ["GRAY", "Gray"], ["ALMOND", "Almond"],
     ["BROWN", "Brown"], ["BLACK", "Black"], ["DARK-SILVER", "Dark Silver"],
@@ -284,3 +328,8 @@ export function clozxHangRailBottomIn(panelHeightIn: number): number {
   if (Math.abs(panelHeightIn - CLOZX_P86_HEIGHT_IN) < 0.01) return 82.5;
   return Math.round((panelHeightIn - CLOZX_HANG_RAIL_BELOW_TOP_IN) * 1000) / 1000;
 }
+
+export const CLOZX_HARDWARE_PRICE_NOTE = "Included/placeholder · $0 · Confirm with Quest dealer quote · no published unit price in the 2025 refresh PDF";
+
+export const clozxCamLockSku = (camColor: string) =>
+  `CLOZX-CAM-LOCK-${camColor.replace(/\s+/g, "-").replace(/\./g, "").toUpperCase()}`;
