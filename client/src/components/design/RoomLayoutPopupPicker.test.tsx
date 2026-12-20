@@ -61,6 +61,22 @@ describe("RoomLayoutPopupPicker", () => {
     expect(screen.queryByTestId("room-layout-popup-auto-design")).toBeNull();
   });
 
+  it("sends a Closet choice to Closet Studio instead of expanding closet templates", () => {
+    const onClosetSelect = vi.fn();
+    render(
+      <RoomLayoutPopupPicker
+        bathroom={<div data-testid="bath-body">bath choices</div>}
+        kitchen={<div data-testid="kitchen-body">kitchen layouts</div>}
+        closet={<div data-testid="closet-body">closet choices</div>}
+        onClosetSelect={onClosetSelect}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("room-layout-popup-closet"));
+    expect(onClosetSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("closet-body")).toBeNull();
+    expect(screen.getByTestId("room-layout-popup-closet").getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("never puts Auto-Design above the room plan it is meant to design", () => {
     setup();
     fireEvent.click(screen.getByTestId("room-layout-popup-kitchen"));
@@ -89,6 +105,8 @@ describe("RoomLayoutPopupPicker", () => {
     expect(src).toContain("setTimeout(openAutoDesign, 120)");
     expect(src).toContain("enabled: autoDesignControl.enabled");
     expect(src).toContain("onRoomChange={setLayoutStarterRoom}");
+    expect(src).toContain("onClosetSelect={() => {");
+    expect(src).toContain("openClosetStudio();");
     expect(src).toContain("Pick a room type to get started.");
     expect(src).toContain("max-w-[min(600px,calc(100%-1.5rem))]");
     expect(src).toContain("max-w-[min(720px,calc(100%-1.5rem))]");

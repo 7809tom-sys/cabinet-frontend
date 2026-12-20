@@ -44,7 +44,15 @@ describe("Designer Compact Workspace", () => {
     expect(commit).toContain('setTowerDialog(null);\n    if (panelDrawerMode) setMobilePanel(null);');
   });
 
-  it("hands the Closet catalog off to Closet Studio without listing MasterTrac parts", () => {
+  it("navigates a Closet selection on /design straight to Closet Studio without listing MasterTrac parts", () => {
+    const chooser = source.slice(source.indexOf("{ROOM_TYPES.map((rt) => ("), source.indexOf('data-testid="closet-studio-handoff"'));
+    expect(chooser).toContain('if (rt.value === "closet")');
+    expect(chooser).toContain("openClosetStudio()");
+    expect(source).toContain("navigate(closetStudioHref);");
+    expect(source).toContain('const closetStudioHref = affiliateSlug ? `/store/${encodeURIComponent(affiliateSlug)}/closet` : "/closet"');
+    expect(source).toContain("onClosetSelect={() => {");
+    expect(source).toContain('if (requestedDesignerRoom(search) !== "closet") return;');
+    expect(source).toContain("if (loadDesignId != null) return;");
     expect(source).toContain('data-testid="closet-studio-handoff"');
     expect(source).toContain('data-testid="open-closet-studio-from-legacy"');
     expect(source).toContain("Open Closet Studio");
