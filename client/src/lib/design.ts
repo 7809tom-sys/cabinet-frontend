@@ -6607,7 +6607,15 @@ export function elevationBox(
   // Island cabinets and compatible parts build from the finished floor rather
   // than inheriting room-wall hanging defaults. A deliberate elevation edit is
   // retained through mountBottomAdjusted, including after save and restore.
-  if (p.islandFace && p.mountBottomAdjusted !== true) {
+  // A cooktop (countertop-opening appliance) set into an island counter is not a
+  // floor item: it sits in the countertop like a wall cooktop. Island seating
+  // can also rewrite its stored mount to the floor default (0), so the island
+  // floor override must not catch it. The over-range microwave is tagged
+  // countertop-opening for plan purposes only and keeps the island default.
+  const isIslandCountertopCooktop = p.placement === "appliance"
+    && p.applianceRole === "countertop-opening"
+    && !/^MW-/i.test(p.masterCode ?? "");
+  if (p.islandFace && p.mountBottomAdjusted !== true && !isIslandCountertopCooktop) {
     return { bottom: 0, height: placedHeight(p) };
   }
   // The top line the upper run finishes at. On a standard 8ft ceiling this is
@@ -6623,8 +6631,17 @@ export function elevationBox(
     // It is not a floor appliance, and it does not require a range hood.
     if (p.applianceRole === "countertop-opening") {
       const height = storedH ?? STD.COUNTERTOP_THICKNESS;
-      const bottom = typeof p.mountBottom === "number" && p.mountBottom >= 0
+      const storedBottom = typeof p.mountBottom === "number" && p.mountBottom >= 0
         ? p.mountBottom
+        : null;
+      // An island cooktop whose stored mount is the island floor default (0)
+      // and was never deliberately raised belongs at the countertop seat.
+      const islandFloorDefault = Boolean(p.islandFace)
+        && p.mountBottomAdjusted !== true
+        && !/^MW-/i.test(p.masterCode ?? "")
+        && (storedBottom == null || storedBottom === 0);
+      const bottom = storedBottom != null && !islandFloorDefault
+        ? storedBottom
         : Math.max(0, STD.COUNTERTOP_HEIGHT - height);
       return { bottom, height };
     }
