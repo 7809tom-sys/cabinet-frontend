@@ -14538,6 +14538,51 @@ function angledCornerCountertopReachesVertex(distance: number): boolean {
     && distance <= ANGLED_CORNER_COUNTERTOP_REACH_IN + COLLISION_EPSILON_IN;
 }
 
+/**
+ * Distance from a 45°/135° vertex to the end of a counter run ("edgeStart" is the run end nearest
+ * the vertex), following any 45° front-miter angled filler pair that continues the run from
+ * there toward the vertex. The angled filler itself never carries a slab (it is finish
+ * material), but the run it continues reaches the corner: a real angled filler is about 4.3"
+ * wide, past the 3" fitted-filler allowance, so the cabinet alone can sit 14.3" off the vertex
+ * while its angled filler ends at the 11" hold. With no continuing angled filler the run end
+ * distance is returned unchanged, so an open gap still does not join.
+ */
+function angledCornerCountertopContinuedDistance(
+  edgeStart: number,
+  length: number,
+  wallId: string,
+  at: "start" | "end",
+  room: RoomData,
+  placed: readonly PlacedCabinet[],
+): number {
+  let edge = edgeStart;
+  const fillers = placed.filter((item) => item.placement === "base"
+    && item.wallId === wallId
+    && item.fillerTransitionKind === "front-miter-pair"
+    && isFillerItem(item)
+    && !isPanelItem(item));
+  const used = new Set<string>();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const filler of fillers) {
+      if (used.has(filler.uid)) continue;
+      const fillerStart = wallRunOffset(filler, wallId, room);
+      const fillerEnd = fillerStart + wallRunSpan(filler, wallId, room);
+      if (at === "start") {
+        if (Math.abs(fillerEnd - edge) > 0.06 || fillerStart >= edge - COLLISION_EPSILON_IN) continue;
+        edge = fillerStart;
+      } else {
+        if (Math.abs(fillerStart - edge) > 0.06 || fillerEnd <= edge + COLLISION_EPSILON_IN) continue;
+        edge = fillerEnd;
+      }
+      used.add(filler.uid);
+      grew = true;
+    }
+  }
+  return at === "start" ? Math.abs(edge) : Math.abs(length - edge);
+}
+
 function measuredWallCountertopEndpointCabinet(
   wallId: string,
   at: "start" | "end",
@@ -14557,7 +14602,10 @@ function measuredWallCountertopEndpointCabinet(
     .map((cabinet) => {
       const start = wallRunOffset(cabinet, wallId, room);
       const end = start + wallRunSpan(cabinet, wallId, room);
-      const distance = at === "start" ? Math.abs(start) : Math.abs(length - end);
+      const cabinetDistance = at === "start" ? Math.abs(start) : Math.abs(length - end);
+      const distance = allowRequiredFortyFiveHold
+        ? Math.min(cabinetDistance, angledCornerCountertopContinuedDistance(at === "start" ? start : end, length, wallId, at, room, placed))
+        : cabinetDistance;
       return { cabinet, distance };
     })
     .filter(({ distance }) => (
@@ -14814,7 +14862,10 @@ export function miteredMeasuredWallCountertopSurfaces(
           if (surface.customWallId !== wallId) return;
           const start = surface.customWallRunStartIn ?? 0;
           const end = start + (surface.linearInches ?? surface.width);
-          const distance = at === "start" ? Math.abs(start) : Math.abs(length - end);
+          const distance = Math.min(
+            at === "start" ? Math.abs(start) : Math.abs(length - end),
+            angledCornerCountertopContinuedDistance(at === "start" ? start : end, length, wallId, at, room, placed),
+          );
           if (!angledCornerCountertopReachesVertex(distance) || distance >= bestDistance) return;
           bestDistance = distance;
           bestIndex = index;
