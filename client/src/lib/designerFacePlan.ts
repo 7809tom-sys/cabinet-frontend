@@ -16,6 +16,7 @@ import {
 import { PAINT_FINISH } from "@shared/sherwinWilliamsStain";
 import { withCheckedDoorImage } from "@/lib/acceptedDoorAppearance";
 import { withPretintedStainGrain } from "@/lib/stainGrainTexture";
+import { isPrestonDistributor } from "@shared/prestonSampleDoorFace";
 
 export type DesignerFaceStyle = DoorStyleFaceInput & {
   approvedReferenceImageUrl?: string | null;
@@ -253,7 +254,66 @@ export function selectedDoorColorFacePlan(
  * and a DL Cabinetry finish crop. A style name or a missing approval never
  * substitutes a generic grain texture.
  */
+/**
+ * Preston drawer fronts (Tom, Dec 19 2026: the red "NEW" banner does not belong).
+ *
+ * Several Preston Milestone combined drawer-over-door photos carry a red "NEW" ribbon
+ * in the top-left drawer band. Doors crop the lower band (#765), but when a cabinet's
+ * plan hands 3D no separate drawer picture, the drawer front samples that top band and
+ * shows the ribbon. That happens when the plan is "legacy-door" (an accepted render
+ * that is the combined photo, e.g. Treasure Chest, Slim Aston Green), or when a painted
+ * shaker blueprint / paint plan carries no drawer image (Sage Breeze) or points the
+ * drawer at the combined photo itself (Navy Blue, Aston Green, Aspen White).
+ *
+ * For a Preston style on a non-wall cabinet, when the style has its own separate drawer
+ * photo (different from its door photo, thumbnail and approved image) and the plan's
+ * drawer is missing or is one of the style's door pictures, the plan becomes "split"
+ * with that clean drawer photo, so DesignTool passes it to the 3D drawer fronts.
+ * The door face, color and crop are unchanged. A drawer that already has its own image
+ * (a separate drawer photo or a grain tile) is left alone, as are wall cabinets and
+ * every non-Preston style (Palermo 540004 keeps its approved image).
+ */
+function withPrestonCleanDrawerSample(
+  style: DesignerFaceStyle | null | undefined,
+  placement: string | null | undefined,
+  plan: CabinetFacePlan | null,
+): CabinetFacePlan | null {
+  if (!style || !plan) return plan;
+  if ((placement ?? "").toLowerCase() === "wall") return plan;
+  if (!isPrestonDistributor(style as { distributorId?: number | null; distributorName?: string | null })) return plan;
+  const drawer = trimmedImageUrl(style.drawerSampleImageUrl);
+  if (!drawer) return plan;
+  const doorPictures = [
+    trimmedImageUrl(style.doorSampleImageUrl),
+    trimmedImageUrl(style.thumbnailImageUrl),
+    trimmedImageUrl(style.approvedReferenceImageUrl),
+  ].filter(Boolean);
+  // The drawer photo must be a separate file, not the door picture again.
+  if (doorPictures.includes(drawer)) return plan;
+  const current = trimmedImageUrl(plan.drawerUrl);
+  if (current === drawer) return plan;
+  const doorUrl = trimmedImageUrl(plan.doorUrl);
+  const drawerIsDoorPicture = !current
+    || current === doorUrl
+    || doorPictures.includes(current);
+  if (!drawerIsDoorPicture) return plan;
+  return {
+    ...plan,
+    sourceKind: "split",
+    drawerUrl: drawer,
+    sections: 2,
+    drawerTextureApplied: true,
+  };
+}
+
 export function designerFacePlan(
+  style: DesignerFaceStyle | null | undefined,
+  placement: string | null | undefined,
+): CabinetFacePlan | null {
+  return withPrestonCleanDrawerSample(style, placement, designerFacePlanBeforeDrawerSample(style, placement));
+}
+
+function designerFacePlanBeforeDrawerSample(
   style: DesignerFaceStyle | null | undefined,
   placement: string | null | undefined,
 ): CabinetFacePlan | null {
