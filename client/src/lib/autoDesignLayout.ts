@@ -90,6 +90,7 @@ import { closeRemainingRunGaps } from "./autoDesignCloseRemainingGaps";
 import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenOpenings";
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { seatFridgePanelOutsideFillers } from "./autoDesignFridgePanelOutsideFiller";
+import { seatFortyFiveNarrowSpicePullOut } from "./autoDesignFortyFiveNarrowSpice";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
 import { applySinkFlankingWallHinges, ensureSingleDoorBase, pairAdjacentSingleDoorHandles, normalizeUpperHeights } from "./designerFaceRules";
@@ -3159,6 +3160,18 @@ function runAutoDesignLayoutOnce(rawArgs: {
         for (let i = reviewFindings.length - 1; i >= 0; i -= 1) if (reviewFindings[i]!.code === "refrigerator-opening-not-37") reviewFindings.splice(i, 1);
       }
     }
+  }
+  // Tom, Dec 19 2026: a 45° angled wall with 6"-9" usable base width between its
+  // two corner setbacks seats the line's 6" spice pull-out and keeps the matching
+  // upper, so the run connects through the corner. Last, so no pass re-tiles it.
+  if (!budgetFriendly && !hasPreference(input.intake, "budget-friendly")) {
+    const narrowFortyFive = seatFortyFiveNarrowSpicePullOut({
+      placed: working, room, baseCatalog: args.baseCatalog, wallCatalog: args.wallCatalog,
+      fillers: catalogFillers, styleId: args.styleId, makeUid,
+      wallHeightIn: wallDesignHeight ?? stage.input.wallCabinetHeightIn ?? 30,
+    });
+    working = narrowFortyFive.placed;
+    notes.push(...narrowFortyFive.notes.filter((note) => !notes.includes(note)));
   }
   // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
   // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
