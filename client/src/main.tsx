@@ -17,7 +17,7 @@ import { TRPC_QUERY_METHOD_OVERRIDE } from "./lib/trpcTransport";
 import { installHistoryIndex } from "./lib/browserHistoryNav";
 import { supabase } from "./lib/supabase";
 import { apiUrl } from "./lib/apiBase";
-import { installStaleChunkReload } from "./lib/staleChunkReload";
+import { installStaleChunkReload, recoverFromStaleChunk } from "./lib/staleChunkReload";
 import { isBenignWindowError } from "./lib/benignWindowError";
 import "./index.css";
 
@@ -51,10 +51,15 @@ function showFatal(message: string) {
 
 window.addEventListener("error", (event) => {
   if (isBenignWindowError(event.message)) return;
+  if (recoverFromStaleChunk(event.error ?? event.message)) return;
   showFatal(event.message || "Unknown error");
 });
 window.addEventListener("unhandledrejection", (event) => {
   const reason = event.reason;
+  if (recoverFromStaleChunk(reason)) {
+    event.preventDefault();
+    return;
+  }
   showFatal(reason instanceof Error ? reason.message : String(reason));
 });
 

@@ -737,10 +737,17 @@ export default function VendorClosetStudio({ affiliateSlug }: { affiliateSlug?: 
           <button type="button" onClick={() => startIntro(false)} className="mt-3 flex h-13 min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[#244338] bg-white px-5 font-bold text-[#244338] transition-transform hover:bg-[#f0ede6] active:scale-[0.98]">{savedDraft && !introFromStudio ? "Continue my local draft" : "Start with one tower"}<ArrowRight className="h-4 w-4" /></button>
           {introFromStudio && <button type="button" onClick={() => { setIntroFromStudio(false); setIntroMode(design.mode); setStep("studio"); }} className="mt-3 w-full text-center text-xs font-semibold text-[#716e64] underline underline-offset-2">Cancel</button>}
         </form><p className="mt-3 max-w-lg text-[11px] leading-relaxed text-[#868278]">Shown parts use Quest CLOzX 2025 construction and install specs. Prices are placeholders pending the official dealer list; no checkout quote is implied.</p></div>
-      <div className="relative min-h-[360px] overflow-hidden rounded-3xl bg-[#9b8978] shadow-[0_30px_90px_-50px_#43423a] lg:min-h-[560px]">
-        <img src="/clozx/brand/closet-inspiration.webp" alt="Quest CLOzX closet inspiration; this is not the configured 3D design" className="absolute inset-0 h-full w-full object-cover object-center" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17241e]/75 via-transparent to-[#17241e]/5" />
-        <div className="absolute bottom-0 left-0 right-0 p-7 text-white"><span className="rounded-full border border-white/60 bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] backdrop-blur">Brochure inspiration · not your configured design</span><p className="mt-5 max-w-sm font-serif text-3xl leading-tight">Beautifully organized, one tower at a time.</p></div>
+      <div>
+        <div className="relative min-h-[360px] overflow-hidden rounded-3xl bg-[#9b8978] shadow-[0_30px_90px_-50px_#43423a] lg:min-h-[560px]">
+          <img src="/clozx/brand/closet-inspiration.webp" alt="Quest CLOzX closet inspiration; this is not the configured 3D design" className="absolute inset-0 h-full w-full object-cover object-center" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17241e]/75 via-transparent to-[#17241e]/5" />
+          <div className="absolute bottom-0 left-0 right-0 p-7 text-white"><span className="rounded-full border border-white/60 bg-black/30 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] backdrop-blur">Brochure inspiration · not your configured design</span><p className="mt-5 max-w-sm font-serif text-3xl leading-tight">Beautifully organized, one tower at a time.</p></div>
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2" data-testid="vendor-closet-inspiration-strip">
+          <img src="/clozx/brand/closet-room-kw1.webp" alt="Quest closet with hanging and shelving" className="h-20 w-full rounded-xl object-cover" />
+          <img src="/clozx/brand/closet-room-kw2.webp" alt="Quest closet with drawers, doors, and hanging" className="h-20 w-full rounded-xl object-cover" />
+          <img src="/clozx/brand/closet-room-shoes.webp" alt="Quest closet shoe shelves" className="h-20 w-full rounded-xl object-cover" />
+        </div>
       </div>
     </main>
   </div>;
