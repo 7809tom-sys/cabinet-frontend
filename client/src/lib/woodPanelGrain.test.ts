@@ -124,7 +124,7 @@ describe("wood panel grain", () => {
     expect(largeWoodFaceGrain({ decorativeEndPanel: true })).toBe("vertical");
     expect(exposedCabinetSideGrain({ selectedFinishSideSkin: true })).toBe("vertical");
     expect(exposedCabinetSideGrain({ carcassShell: true })).toBe("vertical");
-    expect(exposedCabinetSideGrain({ cabinetSideToFloor: true })).toBe("vertical");
+    expect(exposedCabinetSideGrain({ cabinetSideToFloor: true })).toBe("horizontal");
     expect(exposedCabinetSideGrain({ decorativeEndPanel: true })).toBe("vertical");
     expect(exposedCabinetSideGrain({ refrigeratorEndPanel: true })).toBe("vertical");
     expect(exposedCabinetSideGrain({ baseToeKick: true })).toBe("horizontal");

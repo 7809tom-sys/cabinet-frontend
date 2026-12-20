@@ -31,6 +31,21 @@ describe("countertop catalog photos", () => {
     ).toBe(true);
     expect(
       isCabinetDealzOrManufacturerImageUrl(
+        "https://www.oldguyscabinetry.com/manus-storage/pelican/products/4/pietra-grey.webp",
+      ),
+    ).toBe(true);
+    expect(
+      isCabinetDealzOrManufacturerImageUrl(
+        "https://oldguyscabinetry.com/manus-storage/pelican/products/4/pietra-grey.webp",
+      ),
+    ).toBe(true);
+    expect(
+      isCabinetDealzOrManufacturerImageUrl(
+        "https://preview.oldguyscabinetry.com/manus-storage/pelican/products/4/pietra-grey.webp",
+      ),
+    ).toBe(true);
+    expect(
+      isCabinetDealzOrManufacturerImageUrl(
         "https://buildpelican.com/products/pietra-grey-3cm",
       ),
     ).toBe(true);
@@ -107,6 +122,16 @@ describe("countertop catalog photos", () => {
         imageUrl: calacatta,
       })?.url,
     ).toBe(calacatta);
+    const liveCalacatta =
+      "https://www.oldguyscabinetry.com/manus-storage/pelican/products/2/calacatta.webp";
+    expect(
+      countertopCatalogPhotoMaterial({
+        name: "Calacatta Terremotto Left",
+        productId: 2,
+        size: '126" x 63"',
+        imageUrl: liveCalacatta,
+      })?.url,
+    ).toBe(liveCalacatta);
     expect(
       countertopCatalogPhotoMaterial({
         name: "Apollo 3cm",

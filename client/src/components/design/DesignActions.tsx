@@ -156,6 +156,8 @@ interface Props {
   onDeleteSuccess?: (designId: number, designName: string) => void;
   /** Affiliate or admin is editing a customer's saved design. Autosave stays off. */
   assistMode?: boolean;
+  /** Parked More tools layout: labeled rows instead of icon-only toolbar buttons. */
+  menuLayout?: boolean;
   onLoad: (d: {
     id?: number;
     room: RoomData;
@@ -255,7 +257,7 @@ export function exportBuildSheet(args: BuildSheetArgs): boolean {
   a.href = url;
   // Filename follows the brand too, so an affiliate's customer never receives a
   // file named after the platform.
-  const slugBrand = (args.brandName?.trim() || "cabinet-dealz")
+  const slugBrand = (args.brandName?.trim() || "old-guys-cabinetry")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || "build";
@@ -445,7 +447,7 @@ export function AssistEditingBanner({ storeName }: { storeName: string }) {
 }
 
 export function DesignActions({
-  room, placed, openings, sinks, potFillers, island, furniture, ponyWalls, selectedSurfaces, threeDPresentation, styleId, lockedDistributorId, styleName, contactName, contactPhone, tier, total, extraLines, buildRows, roomType, trimSettings, contactEmail, affiliateSlug, currentDesignId, currentDesignName, currentPlanFingerprint, isCurrentPlanSaved = false, brandName, openSaveSignal, openLoadSignal, preSavePlanReview, onReviewPlanFinding, onSaveSuccess, reportSaveTarget, onAutomaticSaveSuccess, onDeleteSuccess, onLoad, assistMode = false,
+  room, placed, openings, sinks, potFillers, island, furniture, ponyWalls, selectedSurfaces, threeDPresentation, styleId, lockedDistributorId, styleName, contactName, contactPhone, tier, total, extraLines, buildRows, roomType, trimSettings, contactEmail, affiliateSlug, currentDesignId, currentDesignName, currentPlanFingerprint, isCurrentPlanSaved = false, brandName, openSaveSignal, openLoadSignal, preSavePlanReview, onReviewPlanFinding, onSaveSuccess, reportSaveTarget, onAutomaticSaveSuccess, onDeleteSuccess, onLoad, assistMode = false, menuLayout = false,
 }: Props) {
   const { user, isAuthenticated, loading: isAuthLoading, error: authError, refresh } = useAuth();
   const { t } = useLanguage();
@@ -788,8 +790,9 @@ export function DesignActions({
   return (
     <>
       {assistMode && <AssistEditingBanner storeName={brandName?.trim() || "your designer"} />}
-      <Button variant="outline" size="icon" className="h-9 w-9" title={t("dt_act_my_designs_btn")} onClick={() => setLoadOpen(true)}>
+      <Button variant="outline" size={menuLayout ? "sm" : "icon"} className={menuLayout ? "h-8 w-full justify-start gap-2 px-2 text-xs" : "h-9 w-9"} title={t("dt_act_my_designs_btn")} onClick={() => setLoadOpen(true)}>
         <FolderOpen className="h-4 w-4" />
+        {menuLayout ? <span>{t("dt_act_my_designs_btn")}</span> : null}
       </Button>
 
       {showRuleChecks && <Dialog open={planCheckOpen} onOpenChange={setPlanCheckOpen}>
@@ -1159,16 +1162,19 @@ export function DesignActions({
       </Dialog>
 
       {/* Export build sheet */}
-      <Button variant="outline" size="icon" className="h-7 w-7" onClick={handleExport} title={hasFullDocumentAccess ? t("dt_act_export_btn") : "Detailed build sheet unlocks after paid order"}>
+      <Button variant="outline" size={menuLayout ? "sm" : "icon"} className={menuLayout ? "h-8 w-full justify-start gap-2 px-2 text-xs" : "h-7 w-7"} onClick={handleExport} title={hasFullDocumentAccess ? t("dt_act_export_btn") : "Detailed build sheet unlocks after paid order"}>
         <Download className="h-3.5 w-3.5" />
+        {menuLayout ? <span>{t("dt_act_export_btn")}</span> : null}
       </Button>
       {/* Print Presentation */}
-      <Button variant="outline" size="icon" className="h-7 w-7" onClick={openPresentation} title={t("dt_act_presentation_btn")}>
+      <Button variant="outline" size={menuLayout ? "sm" : "icon"} className={menuLayout ? "h-8 w-full justify-start gap-2 px-2 text-xs" : "h-7 w-7"} onClick={openPresentation} title={t("dt_act_presentation_btn")}>
         <Printer className="h-3.5 w-3.5" />
+        {menuLayout ? <span>{t("dt_act_presentation_btn")}</span> : null}
       </Button>
       {/* Fabricator Countertop Sheet */}
-      <Button variant="outline" size="icon" className="h-7 w-7" onClick={openFabricatorSheet} title={hasFullDocumentAccess ? t("dt_act_fabricator_btn") : "Fabricator sheet is available to authorized project staff"}>
+      <Button variant="outline" size={menuLayout ? "sm" : "icon"} className={menuLayout ? "h-8 w-full justify-start gap-2 px-2 text-xs" : "h-7 w-7"} onClick={openFabricatorSheet} title={hasFullDocumentAccess ? t("dt_act_fabricator_btn") : "Fabricator sheet is available to authorized project staff"}>
         <Ruler className="h-3.5 w-3.5" />
+        {menuLayout ? <span>{t("dt_act_fabricator_btn")}</span> : null}
       </Button>
     </>
   );

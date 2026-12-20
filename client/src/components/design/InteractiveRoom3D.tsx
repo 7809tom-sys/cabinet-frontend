@@ -120,7 +120,7 @@ import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@sha
 import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodCanvas, photoWoodPositionUvs, photoWoodSampleInches, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
-import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
+import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, microwaveBodyMaterialParams, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
 import { matchCabinetColorName } from "@shared/cabinetColorNames";
 import { runColorGate, type ColorGateResult } from "@shared/colorGate";
 import { doorLightsForFinish, type DoorLightRig } from "@shared/doorRenderLights";
@@ -546,6 +546,27 @@ export function applyPhotographWoodTone(material: THREE.MeshStandardMaterial): v
   writeSampleColorToScreen(material, "photograph-wood-tone");
   material.userData = { ...material.userData, photographWoodTone: true };
   material.needsUpdate = true;
+}
+
+/**
+ * Three.js drops onBeforeCompile when a material is cloned. A toe kick that
+ * copies a finished door then renders lit, so Hickory turns warmer and darker
+ * than the unlit doors and sides. Put the same finish shader back on the clone.
+ */
+export function restoreThreeDFinishShader(material: THREE.MeshStandardMaterial): void {
+  if (material.userData?.photographWoodTone || material.userData?.photographWoodGrain) {
+    applyPhotographWoodTone(material);
+    return;
+  }
+  if (material.userData?.samplePhotographFace) {
+    applySamplePhotographFace(material);
+    return;
+  }
+  if (material.userData?.sampleMatchedStructure) {
+    applySampleMatchedStructure(material, `#${material.color.getHexString()}`);
+    return;
+  }
+  if (material.userData?.cleanWoodSurface) applyCleanWoodSurface(material);
 }
 
 export function applySamplePhotographFace(material: THREE.MeshStandardMaterial): void {
@@ -1232,29 +1253,38 @@ export function applyLoadedWoodPanelGrain(
     }
     if (sideGrain && !options?.drawersOnly) {
       // The door photograph's center still contains the pantry rails. A side
-      // copies none of those pixels: fine straight grain in the panel color.
+      // copies none of those framed pixels. Hickory doors are pale honey boards
+      // written straight to the screen, so the carcass, end panels, fillers that
+      // missed the frame path, and every toe kick take that same honey board and
+      // the same unlit tone. Other woods keep straight grain in the panel color.
       const direction = sideGrain;
-      const map = flatMapFor(direction);
+      const honeySide = Boolean(options?.photoWood && paleMap);
+      const map = honeySide ? paleMap : flatMapFor(direction);
       if (!map) return;
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9 + mesh.position.z * 1.3) % 1;
       index += 1;
       const previousGeometry = mesh.geometry;
-      mesh.geometry = applyFlatWoodUv(previousGeometry, direction, salt);
+      mesh.geometry = honeySide
+        ? applyPhotoWoodUv(previousGeometry, direction === "horizontal" ? "along-length" : "vertical", sample, salt, salt)
+        : applyFlatWoodUv(previousGeometry, direction, salt);
       if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
       const next = material.clone();
       next.map = map;
       next.userData = {
         ...material.userData,
         centerPanelGrain: true,
-        plainSideGrain: true,
+        plainSideGrain: !honeySide,
+        photographWoodGrain: honeySide,
         plainWoodGrain: direction,
         largeFaceWoodUv: false,
         usesDoorImage: false,
         usesDoorSample: false,
+        ...(honeySide ? { woodPanelSampleIn: sample } : {}),
       };
-      applyCleanWoodSurface(next);
+      if (honeySide) applyPhotographWoodTone(next);
+      else applyCleanWoodSurface(next);
       mesh.material = next;
-      mesh.userData = { ...mesh.userData, plainSideGrain: true, usesDoorImage: false };
+      mesh.userData = { ...mesh.userData, plainSideGrain: !honeySide, usesDoorImage: false };
       applied = true;
       return;
     }
@@ -2313,6 +2343,8 @@ interface Props {
    * so the drawing keeps the space under the canvas.
    */
   selectedCabinetDockHost?: HTMLElement | null;
+  /** Staff-only placement telemetry in the selected-cabinet bar. Customers never see it. */
+  showSelectedCabinetTelemetry?: boolean;
   /** Hides each room wall, and everything mounted on it, while the camera is outside that wall. */
   cutawayRoomWalls?: boolean;
   /** Draws the complete authoritative 2D plan as a subdued floor reference beneath full-opacity 3D geometry. */
@@ -3417,7 +3449,8 @@ const THREE_D_SIDE_THICKNESS_IN = 0.75;
 
 /**
  * Side panels of a toe-kick cabinet run to the floor. The front 3 inches stay
- * open so the kick recess is only behind the front, between the two sides.
+ * open so the recessed toe kick is continuous and no side fin sticks out into
+ * that recess. An exposed end return sits back on the same recess line.
  */
 export function addThreeDSidePanelsToFloor(
   cabinet: THREE.Group,
@@ -6696,7 +6729,6 @@ export function addCabinet(
   const isTall = placement === "tall";
   const isBaseCabinet = placement === "base";
   const isPlacedAppliance = placement === "appliance";
-  const isCountertopOpeningAppliance = isPlacedAppliance && sku.applianceRole === "countertop-opening";
   const isRefrigeratorAppliance = isPlacedAppliance && /FRIDGE/i.test(sku.masterCode);
   const isPanelReadyAppliance = /panel[-\s]?ready|integrated appliance/i.test(sku.description ?? "");
   const isFloorDishwasher = placement === "appliance" && /(?:^|[-_])DW(?:[-_]|\d|$)|dishwasher/i.test(`${sku.masterCode} ${sku.description ?? ""}`);
@@ -6704,7 +6736,14 @@ export function addCabinet(
   // MW-30 is the over-the-range appliance, not a wall microwave cabinet. It fills
   // its own opening as one stainless unit. A cabinet-finish carcass around it
   // left a raw side and a lighter frame beside the product front.
+  // Auto-Design also tags that microwave `applianceRole: "countertop-opening"`
+  // so the plan does not treat it as a floor obstacle. That layout flag must
+  // not send the 3D view down the thin cooktop path, which left a paper-thin
+  // front with no sides, bottom, or body.
   const isOverRangeMicrowaveAppliance = isPlacedAppliance && /^MW-/i.test(sku.masterCode ?? "");
+  const isCountertopOpeningAppliance = isPlacedAppliance
+    && sku.applianceRole === "countertop-opening"
+    && !isOverRangeMicrowaveAppliance;
   const rangeOrStoveCode = /^(?:RANGE|RNG|STOVE|STV)[\s_-]*(?:\d+)?$/i.test(sku.masterCode);
   const nonRangeApplianceCode = /^(?:FRIDGE|HOOD|DW|DISHWASHER|WINE|MW|MICROWAVE|OVEN)[\s_-]*/i.test(sku.masterCode);
   const rangeOrStoveDescription = /\b(?:freestanding\s+)?(?:range|stove)\b/i.test(sku.description ?? "")
@@ -7625,13 +7664,7 @@ export function addCabinet(
     // second housing that sticks out past the product front.
     const microwaveChassisMaterial = isPanelReadyAppliance
       ? bodyMaterial
-      : new THREE.MeshPhysicalMaterial({
-        color: "#c5ccd1",
-        metalness: 0.86,
-        roughness: 0.28,
-        clearcoat: 0.16,
-        clearcoatRoughness: 0.34,
-      });
+      : new THREE.MeshPhysicalMaterial(microwaveBodyMaterialParams(sku.applianceFinish));
     const microwaveChassis = new THREE.Mesh(
       new THREE.BoxGeometry(bodyWidth, bodyHeight, bodyDepth),
       microwaveChassisMaterial,
@@ -7640,12 +7673,31 @@ export function addCabinet(
       applianceCode: sku.masterCode,
       overRangeMicrowaveChassis: true,
       flushInstalledEnvelope: true,
+      solidFullDepthHousing: true,
       usesDoorImage: false,
+      applianceFinish: sku.applianceFinish ?? "stainless",
       ...(isPanelReadyAppliance
         ? { selectedFinishSideSkin: true, panelReadyMicrowave: true }
         : { neutralApplianceSidesAndTop: true }),
     };
     cabinet.add(microwaveChassis);
+    if (!isPanelReadyAppliance) {
+      const undersideMaterial = new THREE.MeshStandardMaterial({ color: "#2a3036", roughness: 0.42, metalness: 0.46 });
+      const vent = new THREE.Mesh(
+        new THREE.BoxGeometry(bodyWidth * 0.62, 0.012, Math.min(0.18, bodyDepth * 0.22)),
+        undersideMaterial,
+      );
+      vent.position.set(0, -bodyHeight / 2 - 0.004, bodyDepth * 0.18);
+      vent.userData = { applianceCode: sku.masterCode, overRangeMicrowaveUndersideVent: true, dimensionalApplianceDetail: true };
+      cabinet.add(vent);
+      const lightMaterial = new THREE.MeshStandardMaterial({ color: "#f4f1e6", roughness: 0.28, metalness: 0.08, emissive: "#f3ead2", emissiveIntensity: 0.18 });
+      for (const side of [-1, 1] as const) {
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 16), lightMaterial);
+        lamp.position.set(side * bodyWidth * 0.28, -bodyHeight / 2 - 0.005, bodyDepth * 0.22);
+        lamp.userData = { applianceCode: sku.masterCode, overRangeMicrowaveUndersideLight: side === -1 ? "left" : "right", dimensionalApplianceDetail: true };
+        cabinet.add(lamp);
+      }
+    }
 	  } else if (!isPlacedHood && sku.noDoor === true
       && (specialty.kind === "standard" || specialty.kind === "blind-corner")
       && !isFrontFlushFillerBoard
@@ -7815,9 +7867,9 @@ export function addCabinet(
 	    doorPhotographMappedOnce = doorMapping.wrap === "clamp";
 	    if (doorPhotographMappedOnce) {
 	      // One copy of the door photograph. faceTileIn must not reprint its frame.
-	      // A Skyline Milestone (Preston) sample is a drawer over a door: every
-	      // generated door shows only its door band, never the sample's drawer.
-	      const compositeDoorWindow = sampleFaceIsTheDoor ? prestonCompositeSwatchWindow(doorSampleUrl, "door") : null;
+	      // A drawer-over-door sample, on any line, shows only its door band on
+	      // every generated door. Door-only photos return null and stay whole.
+	      const compositeDoorWindow = prestonCompositeSwatchWindow(doorSampleUrl, "door");
 	      doorTexture.wrapS = THREE.ClampToEdgeWrapping;
 	      doorTexture.wrapT = THREE.ClampToEdgeWrapping;
 	      doorTexture.repeat.set(compositeDoorWindow?.repeatX ?? 1, compositeDoorWindow?.repeatY ?? 1);
@@ -7902,10 +7954,14 @@ export function addCabinet(
       grainRepeat: dlcDrawerGrain,
     });
     if (drawerMapping.wrap === "clamp") {
+      // A combined drawer-over-door sample passed as the drawer picture still
+      // shows only the drawer band, never the door underneath it.
+      const compositeDrawerWindow = prestonCompositeSwatchWindow(drawerSampleUrl, "drawer");
       drawerTexture.wrapS = THREE.ClampToEdgeWrapping;
       drawerTexture.wrapT = THREE.ClampToEdgeWrapping;
-      drawerTexture.repeat.set(1, 1);
-      drawerTexture.offset.set(0, 0);
+      drawerTexture.repeat.set(compositeDrawerWindow?.repeatX ?? 1, compositeDrawerWindow?.repeatY ?? 1);
+      drawerTexture.offset.set(compositeDrawerWindow?.offsetX ?? 0, compositeDrawerWindow?.offsetY ?? 0);
+      if (compositeDrawerWindow) drawerTexture.userData = { ...drawerTexture.userData, compositeSwatchFace: "drawer" };
     } else {
       drawerTexture.wrapS = dlcDrawerGrain ? THREE.MirroredRepeatWrapping : usesCuratedDrawerGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
       drawerTexture.wrapT = dlcDrawerGrain ? THREE.MirroredRepeatWrapping : usesCuratedDrawerGrain ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
@@ -7977,9 +8033,9 @@ export function addCabinet(
       return;
     }
     if (!drawerTexture) {
-      // No drawer photo: a drawer on a Skyline Milestone composite sample takes
-      // the sample's drawer band, not the door picture squeezed into a drawer.
-      const drawerBand = sampleFaceIsTheDoor && doorTexture ? prestonCompositeSwatchWindow(doorSampleUrl, "drawer") : null;
+      // No drawer photo: a drawer whose door picture is a drawer-over-door
+      // sample takes that sample's drawer band, not the door squeezed into a drawer.
+      const drawerBand = doorTexture ? prestonCompositeSwatchWindow(doorSampleUrl, "drawer") : null;
       if (!drawerBand || !doorTexture) return;
       root.traverse((node) => {
         const mesh = node as THREE.Mesh;
@@ -8121,6 +8177,10 @@ export function addCabinet(
   // is already those boards, so the face texture is only the flat center panel.
   const centerPanelPreview = (source: THREE.Texture | null | undefined) => {
     if (!source || !woodDoorPhotograph) return source ?? null;
+    // A drawer-over-door sample is already cropped to the door band. The wood
+    // center window starts at 15% of the photo, which is still inside that
+    // sample's drawer, so it must not replace the door-band crop.
+    if (source.userData?.compositeSwatchFace === "door") return source;
     const uv = woodPanelPreviewUv();
     const map = source.clone();
     map.wrapS = THREE.ClampToEdgeWrapping;
@@ -12291,7 +12351,7 @@ export function addThreeDContinuousToeKicks(
     const soffitDepth = 2.7 * INCH;
     const soffit = new THREE.Mesh(
       new THREE.BoxGeometry(length * INCH + 0.01, 0.045, soffitDepth),
-      new THREE.MeshStandardMaterial({ color: "#1c1814", roughness: 1, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 1, metalness: 0 }),
     );
     const soffitInset = Math.max(0, segment.depth - 0.2 - 2.7 / 2);
     const soffitCenter = {
@@ -12325,9 +12385,10 @@ export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
     if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
     const material = node.material;
     if (!(material instanceof THREE.MeshStandardMaterial)) return;
-    const rank = material.userData?.photographWoodGrain ? 2
-      : (material.userData?.samplePhotographFace || material.userData?.photographWoodTone) ? 1
-        : 0;
+    const rank = material.userData?.photographWoodGrain ? 3
+      : (material.userData?.samplePhotographFace || material.userData?.photographWoodTone) ? 2
+        : (material.userData?.plainSideGrain || material.userData?.cleanWoodSurface || material.userData?.sampleMatchedStructure) ? 1
+          : 0;
     if (!rank) return;
     const uid = placedUidOf(node);
     if (!uid) return;
@@ -12357,18 +12418,39 @@ export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
       && current.map === source.map
       && current.userData?.photographWoodGrain === source.userData?.photographWoodGrain
       && current.userData?.photographWoodTone === source.userData?.photographWoodTone
-      && current.color.getHex() === source.color.getHex();
-    if (alreadyFinished && !needsGrainUv) return;
-    if (!alreadyFinished) {
-      const next = source.clone();
-      next.userData = { ...source.userData };
-      node.material = next;
+      && current.color.getHex() === source.color.getHex()
+      && current.customProgramCacheKey() === source.customProgramCacheKey();
+    if (!(alreadyFinished && !needsGrainUv)) {
+      if (!alreadyFinished) {
+        const next = source.clone();
+        next.userData = { ...source.userData };
+        // clone() keeps the map and the color, and drops the unlit finish shader.
+        restoreThreeDFinishShader(next);
+        node.material = next;
+      } else {
+        restoreThreeDFinishShader(current);
+      }
+      if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
+        const previous = node.geometry;
+        node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
+        if (previous !== node.geometry) previous.dispose();
+      }
     }
-    if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
-      const previous = node.geometry;
-      node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
-      if (previous !== node.geometry) previous.dispose();
-    }
+  });
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || node.userData?.toeKickSoffit !== true || Array.isArray(node.material)) return;
+    const material = node.material as THREE.MeshStandardMaterial;
+    const source = fallback;
+    if (!source) return;
+    material.map = source.map;
+    material.color.copy(source.color);
+    material.toneMapped = source.toneMapped;
+    material.roughness = 1;
+    material.metalness = 0;
+    restoreThreeDFinishShader(material);
+    material.color.multiplyScalar(0.42);
+    material.needsUpdate = true;
+    material.userData = { ...material.userData, toeKickSoffitFinish: true };
   });
 }
 
@@ -16065,7 +16147,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, selectedCabinetDockHost = null, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, selectedCabinetDockHost = null, showSelectedCabinetTelemetry = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -16278,9 +16360,9 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	  const [catalogDragMeasurement, setCatalogDragMeasurement] = useState<{ item: InteractiveRoomCatalogItem; fit: WallGapFitPreview; wall: WallSide; freehand?: boolean } | null>(null);
   const [cabinetDragMeasurement, setCabinetDragMeasurement] = useState<{ cabinet: PlacedCabinet; preview: CabinetWallDragPreview } | null>(null);
   const [selectedCabinet, setSelectedCabinet] = useState<{ uid: string | null; masterCode: string; description: string | null; distributorSkuId: number | null } | null>(null);
-  // Show the selected cabinet's dimensions, placement and actions by default.
-  // The owner can still collapse this dock when more 3D canvas is needed.
-  const [selectedCabinetInspectorExpanded, setSelectedCabinetInspectorExpanded] = useState(true);
+  // Keep the selected-cabinet bar compact by default so the 3D drawing keeps
+  // the height. Staff can expand placement telemetry when they need it.
+  const [selectedCabinetInspectorExpanded, setSelectedCabinetInspectorExpanded] = useState(false);
   const [movePanelOpen, setMovePanelOpen] = useState(false);
   const [placedItemMenu, setPlacedItemMenu] = useState<PlacedItemContextMenuState | null>(null);
   useEffect(() => {
@@ -16293,10 +16375,9 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     setSelectedCabinet((current) => current?.uid === hostSelection.uid ? current : hostSelection);
   }, [placed, selectedCabinetUid]);
   useEffect(() => {
-    // A selected closet board already has Move, Attributes, and Edit tower in
-    // the host toolbar. On the tablet tier, start with the compact dock so the
-    // room stays visible; Details still opens the full measured inspector.
-    setSelectedCabinetInspectorExpanded(!(tabletOverlay && Boolean(masterTracProduct(selectedCabinet?.masterCode ?? ""))));
+    // Start every newly selected cabinet collapsed. Staff can still open
+    // placement telemetry from the compact chevron.
+    setSelectedCabinetInspectorExpanded(false);
   }, [selectedCabinet?.uid, selectedCabinet?.masterCode, tabletOverlay]);
   const [moveIncrementText, setMoveIncrementText] = useState("1");
   const moveIncrementIn = normalizedThreeDCabinetMoveIncrement(moveIncrementText);
@@ -17464,7 +17545,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
     renderer.render(threeScene, camera);
     const download = document.createElement("a");
     download.href = renderer.domElement.toDataURL("image/png");
-    download.download = `cabinet-dealz-3d-room-${Date.now()}.png`;
+    download.download = `old-guys-cabinetry-3d-room-${Date.now()}.png`;
     download.click();
     renderer.setPixelRatio(currentPixelRatio);
     renderer.setSize(currentSize.x, currentSize.y, false);
@@ -18246,7 +18327,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 
   const exportPdf = async () => {
     const pdf = await buildQuotePdf();
-    if (pdf) pdf.save(`cabinet-dealz-3d-quote-${Date.now()}.pdf`);
+    if (pdf) pdf.save(`old-guys-cabinetry-3d-quote-${Date.now()}.pdf`);
   };
 
   const printPdf = async () => {
@@ -19157,27 +19238,27 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	          ? refrigeratorBayVerificationMetrics(placed, selectedPlacedCabinet, roomOverride)
 	          : null;
 		        const dockInToolbar = embedded;
-		        const moveButtonSize = dockInToolbar ? "h-10 w-10 lg:h-7 lg:w-7" : "h-8 w-8";
+		        const moveButtonSize = dockInToolbar ? "h-8 w-8 lg:h-7 lg:w-7" : "h-8 w-8";
 		        const selectedCabinetChromeClass = dockInToolbar
 		          ? `relative flex h-auto w-full min-w-0 max-w-full flex-wrap items-center gap-1 overflow-visible px-0.5 text-[11px] ${selectedCabinetDockHost ? "" : "absolute left-1 top-1 z-30 max-w-[calc(100%-4.5rem)] rounded-md border border-[#d4a75a]/40 bg-[#f7f5f0]/95 shadow-sm backdrop-blur"}`
 		          : threeDSelectedCabinetDockClass();
+		        const staffTelemetryOpen = Boolean(showSelectedCabinetTelemetry && selectedCabinetInspectorExpanded);
 		        const card = <div data-testid="three-d-cabinet-attributes" className={selectedCabinetChromeClass}>
 		          <button type="button" aria-label="Close cabinet attributes" onClick={() => { setSelectedCabinet(null); setMovePanelOpen(false); }} className={dockInToolbar ? "order-last flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground" : "absolute right-1.5 top-1 z-10 flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"}>×</button>
-		          <div data-testid="three-d-cabinet-attributes-compact" className={embedded && !selectedCabinetInspectorExpanded ? "flex min-w-0 shrink-0 items-center gap-1 pr-1" : "hidden"}>
+		          <div data-testid="three-d-cabinet-attributes-compact" className={embedded && !staffTelemetryOpen ? "flex min-w-0 shrink-0 items-center gap-1 pr-1" : "hidden"}>
 		            <Info className="h-3.5 w-3.5 shrink-0 text-[#a87f33]" />
-		            <p className="shrink-0 text-xs font-bold">{selectedCabinet.masterCode}</p>
-		            {onRemoveCabinet && selectedCabinet.uid && <button type="button" data-testid="three-d-delete-selected-compact" aria-label={`Delete ${selectedCabinet.masterCode}`} title="Delete" onClick={() => { preserveCurrentCameraView(); onRemoveCabinet(selectedCabinet.uid!); setSelectedCabinet(null); setMovePanelOpen(false); setPlacedItemMenu(null); }} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-red-300 text-red-700 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" /></button>}
-		            <p data-testid="three-d-cabinet-description" className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={description}>{description}</p>
+		            <p className="shrink-0 text-xs font-bold" title={description ?? selectedCabinet.masterCode}>{selectedCabinet.masterCode}</p>
 		            <span className={`shrink-0 text-xs font-semibold ${selectedPrice == null ? "text-rose-700" : "text-foreground"}`}>{selectedPrice == null ? "Unavailable" : `$${selectedPrice.toFixed(2)}${masterTracItem ? " 2022 List" : ""}`}</span>
-		            <button type="button" data-testid="three-d-expand-cabinet-attributes" aria-expanded="false" onClick={() => setSelectedCabinetInspectorExpanded(true)} className="inline-flex h-7 shrink-0 items-center gap-1 rounded border bg-white px-2 text-[11px] font-semibold text-[#1a2744] shadow-sm transition hover:bg-muted active:scale-95">Details <ChevronDown className="h-3.5 w-3.5" /></button>
+		            {showSelectedCabinetTelemetry && !selectedCabinetInspectorExpanded && (
+		              <button type="button" data-testid="three-d-expand-cabinet-attributes" aria-expanded="false" aria-label="Show placement details" title="Show placement details" onClick={() => setSelectedCabinetInspectorExpanded(true)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border bg-white text-[#1a2744] shadow-sm transition hover:bg-muted active:scale-95"><ChevronDown className="h-3.5 w-3.5" /></button>
+		            )}
 		          </div>
-		  <div className={`${dockInToolbar ? "flex min-w-0 flex-wrap items-center gap-1 pr-1" : "grid min-w-0 gap-1 pr-6 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_auto_auto] md:items-center"} ${embedded && !selectedCabinetInspectorExpanded ? "hidden" : ""}`}>
-		            <div data-testid="three-d-cabinet-summary" className={dockInToolbar ? "flex min-w-0 shrink items-center gap-1" : "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-1.5"}>
+		  <div className={`${dockInToolbar ? "flex min-w-0 flex-wrap items-center gap-1 pr-1" : "grid min-w-0 gap-1 pr-6 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_auto_auto] md:items-center"}`}>
+		            <div data-testid="three-d-cabinet-summary" className={dockInToolbar ? (staffTelemetryOpen ? "flex min-w-0 shrink items-center gap-1" : "hidden") : "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-1.5"}>
 		              <Info className={`${dockInToolbar ? "" : "mt-0.5"} h-3.5 w-3.5 shrink-0 text-[#a87f33]`} />
 		              <div className={dockInToolbar ? "flex min-w-0 items-center gap-1" : "min-w-0"}>
 		                <div className={`flex min-w-0 items-center gap-x-2 gap-y-0.5 ${dockInToolbar ? "max-w-[14rem] flex-nowrap lg:max-w-[22rem]" : "flex-wrap items-baseline"}`}>
 		                  <p className="shrink-0 text-xs font-bold">{selectedCabinet.masterCode}</p>
-		                  {onRemoveCabinet && selectedCabinet.uid && <button type="button" data-testid="three-d-delete-selected" aria-label={`Delete ${selectedCabinet.masterCode}`} title="Delete" onClick={() => { preserveCurrentCameraView(); onRemoveCabinet(selectedCabinet.uid!); setSelectedCabinet(null); setMovePanelOpen(false); setPlacedItemMenu(null); }} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-red-300 text-red-700 hover:bg-red-50"><Trash2 className="h-3.5 w-3.5" /></button>}
 		                  <p data-testid="three-d-cabinet-description" className={`min-w-0 truncate text-muted-foreground ${dockInToolbar ? "max-w-[8rem] lg:max-w-[14rem]" : ""}`} title={description}>{description}</p>
 		                </div>
 		                <div className={`${dockInToolbar ? "flex shrink-0 flex-nowrap" : "mt-0.5 flex min-w-0 flex-wrap"} gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground`}>
@@ -19202,7 +19283,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		                </div>}
 		              </div>
 		            </div>
-		            {wallFitText && wallFit && <div data-testid="three-d-active-wall-clearance" role="status" aria-live="polite" className={`${dockInToolbar ? "flex max-w-full flex-wrap items-center gap-1 px-1 py-0.5" : "min-w-0 px-1.5 py-1"} rounded border ${!wallFit.seated ? "border-amber-300 bg-amber-50 text-amber-900" : wallFit.status === "fits" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-rose-300 bg-rose-50 text-rose-900"}`}>
+		            {wallFitText && wallFit && (!dockInToolbar || staffTelemetryOpen) && <div data-testid="three-d-active-wall-clearance" role="status" aria-live="polite" className={`${dockInToolbar ? "flex max-w-full flex-wrap items-center gap-1 px-1 py-0.5" : "min-w-0 px-1.5 py-1"} rounded border ${!wallFit.seated ? "border-amber-300 bg-amber-50 text-amber-900" : wallFit.status === "fits" ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-rose-300 bg-rose-50 text-rose-900"}`}>
 		              <div className="flex shrink-0 items-center gap-1"><span className="text-[9px] font-bold uppercase tracking-wide">Placement · 0&quot; overlap</span><span className="font-bold">{wallFit.status === "fits" ? "Fits" : wallFit.status === "overlap" ? "Overlap" : "Check"}</span></div>
 		              <dl data-testid="three-d-cabinet-measurement-grid" className={dockInToolbar ? "flex max-w-full flex-wrap items-center gap-x-2" : "mt-0.5 grid grid-cols-2 gap-x-2 gap-y-0.5 sm:grid-cols-4"}>
 		                <div className="min-w-0"><dt className="text-[9px] uppercase opacity-75">Opening</dt><dd className="truncate font-semibold">{formatEighthInches(wallFit.availableSpan)}</dd></div>
@@ -19224,8 +19305,8 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
                         <ThreeDCabinetMoveButton testId="three-d-move-down" direction="down" onMove={requestCabinetMove} className={`flex ${moveButtonSize} touch-manipulation items-center justify-center rounded-b-md border border-amber-500 bg-amber-50 shadow-sm active:scale-95`} title={`Move down ${formatEighthInches(moveIncrementIn)}`}><ArrowDown className="h-4 w-4 text-[#1a2744]" /></ThreeDCabinetMoveButton>
 		                <span className={dockInToolbar ? "hidden" : undefined} />
 		              </div>
-		              <label className={dockInToolbar ? "flex h-10 w-fit shrink-0 grow-0 items-center gap-1 rounded border border-border bg-white px-1 text-[#1a2744] shadow-sm lg:h-7" : "flex min-w-[92px] flex-col rounded border border-border bg-white px-1.5 py-1 text-[#1a2744] shadow-sm"} title="Type an exact movement amount in inches, such as 2.5, 1/2, 1 3/8, or ¾">
-		                <span className="text-[8px] font-bold uppercase tracking-wide">Move distance</span>
+		              <label className={dockInToolbar ? "flex h-8 w-fit shrink-0 grow-0 items-center gap-1 rounded border border-border bg-white px-1 text-[#1a2744] shadow-sm lg:h-7" : "flex min-w-[92px] flex-col rounded border border-border bg-white px-1.5 py-1 text-[#1a2744] shadow-sm"} title="Type an exact movement amount in inches, such as 2.5, 1/2, 1 3/8, or ¾">
+		                <span className={dockInToolbar ? "sr-only" : "text-[8px] font-bold uppercase tracking-wide"}>Move distance</span>
 		                <span className="flex items-center">
 		                  <input data-testid="three-d-move-increment" aria-label="Move distance in inches" type="text" inputMode="decimal" value={moveIncrementText} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setMoveIncrementText(event.currentTarget.value)} onBlur={() => setMoveIncrementText(String(moveIncrementIn))} onKeyDown={(event) => { if (event.key === "Enter") { setMoveIncrementText(String(moveIncrementIn)); event.currentTarget.blur(); } else if (event.key === "Escape") { setMoveIncrementText(String(moveIncrementIn)); event.currentTarget.blur(); } }} style={{ width: `${Math.min(7, Math.max(2, moveIncrementText.length)) + 0.5}ch` }} className="h-6 min-w-0 bg-transparent text-left text-[11px] font-bold tabular-nums outline-none" />
 		                  <span className="text-[10px] font-bold" aria-hidden="true">&quot;</span>
@@ -19234,7 +19315,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		              {cabinetMoveResult && <p data-testid="three-d-cabinet-move-result" role="status" aria-live="polite" className={`max-w-36 text-[9px] font-semibold leading-tight ${cabinetMoveResult.status === "moved" ? "text-emerald-700" : "text-rose-700"}`}>{cabinetMoveResult.message}</p>}
 		            </div>}
 			            {selectedCabinet.uid && <div data-testid="three-d-cabinet-actions" className={`flex min-w-0 flex-wrap items-center gap-1 ${dockInToolbar ? "pt-0" : "overflow-x-auto pt-0.5 md:pt-0"}`}>
-			              {embedded && <Tooltip><TooltipTrigger asChild><button type="button" data-testid="three-d-collapse-cabinet-attributes" aria-expanded="true" aria-label="Collapse" onClick={() => setSelectedCabinetInspectorExpanded(false)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border bg-white text-[#1a2744] shadow-sm transition hover:bg-muted active:scale-95"><ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="bottom">Collapse</TooltipContent></Tooltip>}
+			              {embedded && staffTelemetryOpen && <Tooltip><TooltipTrigger asChild><button type="button" data-testid="three-d-collapse-cabinet-attributes" aria-expanded="true" aria-label="Collapse" onClick={() => setSelectedCabinetInspectorExpanded(false)} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border bg-white text-[#1a2744] shadow-sm transition hover:bg-muted active:scale-95"><ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="bottom">Collapse</TooltipContent></Tooltip>}
 			              {canSnapSelectedGlassToFront && <button type="button" data-testid="three-d-glass-stacker-snap-to-front" onClick={() => { preserveCurrentCameraView(); setAutoRotate(false); setCabinetMoveResult(onSnapGlassCabinetToFront!(selectedCabinet.uid!)); }} className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded border border-emerald-400 bg-emerald-50 px-2 font-semibold text-emerald-900 transition hover:bg-emerald-100 active:scale-95" title={`Align with the front of ${selectedStackerParent?.masterCode ?? "the deeper parent cabinet"}`}><Magnet className="h-3 w-3" />Snap to Front</button>}
 		              {onOpenCabinetEditor && !masterTracItem && <button type="button" data-testid="three-d-end-panel-treatment" onClick={() => onOpenCabinetEditor(selectedCabinet.uid!)} className="h-7 shrink-0 whitespace-nowrap rounded border border-[#8a651f]/30 bg-amber-50 px-2 font-semibold text-[#765416] transition hover:bg-amber-100 active:scale-95">End panels</button>}
 			              {onRequestFiller && !masterTracItem && selectedPlacedCabinet && ["base", "wall", "tall"].includes(selectedPlacedCabinet.placement) && !fittedFillerWidthText && <button type="button" data-testid="three-d-add-filler" onClick={() => onRequestFiller(selectedCabinet.uid!)} className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded border border-[#8a651f]/30 bg-amber-50 px-2 font-semibold text-[#765416] transition hover:bg-amber-100 active:scale-95"><Plus className="h-3 w-3" />Add filler</button>}

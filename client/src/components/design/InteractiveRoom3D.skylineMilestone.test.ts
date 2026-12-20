@@ -69,6 +69,11 @@ function photoRows(map: THREE.Texture) {
   return { top: 1 - (map.offset.y + map.repeat.y), bottom: 1 - map.offset.y };
 }
 
+/** Image columns (0 = left of the photo) a face actually shows. */
+function photoCols(map: THREE.Texture) {
+  return { left: map.offset.x, right: map.offset.x + map.repeat.x };
+}
+
 describe("Skyline Milestone (Preston) cabinet faces in the 3D designer", () => {
   let loaded: string[] = [];
   beforeEach(() => {
@@ -94,7 +99,7 @@ describe("Skyline Milestone (Preston) cabinet faces in the 3D designer", () => {
     expect(photographed).toHaveLength(doors);
     for (const door of photographed) {
       // The sample's drawer and reveal are the top 21–25% of the photo.
-      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.255);
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.28);
       expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
     }
   });
@@ -163,12 +168,152 @@ describe("Treasure Chest / Aurum Vault (Preston) composite sample in the 3D desi
     const photographed = face.doors.filter((door) => door.photo && door.map?.name === TREASURE_CHEST_DOOR);
     expect(photographed).toHaveLength(doors);
     for (const door of photographed) {
-      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.255);
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.28);
       expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
     }
   });
 
   it("a wall cabinet still draws no drawer", () => {
     expect(render(WALL, PRESTON, TREASURE_CHEST_DOOR, TREASURE_CHEST_DRAWER).drawers).toHaveLength(0);
+  });
+});
+
+// Live bug, Dec 18 2026: Aspen Charcoal / Carbon Frost (Preston 390012) is a
+// raised-panel Milestone composite, but the accepted 3D face is stored as
+// aspen-charcoal-ac-door-reference. The Milestone crop missed that copy, so
+// every wall door showed the sample's drawer across the top.
+describe("Aspen Charcoal (Preston) accepted composite sample in the 3D designer", () => {
+  const ASPEN_CHARCOAL_ACCEPTED = "/manus-storage/aspen-charcoal-ac-door-reference_c039c830.jpg";
+  const ASPEN_CHARCOAL_PROFILE = { distributorId: 180001, doorStyle: "Raised Panel", doorPanelType: "Raised Panel", panelConstruction: "raised" };
+  beforeEach(() => {
+    vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(((url: string) => {
+      const texture = new THREE.Texture();
+      texture.name = url;
+      return texture;
+    }) as THREE.TextureLoader["load"]);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["wall W3030", WALL, 2],
+    ["base B36", BASE, 2],
+  ] as const)("%s: doors show only the door band, never the sample's drawer", (_label, cabinet, doors) => {
+    const face = render(cabinet, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, null);
+    const photographed = face.doors.filter((door) => door.photo && door.map?.name === ASPEN_CHARCOAL_ACCEPTED);
+    expect(photographed).toHaveLength(doors);
+    for (const door of photographed) {
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.28);
+      expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("a wall cabinet still draws no drawer", () => {
+    expect(render(WALL, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, null).drawers).toHaveLength(0);
+  });
+
+  it("without a drawer photo, base drawers take only the sample's drawer band", () => {
+    const face = render(BASE, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, null);
+    expect(face.drawers).toHaveLength(2);
+    for (const drawer of face.drawers) {
+      expect(drawer.map?.name).toBe(ASPEN_CHARCOAL_ACCEPTED);
+      expect(photoRows(drawer.map!).bottom).toBeLessThanOrEqual(0.2 + 1e-9);
+    }
+  });
+
+  it("Crystal Glass and Midnight Glass stay whole doors, even though the files sit in the Milestone folder", () => {
+    for (const glass of [
+      "/manus-storage/door-samples/milestone/390027_9618dba7.jpg",
+      "/manus-storage/door-samples/milestone/390028_e37a50e3.jpg",
+    ]) {
+      const face = render(WALL, { distributorId: 180001, doorStyle: "Glass", doorPanelType: null }, glass, null);
+      const photographed = face.doors.filter((door) => door.photo && door.map?.name === glass);
+      expect(photographed.length).toBeGreaterThan(0);
+      for (const door of photographed) expect(photoRows(door.map!)).toEqual({ top: 0, bottom: 1 });
+    }
+  });
+
+
+  it("when the combined sample is also the drawer picture, drawers still show only the drawer band", () => {
+    const face = render(BASE, ASPEN_CHARCOAL_PROFILE, ASPEN_CHARCOAL_ACCEPTED, ASPEN_CHARCOAL_ACCEPTED);
+    expect(face.drawers).toHaveLength(2);
+    for (const drawer of face.drawers) {
+      expect(photoRows(drawer.map!).bottom).toBeLessThanOrEqual(0.2 + 1e-9);
+    }
+    for (const door of face.doors.filter((item) => item.photo)) {
+      expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.28);
+    }
+  });
+});
+
+// Dec 19 2026 catalog audit: Classic Cream (Ashford) and Slim Shaker Ebony
+// (Line DL) map a drawer-over-door photograph onto the 3D face. The crop is
+// keyed by the photograph, so those lines get the same door band and drawer
+// band as Preston. Door-only photos on those lines stay whole.
+describe("drawer-over-door samples on Ashford and Line DL", () => {
+  const CLASSIC_CREAM = "/manus-storage/media-library/1786710006445_11201_93d61e10";
+  const SLIM_EBONY = "https://static.wixstatic.com/media/036bd4_b67e74ffa0364c189b61c66decede0d8~mv2.png";
+  const HICKORY_DOOR = "/manus-storage/media-library/1785261615471_hickory_shaker_door_6297a4ee";
+  beforeEach(() => {
+    vi.spyOn(THREE.TextureLoader.prototype, "load").mockImplementation(((url: string) => {
+      const texture = new THREE.Texture();
+      texture.name = url;
+      return texture;
+    }) as THREE.TextureLoader["load"]);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["Ashford Classic Cream", { distributorId: 210001, doorStyle: "Shaker", doorPanelType: "shaker" }, CLASSIC_CREAM],
+    ["Line DL Slim Shaker Ebony", { distributorId: 450001, doorStyle: "Slim Shaker", doorPanelType: null }, SLIM_EBONY],
+    ["Line DL Driftwood", { distributorId: 450001, doorStyle: "Shaker", doorPanelType: "shaker" }, "https://static.wixstatic.com/media/036bd4_5f4c6789cab54564b781feac9d7ab224~mv2.png"],
+    ["Frameless Syncron SSJ", { distributorId: 270001, doorStyle: "Slab", doorPanelType: null }, "/manus-storage/aef-syncron-ssj-clean-swatch_912f2be6.png"],
+    ["Frameless Syncron SCZ", { distributorId: 270001, doorStyle: "Slim Cava", doorPanelType: null }, "/manus-storage/aef-syncron-scz-clean-swatch_2c89c79e.png"],
+    ["Madison Haven Harbor thumbnail", { distributorId: 210002, doorStyle: "Shaker", doorPanelType: "shaker" }, "/manus-storage/media-library/1789888557746_harbor_door_0d168e09"],
+  ] as const)("%s wall and base doors show only the door band", (_label, profile, url) => {
+    for (const cabinet of [WALL, BASE]) {
+      const face = render(cabinet, profile, url, url);
+      const photographed = face.doors.filter((door) => door.map?.name === url);
+      expect(photographed.length).toBeGreaterThan(0);
+      for (const door of photographed) {
+        expect(photoRows(door.map!).top).toBeGreaterThanOrEqual(0.28);
+        expect(photoRows(door.map!).bottom).toBeCloseTo(1, 5);
+        // SCZ's photograph also contains a second door on the right. The face
+        // must stop before that strip; every other audited composite is full width.
+        if (url.includes("aef-syncron-scz-clean-swatch")) {
+          expect(photoCols(door.map!).left).toBeCloseTo(0, 5);
+          expect(photoCols(door.map!).right).toBeCloseTo(0.79, 5);
+        } else {
+          expect(photoCols(door.map!).left).toBeCloseTo(0, 5);
+          expect(photoCols(door.map!).right).toBeCloseTo(1, 5);
+        }
+      }
+      if (cabinet.placement !== "wall") {
+        expect(face.drawers.length).toBeGreaterThan(0);
+        for (const drawer of face.drawers) {
+          if (drawer.map?.name !== url) continue;
+          expect(photoRows(drawer.map!).bottom).toBeLessThanOrEqual(0.2 + 1e-9);
+          if (url.includes("aef-syncron-scz-clean-swatch")) {
+            expect(photoCols(drawer.map!).right).toBeCloseTo(0.79, 5);
+          }
+        }
+      }
+    }
+  });
+
+  it.each([
+    ["Ashford Hickory Shaker", { distributorId: 210001, doorStyle: "Shaker", doorPanelType: "shaker" }, HICKORY_DOOR],
+    ["Preston Shaker Gray", { distributorId: 180001, doorStyle: "Shaker", doorPanelType: "shaker" }, "/manus-storage/media-library/1785436538723_shaker_gray_door_6180caf3"],
+    ["Madison Slim Dove White door", { distributorId: 210002, doorStyle: "Slim Shaker", doorPanelType: null }, "/manus-storage/media-library/1785528407210_slim_dove_white_door_b0df5275"],
+    ["Frameless SCM door", { distributorId: 270001, doorStyle: "Slim Cava", doorPanelType: null }, "/manus-storage/media-library/1793294266094_scm_door_9bd97803"],
+    ["Madison Harbor door-only", { distributorId: 210002, doorStyle: "Shaker", doorPanelType: "shaker" }, "/manus-storage/media-library/1789888514808_harbor_door_only_77628bcf"],
+  ] as const)("%s door photo stays whole", (_label, profile, url) => {
+    const face = render(WALL, profile, url, null);
+    const photographed = face.doors.filter((item) => item.map?.name === url);
+    expect(photographed.length).toBeGreaterThan(0);
+    for (const door of photographed) {
+      // Door-only photos keep the normal wood center window, not a composite crop.
+      expect(door.map!.userData?.compositeSwatchFace).toBeUndefined();
+      expect(photoRows(door.map!).top).toBeLessThan(0.28);
+    }
   });
 });

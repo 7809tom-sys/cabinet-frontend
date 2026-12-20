@@ -11,6 +11,7 @@ const PROFILE = {
   grainDirection: "vertical-stiles-horizontal-rails" as const, finishSheen: "satin" as const,
 };
 const TREASURE_CHEST = "/manus-storage/media-library/1785510786737_10279_c89fe895";
+const ASPEN_CHARCOAL_ACCEPTED = "/manus-storage/aspen-charcoal-ac-door-reference_c039c830.jpg";
 const SHAKER_GRAY = "/manus-storage/media-library/1785436538723_shaker_gray_door_6180caf3";
 
 function faceMap(url: string, role?: "door" | "drawer") {
@@ -33,7 +34,7 @@ describe("audit fronts of a Preston composite sample", () => {
   it("a door front shows only the door band of Treasure Chest", () => {
     const { map, source } = faceMap(TREASURE_CHEST, "door");
     expect(map).not.toBe(source);
-    expect(rows(map!).top).toBeCloseTo(0.255, 6);
+    expect(rows(map!).top).toBeCloseTo(0.28, 6);
     expect(rows(map!).bottom).toBeCloseTo(1, 6);
   });
   it("a drawer front shows only the drawer band", () => {
@@ -44,5 +45,11 @@ describe("audit fronts of a Preston composite sample", () => {
     expect(faceMap(TREASURE_CHEST).map!.repeat.toArray()).toEqual([1, 1]);
     const gray = faceMap(SHAKER_GRAY, "door");
     expect(gray.map).toBe(gray.source);
+  });
+  it("an Aspen Charcoal door front shows only the door band of the accepted composite", () => {
+    const { map, source } = faceMap(ASPEN_CHARCOAL_ACCEPTED, "door");
+    expect(map).not.toBe(source);
+    expect(rows(map!).top).toBeCloseTo(0.28, 6);
+    expect(rows(map!).bottom).toBeCloseTo(1, 6);
   });
 });

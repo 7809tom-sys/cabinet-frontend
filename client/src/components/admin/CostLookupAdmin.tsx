@@ -446,7 +446,7 @@ function MissingCustomerPriceQueue() {
     const href = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = href;
-    link.download = "cabinetdealz-missing-customer-prices.csv";
+    link.download = "old-guys-cabinetry-missing-customer-prices.csv";
     link.click();
     URL.revokeObjectURL(href);
     toast.success(`Downloaded ${rows.length} quote-only SKU${rows.length === 1 ? "" : "s"} for price correction`);

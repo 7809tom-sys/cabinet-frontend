@@ -10,6 +10,7 @@ describe("designerToolbarLabelLines", () => {
     expect(designerToolbarLabelLines("Tablet preview")).toEqual(["Tablet", "preview"]);
     expect(designerToolbarLabelLines("Save design")).toEqual(["Save", "design"]);
     expect(designerToolbarLabelLines("Stone Creek")).toEqual(["Stone", "Creek"]);
+    expect(designerToolbarLabelLines("Edit door")).toEqual(["Edit", "door"]);
   });
 
   it("keeps single-word labels on one line", () => {

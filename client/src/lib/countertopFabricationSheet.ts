@@ -904,7 +904,7 @@ export function fabricationSheetHasCutouts(sheet: CountertopFabricationSheet): b
 export function fabricationSheetFileName(sheet: CountertopFabricationSheet, brandName?: string | null): string {
   const slug = (value: string | null | undefined) =>
     (value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  const brand = slug(brandName) || "cabinetdealz";
+  const brand = slug(brandName) || "old-guys-cabinetry";
   const job = slug(sheet.job.projectName) || slug(sheet.job.designName) || slug(sheet.job.roomLabel) || "design";
   return `${brand}-countertop-fabrication-${job}.pdf`;
 }

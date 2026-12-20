@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { photoWoodSampleInches } from "@/lib/woodPanelGrain";
-import { addCabinet } from "./InteractiveRoom3D";
+import { addCabinet, restoreThreeDFinishShader, syncContinuousToeKickMaterials } from "./InteractiveRoom3D";
 
 const HICKORY = {
   distributorId: 210001,
@@ -150,9 +150,23 @@ describe("Hickory grain stays at the door photo's real size", () => {
     }
     for (const mesh of sides) {
       const material = mesh.material as THREE.MeshStandardMaterial;
-      expect(material.userData.photographWoodGrain).not.toBe(true);
-      expect(material.userData.plainSideGrain).toBe(true);
-      expect(mesh.userData.plainSideGrain).toBe(true);
+      expect(material.userData.photographWoodGrain).toBe(true);
+      expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.color.getHexString()).toBe("ffffff");
+      expect(material.toneMapped).toBe(false);
+      expect(mesh.userData.plainSideGrain).not.toBe(true);
+      expect(material.customProgramCacheKey()).toBe("photograph-wood-tone");
+    }
+    const kicks: THREE.Mesh[] = [];
+    root.traverse((node) => {
+      if (node instanceof THREE.Mesh && (node.userData.baseToeKick || node.userData.selectedToeKickFinishSkin)) kicks.push(node);
+    });
+    expect(kicks.length).toBeGreaterThan(0);
+    for (const mesh of kicks) {
+      const material = mesh.material as THREE.MeshStandardMaterial;
+      expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.customProgramCacheKey()).toBe("photograph-wood-tone");
+      expect(mesh.geometry.userData.woodPanelGrain === "along-length" || mesh.userData.cabinetSideToFloor).toBeTruthy();
     }
     const stiles: THREE.Mesh[] = [];
     const drawers: THREE.Mesh[] = [];
@@ -208,6 +222,26 @@ describe("Hickory grain stays at the door photo's real size", () => {
       expect(material.userData.photographWoodTone).toBe(true);
       expect(material.color.getHexString()).toBe("ffffff");
     }
+  });
+
+  it("puts the unlit honey finish back on a cloned toe-kick material", () => {
+    const source = new THREE.MeshStandardMaterial({ color: "#ffffff" });
+    source.userData = { photographWoodGrain: true, photographWoodTone: true, woodPanelSampleIn: { width: 13.5, height: 18 } };
+    restoreThreeDFinishShader(source);
+    const cloned = source.clone();
+    expect(cloned.customProgramCacheKey()).not.toBe("photograph-wood-tone");
+    const root = new THREE.Group();
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), source);
+    door.userData = { flushPhysicalFace: true };
+    const cabinet = new THREE.Group();
+    cabinet.userData.placedUid = "kick-owner";
+    cabinet.add(door);
+    const kick = new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 0.05), cloned);
+    kick.userData = { continuousToeKick: true, placementUid: "kick-owner", memberUids: ["kick-owner"] };
+    root.add(cabinet, kick);
+    syncContinuousToeKickMaterials(root);
+    expect((kick.material as THREE.MeshStandardMaterial).customProgramCacheKey()).toBe("photograph-wood-tone");
+    expect(kick.geometry.userData.woodPanelGrain).toBe("along-length");
   });
 
   it("leaves a Preston sample door on its own photograph, not the wood-grain tile", async () => {
