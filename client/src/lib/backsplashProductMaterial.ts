@@ -52,7 +52,7 @@ export type BacksplashMaterialMapping = {
   warning: string | null;
 };
 
-const CABINETDEALZ_ASSET_ORIGIN = "https://www.cabinetdealz.com";
+const CABINETDEALZ_ASSET_ORIGIN = "https://www.oldguyscabinetry.com";
 
 function trimmed(value: string | null | undefined): string {
   return value?.trim() ?? "";
@@ -85,6 +85,7 @@ function manusStorageIsSameOrigin(hostname: string): boolean {
   if (!hostname) return true;
   if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]") return true;
   if (hostname === "cabinetdealz.com" || hostname.endsWith(".cabinetdealz.com")) return true;
+  if (hostname === "oldguyscabinetry.com" || hostname.endsWith(".oldguyscabinetry.com")) return true;
   if (hostname === "vercel.app" || hostname.endsWith(".vercel.app")) return true;
   return false;
 }
@@ -155,9 +156,9 @@ export function mapBacksplashSelectionToMaterial(selection: BacksplashSelection 
 }
 
 /**
- * `/manus-storage/...` is same-origin on cabinetdealz.com. On any other host
- * it has to be loaded from the permanent asset origin, or the relative path
- * 404s and the backsplash would be left blank.
+ * `/manus-storage/...` is same-origin on oldguyscabinetry.com and
+ * cabinetdealz.com. On any other host it has to be loaded from the permanent
+ * asset origin, or the relative path 404s and the backsplash would be left blank.
  */
 export function resolveDesignerMaterialUrl(
   value: string | null | undefined,

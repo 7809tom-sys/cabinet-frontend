@@ -68,6 +68,8 @@ export function isCabinetDealzOrManufacturerImageUrl(
   const host = url.hostname.toLowerCase();
   if (host === "cabinetdealz.com" || host.endsWith(".cabinetdealz.com"))
     return true;
+  if (host === "oldguyscabinetry.com" || host.endsWith(".oldguyscabinetry.com"))
+    return true;
   if (host === "buildpelican.com" || host.endsWith(".buildpelican.com"))
     return true;
   return (

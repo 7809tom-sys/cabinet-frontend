@@ -145,8 +145,20 @@ describe("backsplash selection to material", () => {
       url: "/manus-storage/pelican/364_moonstone.png",
       crossOrigin: null,
     });
+    expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "https://www.oldguyscabinetry.com")).toEqual({
+      url: "/manus-storage/pelican/364_moonstone.png",
+      crossOrigin: null,
+    });
+    expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "https://oldguyscabinetry.com")).toEqual({
+      url: "/manus-storage/pelican/364_moonstone.png",
+      crossOrigin: null,
+    });
+    expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "https://preview.oldguyscabinetry.com")).toEqual({
+      url: "/manus-storage/pelican/364_moonstone.png",
+      crossOrigin: null,
+    });
     expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "https://preview.example")).toEqual({
-      url: "https://www.cabinetdealz.com/manus-storage/pelican/364_moonstone.png",
+      url: "https://www.oldguyscabinetry.com/manus-storage/pelican/364_moonstone.png",
       crossOrigin: "anonymous",
     });
     expect(resolveDesignerMaterialUrl("/manus-storage/pelican/364_moonstone.png", "http://localhost:5173")).toEqual({
@@ -160,24 +172,30 @@ describe("backsplash selection to material", () => {
     expect(resolveDesignerMaterialUrl("  ", "https://www.cabinetdealz.com")).toBeNull();
     const uploaded = "/manus-storage/pelican/products/42/1710000000000-42_ab12cd34.webp";
     expect(resolveDesignerMaterialUrl(uploaded, "https://preview.example")).toEqual({
-      url: `https://www.cabinetdealz.com${uploaded}`,
+      url: `https://www.oldguyscabinetry.com${uploaded}`,
       crossOrigin: "anonymous",
     });
     expect(resolveDesignerMaterialUrl(uploaded, "https://www.cabinetdealz.com")).toEqual({
       url: uploaded,
       crossOrigin: null,
     });
-    expect(absoluteApprovedMaterialUrl(uploaded)).toBe(`https://www.cabinetdealz.com${uploaded}`);
+    expect(resolveDesignerMaterialUrl(uploaded, "https://www.oldguyscabinetry.com")).toEqual({
+      url: uploaded,
+      crossOrigin: null,
+    });
+    expect(absoluteApprovedMaterialUrl(uploaded)).toBe(`https://www.oldguyscabinetry.com${uploaded}`);
     expect(absoluteApprovedMaterialUrl("https://cdn.example/slab.jpg")).toBe("https://cdn.example/slab.jpg");
   });
 
   it("resolves every relative approved-material path on the permanent asset host", () => {
     expect(absoluteApprovedMaterialUrl("/textures/dlc-fr26/grain/chestnut.png"))
-      .toBe("https://www.cabinetdealz.com/textures/dlc-fr26/grain/chestnut.png");
+      .toBe("https://www.oldguyscabinetry.com/textures/dlc-fr26/grain/chestnut.png");
     expect(absoluteApprovedMaterialUrl("/manus-storage/media-library/door_ab12"))
-      .toBe("https://www.cabinetdealz.com/manus-storage/media-library/door_ab12");
+      .toBe("https://www.oldguyscabinetry.com/manus-storage/media-library/door_ab12");
     expect(absoluteApprovedMaterialUrl("https://www.cabinetdealz.com/materials/oak.webp"))
       .toBe("https://www.cabinetdealz.com/materials/oak.webp");
+    expect(absoluteApprovedMaterialUrl("https://www.oldguyscabinetry.com/materials/oak.webp"))
+      .toBe("https://www.oldguyscabinetry.com/materials/oak.webp");
   });
 
   it("returns null for browser-only and non-http(s) material references", () => {
