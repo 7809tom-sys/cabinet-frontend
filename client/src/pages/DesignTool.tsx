@@ -378,14 +378,14 @@ import { buildGlassCornerCatalogChoices } from "@/lib/glassCornerCatalog";
 import {
   closetPaletteByCategory, closetPartPrice, isClosetPart,
   isMasterTracPlaceable, masterTracProduct, masterTracFinishColor,
-  MASTERTRAC_BROCHURE_PHOTO, MASTERTRAC_PRICE_DATE,
+  MASTERTRAC_BROCHURE_PHOTO,
 } from "@/lib/closet";
 import { MasterTracPartPreview } from "@/components/design/MasterTracPartPreview";
 import { REACH_IN_CLOSET_PRESETS, WALK_IN_CLOSET_PRESETS, roomFromReachInPreset, roomFromWalkInPreset } from "@/lib/closetRoomPresets";
 import { MasterTracTowerPlanner } from "@/components/design/MasterTracTowerPlanner";
 import { MasterTracCorner3D, MasterTracCornerElevation } from "@/components/design/MasterTracCornerViews";
 import { MasterTracRod3D, MasterTracRodElevation } from "@/components/design/MasterTracRodViews";
-import { defaultTowerConfig, isMasterTracCornerBoard, planMasterTracTower, towerCleatReferenceItems, towerConceptReferenceSubtotal, towerConceptStorageReferenceItems, towerConfigFromPlacements, towerCornerReferenceItems, towerRodHardwareTakeoff, type MasterTracTowerConfig } from "@/lib/masterTracTower";
+import { defaultTowerConfig, isMasterTracCornerBoard, planMasterTracTower, towerConfigFromPlacements, type MasterTracTowerConfig } from "@/lib/masterTracTower";
 import { canCommitPlanStyleSwitchWithoutReview, planStyleReviewCandidates } from "@/lib/planStyleSwitch";
 import {
   AUTHORIZED_PRICE_ALTERNATIVE_FOUND_LABEL,
@@ -8265,11 +8265,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   );
 
   const total = useMemo(() => calculateCartSubtotal(cartableLines), [cartableLines]);
-  // The owner supplied 2022 List prices, not a current supplier checkout feed.
-  // Show them for design reference, but do not quietly sell at historical prices.
-  const masterTracListSubtotal = useMemo(() => placed.reduce(
-    (sum, p) => sum + (masterTracProduct(p.masterCode)?.listEachUsd ?? 0), 0,
-  ) + towerConceptReferenceSubtotal(placed), [placed]);
   const cornerTowerBoard = paletteType === "closetparts" ? placed.find(isMasterTracCornerBoard) : undefined;
   const rodTowerBoard = paletteType === "closetparts" ? placed.find((board) => board.masterTracTowerRole === "fixed-bottom"
     && (board.masterTracConceptStorage?.kind === "rod" || board.masterTracStorageItems?.some((item) => item.kind !== "shelf"))) : undefined;
@@ -8308,7 +8303,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setPlacementWarning(null);
     setTowerDialog(null);
     if (panelDrawerMode) setMobilePanel(null);
-    toast.success(`${config.bays.length} connected MasterTrac bays · ${result.plan.count} exact SKU boards${result.plan.conceptualItems.length ? ` + ${result.plan.conceptualItems.reduce((sum, item) => sum + item.quantity, 0)} illustrated storage parts` : ""}${hidePricesRef.current ? "" : ` · $${result.plan.listSubtotal.toFixed(2)} March 2022 List reference, not checkout.`}`);
+    toast.success(`${config.bays.length} connected MasterTrac bays · ${result.plan.count} exact SKU boards${result.plan.conceptualItems.length ? ` + ${result.plan.conceptualItems.reduce((sum, item) => sum + item.quantity, 0)} illustrated storage parts` : ""}.`);
     return { ok: true };
   }, [cabinetsLocked, isMobile, layoutLocked, openings, panelDrawerMode, room, setPlaced]);
 
@@ -19797,9 +19792,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               data-testid="tablet-price-cart"
               className={`hidden lg:inline-flex shrink-0 ${isTabletWorkspace ? "ml-auto h-10 gap-2 border-[#1a2744]/30 bg-white px-3" : ""}`}
               onClick={() => setMobilePanel((panel) => panel === "cart" ? null : "cart")}
-              title={paletteType === "closetparts" ? "MasterTrac March 2022 List prices are reference only, not added to checkout" : undefined}
             >
-              {paletteType === "closetparts" ? <FileText className="mr-1.5 h-3.5 w-3.5" /> : <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />} {isTabletWorkspace ? paletteType === "closetparts" ? <><DesignerToolbarStackedLabel text="2022 List" />{!hidePrices && <span data-testid="tablet-mastertrac-reference-total" className="font-serif text-sm font-bold text-[#1a2744]">${masterTracListSubtotal.toFixed(2)}</span>}</> : hidePrices ? <DesignerToolbarStackedLabel text="Cabinet list" /> : <><DesignerToolbarStackedLabel text="Price & cart" /><span data-testid="tablet-running-total" className="font-serif text-sm font-bold text-[#1a2744]">${total.toFixed(2)}</span></> : paletteType === "closetparts" ? <DesignerToolbarStackedLabel text="MasterTrac List" /> : hidePrices ? <DesignerToolbarStackedLabel text="Cabinet list" /> : <DesignerToolbarStackedLabel text="Price & cart" />}
+              <ShoppingCart className="mr-1.5 h-3.5 w-3.5" /> {isTabletWorkspace ? hidePrices ? <DesignerToolbarStackedLabel text="Cabinet list" /> : <><DesignerToolbarStackedLabel text="Price & cart" /><span data-testid="tablet-running-total" className="font-serif text-sm font-bold text-[#1a2744]">${total.toFixed(2)}</span></> : hidePrices ? <DesignerToolbarStackedLabel text="Cabinet list" /> : <DesignerToolbarStackedLabel text="Price & cart" />}
             </Button>
             <Button
               variant="outline"
@@ -22303,10 +22297,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                  {isTabletWorkspace && <div id="mastertrac-about-panel" data-testid="mastertrac-about-panel" aria-hidden={!masterTracIntroExpanded} inert={!masterTracIntroExpanded} className={`grid ${masterTracIntroExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"} motion-safe:transition-[grid-template-rows] motion-safe:duration-[220ms] motion-safe:ease-out motion-reduce:transition-none`}>
                     <div className="min-h-0 overflow-hidden">
                       <img src={MASTERTRAC_BROCHURE_PHOTO} alt="Assembled WoodTrac MasterTrac closet photographed in the supplied brochure; example installation, not a photograph of an individual SKU" className="h-24 w-full rounded object-cover" />
-                      <p className="pt-1.5 text-[10px] leading-snug text-stone-600">List prices from the {MASTERTRAC_PRICE_DATE} sheet. Confirm availability and pricing before ordering. Panels and straight shelves use source dimensions; the connected planner shows corner, drawer, shoe and pole options with clearly illustrative accessory geometry. Other SKUs remain reference-only.</p>
+                      <p className="pt-1.5 text-[10px] leading-snug text-stone-600">Confirm availability before ordering. Panels and straight shelves use source dimensions; the connected planner shows corner, drawer, shoe and pole options with clearly illustrative accessory geometry. Other SKUs remain reference-only.</p>
                     </div>
                   </div>}
-                  {isTabletWorkspace ? <p className="text-[10px] leading-snug text-stone-600">March 1, 2022 List reference only · confirm current price and availability</p> : <p className="text-[10px] leading-snug text-stone-600">List prices from the {MASTERTRAC_PRICE_DATE} sheet. Confirm availability and pricing before ordering. Panels and straight shelves use source dimensions; the connected planner shows corner, drawer, shoe and pole options with clearly illustrative accessory geometry. Other SKUs remain reference-only.</p>}
+                  {isTabletWorkspace ? <p className="text-[10px] leading-snug text-stone-600">Confirm current availability before ordering</p> : <p className="text-[10px] leading-snug text-stone-600">Confirm availability before ordering. Panels and straight shelves use source dimensions; the connected planner shows corner, drawer, shoe and pole options with clearly illustrative accessory geometry. Other SKUs remain reference-only.</p>}
 	                  <Button type="button" data-testid="open-mastertrac-tower-planner" className="h-9 w-full justify-start gap-2 bg-[#192432] px-3 text-xs font-semibold text-white hover:bg-[#2c3b4e]" onClick={() => setTowerDialog({ config: defaultTowerConfig(masterTracFinish), wall: activeWall, startIn: 12, editGroupId: null })}>
 	                    <Columns3 className="h-4 w-4 text-[#d8b275]" /> Plan connected towers <span className="ml-auto text-[10px] font-normal text-stone-200">2–4 bays</span>
 	                  </Button>
@@ -24369,7 +24363,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 setTowerDialog({ config, wall: activeWall, startIn: kind === "corner" ? 0 : 12, editGroupId: null });
               }}>{label}</button>)}
             </div>
-            <p className="mt-1 text-[10px] leading-snug">Drag individual dimensioned boards from the left catalog to the floor plan, or configure connected bays here. March 2022 List is a reference, not checkout. Counted cleats and cup packs appear in the materials below; screws and anchors need site-specific verification.</p>
+            <p className="mt-1 text-[10px] leading-snug">Drag individual dimensioned boards from the left catalog to the floor plan, or configure connected bays here. Counted cleats and cup packs appear in the materials below; screws and anchors need site-specific verification.</p>
           </div> : <>
           <div className="shrink-0 border-b border-border px-3 py-2" data-testid="pricing-door-card">
             {activeStyle ? (
@@ -24674,7 +24668,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                                    : "Unavailable"
 	                              : "—"}
 	                          </div>
-	                          {masterTracProduct(g.sample.masterCode) && <div className="mt-0.5 text-[9px] text-muted-foreground">2022 List · reference</div>}
 	                          {isLayoutAppliance && (
                               <div className="mt-0.5 text-[9px] text-muted-foreground">Appliance price not included</div>
                             )}
@@ -25137,7 +25130,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 {/* Demo designer (hidePrices): no total; the row stays only for its notes. */}
                 {(!hidePrices || noteItems.length > 0) && <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium text-muted-foreground">{hidePrices ? "Design notes" : activeBundlePriceLock ? "Verified bundle price" : masterTracListSubtotal > 0 ? "Checkout-ready total" : t("dt_bs_estimated_total")}</span>
+                    <span className="text-sm font-medium text-muted-foreground">{hidePrices ? "Design notes" : activeBundlePriceLock ? "Verified bundle price" : t("dt_bs_estimated_total")}</span>
                     {noteItems.length > 0 && (
                       <Popover>
                         <PopoverTrigger asChild>
@@ -25164,15 +25157,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   </div>
                   {!hidePrices && <span className="font-serif text-2xl font-bold text-foreground">${total.toFixed(2)}</span>}
                 </div>}
-	                {masterTracListSubtotal > 0 && !hidePrices && (
-	                  <div data-testid="mastertrac-list-subtotal" className="mb-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950">
-	                    <div className="flex items-start justify-between gap-2"><span><strong>MasterTrac materials</strong><br />{MASTERTRAC_PRICE_DATE} List · reference, not added to checkout</span><strong>${masterTracListSubtotal.toFixed(2)}</strong></div>
-	                    {placed.some(isMasterTracCornerBoard) && <div className="mt-2 space-y-1 border-t border-amber-200 pt-2" data-testid="mastertrac-corner-reference-cart"><strong>Corner reference cart · not checkout</strong>{towerCornerReferenceItems(placed).map((item) => <p key={`${item.kind}-${item.sku}`}>{item.quantity}× SKU {item.sku} · {item.description} · {item.finish} · {item.kind === "shelf" ? "29.5 × 29.5″ · " : ""}${item.listEachUsd.toFixed(2)} List each · ${(item.quantity * item.listEachUsd).toFixed(2)} reference</p>)}<small>Curve and join position illustrative; supplier installation and current sell prices unverified.</small></div>}
-	                    {towerCleatReferenceItems(placed).length > 0 && <div className="mt-2 space-y-1 border-t border-amber-200 pt-2" data-testid="mastertrac-cleat-reference-cart"><strong>Required wall cleats · 1 per connected bay</strong>{towerCleatReferenceItems(placed).map((item, index) => <p key={`${item.sku}-${index}`}>1× SKU {item.sku} · {item.stockIn}″ stock{item.installedIn < item.stockIn ? ` → ${item.installedIn}″ cut; rebore per manual` : ""} · ${item.listEachUsd.toFixed(2)} 2022 List</p>)}<small>Mounting screws/anchors depend on wall substrate; installer must verify quantities. Reference only, not checkout.</small></div>}
-	                    {towerRodHardwareTakeoff(placed).length > 0 && <div className="mt-2 space-y-1 border-t border-amber-200 pt-2" data-testid="mastertrac-rod-reference-cart"><strong>Hanging poles · source-backed quantities</strong>{towerRodHardwareTakeoff(placed).map((item) => <div key={item.finish}><p>{item.rodCount}× SKU {item.rodSku} · 8′ {item.finish} rod stock · ${(item.rodCount * item.rodListEachUsd).toFixed(2)} List</p><p>{item.cupCount} cups needed · {item.cupPacks}× SKU {item.cupSku} · 10-cup pack · ${(item.cupPacks * item.cupListPackUsd).toFixed(2)} List</p></div>)}<small>Cut rods for measured bays. Mounting heights/loads are illustrative; installer verification required. Not checkout.</small></div>}
-		                    {towerConceptStorageReferenceItems(placed).length > 0 && <div className="mt-2 border-t border-amber-200 pt-1" data-testid="mastertrac-concept-reference-lines"><strong>Illustrative drawer/shoe storage · sourced SKUs</strong>{towerConceptStorageReferenceItems(placed).map((item) => <p key={item.sku} className="mt-0.5">{item.quantity}× SKU {item.sku} · {item.description} · ${item.listEachUsd.toFixed(2)} List each · ${(item.quantity * item.listEachUsd).toFixed(2)} reference</p>)}<small>Shapes and fit are visual planning aids; confirm manufacturer installation details. Not checkout.</small></div>}
-                  </div>
-                )}
                 </>
               );
             })()}
