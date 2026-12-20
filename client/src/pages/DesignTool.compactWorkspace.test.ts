@@ -17,18 +17,20 @@ describe("Designer Compact Workspace", () => {
     expect(source).toContain('aria-label={isCompactWorkspace ? "Show Catalog and Price & cart panels beside the canvas"');
     expect(source).toContain('paletteType === "closetparts" ? "Add closet parts" : "Add cabinet"');
     expect(source).toContain(') : "Catalog"}');
-    expect(source).toContain('data-testid="tablet-mastertrac-reference-total"');
-    expect(source).toContain('masterTracListSubtotal.toFixed(2)');
+    expect(source).toContain('data-testid="tablet-running-total"');
     expect(source).toContain('DesignerToolbarStackedLabel text="Price & cart"');
+    expect(source).not.toContain('DesignerToolbarStackedLabel text="2022 List"');
+    expect(source).not.toContain('DesignerToolbarStackedLabel text="MasterTrac List"');
+    expect(source).not.toContain('data-testid="tablet-mastertrac-reference-total"');
   });
 
-  it("routes positioned Closet drawer/shoe/rod mixes to their own 3D/elevation and List-only reference takeoff", () => {
+  it("routes positioned Closet drawer/shoe/rod mixes to their own 3D/elevation", () => {
     expect(source).toContain('board.masterTracStorageItems?.some((item) => item.kind !== "shelf")');
     expect(source).toContain('if (rodTowerBoard) return <MasterTracRod3D');
     expect(source).toContain('rodTowerBoard ? <MasterTracRodElevation');
-    expect(source).toContain('towerConceptStorageReferenceItems(placed).map((item)');
-    expect(source).toContain('not checkout');
     expect(source).toContain('const total = useMemo(() => calculateCartSubtotal(cartableLines)');
+    expect(source).not.toContain('data-testid="mastertrac-list-subtotal"');
+    expect(source).not.toContain("2022 List · reference");
   });
 
   it("reveals the design after a successful connected Closet tower placement on a phone or tablet", () => {
@@ -52,7 +54,8 @@ describe("Designer Compact Workspace", () => {
     expect(source).toContain('data-testid="mastertrac-about-panel" aria-hidden={!masterTracIntroExpanded} inert={!masterTracIntroExpanded}');
     expect(source).toContain('motion-safe:transition-[grid-template-rows] motion-safe:duration-[220ms]');
     expect(source).toContain('motion-reduce:transition-none');
-    expect(source).toContain('March 1, 2022 List reference only · confirm current price and availability');
+    expect(source).toContain('Confirm current availability before ordering');
+    expect(source).not.toContain('March 1, 2022 List reference only');
     expect(source).toContain('(!isTabletWorkspace || paletteType !== "closetparts") && <div className="mt-2 flex items-center gap-1.5">');
     expect(source).toContain('data-testid="catalog-distributor-picker"');
     expect(source).toContain('data-testid={`mastertrac-sku-${product.sku}`}');
