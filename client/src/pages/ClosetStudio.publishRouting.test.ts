@@ -16,15 +16,18 @@ describe("public Closet Studio replacement boundary", () => {
     expect(app).toContain('<VendorClosetStudio />');
   });
 
-  it("routes new Closet starts to Studio but retains existing MasterTrac saved layouts in the Designer", () => {
-    const chooser = designer.slice(designer.indexOf("{ROOM_TYPES.map((rt) => ("), designer.indexOf('data-testid="mastertrac-palette-header"'));
-    expect(chooser).toContain('rt.value === "closet" && !affiliateSlug && !placedRef.current.some((item) => isClosetPart(item.masterCode))');
-    expect(chooser).toContain('window.location.assign("/closet")');
+  it("keeps the Designer Closet tab as a Closet Studio handoff without MasterTrac catalog UI", () => {
+    const chooser = designer.slice(designer.indexOf("{ROOM_TYPES.map((rt) => ("), designer.indexOf('data-testid="closet-studio-handoff"'));
     expect(chooser).toContain('setRoomType(rt.value)');
+    expect(chooser).toContain('rt.value === "closet"');
+    expect(chooser).not.toContain('window.location.assign("/closet")');
     expect(designer).toContain('data-testid="open-closet-studio-from-legacy"');
-    expect(designer).toContain('!affiliateSlug && <><a href="/closet"');
-    expect(designer).toContain("Existing Closet plans remain editable here");
-    expect(designer).toContain('data-testid="open-mastertrac-tower-planner"');
+    expect(designer).toContain('href={closetStudioHref}');
+    expect(designer).toContain('const closetStudioHref = affiliateSlug ? `/store/${encodeURIComponent(affiliateSlug)}/closet` : "/closet"');
+    expect(designer).toContain("Open Closet Studio");
+    expect(designer).not.toContain("WoodTrac MasterTrac");
+    expect(designer).not.toContain('data-testid="open-mastertrac-tower-planner"');
+    expect(designer).not.toContain('(["closetparts", "base", "corner", "wall", "tall", "appliance", "opening", "panel", "accessory"] as const)');
   });
 
   it("advertises the canonical route on Home, desktop More and the phone menu without changing kitchen navigation", () => {

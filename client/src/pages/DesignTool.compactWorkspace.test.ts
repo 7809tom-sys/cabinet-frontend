@@ -44,21 +44,22 @@ describe("Designer Compact Workspace", () => {
     expect(commit).toContain('setTowerDialog(null);\n    if (panelDrawerMode) setMobilePanel(null);');
   });
 
-  it("lets tablet Closet members reveal the brochure and complete historical-List notes without covering the parts list by default", () => {
-    expect(source).toContain('data-testid="mastertrac-palette-header"');
-    expect(source).toContain('const [masterTracIntroExpanded, setMasterTracIntroExpanded] = useState(false)');
-    expect(source).toContain('!isTabletWorkspace && <img src={MASTERTRAC_BROCHURE_PHOTO}');
-    expect(source).toContain('data-testid="mastertrac-palette-about" aria-expanded={masterTracIntroExpanded}');
-    expect(source).toContain('aria-controls="mastertrac-about-panel"');
-    expect(source).toContain('onClick={() => setMasterTracIntroExpanded((expanded) => !expanded)}');
-    expect(source).toContain('data-testid="mastertrac-about-panel" aria-hidden={!masterTracIntroExpanded} inert={!masterTracIntroExpanded}');
-    expect(source).toContain('motion-safe:transition-[grid-template-rows] motion-safe:duration-[220ms]');
-    expect(source).toContain('motion-reduce:transition-none');
-    expect(source).toContain('Confirm current availability before ordering');
-    expect(source).not.toContain('March 1, 2022 List reference only');
-    expect(source).toContain('(!isTabletWorkspace || paletteType !== "closetparts") && <div className="mt-2 flex items-center gap-1.5">');
+  it("hands the Closet catalog off to Closet Studio without listing MasterTrac parts", () => {
+    expect(source).toContain('data-testid="closet-studio-handoff"');
+    expect(source).toContain('data-testid="open-closet-studio-from-legacy"');
+    expect(source).toContain("Open Closet Studio");
+    expect(source).toContain('const showClosetStudioHandoff = roomType === "closet" || paletteType === "closetparts"');
+    expect(source).toContain('if (paletteType === "closetparts") return null;');
+    expect(source).not.toContain('data-testid="mastertrac-palette-header"');
+    expect(source).not.toContain("WoodTrac MasterTrac");
+    expect(source).not.toContain("454 manufacturer SKUs");
+    expect(source).not.toContain('data-testid="mastertrac-palette-about"');
+    expect(source).not.toContain("Plan connected towers");
+    expect(source).not.toContain("Choose a bedroom closet room template");
+    expect(source).not.toContain('aria-label="MasterTrac finish filter"');
+    expect(source).not.toContain('data-testid={`mastertrac-sku-${product.sku}`}');
+    expect(source).not.toContain('(["closetparts", "base", "corner", "wall", "tall", "appliance", "opening", "panel", "accessory"] as const)');
     expect(source).toContain('data-testid="catalog-distributor-picker"');
-    expect(source).toContain('data-testid={`mastertrac-sku-${product.sku}`}');
   });
 
   it("keeps the compact desktop toolbar non-scrolling and preserves direct materials and surfaces access", () => {
