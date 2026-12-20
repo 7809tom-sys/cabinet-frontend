@@ -14,7 +14,7 @@ const DRAFT_KEY = "vendor-closet-studio:v1";
 const STORE_DRAFT_KEY = `${DRAFT_KEY}:acme-store`;
 
 const seedDraft = (key = DRAFT_KEY) => window.localStorage.setItem(key, JSON.stringify({
-  version: 2, mode: "pantry", mount: "hanging", finish: "Slate Rift", wall: "back",
+  version: 2, mode: "pantry", mount: "hanging", finish: "Grey Velvet", wall: "back",
   wallWidthIn: 150, roomDepthIn: 108, roomHeightIn: 110,
   wallLayouts: {
     back: { wallId: "back", bays: [{ id: "bay-1", wallId: "back", widthIn: 24, items: [{ id: "shelf-1", wallId: "back", kind: "shelf", bottomIn: 38 }] }] },
@@ -62,8 +62,8 @@ describe("Closet Studio delete plan", () => {
     // Cancel keeps the Studio open and the draft still saved.
     expect(screen.getByTestId("vendor-closet-studio")).toBeTruthy();
     expect(window.localStorage.getItem(DRAFT_KEY)).toBeTruthy();
-    expect(window.localStorage.getItem(DRAFT_KEY)).toContain("Slate Rift");
-    expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/Slate Rift/);
+    expect(window.localStorage.getItem(DRAFT_KEY)).toContain("Grey Velvet");
+    expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/Grey Velvet/);
   });
 
   it("clears the saved draft, resets the design, and returns to the start gate on confirm", () => {
@@ -85,7 +85,7 @@ describe("Closet Studio delete plan", () => {
     // Starting over builds from the Closet defaults again, not the deleted pantry.
     fireEvent.click(screen.getByTestId("guided-start-blank"));
     expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/Closet Studio/);
-    expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/Glacier White/);
+    expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/White Velvet/);
   });
 
   it("clears only the current storefront's draft key and leaves other stores alone", () => {

@@ -6,7 +6,7 @@ import {
   STUDIO_BASKET_REFERENCE_OPTIONS, STUDIO_BASKET_VISUAL_DEPTH_IN, STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, STUDIO_CORNER_SHELF_GEOMETRY_REVISION, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketReferences, studioBasketSurface, studioCornerMeasuredGap, studioCornerPlanningFootprint, studioFitCapability, studioItemHeight,
   type StudioDesign,
 } from "./vendorClosetStudio";
-import { CLOSET_PARTS, masterTracProduct, masterTracPublicReferenceCatalog } from "./closet";
+import { CLOZX_PARTS, clozxProduct, clozxPublicReferenceCatalog } from "./clozxCatalog";
 
 describe("isolated vendor Closet Studio", () => {
   it("keeps each wall's towers and parts independent while preserving all walls, one shared corner identity, and legacy drafts", () => {
@@ -38,11 +38,11 @@ describe("isolated vendor Closet Studio", () => {
     const rightView = switchStudioWall(corner.design, "right");
     expect(studioCornerShelvesForWall(rightView, "right").map((shelf) => shelf.id)).toEqual(["corner-shared"]);
     expect(studioCornerShelvesForWall(rightView, "back").map((shelf) => shelf.id)).toEqual(["corner-shared"]);
-    expect(studioTakeoff(rightView).lines.find((line) => line.sku === "432556")?.qty).toBe(1);
+    expect(studioTakeoff(rightView).lines.find((line) => line.sku === "CLOZX-CORNER-FIX-SM10")?.qty).toBe(1);
     expect(studioTakeoff(rightView).lines.filter((line) => line.section === "panel").reduce((sum, line) => sum + line.qty, 0)).toBe(4);
     expect(restoreStudioDesign(JSON.stringify(rightView))).toEqual(rightView);
 
-    const legacy = { version: 1, mode: "closet", mount: "floor", finish: "Glacier White", wall: "left", wallWidthIn: 120, roomDepthIn: 96, bays: [{ id: "legacy-bay", widthIn: 24, items: [{ id: "legacy-shelf", kind: "shelf", bottomIn: 38 }] }] };
+    const legacy = { version: 1, mode: "closet", mount: "floor", finish: "White Velvet", wall: "left", wallWidthIn: 120, roomDepthIn: 96, bays: [{ id: "legacy-bay", widthIn: 24, items: [{ id: "legacy-shelf", kind: "shelf", bottomIn: 38 }] }] };
     const migrated = restoreStudioDesign(JSON.stringify(legacy));
     expect(migrated?.version).toBe(2);
     expect(studioBays(migrated!, "left")[0]?.items[0]).toMatchObject({ id: "legacy-shelf", wallId: "left" });
@@ -56,12 +56,12 @@ describe("isolated vendor Closet Studio", () => {
     expect(fixed.ok).toBe(true);
     if (!fixed.ok) return;
     const shelf = fixed.design.cornerShelves?.[0];
-    expect(shelf).toMatchObject({ id: "corner-fixed", sku: "432556", finish: "Glacier White", mount: "fixed", profile: "curved-illustrative", cornerId: "back-right", wallIds: ["back", "right"], elevationIn: 36, nominalFootprintIn: 29.5, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION });
+    expect(shelf).toMatchObject({ id: "corner-fixed", sku: "CLOZX-CORNER-FIX-SM10", finish: "White Velvet", mount: "fixed", profile: "curved-illustrative", cornerId: "back-right", wallIds: ["back", "right"], elevationIn: 36, nominalFootprintIn: 29.5, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION });
     expect(studioCornerPlanningFootprint(fixed.design, shelf!)).toEqual({ xMin: 90.5, xMax: 120, zMin: 0, zMax: 29.5 });
     expect(studioCornerMeasuredGap(fixed.design, shelf!).towerGapIn).toBeGreaterThan(0);
 
     const bill = studioTakeoff(fixed.design);
-    expect(bill.lines.some((line) => line.sku === "432556" && /2026 planning envelope.*reference only/i.test(line.label))).toBe(true);
+    expect(bill.lines.some((line) => line.sku === "CLOZX-CORNER-FIX-SM10" && /2026 planning envelope.*reference only/i.test(line.label))).toBe(true);
     expect(bill.lines.some((line) => /H-Joint/i.test(line.label))).toBe(false);
     expect(bill.missing.some((line) => /29\.5.*planning envelope.*29¼/i.test(line))).toBe(true);
     expect(restoreStudioDesign(JSON.stringify(fixed.design))).toEqual(fixed.design);
@@ -78,25 +78,25 @@ describe("isolated vendor Closet Studio", () => {
   });
 
   it("starts a visual 29.5-inch pie corner atomically, aligns both incident tower runs to its conservative envelope, and retains the selected-finish source SKU", () => {
-    const base: StudioDesign = { ...createStudioDesign(), finish: "Spiced Mahogany" };
-    expect(studioCornerShelfSku("Spiced Mahogany", "adjustable")).toBe("432787");
+    const base: StudioDesign = { ...createStudioDesign(), finish: "Boardwalk" };
+    expect(studioCornerShelfSku("Boardwalk", "adjustable")).toBe("CLOZX-CORNER-ADJ-W24");
 
     const connected = addStudioConnectedCorner(base, "back-right", "adjustable", 36, "connected-pie");
     expect(connected.ok).toBe(true);
     if (!connected.ok) return;
 
     expect(connected.shelf).toMatchObject({
-      id: "connected-pie", sku: "432787", finish: "Spiced Mahogany", mount: "adjustable",
+      id: "connected-pie", sku: "CLOZX-CORNER-ADJ-W24", finish: "Boardwalk", mount: "adjustable",
       cornerId: "back-right", nominalFootprintIn: 29.5, towerConnection: "visualAligned",
     });
     expect(studioBays(connected.design, "back")).toHaveLength(1);
     expect(studioBays(connected.design, "right")).toHaveLength(1);
     expect(studioCornerPlanningFootprint(connected.design, connected.shelf)).toEqual({ xMin: 90.5, xMax: 120, zMin: 0, zMax: 29.5 });
-    expect(studioTowerFootprint(connected.design, "back")).toMatchObject({ xMin: 65, xMax: 90.5, zMin: 0, zMax: 14.5 });
-    expect(studioTowerFootprint(connected.design, "right")).toMatchObject({ xMin: 105.5, xMax: 120, zMin: 29.5, zMax: 55 });
+    expect(studioTowerFootprint(connected.design, "back")).toMatchObject({ xMin: 65, xMax: 90.5, zMin: 0, zMax: 14 });
+    expect(studioTowerFootprint(connected.design, "right")).toMatchObject({ xMin: 106, xMax: 120, zMin: 29.5, zMax: 55 });
     expect(studioCornerMeasuredGap(connected.design, connected.shelf).towerGapIn).toBe(0);
     expect(studioCornerMeasuredGap(switchStudioWall(connected.design, "right"), connected.shelf).towerGapIn).toBe(0);
-    expect(studioTakeoff(connected.design).lines.find((line) => line.sku === "432787")?.qty).toBe(1);
+    expect(studioTakeoff(connected.design).lines.find((line) => line.sku === "CLOZX-CORNER-ADJ-W24")?.qty).toBe(1);
     expect(studioTakeoff(connected.design).missing.some((line) => /visual tower alignment.*not.*connection/i.test(line))).toBe(true);
     expect(restoreStudioDesign(JSON.stringify(connected.design))).toEqual(connected.design);
 
@@ -112,28 +112,28 @@ describe("isolated vendor Closet Studio", () => {
     expect(corner.ok).toBe(true);
     if (!corner.ok) return;
 
-    const changed = changeStudioFinish(corner.design, "Spiced Mahogany");
+    const changed = changeStudioFinish(corner.design, "Boardwalk");
     expect(changed.ok).toBe(true);
     if (!changed.ok) return;
-    expect(changed.design).toMatchObject({ finish: "Spiced Mahogany", cornerShelves: [{ id: "finish-pie", finish: "Spiced Mahogany", sku: "432786" }] });
-    expect(studioTakeoff(changed.design).lines.some((line) => line.sku === "432556")).toBe(false);
-    expect(studioTakeoff(changed.design).lines.find((line) => line.sku === "432786")?.qty).toBe(1);
+    expect(changed.design).toMatchObject({ finish: "Boardwalk", cornerShelves: [{ id: "finish-pie", finish: "Boardwalk", sku: "CLOZX-CORNER-FIX-W24" }] });
+    expect(studioTakeoff(changed.design).lines.some((line) => line.sku === "CLOZX-CORNER-FIX-SM10")).toBe(false);
+    expect(studioTakeoff(changed.design).lines.find((line) => line.sku === "CLOZX-CORNER-FIX-W24")?.qty).toBe(1);
     expect(restoreStudioDesign(JSON.stringify(changed.design))).toEqual(changed.design);
   });
 
   it("retains each historical basket as a source-only reference without inventing a fit, rail, motion, material line, or 2026 SKU substitution", () => {
     expect(STUDIO_BASKET_REFERENCE_OPTIONS).toHaveLength(9);
-    expect(STUDIO_BASKET_REFERENCE_OPTIONS.find((option) => option.sku === "432902")).toMatchObject({ nominalHeightIn: 17, nominalWidthIn: 24, finish: "Chrome" });
-    expect(studioFitCapability("432902")).toMatchObject({ family: "basket", status: "visualPlanning" });
+    expect(STUDIO_BASKET_REFERENCE_OPTIONS.find((option) => option.sku === "CLOZX-BASKET-17-24")).toMatchObject({ nominalHeightIn: 17, nominalWidthIn: 24, finish: "Matte Nickel" });
+    expect(studioFitCapability("CLOZX-BASKET-17-24")).toMatchObject({ family: "basket", status: "visualPlanning" });
     expect(studioFitCapability("446812")).toBeUndefined();
 
-    const added = addStudioBasketReference(createStudioDesign(), "432902", "basket-17x24");
+    const added = addStudioBasketReference(createStudioDesign(), "CLOZX-BASKET-17-24", "basket-17x24");
     expect(added.ok).toBe(true);
     if (!added.ok) return;
-    expect(added.reference).toMatchObject({ id: "basket-17x24", sku: "432902", nominalHeightIn: 17, nominalWidthIn: 24, capability: "referenceOnly", sourceRevision: "floor-579554-p13-historical-reference-v1" });
+    expect(added.reference).toMatchObject({ id: "basket-17x24", sku: "CLOZX-BASKET-17-24", nominalHeightIn: 17, nominalWidthIn: 24, capability: "referenceOnly", sourceRevision: "floor-579554-p13-historical-reference-v1" });
     expect(studioBasketReferences(added.design)).toHaveLength(1);
-    expect(studioTakeoff(added.design).lines.some((line) => line.sku === "432902")).toBe(false);
-    expect(studioTakeoff(added.design).missing.some((line) => /432902.*not placed.*outer envelope.*extension travel/i.test(line))).toBe(true);
+    expect(studioTakeoff(added.design).lines.some((line) => line.sku === "CLOZX-BASKET-17-24")).toBe(false);
+    expect(studioTakeoff(added.design).missing.some((line) => /CLOZX-BASKET-17-24.*not placed.*outer envelope.*extension travel/i.test(line))).toBe(true);
     expect(restoreStudioDesign(JSON.stringify(added.design))).toEqual(added.design);
     expect(addStudioBasketReference(createStudioDesign(), "446812").ok).toBe(false);
     expect(removeStudioBasketReference(added.design, "basket-17x24").basketReferences).toEqual([]);
@@ -141,32 +141,32 @@ describe("isolated vendor Closet Studio", () => {
 
   it("places historical baskets as wall-owned visual planning envelopes without treating them as rails, slides, or a cuttable assembly", () => {
     const base = createStudioDesign();
-    expect(STUDIO_BASKET_VISUAL_DEPTH_IN).toBe(14.5);
-    const basket = addStudioBasketPlacement(base, 0, "432901", 42, "basket-back-11x24");
+    expect(STUDIO_BASKET_VISUAL_DEPTH_IN).toBe(14);
+    const basket = addStudioBasketPlacement(base, 0, "CLOZX-BASKET-11-24", 42, "basket-back-11x24");
     expect(basket.ok).toBe(true);
     if (!basket.ok) return;
-    expect(basket.placement).toMatchObject({ id: "basket-back-11x24", sku: "432901", finish: "Chrome", nominalHeightIn: 11, nominalWidthIn: 24, nominalDepthIn: 14.5, bottomIn: 42, wallId: "back", bayId: "bay-1", capability: "visualPlanning" });
+    expect(basket.placement).toMatchObject({ id: "basket-back-11x24", sku: "CLOZX-BASKET-11-24", finish: "Matte Nickel", nominalHeightIn: 11, nominalWidthIn: 24, nominalDepthIn: 14, bottomIn: 42, wallId: "back", bayId: "bay-1", capability: "visualPlanning" });
     expect(studioBasketPlacementsForWall(basket.design, "back")).toHaveLength(1);
     expect(studioBasketPlacementsForWall(basket.design, "left")).toEqual([]);
-    expect(studioTakeoff(basket.design).lines.find((line) => line.sku === "432901")).toMatchObject({ qty: 1, section: "accessory" });
-    expect(studioTakeoff(basket.design).missing.some((line) => /432901.*visual planning only.*rail.*clearance/i.test(line))).toBe(true);
+    expect(studioTakeoff(basket.design).lines.find((line) => line.sku === "CLOZX-BASKET-11-24")).toMatchObject({ qty: 1, section: "accessory" });
+    expect(studioTakeoff(basket.design).missing.some((line) => /CLOZX-BASKET-11-24.*visual planning only.*rail.*clearance/i.test(line))).toBe(true);
 
-    expect(addStudioBasketPlacement(base, 0, "432905", 42, "too-wide-17x30")).toMatchObject({ ok: false });
-    expect(addStudioBasketPlacement(basket.design, 0, "432900", 46, "intersecting-basket")).toMatchObject({ ok: false });
+    expect(addStudioBasketPlacement(base, 0, "CLOZX-BASKET-17-30", 42, "too-wide-17x30")).toMatchObject({ ok: false });
+    expect(addStudioBasketPlacement(basket.design, 0, "CLOZX-BASKET-6-24", 46, "intersecting-basket")).toMatchObject({ ok: false });
     expect(studioCollision(basket.design, 0, { id: "basket-shelf", kind: "shelf", bottomIn: 48 })).toMatch(/intersects/i);
-    const resized = updateStudioBasketPlacement(basket.design, "basket-back-11x24", "432900");
-    expect(resized).toMatchObject({ ok: true, placement: { sku: "432900", nominalHeightIn: 6, nominalWidthIn: 24 } });
+    const resized = updateStudioBasketPlacement(basket.design, "basket-back-11x24", "CLOZX-BASKET-6-24");
+    expect(resized).toMatchObject({ ok: true, placement: { sku: "CLOZX-BASKET-6-24", nominalHeightIn: 6, nominalWidthIn: 24 } });
     const left = switchStudioWall(basket.design, "left");
     const leftTower = addStudioBay(left, 24);
     expect(leftTower.ok).toBe(true);
     if (!leftTower.ok) return;
-    const leftBasket = addStudioBasketPlacement(leftTower.design, 0, "432901", 42, "basket-left-11x24");
+    const leftBasket = addStudioBasketPlacement(leftTower.design, 0, "CLOZX-BASKET-11-24", 42, "basket-left-11x24");
     expect(leftBasket.ok).toBe(true);
     if (!leftBasket.ok) return;
     const backAgain = switchStudioWall(leftBasket.design, "back");
     expect(studioBasketPlacementsForWall(backAgain, "back").map((placement) => placement.id)).toEqual(["basket-back-11x24"]);
     expect(studioBasketPlacementsForWall(backAgain, "left").map((placement) => placement.id)).toEqual(["basket-left-11x24"]);
-    expect(studioTakeoff(backAgain).lines.find((line) => line.sku === "432901")?.qty).toBe(2);
+    expect(studioTakeoff(backAgain).lines.find((line) => line.sku === "CLOZX-BASKET-11-24")?.qty).toBe(2);
     expect(moveStudioBasketPlacement(backAgain, "basket-back-11x24", 38).ok).toBe(false);
     expect(removeStudioBasketPlacement(backAgain, "basket-back-11x24").basketPlacements).toHaveLength(1);
     expect(restoreStudioDesign(JSON.stringify(backAgain))).toEqual(backAgain);
@@ -175,31 +175,31 @@ describe("isolated vendor Closet Studio", () => {
   it("snaps a 17 in shoe basket down from the fixed top shelf into the nearest open inch", () => {
     const design = createStudioDesign();
     const top = studioFixedTop(design);
-    const snapped = snapStudioBasketPlacement(design, 0, "432902", top, "shoe-basket");
+    const snapped = snapStudioBasketPlacement(design, 0, "CLOZX-BASKET-17-24", top, "shoe-basket");
     expect(snapped.ok).toBe(true);
     if (!snapped.ok) return;
     expect(snapped.placement.nominalHeightIn).toBe(17);
     expect(snapped.placement.bottomIn + snapped.placement.nominalHeightIn).toBeLessThanOrEqual(top + 0.001);
     expect(snapped.placement.bottomIn).toBeLessThan(top - 16);
-    const kept = snapStudioBasketPlacement(design, 0, "432901", 42, "kept-height");
+    const kept = snapStudioBasketPlacement(design, 0, "CLOZX-BASKET-11-24", 42, "kept-height");
     expect(kept).toMatchObject({ ok: true, placement: { bottomIn: 42, nominalHeightIn: 11 } });
-    expect(snapStudioBasketPlacement(design, 0, "432905", 42, "too-wide").ok).toBe(false);
+    expect(snapStudioBasketPlacement(design, 0, "CLOZX-BASKET-17-30", 42, "too-wide").ok).toBe(false);
   });
 
   it("uses a solid placeholder liner because basket SKUs have a Chrome finish and no photo or liner color", () => {
-    const surface = studioBasketSurface("432902");
+    const surface = studioBasketSurface("CLOZX-BASKET-17-24");
     expect(surface.placeholder).toBe(true);
     expect(surface.fabricHex).toBe("#d7cfc3");
     expect(surface.frameHex).toBe("#b4b9b7");
-    expect(surface.reason).toMatch(/432902.*Chrome.*no liner color or product photo/i);
-    expect(masterTracProduct("432902")).toMatchObject({ description: "17 in. x 24 in. Basket", finish: "Chrome" });
+    expect(surface.reason).toMatch(/CLOZX-BASKET-17-24.*Matte Nickel.*no liner color or product photo/i);
+    expect(clozxProduct("CLOZX-BASKET-17-24")).toMatchObject({ description: "17 in. x 24 in. Basket", finish: "Matte Nickel" });
   });
 
-  it("keeps every public MasterTrac source record discoverable as a non-placeable List reference without private workbook fields", () => {
-    const references = masterTracPublicReferenceCatalog();
-    expect(references).toHaveLength(CLOSET_PARTS.length);
-    expect(references.find((part) => part.sku === "432556")).toMatchObject({ description: "Fixed Corner Shelf", finish: "Glacier White" });
-    expect(references.find((part) => part.sku === "432602")).toMatchObject({ description: "24\" Hamper Shaker Door", finish: "Glacier White" });
+  it("keeps every public CLOzX source record discoverable as a non-placeable List reference without private workbook fields", () => {
+    const references = clozxPublicReferenceCatalog();
+    expect(references).toHaveLength(CLOZX_PARTS.length);
+    expect(references.find((part) => part.sku === "CLOZX-CORNER-FIX-SM10")).toMatchObject({ description: "Fixed Corner Shelf", finish: "White Velvet" });
+    expect(references.find((part) => part.sku === "CLOZX-DOOR-PURE")).toMatchObject({ description: "24\" Slab Door", finish: "White Velvet" });
     expect(references.every((part) => "sourceRow" in part === false && "invoiceUsd" in part === false && "wholesaleUsd" in part === false)).toBe(true);
   });
 
@@ -209,10 +209,10 @@ describe("isolated vendor Closet Studio", () => {
     expect(studioWidth(design)).toBe(25.5);
     const bill = studioTakeoff(design);
     expect(bill.lines[0].section).toBe("cleat");
-    expect(bill.lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["432136", "432525"]);
-    expect(bill.lines.some((line) => line.sku === "432529" && line.qty === 2)).toBe(true);
-    expect(bill.lines.some((line) => line.sku === "432535" && line.qty === 1)).toBe(true);
-    expect(bill.lines.every((line) => CLOSET_PARTS.some((part) => part.sku === line.sku && part.listEachUsd >= 0))).toBe(true);
+    expect(bill.lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-86438-SM10", "CLOZX-FLOOR-RIGHTEND-86438-SM10"]);
+    expect(bill.lines.some((line) => line.sku === "CLOZX-SHELF-FIX-24-SM10" && line.qty === 2)).toBe(true);
+    expect(bill.lines.some((line) => line.sku === "CLOZX-SHELF-ADJ-24-SM10" && line.qty === 1)).toBe(true);
+    expect(bill.lines.every((line) => CLOZX_PARTS.some((part) => part.sku === line.sku && part.listEachUsd >= 0))).toBe(true);
     expect(bill.missing.some((line) => line.includes("fasteners"))).toBe(true);
   });
 
@@ -223,9 +223,9 @@ describe("isolated vendor Closet Studio", () => {
     if (!result.ok) return;
     expect(studioWidth(result.design)).toBe(50.25);
     const panels = studioTakeoff(result.design).lines.filter((line) => line.section === "panel");
-    expect(panels.map((line) => line.sku)).toEqual(["432136", "432519", "432525"]);
+    expect(panels.map((line) => line.sku)).toEqual(["CLOZX-FLOOR-CENTERUPRIGHT-86438-SM10", "CLOZX-FLOOR-LEFTEND-86438-SM10", "CLOZX-FLOOR-RIGHTEND-86438-SM10"]);
     expect(panels.reduce((sum, line) => sum + line.qty, 0)).toBe(3);
-    expect(studioTakeoff(result.design).lines.find((line) => line.sku === "432608")?.qty).toBe(2);
+    expect(studioTakeoff(result.design).lines.find((line) => line.sku === "CLOZX-CLEAT-24-SM10")?.qty).toBe(2);
     expect(first.bays).toHaveLength(1);
   });
 
@@ -272,7 +272,7 @@ describe("isolated vendor Closet Studio", () => {
     const first = createStudioDesign();
     const collision = studioCollision(first, 0, { id: "new", kind: "drawer", bottomIn: 38 });
     expect(collision).toContain("intersects");
-    const failed = moveStudioItem(first, 0, "shelf-1", 6);
+    const failed = moveStudioItem(first, 0, "shelf-1", 3);
     expect(failed.ok).toBe(false);
     expect(first.bays[0].items[0].bottomIn).toBe(38);
     expect(canStageStudioPart(first, 0, "drawer")).toBeNull();
@@ -282,8 +282,8 @@ describe("isolated vendor Closet Studio", () => {
   it("hanging start lists the sourced cleat before real 80-inch hanging panels and flags unknown anchors", () => {
     const hanging: StudioDesign = { ...createStudioDesign(), mount: "hanging" };
     const bill = studioTakeoff(hanging);
-    expect(bill.lines[0].sku).toBe("432608");
-    expect(bill.lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["432135", "432524"]);
+    expect(bill.lines[0].sku).toBe("CLOZX-CLEAT-24-SM10");
+    expect(bill.lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-HANG-LEFTEND-86438-SM10", "CLOZX-HANG-RIGHTEND-86438-SM10"]);
     expect(bill.missing.some((line) => line.includes("Hanging-panel installation"))).toBe(true);
   });
 
@@ -306,14 +306,14 @@ describe("isolated vendor Closet Studio", () => {
     }
   });
 
-  it("opens the exact mixed sample with a finish-matched MasterTrac slab front and the real drawer box", () => {
+  it("opens the exact mixed sample with a finish-matched CLOzX slab front and the real drawer box", () => {
     const demo = createStudioReviewDemo();
-    expect(demo.finish).toBe("Spiced Mahogany");
+    expect(demo.finish).toBe("Boardwalk");
     expect(demo.bays).toHaveLength(2);
     expect(demo.bays[1].items.map((item) => item.kind)).toEqual(["shoe", "rod", "drawer"]);
     const lines = studioTakeoff(demo).lines;
-    expect(lines.find((line) => line.sku === "432798")?.label).toContain("Small Slab Drawer Front · Spiced Mahogany");
-    expect(lines.find((line) => line.sku === "432385")?.label).toContain("Small Drawer w/SC slides · Hard Maple");
+    expect(lines.find((line) => line.sku === "CLOZX-DRAWER-FRONT-24-W24")?.label).toContain("Small Slab Drawer Front · Boardwalk");
+    expect(lines.find((line) => line.sku === "CLOZX-DRAWER-24-W24")?.label).toContain("Small Drawer w/SC slides · Boardwalk");
     expect(lines.some((line) => line.section === "panel" && line.qty > 1)).toBe(false);
   });
 
@@ -324,14 +324,14 @@ describe("isolated vendor Closet Studio", () => {
 
     expect(fitted.design.bays[0]).toMatchObject({ stockWidthIn: 24, widthIn: 22.5 });
     expect(studioBayCut(fitted.design.bays[0])).toEqual({ stockWidthIn: 24, installedWidthIn: 22.5, offcutIn: 1.5 });
-    expect(studioPartReferences(fitted.design, 0, "shelf")?.[0].sku).toBe("432535");
-    expect(studioPartReferences(fitted.design, 0, "fixedShelf")?.[0].sku).toBe("432529");
+    expect(studioPartReferences(fitted.design, 0, "shelf")?.[0].sku).toBe("CLOZX-SHELF-ADJ-24-SM10");
+    expect(studioPartReferences(fitted.design, 0, "fixedShelf")?.[0].sku).toBe("CLOZX-SHELF-FIX-24-SM10");
 
     const bill = studioTakeoff(fitted.design);
-    expect(bill.lines.find((line) => line.sku === "432529")).toMatchObject({ qty: 2, installedWidthIn: 22.5, stockWidthIn: 24, offcutIn: 1.5 });
-    expect(bill.lines.find((line) => line.sku === "432535")).toMatchObject({ qty: 1, installedWidthIn: 22.5, stockWidthIn: 24, offcutIn: 1.5 });
-    expect(bill.lines.find((line) => line.sku === "432529")?.label).toContain("cut from 24″ stock");
-    expect(bill.lines.find((line) => line.sku === "432529")?.packNote).toContain("planning difference");
+    expect(bill.lines.find((line) => line.sku === "CLOZX-SHELF-FIX-24-SM10")).toMatchObject({ qty: 2, installedWidthIn: 22.5, stockWidthIn: 24, offcutIn: 1.5 });
+    expect(bill.lines.find((line) => line.sku === "CLOZX-SHELF-ADJ-24-SM10")).toMatchObject({ qty: 1, installedWidthIn: 22.5, stockWidthIn: 24, offcutIn: 1.5 });
+    expect(bill.lines.find((line) => line.sku === "CLOZX-SHELF-FIX-24-SM10")?.label).toContain("cut from 24″ stock");
+    expect(bill.lines.find((line) => line.sku === "CLOZX-SHELF-FIX-24-SM10")?.packNote).toContain("planning difference");
     expect(restoreStudioDesign(JSON.stringify(fitted.design))).toEqual(fitted.design);
   });
 
@@ -371,7 +371,7 @@ const collisionErrors = (design: StudioDesign) => WALLS.flatMap((wall) => {
   return studioBays(scoped).flatMap((bay, index) => bay.items.map((item) => studioCollision(scoped, index, item, item.id))).filter(Boolean);
 });
 const room = (mode: "closet" | "pantry" | "mudroom" | "kids", wallWidthIn: number, roomDepthIn: number, extra: Partial<Parameters<typeof autoBuildStudio>[0]> = {}) =>
-  autoBuildStudio({ mode, mount: "floor", finish: "Glacier White", wallWidthIn, roomDepthIn, roomHeightIn: 96, ...(mode === "kids" ? { kids: { ageYears: 4, heightIn: 40 } } : {}), ...extra });
+  autoBuildStudio({ mode, mount: "floor", finish: "White Velvet", wallWidthIn, roomDepthIn, roomHeightIn: 96, ...(mode === "kids" ? { kids: { ageYears: 4, heightIn: 40 } } : {}), ...extra });
 
 describe("Closet Studio kids' closet mode", () => {
   it("adds kids as a fourth mode with rod, shelf and drawer recommendations", () => {
@@ -419,7 +419,7 @@ describe("Closet Studio kids' closet mode", () => {
     expect(notes[0]).toMatch(/Kids' reach: keep everything the child uses at or below 36 in \(ADA children's reach, ages 3–5\)/);
     expect(notes.some((line) => /Upper rod at 80 in holds off-season and next-size clothes/.test(line))).toBe(true);
     expect(notes.some((line) => /Toy bins and shoes go in floor-level open cubbies/.test(line))).toBe(true);
-    expect(notes.some((line) => /24 in deep.*12 in deep.*14\.5 in/.test(line))).toBe(true);
+    expect(notes.some((line) => /24 in deep.*12 in deep.*14 in/.test(line))).toBe(true);
     expect(notes.some((line) => /3 ft walkway/.test(line))).toBe(false);
     expect(kidsGuidance({ ...small, roomDepthIn: 50 }).some((line) => /3 ft walkway/.test(line))).toBe(true);
     expect(kidsGuidance(createKidsStudioDesign(10, 55))[0]).toMatch(/at or below 44 in.*ages 9–12.*up to 54 in for taller kids/);
@@ -472,17 +472,17 @@ describe("Closet Studio kids' closet mode", () => {
 describe("Closet Studio room height and auto-build", () => {
   it("uses the 94-inch floor upright only when the room leaves four inches of ceiling clearance, and restores drafts with or without a room height", () => {
     const base = createStudioDesign();
-    expect(studioPanelHeight(base)).toBe(87);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 96 })).toBe(87);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 97 })).toBe(87);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 98 })).toBe(94);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 120 })).toBe(94);
-    expect(studioPanelHeight({ ...base, mount: "hanging", roomHeightIn: 120 })).toBe(80);
-    expect(studioFixedTop({ ...base, roomHeightIn: 100 })).toBe(93.25);
+    expect(studioPanelHeight(base)).toBe(86.4375);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 96 })).toBe(86.4375);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 97 })).toBe(86.4375);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 98 })).toBe(86.4375);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 120 })).toBe(95.25);
+    expect(studioPanelHeight({ ...base, mount: "hanging", roomHeightIn: 120 })).toBe(86.4375);
+    expect(studioFixedTop({ ...base, roomHeightIn: 100 })).toBe(94.5);
 
     const tall: StudioDesign = { ...base, roomHeightIn: 100 };
-    expect(studioTakeoff(tall).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["432514", "432526"]);
-    expect(studioTakeoff({ ...base, roomHeightIn: 96 }).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["432136", "432525"]);
+    expect(studioTakeoff(tall).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-95250-SM10", "CLOZX-FLOOR-RIGHTEND-95250-SM10"]);
+    expect(studioTakeoff({ ...base, roomHeightIn: 96 }).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-86438-SM10", "CLOZX-FLOOR-RIGHTEND-86438-SM10"]);
     expect(restoreStudioDesign(JSON.stringify(tall))).toEqual(tall);
     expect(restoreStudioDesign(JSON.stringify(base))).toEqual(base);
     expect(restoreStudioDesign(JSON.stringify({ ...base, roomHeightIn: 50 }))).toBeNull();
@@ -509,7 +509,7 @@ describe("Closet Studio room height and auto-build", () => {
     const { design, notices } = room("closet", 84, 24);
     const bays = studioBays(design, "back");
     expect(bays.length).toBeGreaterThan(1);
-    // Every bay is a real MasterTrac stock width, never an invented one.
+    // Every bay is a real CLOzX stock width, never an invented one.
     for (const bay of bays) {
       expect(STUDIO_STOCK_WIDTHS).toContain(bay.widthIn);
       expect(studioPartReferences(design, bays.indexOf(bay), "fixedShelf")).toBeTruthy();
@@ -568,7 +568,7 @@ describe("Closet Studio room height and auto-build", () => {
     const closet = room("closet", 120, 24).design;
     // A 96 in ceiling uses the 87 in upright, so the anchor upper rod clamps just under 82 in.
     const closetRods = placedItems(closet).filter(({ item }) => item.kind === "rod").map(({ item }) => item.bottomIn).sort((a, b) => a - b);
-    expect(closetRods).toEqual([40, 66, 81]);
+    expect(closetRods).toEqual([40, 66, 80]);
     expect(countKind(closet, "drawer")).toBe(3);
     expect(countKind(closet, "shoe")).toBe(2);
     expect(countKind(closet, "shelf")).toBeGreaterThanOrEqual(4);
@@ -621,7 +621,7 @@ describe("Closet Studio room height and auto-build", () => {
     // A hanging mount uses the 80 in panel, where an 80 in upper rod would leave no drop at all.
     // Rods are therefore derived from the panel and the part is placed, never forced: nothing is
     // silently dropped and the input object is untouched.
-    const input = { mode: "closet" as const, mount: "hanging" as const, finish: "Slate Rift" as const, wallWidthIn: 120, roomDepthIn: 96, roomHeightIn: 96 };
+    const input = { mode: "closet" as const, mount: "hanging" as const, finish: "Grey Velvet" as const, wallWidthIn: 120, roomDepthIn: 96, roomHeightIn: 96 };
     const before = JSON.stringify(input);
     const result = autoBuildStudio(input);
     expect(JSON.stringify(input)).toBe(before);
@@ -637,7 +637,7 @@ describe("Closet Studio room height and auto-build", () => {
     expect(restoreStudioDesign(JSON.stringify(result.design))).toEqual(result.design);
 
     const tall = room("closet", 120, 24, { roomHeightIn: 100 }).design;
-    expect(studioPanelHeight(tall)).toBe(94);
+    expect(studioPanelHeight(tall)).toBe(95.25);
     expect(collisionErrors(tall)).toEqual([]);
     const ids = placedItems(room("closet", 120, 96).design).map(({ item }) => item.id);
     expect(new Set(ids).size).toBe(ids.length);

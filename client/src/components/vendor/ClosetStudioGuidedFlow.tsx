@@ -249,7 +249,7 @@ export function ClosetStudioGuidedFlow({
         <button type="button" onClick={() => setStep(1)} data-testid={id("back")} className={`mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#d5cdc0] bg-white px-4 text-[13px] font-semibold text-[#4d5852] hover:bg-[#f0ede6] ${FOCUS}`}><ArrowLeft className="h-4 w-4" />Back to room size</button>
       </section>}
 
-      <p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-[#8d857a]"><Ruler className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />Parts and prices come from the published March 2022 MasterTrac list. This is a planning tool, not a checkout quote.</p>
+      <p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-[#8d857a]"><Ruler className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />Parts follow Quest CLOzX 2025 construction and install specs. Prices are placeholders pending the official dealer list. This is a planning tool, not a checkout quote.</p>
     </main>
   </div>;
 }

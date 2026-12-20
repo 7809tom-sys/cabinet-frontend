@@ -239,7 +239,7 @@ describe("corner shelf option in the guided flow", () => {
 
     const raw = window.localStorage.getItem("vendor-closet-studio:v1") ?? "";
     expect(raw).toMatch(/cornerShelves/);
-    expect(raw).toMatch(/432556/);
+    expect(raw).toMatch(/CLOZX-CORNER-FIX-SM10/);
   });
 
   it("does not add a corner shelf when the walk-in answer is no", () => {
@@ -254,6 +254,6 @@ describe("corner shelf option in the guided flow", () => {
     choose("guided-build");
 
     const raw = window.localStorage.getItem("vendor-closet-studio:v1") ?? "";
-    expect(raw).not.toMatch(/432556/);
+    expect(raw).not.toMatch(/CLOZX-CORNER-FIX-SM10/);
   });
 });

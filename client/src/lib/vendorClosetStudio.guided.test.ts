@@ -3,12 +3,12 @@ import {
   autoBuildStudioFromAnswers, studioBays, studioGuidedPartCounts, studioGuidedSummaryLines, STUDIO_GUIDED_DEFAULTS, STUDIO_GUIDED_ROOM_DEFAULTS, STUDIO_WALLS,
   type StudioGuidedAnswers,
 } from "./vendorClosetStudio";
-import { CLOSET_PARTS } from "./closet";
+import { CLOZX_PARTS } from "./clozxCatalog";
 
 const answers = (overrides: Partial<StudioGuidedAnswers> = {}): StudioGuidedAnswers => ({ ...STUDIO_GUIDED_DEFAULTS, ...overrides });
 
 const build = (overrides: Partial<StudioGuidedAnswers> = {}, room = STUDIO_GUIDED_ROOM_DEFAULTS.walkIn) =>
-  autoBuildStudioFromAnswers({ answers: answers(overrides), mount: "floor", finish: "Glacier White", room });
+  autoBuildStudioFromAnswers({ answers: answers(overrides), mount: "floor", finish: "White Velvet", room });
 
 /** Every placed item across every wall, so a test never has to know which wall the builder chose. */
 const placed = (design: ReturnType<typeof build>["design"]) => {
@@ -120,8 +120,8 @@ describe("guided answers → placements in the built design", () => {
     expect(bayWithLongRod!.items.filter((item) => item.kind === "rod")).toHaveLength(1);
   });
 
-  it("never places a part that is not in the MasterTrac catalog", () => {
-    const skus = new Set(CLOSET_PARTS.map((part) => part.sku));
+  it("never places a part that is not in the CLOzX catalog", () => {
+    const skus = new Set(CLOZX_PARTS.map((part) => part.sku));
     // Parts are referenced through the catalog, so a build that succeeds proves every part resolved.
     for (const storageMix of ["mostlyHanging", "balanced", "mostlyShelving"] as const) {
       const result = build({ storageMix }, STUDIO_GUIDED_ROOM_DEFAULTS.walkIn);
@@ -174,14 +174,14 @@ describe("guided summary", () => {
 
 describe("autoBuildStudioFromAnswers", () => {
   it("returns the counts it used so the UI can explain the build", () => {
-    const result = autoBuildStudioFromAnswers({ answers: answers({ drawers: "lots" }), mount: "floor", finish: "Glacier White", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
+    const result = autoBuildStudioFromAnswers({ answers: answers({ drawers: "lots" }), mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
     expect(result.options).toEqual(studioGuidedPartCounts(answers({ drawers: "lots" })));
     expect(result.options.drawers).toBe(4);
   });
 
   it("still supports the kids' mode unchanged", () => {
     const result = autoBuildStudioFromAnswers({
-      answers: answers(), mount: "floor", finish: "Glacier White", room: STUDIO_GUIDED_ROOM_DEFAULTS.reachIn,
+      answers: answers(), mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.reachIn,
       mode: "kids", kids: { ageYears: 7, heightIn: 46 },
     });
     expect(result.design.mode).toBe("kids");

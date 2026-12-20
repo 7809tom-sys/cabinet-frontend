@@ -124,10 +124,10 @@ describe("VendorClosetScene never rotates the active tower", () => {
         // The run's back edge is on the slab, in feet, and its board depth is unchanged. A rotated
         // tower would have swapped those two numbers, which is what "floating away" looked like.
         expect(scene.runBack, `${label} run back edge`).toBeCloseTo(CLOSET_TOWER_BACK_FT, 3);
-        expect(scene.runDepth, `${label} run board depth`).toBeCloseTo(14.5 / 12, 3);
+        expect(scene.runDepth, `${label} run board depth`).toBeCloseTo(14 / 12, 3);
         // Nothing in the drawn tower is further back than the wall, and the box keeps its depth.
         expect(scene.boxBack, `${label} drawn tower back`).toBeLessThanOrEqual(CLOSET_WALL_GAP_TOLERANCE_FT);
-        expect(scene.boxDepth, `${label} drawn tower depth`).toBeGreaterThan(14.5 / 12 - CLOSET_WALL_GAP_TOLERANCE_FT);
+        expect(scene.boxDepth, `${label} drawn tower depth`).toBeGreaterThan(14 / 12 - CLOSET_WALL_GAP_TOLERANCE_FT);
         unmount();
       }
     }
@@ -164,6 +164,6 @@ describe("VendorClosetScene never rotates the active tower", () => {
 describe("the published readout is the bug report's own number", () => {
   it("defines the tower back at the wall and a tolerance under one board", () => {
     expect(CLOSET_TOWER_BACK_FT).toBe(0);
-    expect(CLOSET_WALL_GAP_TOLERANCE_FT).toBeLessThan(14.5 / 12);
+    expect(CLOSET_WALL_GAP_TOLERANCE_FT).toBeLessThan(14 / 12);
   });
 });

@@ -40,7 +40,7 @@ function shoeInScene(design: StudioDesign, mountOffsetIn = 0) {
   const shoe = studioBayDecor(design, bays, design.wall).shoes.find((candidate) => candidate.shelfBottomIn === shelfBottomIn);
   if (!shoe) throw new Error("no decor shoe for that shelf");
   const shelfGroup = new THREE.Group();
-  shelfGroup.position.set(0, (shelfBottomIn + mountOffsetIn) * IN, 14.5 * IN);
+  shelfGroup.position.set(0, (shelfBottomIn + mountOffsetIn) * IN, 14 * IN);
   shelfGroup.rotation.x = STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG * Math.PI / 180;
   const rest = studioDecorShoeRest(shoe, bays.widthIn);
   const pair = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
@@ -107,7 +107,7 @@ describe("decor shoes rest on their own shoe shelf", () => {
     const backEdgeIn = scene.rest.behindFrontEdgeIn + STUDIO_DECOR_SHOE_DEPTH_IN / 2;
     const frontEdgeIn = scene.rest.behindFrontEdgeIn - STUDIO_DECOR_SHOE_DEPTH_IN / 2;
     expect(frontEdgeIn).toBeGreaterThan(0.5); // outside the 0.5 in illustrative fence
-    expect(backEdgeIn).toBeLessThanOrEqual(14.5 * 0.94); // inside the pitched board
+    expect(backEdgeIn).toBeLessThanOrEqual(14 * 0.94); // inside the pitched board
   });
 
   it("has nothing to draw on a tower without a shoe organizer", () => {

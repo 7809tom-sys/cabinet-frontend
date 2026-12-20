@@ -32,7 +32,7 @@ describe("ClosetWallElevation", () => {
     expect(text).toContain("38″"); // the starter shelf in tower 1
     expect(text).toContain("64″"); // rod
     expect(text).toContain("20″"); // drawer
-    expect(text).toContain("94″ upright");
+    expect(text).toContain("95.25″ upright");
     expect(text).toContain("100″ room height");
     expect(text).toMatch(/\d+(\.\d+)?″ of towers · 120″ wall/);
     expect(svg.querySelectorAll("[data-testid^='elevation-tower-']")).toHaveLength(2);
@@ -44,7 +44,7 @@ describe("ClosetWallElevation", () => {
 
   it("shows a field-cut tower's installed and stock widths, baskets, corner shelves, and an empty wall", () => {
     let design = mixedDesign();
-    const basket = addStudioBasketPlacement(design, 0, "432901", 50, "elev-basket");
+    const basket = addStudioBasketPlacement(design, 0, "CLOZX-BASKET-11-24", 50, "elev-basket");
     expect(basket.ok).toBe(true);
     if (basket.ok) design = basket.design;
     const corner = addStudioCornerShelf(design, "back-right", "fixed", 40, "elev-corner");
@@ -73,7 +73,7 @@ describe("ClosetWallElevation", () => {
 
   it("draws hanging clothes, folded stacks and shoes for the elevation, and nothing when decor is off", () => {
     // A real auto-build has a high rod (long enough for a shirt), shelves and a shoe board.
-    const design = autoBuildStudio({ mode: "closet", mount: "floor", finish: "Glacier White", wallWidthIn: 120, roomDepthIn: 24, roomHeightIn: 96 }).design;
+    const design = autoBuildStudio({ mode: "closet", mount: "floor", finish: "White Velvet", wallWidthIn: 120, roomDepthIn: 24, roomHeightIn: 96 }).design;
     render(<ClosetWallElevation design={design} wall="back" decor />);
     const groups = Array.from(screen.getByTestId("closet-wall-elevation").querySelectorAll("[data-testid='elevation-decor']"));
     const total = (name: string) => groups.reduce((sum, group) => sum + Number(group.getAttribute(name) ?? 0), 0);

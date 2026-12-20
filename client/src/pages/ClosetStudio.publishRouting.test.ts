@@ -49,7 +49,7 @@ describe("public Closet Studio replacement boundary", () => {
     expect(studio).toContain('const storageKey = affiliateSlug ? `${STORAGE_KEY}:${affiliateSlug}` : STORAGE_KEY;');
     expect(studio).toContain("if (isReviewDemo) return;");
     expect(studio).toContain("localStorage.setItem(storageKey, JSON.stringify(design));");
-    expect(studio).toContain('Historical reference only—<strong>not checkout pricing</strong>.');
+    expect(studio).toContain('Not checkout pricing');
     expect(studio).toContain('href="/closet" className="shrink-0 underline underline-offset-2"');
     expect(studio).not.toContain("Invoice (dealer)");
   });

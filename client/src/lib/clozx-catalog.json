@@ -1,0 +1,734 @@
+{
+  "vendor": "Quest Engineering",
+  "system": "CLOzX",
+  "catalogYear": 2025,
+  "sources": {
+    "catalogPdf": "Quest Engineering 2025 Refresh Catalog Pages Updates, CABnX/CLOzX pp. 228–231 and 235–242",
+    "installPdf": "Quest CLOzX Installation Instructions r4",
+    "website": [
+      "https://www.questcabinets.com/search-by-color/",
+      "https://www.questcabinets.com/residential-closets-organizers/"
+    ]
+  },
+  "pricing": {
+    "status": "placeholder-estimated-reference",
+    "label": "Placeholder / estimated reference pricing pending the official Quest CLOzX dealer price list",
+    "note": "Quest wholesale/dealer prices are not in the public 2025 catalog PDF. Figures below are planning placeholders structured by Price Group so the official dealer list can replace them later. They are not Quest dealer prices.",
+    "byPriceGroup": {
+      "0": {
+        "doorStyle": "Quest Pure",
+        "multiplierHint": 1,
+        "partitionP86Usd": 148,
+        "shelf24Usd": 22,
+        "drawer24Usd": 86
+      },
+      "1": {
+        "doorStyle": "Quest Pure",
+        "multiplierHint": 1.08,
+        "partitionP86Usd": 162,
+        "shelf24Usd": 24,
+        "drawer24Usd": 94
+      },
+      "3": {
+        "doorStyle": "Quest Pure",
+        "multiplierHint": 1.22,
+        "partitionP86Usd": 184,
+        "shelf24Usd": 27,
+        "drawer24Usd": 108
+      },
+      "5": {
+        "doorStyle": "Quest Pure",
+        "multiplierHint": 1.35,
+        "partitionP86Usd": 204,
+        "shelf24Usd": 30,
+        "drawer24Usd": 118
+      },
+      "6": {
+        "doorStyle": "Quest Profile",
+        "multiplierHint": 1.48,
+        "partitionP86Usd": 222,
+        "shelf24Usd": 32,
+        "drawer24Usd": 128
+      },
+      "6.1": {
+        "doorStyle": "Quest Profile Slim",
+        "multiplierHint": 1.62,
+        "partitionP86Usd": 242,
+        "shelf24Usd": 35,
+        "drawer24Usd": 138,
+        "note": "Catalog says see Dealer Multiplier Sheet for 6.1 pricing."
+      },
+      "aluminum": {
+        "doorStyle": "Aluminum frame",
+        "multiplierHint": 1.7,
+        "partitionP86Usd": 254,
+        "shelf24Usd": 36,
+        "drawer24Usd": 146
+      }
+    }
+  },
+  "construction": {
+    "core": "3/4 in industrial grade particle board",
+    "face": "Thermally fused laminate (TFL) with PVC edgebanding on the face edge",
+    "shelfPins": "5mm nickel shelf pins at 32mm system-hole intervals",
+    "assembly": "Doweled construction; finished interior, sides, and back standard",
+    "hinges": "110 degree 6-way adjustable concealed soft-close hinge",
+    "drawers": "Double-wall metal drawer box with soft-close undermount slides; min 12 in wide × 14 in deep",
+    "overlayIn": 0.3125,
+    "revealIn": 0.1875,
+    "grain": "Vertical grain on doors, horizontal grain on drawer fronts"
+  },
+  "dimensions": {
+    "minWidthIn": 9,
+    "maxWidthIn": 42,
+    "minHeightIn": 12.0625,
+    "maxHeightIn": 95.25,
+    "minDepthIn": 8,
+    "maxDepthIn": 24,
+    "standardPartitionDepthIn": 14,
+    "drawerMinWidthIn": 12,
+    "drawerMinDepthIn": 14,
+    "planningBayWidthsIn": [
+      18,
+      24,
+      30,
+      36,
+      42
+    ],
+    "partitions": [
+      {
+        "code": "P_24",
+        "heightIn": 23.4375,
+        "label": "23-7/16 in"
+      },
+      {
+        "code": "P_36",
+        "heightIn": 36,
+        "label": "36 in"
+      },
+      {
+        "code": "P_48",
+        "heightIn": 47.375,
+        "label": "47-3/8 in"
+      },
+      {
+        "code": "P_60",
+        "heightIn": 60,
+        "label": "60 in"
+      },
+      {
+        "code": "P_77",
+        "heightIn": 76.375,
+        "label": "76-3/8 in"
+      },
+      {
+        "code": "P_86",
+        "heightIn": 86.4375,
+        "label": "86-7/16 in"
+      },
+      {
+        "code": "P_96",
+        "heightIn": 95.25,
+        "label": "95-1/4 in"
+      }
+    ]
+  },
+  "mounting": {
+    "wallTrackHanging": {
+      "id": "hanging",
+      "label": "Wall Track Hanging",
+      "hangRailBottomBelowTopIn": 3.875,
+      "standardHeightIn": 86,
+      "standardRailBottomAboveFloorIn": 82.5,
+      "endGapIn": [
+        1,
+        2
+      ],
+      "panelHangers": "Right and left panel hangers fastened with 2 × 5mm Euro-screws",
+      "notes": "Order wall track and snap-on cover cap separately. Bottom of hang rail is 3-7/8 in below the top of the closet; 82-1/2 in AFF for the standard 86 in height."
+    },
+    "wallTrackFloor": {
+      "id": "floor",
+      "label": "Wall Track Floor",
+      "toeKickHeightIn": 3.75,
+      "toeKickDepthIn": 1.0625,
+      "notes": "Finished toe kick 3.75 in tall × 1.0625 in deep from the front edge. Still uses wall track and cover."
+    },
+    "wallCleat": {
+      "id": "cleat",
+      "label": "Wall Cleat",
+      "cleatWidthIn": 3.75,
+      "rtaCams": 2,
+      "notes": "3.75 in wide cleat with 2 RTA cams, edge-banded both long edges. Order toe-kick cleat and screw bolts separately."
+    }
+  },
+  "drawers": [
+    {
+      "frontHeightIn": 6,
+      "systemHoles": 5
+    },
+    {
+      "frontHeightIn": 7,
+      "systemHoles": 6
+    },
+    {
+      "frontHeightIn": 9,
+      "systemHoles": 7
+    },
+    {
+      "frontHeightIn": 10,
+      "systemHoles": 8
+    },
+    {
+      "frontHeightIn": 11,
+      "systemHoles": 9
+    }
+  ],
+  "hardwareFinishes": [
+    {
+      "id": "matte-nickel",
+      "name": "Matte Nickel",
+      "imageSrc": "/clozx/hardware/matte-nickel.webp"
+    },
+    {
+      "id": "matte-black",
+      "name": "Matte Black",
+      "imageSrc": "/clozx/hardware/matte-black.webp"
+    },
+    {
+      "id": "polished-chrome",
+      "name": "Polished Chrome",
+      "imageSrc": "/clozx/hardware/polished-chrome.webp"
+    }
+  ],
+  "doorStyles": [
+    {
+      "id": "quest-pure",
+      "name": "Quest Pure",
+      "design": "Contemporary Slab",
+      "priceGroups": [
+        "0",
+        "1",
+        "3",
+        "5"
+      ],
+      "imageSrc": "/clozx/doors/quest-pure.webp",
+      "pdfImageSrc": "/clozx/doors/pdf-pure-group1.webp"
+    },
+    {
+      "id": "quest-profile",
+      "name": "Quest Profile",
+      "design": "Transitional 5-Piece",
+      "priceGroups": [
+        "6"
+      ],
+      "imageSrc": "/clozx/doors/quest-profile.webp",
+      "pdfImageSrc": "/clozx/doors/pdf-profile-group6.webp"
+    },
+    {
+      "id": "quest-profile-slim",
+      "name": "Quest Profile Slim",
+      "design": "Transitional 5-Piece Slim",
+      "priceGroups": [
+        "6.1"
+      ],
+      "imageSrc": "/clozx/doors/quest-profile-slim.webp",
+      "pdfImageSrc": "/clozx/doors/pdf-profile-slim-group61.webp"
+    },
+    {
+      "id": "aluminum-af003",
+      "name": "Aluminum AF003",
+      "design": "Aluminum frame 2-1/8 in mitered corner",
+      "priceGroups": [
+        "aluminum"
+      ],
+      "imageSrc": "/clozx/doors/aluminum-af003.webp"
+    },
+    {
+      "id": "aluminum-af017",
+      "name": "Aluminum AF017",
+      "design": "Aluminum frame 13/16 in mitered corner",
+      "priceGroups": [
+        "aluminum"
+      ],
+      "imageSrc": "/clozx/doors/aluminum-af017.webp"
+    }
+  ],
+  "colors": [
+    {
+      "code": "DECO",
+      "name": "Deco",
+      "priceGroups": [
+        "0"
+      ],
+      "palette": "Group 0",
+      "kind": "solid",
+      "hex": "#f2f1f2",
+      "swatchSrc": "/clozx/swatches/deco.webp",
+      "source": "Quest CLOzX closets page / 2017 Deco drawer photo"
+    },
+    {
+      "code": "SM10",
+      "name": "White Velvet",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "solid",
+      "hex": "#f1f2f2",
+      "swatchSrc": "/clozx/swatches/sm10.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM11",
+      "name": "Cloud",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "solid",
+      "hex": "#d4d0c9",
+      "swatchSrc": "/clozx/swatches/sm11.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM12",
+      "name": "Grey Velvet",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "solid",
+      "hex": "#d3d7d0",
+      "swatchSrc": "/clozx/swatches/sm12.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM13",
+      "name": "Greywash",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "solid",
+      "hex": "#bebfb8",
+      "swatchSrc": "/clozx/swatches/sm13.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM14",
+      "name": "Armory",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "solid",
+      "hex": "#868583",
+      "swatchSrc": "/clozx/swatches/sm14.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W16",
+      "name": "Nero",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#3d3e43",
+      "swatchSrc": "/clozx/swatches/w16.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W17",
+      "name": "Cavern",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#74726e",
+      "swatchSrc": "/clozx/swatches/w17.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W18",
+      "name": "Hardy",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#7a6e67",
+      "swatchSrc": "/clozx/swatches/w18.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W19",
+      "name": "Bayshore",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#d0ccc8",
+      "swatchSrc": "/clozx/swatches/w19.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W20",
+      "name": "Natural Feel",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#ccc4b7",
+      "swatchSrc": "/clozx/swatches/w20.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W21",
+      "name": "Grappa",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#dddcd7",
+      "swatchSrc": "/clozx/swatches/w21.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W22",
+      "name": "Cream City",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#e4dbd1",
+      "swatchSrc": "/clozx/swatches/w22.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W23",
+      "name": "Everyday",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#bca590",
+      "swatchSrc": "/clozx/swatches/w23.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W24",
+      "name": "Boardwalk",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#a88471",
+      "swatchSrc": "/clozx/swatches/w24.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W25",
+      "name": "Resonance",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#908395",
+      "swatchSrc": "/clozx/swatches/w25.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W26",
+      "name": "Forever",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#9b8472",
+      "swatchSrc": "/clozx/swatches/w26.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W27",
+      "name": "Milano",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#6c5c53",
+      "swatchSrc": "/clozx/swatches/w27.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W28",
+      "name": "Penny",
+      "priceGroups": [
+        "1",
+        "6"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#807169",
+      "swatchSrc": "/clozx/swatches/w28.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W30",
+      "name": "Sandestin",
+      "priceGroups": [
+        "1",
+        "6",
+        "6.1"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#c9cbc6",
+      "swatchSrc": "/clozx/swatches/w30.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W31",
+      "name": "Lure",
+      "priceGroups": [
+        "1",
+        "6",
+        "6.1"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#bdb7a3",
+      "swatchSrc": "/clozx/swatches/w31.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W32",
+      "name": "Summer Wheat",
+      "priceGroups": [
+        "1",
+        "6",
+        "6.1"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#b2a384",
+      "swatchSrc": "/clozx/swatches/w32.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W33",
+      "name": "Campari",
+      "priceGroups": [
+        "1",
+        "6",
+        "6.1"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#917668",
+      "swatchSrc": "/clozx/swatches/w33.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W34",
+      "name": "Torino",
+      "priceGroups": [
+        "1",
+        "6",
+        "6.1"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#887564",
+      "swatchSrc": "/clozx/swatches/w34.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "W35",
+      "name": "Resolve",
+      "priceGroups": [
+        "1",
+        "6",
+        "6.1"
+      ],
+      "palette": "Create",
+      "kind": "woodgrain",
+      "hex": "#655f58",
+      "swatchSrc": "/clozx/swatches/w35.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM42",
+      "name": "Bone",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "websiteAlias": "SM52 Bone 2.0",
+      "hex": "#f9fdf2",
+      "swatchSrc": "/clozx/swatches/sm42.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM43",
+      "name": "Cashmere",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "hex": "#cccfc9",
+      "swatchSrc": "/clozx/swatches/sm43.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM44",
+      "name": "Fleece",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "websiteAlias": "SM54 Fleece 2.0",
+      "hex": "#d1ccc0",
+      "swatchSrc": "/clozx/swatches/sm44.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM45",
+      "name": "Napery",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "hex": "#bebab3",
+      "swatchSrc": "/clozx/swatches/sm45.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM46",
+      "name": "Graphite",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "hex": "#83837e",
+      "swatchSrc": "/clozx/swatches/sm46.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM47",
+      "name": "Vacant",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "websiteAlias": "SM57 Vacant 2.0",
+      "hex": "#363538",
+      "swatchSrc": "/clozx/swatches/sm47.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "SM49",
+      "name": "Navy",
+      "priceGroups": [
+        "3"
+      ],
+      "palette": "Emerge",
+      "kind": "soft-touch",
+      "hex": "#0e2242",
+      "swatchSrc": "/clozx/swatches/sm49.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "P50",
+      "name": "Dark Concrete",
+      "priceGroups": [
+        "5"
+      ],
+      "palette": "Evolve",
+      "kind": "texture",
+      "hex": "#515353",
+      "swatchSrc": "/clozx/swatches/p50.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "P51",
+      "name": "Concrete",
+      "priceGroups": [
+        "5"
+      ],
+      "palette": "Evolve",
+      "kind": "texture",
+      "hex": "#b2b2b2",
+      "swatchSrc": "/clozx/swatches/p51.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "P52",
+      "name": "Light Hide",
+      "priceGroups": [
+        "5"
+      ],
+      "palette": "Evolve",
+      "kind": "texture",
+      "hex": "#c4c0b7",
+      "swatchSrc": "/clozx/swatches/p52.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    },
+    {
+      "code": "P53",
+      "name": "Dark Hide",
+      "priceGroups": [
+        "5"
+      ],
+      "palette": "Evolve",
+      "kind": "texture",
+      "hex": "#434343",
+      "swatchSrc": "/clozx/swatches/p53.webp",
+      "source": "Quest search-by-color swatch, saved locally"
+    }
+  ],
+  "brand": {
+    "logoSrc": "/clozx/brand/clozx-logo.webp",
+    "inspirationSrc": "/clozx/brand/closet-inspiration.webp"
+  },
+  "pendingDealerSheet": [
+    "Official Quest CLOzX dealer price list by Price Group",
+    "Full CLOzX SKU sheet for partitions, shelves, drawers, rods, wall track, cover caps, cleats, and accessories",
+    "Corner-shelf and pull-out basket SKUs if Quest publishes them for CLOzX",
+    "Group 6.1 dealer multiplier"
+  ]
+}

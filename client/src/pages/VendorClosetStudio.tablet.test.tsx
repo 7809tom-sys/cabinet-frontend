@@ -249,7 +249,7 @@ describe("Closet Studio tablet workspace", () => {
     fireEvent.click(within(screen.getByTestId("vendor-room-overview")).getByRole("button", { name: /Right wall: empty/i }));
     openParts();
     const corner = within(dock()).getByTestId("vendor-corner-planning-controls");
-    expect(within(corner).getByTestId("vendor-corner-planning-caveat").textContent).toMatch(/29\.5.*2026-spec planning envelope.*not a curved profile.*connector.*H-joint/i);
+    expect(within(corner).getByTestId("vendor-corner-planning-caveat").textContent).toMatch(/29\.5.*visual-planning envelope.*not a curved profile.*connector/i);
     const frontRight = within(corner).getByRole("button", { name: "Highlight Front-right 90-degree corner" });
     fireEvent.click(frontRight);
     expect(frontRight.getAttribute("aria-pressed")).toBe("true");
@@ -257,16 +257,16 @@ describe("Closet Studio tablet workspace", () => {
     fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf type" }), { target: { value: "adjustable" } });
     fireEvent.change(within(corner).getByRole("spinbutton", { name: "Corner shelf planning elevation in inches" }), { target: { value: "36" } });
     fireEvent.click(within(corner).getByRole("button", { name: "Shelf only" }));
-    expect(within(corner).getByText(/Adjustable corner.*SKU 432557.*Front-right.*36 in/i)).toBeTruthy();
+    expect(within(corner).getByText(/Adjustable corner.*SKU CLOZX-CORNER-ADJ-SM10.*Front-right.*36 in/i)).toBeTruthy();
     expect(within(corner).getByTestId("vendor-corner-plan-elevation").textContent).toMatch(/illustrative pie shelf.*conservative 29\.5.*Elevation: 36.*0\.75.*Tower alignment has not been planned/i);
     expect(within(corner).getByText(/No incident tower to align yet.*verify assembly fit/i)).toBeTruthy();
     fireEvent.click(within(corner).getByRole("button", { name: "Undo corner" }));
-    expect(within(corner).queryByText(/Adjustable corner.*SKU 432557/i)).toBeNull();
+    expect(within(corner).queryByText(/Adjustable corner.*SKU CLOZX-CORNER-ADJ-SM10/i)).toBeNull();
 
     fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf room corner" }), { target: { value: "back-right" } });
     fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf type" }), { target: { value: "fixed" } });
     fireEvent.click(within(corner).getByRole("button", { name: "Build visual corner" }));
-    expect(within(corner).getByText(/Fixed corner.*SKU 432556.*Back-right.*36 in/i)).toBeTruthy();
+    expect(within(corner).getByText(/Fixed corner.*SKU CLOZX-CORNER-FIX-SM10.*Back-right.*36 in/i)).toBeTruthy();
     expect(within(corner).getByTestId("vendor-corner-plan-elevation").textContent).toMatch(/Both incident tower previews align.*not a physical connection/i);
     expect(within(screen.getByTestId("vendor-room-overview")).getByRole("button", { name: /Back wall: filled/i })).toBeTruthy();
     expect(within(screen.getByTestId("vendor-room-overview")).getByRole("button", { name: /Right wall: filled/i })).toBeTruthy();
@@ -310,13 +310,13 @@ describe("Closet Studio tablet workspace", () => {
     render(<VendorClosetStudio />);
     fireEvent.click(screen.getByTestId("guided-start-blank"));
 
-    const finish = screen.getByRole("combobox", { name: "Available MasterTrac finish" });
-    expect(within(finish).getByRole("option", { name: "Glacier White" })).toBeTruthy();
-    expect(within(finish).getByRole("option", { name: "Slate Rift" })).toBeTruthy();
-    expect(within(finish).getByRole("option", { name: "Spiced Mahogany" })).toBeTruthy();
-    fireEvent.change(finish, { target: { value: "Slate Rift" } });
-    expect((finish as HTMLSelectElement).value).toBe("Slate Rift");
-    expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/Slate Rift/);
+    const finish = screen.getByRole("combobox", { name: "Available CLOzX finish" });
+    expect(within(finish).getByRole("option", { name: "White Velvet" })).toBeTruthy();
+    expect(within(finish).getByRole("option", { name: "Grey Velvet" })).toBeTruthy();
+    expect(within(finish).getByRole("option", { name: "Boardwalk" })).toBeTruthy();
+    fireEvent.change(finish, { target: { value: "Grey Velvet" } });
+    expect((finish as HTMLSelectElement).value).toBe("Grey Velvet");
+    expect(screen.getByTestId("vendor-studio-toolbar").textContent).toMatch(/Grey Velvet/);
   });
 
   it("places sourced baskets as editable visual-planning envelopes in Parts without substituting 2026 SKUs or claiming rail fit", () => {
@@ -325,17 +325,17 @@ describe("Closet Studio tablet workspace", () => {
     openParts();
 
     const basket = within(dock()).getByTestId("vendor-basket-planning-controls");
-    expect(within(basket).getByTestId("vendor-basket-planning-caveat").textContent).toMatch(/visual planning only.*supplier rail and clearance verification.*14\.5.*outer basket.*rail.*mounting offsets.*travel.*446807.*446815.*not substituted/i);
+    expect(within(basket).getByTestId("vendor-basket-planning-caveat").textContent).toMatch(/visual planning only.*supplier rail and clearance verification.*14.*outer basket.*rail.*mounting offsets.*travel.*446807.*446815.*not substituted/i);
     const source = within(basket).getByRole("combobox", { name: "Basket visual-planning source SKU" });
-    fireEvent.change(source, { target: { value: "432902" } });
+    fireEvent.change(source, { target: { value: "CLOZX-BASKET-17-24" } });
     fireEvent.change(within(basket).getByRole("spinbutton", { name: "Basket visual-planning bottom elevation in inches" }), { target: { value: "42" } });
     fireEvent.click(within(basket).getByRole("button", { name: "Place visual basket" }));
-    expect(within(basket).getByText(/17″ H × 24″ W basket.*SKU 432902.*Tower 2.*42 in/i)).toBeTruthy();
-    expect(within(basket).getByTestId("vendor-basket-plan-elevation").textContent).toMatch(/24.*14\.5.*Elevation: 42.*17.*visual planning only.*supplier rail/i);
-    fireEvent.change(within(basket).getByRole("combobox", { name: "Edit selected basket visual-planning SKU" }), { target: { value: "432901" } });
-    expect(within(basket).getByText(/11″ H × 24″ W basket.*SKU 432901.*42 in/i)).toBeTruthy();
+    expect(within(basket).getByText(/17″ H × 24″ W basket.*SKU CLOZX-BASKET-17-24.*Tower 2.*42 in/i)).toBeTruthy();
+    expect(within(basket).getByTestId("vendor-basket-plan-elevation").textContent).toMatch(/24.*14.*Elevation: 42.*17.*visual planning only.*supplier rail/i);
+    fireEvent.change(within(basket).getByRole("combobox", { name: "Edit selected basket visual-planning SKU" }), { target: { value: "CLOZX-BASKET-11-24" } });
+    expect(within(basket).getByText(/11″ H × 24″ W basket.*SKU CLOZX-BASKET-11-24.*42 in/i)).toBeTruthy();
     fireEvent.click(within(basket).getByRole("button", { name: "Undo basket" }));
-    expect(within(basket).getByText(/17″ H × 24″ W basket.*SKU 432902.*42 in/i)).toBeTruthy();
+    expect(within(basket).getByText(/17″ H × 24″ W basket.*SKU CLOZX-BASKET-17-24.*42 in/i)).toBeTruthy();
 
     const scene = readFileSync(`${process.cwd()}/client/src/components/vendor/VendorClosetScene.tsx`, "utf8");
     expect(scene).toContain("basketVisualPlanningEnvelope: true");
@@ -346,7 +346,7 @@ describe("Closet Studio tablet workspace", () => {
     expect(scene).toContain("supplierRailAndClearanceToVerify: true");
   });
 
-  it("makes every public MasterTrac source record searchable while keeping hampers reference-only and basket planning explicitly restricted", () => {
+  it("makes every public CLOzX source record searchable while keeping hampers reference-only and basket planning explicitly restricted", () => {
     window.history.replaceState(null, "", "/closet?demo=mixed");
     render(<VendorClosetStudio />);
 
@@ -354,16 +354,16 @@ describe("Closet Studio tablet workspace", () => {
     const blueprint = screen.getByTestId("vendor-blueprint-column");
     fireEvent.click(within(blueprint).getByRole("button", { name: "Material reference details" }));
     const catalog = within(blueprint).getByTestId("vendor-source-catalog");
-    expect(catalog.textContent).toMatch(/454 public March 1, 2022 List records/i);
-    expect(catalog.textContent).toMatch(/not a checkout quote or installation guide.*corner SKUs and baskets 432897.*restricted.*visual-planning.*never fit-verified/i);
+    expect(catalog.textContent).toMatch(/CLOzX planning records/i);
+    expect(catalog.textContent).toMatch(/not a checkout quote or installation guide.*restricted planning controls/i);
 
-    const search = within(catalog).getByRole("textbox", { name: "Search MasterTrac source catalog" });
-    fireEvent.change(search, { target: { value: "432602" } });
-    expect(within(catalog).getByTestId("vendor-source-part-432602").textContent).toMatch(/24" Hamper Shaker Door.*Reference only/i);
+    const search = within(catalog).getByRole("textbox", { name: "Search CLOzX source catalog" });
+    fireEvent.change(search, { target: { value: "CLOZX-DOOR-PURE" } });
+    expect(within(catalog).getByTestId("vendor-source-part-CLOZX-DOOR-PURE").textContent).toMatch(/24" Slab Door.*Reference only/i);
     expect(within(catalog).queryByRole("button", { name: /hamper/i })).toBeNull();
 
-    fireEvent.change(search, { target: { value: "432556" } });
-    expect(within(catalog).getByTestId("vendor-source-part-432556").textContent).toMatch(/Fixed Corner Shelf.*Visual planning only.*not a profile, fit, or installation confirmation/i);
-    expect(catalog.textContent).toMatch(/29\.5.*29¼.*no curve.profile, support, connector, or installation geometry.*historical baskets 432897.*14\.5.*rails.*mounting offsets.*alternate 2026 basket SKUs.*not substituted/i);
+    fireEvent.change(search, { target: { value: "CLOZX-CORNER-FIX-SM10" } });
+    expect(within(catalog).getByTestId("vendor-source-part-CLOZX-CORNER-FIX-SM10").textContent).toMatch(/Fixed Corner Shelf.*Visual planning only.*not a profile, fit, or installation confirmation/i);
+    expect(catalog.textContent).toMatch(/3\/4.*TFL.*14.*placeholder/i);
   });
 });

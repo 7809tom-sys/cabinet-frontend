@@ -27,16 +27,16 @@ function draft(wall: Wall, options: { cornerShelf?: boolean } = {}) {
     wallLayouts[neighbour] = layout(neighbour, [{ id: "bay-neighbour", wallId: neighbour, widthIn: 24, items: [] }]);
   }
   return {
-    version: 2, mode: "closet", mount: "floor", finish: "Glacier White", wall,
+    version: 2, mode: "closet", mount: "floor", finish: "White Velvet", wall,
     wallWidthIn: 120, roomDepthIn: 108, roomHeightIn: 96,
     wallLayouts, bays: wallLayouts[wall].bays,
     ...(options.cornerShelf ? {
       cornerShelves: [{
-        id: "corner-back-left", sku: "432556", finish: "Glacier White", mount: "fixed", profile: "curved-illustrative",
+        id: "corner-back-left", sku: "CLOZX-CORNER-FIX-SM10", finish: "White Velvet", mount: "fixed", profile: "curved-illustrative",
         cornerId: wall === "front" ? "front-left" : "back-left",
         wallIds: wall === "front" ? ["front", "left"] : ["back", "left"],
         elevationIn: 40, nominalFootprintIn: 29.5,
-        geometryRevision: "mastertrac-np-2026-p13-nominal-envelope-v1", geometrySource: "MasterTrac Spec Book NP 2026 p. 13",
+        geometryRevision: "mastertrac-np-2026-p13-nominal-envelope-v1", geometrySource: "CLOzX Spec Book NP 2026 p. 13",
         towerConnection: "visualAligned", capability: "visualPlanning",
       }],
     } : {}),
@@ -91,7 +91,7 @@ async function expectTowerAgainstWall(page: Page, wall: Wall, label: string) {
   // Back edge at the slab, not floated into the room.
   expect(geometry.runBackFt, `${label}: tower back`).toBeCloseTo(0, 2);
   // Board depth survives, so the tower was not turned sideways either.
-  expect(geometry.runDepthFt, `${label}: board depth`).toBeCloseTo(14.5 / 12, 2);
+  expect(geometry.runDepthFt, `${label}: board depth`).toBeCloseTo(14 / 12, 2);
   return geometry;
 }
 

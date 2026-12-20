@@ -4,20 +4,20 @@ import {
   studioWallLength, studioWidthForWall, STUDIO_STOCK_WIDTHS, STUDIO_WALLS,
   type StudioAutoBuildInput, type StudioDesign,
 } from "./vendorClosetStudio";
-import { CLOSET_PARTS } from "./closet";
+import { CLOZX_PARTS } from "./clozxCatalog";
 import { studioBayDecor, studioWallDecor } from "./vendorClosetDecor";
 
 const build = (input: Partial<StudioAutoBuildInput> = {}) => autoBuildStudio({
-  mode: "closet", mount: "floor", finish: "Glacier White", wallWidthIn: 84, roomDepthIn: 108, roomHeightIn: 96, ...input,
+  mode: "closet", mount: "floor", finish: "White Velvet", wallWidthIn: 84, roomDepthIn: 108, roomHeightIn: 96, ...input,
 });
 
 /** Share of a wall covered by tower frames, in inches. */
 const wallCoverage = (design: StudioDesign, wall: (typeof STUDIO_WALLS)[number]) =>
   studioWidthForWall(design, wall) / studioWallLength(design, wall);
 
-describe("studios wall fill uses real MasterTrac widths", () => {
+describe("studios wall fill uses real CLOzX widths", () => {
   it("only ever picks widths the March 2022 sheet actually sells", () => {
-    const stocked = new Set(CLOSET_PARTS.filter((part) => part.category === "Shelves" && part.depthIn === 14.5
+    const stocked = new Set(CLOZX_PARTS.filter((part) => part.category === "Shelves" && part.depthIn === 14
       && /(?:Fixed|Adj|Adjustable) Shelf/i.test(part.description) && !/Corner/i.test(part.description)).map((part) => part.widthIn));
     for (const span of [24, 30, 54.5, 60, 78.5, 84, 96, 108, 120, 144, 200]) {
       const fill = studioWallFill(span);
@@ -68,7 +68,7 @@ describe("studios wall fill uses real MasterTrac widths", () => {
       }
       const skus = studioTakeoff(design).lines.map((line) => line.sku);
       expect(skus.length).toBeGreaterThan(0);
-      for (const sku of skus) expect(CLOSET_PARTS.some((part) => part.sku === sku), `${sku} must exist in the catalog`).toBe(true);
+      for (const sku of skus) expect(CLOZX_PARTS.some((part) => part.sku === sku), `${sku} must exist in the catalog`).toBe(true);
     }
   });
 
