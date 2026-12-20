@@ -377,10 +377,8 @@ import { validatePlacedCornerRange, CORNER_RANGE_HANDLE_FILLER_IN } from "@/lib/
 import { buildGlassCornerCatalogChoices } from "@/lib/glassCornerCatalog";
 import {
   closetPaletteByCategory, closetPartPrice, isClosetPart,
-  isMasterTracPlaceable, masterTracProduct, masterTracFinishColor,
-  MASTERTRAC_BROCHURE_PHOTO,
+  isMasterTracPlaceable, masterTracProduct,
 } from "@/lib/closet";
-import { MasterTracPartPreview } from "@/components/design/MasterTracPartPreview";
 import { REACH_IN_CLOSET_PRESETS, WALK_IN_CLOSET_PRESETS, roomFromReachInPreset, roomFromWalkInPreset } from "@/lib/closetRoomPresets";
 import { MasterTracTowerPlanner } from "@/components/design/MasterTracTowerPlanner";
 import { MasterTracCorner3D, MasterTracCornerElevation } from "@/components/design/MasterTracCornerViews";
@@ -3119,10 +3117,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Palette filters
   const [paletteSearch, setPaletteSearch] = useState("");
   const [masterTracFinish, setMasterTracFinish] = useState("Glacier White");
-  const [masterTracIntroExpanded, setMasterTracIntroExpanded] = useState(false);
   const [towerDialog, setTowerDialog] = useState<{ config: MasterTracTowerConfig; wall: WallSide; startIn: number; editGroupId: string | null } | null>(null);
   const towerCommitInProgressRef = useRef(false);
   const [paletteType, setPaletteType] = useState<HeightFilterPaletteType>(() => defaultPaletteTabForRoom(requestedDesignerRoom(search) ?? "kitchen"));
+  const showClosetStudioHandoff = roomType === "closet" || paletteType === "closetparts";
+  const closetStudioHref = affiliateSlug ? `/store/${encodeURIComponent(affiliateSlug)}/closet` : "/closet";
   const [catalogCollapseRequest, setCatalogCollapseRequest] = useState<HeightFilterPaletteType | null>("base");
   const [paletteHeightByType, setPaletteHeightByType] = useState<Partial<Record<HeightFilterPaletteType, number | null>>>({});
   const [furniture, setFurniture] = useState<PlacedFurniture[]>([]);
@@ -19049,8 +19048,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (cornerTowerBoard) return <MasterTracCorner3D placed={placed} wall={cornerTowerBoard.wallId as WallSide} onEdit={editCornerTower} />;
     if (rodTowerBoard) return <MasterTracRod3D placed={placed} wall={rodTowerBoard.wallId as WallSide} onEdit={editRodTower} />;
     if (interactive3dLoading) return <div className="flex h-full min-h-[360px] items-center justify-center text-sm text-muted-foreground">Loading real catalog geometry…</div>;
-    if (!resolvedInteractive3dScene) return paletteType === "closetparts"
-      ? <div className="flex h-full min-h-[360px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 text-center text-sm text-muted-foreground"><strong className="text-foreground">Start your MasterTrac closet</strong><p>Open the measured floor plan to position boards, or choose a connected layout part in the right panel. No kitchen door style is needed.</p><Button type="button" variant="outline" onClick={() => setViewMode("plan")}>Open floor plan</Button></div>
+    if (!resolvedInteractive3dScene) return showClosetStudioHandoff
+      ? <div className="flex h-full min-h-[360px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 text-center text-sm text-muted-foreground"><strong className="text-foreground">Plan this closet in Closet Studio</strong><p>Open Closet Studio to lay out towers, shelves, and hanging areas.</p><a href={closetStudioHref} className="inline-flex min-h-10 items-center justify-center rounded-md bg-[#244338] px-3 text-xs font-semibold text-white hover:bg-[#315444]">Open Closet Studio</a></div>
       : <div className="flex h-full min-h-[360px] items-center justify-center rounded-xl border border-dashed px-6 text-center text-sm text-muted-foreground">Choose an active door style and add a cabinet, or choose a starter room layout, to load the synchronized 3D canvas.</div>;
 	    return <DesignerErrorBoundary surface="3d" resetKey={undoRedoRevision} pageReload={false}><InteractiveRoom3D
 		      key={`active-surfaces-${threeDSurfaceViewKey}`}
@@ -21437,15 +21436,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   <Wrench className="h-3.5 w-3.5" /> Attributes
                 </Button>
               )}
-              {selectedCab.masterTracTowerId && (
-                <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1 px-2.5 text-xs font-semibold" data-testid="edit-mastertrac-tower" onClick={() => {
-                  const current = towerConfigFromPlacements(placedRef.current, selectedCab.masterTracTowerId!);
-                  if (!current) { toast.error("This tower is incomplete. Rebuild it from the connected-tower planner or edit its boards individually."); return; }
-                  setTowerDialog({ ...current, editGroupId: selectedCab.masterTracTowerId! });
-                }}>
-                  <Columns3 className="h-3.5 w-3.5" /> Edit tower
-                </Button>
-              )}
               {(() => {
                 const editConfigHref = isAdmin
                   ? cabinetEditConfigHref(selectedCab.masterCode, selectedCab.cabinetId)
@@ -22255,16 +22245,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                      toast.error(`${t(("dt_room_" + rt.value) as SiteStringKey)} is not published for affiliates.`);
 	                      return;
 	                    }
-	                    if (rt.value === "closet" && !affiliateSlug && !placedRef.current.some((item) => isClosetPart(item.masterCode))) {
-	                      // New Closet plans belong in Studio. An existing MasterTrac
-	                      // draft stays here so its saved geometry is not lost.
-	                      window.location.assign("/closet");
-	                      return;
-	                    }
 	                    setRoomType(rt.value);
 	                    if (rt.value === "closet") setViewMode("plan");
                     // Pick a sensible starting tab for the chosen room type
-                    // without forbidding the others.
+                    // without forbidding the others. Closet stays on /design
+                    // and hands off to Closet Studio instead of a parts catalog.
                     setPaletteType(
                       rt.value === "closet"
                         ? "closetparts"
@@ -22284,47 +22269,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 ) : null
               ))}
             </div>
-            {paletteType === "closetparts" && (
-              <div className="mb-2 overflow-hidden rounded-lg border border-stone-300 bg-stone-50" data-testid="mastertrac-palette-header">
-                {!isTabletWorkspace && <img src={MASTERTRAC_BROCHURE_PHOTO} alt="Assembled WoodTrac MasterTrac closet photographed in the supplied brochure; example installation, not a photograph of an individual SKU" className="h-24 w-full object-cover" />}
+            {showClosetStudioHandoff ? (
+              <div className="mb-2 overflow-hidden rounded-lg border border-stone-300 bg-stone-50" data-testid="closet-studio-handoff">
                 <div className="space-y-1.5 p-2">
-	                  {!affiliateSlug && <><a href="/closet" data-testid="open-closet-studio-from-legacy" className="flex min-h-10 items-center justify-center rounded-md bg-[#244338] px-3 text-center text-xs font-semibold text-white hover:bg-[#315444]">Open the new Closet Studio</a>
-	                    <p className="text-[10px] leading-snug text-stone-600">Existing Closet plans remain editable here. Studio starts a separate local design; it does not import this plan.</p></>}
-	                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-[11px] font-semibold">WoodTrac MasterTrac · 454 manufacturer SKUs</div>
-                    {isTabletWorkspace && <button type="button" data-testid="mastertrac-palette-about" aria-expanded={masterTracIntroExpanded} aria-controls="mastertrac-about-panel" onClick={() => setMasterTracIntroExpanded((expanded) => !expanded)} className="inline-flex shrink-0 items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-[10px] font-semibold text-[#1a2744] hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a2744]">About <ChevronDown className={`h-3 w-3 motion-safe:transition-transform motion-safe:duration-200 motion-reduce:transition-none ${masterTracIntroExpanded ? "rotate-180" : ""}`} /></button>}
-                  </div>
-	                  {isTabletWorkspace && <div id="mastertrac-about-panel" data-testid="mastertrac-about-panel" aria-hidden={!masterTracIntroExpanded} inert={!masterTracIntroExpanded} className={`grid ${masterTracIntroExpanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"} motion-safe:transition-[grid-template-rows] motion-safe:duration-[220ms] motion-safe:ease-out motion-reduce:transition-none`}>
-                    <div className="min-h-0 overflow-hidden">
-                      <img src={MASTERTRAC_BROCHURE_PHOTO} alt="Assembled WoodTrac MasterTrac closet photographed in the supplied brochure; example installation, not a photograph of an individual SKU" className="h-24 w-full rounded object-cover" />
-                      <p className="pt-1.5 text-[10px] leading-snug text-stone-600">Confirm availability before ordering. Panels and straight shelves use source dimensions; the connected planner shows corner, drawer, shoe and pole options with clearly illustrative accessory geometry. Other SKUs remain reference-only.</p>
-                    </div>
-                  </div>}
-                  {isTabletWorkspace ? <p className="text-[10px] leading-snug text-stone-600">Confirm current availability before ordering</p> : <p className="text-[10px] leading-snug text-stone-600">Confirm availability before ordering. Panels and straight shelves use source dimensions; the connected planner shows corner, drawer, shoe and pole options with clearly illustrative accessory geometry. Other SKUs remain reference-only.</p>}
-	                  <Button type="button" data-testid="open-mastertrac-tower-planner" className="h-9 w-full justify-start gap-2 bg-[#192432] px-3 text-xs font-semibold text-white hover:bg-[#2c3b4e]" onClick={() => setTowerDialog({ config: defaultTowerConfig(masterTracFinish), wall: activeWall, startIn: 12, editGroupId: null })}>
-	                    <Columns3 className="h-4 w-4 text-[#d8b275]" /> Plan connected towers <span className="ml-auto text-[10px] font-normal text-stone-200">2–4 bays</span>
-	                  </Button>
-	                  <Button type="button" variant="outline" data-testid="open-closet-room-templates" className="h-auto min-h-9 w-full justify-start whitespace-normal py-1.5 text-left text-xs" onClick={() => setLayoutStarterOpen(true)}>
-	                    <LayoutGrid className="mr-2 h-3.5 w-3.5 shrink-0" /> Choose a bedroom closet room template
-	                  </Button>
-	                  <div className="flex flex-wrap gap-1" aria-label="MasterTrac finish filter">
-                    {["all", "Glacier White", "Slate Rift", "Spiced Mahogany"].map((finish) => (
-                      <button type="button" key={finish} onClick={() => setMasterTracFinish(finish)} aria-pressed={masterTracFinish === finish} className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ${masterTracFinish === finish ? "border-primary bg-primary text-primary-foreground" : "border-stone-300 bg-white text-stone-700"}`}>
-                        {finish !== "all" && <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-black/20" style={{ backgroundColor: masterTracFinishColor(finish) }} />}
-                        {finish === "all" ? "All finishes" : finish}
-                      </button>
-                    ))}
-                  </div>
+                  <a href={closetStudioHref} data-testid="open-closet-studio-from-legacy" className="flex min-h-10 items-center justify-center rounded-md bg-[#244338] px-3 text-center text-xs font-semibold text-white hover:bg-[#315444]">Open Closet Studio</a>
+                  <p className="text-[10px] leading-snug text-stone-600">Plan towers, shelves, and hanging areas in Closet Studio.</p>
                 </div>
               </div>
-            )}
-            {/* Catalog tabs. Closet mode leads with the Closet parts tab but
-                still exposes cabinets + the Door/Win tool so a closet can hold
-                cabinets and an entry door. Kitchen mode keeps its tab set. */}
+            ) : (
+            <>
+            {/* Catalog tabs. Kitchen mode keeps its tab set. Closet mode hands
+                off to Closet Studio instead of listing modular closet parts. */}
             <div data-testid="designer-catalog-tabs" className="flex flex-wrap content-start rounded-lg border border-border p-0.5 bg-muted/30 mb-2">
-              {(roomType === "closet"
-                ? (["closetparts", "base", "corner", "wall", "tall", "appliance", "opening", "panel", "accessory"] as const)
-                : roomType === "bathroom"
+              {(roomType === "bathroom"
                 ? (["vanity", "appliance", "base", "corner", "wall", "tall", "surfaces", "opening", "panel", "accessory"] as const)
                 : roomType === "laundry"
                 ? (["appliance", "base", "corner", "wall", "tall", "surfaces", "opening", "panel", "accessory"] as const)
@@ -22335,7 +22292,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                   key={tab}
                   data-testid={`catalog-tab-${tab}`}
                   aria-pressed={paletteType === tab}
-                  onClick={() => { selectCatalogPaletteTab(tab); if (tab === "closetparts" && !placedRef.current.length) setViewMode("plan"); }}
+                  onClick={() => { selectCatalogPaletteTab(tab); }}
                   className={`shrink-0 whitespace-nowrap px-2.5 lg:px-1 lg:flex-1 py-1.5 rounded-md text-[11px] font-medium capitalize transition-colors ${
                     paletteType === tab ? "bg-[#1a2744] text-white" : "text-muted-foreground hover:text-foreground"
                   }`}
@@ -22350,8 +22307,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                     ? t("dt_tab_corner")
                     : tab === "vanity"
                     ? t("dt_tab_vanity")
-                    : tab === "closetparts"
-                    ? t("dt_tab_closet")
                     : tab === "panel"
                     ? "Panels"
                     : tab === "accessory"
@@ -22385,7 +22340,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
-                placeholder={roomType === "closet" ? t("dt_pl_search_closet") : t("dt_pl_search_kitchen")}
+                placeholder={t("dt_pl_search_kitchen")}
                 className="pl-8 pr-7 h-8 text-xs"
                 value={paletteSearch}
                 onChange={(e) => setPaletteSearch(e.target.value)}
@@ -22403,10 +22358,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             </div>
 	            {/* Distributor selector and relocated desktop More menu share one
 	                compact row. Choose the supplier before a door style, including
-	                from the phone Catalog drawer rather than only in Estimate.
-	                MasterTrac List SKUs are manufacturer-specific and do not use
-	                a kitchen distributor picker in the tablet Closet parts tab. */}
-	            {(!isTabletWorkspace || paletteType !== "closetparts") && <div className="mt-2 flex items-center gap-1.5">
+	                from the phone Catalog drawer rather than only in Estimate. */}
+	            <div className="mt-2 flex items-center gap-1.5">
 	              {(distributorLabels ?? []).length > 1 && !(roomType === "bathroom" && paletteType === "vanity") ? (
 	                <div className="min-w-0 flex-1" data-testid="catalog-distributor-picker">
 	                  <Select
@@ -22429,10 +22382,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                </div>
 	              ) : <div className="min-w-0 flex-1" />}
 	              {!isCompactWorkspace && <div ref={setMoreToolsPortalElement} data-testid="catalog-more-tools-slot" className="hidden shrink-0 lg:block" />}
-	            </div>}
+	            </div>
+            </>
+            )}
 	          </div>
 
 		          <div className="@container flex-1 overflow-y-auto p-2 space-y-1">
+		            {showClosetStudioHandoff ? null : <>
 		            {roomType === "bathroom" && paletteType === "vanity" && (
 		              <div data-testid="bathroom-vanity-lineup" className="mb-2 space-y-2 rounded-lg border border-[#a87f33]/40 bg-[#fffaf0] p-2">
 		                <p className="text-xs font-semibold text-[#1a2744]">Bath vanities · choose your line and door style</p>
@@ -22746,36 +22702,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       {t("dt_pl_no_category")}
                     </div>
                   ) : group.items.map((c) => {
-	                    if (paletteType === "closetparts") {
-	                      const product = masterTracProduct(c.masterCode);
-	                      if (!product) return null;
-	                      const cornerSku = product.category === "Shelves" && ["Fixed Corner Shelf", "Adj Corner Shelf"].includes(product.description.trim())
-	                        && product.widthIn == null && product.lengthIn === 29.5 && product.depthIn === 29.5 && product.thicknessIn === 0.75;
-	                      return (
-                        <button
-                          type="button"
-                          key={product.sku}
-                          data-testid={`mastertrac-sku-${product.sku}`}
-	                          disabled={!isMasterTracPlaceable(product.sku) && !cornerSku}
-                          draggable={product.placeable}
-                          onDragStart={(event) => { if (product.placeable) { dragDataRef.current = c; setCatalogDragPreview(c); event.dataTransfer.effectAllowed = "copy"; } }}
-                          onDragEnd={() => { dragDataRef.current = null; setCatalogDragPreview(null); }}
-	                          onClick={() => { if (cornerSku) { setMasterTracFinish(product.finish); setTowerDialog({ config: { ...defaultTowerConfig(product.finish), corner: "start", cornerShelfType: product.description.startsWith("Fixed") ? "fixed" : "adjustable" }, wall: activeWall, startIn: cabinetWallRunSegment(activeWall, room).start, editGroupId: null }); } else if (product.placeable) addCabinet(c); }}
-	                          className={`mb-1 flex w-full items-center gap-2 rounded-lg border p-2 text-left transition-colors ${product.placeable || cornerSku ? "border-stone-300 bg-white hover:border-primary hover:bg-stone-50" : "cursor-default border-stone-200 bg-stone-50"}`}
-	                          title={cornerSku ? "Plan this real 29.5-inch MasterTrac corner SKU with an illustrative curve and connected straight bays" : product.placeable ? `Place exact ${product.widthIn}″W × ${product.heightIn}″H × ${product.depthIn}″D MasterTrac board` : "SKU and list price reference only — installation geometry not yet verified"}
-                        >
-                          <MasterTracPartPreview product={product} />
-                          <span className="min-w-0 flex-1">
-                            <span className="block font-mono text-[11px] font-semibold text-stone-900">{product.sku}</span>
-                            <span className="block text-[10px] leading-snug text-stone-700">{product.description}</span>
-                            <span className="block text-[9px] text-stone-500">{product.finish}{product.placeable ? ` · ${product.widthIn}″W × ${product.heightIn}″H × ${product.depthIn}″D` : ""}</span>
-                            {!hidePrices && <span className="block text-[10px] font-semibold text-primary">{product.packQty > 1 ? `$${product.listPackUsd.toFixed(2)} List / pack of ${product.packQty}` : `$${product.listEachUsd.toFixed(2)} List / each`}</span>}
-	                            <span className="block text-[9px] text-stone-500">{cornerSku ? "Plan corner + shared-upright bays · illustrative curved edge" : product.placeable ? product.shape === "shelf" ? "Place shelf · adjust elevation in Attributes" : "Place ¾″ panel" : "Reference only · no verified 3D model"}</span>
-	                          </span>
-	                          {(product.placeable || cornerSku) && <Plus className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />}
-                        </button>
-                      );
-                    }
+	                    if (paletteType === "closetparts") return null;
                     // Accessories & Trim: only PHYSICAL placeable items
                     // (decorative/end panels, skins, appliance garages) appear —
                     // they drop onto the drawing like a cabinet box. Loose
@@ -22874,6 +22801,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             {(paletteType === "accessory" || paletteType === "panel") && filteredPalette.length > 0 && (
               <p className="text-[10px] text-muted-foreground text-center pt-3 px-2">{t("dt_pl_panels_note")}</p>
             )}
+            </>}
           </div>
           <div className="p-2 border-t border-border text-[10px] text-muted-foreground text-center">
 	            {usesBathroomFixturePalette
@@ -24349,21 +24277,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           onOpenChange={(o) => setMobilePanel(o ? "cart" : null)}
         >
           <div className="flex flex-col min-h-0 h-full">
-          {paletteType === "closetparts" ? <div className="shrink-0 border-b border-border bg-amber-50 px-3 py-2 text-xs text-amber-950" data-testid="mastertrac-closet-sidebar">
-            <strong>MasterTrac Closet · choose a layout part</strong><p>Choose the finish in the left catalog, then open a measured bay assembly. The floor plan is ready without a kitchen door style.</p>
-            <div className="mt-2 grid grid-cols-2 gap-1" data-testid="mastertrac-quick-parts">
-              {([
-                ["Shelves", "shelves"], ["Curved corner", "corner"], ["Drawers", "drawers"], ["Shoe racks", "shoe"], ["Hanging poles", "rod"],
-              ] as const).map(([label, kind]) => <button key={kind} type="button" className="rounded border border-amber-900/25 bg-white px-2 py-1.5 text-left text-[11px] font-semibold hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-amber-700" onClick={() => {
-                const config = defaultTowerConfig(masterTracFinish);
-                if (kind === "corner") config.corner = "start";
-                if (kind === "drawers") { config.bays[0].adjustableHeightsIn = []; config.bays[0].storage = { kind: "drawers", count: 1, drawerSize: "small", frontStyle: "slab" }; }
-                if (kind === "shoe") { config.bays[0].adjustableHeightsIn = []; config.bays[0].storage = { kind: "shoe", count: 3, fenceFinish: "Chrome" }; }
-                if (kind === "rod") { config.bays[0].adjustableHeightsIn = []; config.bays[0].storage = { kind: "rod", count: 1, rodFinish: "Chrome", heightsIn: [64] }; }
-                setTowerDialog({ config, wall: activeWall, startIn: kind === "corner" ? 0 : 12, editGroupId: null });
-              }}>{label}</button>)}
-            </div>
-            <p className="mt-1 text-[10px] leading-snug">Drag individual dimensioned boards from the left catalog to the floor plan, or configure connected bays here. Counted cleats and cup packs appear in the materials below; screws and anchors need site-specific verification.</p>
+          {showClosetStudioHandoff ? <div className="shrink-0 border-b border-border bg-stone-50 px-3 py-2 text-xs text-stone-800" data-testid="closet-studio-sidebar-handoff">
+            <strong>Closet Studio</strong><p className="mt-1 leading-snug">Plan towers, shelves, and hanging areas in Closet Studio.</p>
+            <a href={closetStudioHref} className="mt-2 flex min-h-9 items-center justify-center rounded-md bg-[#244338] px-3 text-center text-xs font-semibold text-white hover:bg-[#315444]">Open Closet Studio</a>
           </div> : <>
           <div className="shrink-0 border-b border-border px-3 py-2" data-testid="pricing-door-card">
             {activeStyle ? (
@@ -24545,7 +24461,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             {placed.length === 0 ? (
               <div className="text-center py-10 text-muted-foreground text-xs">
                 <DollarSign className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                {paletteType === "closetparts" ? "Plan connected towers or add MasterTrac boards to see your reference materials." : "Add cabinets to build your bill of materials"}
+                {showClosetStudioHandoff ? "Open Closet Studio to plan this closet." : "Add cabinets to build your bill of materials"}
               </div>
             ) : (
               (() => {
