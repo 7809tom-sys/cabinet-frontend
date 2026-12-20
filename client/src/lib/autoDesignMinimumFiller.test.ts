@@ -136,8 +136,11 @@ describe("144 x 120 L, budget mode", () => {
   it("rule 5: the 6 in leftover is one F642 strip against the wall end, and the note says so (no 'stays open' contradiction)", () => {
     const base = row(result.placed, "right", false);
     const last = base[base.length - 1]!;
-    expect(last.p.masterCode).toBe("F642");
-    expect(last.end).toBeCloseTo(120, 2);
+    // Tom, Dec 20 2026: "an open end needs a panel". Past DW-24 at the open front end, the 6" strip is
+    // replaced by the line's 3" dishwasher panel.
+    expect(last.p.masterCode).toBe("BEP(DWR)3");
+    expect(last.p.autoPlacedReason).toBe("dw-run-end-panel");
+    expect(last.end).toBeCloseTo(117, 2);
     expect(result.notes.some((note) => /stays open as a gap/.test(note))).toBe(false);
     expect(result.notes.some((note) => /one thin strip against the wall or the refrigerator/.test(note))).toBe(true);
   });

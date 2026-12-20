@@ -64,7 +64,7 @@ import {
   type WallSide,
 } from "./design";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
-import { CONCEALED_SIDE_GAP_IN, sideIsConcealed } from "./exposedPanelRule";
+import { CONCEALED_SIDE_GAP_IN, sideIsConcealed, sideButtedToFinish } from "./exposedPanelRule";
 
 /** Panel-stock fields this rule needs; the Designer passes its accessory catalog. */
 export type DishwasherPanelStock = {
@@ -101,6 +101,8 @@ export type DishwasherPanelPlan = {
 };
 
 const EPS = 1 / 16;
+/** A dishwasher panel cut narrower than this no longer covers the side. */
+const MIN_CUT_PANEL_IN = 0.75;
 /** DWR stock is printed as a 3-inch return (3" x 34-1/2" x 24"). */
 export const DISHWASHER_PANEL_DEFAULT_WIDTH_IN = 3;
 /** Wider than this and the piece is no longer a dishwasher return panel. */
@@ -256,6 +258,16 @@ function adjoiningRunReachesVertex(
   });
 }
 
+/**
+ * True when the run edge ends at a closed corner: a perpendicular perimeter wall joins the vertex and
+ * the dishwasher's own side is seated against it (within 1/2").
+ */
+function wallEndClosedByCorner(room: RoomData, frame: WallRunFrame, edge: RunEdge, distanceToVertex: number): boolean {
+  if (frame.kind === "peninsula") return false;
+  const joined = wallRunJoinAt(frame, edge, room) != null || framesMeetingAt(room, frame, edge).length > 0;
+  return joined && distanceToVertex <= 0.5;
+}
+
 /** A user-chosen panel already covers this dishwasher edge. */
 function edgeAlreadyFinished(
   placed: readonly PlacedCabinet[],
@@ -314,6 +326,8 @@ export function syncDishwasherPanels(input: {
   const width = stock ? panelWidthIn(stock) : DISHWASHER_PANEL_DEFAULT_WIDTH_IN;
   const occupants: PlacedCabinet[] = [...withoutPanels];
   const panels: PlacedCabinet[] = [];
+  // Base fillers between a dishwasher and an open wall end that its panel replaces.
+  const replacedFillers = new Set<string>();
 
   /**
    * Collision for a thin finish board. Cabinet bodies reach up to three inches
@@ -322,8 +336,8 @@ export function syncDishwasherPanels(input: {
    * fitted contact. Every other end uses the normal placement collision, and a
    * deeper angled conflict still refuses the panel and warns.
    */
-  const collides = (panel: PlacedCabinet, atAngledTurn: boolean): boolean => {
-    if (!atAngledTurn) return cabinetPlacementCollisionDetail(panel, occupants, room) != null;
+  const collides = (panel: PlacedCabinet, atAngledTurn: boolean, among: PlacedCabinet[] = occupants): boolean => {
+    if (!atAngledTurn) return cabinetPlacementCollisionDetail(panel, among, room) != null;
     return occupants.some((other) => {
       if (other.uid === panel.uid) return false;
       const detail = cabinetCollisionDetail(panel, [other]);
@@ -452,7 +466,7 @@ export function syncDishwasherPanels(input: {
     const own = runSpanOf(dishwasher, wallId, room);
     const closeGap = closedSideGapIn();
     const wallBase = withoutPanels.filter((other) => (
-      other.uid !== dishwasher.uid && closesDishwasherSide(other) && cabinetWall(other, room) === wallId
+      other.uid !== dishwasher.uid && other.placement !== "wall" && closesDishwasherSide(other) && cabinetWall(other, room) === wallId
     ));
     // Fillers are looked through: a filler that leads to open floor is not a finish.
     const fillerPeers = wallBase.filter((other) => isFillerItem(other) && !isPanelItem(other) && other.placement !== "wall");
@@ -492,13 +506,18 @@ export function syncDishwasherPanels(input: {
       // around a square corner. A 45° turn keeps its fitted return panel.
       // A filler chain hides the side only when it leads to a wall or a cabinet.
       const seen = chain.fillers.length === 0 ? withoutPanels : withoutPanels.filter((other) => !chain.fillers.includes(other));
-      if (turn !== 45 && sideIsConcealed(dishwasher, edge, seen, room)) continue;
+      if (turn !== 45 && sideIsConcealed(dishwasher, edge, seen, room) && sideButtedToFinish(dishwasher, edge, seen, room)) continue;
       if (turn === 45 && chain.fillers.length > 0) continue;
       // A run on another wall only hides this side when this dishwasher sits in
       // that corner; one 60 inches out is not covered by it.
       if (turn !== 45 && distanceToVertex <= STD.BASE_DEPTH + closeGap
         && adjoiningRunReachesVertex(room, frame, edge, withoutPanels)) continue;
-      if (turn !== 45 && distanceToVertex - chainWidth <= closeGap) continue;
+      // Reaching the end of the wall only closes this side when that end is a closed corner: a
+      // perpendicular wall joins there and the dishwasher itself is seated against it. An open wall
+      // end, or a filler between the dishwasher and the wall end, leaves the side exposed (Tom,
+      // Dec 20 2026: "an open end needs a panel").
+      if (turn !== 45 && distanceToVertex - chainWidth <= closeGap
+        && wallEndClosedByCorner(room, frame, edge, distanceToVertex)) continue;
       // The owner's switches unpublish a rule without disturbing any other panel.
       // The run-end and the 45 degree turn are separate rules, so one can be
       // turned off without losing the other.
@@ -513,8 +532,19 @@ export function syncDishwasherPanels(input: {
         if (hold <= 0 || width > hold + EPS) continue;
       }
 
-      const along = edge === "end" ? chain.far : chain.far - width;
-      if (along < -EPS || along + width > frame.length + EPS) {
+      // At the open end of the wall, a gap narrower than the stock panel still takes the panel, cut
+      // to the space left between the dishwasher (past any filler) and the wall end.
+      // A filler chain that runs from the dishwasher to the open wall end is replaced by the panel
+      // (the panel cannot go beyond the wall), so the panel starts at the dishwasher's own side.
+      const chainToOpenWallEnd = turn !== 45 && chain.fillers.length > 0
+        && (edge === "end" ? chain.far >= frame.length - 0.5 : chain.far <= 0.5);
+      const panelStart = chainToOpenWallEnd ? (edge === "end" ? own.end : own.start) : chain.far;
+      const spaceToEnd = edge === "end" ? frame.length - panelStart : panelStart;
+      const panelWidth = turn !== 45 && spaceToEnd + EPS < width && spaceToEnd >= MIN_CUT_PANEL_IN
+        ? Math.round(spaceToEnd * 8) / 8
+        : width;
+      const along = edge === "end" ? panelStart : panelStart - panelWidth;
+      if (along < -EPS || along + panelWidth > frame.length + EPS) {
         // A dishwasher seated in the corner itself is closed by that corner, not exposed.
         if (distanceToVertex <= closeGap) continue;
         warnings.push({
@@ -538,7 +568,7 @@ export function syncDishwasherPanels(input: {
 
       const depth = numeric(stock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
       const height = numeric(stock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
-      const spot = wallPlacementAt(along, width, depth, wallId as WallSide, room, dishwasher.peninsulaSide ?? null, false);
+      const spot = wallPlacementAt(along, panelWidth, depth, wallId as WallSide, room, dishwasher.peninsulaSide ?? null, false);
       if (Math.abs(numeric(spot.wallOffset, along) - along) > 0.2) {
         warnings.push({
           id: `no-room:dw-panel:${dishwasher.uid}:${edge}`,
@@ -558,10 +588,10 @@ export function syncDishwasherPanels(input: {
         placement: "base",
         x: spot.x,
         y: spot.y,
-        width,
+        width: panelWidth,
         depth,
         height,
-        nominalWidth: width,
+        nominalWidth: panelWidth,
         nominalHeight: height,
         nominalDepth: depth,
         rotation: spot.rotation,
@@ -576,7 +606,9 @@ export function syncDishwasherPanels(input: {
         autoPlacedSide: edge,
         islandFace: dishwasher.islandFace ?? null,
       };
-      if (collides(panel, turn === 45)) {
+      // The fillers this panel replaces no longer occupy the run.
+      const standing: PlacedCabinet[] = chainToOpenWallEnd ? occupants.filter((other) => !chain.fillers.includes(other)) : occupants;
+      if (collides(panel, turn === 45, standing)) {
         warnings.push({
           id: `no-room:dw-panel:${dishwasher.uid}:${edge}`,
           cabinetUid: dishwasher.uid,
@@ -585,13 +617,17 @@ export function syncDishwasherPanels(input: {
         });
         continue;
       }
+      if (chainToOpenWallEnd) {
+        for (const filler of chain.fillers) replacedFillers.add(filler.uid);
+        for (let i = occupants.length - 1; i >= 0; i -= 1) if (chain.fillers.includes(occupants[i]!)) occupants.splice(i, 1);
+      }
       occupants.push(panel);
       panels.push(panel);
     }
   }
 
   if (panels.length === 0) return unchanged();
-  const next = [...withoutPanels, ...panels];
+  const next = [...withoutPanels.filter((item) => !replacedFillers.has(item.uid)), ...panels];
   if (sameSignature(next, placed)) return { placed: placed as PlacedCabinet[], warnings };
   return { placed: next, warnings };
 }

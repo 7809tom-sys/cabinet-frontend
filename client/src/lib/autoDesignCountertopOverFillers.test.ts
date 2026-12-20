@@ -41,21 +41,25 @@ function rightCoverage(placed: any[], room: RoomData = ROOM): Array<[number, num
 }
 
 describe("countertop runs over run-end fillers and the dishwasher panel (10x10 budget)", () => {
-  it("12x10 L Aero 390019: the counter runs over the 6 in run-end filler F642 to the wall (it used to stop at 114 in)", () => {
+  it("12x10 L Aero 390019: the counter runs over the dishwasher panel at the open front end (it used to stop at 114 in)", () => {
     const room = { width: 144, depth: 120, ceilingHeight: 96 } as RoomData;
     const r = build(70, [], room);
     expect(r.ok, r.message).toBe(true);
-    const filler = r.placed.find((p: any) => p.wallId === "right" && p.masterCode === "F642" && Math.abs(p.wallOffset - 114) < 0.05);
+    // Tom, Dec 20 2026: "an open end needs a panel". The 6" run-end filler at the open front end past
+    // DW-24 is now the line's 3" dishwasher panel, and the counter runs over it to its finished end.
+    const filler = r.placed.find((p: any) => p.wallId === "right" && p.autoPlacedReason === "dw-run-end-panel" && Math.abs(p.wallOffset - 114) < 0.05);
     expect(filler).toBeTruthy();
-    expect(filler.fillerPieceGroupId).toBeFalsy(); // a loose run-end strip, not an installed seam filler
+    expect(filler.masterCode).toBe("BEP(DWR)3");
+    expect(r.placed.some((p: any) => p.wallId === "right" && p.masterCode === "F642" && p.placement !== "wall")).toBe(false);
     const cover = rightCoverage(r.placed, room);
-    expect(cover.some(([a, b]) => a <= 114 - 1 && b >= 120 - 0.05)).toBe(true);
+    expect(cover.some(([a, b]) => a <= 114 - 1 && b >= 117 - 0.05)).toBe(true);
   });
 
-  it("wall follows: the counter reaches the wall over the dishwasher's base filler", () => {
+  it("open front end follows: the counter reaches the wall over the dishwasher panel that replaced the base filler", () => {
     const r = build(76, []);
-    const filler = r.placed.find((p: any) => p.wallId === "right" && isFillerItem(p) && Math.abs(p.wallOffset - 118) < 0.05);
+    const filler = r.placed.find((p: any) => p.wallId === "right" && p.autoPlacedReason === "dw-run-end-panel" && Math.abs(p.wallOffset - 118) < 0.05);
     expect(filler).toBeTruthy();
+    expect(r.placed.some((p: any) => p.wallId === "right" && isFillerItem(p) && p.placement !== "wall" && p.wallOffset >= 118 - 0.05)).toBe(false);
     const cover = rightCoverage(r.placed);
     expect(cover.some(([a, b]) => a <= 94 + 0.05 && b >= 120 - 0.05)).toBe(true);
   });
