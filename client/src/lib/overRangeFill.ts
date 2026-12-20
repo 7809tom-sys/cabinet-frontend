@@ -46,6 +46,7 @@ import {
   overRangeCompanionPlacements,
   overRangeCompanionPlanFor,
   overRangeMicrowaveFor,
+  isIslandCookingAppliance,
   planOverRangeCompanions,
   rangeWallCeiling,
   DEFAULT_OVER_RANGE_ANSWER,
@@ -123,6 +124,8 @@ export function rangesInPlan(placed: readonly PlacedCabinet[]): PlacedCabinet[] 
   return placed.filter((item) => (
     item.placement === "appliance"
     && isRangeOrOven(item.masterCode, item.description)
+    // Tom (Dec 20 2026): an island cooktop never gets a bridge, microwave, or hood.
+    && !isIslandCookingAppliance(item)
     && !isOverRangeMicrowave(item)
     && !/^HOOD[-_]/i.test(item.masterCode ?? "")
     && !/\bhood\b/i.test(item.description ?? "")

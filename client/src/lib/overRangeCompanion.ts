@@ -447,6 +447,27 @@ export function overRangeBridgeOptions(input: {
     .map((row) => row.cabinet);
 }
 
+/**
+ * Tom (Dec 20 2026): an island cooktop must never get an over-range microwave,
+ * hood, or bridge. The island cooktop (`COOKTOP`, "Cooktop (island)") belongs to an
+ * island face (`islandFace` / `islandOffset`) and sits on no room wall, so any
+ * over-range piece hung for it lands on whatever wall `cabinetWall` guesses and
+ * floats in mid-air. A cooktop or range top on a wall base keeps its wall and is
+ * not an island item, so it is treated exactly as before.
+ */
+export function isIslandCookingAppliance(
+  item: Pick<PlacedCabinet, "islandFace"> & Partial<Pick<PlacedCabinet, "islandOffset" | "wallId" | "masterCode" | "description">>,
+): boolean {
+  if (item.islandFace) return true;
+  // Saved-plan fallback: an island cooktop whose face stamp was lost still has no
+  // room wall and still says it is the island cooktop.
+  if (item.wallId) return false;
+  const code = (item.masterCode ?? "").toUpperCase();
+  const isCooktop = /^(COOKTOP|CT)$/.test(code) || /\bcooktop\b/i.test(item.description ?? "");
+  if (!isCooktop) return false;
+  return item.islandOffset != null || /\bisland\b/i.test(item.description ?? "");
+}
+
 /** The wall's ceiling for a range, so a bridge is never picked for the wrong room. */
 export function rangeWallCeiling(range: PlacedCabinet, room: RoomData): number {
   return wallCeilingMin(room, cabinetWall(range, room));
@@ -482,6 +503,8 @@ export function planOverRangeCompanions(input: {
   if (input.answer !== "microwave-bridge") return { ok: false, findings: [] };
   const range = input.placed.find((item) => (
     item.placement === "appliance" && isRangeOrOven(item.masterCode, item.description)
+    // An island cooktop is not a wall range: nothing hangs over it.
+    && !isIslandCookingAppliance(item)
   ));
   if (!range) {
     return {
