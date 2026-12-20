@@ -433,44 +433,7 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     const activeRun = studioCanonicalTowerFootprint(design, design.wall);
     const activeOffset = studioCanonicalTowerOffset(design, design.wall);
     activeTowerParts.position.set(activeOffset.x * IN, 0, activeOffset.z * IN);
-    // The visible board is a deliberately illustrative pie; the conservative 29.5-in collision envelope remains model-only.
-    for (const shelf of visibleCornerShelves) {
-      // A corner shelf is planned in room space, so unlike the tower runs it is mapped into the
-      // viewer frame here. The helper recomputes the pie's curved-edge signs after mapping, so the
-      // board lands on the corner it was planned on instead of being mirrored across the room.
-      const cornerShelf = studioCanonicalCornerShelf(design, shelf, design.wall);
-      const pie = new THREE.Shape();
-      const r = shelf.nominalFootprintIn * IN;
-      pie.moveTo(0, 0); pie.lineTo(r, 0);
-      pie.bezierCurveTo(r, r * 0.5523, r * 0.5523, r, 0, r);
-      pie.lineTo(0, 0);
-      const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(pie, { depth: STUDIO_CORNER_SHELF_THICKNESS_IN * IN, bevelEnabled: false, curveSegments: 28 }), boardMat);
-      mesh.rotation.x = Math.PI / 2;
-      mesh.scale.set(cornerShelf.scaleX, cornerShelf.scaleZ, 1);
-      mesh.position.set(cornerShelf.x * IN, (shelf.elevationIn + STUDIO_CORNER_SHELF_THICKNESS_IN) * IN, cornerShelf.z * IN);
-      mesh.castShadow = false; mesh.receiveShadow = false;
-      mesh.userData = { cornerShelfPlanningEnvelope: true, illustrativePieShelf: true, finish: design.finish, sku: shelf.sku, cornerId: shelf.cornerId, mount: shelf.mount, kind: shelf.kind ?? "curvedShelf", geometryRevision: shelf.geometryRevision, nominalFootprintIn: shelf.nominalFootprintIn, profileIllustrative: true, installationFitToVerify: true };
-      parts.add(mesh);
-      if ((shelf.kind ?? "curvedShelf") === "continuousCurved") {
-        for (const lift of [12, 24]) {
-          const extra = mesh.clone();
-          extra.position.y = (shelf.elevationIn + lift + 0.75) * IN;
-          extra.userData = { ...mesh.userData, continuousCurvedShelf: true };
-          parts.add(extra);
-        }
-      }
-      if ((shelf.kind ?? "curvedShelf") === "revolve") {
-        const radius = shelf.nominalFootprintIn * IN * 0.42;
-        const carousel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 28 * IN, 28), boardMat);
-        carousel.position.set(cornerShelf.x * IN + cornerShelf.scaleX * radius, (shelf.elevationIn + 14) * IN, cornerShelf.z * IN + cornerShelf.scaleZ * radius);
-        carousel.userData = { cornerShelfPlanningEnvelope: true, revolveIllustrative: true, sku: shelf.sku, placeholderDimensions: true };
-        parts.add(carousel);
-      }
-      if (shelf.towerConnection === "visualAligned") {
-        const companionWall = shelf.wallIds.find((wall) => wall !== design.wall);
-        if (companionWall) renderCompanionTower(companionWall);
-      }
-    }
+    // Corner units are not rendered: Quest has not published a price for them.
     parts.updateMatrixWorld(true);
     const cabinetBounds = new THREE.Box3().setFromObject(activeTowerParts);
     if (cabinetBounds.isEmpty() || !Number.isFinite(cabinetBounds.min.x)) {

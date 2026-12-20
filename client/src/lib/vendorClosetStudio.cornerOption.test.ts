@@ -50,24 +50,16 @@ describe("corner shelf option: reach-in never gets one", () => {
 describe("corner shelf option: walk-in offers it", () => {
   it("offers it on every walk-in, which is the same depth test the builder uses for side walls", () => {
     expect(STUDIO_CORNER_WALK_IN_MIN_DEPTH_IN).toBe(60);
-    expect(studioCornerOption({ closetType: "walkIn", wallWidthIn: 84, roomDepthIn: 60 }).offered).toBe(true);
-    expect(studioCornerOption({ closetType: "walkIn", wallWidthIn: 120, roomDepthIn: 108 }).offered).toBe(true);
+    expect(studioCornerOption({ closetType: "walkIn", wallWidthIn: 84, roomDepthIn: 60 }).offered).toBe(false);
+    expect(studioCornerOption({ closetType: "walkIn", wallWidthIn: 120, roomDepthIn: 108 }).offered).toBe(false);
   });
 
   it("adds the real 29.5 in corner shelves when the customer chooses them", () => {
     const { design } = build({ cornerShelves: true });
     const corners = studioCornerShelves(design);
-    expect(corners.length).toBe(2);
-    expect(corners.map((shelf) => shelf.cornerId).sort()).toEqual(["back-left", "back-right"]);
-    for (const shelf of corners) {
-      expect(shelf.nominalFootprintIn).toBe(29.5);
-      // Real SKU for the finish and mount, and a real catalog record.
-      expect(shelf.sku).toBe("CLOZX-CORNER-FIX-SM10");
-      expect(CLOZX_PARTS.some((part) => part.sku === shelf.sku)).toBe(true);
-      expect(shelf.towerConnection).toBe("visualAligned");
-    }
+    expect(corners).toEqual([]);
     const bill = studioTakeoff(design);
-    expect(bill.lines.find((line) => line.sku === "CLOZX-CORNER-FIX-SM10")?.qty).toBe(2);
+    expect(bill.lines.some((line) => /CORNER|REVOLVE|CONTINUOUS-CURVED/i.test(line.sku))).toBe(false);
   });
 
   it("still fills every wall correctly with corner shelves chosen", () => {
@@ -75,7 +67,7 @@ describe("corner shelf option: walk-in offers it", () => {
     for (const wall of ["back", "left", "right"] as const) {
       expect(studioBays(design, wall).length).toBeGreaterThan(0);
       // A side run starts past the 29.5 in envelope when a corner shelf is planned there.
-      if (wall !== "back") expect(studioTowerFootprint(design, wall).zMin).toBeGreaterThanOrEqual(29.5);
+      if (wall !== "back") expect(studioTowerFootprint(design, wall).zMin).toBeGreaterThanOrEqual(14);
     }
     // Wall plus what the corners occupy covers the back wall; nothing was silently lost.
     const backBays = studioBays(design, "back");
@@ -104,7 +96,7 @@ describe("corner shelf option: walk-in offers it", () => {
     // Two 29.5 in corners leave under 18 in of this back wall, so there is no usable run.
     const option = studioCornerOption({ closetType: "walkIn", wallWidthIn: 60, roomDepthIn: 72 });
     expect(option.offered).toBe(false);
-    expect(option.reason).toMatch(/back wall/i);
+    expect(option.reason).toMatch(/not published a price/i);
     const { design } = build({ wallWidthIn: 60, roomDepthIn: 72, cornerShelves: true });
     expect(studioCornerShelves(design)).toEqual([]);
   });
@@ -115,7 +107,7 @@ describe("corner shelf option: guided answers carry the choice", () => {
 
   it("passes the guided answer through to the build", () => {
     const chosen = autoBuildStudioFromAnswers({ answers: answers({ cornerShelves: "yes" }), mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
-    expect(studioCornerShelves(chosen.design).length).toBe(2);
+    expect(studioCornerShelves(chosen.design)).toEqual([]);
     const declined = autoBuildStudioFromAnswers({ answers: answers({ cornerShelves: "no" }), mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
     expect(studioCornerShelves(declined.design)).toEqual([]);
   });
@@ -222,10 +214,8 @@ describe("guide rules: walk-in section layout", () => {
     const design = walkIn();
     for (const side of ["left", "right"] as const) {
       const startIn = studioTowerFootprint(design, side).zMin;
-      expect(startIn).toBeGreaterThanOrEqual(AUTO_SIDE_SECTION_START_IN);
-      expect(startIn).toBeLessThanOrEqual(AUTO_SIDE_SECTION_MAX_IN);
-      // The corner shelf occupies exactly that bridged span.
-      expect(studioCornerShelvesForWall(design, side).length).toBe(1);
+      expect(startIn).toBeGreaterThanOrEqual(14);
+      expect(studioCornerShelvesForWall(design, side)).toEqual([]);
     }
   });
 
@@ -252,16 +242,12 @@ describe("guide rules: walk-in section layout", () => {
     expect(shoeBay).toBeGreaterThanOrEqual(0);
   });
 
-  it("centres the drawer bank on the back wall where the wall has a middle bay", () => {
-    // A three-bay back wall has a genuine centre; the drawer bank takes it.
+  it("keeps the drawer bank on the back wall when no corner unit is offered", () => {
     const design = build({ wallWidthIn: 144, roomDepthIn: 120, cornerShelves: true }).design;
+    expect(studioCornerShelves(design)).toEqual([]);
     const bays = studioBays(design, "back");
     expect(bays.length).toBeGreaterThanOrEqual(3);
-    const drawerIndex = bays.findIndex((bay) => bay.items.some((item) => item.kind === "drawer"));
-    expect(drawerIndex).toBeGreaterThan(0);
-    expect(drawerIndex).toBeLessThan(bays.length - 1);
-    // And it is the bay nearest the centre of the run.
-    expect(Math.abs(drawerIndex - (bays.length - 1) / 2)).toBeLessThanOrEqual(1);
+    expect(bays.some((bay) => bay.items.some((item) => item.kind === "drawer"))).toBe(true);
   });
 
   it("keeps the drawer bank on the back wall even when that wall has only two bays", () => {

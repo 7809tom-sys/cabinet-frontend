@@ -33,14 +33,12 @@ describe("isolated vendor Closet Studio", () => {
     expect(studioWallOccupancy(leftAgain)).toMatchObject({ back: { usedSpanIn: 25.5 }, left: { usedSpanIn: 19.5 }, right: { filled: false } });
 
     const corner = addStudioCornerShelf(backAgain, "back-right", "fixed", 36, "corner-shared");
-    expect(corner.ok).toBe(true);
-    if (!corner.ok) return;
-    const rightView = switchStudioWall(corner.design, "right");
-    expect(studioCornerShelvesForWall(rightView, "right").map((shelf) => shelf.id)).toEqual(["corner-shared"]);
-    expect(studioCornerShelvesForWall(rightView, "back").map((shelf) => shelf.id)).toEqual(["corner-shared"]);
-    expect(studioTakeoff(rightView).lines.find((line) => line.sku === "CLOZX-CORNER-FIX-SM10")?.qty).toBe(1);
-    expect(studioTakeoff(rightView).lines.filter((line) => line.section === "panel").reduce((sum, line) => sum + line.qty, 0)).toBe(4);
-    expect(restoreStudioDesign(JSON.stringify(rightView))).toEqual(rightView);
+    expect(corner).toMatchObject({ ok: false });
+    const rightView = switchStudioWall(backAgain, "right");
+    expect(studioCornerShelvesForWall(rightView, "right")).toEqual([]);
+    expect(studioTakeoff(rightView).lines.some((line) => /CORNER|REVOLVE|CONTINUOUS-CURVED/i.test(line.sku))).toBe(false);
+    expect(studioTakeoff(backAgain).lines.filter((line) => line.section === "panel").reduce((sum, line) => sum + line.qty, 0)).toBe(4);
+    expect(restoreStudioDesign(JSON.stringify(backAgain))).toEqual(backAgain);
 
     const legacy = { version: 1, mode: "closet", mount: "floor", finish: "White Velvet", wall: "left", wallWidthIn: 120, roomDepthIn: 96, bays: [{ id: "legacy-bay", widthIn: 24, items: [{ id: "legacy-shelf", kind: "shelf", bottomIn: 38 }] }] };
     const migrated = restoreStudioDesign(JSON.stringify(legacy));
@@ -49,76 +47,27 @@ describe("isolated vendor Closet Studio", () => {
     expect(studioBays(migrated!, "back")).toEqual([]);
   });
 
-  it("adds only a source-SKU-linked 29.5-inch visual-planning curved corner envelope at a free two-wall corner", () => {
+  it("does not offer an unpriced curved corner shelf", () => {
     const base = createStudioDesign();
-    expect(STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN).toBe(29.5);
     const fixed = addStudioCornerShelf(base, "back-right", "fixed", 36, "corner-fixed");
-    expect(fixed.ok).toBe(true);
-    if (!fixed.ok) return;
-    const shelf = fixed.design.cornerShelves?.[0];
-    expect(shelf).toMatchObject({ id: "corner-fixed", sku: "CLOZX-CORNER-FIX-SM10", finish: "White Velvet", mount: "fixed", profile: "curved-illustrative", cornerId: "back-right", wallIds: ["back", "right"], elevationIn: 36, nominalFootprintIn: 29.5, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION });
-    expect(studioCornerPlanningFootprint(fixed.design, shelf!)).toEqual({ xMin: 90.5, xMax: 120, zMin: 0, zMax: 29.5 });
-    expect(studioCornerMeasuredGap(fixed.design, shelf!).towerGapIn).toBeGreaterThan(0);
-
-    const bill = studioTakeoff(fixed.design);
-    expect(bill.lines.some((line) => line.sku === "CLOZX-CORNER-FIX-SM10" && /2026 planning envelope.*reference only/i.test(line.label))).toBe(true);
-    expect(bill.lines.some((line) => /H-Joint/i.test(line.label))).toBe(false);
-    expect(bill.missing.some((line) => /29\.5.*planning envelope.*29¼/i.test(line))).toBe(true);
-    expect(restoreStudioDesign(JSON.stringify(fixed.design))).toEqual(fixed.design);
-
-    const overlap = addStudioCornerShelf(fixed.design, "back-right", "adjustable", 36, "corner-overlap");
-    expect(overlap).toMatchObject({ ok: false });
-    const raised = addStudioCornerShelf(fixed.design, "back-right", "adjustable", 40, "corner-adjustable");
-    expect(raised.ok).toBe(true);
-    if (!raised.ok) return;
-    expect(raised.design.cornerShelves).toHaveLength(2);
-    expect(moveStudioCornerShelf(raised.design, "corner-adjustable", 36).ok).toBe(false);
-    expect(addStudioCornerShelf(base, "back-left", "fixed", 36, "tower-intersection")).toMatchObject({ ok: false });
-    expect(addStudioCornerShelf({ ...base, mount: "hanging" }, "back-right", "fixed", 36, "hanging-corner")).toMatchObject({ ok: false });
+    expect(fixed).toMatchObject({ ok: false, reason: expect.stringMatching(/not published a price/i) });
+    expect(studioTakeoff(base).lines.some((line) => /CORNER|REVOLVE/i.test(line.sku))).toBe(false);
   });
 
-  it("starts a visual 29.5-inch pie corner atomically, aligns both incident tower runs to its conservative envelope, and retains the selected-finish source SKU", () => {
+  it("does not start an unpriced connected corner unit", () => {
     const base: StudioDesign = { ...createStudioDesign(), finish: "Boardwalk" };
-    expect(studioCornerShelfSku("Boardwalk", "adjustable")).toBe("CLOZX-CORNER-ADJ-W24");
-
     const connected = addStudioConnectedCorner(base, "back-right", "adjustable", 36, "connected-pie");
-    expect(connected.ok).toBe(true);
-    if (!connected.ok) return;
-
-    expect(connected.shelf).toMatchObject({
-      id: "connected-pie", sku: "CLOZX-CORNER-ADJ-W24", finish: "Boardwalk", mount: "adjustable",
-      cornerId: "back-right", nominalFootprintIn: 29.5, towerConnection: "visualAligned",
-    });
-    expect(studioBays(connected.design, "back")).toHaveLength(1);
-    expect(studioBays(connected.design, "right")).toHaveLength(1);
-    expect(studioCornerPlanningFootprint(connected.design, connected.shelf)).toEqual({ xMin: 90.5, xMax: 120, zMin: 0, zMax: 29.5 });
-    expect(studioTowerFootprint(connected.design, "back")).toMatchObject({ xMin: 65, xMax: 90.5, zMin: 0, zMax: 14 });
-    expect(studioTowerFootprint(connected.design, "right")).toMatchObject({ xMin: 106, xMax: 120, zMin: 29.5, zMax: 55 });
-    expect(studioCornerMeasuredGap(connected.design, connected.shelf).towerGapIn).toBe(0);
-    expect(studioCornerMeasuredGap(switchStudioWall(connected.design, "right"), connected.shelf).towerGapIn).toBe(0);
-    expect(studioTakeoff(connected.design).lines.find((line) => line.sku === "CLOZX-CORNER-ADJ-W24")?.qty).toBe(1);
-    expect(studioTakeoff(connected.design).missing.some((line) => /visual tower alignment.*not.*connection/i.test(line))).toBe(true);
-    expect(restoreStudioDesign(JSON.stringify(connected.design))).toEqual(connected.design);
-
-    const tooSmall: StudioDesign = { ...base, wallWidthIn: 48, roomDepthIn: 48 };
-    const rejected = addStudioConnectedCorner(tooSmall, "back-right", "fixed", 36, "too-small-corner");
-    expect(rejected).toMatchObject({ ok: false });
-    expect(tooSmall.cornerShelves ?? []).toEqual([]);
-    expect(studioBays(tooSmall, "right")).toEqual([]);
+    expect(connected).toMatchObject({ ok: false, reason: expect.stringMatching(/not published a price/i) });
+    expect(studioBays(base, "right")).toEqual([]);
   });
 
-  it("replaces a placed corner pie shelf with the matching sourced finish SKU when the Studio finish changes", () => {
-    const corner = addStudioCornerShelf(createStudioDesign(), "back-right", "fixed", 36, "finish-pie");
-    expect(corner.ok).toBe(true);
-    if (!corner.ok) return;
-
-    const changed = changeStudioFinish(corner.design, "Boardwalk");
+  it("changes finish without adding a corner unit", () => {
+    const changed = changeStudioFinish(createStudioDesign(), "Boardwalk");
     expect(changed.ok).toBe(true);
     if (!changed.ok) return;
-    expect(changed.design).toMatchObject({ finish: "Boardwalk", cornerShelves: [{ id: "finish-pie", finish: "Boardwalk", sku: "CLOZX-CORNER-FIX-W24" }] });
-    expect(studioTakeoff(changed.design).lines.some((line) => line.sku === "CLOZX-CORNER-FIX-SM10")).toBe(false);
-    expect(studioTakeoff(changed.design).lines.find((line) => line.sku === "CLOZX-CORNER-FIX-W24")?.qty).toBe(1);
-    expect(restoreStudioDesign(JSON.stringify(changed.design))).toEqual(changed.design);
+    expect(changed.design.finish).toBe("Boardwalk");
+    expect(changed.design.cornerShelves ?? []).toEqual([]);
+    expect(studioTakeoff(changed.design).lines.some((line) => /CORNER|REVOLVE/i.test(line.sku))).toBe(false);
   });
 
   it("retains each historical basket as a source-only reference without inventing a fit, rail, motion, material line, or 2026 SKU substitution", () => {
@@ -198,7 +147,7 @@ describe("isolated vendor Closet Studio", () => {
   it("keeps every public CLOzX source record discoverable as a non-placeable List reference without private workbook fields", () => {
     const references = clozxPublicReferenceCatalog();
     expect(references).toHaveLength(CLOZX_PARTS.length);
-    expect(references.find((part) => part.sku === "CLOZX-CORNER-FIX-SM10")).toMatchObject({ description: "Fixed Corner Shelf", finish: "White Velvet" });
+    expect(references.some((part) => /CORNER|REVOLVE|CONTINUOUS-CURVED/i.test(part.sku))).toBe(false);
     expect(references.find((part) => part.sku === "CLOZX-DOOR-PURE")).toMatchObject({ description: "24\" Slab Door", finish: "White Velvet" });
     expect(references.every((part) => "sourceRow" in part === false && "invoiceUsd" in part === false && "wholesaleUsd" in part === false)).toBe(true);
   });

@@ -231,33 +231,6 @@
     ],
     "drillingNote": "Drilling for pulls is not included from the factory."
   },
-  "cornerUnits": {
-    "note": "Quest does not publish exact dealer dimensions or official SKUs for curved corner shelves or CLOzX Revolve in the public 2025 refresh PDF. Dimensions and SKUs below are placeholder / estimated pending Quest's full dealer catalog.",
-    "curvedShelf": {
-      "id": "curvedShelf",
-      "name": "Curved corner shelf",
-      "defaultFootprintIn": 29.5,
-      "minFootprintIn": 24,
-      "maxFootprintIn": 36,
-      "planningSkuPrefix": "CLOZX-CORNER"
-    },
-    "continuousCurved": {
-      "id": "continuousCurved",
-      "name": "Continuous curved corner shelving",
-      "defaultFootprintIn": 24,
-      "minFootprintIn": 18,
-      "maxFootprintIn": 36,
-      "planningSkuPrefix": "CLOZX-PLAN-CONTINUOUS-CURVED"
-    },
-    "revolve": {
-      "id": "revolve",
-      "name": "CLOzX Revolve rotating corner unit",
-      "defaultFootprintIn": 32,
-      "minFootprintIn": 24,
-      "maxFootprintIn": 36,
-      "planningSkuPrefix": "CLOZX-PLAN-REVOLVE"
-    }
-  },
   "hardwareFinishes": [
     {
       "id": "matte-nickel",
@@ -802,7 +775,7 @@
   "pendingDealerSheet": [
     "Official Quest CLOzX dealer price list by Price Group",
     "Full CLOzX SKU sheet for partitions, shelves, drawers, rods, wall track, cover caps, cleats, and accessories",
-    "Corner-shelf, continuous curved corner, CLOzX Revolve, pull, and pull-out basket SKUs if Quest publishes them for CLOzX",
+    "Pull and pull-out basket SKUs if Quest publishes them for CLOzX",
     "Group 6.1 dealer multiplier"
   ]
 }

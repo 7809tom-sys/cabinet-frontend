@@ -78,20 +78,10 @@ describe("CLOzX drawer, pull, and corner catalog options", () => {
     expect(bill.lines.some((line) => /Standard pull · Matte Nickel/.test(line.label))).toBe(true);
   });
 
-  it("plans continuous curved shelving and CLOzX Revolve with placeholder SKUs, not official Quest SKUs", () => {
+  it("does not offer unpriced continuous curved shelving or CLOzX Revolve", () => {
     const room = { ...createStudioDesign(), wallWidthIn: 120, roomDepthIn: 108, bays: [], wallLayouts: { back: { wallId: "back" as const, bays: [] }, left: { wallId: "left" as const, bays: [] }, right: { wallId: "right" as const, bays: [] }, front: { wallId: "front" as const, bays: [] } } };
-    const curved = addStudioCornerShelf(room, "back-right", "fixed", 36, "cont-curve", "continuousCurved");
-    expect(curved.ok).toBe(true);
-    if (!curved.ok) return;
-    expect(curved.shelf.sku).toBe("CLOZX-PLAN-CONTINUOUS-CURVED-SM10");
-    expect(curved.shelf.nominalFootprintIn).toBe(24);
-    const revolve = addStudioCornerShelf(curved.design, "back-left", "fixed", 36, "revolve", "revolve");
-    expect(revolve.ok).toBe(true);
-    if (!revolve.ok) return;
-    expect(revolve.shelf.sku).toBe("CLOZX-PLAN-REVOLVE-SM10");
-    expect(revolve.shelf.nominalFootprintIn).toBe(32);
-    const bill = studioTakeoff(revolve.design);
-    expect(bill.missing.some((line) => /placeholder \/ estimated dimensions/i.test(line))).toBe(true);
-    expect(restoreStudioDesign(JSON.stringify(revolve.design))).toEqual(revolve.design);
+    expect(addStudioCornerShelf(room, "back-right", "fixed", 36, "cont-curve", "continuousCurved")).toMatchObject({ ok: false });
+    expect(addStudioCornerShelf(room, "back-left", "fixed", 36, "revolve", "revolve")).toMatchObject({ ok: false });
+    expect(studioTakeoff(room).lines.some((line) => /CORNER|REVOLVE|CONTINUOUS-CURVED/i.test(line.sku))).toBe(false);
   });
 });

@@ -70,10 +70,8 @@ function stubCanvas2d() {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((kind: string) => kind === "2d" ? context : kind === "webgl2" ? webgl2 : null) as unknown as HTMLCanvasElement["getContext"]);
 }
 
-function cornerDesign(cornerId: StudioCornerId): StudioDesign {
-  const result = addStudioConnectedCorner(room(), cornerId, "fixed", 40, `corner-${cornerId}`);
-  if (!result.ok) throw new Error(result.reason);
-  return result.design;
+function cornerDesign(_cornerId: StudioCornerId): StudioDesign {
+  throw new Error("Corner units are not offered");
 }
 
 /** Mounts the real scene and returns the canvas whose dataset it publishes, plus its live scene. */
@@ -114,7 +112,7 @@ afterEach(() => {
 describe("VendorClosetScene never rotates the active tower", () => {
   it("keeps every tower run back against the wall on every wall, corner shelf or not", async () => {
     for (const wall of ["back", "left", "right", "front"] as StudioWall[]) {
-      for (const cornerId of [null, "back-left", "front-right"] as Array<StudioCornerId | null>) {
+      for (const cornerId of [null] as Array<StudioCornerId | null>) {
         const design = cornerId ? switchStudioWall(cornerDesign(cornerId), wall) : switchStudioWall(room(), wall);
         const { canvas, unmount } = await mountScene(design);
         const scene = read(canvas);
@@ -133,18 +131,13 @@ describe("VendorClosetScene never rotates the active tower", () => {
     }
   });
 
-  it("turns only the companion, and keeps it on the corner it shares", async () => {
+  it("does not draw a companion for an unpriced corner unit", async () => {
     for (const cornerId of ["back-left", "back-right", "front-left", "front-right"] as StudioCornerId[]) {
+      expect(addStudioConnectedCorner(room(), cornerId, "fixed", 40, `corner-${cornerId}`).ok).toBe(false);
       const wall = cornerId.startsWith("back") ? "back" : "front";
-      const { canvas, unmount } = await mountScene(switchStudioWall(cornerDesign(cornerId), wall));
+      const { canvas, unmount } = await mountScene(switchStudioWall(room(), wall));
       const scene = read(canvas);
-      expect(scene.hasCompanion, `${cornerId} has a companion`).toBe(true);
-      // The companion is a side wall: it turns a quarter about the shared corner...
-      const turn = Math.abs(Math.atan2(Math.sin(scene.companionRotation), Math.cos(scene.companionRotation)));
-      expect(turn, `${cornerId} companion turn`).toBeCloseTo(Math.PI / 2, 3);
-      // ...and runs from the corner shelf's envelope into the room, not across it.
-      expect(scene.companionBack, `${cornerId} companion back`).toBeCloseTo(29.5 / 12, 3);
-      // The active tower on this wall is untouched by the companion.
+      expect(scene.hasCompanion, `${cornerId} has a companion`).toBe(false);
       expect(Math.abs(scene.rotation), `${cornerId} active rotation`).toBe(0);
       expect(scene.runBack, `${cornerId} active run back`).toBeCloseTo(CLOSET_TOWER_BACK_FT, 3);
       unmount();

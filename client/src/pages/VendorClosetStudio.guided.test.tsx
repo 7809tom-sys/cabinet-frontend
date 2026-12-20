@@ -136,7 +136,8 @@ describe("Closet Studio guided flow", () => {
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     const advanced = screen.getByTestId("vendor-advanced-options");
-    for (const label of [/Towers, sizes and shelves/i, /Add a part yourself/i, /Plan a corner/i, /Exact room sizes/i]) {
+    for (const label of [/Towers, sizes and shelves/i, /Add a part yourself/i, /Exact room sizes/i]) {
+      expect(within(advanced).queryByRole("button", { name: /Plan a corner/i })).toBeNull();
       expect(within(advanced).getByRole("button", { name: label })).toBeTruthy();
     }
 
@@ -221,16 +222,11 @@ describe("corner shelf option in the guided flow", () => {
     expect(screen.queryByTestId("guided-corner-shelf-no")).toBeNull();
   });
 
-  it("offers it on a walk-in and builds the real corner shelves when chosen", () => {
+  it("does not offer a corner shelf on a walk-in", () => {
     render(<VendorClosetStudio />);
     choose("guided-type-walk-in");
     choose("guided-next");
-    const question = screen.getByTestId("guided-corner-shelf");
-    expect(within(question).getByText(/corner shelf/i)).toBeTruthy();
-    // The copy states the sourced dimension rather than a generic corner.
-    expect(question.textContent).toMatch(/29\.5 in shelf/);
-
-    choose("guided-corner-shelf-yes");
+    expect(screen.queryByTestId("guided-corner-shelf")).toBeNull();
     choose("guided-mix-balanced");
     choose("guided-long-hang-yes");
     choose("guided-drawers-some");
@@ -238,22 +234,6 @@ describe("corner shelf option in the guided flow", () => {
     choose("guided-build");
 
     const raw = window.localStorage.getItem("vendor-closet-studio:v1") ?? "";
-    expect(raw).toMatch(/cornerShelves/);
-    expect(raw).toMatch(/CLOZX-CORNER-FIX-SM10/);
-  });
-
-  it("does not add a corner shelf when the walk-in answer is no", () => {
-    render(<VendorClosetStudio />);
-    choose("guided-type-walk-in");
-    choose("guided-next");
-    choose("guided-corner-shelf-no");
-    choose("guided-mix-balanced");
-    choose("guided-long-hang-yes");
-    choose("guided-drawers-some");
-    choose("guided-shoes-some");
-    choose("guided-build");
-
-    const raw = window.localStorage.getItem("vendor-closet-studio:v1") ?? "";
-    expect(raw).not.toMatch(/CLOZX-CORNER-FIX-SM10/);
+    expect(raw).not.toMatch(/CLOZX-CORNER|REVOLVE|CONTINUOUS-CURVED/);
   });
 });

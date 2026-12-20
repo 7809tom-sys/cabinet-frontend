@@ -1,6 +1,6 @@
 import {
-  CLOZX_BASKET_SKUS, CLOZX_CORNER_UNITS, CLOZX_DEFAULT_FINISH, CLOZX_DRAWER_BOX, CLOZX_FINISHES, CLOZX_HARDWARE_FINISH, CLOZX_P86_HEIGHT_IN, CLOZX_P96_HEIGHT_IN,
-  CLOZX_PARTS, CLOZX_PULL_DRILLING_NOTE, CLOZX_PULLS, CLOZX_STANDARD_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxCanonicalFinish, clozxCornerSku, clozxCornerUnitSku, clozxProduct, clozxPullSku,
+  CLOZX_BASKET_SKUS, CLOZX_DEFAULT_FINISH, CLOZX_DRAWER_BOX, CLOZX_FINISHES, CLOZX_HARDWARE_FINISH, CLOZX_P86_HEIGHT_IN, CLOZX_P96_HEIGHT_IN,
+  CLOZX_PARTS, CLOZX_PULL_DRILLING_NOTE, CLOZX_PULLS, CLOZX_STANDARD_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxCanonicalFinish, clozxProduct, clozxPullSku,
   type ClozxFinishName, type ClozxHardwareFinish, type ClozxProduct, type ClozxPullStyle,
 } from "./clozxCatalog";
 
@@ -122,18 +122,15 @@ export const STUDIO_BASKET_VISUAL_DEPTH_IN = 14;
 export const STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN = 29.5;
 export const STUDIO_CORNER_SHELF_THICKNESS_IN = 0.75;
 /** 2026 nominal envelope only. The 2022 floor manual lists 29¼ in actual but does not publish the curved profile. */
-export const STUDIO_CORNER_SHELF_GEOMETRY_REVISION = "mastertrac-np-2026-p13-nominal-envelope-v1";
+export const STUDIO_CORNER_SHELF_GEOMETRY_REVISION = "clozx-corner-unpriced-v1";
 /** Public historical List identities for the 2026 29.5-inch visual-planning envelope in each available Studio finish. */
-export const STUDIO_CORNER_SHELF_SKUS: Record<string, Record<StudioCornerShelfMount, string>> = Object.fromEntries(
-  CLOZX_FINISHES.map((finish) => [finish, { fixed: clozxCornerSku(finish, "fixed"), adjustable: clozxCornerSku(finish, "adjustable") }]),
-);
+/** Corner units stay out of Closet Studio until Quest publishes a price for them. */
+export const STUDIO_CORNER_UNITS_OFFERED = false;
+export const STUDIO_CORNER_UNITS_UNAVAILABLE = "Corner units are not offered because Quest has not published a price for them.";
+export const STUDIO_CORNER_SHELF_SKUS: Record<string, Record<StudioCornerShelfMount, string>> = {};
 export const studioCornerKind = (shelf: Pick<StudioCornerShelf, "kind">): StudioCornerKind => shelf.kind ?? "curvedShelf";
-export const studioCornerDefaultFootprintIn = (kind: StudioCornerKind = "curvedShelf") =>
-  kind === "revolve" ? CLOZX_CORNER_UNITS.revolve.defaultFootprintIn
-    : kind === "continuousCurved" ? CLOZX_CORNER_UNITS.continuousCurved.defaultFootprintIn
-      : STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
-export const studioCornerShelfSku = (finish: StudioDesign["finish"], mount: StudioCornerShelfMount, kind: StudioCornerKind = "curvedShelf") =>
-  kind === "curvedShelf" ? clozxCornerSku(finish, mount) : clozxCornerUnitSku(finish, kind);
+export const studioCornerDefaultFootprintIn = (_kind: StudioCornerKind = "curvedShelf") => STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
+export const studioCornerShelfSku = (_finish: StudioDesign["finish"], _mount: StudioCornerShelfMount, _kind: StudioCornerKind = "curvedShelf") => "";
 export const studioHardwareFinish = (design: StudioDesign): ClozxHardwareFinish => design.hardwareFinish ?? CLOZX_HARDWARE_FINISH;
 export const studioPullStyle = (design: StudioDesign): ClozxPullStyle => design.pullStyle ?? (design.doorStyle?.startsWith("aluminum") ? "tab" : CLOZX_PULLS.defaultStyle);
 export type StudioFitCapabilityStatus = "referenceOnly" | "visualPlanning" | "fitVerified";
@@ -141,11 +138,10 @@ export type StudioFitCapability = { sku: string; family: "cornerShelf" | "basket
 export type StudioBasketReferenceOption = { sku: string; nominalHeightIn: 6 | 11 | 17; nominalWidthIn: 18 | 24 | 30; finish: "Matte Nickel"; sourceRevision: StudioBasketReference["sourceRevision"] };
 /** Source version, geometry status, and missing-fit boundary. This is not a sales or installation registry. */
 export const STUDIO_FIT_CAPABILITY_REGISTRY: readonly StudioFitCapability[] = [
-  ...Object.values(STUDIO_CORNER_SHELF_SKUS).flatMap((variants) => Object.values(variants).map((sku) => ({ sku, family: "cornerShelf" as const, status: "visualPlanning" as const, source: "CLOzX visual-planning envelope pending official SKU sheet", reason: "29.5 in nominal envelope accepted for visual planning; curved profile, supports, and connections remain unverified." }))),
   ...CLOZX_BASKET_SKUS.map(({ sku }) => ({ sku, family: "basket" as const, status: "visualPlanning" as const, source: "CLOzX planning placeholder pending official basket SKU sheet", reason: "Visual envelope is limited to nominal width/height and the 14 in CLOzX partition depth; rails, mounting offsets, travel, doors, and clearances are not source-verified." })),
 ];
 /**
- * The 2022 list records these baskets as Chrome only. The product type has no
+ * The CLOzX basket records use Matte Nickel. The product type has no
  * liner color, swatch, or photo, so the fabric below is a solid placeholder,
  * not a catalog color. Chrome stays on the rim.
  */
@@ -162,7 +158,7 @@ export function studioBasketSurface(sku: string): { fabricHex: string; frameHex:
       : "This basket has no catalog record, so the fabric is a solid neutral placeholder.",
   };
 }
-/** Historical 2022 basket identification only. The 2026 446807–446815 family is deliberately not substituted here. */
+/** CLOzX basket identification only. */
 export const STUDIO_BASKET_REFERENCE_OPTIONS: readonly StudioBasketReferenceOption[] = CLOZX_BASKET_SKUS.map((entry) => ({
   sku: entry.sku, nominalHeightIn: entry.nominalHeightIn, nominalWidthIn: entry.nominalWidthIn, finish: "Matte Nickel", sourceRevision: "floor-579554-p13-historical-reference-v1",
 }));
@@ -250,7 +246,7 @@ export const studioMountOffsetIn = (design: StudioDesign) => design.mount === "h
 export const studioFixedTop = (design: StudioDesign) => studioPanelHeight(design) - THICKNESS;
 export const studioWidth = (design: StudioDesign) => studioWidthForWall(design, design.wall);
 export const studioWallLength = (design: StudioDesign, wall: StudioWall = design.wall) => wall === "left" || wall === "right" ? design.roomDepthIn : design.wallWidthIn;
-export const studioCornerShelves = (design: StudioDesign) => design.cornerShelves ?? [];
+export const studioCornerShelves = (_design: StudioDesign) => [] as StudioCornerShelf[];
 const CORNER_WALL_IDS: Record<StudioCornerId, [StudioWall, StudioWall]> = {
   "back-left": ["back", "left"], "back-right": ["back", "right"], "front-left": ["front", "left"], "front-right": ["front", "right"],
 };
@@ -429,6 +425,7 @@ const studioCornerProduct = (design: StudioDesign, mount: StudioCornerShelfMount
 };
 
 function studioCornerPlacementError(design: StudioDesign, candidate: StudioCornerShelf, excludeId?: string): string | null {
+  if (!STUDIO_CORNER_UNITS_OFFERED) return STUDIO_CORNER_UNITS_UNAVAILABLE;
   if (design.mount === "hanging") return "Corner planning is limited to floor-standing CLOzX partitions; hanging support is not verified.";
   const kind = studioCornerKind(candidate);
   const expectedFootprint = studioCornerDefaultFootprintIn(kind);
@@ -1322,6 +1319,7 @@ export type StudioCornerOption = {
 
 /** Single source of truth for "may this closet be offered a corner shelf?". Used by the UI and the planner. */
 export function studioCornerOption(room: { closetType: StudioGuidedClosetType; wallWidthIn: number; roomDepthIn: number; mount?: StudioMount }): StudioCornerOption {
+  if (!STUDIO_CORNER_UNITS_OFFERED) return { offered: false, reason: STUDIO_CORNER_UNITS_UNAVAILABLE };
   if (room.closetType === "reachIn") return { offered: false, reason: "A reach-in is one wall, so a corner shelf would only shorten the run you already have." };
   if (room.mount === "hanging") return { offered: false, reason: "Corner shelves are floor-mounted, so they are not offered on a hanging closet." };
   const cornerIn = STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
@@ -1822,7 +1820,7 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
 
 export const autoBuildStudioDesign = (input: StudioAutoBuildInput): StudioDesign => autoBuildStudio(input).design;
 
-/** Every priced line is from the public-only 2022 catalog. Unknown screws, anchors, cam locks and slide hardware are NOT silently counted. */
+/** Every priced line is from the Quest CLOzX planning catalog. Unknown screws, anchors, cam locks and slide hardware are NOT silently counted. */
 export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   const rows = new Map<string, ReferenceLine>();
   const missing: string[] = [];
@@ -1875,20 +1873,7 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
       }
     }
   }
-  for (const shelf of studioCornerShelves(design)) {
-    const corner = clozxProduct(shelf.sku);
-    const kind = studioCornerKind(shelf);
-    const key = `shelf:${shelf.sku}:corner:${kind}:${shelf.mount}:${shelf.geometryRevision}`;
-    const row = rows.get(key);
-    const unitName = kind === "revolve" ? "CLOzX Revolve rotating corner unit" : kind === "continuousCurved" ? "Continuous curved corner shelving" : (corner?.description ?? "Corner Shelf");
-    const cornerLabel = `${unitName} · ${shelf.finish} · ${shelf.mount} · ${kind === "curvedShelf" ? "2026 " : ""}planning envelope ${shelf.nominalFootprintIn}″ × ${shelf.nominalFootprintIn}″ · ${kind === "curvedShelf" ? "reference only" : "placeholder SKU pending Quest dealer catalog"}`;
-    const cornerNote = kind === "curvedShelf"
-      ? "Visual planning only · 2026 nominal envelope; 2022 manual lists 29¼″ actual · curved profile, supports, connectors, H-joint applicability, and installation fit are unverified"
-      : "Placeholder / estimated dimensions pending Quest's full dealer catalog · not an official Quest SKU or published dealer dimension";
-    if (!corner) missing.push(`Corner unit ${shelf.sku} is not available in the CLOzX planning catalog.`);
-    else if (row) row.qty += 1;
-    else rows.set(key, { sku: corner.sku, label: cornerLabel, qty: 1, unitUsd: corner.packQty > 1 ? corner.listPackUsd : corner.listEachUsd, section: kind === "revolve" ? "accessory" : "shelf", packNote: cornerNote });
-  }
+  // Corner units are omitted from the material list until Quest publishes a price.
   const drawerCount = STUDIO_WALLS.reduce((sum, wallId) => sum + studioBays(design, wallId).reduce((baySum, bay) => baySum + bay.items.filter((item) => item.kind === "drawer").length, 0), 0);
   const pullStyle = studioPullStyle(design);
   const hardwareFinish = studioHardwareFinish(design);
@@ -1907,12 +1892,6 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   }
   if (STUDIO_WALLS.some((wallId) => studioBays(design, wallId).some((bay) => bay.items.some((item) => item.kind === "shoe"))))
     missing.push("Shoe organizer 45° pitch is illustrative; verify supplier fit, attachment, and support requirements before ordering or installation.");
-  if (studioCornerShelves(design).some((shelf) => studioCornerKind(shelf) === "curvedShelf"))
-    missing.push("Corner shelves use a 2026 29.5″ visual-planning envelope, not the unavailable curved-board profile or installation drawing. The 2022 manual lists 29¼″ actual; verify profile, supports, connectors, adjacent assembly, and fit before ordering or installation.");
-  if (studioCornerShelves(design).some((shelf) => studioCornerKind(shelf) !== "curvedShelf"))
-    missing.push("Continuous curved corner shelving and CLOzX Revolve use placeholder / estimated dimensions and planning SKUs. Quest does not publish official dealer dimensions or SKUs for these units in the public 2025 refresh PDF.");
-  if (studioCornerShelves(design).some((shelf) => shelf.towerConnection === "visualAligned"))
-    missing.push("Visual tower alignment only: incident tower runs meet the outside edges of the conservative corner envelope in this Studio preview. It does not verify a physical connection, shared support, H-joint, connector, fastener, or installation assembly.");
   if (studioBasketReferences(design).length)
     missing.push(`Basket references selected: ${studioBasketReferences(design).map((reference) => reference.sku).join(", ")}. They are not placed, priced in the material lines, or fit-approved because outer envelope, rails, mounting offsets, extension travel, and clearance requirements are not source-verified.`);
   if (studioBasketPlacements(design).length)
@@ -1999,6 +1978,8 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
         || (shelf.towerConnection != null && shelf.towerConnection !== "visualAligned") || shelf.capability !== "visualPlanning") return null;
       seenCornerIds.add(shelf.id);
     }
+    const { cornerShelves: _droppedCornerUnits, ...withoutCorners } = design;
+    design = withoutCorners;
     if (studioCornerDesignError(design)) return null;
     const seenBasketIds = new Set<string>();
     for (const reference of studioBasketReferences(design)) {

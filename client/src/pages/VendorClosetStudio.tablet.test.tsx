@@ -240,7 +240,7 @@ describe("Closet Studio tablet workspace", () => {
     expect(shoeBranch).toContain("illustrativePitchDeg");
   });
 
-  it("keeps the 29.5-inch pie shelf planner discoverable and supports both standalone and atomic two-wall corner plans", () => {
+  it("does not offer unpriced corner units in Closet Studio", () => {
     window.history.replaceState(null, "", "/closet");
     render(<VendorClosetStudio />);
     // Corner envelopes need a room deeper than 29.5 in, so start blank in walk-in dimensions.
@@ -249,61 +249,25 @@ describe("Closet Studio tablet workspace", () => {
 
     fireEvent.click(within(screen.getByTestId("vendor-room-overview")).getByRole("button", { name: /Right wall: empty/i }));
     openParts();
-    const corner = within(dock()).getByTestId("vendor-corner-planning-controls");
-    expect(within(corner).getByTestId("vendor-corner-planning-caveat").textContent).toMatch(/29\.5.*visual-planning envelope.*not a curved profile.*connector/i);
-    const frontRight = within(corner).getByRole("button", { name: "Highlight Front-right 90-degree corner" });
-    fireEvent.click(frontRight);
-    expect(frontRight.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf room corner" }), { target: { value: "front-right" } });
-    fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf type" }), { target: { value: "adjustable" } });
-    fireEvent.change(within(corner).getByRole("spinbutton", { name: "Corner shelf planning elevation in inches" }), { target: { value: "36" } });
-    fireEvent.click(within(corner).getByRole("button", { name: "Shelf only" }));
-    expect(within(corner).getByText(/Adjustable corner.*SKU CLOZX-CORNER-ADJ-SM10.*Front-right.*36 in/i)).toBeTruthy();
-    expect(within(corner).getByTestId("vendor-corner-plan-elevation").textContent).toMatch(/illustrative pie shelf.*conservative 29\.5.*Elevation: 36.*0\.75.*Tower alignment has not been planned/i);
-    expect(within(corner).getByText(/No incident tower to align yet.*verify assembly fit/i)).toBeTruthy();
-    fireEvent.click(within(corner).getByRole("button", { name: "Undo corner" }));
-    expect(within(corner).queryByText(/Adjustable corner.*SKU CLOZX-CORNER-ADJ-SM10/i)).toBeNull();
-
-    fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf room corner" }), { target: { value: "back-right" } });
-    fireEvent.change(within(corner).getByRole("combobox", { name: "Corner shelf type" }), { target: { value: "fixed" } });
-    fireEvent.click(within(corner).getByRole("button", { name: "Build visual corner" }));
-    expect(within(corner).getByText(/Fixed corner.*SKU CLOZX-CORNER-FIX-SM10.*Back-right.*36 in/i)).toBeTruthy();
-    expect(within(corner).getByTestId("vendor-corner-plan-elevation").textContent).toMatch(/Both incident tower previews align.*not a physical connection/i);
-    expect(within(screen.getByTestId("vendor-room-overview")).getByRole("button", { name: /Back wall: filled/i })).toBeTruthy();
-    expect(within(screen.getByTestId("vendor-room-overview")).getByRole("button", { name: /Right wall: filled/i })).toBeTruthy();
-
-    fireEvent.click(within(screen.getByTestId("vendor-phone-action-strip")).getByRole("button", { name: "Add closet parts" }));
-    expect(within(dock()).getByRole("button", { name: "Plan 29.5-inch curved corner shelf" })).toBeTruthy();
+    expect(within(dock()).queryByTestId("vendor-corner-planning-controls")).toBeNull();
+    expect(within(dock()).queryByRole("button", { name: "Plan 29.5-inch curved corner shelf" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Plan a corner/i })).toBeNull();
+    expect(screen.queryByText(/CLOzX Revolve|Continuous curved/i)).toBeNull();
 
     const scene = readFileSync(`${process.cwd()}/client/src/components/vendor/VendorClosetScene.tsx`, "utf8");
-    expect(scene).toContain("cornerShelfPlanningEnvelope: true");
-    expect(scene).toContain("illustrativePieShelf: true");
-    expect(scene).toContain("renderCompanionTower");
-    expect(scene).toContain("profileIllustrative: true");
-    expect(scene).toContain("installationFitToVerify: true");
-    expect(scene).toContain("conservative 29.5-in collision envelope");
-    expect(scene).not.toContain("cornerShelfCollisionEnvelope");
-    expect(scene).not.toContain("cornerShelfSelectionMarker");
-    expect(scene).not.toContain("cornerOutlineMat");
-    expect(scene).not.toContain("cornerEnvelopeMat");
-    expect(scene).toContain("}), boardMat);");
-    expect(scene).toContain("finish: design.finish");
+    expect(scene).not.toContain("illustrativePieShelf: true");
+    expect(scene).not.toContain("revolveIllustrative");
+    expect(scene).toContain("Corner units are not rendered");
   });
 
-  it("keeps the corner shelf planner reachable from the Parts palette without a scrolling trap", () => {
+  it("keeps the Parts palette free of corner-unit offers", () => {
     window.history.replaceState(null, "", "/closet");
     render(<VendorClosetStudio />);
     fireEvent.click(screen.getByTestId("guided-start-blank"));
 
     openParts();
-    const entry = within(dock()).getByRole("button", { name: "Plan 29.5-inch curved corner shelf" });
-    expect(entry.textContent).toMatch(/corner/i);
-    fireEvent.click(entry);
-
-    const planners = screen.getAllByTestId("vendor-corner-planning-controls");
-    expect(planners.map((planner) => planner.id)).toEqual(["vendor-corner-shelf-planner-dock"]);
-    const planner = planners[0];
-    expect(within(planner).getByRole("button", { name: "Build visual corner" })).toBeTruthy();
+    expect(within(dock()).queryByRole("button", { name: "Plan 29.5-inch curved corner shelf" })).toBeNull();
+    expect(screen.queryByTestId("vendor-corner-planning-controls")).toBeNull();
   });
 
   it("keeps a persistent available-finish dropdown visible while a Studio design is open", () => {
@@ -364,7 +328,7 @@ describe("Closet Studio tablet workspace", () => {
     expect(within(catalog).queryByRole("button", { name: /hamper/i })).toBeNull();
 
     fireEvent.change(search, { target: { value: "CLOZX-CORNER-FIX-SM10" } });
-    expect(within(catalog).getByTestId("vendor-source-part-CLOZX-CORNER-FIX-SM10").textContent).toMatch(/Fixed Corner Shelf.*Visual planning only.*not a profile, fit, or installation confirmation/i);
+    expect(within(catalog).queryByTestId("vendor-source-part-CLOZX-CORNER-FIX-SM10")).toBeNull();
     expect(catalog.textContent).toMatch(/3\/4.*TFL.*14.*placeholder/i);
   });
 });

@@ -20,10 +20,8 @@ export const CLOZX_DEFAULT_FINISH = "White Velvet";
 export const CLOZX_HARDWARE_FINISH = "Matte Nickel";
 export const CLOZX_DRAWER_BOX = catalog.drawerBox;
 export const CLOZX_PULLS = catalog.pulls;
-export const CLOZX_CORNER_UNITS = catalog.cornerUnits;
 export const CLOZX_PULL_DRILLING_NOTE = catalog.pulls.drillingNote;
 export type ClozxPullStyle = (typeof catalog.pulls.styles)[number]["id"];
-export type ClozxCornerUnitKind = keyof typeof catalog.cornerUnits extends infer K ? Exclude<K, "note"> : never;
 
 export type ClozxFinishName = (typeof catalog.colors)[number]["name"];
 export type ClozxDoorStyleId = (typeof catalog.doorStyles)[number]["id"];
@@ -194,32 +192,6 @@ function buildParts(): ClozxProduct[] {
         }));
       }
     }
-    parts.push(part({
-      sku: `CLOZX-CORNER-FIX-${color.code}`,
-      description: "Fixed Corner Shelf",
-      finish: color.name, category: "Shelves", listEachUsd: moneyFor(group, "shelf", 30),
-      depthIn: 29.5, widthIn: 29.5, heightIn: 0.75, priceGroup: group, colorCode: color.code, placeable: false,
-    }));
-    parts.push(part({
-      sku: `CLOZX-CORNER-ADJ-${color.code}`,
-      description: "Adj Corner Shelf",
-      finish: color.name, category: "Shelves", listEachUsd: moneyFor(group, "shelf", 30) - 2,
-      depthIn: 29.5, widthIn: 29.5, heightIn: 0.75, priceGroup: group, colorCode: color.code, placeable: false,
-    }));
-    parts.push(part({
-      sku: clozxCornerUnitSku(color.name, "continuousCurved"),
-      description: "Continuous curved corner shelving · placeholder SKU pending Quest dealer catalog",
-      finish: color.name, category: "Shelves", listEachUsd: moneyFor(group, "shelf", 24),
-      depthIn: catalog.cornerUnits.continuousCurved.defaultFootprintIn, widthIn: catalog.cornerUnits.continuousCurved.defaultFootprintIn, heightIn: 0.75,
-      priceGroup: group, colorCode: color.code, placeable: false,
-    }));
-    parts.push(part({
-      sku: clozxCornerUnitSku(color.name, "revolve"),
-      description: "CLOzX Revolve rotating corner unit · placeholder SKU pending Quest dealer catalog",
-      finish: color.name, category: "Accessories", listEachUsd: moneyFor(group, "accessory", 32),
-      depthIn: catalog.cornerUnits.revolve.defaultFootprintIn, widthIn: catalog.cornerUnits.revolve.defaultFootprintIn, heightIn: 36,
-      priceGroup: group, colorCode: color.code, placeable: false,
-    }));
   }
   for (const finish of catalog.hardwareFinishes) {
     for (const style of catalog.pulls.styles) {
@@ -277,17 +249,6 @@ export function clozxPublicReferenceCatalog(): ClozxPublicReference[] {
   return CLOZX_PARTS.map(({ sku, description, finish, category, listEachUsd, listPackUsd, packQty, lengthIn, thicknessIn, depthIn, widthIn, heightIn, placeable, priceGroup, pricingStatus }) => ({
     sku, description, finish, category, listEachUsd, listPackUsd, packQty, lengthIn, thicknessIn, depthIn, widthIn, heightIn, placeable, priceGroup, pricingStatus,
   })).sort((a, b) => a.category.localeCompare(b.category) || a.description.localeCompare(b.description) || a.finish.localeCompare(b.finish) || a.sku.localeCompare(b.sku));
-}
-
-export function clozxCornerSku(finish: string, mount: "fixed" | "adjustable"): string {
-  const color = clozxColor(finish);
-  return `CLOZX-CORNER-${mount === "fixed" ? "FIX" : "ADJ"}-${color.code}`;
-}
-
-export function clozxCornerUnitSku(finish: string, kind: "continuousCurved" | "revolve"): string {
-  const color = clozxColor(finish);
-  const prefix = kind === "revolve" ? catalog.cornerUnits.revolve.planningSkuPrefix : catalog.cornerUnits.continuousCurved.planningSkuPrefix;
-  return `${prefix}-${color.code}`;
 }
 
 export function clozxPullSku(finish: string, style: ClozxPullStyle): string {
