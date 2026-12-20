@@ -117,7 +117,7 @@ import { resolveDoorStyleAppearance } from "@/lib/doorStyleAppearance";
 import { isRaisedPanelFrontSurface, raisedPanelApplicationForStyle } from "@shared/raisedPanelDoorBlueprint";
 import { doorFrontTextureMapping, isFrameFreeGrainTexture, prefersSolidPaintedFace } from "@shared/doorFrontFinish";
 import { prestonCompositeSwatchWindow, prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
-import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodCanvas, photoWoodPositionUvs, photoWoodSampleInches, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
+import { drawerGrainPositionUvs, evenStainGrainCanvas, exposedCabinetSideGrain, flatGrainPositionUvs, flatStainGrainCanvas, honeyStraightGrainCanvas, FLAT_GRAIN_SAMPLE_IN, largeFacePositionUvs, largeFacePreviewUv, photoWoodCanvas, photoWoodPositionUvs, photoWoodSampleInches, pieceGrainCanvas, plainWoodMemberGrain, WOOD_LARGE_FACE_ANISOTROPY, WOOD_LARGE_FACE_WINDOW, woodPanelPieceUv, woodPanelPreviewUv, woodPanelSampleInches, type PlainWoodGrain, type WoodSampleWindow } from "@/lib/woodPanelGrain";
 import { isPaintedFinish } from "@shared/paintedFinish";
 import { attachSlopedRaisedPanel, effectiveRaisedBevelDepthIn, threeDFaceUsesRaisedPanelBevel } from "./raisedPanelBevel";
 import { disposeApplianceFrontTextureCache, isCachedApplianceFrontTexture, loadApplianceFrontTexture, microwaveBodyMaterialParams, refrigeratorBodyMaterialParams } from "./applianceFinishTint";
@@ -1133,6 +1133,20 @@ export function applyLoadedWoodPanelGrain(
     horizontal: flatStainGrainCanvas(image, "horizontal"),
   };
   const flatMaps: Partial<Record<PlainWoodGrain, THREE.Texture>> = {};
+  const honeyBoards = {
+    vertical: options?.photoWood ? honeyStraightGrainCanvas(image, "vertical") : null,
+    horizontal: options?.photoWood ? honeyStraightGrainCanvas(image, "horizontal") : null,
+  };
+  const honeyMaps: Partial<Record<PlainWoodGrain, THREE.Texture>> = {};
+  const honeyMapFor = (grain: PlainWoodGrain) => {
+    const existing = honeyMaps[grain];
+    if (existing) return existing;
+    const board = honeyBoards[grain];
+    if (!board) return null;
+    const map = configureFlatGrainMap(new THREE.CanvasTexture(board));
+    honeyMaps[grain] = map;
+    return map;
+  };
   let applied = false;
   let index = 0;
   const flatMapFor = (grain: PlainWoodGrain) => {
@@ -1254,37 +1268,36 @@ export function applyLoadedWoodPanelGrain(
     if (sideGrain && !options?.drawersOnly) {
       // The door photograph's center still contains the pantry rails. A side
       // copies none of those framed pixels. Hickory doors are pale honey boards
-      // written straight to the screen, so the carcass, end panels, fillers that
-      // missed the frame path, and every toe kick take that same honey board and
-      // the same unlit tone. Other woods keep straight grain in the panel color.
+      // written straight to the screen, so the carcass, end panels, fridge
+      // panels, upper fillers, and corner toe kicks keep straight grain (no
+      // board seams) painted in that same honey colour, with the same unlit
+      // tone. Other woods keep straight grain in the panel color.
       const direction = sideGrain;
-      const honeySide = Boolean(options?.photoWood && paleMap);
-      const map = honeySide ? paleMap : flatMapFor(direction);
+      const honeySideMap = options?.photoWood && paleMap ? honeyMapFor(direction) : null;
+      const honeySide = Boolean(honeySideMap);
+      const map = honeySideMap ?? flatMapFor(direction);
       if (!map) return;
       const salt = (index * 0.37 + mesh.position.x * 1.7 + mesh.position.y * 0.9 + mesh.position.z * 1.3) % 1;
       index += 1;
       const previousGeometry = mesh.geometry;
-      mesh.geometry = honeySide
-        ? applyPhotoWoodUv(previousGeometry, direction === "horizontal" ? "along-length" : "vertical", sample, salt, salt)
-        : applyFlatWoodUv(previousGeometry, direction, salt);
+      mesh.geometry = applyFlatWoodUv(previousGeometry, direction, salt);
       if (previousGeometry !== mesh.geometry) previousGeometry.dispose();
       const next = material.clone();
       next.map = map;
       next.userData = {
         ...material.userData,
         centerPanelGrain: true,
-        plainSideGrain: !honeySide,
-        photographWoodGrain: honeySide,
+        plainSideGrain: true,
+        ...(honeySide ? { hickoryHoneySideGrain: true } : {}),
         plainWoodGrain: direction,
         largeFaceWoodUv: false,
         usesDoorImage: false,
         usesDoorSample: false,
-        ...(honeySide ? { woodPanelSampleIn: sample } : {}),
       };
       if (honeySide) applyPhotographWoodTone(next);
       else applyCleanWoodSurface(next);
       mesh.material = next;
-      mesh.userData = { ...mesh.userData, plainSideGrain: !honeySide, usesDoorImage: false };
+      mesh.userData = { ...mesh.userData, plainSideGrain: true, usesDoorImage: false };
       applied = true;
       return;
     }
@@ -8244,7 +8257,7 @@ export function addCabinet(
       // Sides, end skins, toe kicks and the face frame sample the tighter
       // frame-free window. Door fronts keep the wider #532 window. A DLC side
       // grain tile is left on its own repeat.
-      if (woodDoorPhotograph && material.map && !material.userData?.dlcSideGrain && !material.userData?.photographWoodGrain) {
+      if (woodDoorPhotograph && material.map && !material.userData?.dlcSideGrain && !material.userData?.photographWoodGrain && !material.userData?.hickoryHoneySideGrain) {
         // Do not retarget a surface that already shows the pale board. The
         // center window of the sample is the large knot.
         const uv = largeFacePreviewUv();
