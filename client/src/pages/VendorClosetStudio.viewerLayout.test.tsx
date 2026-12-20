@@ -36,6 +36,7 @@ describe("Closet Studio viewer stays centered and at the top of the page", () =>
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
     vi.restoreAllMocks();
   });

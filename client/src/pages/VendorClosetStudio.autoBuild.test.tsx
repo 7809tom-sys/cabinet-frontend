@@ -16,6 +16,7 @@ describe("Closet Studio kids' mode, room size, auto-build and wall views", () =>
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
     vi.restoreAllMocks();
   });

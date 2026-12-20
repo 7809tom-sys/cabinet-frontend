@@ -20,11 +20,13 @@ describe("Closet Studio tablet workspace", () => {
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
   });
 
   it("keeps a wall's layout separate and exposes filled or empty status through the compact room map", () => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     render(<VendorClosetStudio />);
     fireEvent.click(screen.getByTestId("guided-start-blank"));
 

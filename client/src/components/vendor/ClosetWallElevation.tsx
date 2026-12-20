@@ -1,10 +1,11 @@
 import { closetDlShakerMembers } from "@/components/vendor/closetShakerFront";
 import {
-  STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_ROOM_HEIGHT_DEFAULT_IN, studioBasketPlacementsForWall, studioBays, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioItemHeight,
-  studioHangRailBottomAffIn, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioTowerFootprint, studioWallLength, studioWidthForWall,
+  STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_ROOM_HEIGHT_DEFAULT_IN, studioBasketPlacementsForWall, studioBayDoorBottomIn, studioBayDoorHeightIn, studioBayMountOffsetIn, studioBayOpeningFixedBottom, studioBayOpeningFixedTop, studioBays, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioItemHeight,
+  studioHangRailBottomAffIn, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioTowerFootprint, studioUprightGeometry, studioWallLength, studioWallPartitionCodes, studioWidthForWall,
   type StudioDesign, type StudioWall,
 } from "@/lib/vendorClosetStudio";
 import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_BOARD_IN, STUDIO_DECOR_SHOE_HEX, studioWallDecor, type StudioDecorBay } from "@/lib/vendorClosetDecor";
+import { studioDoorCountForWidth } from "@/lib/clozxStudioRules";
 import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex } from "@/lib/clozxCatalog";
 
 const SCALE = 6; // px per inch
@@ -145,7 +146,8 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
       {[startIn, ...columns.map((column) => column.right)].map((at, index, all) => {
         if (index === 0 && studioOmitsCornerUpright(design, wall, "start")) return null;
         if (index === all.length - 1 && studioOmitsCornerUpright(design, wall, "end")) return null;
-        return <rect key={`upright-${index}`} x={x(at)} y={y(panelTopIn)} width={UPRIGHT_IN * SCALE} height={panelIn * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />;
+        const upright = studioUprightGeometry(design, index, wall);
+        return <rect key={`upright-${index}`} data-partition-code={upright.code} x={x(at)} y={y(upright.topAffIn)} width={UPRIGHT_IN * SCALE} height={upright.heightIn * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />;
       })}
       {design.mount !== "cleat" && <g data-testid="elevation-wall-track">
         <rect x={x(startIn)} y={y(railBottomIn + 1.15)} width={Math.max(usedIn, 12) * SCALE} height={1.15 * SCALE} fill="#9aa3a8" stroke="#5f676c" strokeWidth="0.6" />
@@ -156,19 +158,24 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
         <rect x={x(startIn)} y={y(panelIn)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_CLEAT_WIDTH_IN * SCALE} fill="#cfc6b8" stroke="#8e8576" strokeWidth="0.6" />
         <text x={x(startIn)} y={y(panelIn) - 4} fontSize="9" fill="#5f676c">CLOzX wall cleat · 3.75″ · 2 RTA cams</text>
       </g>}
-      {!studioIsWallHung(design) && design.mount !== "hanging" && <g data-testid="elevation-toe-kick">
+      {studioWallPartitionCodes(design, wall).some((code) => code === "P_96") && design.mount !== "hanging" && <g data-testid="elevation-toe-kick">
         <rect x={x(startIn)} y={y(CLOZX_TOE_KICK_HEIGHT_IN)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_TOE_KICK_HEIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.6" />
         <text x={x(startIn)} y={y(0) + 12} fontSize="9" fill="#5f676c">3.75″ finished toe kick</text>
       </g>}
-      {columns.map(({ bay, left, right }, index) => <g key={bay.id} data-testid={`elevation-tower-${index + 1}`}>
-        <rect x={x(left)} y={y(panelTopIn)} width={bay.widthIn * SCALE} height={panelIn * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
-        <rect x={x(left)} y={y(bottomIn + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
-        <rect x={x(left)} y={y(topIn + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
+      {columns.map(({ bay, left, right }, index) => {
+        const bayOffset = studioBayMountOffsetIn(design, index, wall);
+        const bayBottom = studioBayOpeningFixedBottom(design, index, wall) + bayOffset;
+        const bayTop = studioBayOpeningFixedTop(design, index, wall) + bayOffset;
+        const bayHeight = studioUprightGeometry(design, index, wall).heightIn;
+        return <g key={bay.id} data-testid={`elevation-tower-${index + 1}`}>
+        <rect x={x(left)} y={y(bayOffset + bayHeight)} width={bay.widthIn * SCALE} height={bayHeight * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
+        <rect x={x(left)} y={y(bayBottom + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
+        <rect x={x(left)} y={y(bayTop + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
         {/* Presentation only: clothes, folded stacks and shoes sit behind the dimension labels. */}
         {decor && wallDecor[index] && <DecorElevation bayLeftIn={left} decor={wallDecor[index]} x={x} y={y} />}
         {bay.items.map((item) => {
           const itemHeight = studioItemHeight(item.kind);
-          const itemBottomIn = item.bottomIn + hangOffsetIn;
+          const itemBottomIn = item.bottomIn + bayOffset;
           const label = <text x={x(left + bay.widthIn / 2)} y={y(itemBottomIn + itemHeight) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(item.bottomIn)}</text>;
           if (item.kind === "rod") return <g key={item.id} data-item={item.kind}>
             <line x1={x(left) + 3} x2={x(left + bay.widthIn) - 3} y1={y(itemBottomIn)} y2={y(itemBottomIn)} stroke="#8c8f94" strokeWidth="3" strokeLinecap="round" />
@@ -192,12 +199,29 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
           }
           return <g key={item.id} data-item={item.kind}><rect x={x(left) + 1} y={y(itemBottomIn + itemHeight)} width={bay.widthIn * SCALE - 2} height={itemHeight * SCALE} fill="#e9dcc7" fillOpacity="0.7" stroke="#8e8576" strokeDasharray="4 3" strokeWidth="1" /><line x1={x(left) + 1} x2={x(left + bay.widthIn) - 1} y1={y(itemBottomIn)} y2={y(itemBottomIn + itemHeight)} stroke="#8e8576" strokeWidth="1.2" />{label}</g>;
         })}
-        {placements.filter((placement) => placement.bayId === bay.id).map((placement) => <g key={placement.id} data-item="basket"><rect x={x(left) + 2} y={y(placement.bottomIn + hangOffsetIn + placement.nominalHeightIn)} width={bay.widthIn * SCALE - 4} height={placement.nominalHeightIn * SCALE} fill={STUDIO_BASKET_LINER_PLACEHOLDER_HEX} fillOpacity="1" stroke={STUDIO_BASKET_FRAME_HEX} strokeWidth="1.6" /><text x={x(left + bay.widthIn / 2)} y={y(placement.bottomIn + hangOffsetIn + placement.nominalHeightIn) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(placement.bottomIn)}</text></g>)}
+        {placements.filter((placement) => placement.bayId === bay.id).map((placement) => <g key={placement.id} data-item="basket"><rect x={x(left) + 2} y={y(placement.bottomIn + bayOffset + placement.nominalHeightIn)} width={bay.widthIn * SCALE - 4} height={placement.nominalHeightIn * SCALE} fill={STUDIO_BASKET_LINER_PLACEHOLDER_HEX} fillOpacity="1" stroke={STUDIO_BASKET_FRAME_HEX} strokeWidth="1.6" /><text x={x(left + bay.widthIn / 2)} y={y(placement.bottomIn + bayOffset + placement.nominalHeightIn) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(placement.bottomIn)}</text></g>)}
+        {bay.doors && (() => {
+          const doorCount = studioDoorCountForWidth(bay.widthIn);
+          const doorHeight = studioBayDoorHeightIn(design, bay, index, wall);
+          const doorBottom = studioBayDoorBottomIn(design, bay, index, wall) + bayOffset;
+          const gap = doorCount === 2 ? 0.35 : 0.12;
+          const doorWidth = (bay.widthIn - gap * (doorCount - 1)) / doorCount;
+          return <g data-testid={`elevation-doors-${index + 1}`} data-door-count={doorCount}>
+            {Array.from({ length: doorCount }, (_, doorIndex) => {
+              const doorLeft = left + doorIndex * (doorWidth + gap);
+              return <g key={`door-${doorIndex}`}>
+                <rect x={x(doorLeft)} y={y(doorBottom + doorHeight)} width={doorWidth * SCALE} height={doorHeight * SCALE} fill={fill} fillOpacity="0.82" stroke="#4c291f" strokeWidth="1" />
+                <circle cx={x(doorLeft + (doorIndex === 0 && doorCount === 2 ? doorWidth - 1.4 : 1.4))} cy={y(doorBottom + doorHeight / 2)} r="1.6" fill="#c4b49a" />
+              </g>;
+            })}
+          </g>;
+        })()}
         {/* Tower width dimension */}
         <line x1={x(left)} x2={x(left + bay.widthIn)} y1={dimY} y2={dimY} stroke="#6d6458" />
         <line x1={x(left)} x2={x(left)} y1={dimY - 4} y2={dimY + 4} stroke="#6d6458" /><line x1={x(left + bay.widthIn)} x2={x(left + bay.widthIn)} y1={dimY - 4} y2={dimY + 4} stroke="#6d6458" />
         <text x={x(left + bay.widthIn / 2)} y={dimY + 15} textAnchor="middle" fontSize="11" fill="#3d362d">{inches(bay.widthIn)}{bay.stockWidthIn ? ` (cut from ${inches(bay.stockWidthIn)})` : ""}</text>
-      </g>)}
+      </g>;
+      })}
       {corners.length > 0 && null}
       {/* Total used vs wall length. A side run starts at `startIn`, and the shared-corner offset and
           the corner shelves are accounted for separately rather than reported as planning gaps. */}

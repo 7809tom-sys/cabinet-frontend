@@ -28,6 +28,7 @@ describe("Closet Studio guided flow", () => {
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
     vi.restoreAllMocks();
   });
@@ -167,6 +168,7 @@ describe("Closet Studio guided flow", () => {
     cleanup();
 
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
     render(<VendorClosetStudio />);
     runGuidedFlow({ drawers: "guided-drawers-lots", shoes: "guided-shoes-lots" });
@@ -208,6 +210,7 @@ describe("corner shelf option in the guided flow", () => {
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
     vi.restoreAllMocks();
   });

@@ -26,6 +26,7 @@ describe("Closet Studio shelf placement tool", () => {
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, "", "/closet");
   });
 

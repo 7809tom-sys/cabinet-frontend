@@ -25,7 +25,8 @@ export type DecorFolded = { leftIn: number; stackIn: number; hueIndex: number; w
  * pair rests on the shelf it belongs to wherever the shelf sits (and in either mount mode) instead
  * of at a height of its own.
  */
-export type DecorShoe = { leftIn: number; widthIn: number; hueIndex: number; heightIn: number; shelfBottomIn: number };
+export type DecorShoeStyle = "cowboy" | "slipper" | "sneaker" | "dress" | "heel";
+export type DecorShoe = { leftIn: number; widthIn: number; hueIndex: number; heightIn: number; shelfBottomIn: number; style: DecorShoeStyle };
 
 export type StudioDecorBay = {
   bayId: string;
@@ -48,6 +49,7 @@ const FOLDED_STACK_HEIGHT_IN = 6;
 const SHOE_PAIR_WIDTH_IN = 4.6;
 /** The pair's own height, in inches; placement comes from the shelf, never from this number. */
 const SHOE_PAIR_HEIGHT_IN = 2.4;
+const SHOE_STYLES: DecorShoeStyle[] = ["cowboy", "slipper", "sneaker", "dress", "heel"];
 /** Sourced shoe-board thickness; a pair rests on this board, not at a height of its own. */
 export const STUDIO_DECOR_SHOE_BOARD_IN = 0.75;
 /** Depth of an illustrative pair along the board, in inches. */
@@ -185,11 +187,12 @@ export function studioBayDecor(design: StudioDesign, bay: StudioBay, wallId: Stu
       shoes.push({
         leftIn: marginIn + index * pairWidthIn + pairWidthIn * 0.18,
         widthIn: pairWidthIn * 0.64,
-        heightIn: SHOE_PAIR_HEIGHT_IN,
+        heightIn: SHOE_STYLES[index % SHOE_STYLES.length] === "cowboy" ? 4.6 : SHOE_STYLES[index % SHOE_STYLES.length] === "heel" ? 3.4 : SHOE_PAIR_HEIGHT_IN,
         // The pair belongs to this shelf: it rides that elevation, not a fixed one, so the shoes
         // follow the shelf wherever the customer puts it and in either mount mode.
         shelfBottomIn: item.bottomIn,
         hueIndex: Math.floor(random() * 6),
+        style: SHOE_STYLES[index % SHOE_STYLES.length],
       });
     }
   }

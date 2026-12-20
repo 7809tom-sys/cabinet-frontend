@@ -5,16 +5,17 @@ import { ThreeDRendererHost } from "@/components/design/threeDRendererHost";
 import { ThreeDStartNotice } from "@/components/design/ThreeDStartNotice";
 import { useThreeDRendererRecovery } from "@/components/design/useThreeDRendererRecovery";
 import type { StudioDesign, StudioKind, StudioWall } from "@/lib/vendorClosetStudio";
-import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayAlongWallRange, studioBayCut, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalAlongIn, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCanonicalWallSpan, studioCompanionTowerTransform, studioCornerShelvesForWall, studioDrawnOmitEnds, studioFixedBottom, studioFixedTop, studioHangRailBottomAffIn, studioHardwareFinish, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioPartitionAlongWallIn, studioPartitionDepthIn, studioPullStyle, studioSnapShelfHeight, studioWallAlongFromCanonicalIn, studioWidth } from "@/lib/vendorClosetStudio";
+import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayAlongWallRange, studioBayCut, studioBayDoorBottomIn, studioBayDoorHeightIn, studioBayFixedBottom, studioBayFixedTop, studioBayFrame, studioBayMountOffsetIn, studioBayOpeningFixedBottom, studioBayOpeningFixedTop, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalAlongIn, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCanonicalWallSpan, studioCompanionTowerTransform, studioCornerShelvesForWall, studioDrawnOmitEnds, studioFixedBottom, studioFixedTop, studioHangRailBottomAffIn, studioHardwareFinish, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioPartitionAlongWallIn, studioPartitionDepthIn, studioPullStyle, studioSnapShelfHeight, studioUprightGeometry, studioWallAlongFromCanonicalIn, studioWallPartitionCodes, studioWidth, type StudioPartitionCode } from "@/lib/vendorClosetStudio";
 import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxFinishSwatchSrc } from "@/lib/clozxCatalog";
 import { studioDoorCountForWidth } from "@/lib/clozxStudioRules";
 import { createClozxCatalogFront } from "./closetDoorFront";
 import { clozxBridgeColorHex, clozxCamBridgeForFinish } from "@/lib/clozxCamBridge";
 import { CLOSET_FRAME_PADDING, closetCabinetCorners, closetFitDistance, frameClosetStudioCamera, projectClosetPoint, type ClosetAabb, type ClosetCameraFrame, type ClosetCameraView } from "./closetStudioCamera";
-import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_DEPTH_IN, STUDIO_DECOR_SHOE_HEX, studioDecorShoeRest, studioWallDecor, type StudioDecorBay } from "@/lib/vendorClosetDecor";
+import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_DEPTH_IN, STUDIO_DECOR_SHOE_HEX, studioDecorShoeRest, studioWallDecor, type DecorShoeStyle, type StudioDecorBay } from "@/lib/vendorClosetDecor";
 
 const IN = 1 / 12;
 const THICKNESS = 0.75;
+const HALL_TREE_HOOK_AFF = (bayOffset: number) => 18 + 28 + bayOffset;
 /** Feet. The wall slab's thickness and centre, which the scene has always used. */
 export const CLOSET_WALL_SLAB_THICKNESS_FT = 0.14;
 export const CLOSET_WALL_SLAB_CENTER_FT = -0.2;
@@ -28,6 +29,67 @@ export const CLOSET_WALL_GAP_TOLERANCE_FT = 0.02;
 function finishMaterials(finish: StudioDesign["finish"]) {
   const face = clozxFinishHex(finish);
   return { face, edge: face, grain: face };
+}
+
+function createDecorShoePair(style: DecorShoeStyle, widthIn: number, heightIn: number, material: THREE.Material) {
+  const group = new THREE.Group();
+  const add = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w * IN, h * IN, d * IN), material);
+    mesh.position.set(x * IN, y * IN, z * IN);
+    mesh.rotation.x = rx;
+    mesh.castShadow = false; mesh.receiveShadow = false;
+    group.add(mesh);
+    return mesh;
+  };
+  for (const side of [-1, 1] as const) {
+    const x = side * widthIn * 0.22;
+    if (style === "cowboy") {
+      add(widthIn * 0.38, heightIn * 0.28, 7.4, x, heightIn * 0.14, 0.4);
+      add(widthIn * 0.32, heightIn * 0.72, 3.2, x, heightIn * 0.52, -1.6);
+    } else if (style === "heel") {
+      add(widthIn * 0.34, heightIn * 0.22, 6.6, x, heightIn * 0.18, 0.6);
+      add(widthIn * 0.12, heightIn * 0.7, 0.7, x, heightIn * 0.4, -2.4);
+    } else if (style === "slipper") {
+      add(widthIn * 0.4, heightIn * 0.42, 6.8, x, heightIn * 0.22, 0.2);
+    } else if (style === "dress") {
+      add(widthIn * 0.36, heightIn * 0.32, 7.6, x, heightIn * 0.16, 0.3);
+      add(widthIn * 0.3, heightIn * 0.28, 2.4, x, heightIn * 0.38, -1.8);
+    } else {
+      add(widthIn * 0.4, heightIn * 0.38, 7.2, x, heightIn * 0.2, 0.2);
+      add(widthIn * 0.34, heightIn * 0.22, 2.6, x, heightIn * 0.42, -1.4);
+    }
+  }
+  group.userData = { realisticShoePair: true, shoeStyle: style };
+  return group;
+}
+
+function addPantryProp(parent: THREE.Object3D, kind: "can" | "box" | "coffee" | "slowcooker", xIn: number, yIn: number, zIn: number) {
+  const group = new THREE.Group();
+  if (kind === "can") {
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(1.3 * IN, 1.3 * IN, 4.2 * IN, 16), new THREE.MeshStandardMaterial({ color: 0xc45c3e, roughness: 0.45, metalness: 0.2 }));
+    can.position.y = 2.1 * IN;
+    group.add(can);
+  } else if (kind === "box") {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(4.2 * IN, 5.4 * IN, 2.4 * IN), new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.7 }));
+    box.position.y = 2.7 * IN;
+    group.add(box);
+  } else if (kind === "coffee") {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(6.5 * IN, 8 * IN, 6 * IN), new THREE.MeshStandardMaterial({ color: 0x2c2c2c, roughness: 0.4 }));
+    body.position.y = 4 * IN;
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(1.8 * IN, 2 * IN, 3.2 * IN, 14), new THREE.MeshStandardMaterial({ color: 0x8aa0a8, roughness: 0.2, metalness: 0.3 }));
+    pot.position.set(0, 2.2 * IN, 2.4 * IN);
+    group.add(body, pot);
+  } else {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(4.2 * IN, 4.4 * IN, 5.2 * IN, 18), new THREE.MeshStandardMaterial({ color: 0x4d5a52, roughness: 0.35, metalness: 0.15 }));
+    pot.position.y = 2.6 * IN;
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(4.3 * IN, 4.3 * IN, 0.5 * IN, 18), new THREE.MeshStandardMaterial({ color: 0x2f3833, roughness: 0.3 }));
+    lid.position.y = 5.3 * IN;
+    group.add(pot, lid);
+  }
+  group.position.set(xIn * IN, yIn * IN, zIn * IN);
+  group.userData = { pantryProp: true, pantryKind: kind, decorOnly: true };
+  parent.add(group);
+  return group;
 }
 
 function woodTexture(finish: StudioDesign["finish"]) {
@@ -112,7 +174,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
   onMoveShelf?: (bayIndex: number, itemId: string, bottomIn: number) => void;
   onMovePartition?: (partitionIndex: number, alongWallIn: number, stepIn: 1 | 3) => void;
   onSplitBay?: (bayIndex: number, alongBayIn: number, stepIn: 1 | 3) => void;
-  onDropPartition?: (alongWallIn: number, stepIn: 1 | 3) => void;
+  onDropPartition?: (alongWallIn: number, stepIn: 1 | 3, partitionCode?: StudioPartitionCode) => void;
   onError: (message: string) => void;
 }) {
   const mount = useRef<HTMLDivElement>(null);
@@ -234,6 +296,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
     const fixedTop = studioFixedTop(design);
     const depth = studioPartitionDepthIn(design);
     const pantryMode = design.mode === "pantry";
+    const wallCodes = studioWallPartitionCodes(design, design.wall);
     const decorVisibleNow = decorVisible && !pantryMode;
     // Decoration is built from a handful of shared geometries and materials, created once per scene
     // render, so adding clothes never allocates a material per garment and never rebuilds the scene.
@@ -339,11 +402,9 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
         }
         for (const pair of [0, 1]) {
           const rest = studioDecorShoeRest(shoe, bayWidthIn, pair);
-          const piece = new THREE.Mesh(hangerBarGeometry, decorShoe[shoe.hueIndex % decorShoe.length]);
-          piece.scale.set(shoe.widthIn * 0.46 * IN, shoe.heightIn * IN, STUDIO_DECOR_SHOE_DEPTH_IN * IN);
+          const piece = createDecorShoePair(shoe.style ?? "sneaker", shoe.widthIn, shoe.heightIn, decorShoe[shoe.hueIndex % decorShoe.length]);
           piece.position.set(rest.offsetFromBayCenterIn * IN, rest.aboveShelfBottomIn * IN, -rest.behindFrontEdgeIn * IN);
-          piece.castShadow = false; piece.receiveShadow = false;
-          piece.userData = { decorKind: "shoe", decorOnly: true, shelfBottomIn: shoe.shelfBottomIn, illustrativePitchDeg: rest.pitchDeg, restsOnShoeShelf: true };
+          piece.userData = { ...piece.userData, decorKind: "shoe", decorOnly: true, shelfBottomIn: shoe.shelfBottomIn, illustrativePitchDeg: rest.pitchDeg, restsOnShoeShelf: true, shoeStyle: shoe.style };
           shelf.decorGroup.add(piece);
         }
       }
@@ -372,19 +433,24 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       const shelfTrail = index === design.bays.length - 1 && omitWallEnd ? 0.75 : 0;
       const shelfWidth = bay.widthIn + (index === 0 && omitWallStart ? 0.75 : 0) + shelfTrail;
       const shelfMid = cx + (shelfTrail - shelfLeadIn) / 2 * Math.sign(localAlong(bayRightAlong) - localAlong(bayLeftAlong) || 1);
+      const bayFrame = studioBayFrame(design, index, design.wall);
+      const bayOffset = studioBayMountOffsetIn(design, index, design.wall);
+      const bayFixedBottom = studioBayOpeningFixedBottom(design, index, design.wall);
+      const bayFixedTop = studioBayOpeningFixedTop(design, index, design.wall);
       if (!(index === 0 && omitWallStart)) {
         const startAlong = studioPartitionAlongWallIn(design, design.wall, index) ?? bayLeftAlong - 0.75;
-        box(0.75, panelHeight, depth, localAlong(startAlong + 0.375), panelY, depth / 2, boardMat);
+        const upright = studioUprightGeometry(design, index, design.wall);
+        box(0.75, upright.heightIn, depth, localAlong(startAlong + 0.375), upright.bottomAffIn + upright.heightIn / 2, depth / 2, boardMat);
       }
-      box(shelfWidth, 0.75, depth, shelfMid, fixedBottom + 0.375 + (studioMountOffsetIn(design)), depth / 2, boardMat);
-      box(shelfWidth, 0.75, depth, shelfMid, fixedTop + 0.375 + (studioMountOffsetIn(design)), depth / 2, boardMat);
+      box(shelfWidth, 0.75, depth, shelfMid, bayFixedBottom + 0.375 + bayOffset, depth / 2, boardMat);
+      box(shelfWidth, 0.75, depth, shelfMid, bayFixedTop + 0.375 + bayOffset, depth / 2, boardMat);
       // Field-cut authority covers straight fixed/adjustable shelves only; no shortened cleat is implied.
       if (!studioBayCut(bay)) {
-        const cleat = box(bay.widthIn, 5.5, 0.75, cx, panelHeight - 3 + (studioMountOffsetIn(design)), -0.14, edgeMat);
+        const cleat = box(bay.widthIn, 5.5, 0.75, cx, bayFrame.heightIn - 3 + bayOffset, -0.14, edgeMat);
         cleat.userData = { realSkuReference: true, hardwareShapeIllustrative: true };
       }
       for (const item of bay.items) {
-        const bottom = item.bottomIn + (studioMountOffsetIn(design));
+        const bottom = item.bottomIn + bayOffset;
         if (item.kind === "shelf") box(shelfWidth, 0.75, depth, shelfMid, bottom + 0.375, depth / 2, boardMat);
         else if (item.kind === "shoe") {
           // The front low edge stays at the selected elevation. This owner-approved pitch is illustrative, not a supplier fit/attachment claim.
@@ -460,30 +526,58 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       }
       if (bay.doors) {
         const doorCount = studioDoorCountForWidth(bay.widthIn);
-        const doorHeight = Math.max(8, studioFixedTop(design) - studioFixedBottom(design) - 0.2);
-        const doorWidth = (bay.widthIn - 0.2) / doorCount;
+        const doorHeight = Math.max(8, studioBayDoorHeightIn(design, bay, index) - 0.2);
+        const doorBottom = studioBayDoorBottomIn(design, bay, index);
+        const gap = doorCount === 2 ? 0.35 : 0.12;
+        const doorWidth = (bay.widthIn - 0.2 - gap * (doorCount - 1)) / doorCount;
         for (let doorIndex = 0; doorIndex < doorCount; doorIndex++) {
           const door = createClozxCatalogFront(doorWidth, doorHeight, palette.face, design.doorStyle, "door");
-          const doorX = bayLeftIn + doorWidth / 2 + doorIndex * doorWidth;
-          door.position.set(doorX * IN, (studioFixedBottom(design) + doorHeight / 2 + studioMountOffsetIn(design)) * IN, (depth + 0.4) * IN);
-          door.userData = { ...door.userData, closetDoor: true, doorCount, hinge: doorCount === 1 ? (bay.doorHinge ?? "left") : (doorIndex === 0 ? "left" : "right"), closetGrain: "vertical" };
+          const doorX = bayLeftIn + doorWidth / 2 + doorIndex * (doorWidth + gap);
+          door.position.set(doorX * IN, (doorBottom + doorHeight / 2 + bayOffset) * IN, (depth + 0.4) * IN);
+          door.userData = { ...door.userData, closetDoor: true, doorCount, hinge: doorCount === 1 ? (bay.doorHinge ?? "left") : (doorIndex === 0 ? "left" : "right"), closetGrain: "vertical", doorHeightIn: doorHeight, doorBottomIn: doorBottom };
           activeTowerParts.add(door);
+          if (studioPullStyle(design) !== "handleless") {
+            const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, Math.min(4.2, doorWidth * 0.28) * IN, 12), metalMat);
+            pull.rotation.z = Math.PI / 2;
+            const pullX = doorCount === 1
+              ? doorX + ((bay.doorHinge ?? "left") === "left" ? doorWidth * 0.32 : -doorWidth * 0.32)
+              : doorX + (doorIndex === 0 ? doorWidth * 0.32 : -doorWidth * 0.32);
+            pull.position.set(pullX * IN, (doorBottom + doorHeight / 2 + bayOffset) * IN, (depth + 0.55) * IN);
+            pull.userData = { closetPull: true, closetDoorPull: true, hardwareFinish };
+            activeTowerParts.add(pull);
+          }
         }
+      }
+      if (bay.layoutRole === "hallTree") {
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.7 * IN, 0.08 * IN, 8, 16, Math.PI), metalMat);
+        hook.position.set(cx * IN, (HALL_TREE_HOOK_AFF(bayOffset)) * IN, 1.1 * IN);
+        hook.rotation.x = Math.PI / 2;
+        hook.userData = { hallTreeHook: true, noHangingRod: true };
+        activeTowerParts.add(hook);
+      }
+      if (pantryMode) {
+        const shelfItems = bay.items.filter((item) => item.kind === "shelf");
+        shelfItems.slice(0, 3).forEach((item, propIndex) => {
+          const kinds = ["can", "box", "coffee", "slowcooker"] as const;
+          addPantryProp(activeTowerParts, kinds[(index + propIndex) % kinds.length], cx + (propIndex - 1) * 3, item.bottomIn + 0.75 + bayOffset, depth * 0.45);
+        });
+        if (!shelfItems.length) addPantryProp(activeTowerParts, index % 2 ? "coffee" : "slowcooker", cx, bayFixedBottom + 1 + bayOffset, depth * 0.45);
       }
       if (index === selectedBay) {
         const trim = box(bay.widthIn + 1.2, 0.18, 0.18, cx, 0.05, depth + 1, brass);
         trim.userData = { selectionMarker: true };
-        box(bay.widthIn, panelHeight - 5, 0.1, cx, panelHeight / 2 + (studioMountOffsetIn(design)), depth + 0.4, hintMat);
+        box(bay.widthIn, bayFrame.heightIn - 5, 0.1, cx, bayOffset + bayFrame.heightIn / 2, depth + 0.4, hintMat);
       }
-      const hit = new THREE.Mesh(new THREE.BoxGeometry(bay.widthIn * IN, (panelHeight - 7) * IN, 0.05), hitMat);
-      hit.position.set(cx * IN, (panelHeight / 2 + (studioMountOffsetIn(design))) * IN, (depth + 0.7) * IN);
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(bay.widthIn * IN, Math.max(8, bayFrame.heightIn - 7) * IN, 0.05), hitMat);
+      hit.position.set(cx * IN, (bayOffset + bayFrame.heightIn / 2) * IN, (depth + 0.7) * IN);
       hit.userData.bayIndex = index;
       targets.push(hit); activeTowerParts.add(hit);
       cursor += bay.widthIn + 0.75;
     }
     if (design.bays.length && !omitWallEnd) {
       const endAlong = studioPartitionAlongWallIn(design, design.wall, design.bays.length) ?? 0;
-      box(0.75, panelHeight, depth, localAlong(endAlong + 0.375), panelY, depth / 2, boardMat);
+      const upright = studioUprightGeometry(design, design.bays.length, design.wall);
+      box(0.75, upright.heightIn, depth, localAlong(endAlong + 0.375), upright.bottomAffIn + upright.heightIn / 2, depth / 2, boardMat);
     }
     for (let partitionIndex = 0; design.bays.length && partitionIndex <= design.bays.length; partitionIndex++) {
       if (partitionIndex === 0 && omitWallStart) continue;
@@ -491,12 +585,14 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       const along = studioPartitionAlongWallIn(design, design.wall, partitionIndex);
       if (along == null) continue;
       const px = localAlong(along + 0.375);
+      const upright = studioUprightGeometry(design, partitionIndex, design.wall);
+      const uprightY = upright.bottomAffIn + upright.heightIn / 2;
       if (selectedPartition === partitionIndex) {
-        const highlight = box(0.95, panelHeight + 0.4, depth + 0.2, px, panelY, depth / 2, brass);
-        highlight.userData = { selectedPartition: partitionIndex };
+        const highlight = box(0.95, upright.heightIn + 0.4, depth + 0.2, px, uprightY, depth / 2, brass);
+        highlight.userData = { selectedPartition: partitionIndex, partitionCode: upright.code };
       }
-      const partitionHit = new THREE.Mesh(new THREE.BoxGeometry(3.4 * IN, panelHeight * IN, 0.7 * IN), hitMat);
-      partitionHit.position.set(px * IN, panelY * IN, (depth + 0.95) * IN);
+      const partitionHit = new THREE.Mesh(new THREE.BoxGeometry(3.4 * IN, upright.heightIn * IN, 0.7 * IN), hitMat);
+      partitionHit.position.set(px * IN, uprightY * IN, (depth + 0.95) * IN);
       partitionHit.userData = { partitionIndex };
       targets.push(partitionHit); activeTowerParts.add(partitionHit);
     }
@@ -537,7 +633,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
         addPanelHangers(activeTowerParts, localAlong(along + 0.375));
       }
     }
-    if (design.bays.length && !studioIsWallHung(design) && design.mount !== "hanging") {
+    if (design.bays.length && wallCodes.some((code) => code === "P_96") && design.mount !== "hanging") {
       const first = studioBayAlongWallRange(design, design.wall, 0);
       const last = studioBayAlongWallRange(design, design.wall, design.bays.length - 1);
       const toeLeft = Math.min(localAlong(first?.startIn ?? 0), localAlong(last?.endIn ?? cursor));
@@ -567,13 +663,12 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       };
       const companionOffsetX = studioCanonicalTowerOffset(design, wallId).x;
       const companionLocal = (alongIn: number) => studioCanonicalAlongIn(design, wallId, alongIn) - companionOffsetX;
-      const panelYCompanion = panelHeight / 2 + (studioMountOffsetIn(design));
-      const shelfY = (value: number) => value + 0.375 + (studioMountOffsetIn(design));
       const omitStart = studioOmitsCornerUpright(design, wallId, "start");
       const omitEnd = studioOmitsCornerUpright(design, wallId, "end");
       if (!omitStart) {
         const startAlong = studioPartitionAlongWallIn(design, wallId, 0) ?? 0;
-        add(0.75, panelHeight, depth, companionLocal(startAlong + 0.375), panelYCompanion, depth / 2);
+        const upright = studioUprightGeometry(design, 0, wallId);
+        add(0.75, upright.heightIn, depth, companionLocal(startAlong + 0.375), upright.bottomAffIn + upright.heightIn / 2, depth / 2);
       }
       bays.forEach((bay, index) => {
         const range = studioBayAlongWallRange(design, wallId, index);
@@ -581,17 +676,21 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
         const shelfLeadIn = index === 0 && omitStart ? 0 : 0.75;
         const shelfTrail = index === bays.length - 1 && omitEnd ? 0.75 : 0;
         const shelfWidth = bay.widthIn + (index === 0 && omitStart ? 0.75 : 0) + shelfTrail;
-        add(shelfWidth, 0.75, depth, mid, shelfY(fixedBottom), depth / 2);
-        add(shelfWidth, 0.75, depth, mid, shelfY(fixedTop), depth / 2);
+        const bayOffset = studioBayMountOffsetIn(design, index, wallId);
+        const shelfY = (value: number) => value + 0.375 + bayOffset;
+        add(shelfWidth, 0.75, depth, mid, shelfY(studioBayOpeningFixedBottom(design, index, wallId)), depth / 2);
+        add(shelfWidth, 0.75, depth, mid, shelfY(studioBayOpeningFixedTop(design, index, wallId)), depth / 2);
         for (const item of bay.items) if (item.kind === "shelf") add(shelfWidth, 0.75, depth, mid, shelfY(item.bottomIn), depth / 2);
         if (index < bays.length - 1) {
           const along = studioPartitionAlongWallIn(design, wallId, index + 1);
-          if (along != null) add(0.75, panelHeight, depth, companionLocal(along + 0.375), panelYCompanion, depth / 2);
+          const upright = studioUprightGeometry(design, index + 1, wallId);
+          if (along != null) add(0.75, upright.heightIn, depth, companionLocal(along + 0.375), upright.bottomAffIn + upright.heightIn / 2, depth / 2);
         }
       });
       if (!omitEnd) {
         const endAlong = studioPartitionAlongWallIn(design, wallId, bays.length) ?? 0;
-        add(0.75, panelHeight, depth, companionLocal(endAlong + 0.375), panelYCompanion, depth / 2);
+        const upright = studioUprightGeometry(design, bays.length, wallId);
+        add(0.75, upright.heightIn, depth, companionLocal(endAlong + 0.375), upright.bottomAffIn + upright.heightIn / 2, depth / 2);
       }
       const companionWall = studioCanonicalWallSpan(design, wallId);
       const wallMesh = new THREE.Mesh(
@@ -766,7 +865,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       point.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(point, camera);
       const hit = ray.intersectObjects(targets, false).find((entry) => entry.object.userData.bayIndex != null);
-      return hit ? { index: hit.object.userData.bayIndex as number, height: hit.point.y / IN - (studioMountOffsetIn(design)) } : null;
+      return hit ? { index: hit.object.userData.bayIndex as number, height: hit.point.y / IN - studioBayMountOffsetIn(design, hit.object.userData.bayIndex as number) } : null;
     };
     let partitionGesture = false;
     const pickPartition = (clientX: number, clientY: number) => {
@@ -813,7 +912,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       const travel = (planeZ - camera.position.z) / (direction.z || 1e-6);
       if (!Number.isFinite(travel) || travel <= 0) return null;
       const worldY = camera.position.y + direction.y * travel;
-      const rawIn = worldY / IN - (studioMountOffsetIn(design)) - THICKNESS;
+      const rawIn = worldY / IN - studioBayMountOffsetIn(design, hit.index) - THICKNESS;
       return { index: hit.index, bottomIn: studioSnapShelfHeight(design, rawIn) };
     };
     const partitionAlong = (clientX: number, clientY: number) => {
@@ -901,12 +1000,14 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
     const onDrop = (event: DragEvent) => {
       const value = event.dataTransfer?.getData("application/x-vendor-closet-part");
       const basketSku = value?.startsWith("basket:") ? value.slice("basket:".length) : "";
-      if (!basketSku && value !== "partition" && !["shelf", "rod", "drawer", "shoe"].includes(value ?? "")) return;
+      const partitionDrop = value === "partition" || Boolean(value?.startsWith("partition:"));
+      if (!basketSku && !partitionDrop && !["shelf", "rod", "drawer", "shoe"].includes(value ?? "")) return;
       event.preventDefault();
-      if (value === "partition") {
+      if (partitionDrop) {
         const along = partitionAlong(event.clientX, event.clientY);
         if (along == null) { handlers.current.onError("Drop the partition inside an existing bay so the span splits in place."); return; }
-        handlers.current.onDropPartition?.(along, event.shiftKey ? 1 : 3);
+        const code = value?.startsWith("partition:") ? value.slice("partition:".length) as StudioPartitionCode : undefined;
+        handlers.current.onDropPartition?.(along, event.shiftKey ? 1 : 3, code);
         return;
       }
       const hit = pick(event.clientX, event.clientY);

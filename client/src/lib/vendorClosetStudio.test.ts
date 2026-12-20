@@ -535,10 +535,11 @@ describe("Closet Studio room height and auto-build", () => {
     expect(countKind(pantry, "shelf")).toBeGreaterThanOrEqual(8);
 
     const mudroom = room("mudroom", 120, 24).design;
-    expect(countKind(mudroom, "shoe")).toBe(4);
-    expect(placedItems(mudroom).filter(({ item }) => item.kind === "rod").map(({ item }) => item.bottomIn)).toEqual([60, 60]);
-    expect(placedItems(mudroom).some(({ item }) => item.kind === "shelf" && item.bottomIn >= 70)).toBe(true);
-    expect(placedItems(mudroom).filter(({ item }) => item.kind === "shoe").every(({ item }) => item.bottomIn < 40)).toBe(true);
+    expect(mudroom.bays.some((bay) => bay.layoutRole === "hallTree")).toBe(true);
+    expect(mudroom.bays.some((bay) => bay.layoutRole === "coatCloset")).toBe(true);
+    expect(placedItems(mudroom).some(({ item }) => item.kind === "rod")).toBe(true);
+    expect(placedItems(mudroom).some(({ item }) => item.kind === "drawer")).toBe(true);
+    expect(countKind(mudroom, "shoe")).toBe(0);
 
     const kids = room("kids", 120, 24).design;
     expect(kids.mode).toBe("kids");
