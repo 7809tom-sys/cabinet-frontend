@@ -220,6 +220,18 @@ function buildParts(): ClozxProduct[] {
     sku: "CLOZX-WALL-TRACK-CAP", description: "Wall track cover cap", finish: "Aluminum", category: "Hardware",
     listEachUsd: 12, depthIn: 1, widthIn: 96, heightIn: 1, priceGroup: "hardware", placeable: false,
   }));
+  for (const [slug, finish] of [
+    ["WHITE", "White"], ["LT-SILVER", "Lt. Silver"], ["GRAY", "Gray"], ["ALMOND", "Almond"],
+    ["BROWN", "Brown"], ["BLACK", "Black"], ["DARK-SILVER", "Dark Silver"],
+  ] as const) {
+    parts.push(part({
+      sku: `CLOZX-BRIDGE-H-14-${slug}`,
+      description: `14" H-channel Corner Bridge · ${finish} · Confirm with Quest dealer quote`,
+      finish, category: "Hardware",
+      listEachUsd: 0, depthIn: CLOZX_STANDARD_DEPTH_IN, widthIn: 1.15, heightIn: 1.05,
+      priceGroup: "hardware", placeable: false,
+    }));
+  }
   for (const [height, widths] of [[6, [18, 24, 30]], [11, [18, 24, 30]], [17, [18, 24, 30]]] as const) {
     for (const width of widths) {
       parts.push(part({

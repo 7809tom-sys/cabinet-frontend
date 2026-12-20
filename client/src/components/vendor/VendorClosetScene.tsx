@@ -5,8 +5,9 @@ import { ThreeDRendererHost } from "@/components/design/threeDRendererHost";
 import { ThreeDStartNotice } from "@/components/design/ThreeDStartNotice";
 import { useThreeDRendererRecovery } from "@/components/design/useThreeDRendererRecovery";
 import type { StudioDesign, StudioKind, StudioWall } from "@/lib/vendorClosetStudio";
-import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayCut, studioBays, studioCanonicalCornerShelf, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCompanionTowerTransform, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioHardwareFinish, studioMountOffsetIn, studioPanelHeight, studioPullStyle, studioSnapShelfHeight, studioWidth } from "@/lib/vendorClosetStudio";
+import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayCut, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCompanionTowerTransform, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioHardwareFinish, studioMountOffsetIn, studioPanelHeight, studioPullStyle, studioSnapShelfHeight, studioWidth } from "@/lib/vendorClosetStudio";
 import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxFinishSwatchSrc, clozxHangRailBottomIn } from "@/lib/clozxCatalog";
+import { clozxBridgeColorHex, clozxCamBridgeForFinish } from "@/lib/clozxCamBridge";
 import { CLOSET_FRAME_PADDING, closetCabinetCorners, closetFitDistance, frameClosetStudioCamera, projectClosetPoint, type ClosetAabb, type ClosetCameraFrame, type ClosetCameraView } from "./closetStudioCamera";
 import { createClosetDlShakerFront } from "./closetShakerFront";
 import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_DEPTH_IN, STUDIO_DECOR_SHOE_HEX, studioDecorShoeRest, studioWallDecor, type StudioDecorBay } from "@/lib/vendorClosetDecor";
@@ -32,6 +33,31 @@ function woodTexture(finish: StudioDesign["finish"]) {
   const texture = new THREE.TextureLoader().load(clozxFinishSwatchSrc(finish));
   texture.colorSpace = THREE.SRGBColorSpace; texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 4; return texture;
+}
+
+/** Extruded H-channel: two 3/4" shelf pockets joined by a center web, length along +X. */
+function createBridgeHChannelGeometry(lengthIn: number) {
+  const shape = new THREE.Shape();
+  const outer = 0.72;
+  const lip = 0.14;
+  const pocket = 0.4;
+  shape.moveTo(-outer, -pocket - lip);
+  shape.lineTo(outer, -pocket - lip);
+  shape.lineTo(outer, -pocket);
+  shape.lineTo(lip, -pocket);
+  shape.lineTo(lip, pocket);
+  shape.lineTo(outer, pocket);
+  shape.lineTo(outer, pocket + lip);
+  shape.lineTo(-outer, pocket + lip);
+  shape.lineTo(-outer, pocket);
+  shape.lineTo(-lip, pocket);
+  shape.lineTo(-lip, -pocket);
+  shape.lineTo(-outer, -pocket);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: lengthIn * IN, bevelEnabled: false, curveSegments: 1 });
+  geometry.translate(0, 0, -lengthIn * IN / 2);
+  geometry.rotateY(Math.PI / 2);
+  return geometry;
 }
 
 /**
@@ -97,7 +123,9 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     scene.background = new THREE.Color("#e9e5db");
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 130);
     const visibleCornerShelves = studioCornerShelvesForWall(design);
-    const hasCornerPlanning = visibleCornerShelves.length > 0;
+    const bridgedCorners = studioBridgedCorners(design).filter((corner) => corner.wallIds.includes(design.wall));
+    const companionWalls = studioBridgedCompanionWalls(design, design.wall);
+    const hasCornerPlanning = visibleCornerShelves.length > 0 || bridgedCorners.length > 0;
     const towerWidth = studioWidth(design) * IN;
     const w = hasCornerPlanning ? design.wallWidthIn * IN : towerWidth;
     const roomDepth = hasCornerPlanning ? design.roomDepthIn * IN : Math.max(4, 14 * IN + 3);
@@ -173,19 +201,18 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     const parts = new THREE.Group(); scene.add(parts);
     // Every wall is built in the same canonical frame: the run lies along +X with its board face
     // toward the camera. `activeTowerParts` is the active wall; `companion` holds the neighbouring
-    // wall towers that a corner shelf brings into view.
+    // wall towers that a bridged 90° corner brings into view.
     const activeTowerParts = new THREE.Group(); parts.add(activeTowerParts);
     const companion = new THREE.Group(); parts.add(companion);
+    const bridgeGroup = new THREE.Group(); parts.add(bridgeGroup);
+    const bridgeColors = clozxCamBridgeForFinish(design.finish);
+    const bridgeMat = new THREE.MeshStandardMaterial({ color: clozxBridgeColorHex(bridgeColors.bridgeColor), roughness: 0.28, metalness: 0.48 });
+    bridgeMat.userData = { clozxBridgeFinish: true, bridgeColor: bridgeColors.bridgeColor, camColor: bridgeColors.camColor };
     const targets: THREE.Mesh[] = [];
     const box = (width: number, height: number, depth: number, x: number, y: number, z: number, mat: THREE.Material) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(width * IN, height * IN, depth * IN), mat);
       mesh.position.set(x * IN, y * IN, z * IN);
       mesh.castShadow = false; mesh.receiveShadow = false; activeTowerParts.add(mesh); return mesh;
-    };
-    const worldBox = (width: number, height: number, depth: number, x: number, y: number, z: number, mat: THREE.Material) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width * IN, height * IN, depth * IN), mat);
-      mesh.position.set(x * IN, y * IN, z * IN);
-      mesh.castShadow = false; mesh.receiveShadow = false; companion.add(mesh); return mesh;
     };
     const panelHeight = studioPanelHeight(design);
     const fixedBottom = studioFixedBottom(design);
@@ -430,23 +457,31 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
       // The neighbour's boards are built in its own canonical frame, already in room coordinates, so
       // this only brings that frame into the active wall's view. Rotating it with `studioWallFrame`
       // again would transform it twice and lift it off the wall.
+      const group = new THREE.Group();
       const transform = studioCompanionTowerTransform(design, wallId, design.wall);
-      companion.position.set(transform.x * IN, 0, transform.z * IN);
-      companion.rotation.y = transform.rotationY;
+      group.position.set(transform.x * IN, 0, transform.z * IN);
+      group.rotation.y = transform.rotationY;
+      const add = (width: number, height: number, depthIn: number, x: number, y: number, z: number) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width * IN, height * IN, depthIn * IN), boardMat);
+        mesh.position.set(x * IN, y * IN, z * IN);
+        mesh.castShadow = false; mesh.receiveShadow = false; group.add(mesh); return mesh;
+      };
       let cursorIn = run.xMin;
       const panelY = panelHeight / 2 + (studioMountOffsetIn(design));
       const shelfY = (value: number) => value + 0.375 + (studioMountOffsetIn(design));
-      const upright = (position: number) => worldBox(0.75, panelHeight, depth, position + 0.375, panelY, depth / 2, boardMat);
+      const upright = (position: number) => add(0.75, panelHeight, depth, position + 0.375, panelY, depth / 2);
       upright(cursorIn);
       for (const bay of bays) {
         const mid = cursorIn + 0.75 + bay.widthIn / 2;
-        worldBox(bay.widthIn, 0.75, depth, mid, shelfY(fixedBottom), depth / 2, boardMat);
-        worldBox(bay.widthIn, 0.75, depth, mid, shelfY(fixedTop), depth / 2, boardMat);
+        add(bay.widthIn, 0.75, depth, mid, shelfY(fixedBottom), depth / 2);
+        add(bay.widthIn, 0.75, depth, mid, shelfY(fixedTop), depth / 2);
+        for (const item of bay.items) if (item.kind === "shelf") add(bay.widthIn, 0.75, depth, mid, shelfY(item.bottomIn), depth / 2);
         cursorIn += bay.widthIn + 0.75;
       }
       // The trailing upright closes the run at the same width the active tower has. Placing it one
       // bay-pitch short drew it over the last bay's edge and left the run 0.75 in narrow.
       upright(cursorIn);
+      companion.add(group);
     };
     // The active run is drawn in the canonical frame for every wall, so it is never rotated into the
     // room here: `studioCanonicalTowerFootprint` already places it in room coordinates. Only offset
@@ -455,6 +490,28 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     const activeOffset = studioCanonicalTowerOffset(design, design.wall);
     activeTowerParts.position.set(activeOffset.x * IN, 0, activeOffset.z * IN);
     // Corner units are not rendered: Quest has not published a price for them.
+    for (const wallId of companionWalls) renderCompanionTower(wallId);
+    for (const corner of bridgedCorners) {
+      const seam = studioBridgeSeam(design, corner);
+      if (!seam) continue;
+      const start = studioCanonicalPoint(design, { x: seam.x1, z: seam.z1 }, design.wall);
+      const end = studioCanonicalPoint(design, { x: seam.x2, z: seam.z2 }, design.wall);
+      const dx = end.x - start.x;
+      const dz = end.z - start.z;
+      const lengthIn = Math.hypot(dx, dz) || corner.depthIn;
+      for (const elevationIn of corner.elevationsIn) {
+        const geometry = createBridgeHChannelGeometry(lengthIn);
+        const mesh = new THREE.Mesh(geometry, bridgeMat);
+        mesh.position.set(((start.x + end.x) / 2) * IN, (elevationIn + 0.375 + studioMountOffsetIn(design)) * IN, ((start.z + end.z) / 2) * IN);
+        mesh.rotation.y = Math.atan2(dz, dx);
+        mesh.castShadow = false; mesh.receiveShadow = false;
+        mesh.userData = {
+          clozxBridgeConnector: true, seatedOnShelf: true, cornerId: corner.cornerId, elevationIn,
+          bridgeColor: corner.bridgeColor, camColor: corner.camColor, lengthIn, depthIn: corner.depthIn,
+        };
+        bridgeGroup.add(mesh);
+      }
+    }
     parts.updateMatrixWorld(true);
     const cabinetBounds = new THREE.Box3().setFromObject(activeTowerParts);
     if (cabinetBounds.isEmpty() || !Number.isFinite(cabinetBounds.min.x)) {
@@ -468,6 +525,9 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
      */
     const companionBounds = new THREE.Box3().setFromObject(companion);
     const hasCompanion = !companionBounds.isEmpty();
+    if (hasCompanion) cabinetBounds.union(companionBounds);
+    const bridgeBounds = new THREE.Box3().setFromObject(bridgeGroup);
+    if (!bridgeBounds.isEmpty()) cabinetBounds.union(bridgeBounds);
     const round = (value: number) => Math.round(value * 1000) / 1000;
     const dataset = renderer.domElement.dataset;
     dataset.designWall = design.wall;
@@ -479,6 +539,9 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     dataset.activeBoxDepthFt = String(round(cabinetBounds.max.z - cabinetBounds.min.z));
     dataset.hasCompanion = String(hasCompanion);
     dataset.companionRotation = String(round(companion.rotation.y));
+    dataset.bridgeCount = String(bridgeGroup.children.length);
+    dataset.bridgeColor = bridgeColors.bridgeColor;
+    dataset.camColor = bridgeColors.camColor;
     if (hasCompanion) {
       dataset.companionBackFt = String(round(companionBounds.min.z));
       dataset.companionFrontFt = String(round(companionBounds.max.z));
@@ -679,7 +742,7 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
           lightShadow.map = null;
         }
       });
-      for (const material of [oak, seamMaterial, wall.material, baseboard.material, boardMat, edgeMat, metalMat, shoeMat, brass, basketLinerMat, basketFrameMat, hintMat, hitMat, ...decorMaterialList, ...shakerMaterials]) {
+      for (const material of [oak, seamMaterial, wall.material, baseboard.material, boardMat, edgeMat, metalMat, shoeMat, brass, basketLinerMat, basketFrameMat, hintMat, hitMat, bridgeMat, ...decorMaterialList, ...shakerMaterials]) {
         if (Array.isArray(material)) material.forEach((mat) => mat.dispose()); else material.dispose();
       }
       texture.dispose(); renderer.renderLists.dispose();

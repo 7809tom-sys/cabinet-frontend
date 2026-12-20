@@ -3,6 +3,10 @@ import {
   CLOZX_PARTS, CLOZX_PULL_DRILLING_NOTE, CLOZX_PULLS, CLOZX_STANDARD_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxCanonicalFinish, clozxProduct, clozxPullSku,
   type ClozxFinishName, type ClozxHardwareFinish, type ClozxProduct, type ClozxPullStyle,
 } from "./clozxCatalog";
+import {
+  CLOZX_BRIDGE_PRICE_NOTE, CLOZX_CAM_BRIDGE_SOURCE, clozxBridgeSku, clozxCamBridgeForFinish,
+  type ClozxBridgeColor, type ClozxCamColor,
+} from "./clozxCamBridge";
 
 export type StudioMode = "closet" | "pantry" | "mudroom" | "kids";
 export type StudioMount = "floor" | "hanging" | "cleat";
@@ -213,9 +217,17 @@ export const studioWidthForWall = (design: StudioDesign, wall: StudioWall = desi
 /** Where along its own wall a tower run begins: past the corner shelf, else past the back run's bay depth so the two runs never interpenetrate. */
 const AUTO_SIDE_CLEAR_IN = 14;
 export const studioWallStartIn = (design: StudioDesign, wall: StudioWall = design.wall): number => {
+  if (wall === "back" && studioBays(design, "right").length && !studioBays(design, "left").length) {
+    return Math.max(0, Math.round((design.wallWidthIn - studioWidthForWall(design, "back")) * 100) / 100);
+  }
   if (wall !== "left" && wall !== "right") return 0;
   const connected = studioCornerShelves(design).find((shelf) => shelf.towerConnection === "visualAligned" && shelf.wallIds.includes(wall));
-  return connected ? STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN : studioBays(design, "back").length ? AUTO_SIDE_CLEAR_IN : 0;
+  if (connected) return STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
+  if (wall === "left" || wall === "right") {
+    if (studioBays(design, "back").length) return AUTO_SIDE_CLEAR_IN;
+    if (studioBays(design, "front").length) return 0;
+  }
+  return 0;
 };
 export const studioWallOccupancy = (design: StudioDesign): Record<StudioWall, StudioWallOccupancy> => Object.fromEntries(STUDIO_WALLS.map((wallId) => {
   const bays = studioBays(design, wallId);
@@ -250,6 +262,20 @@ export const studioCornerShelves = (_design: StudioDesign) => [] as StudioCorner
 const CORNER_WALL_IDS: Record<StudioCornerId, [StudioWall, StudioWall]> = {
   "back-left": ["back", "left"], "back-right": ["back", "right"], "front-left": ["front", "left"], "front-right": ["front", "right"],
 };
+const BRIDGE_ELEVATION_EPS = 0.06;
+const BRIDGE_TOUCH_GAP_IN = 0.51;
+export type StudioBridgedCorner = {
+  cornerId: StudioCornerId;
+  wallIds: [StudioWall, StudioWall];
+  throughWall: StudioWall;
+  returnWall: StudioWall;
+  depthIn: number;
+  elevationsIn: number[];
+  camColor: ClozxCamColor;
+  bridgeColor: ClozxBridgeColor;
+  camBridgeSource: "p242" | "fallback";
+};
+export type StudioBridgeSeam = { x1: number; z1: number; x2: number; z2: number; lengthIn: number };
 type StudioFootprint = { xMin: number; xMax: number; zMin: number; zMax: number };
 /**
  * The ordinary room-wall footprint is retained until a user explicitly creates a visual corner plan.
@@ -275,13 +301,112 @@ export const studioTowerFootprint = (design: StudioDesign, wall: StudioWall = de
       ? { xMin: footprint.xMax - depth, xMax: footprint.xMax, zMin: footprint.zMax, zMax: footprint.zMax + span }
       : { xMin: footprint.xMax - depth, xMax: footprint.xMax, zMin: footprint.zMin - span, zMax: footprint.zMin };
   }
-  if (wall === "front") return { xMin: 0, xMax: span, zMin: design.roomDepthIn - 14, zMax: design.roomDepthIn };
+  if (wall === "front") {
+    const start = studioBays(design, "right").length && !studioBays(design, "left").length
+      ? Math.max(0, design.wallWidthIn - span) : 0;
+    return { xMin: start, xMax: start + span, zMin: design.roomDepthIn - 14, zMax: design.roomDepthIn };
+  }
   if (wall === "left") return { xMin: 0, xMax: 14, zMin: studioWallStartIn(design, "left"), zMax: studioWallStartIn(design, "left") + span };
   if (wall === "right") return { xMin: design.wallWidthIn - 14, xMax: design.wallWidthIn, zMin: studioWallStartIn(design, "right"), zMax: studioWallStartIn(design, "right") + span };
-  return { xMin: 0, xMax: span, zMin: 0, zMax: 14 };
+  const backStart = studioWallStartIn(design, "back");
+  return { xMin: backStart, xMax: backStart + span, zMin: 0, zMax: 14 };
 };
 const intervalsOverlap = (aMin: number, aMax: number, bMin: number, bMax: number) => aMin < bMax - EPS && bMin < aMax - EPS;
 const footprintsOverlap = (a: StudioFootprint, b: StudioFootprint) => intervalsOverlap(a.xMin, a.xMax, b.xMin, b.xMax) && intervalsOverlap(a.zMin, a.zMax, b.zMin, b.zMax);
+const footprintsTouch = (a: StudioFootprint, b: StudioFootprint, gapIn = BRIDGE_TOUCH_GAP_IN) => {
+  if (footprintsOverlap(a, b)) return false;
+  const xGap = Math.max(a.xMin - b.xMax, b.xMin - a.xMax, 0);
+  const zGap = Math.max(a.zMin - b.zMax, b.zMin - a.zMax, 0);
+  const overlapX = Math.min(a.xMax, b.xMax) - Math.max(a.xMin, b.xMin) > EPS;
+  const overlapZ = Math.min(a.zMax, b.zMax) - Math.max(a.zMin, b.zMin) > EPS;
+  return (overlapX && zGap <= gapIn) || (overlapZ && xGap <= gapIn);
+};
+const cornerBayIndexForWall = (design: StudioDesign, wall: StudioWall, cornerId: StudioCornerId) => {
+  const bays = studioBays(design, wall);
+  if (!bays.length) return -1;
+  if (wall === "back" || wall === "front") return cornerId.endsWith("left") ? 0 : bays.length - 1;
+  return cornerId.startsWith("back") ? 0 : bays.length - 1;
+};
+const bayShelfElevations = (design: StudioDesign, wall: StudioWall, bayIndex: number) => {
+  const bay = studioBays(design, wall)[bayIndex];
+  if (!bay) return [] as number[];
+  const elevations = [studioFixedBottom(design), studioFixedTop(design), ...bay.items.filter((item) => item.kind === "shelf").map((item) => item.bottomIn)];
+  return [...new Set(elevations.map((value) => Math.round(value * 100) / 100))].sort((a, b) => a - b);
+};
+
+/** L- and U-shaped walk-ins join adjacent straight shelves at a 90° interior corner with a Quest H-channel Bridge. */
+export function studioBridgedCorners(design: StudioDesign): StudioBridgedCorner[] {
+  const colors = clozxCamBridgeForFinish(design.finish);
+  const corners: StudioBridgedCorner[] = [];
+  for (const cornerId of STUDIO_CORNER_IDS) {
+    const wallIds = CORNER_WALL_IDS[cornerId];
+    const throughWall = wallIds[0];
+    const returnWall = wallIds[1];
+    if (!studioBays(design, throughWall).length || !studioBays(design, returnWall).length) continue;
+    if (!footprintsTouch(studioTowerFootprint(design, throughWall), studioTowerFootprint(design, returnWall))) continue;
+    const throughBay = cornerBayIndexForWall(design, throughWall, cornerId);
+    const returnBay = cornerBayIndexForWall(design, returnWall, cornerId);
+    const throughElev = bayShelfElevations(design, throughWall, throughBay);
+    const returnElev = bayShelfElevations(design, returnWall, returnBay);
+    const elevationsIn = throughElev.filter((elevation) => returnElev.some((other) => Math.abs(other - elevation) <= BRIDGE_ELEVATION_EPS));
+    if (!elevationsIn.length) continue;
+    corners.push({
+      cornerId, wallIds, throughWall, returnWall, depthIn: CLOZX_STANDARD_DEPTH_IN, elevationsIn,
+      camColor: colors.camColor, bridgeColor: colors.bridgeColor, camBridgeSource: colors.source,
+    });
+  }
+  return corners;
+}
+
+export const studioBridgeConnectorCount = (design: StudioDesign) =>
+  studioBridgedCorners(design).reduce((sum, corner) => sum + corner.elevationsIn.length, 0);
+
+export function studioBridgeSeam(design: StudioDesign, corner: Pick<StudioBridgedCorner, "throughWall" | "returnWall">): StudioBridgeSeam | null {
+  const through = studioTowerFootprint(design, corner.throughWall);
+  const ret = studioTowerFootprint(design, corner.returnWall);
+  if (!footprintsTouch(through, ret)) return null;
+  const depthIn = CLOZX_STANDARD_DEPTH_IN;
+  // The H-channel matches the 14 in shelf depth and sits on the returning shelf's butting end.
+  if (corner.returnWall === "left" || corner.returnWall === "right") {
+    const z = corner.throughWall === "front" ? design.roomDepthIn - depthIn : depthIn;
+    const x1 = corner.returnWall === "left" ? 0 : design.wallWidthIn - depthIn;
+    return { x1, z1: z, x2: x1 + depthIn, z2: z, lengthIn: depthIn };
+  }
+  const x = corner.throughWall === "back" || corner.returnWall === "back" ? 0 : design.wallWidthIn;
+  return { x1: x, z1: 0, x2: x, z2: depthIn, lengthIn: depthIn };
+}
+
+export const studioBridgedCompanionWalls = (design: StudioDesign, wall: StudioWall = design.wall): StudioWall[] =>
+  [...new Set(studioBridgedCorners(design).filter((corner) => corner.wallIds.includes(wall)).flatMap((corner) => corner.wallIds.filter((id) => id !== wall)))];
+
+/**
+ * Make the returning-wall corner bay carry the same straight-shelf elevations as the through wall,
+ * so the H-channel Bridge can sit on a real 90° shelf-to-shelf seam.
+ */
+export function alignStudioBridgedCornerShelves(design: StudioDesign): StudioDesign {
+  let next = design;
+  for (const cornerId of STUDIO_CORNER_IDS) {
+    const [throughWall, returnWall] = CORNER_WALL_IDS[cornerId];
+    if (!studioBays(next, throughWall).length || !studioBays(next, returnWall).length) continue;
+    if (!footprintsTouch(studioTowerFootprint(next, throughWall), studioTowerFootprint(next, returnWall))) continue;
+    const copyShelves = (fromWall: StudioWall, toWall: StudioWall) => {
+      const fromBay = cornerBayIndexForWall(next, fromWall, cornerId);
+      const toBay = cornerBayIndexForWall(next, toWall, cornerId);
+      const fromBayRecord = studioBays(next, fromWall)[fromBay];
+      if (!fromBayRecord || toBay < 0) return;
+      for (const item of fromBayRecord.items.filter((entry) => entry.kind === "shelf")) {
+        const already = studioBays(next, toWall)[toBay]?.items.some((entry) => entry.kind === "shelf" && Math.abs(entry.bottomIn - item.bottomIn) <= BRIDGE_ELEVATION_EPS);
+        if (already) continue;
+        const scoped = switchStudioWall(next, toWall);
+        const placed = snapStudioPart(scoped, toBay, "shelf", item.bottomIn, `bridge-align-${cornerId}-${toWall}-${item.bottomIn}`);
+        if (placed.ok) next = placed.design;
+      }
+    };
+    copyShelves(throughWall, returnWall);
+    copyShelves(returnWall, throughWall);
+  }
+  return switchStudioWall(next, design.wall);
+}
 
 /**
  * The viewer presents every wall in one canonical frame: the active run always lies along +X with
@@ -1199,6 +1324,11 @@ export function studioGuidedSummaryLines(design: StudioDesign, answers: StudioGu
   else if (answers.shoes !== "none") lines.push("No separate shoe shelf fit, so shoes go on the lowest shelf.");
   const cornerShelves = studioCornerShelves(design);
   if (cornerShelves.length) lines.push(`${cornerShelves.length === 1 ? "A curved corner shelf" : `${cornerShelves.length} curved corner shelves`} fill the corner${cornerShelves.length === 1 ? "" : "s"} where the walls meet.`);
+  const bridgedCorners = studioBridgedCorners(design);
+  if (bridgedCorners.length) {
+    const colors = clozxCamBridgeForFinish(design.finish);
+    lines.push(`${bridgedCorners.length === 1 ? "A bridged 90° corner" : `${bridgedCorners.length} bridged 90° corners`} join the straight shelves with a ${colors.bridgeColor} H-channel Bridge (Cam ${colors.camColor}).`);
+  }
   const totalBays = bays.length;
   lines.push(`${totalBays} tall tower${totalBays === 1 ? "" : "s"} in the ${design.finish} finish. You can change any of this below.`);
   return lines;
@@ -1815,6 +1945,13 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   if (skipped) notices.push(`${skipped} part${skipped === 1 ? "" : "s"} could not be placed without breaking a fit or spacing rule and ${skipped === 1 ? "was" : "were"} skipped.`);
   // Filling the wall costs real shelves, so say so: the reference total is not just the slider counts.
   if (spareTowers) notices.push(`${spareTowers} extra tower${spareTowers === 1 ? "" : "s"} filled the rest of the wall as open shelving; ${spareTowers === 1 ? "it is" : "they are"} in the material reference.`);
+  design = alignStudioBridgedCornerShelves(design);
+  const bridged = studioBridgedCorners(design);
+  if (bridged.length) {
+    const colors = clozxCamBridgeForFinish(design.finish);
+    const connectors = studioBridgeConnectorCount(design);
+    notices.push(`${bridged.length === 1 ? "The 90° corner uses" : `${bridged.length} 90° corners use`} Quest CLOzX Bridged 90° connections: straight shelves meet over the corner partition and take ${connectors} ${colors.bridgeColor} H-channel Bridge connector${connectors === 1 ? "" : "s"} (Cam ${colors.camColor}, catalog p. 242).`);
+  }
   return { design: switchStudioWall(design, "back"), notices };
 }
 
@@ -1874,6 +2011,25 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
     }
   }
   // Corner units are omitted from the material list until Quest publishes a price.
+  const bridgedCorners = studioBridgedCorners(design);
+  const bridgeCount = studioBridgeConnectorCount(design);
+  if (bridgeCount) {
+    const colors = clozxCamBridgeForFinish(design.finish);
+    const sku = clozxBridgeSku(colors.bridgeColor, CLOZX_STANDARD_DEPTH_IN);
+    const product = clozxProduct(sku);
+    if (!product) missing.push(`A ${CLOZX_STANDARD_DEPTH_IN}″ H-channel Corner Bridge SKU is not verified.`);
+    else {
+      rows.set(`hardware:${sku}:full`, {
+        sku,
+        label: `${product.description} · Bridge ${colors.bridgeColor} · Cam ${colors.camColor} · ${CLOZX_CAM_BRIDGE_SOURCE}`,
+        qty: bridgeCount,
+        unitUsd: 0,
+        section: "hardware",
+        packNote: `${bridgeCount} connector${bridgeCount === 1 ? "" : "s"} · 1 per bridged 90° shelf intersection · ${CLOZX_STANDARD_DEPTH_IN}″ shelf depth · ${CLOZX_BRIDGE_PRICE_NOTE}`,
+      });
+    }
+    missing.push(`${CLOZX_CAM_BRIDGE_SOURCE}: Bridge Color ${colors.bridgeColor}, Cam Color ${colors.camColor}${colors.source === "fallback" ? " (fallback for a finish the printed chart does not name)" : ""}. Bridge hardware pricing is included/placeholder at $0 — confirm with Quest dealer quote.`);
+  }
   const drawerCount = STUDIO_WALLS.reduce((sum, wallId) => sum + studioBays(design, wallId).reduce((baySum, bay) => baySum + bay.items.filter((item) => item.kind === "drawer").length, 0), 0);
   const pullStyle = studioPullStyle(design);
   const hardwareFinish = studioHardwareFinish(design);
