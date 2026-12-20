@@ -46,7 +46,7 @@ const HANGER_PITCH_IN = 4;
 /** Folded stacks need this much clear height above the shelf to look right. */
 const FOLDED_STACK_HEIGHT_IN = 6;
 /** A pair of shoes on the illustrative 45° board. */
-const SHOE_PAIR_WIDTH_IN = 4.6;
+const SHOE_PAIR_WIDTH_IN = 5.4;
 /** The pair's own height, in inches; placement comes from the shelf, never from this number. */
 const SHOE_PAIR_HEIGHT_IN = 2.4;
 const SHOE_STYLES: DecorShoeStyle[] = ["cowboy", "slipper", "sneaker", "dress", "heel"];

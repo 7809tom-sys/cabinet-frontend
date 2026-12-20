@@ -31,34 +31,77 @@ function finishMaterials(finish: StudioDesign["finish"]) {
   return { face, edge: face, grain: face };
 }
 
-function createDecorShoePair(style: DecorShoeStyle, widthIn: number, heightIn: number, material: THREE.Material) {
-  const group = new THREE.Group();
-  const add = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w * IN, h * IN, d * IN), material);
-    mesh.position.set(x * IN, y * IN, z * IN);
-    mesh.rotation.x = rx;
-    mesh.castShadow = false; mesh.receiveShadow = false;
-    group.add(mesh);
-    return mesh;
-  };
-  for (const side of [-1, 1] as const) {
-    const x = side * widthIn * 0.22;
-    if (style === "cowboy") {
-      add(widthIn * 0.38, heightIn * 0.28, 7.4, x, heightIn * 0.14, 0.4);
-      add(widthIn * 0.32, heightIn * 0.72, 3.2, x, heightIn * 0.52, -1.6);
-    } else if (style === "heel") {
-      add(widthIn * 0.34, heightIn * 0.22, 6.6, x, heightIn * 0.18, 0.6);
-      add(widthIn * 0.12, heightIn * 0.7, 0.7, x, heightIn * 0.4, -2.4);
-    } else if (style === "slipper") {
-      add(widthIn * 0.4, heightIn * 0.42, 6.8, x, heightIn * 0.22, 0.2);
-    } else if (style === "dress") {
-      add(widthIn * 0.36, heightIn * 0.32, 7.6, x, heightIn * 0.16, 0.3);
-      add(widthIn * 0.3, heightIn * 0.28, 2.4, x, heightIn * 0.38, -1.8);
-    } else {
-      add(widthIn * 0.4, heightIn * 0.38, 7.2, x, heightIn * 0.2, 0.2);
-      add(widthIn * 0.34, heightIn * 0.22, 2.6, x, heightIn * 0.42, -1.4);
-    }
+function shoeSilhouette(style: DecorShoeStyle) {
+  const shape = new THREE.Shape();
+  if (style === "cowboy") {
+    shape.moveTo(-3.6, 0); shape.lineTo(3.8, 0); shape.lineTo(4.1, 0.8); shape.lineTo(2.3, 1.3);
+    shape.lineTo(1.7, 5.6); shape.quadraticCurveTo(0.2, 6.2, -1.4, 5.5); shape.lineTo(-1.7, 1.4);
+    shape.lineTo(-3.4, 0.9); shape.closePath();
+  } else if (style === "heel") {
+    shape.moveTo(-2.6, 1.6); shape.lineTo(-2.2, 0); shape.lineTo(-1.5, 0); shape.lineTo(-1.3, 1.7);
+    shape.lineTo(2.6, 0.45); shape.lineTo(3.5, 1.15); shape.lineTo(1.5, 1.9); shape.lineTo(-0.2, 3.3);
+    shape.lineTo(-2.3, 2.8); shape.closePath();
+  } else if (style === "slipper") {
+    shape.moveTo(-3.3, 0); shape.quadraticCurveTo(-3.7, 1.6, -2.1, 2.3); shape.quadraticCurveTo(0.2, 3.1, 2.8, 2.0);
+    shape.quadraticCurveTo(3.8, 1.2, 3.4, 0); shape.closePath();
+  } else if (style === "dress") {
+    shape.moveTo(-3.4, 0); shape.lineTo(3.6, 0); shape.lineTo(3.9, 0.7); shape.lineTo(2.5, 1.35);
+    shape.lineTo(0.5, 2.3); shape.lineTo(-1.9, 2.5); shape.lineTo(-3.3, 1.3); shape.closePath();
+  } else {
+    shape.moveTo(-3.4, 0); shape.lineTo(3.6, 0); shape.lineTo(3.9, 0.85); shape.lineTo(2.6, 1.7);
+    shape.lineTo(0.3, 2.6); shape.lineTo(-1.5, 3.1); shape.lineTo(-2.0, 2.2); shape.lineTo(-3.2, 1.3); shape.closePath();
   }
+  return shape;
+}
+
+function createDecorShoePair(style: DecorShoeStyle, widthIn: number, _heightIn: number, _material: THREE.Material) {
+  const group = new THREE.Group();
+  const palette: Record<DecorShoeStyle, { upper: number; sole: number; accent: number }> = {
+    cowboy: { upper: 0x6b3a22, sole: 0x2b1b12, accent: 0xc4a574 },
+    slipper: { upper: 0xd9c7b0, sole: 0x8d7a66, accent: 0xf3ebe1 },
+    sneaker: { upper: 0x2f4f78, sole: 0xf2f2f0, accent: 0xd94b3d },
+    dress: { upper: 0x1c1c1c, sole: 0x3a2a22, accent: 0x4a4a4a },
+    heel: { upper: 0x9b2d3a, sole: 0x2a1518, accent: 0xd4af37 },
+  };
+  const colors = palette[style];
+  const upper = new THREE.MeshStandardMaterial({ color: colors.upper, roughness: 0.55, metalness: 0.04 });
+  const sole = new THREE.MeshStandardMaterial({ color: colors.sole, roughness: 0.7, metalness: 0.02 });
+  const accent = new THREE.MeshStandardMaterial({ color: colors.accent, roughness: 0.45, metalness: 0.08 });
+  const upright = -STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG * Math.PI / 180;
+  const addShoe = (side: -1 | 1) => {
+    const shoe = new THREE.Group();
+    const add = (mesh: THREE.Mesh, x: number, y: number, z: number) => {
+      mesh.position.set(x * IN, y * IN, z * IN);
+      mesh.castShadow = false; mesh.receiveShadow = false;
+      shoe.add(mesh);
+    };
+    if (style === "cowboy") {
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.4 * IN, 0.45 * IN, 1.5 * IN), sole), 0.2, 0.22, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.6 * IN, 1.3 * IN, 1.35 * IN), upper), 0.5, 1.05, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.5 * IN, 3.4 * IN, 1.3 * IN), upper), -0.7, 2.3, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.6 * IN, 0.25 * IN, 1.35 * IN), accent), -0.7, 4.05, 0);
+    } else if (style === "heel") {
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.4 * IN, 0.28 * IN, 1.15 * IN), sole), 0.35, 1.15, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.5 * IN, 1.15 * IN, 1.1 * IN), upper), 0.55, 1.8, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.14 * IN, 0.2 * IN, 2.2 * IN, 8), accent), -1.25, 1.1, 0);
+    } else if (style === "slipper") {
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.3 * IN, 0.35 * IN, 1.4 * IN), sole), 0, 0.18, 0);
+      add(new THREE.Mesh(new THREE.SphereGeometry(1.15 * IN, 12, 10), upper), 0.15, 0.95, 0);
+    } else if (style === "dress") {
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.6 * IN, 0.35 * IN, 1.25 * IN), sole), 0.15, 0.18, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.9 * IN, 1.35 * IN, 1.2 * IN), upper), 0.3, 1.05, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.85 * IN, 0.95 * IN, 1.15 * IN), upper), -1.3, 0.85, 0);
+    } else {
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.6 * IN, 0.55 * IN, 1.45 * IN), sole), 0.1, 0.28, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(2.8 * IN, 1.55 * IN, 1.35 * IN), upper), 0.25, 1.3, 0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(1.0 * IN, 1.05 * IN, 1.2 * IN), accent), -1.2, 1.7, 0);
+    }
+    shoe.rotation.x = upright;
+    shoe.position.set(side * Math.min(1.2, widthIn * 0.18) * IN, 0.15 * IN, 0);
+    group.add(shoe);
+  };
+  addShoe(-1);
+  addShoe(1);
   group.userData = { realisticShoePair: true, shoeStyle: style };
   return group;
 }
@@ -301,7 +344,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
     // Decoration is built from a handful of shared geometries and materials, created once per scene
     // render, so adding clothes never allocates a material per garment and never rebuilds the scene.
     const decorFabric = STUDIO_DECOR_FABRIC_HEX.map((hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.94, metalness: 0 }));
-    const decorShoe = STUDIO_DECOR_SHOE_HEX.map((hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7, metalness: 0.04 }));
+    const decorShoe = ["#6b3f2a", "#d8cfc3", "#2c4a6e", "#1c1c1c", "#8d3030", "#c4a574"].map((hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.62, metalness: 0.05 }));
     /**
      * One silhouette per garment type, built once per scene and reused by every hanger. The outline
      * includes sleeve bumps and a tapered body, which reads as clothing from the front and from an
@@ -511,7 +554,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
           }
         }
       }
-      renderBayDecor(bay.id, index, bayLeftIn, bay.widthIn);
+      if (!bay.doors) renderBayDecor(bay.id, index, bayLeftIn, bay.widthIn);
       for (const placement of studioBasketPlacementsForWall(design).filter((basket) => basket.bayId === bay.id)) {
         // Solid fabric liner. The catalog has no liner photo or color (Chrome is the frame finish only). This box is still the conservative visual envelope, not sourced rail, slide, travel, door, or mounting geometry.
         const surface = studioBasketSurface(placement.sku);
@@ -537,19 +580,25 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
           door.userData = { ...door.userData, closetDoor: true, doorCount, hinge: doorCount === 1 ? (bay.doorHinge ?? "left") : (doorIndex === 0 ? "left" : "right"), closetGrain: "vertical", doorHeightIn: doorHeight, doorBottomIn: doorBottom };
           activeTowerParts.add(door);
           if (studioPullStyle(design) !== "handleless") {
-            const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, Math.min(4.2, doorWidth * 0.28) * IN, 12), metalMat);
-            pull.rotation.z = Math.PI / 2;
+            const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, Math.min(5.6, Math.max(3.6, doorHeight * 0.18)) * IN, 14), metalMat);
             const pullX = doorCount === 1
               ? doorX + ((bay.doorHinge ?? "left") === "left" ? doorWidth * 0.32 : -doorWidth * 0.32)
-              : doorX + (doorIndex === 0 ? doorWidth * 0.32 : -doorWidth * 0.32);
-            pull.position.set(pullX * IN, (doorBottom + doorHeight / 2 + bayOffset) * IN, (depth + 0.55) * IN);
+              : doorX + (doorIndex === 0 ? doorWidth * 0.28 : -doorWidth * 0.28);
+            pull.position.set(pullX * IN, (doorBottom + doorHeight / 2 + bayOffset) * IN, (depth + 0.9) * IN);
             pull.userData = { closetPull: true, closetDoorPull: true, hardwareFinish };
             activeTowerParts.add(pull);
+            for (const post of [-1.5, 1.5] as const) {
+              const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6 * IN, 10), metalMat);
+              stem.rotation.x = Math.PI / 2;
+              stem.position.set(pullX * IN, (doorBottom + doorHeight / 2 + bayOffset + post) * IN, (depth + 0.64) * IN);
+              stem.userData = { closetDoorPull: true };
+              activeTowerParts.add(stem);
+            }
           }
         }
       }
       if (bay.layoutRole === "hallTree") {
-        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.7 * IN, 0.08 * IN, 8, 16, Math.PI), metalMat);
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(1.15 * IN, 0.14 * IN, 10, 18, Math.PI), metalMat);
         hook.position.set(cx * IN, (HALL_TREE_HOOK_AFF(bayOffset)) * IN, 1.1 * IN);
         hook.rotation.x = Math.PI / 2;
         hook.userData = { hallTreeHook: true, noHangingRod: true };

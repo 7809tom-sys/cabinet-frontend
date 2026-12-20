@@ -67,7 +67,7 @@ export function ClosetStudioAccessories({ design, selectedBay, hasBay, partToPla
       {filters.map((entry) => <button key={entry} type="button" data-testid={`vendor-accessory-filter-${entry.toLowerCase()}`} aria-pressed={filter === entry} onClick={() => setFilter(entry)} className={`min-h-11 rounded-full px-3 text-xs font-semibold ${filter === entry ? "bg-[#244338] text-white" : "border border-[#dfd8cc] bg-white text-[#4d5852]"}`}>{entry}</button>)}
     </div>
     <div className="grid gap-2">
-      {(filter === "All" || !needle || "partition".includes(needle)) && <div className="rounded-xl border border-[#e2ddd3] bg-white p-2" data-testid="vendor-partition-palette">
+      {(filter === "All" && (!needle || "partition heights".includes(needle) || needle.includes("partition"))) && <div className="rounded-xl border border-[#e2ddd3] bg-white p-2" data-testid="vendor-partition-palette">
         <p className="px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#997851]">Partition heights</p>
         <p className="px-1 pb-2 text-[10px] leading-4 text-[#6e655c]">Drag a height onto any hang rail, or click to add that exact upright. New partitions keep the height you chose.</p>
         <div className="grid grid-cols-2 gap-1.5">
