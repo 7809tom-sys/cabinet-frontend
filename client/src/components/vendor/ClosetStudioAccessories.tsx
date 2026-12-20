@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { masterTracProduct } from "@/lib/closet";
+import { clozxProduct } from "@/lib/clozxCatalog";
 import {
   STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_BASKET_REFERENCE_OPTIONS, STUDIO_PART_KINDS, canStageStudioPart, studioPartReferences,
   type StudioDesign, type StudioKind,
@@ -9,8 +9,8 @@ const money = (value: number) => new Intl.NumberFormat("en-US", { style: "curren
 
 const PARTS: Record<StudioKind, { title: string; subtitle: string; filter: string }> = {
   shelf: { title: "Adjustable shelf", subtitle: "Straight shelf · snaps to a free height", filter: "Shelves" },
-  rod: { title: "Hanging rod", subtitle: "Chrome rod and cups · snaps to a free height", filter: "Rods" },
-  drawer: { title: "Small slab drawer", subtitle: "Matching MasterTrac front · snaps clear of other parts", filter: "Drawers" },
+  rod: { title: "Hanging rod", subtitle: "Matte Nickel rod and cups · snaps to a free height", filter: "Rods" },
+  drawer: { title: "CLOzX drawer", subtitle: "Metal box, soft-close undermount · snaps clear of other parts", filter: "Drawers" },
   shoe: { title: "Shoe organizer", subtitle: "Shoe basket · 45° illustrative pitch, snaps to an open span", filter: "Shoes" },
 };
 
@@ -76,7 +76,7 @@ export function ClosetStudioAccessories({ design, selectedBay, hasBay, partToPla
       }).map((entry) => {
         const label = `${entry.nominalHeightIn} in pull-out basket, ${entry.nominalWidthIn} in wide`;
         if (!show(`${label} shoe basket pull-out SKU ${entry.sku}`, "Baskets")) return null;
-        const product = masterTracProduct(entry.sku);
+        const product = clozxProduct(entry.sku);
         const tooWide = Boolean(bay) && entry.nominalWidthIn > bay.widthIn;
         const error = !hasBay ? "Add a tower on this wall before placing a basket." : tooWide ? `SKU ${entry.sku} is ${entry.nominalWidthIn} in wide and this bay is ${bay.widthIn} in. Baskets are never cut to fit.` : null;
         return <button key={entry.sku} type="button" data-testid={`vendor-accessory-basket-${entry.sku}`} draggable={!error} onDragStart={(event) => { if (error) { event.preventDefault(); return; } event.dataTransfer.setData("application/x-vendor-closet-part", `basket:${entry.sku}`); event.dataTransfer.effectAllowed = "copy"; }} disabled={Boolean(error)} title={error ?? `Place this basket in the first open span of Tower ${selectedBay + 1}`} onClick={() => onPlaceBasket(entry.sku)} className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-[#e2ddd3] bg-white px-3 py-2 text-left hover:border-[#bc9b74] disabled:opacity-45">

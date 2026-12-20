@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { closetCabinetCorners, frameClosetStudioCamera, projectClosetPoint, type ClosetAabb } from "./closetStudioCamera";
 
-/** Two 24 in towers: about 4.2 ft wide and 7.25 ft tall, 14.5 in deep. */
+/** Two 24 in towers: about 4.2 ft wide and 7.25 ft tall, 14 in deep. */
 const cabinet: ClosetAabb = { minX: 0, minY: 0, minZ: 0, maxX: 4.19, maxY: 7.25, maxZ: 1.21 };
 
 function expectCabinetInFrame(aspect: number, view: "angle" | "front" | "overhead" = "angle") {
@@ -92,8 +92,8 @@ describe("closet studio camera", () => {
   });
 
   it("keeps the same framing when only the wall changes, because the canonical box is the same", () => {
-    // A 25.5 x 14.5 tower run is the same box on every wall, so the frame is byte-for-byte identical.
-    const run: ClosetAabb = { minX: 0, minY: 0, minZ: 0, maxX: 25.5 / 12, maxY: 87 / 12, maxZ: 14.5 / 12 };
+    // A 25.5 x 14 tower run is the same box on every wall, so the frame is byte-for-byte identical.
+    const run: ClosetAabb = { minX: 0, minY: 0, minZ: 0, maxX: 25.5 / 12, maxY: 87 / 12, maxZ: 14 / 12 };
     for (const aspect of [1440 / 671, 1080 / 671, 390 / 558]) {
       const back = frameClosetStudioCamera(run, aspect);
       const left = frameClosetStudioCamera(run, aspect);

@@ -12,8 +12,8 @@ import {
  * stay in inches so every expectation reads against the plan, and convert only where the scene does.
  */
 const FT_PER_IN = 1 / 12;
-/** Board depth in inches: the tower backs sit on z = 0 and the boards are 14.5 in deep. */
-export const TOWER_DEPTH_IN = 14.5;
+/** Board depth in inches: the tower backs sit on z = 0 and the boards are 14 in deep. */
+export const TOWER_DEPTH_IN = 14;
 /** Where every tower back edge belongs in the viewer frame, on every wall, in inches. */
 export const TOWER_BACK_IN = 0;
 /** "Against the wall" tolerance in inches; far under one board thickness. */

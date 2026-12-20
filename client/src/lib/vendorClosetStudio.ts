@@ -1,8 +1,11 @@
-import { CLOSET_PARTS, masterTracProduct, type MasterTracProduct } from "./closet";
-import { towerStorageSkuReferences } from "./masterTracTower";
+import {
+  CLOZX_BASKET_SKUS, CLOZX_DEFAULT_FINISH, CLOZX_FINISHES, CLOZX_HARDWARE_FINISH, CLOZX_P86_HEIGHT_IN, CLOZX_P96_HEIGHT_IN,
+  CLOZX_PARTS, CLOZX_STANDARD_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxCanonicalFinish, clozxCornerSku, clozxProduct,
+  type ClozxFinishName, type ClozxProduct,
+} from "./clozxCatalog";
 
 export type StudioMode = "closet" | "pantry" | "mudroom" | "kids";
-export type StudioMount = "floor" | "hanging";
+export type StudioMount = "floor" | "hanging" | "cleat";
 export type StudioWall = "back" | "left" | "right" | "front";
 export type StudioKind = "shelf" | "rod" | "drawer" | "shoe";
 export type StudioReferenceKind = StudioKind | "fixedShelf";
@@ -22,7 +25,7 @@ export type StudioCornerShelf = {
   elevationIn: number;
   nominalFootprintIn: number;
   geometryRevision: string;
-  geometrySource: "MasterTrac Spec Book NP 2026 p. 13";
+  geometrySource: "CLOzX visual-planning envelope";
   /** The two tower runs meet the outside edges of the conservative envelope in the visual plan; this is not a supplier-certified physical connection. */
   towerConnection?: "visualAligned";
   capability: "visualPlanning";
@@ -31,20 +34,20 @@ export type StudioCornerShelf = {
 export type StudioBasketReference = {
   id: string;
   sku: string;
-  finish: "Chrome";
+  finish: "Matte Nickel";
   nominalHeightIn: 6 | 11 | 17;
   nominalWidthIn: 18 | 24 | 30;
   sourceRevision: "floor-579554-p13-historical-reference-v1";
   capability: "referenceOnly";
 };
-/** A source-identified basket visual envelope. The 14.5-in depth is the Studio board depth, not a published basket outer dimension, rail, slide, travel, or clearance. */
+/** A source-identified basket visual envelope. The 14-in depth is the Studio board depth, not a published basket outer dimension, rail, slide, travel, or clearance. */
 export type StudioBasketPlacement = {
   id: string;
   sku: string;
-  finish: "Chrome";
+  finish: "Matte Nickel";
   nominalHeightIn: 6 | 11 | 17;
   nominalWidthIn: 18 | 24 | 30;
-  nominalDepthIn: 14.5;
+  nominalDepthIn: 14;
   bottomIn: number;
   wallId: StudioWall;
   bayId: string;
@@ -60,7 +63,7 @@ export type StudioDesign = {
   version: 1 | 2 | 3;
   mode: StudioMode;
   mount: StudioMount;
-  finish: "Glacier White" | "Slate Rift" | "Spiced Mahogany";
+  finish: ClozxFinishName;
   wall: StudioWall;
   wallWidthIn: number;
   roomDepthIn: number;
@@ -75,7 +78,7 @@ export type StudioDesign = {
   /** Finished ceiling height. Optional so older drafts restore; unset behaves as the 96 in default. */
   roomHeightIn?: number;
 };
-/** Every straight shelf/cleat stock width the March 2022 sheet actually sells for a 14.5 in floor tower. */
+/** Every straight shelf/cleat stock width the Quest CLOzX 2025 sheet actually sells for a 14 in floor tower. */
 export const STUDIO_STOCK_WIDTHS = [18, 24, 30, 36, 42] as const;
 export type StudioStockWidth = typeof STUDIO_STOCK_WIDTHS[number];
 export type StudioShelfCut = { stockWidthIn: StudioStockWidth; installedWidthIn: number; offcutIn: number };
@@ -86,28 +89,26 @@ const THICKNESS = 0.75;
 const WIDTHS = STUDIO_STOCK_WIDTHS;
 const CUT_PLANNING_MIN_IN = 12;
 const EPS = 0.000001;
-const STUDIO_SHOE_SHELF_DEPTH_IN = 14.5;
+const STUDIO_SHOE_SHELF_DEPTH_IN = 14;
 const STUDIO_SHOE_FENCE_HEIGHT_IN = 0.16;
 /** Conservative visual depth equals the source-backed Studio bay depth; it is not an asserted basket outer dimension. */
-export const STUDIO_BASKET_VISUAL_DEPTH_IN = 14.5;
+export const STUDIO_BASKET_VISUAL_DEPTH_IN = 14;
 export const STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN = 29.5;
 export const STUDIO_CORNER_SHELF_THICKNESS_IN = 0.75;
 /** 2026 nominal envelope only. The 2022 floor manual lists 29¼ in actual but does not publish the curved profile. */
 export const STUDIO_CORNER_SHELF_GEOMETRY_REVISION = "mastertrac-np-2026-p13-nominal-envelope-v1";
 /** Public historical List identities for the 2026 29.5-inch visual-planning envelope in each available Studio finish. */
-export const STUDIO_CORNER_SHELF_SKUS: Record<StudioDesign["finish"], Record<StudioCornerShelfMount, string>> = {
-  "Glacier White": { fixed: "432556", adjustable: "432557" },
-  "Spiced Mahogany": { fixed: "432786", adjustable: "432787" },
-  "Slate Rift": { fixed: "430833", adjustable: "430834" },
-};
-export const studioCornerShelfSku = (finish: StudioDesign["finish"], mount: StudioCornerShelfMount) => STUDIO_CORNER_SHELF_SKUS[finish][mount];
+export const STUDIO_CORNER_SHELF_SKUS: Record<string, Record<StudioCornerShelfMount, string>> = Object.fromEntries(
+  CLOZX_FINISHES.map((finish) => [finish, { fixed: clozxCornerSku(finish, "fixed"), adjustable: clozxCornerSku(finish, "adjustable") }]),
+);
+export const studioCornerShelfSku = (finish: StudioDesign["finish"], mount: StudioCornerShelfMount) => clozxCornerSku(finish, mount);
 export type StudioFitCapabilityStatus = "referenceOnly" | "visualPlanning" | "fitVerified";
 export type StudioFitCapability = { sku: string; family: "cornerShelf" | "basket"; status: StudioFitCapabilityStatus; source: string; reason: string };
-export type StudioBasketReferenceOption = { sku: string; nominalHeightIn: 6 | 11 | 17; nominalWidthIn: 18 | 24 | 30; finish: "Chrome"; sourceRevision: StudioBasketReference["sourceRevision"] };
+export type StudioBasketReferenceOption = { sku: string; nominalHeightIn: 6 | 11 | 17; nominalWidthIn: 18 | 24 | 30; finish: "Matte Nickel"; sourceRevision: StudioBasketReference["sourceRevision"] };
 /** Source version, geometry status, and missing-fit boundary. This is not a sales or installation registry. */
 export const STUDIO_FIT_CAPABILITY_REGISTRY: readonly StudioFitCapability[] = [
-  ...Object.values(STUDIO_CORNER_SHELF_SKUS).flatMap((variants) => Object.values(variants).map((sku) => ({ sku, family: "cornerShelf" as const, status: "visualPlanning" as const, source: "MasterTrac Spec Book NP 2026 p. 13", reason: "29.5 in nominal envelope accepted for visual planning; curved profile, supports, and connections remain unverified." }))),
-  ...["432897", "432898", "432899", "432900", "432901", "432902", "432903", "432904", "432905"].map((sku) => ({ sku, family: "basket" as const, status: "visualPlanning" as const, source: "Floor Mount 579554 p. 13 / MasterTrac Spec Book NP 2026 p. 46", reason: "Visual envelope is limited to sourced nominal width/height and Studio bay depth; rails, mounting offsets, travel, doors, and clearances are not source-verified." })),
+  ...Object.values(STUDIO_CORNER_SHELF_SKUS).flatMap((variants) => Object.values(variants).map((sku) => ({ sku, family: "cornerShelf" as const, status: "visualPlanning" as const, source: "CLOzX visual-planning envelope pending official SKU sheet", reason: "29.5 in nominal envelope accepted for visual planning; curved profile, supports, and connections remain unverified." }))),
+  ...CLOZX_BASKET_SKUS.map(({ sku }) => ({ sku, family: "basket" as const, status: "visualPlanning" as const, source: "CLOzX planning placeholder pending official basket SKU sheet", reason: "Visual envelope is limited to nominal width/height and the 14 in CLOzX partition depth; rails, mounting offsets, travel, doors, and clearances are not source-verified." })),
 ];
 /**
  * The 2022 list records these baskets as Chrome only. The product type has no
@@ -117,7 +118,7 @@ export const STUDIO_FIT_CAPABILITY_REGISTRY: readonly StudioFitCapability[] = [
 export const STUDIO_BASKET_LINER_PLACEHOLDER_HEX = "#d7cfc3";
 export const STUDIO_BASKET_FRAME_HEX = "#b4b9b7";
 export function studioBasketSurface(sku: string): { fabricHex: string; frameHex: string; placeholder: true; reason: string } {
-  const product = masterTracProduct(sku);
+  const product = clozxProduct(sku);
   return {
     fabricHex: STUDIO_BASKET_LINER_PLACEHOLDER_HEX,
     frameHex: STUDIO_BASKET_FRAME_HEX,
@@ -128,26 +129,18 @@ export function studioBasketSurface(sku: string): { fabricHex: string; frameHex:
   };
 }
 /** Historical 2022 basket identification only. The 2026 446807–446815 family is deliberately not substituted here. */
-export const STUDIO_BASKET_REFERENCE_OPTIONS: readonly StudioBasketReferenceOption[] = [
-  { sku: "432897", nominalHeightIn: 6, nominalWidthIn: 18, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432900", nominalHeightIn: 6, nominalWidthIn: 24, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432903", nominalHeightIn: 6, nominalWidthIn: 30, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432898", nominalHeightIn: 11, nominalWidthIn: 18, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432901", nominalHeightIn: 11, nominalWidthIn: 24, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432904", nominalHeightIn: 11, nominalWidthIn: 30, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432899", nominalHeightIn: 17, nominalWidthIn: 18, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432902", nominalHeightIn: 17, nominalWidthIn: 24, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-  { sku: "432905", nominalHeightIn: 17, nominalWidthIn: 30, finish: "Chrome", sourceRevision: "floor-579554-p13-historical-reference-v1" },
-];
+export const STUDIO_BASKET_REFERENCE_OPTIONS: readonly StudioBasketReferenceOption[] = CLOZX_BASKET_SKUS.map((entry) => ({
+  sku: entry.sku, nominalHeightIn: entry.nominalHeightIn, nominalWidthIn: entry.nominalWidthIn, finish: "Matte Nickel", sourceRevision: "floor-579554-p13-historical-reference-v1",
+}));
 export const STUDIO_MODES: StudioMode[] = ["closet", "pantry", "mudroom", "kids"];
 export const STUDIO_PART_KINDS: StudioKind[] = ["shelf", "rod", "drawer", "shoe"];
 export const STUDIO_WALLS: StudioWall[] = ["back", "left", "right", "front"];
 export const STUDIO_CORNER_IDS: StudioCornerId[] = ["back-left", "back-right", "front-left", "front-right"];
-export const STUDIO_FINISHES: StudioDesign["finish"][] = ["Glacier White", "Slate Rift", "Spiced Mahogany"];
+export const STUDIO_FINISHES: StudioDesign["finish"][] = [...CLOZX_FINISHES];
 /** Owner-approved visual presentation only; the supplied catalog does not certify this pitch, attachment, or clearances. */
 export const STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG = 45;
 const STUDIO_ILLUSTRATIVE_SHOE_PITCH_RAD = STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG * Math.PI / 180;
-/** Conservative rise for the 14.5-inch shoe board plus its illustrative fence, used only to keep the visual clear of adjacent parts. */
+/** Conservative rise for the 14-inch shoe board plus its illustrative fence, used only to keep the visual clear of adjacent parts. */
 const STUDIO_ILLUSTRATIVE_SHOE_ENVELOPE_HEIGHT_IN = STUDIO_SHOE_SHELF_DEPTH_IN * Math.sin(STUDIO_ILLUSTRATIVE_SHOE_PITCH_RAD)
   + (THICKNESS + STUDIO_SHOE_FENCE_HEIGHT_IN) * Math.cos(STUDIO_ILLUSTRATIVE_SHOE_PITCH_RAD);
 export const MODE_RECOMMENDATIONS: Record<StudioMode, StudioKind[]> = {
@@ -188,7 +181,7 @@ export const studioCornerShelvesForWall = (design: StudioDesign, wall: StudioWal
 export const studioCornerIdsForWall = (wall: StudioWall) => STUDIO_CORNER_IDS.filter((cornerId) => CORNER_WALL_IDS[cornerId].includes(wall));
 export const studioWidthForWall = (design: StudioDesign, wall: StudioWall = design.wall) => studioBays(design, wall).reduce((sum, bay) => sum + bay.widthIn, 0) + (studioBays(design, wall).length ? THICKNESS * (studioBays(design, wall).length + 1) : 0);
 /** Where along its own wall a tower run begins: past the corner shelf, else past the back run's bay depth so the two runs never interpenetrate. */
-const AUTO_SIDE_CLEAR_IN = 14.5;
+const AUTO_SIDE_CLEAR_IN = 14;
 export const studioWallStartIn = (design: StudioDesign, wall: StudioWall = design.wall): number => {
   if (wall !== "left" && wall !== "right") return 0;
   const connected = studioCornerShelves(design).find((shelf) => shelf.towerConnection === "visualAligned" && shelf.wallIds.includes(wall));
@@ -210,15 +203,16 @@ export const studioWallOccupancy = (design: StudioDesign): Record<StudioWall, St
 export function createStudioDesign(): StudioDesign {
   const wallLayouts = blankWallLayouts();
   wallLayouts.back = { wallId: "back", bays: [{ id: "bay-1", wallId: "back", widthIn: 24, items: [{ id: "shelf-1", wallId: "back", kind: "shelf", bottomIn: 38 }] }] };
-  return { version: 2, mode: "closet", mount: "floor", finish: "Glacier White", wall: "back", wallWidthIn: 120, roomDepthIn: 96, wallLayouts, bays: wallLayouts.back.bays };
+  return { version: 2, mode: "closet", mount: "floor", finish: CLOZX_DEFAULT_FINISH, wall: "back", wallWidthIn: 120, roomDepthIn: 96, wallLayouts, bays: wallLayouts.back.bays };
 }
-/** The catalog sells floor uprights at 87 in and 94 in (the 94 in part is named 96″); use the taller one only when the room leaves the required ceiling clearance. */
-export const STUDIO_TALL_FLOOR_PANEL_IN = 94;
+/** CLOzX standard partitions are P_86 (86-7/16 in) and P_96 (95-1/4 in); use P_96 only when the room leaves the required ceiling clearance. */
+export const STUDIO_TALL_FLOOR_PANEL_IN = CLOZX_P96_HEIGHT_IN;
 export const STUDIO_CEILING_CLEARANCE_IN = 4;
 export const STUDIO_ROOM_HEIGHT_DEFAULT_IN = 96;
-export const studioPanelHeight = (design: StudioDesign) => design.mount === "hanging" ? 80
-  : design.roomHeightIn !== undefined && design.roomHeightIn - STUDIO_TALL_FLOOR_PANEL_IN >= STUDIO_CEILING_CLEARANCE_IN ? STUDIO_TALL_FLOOR_PANEL_IN : 87;
-export const studioFixedBottom = (design: StudioDesign) => design.mount === "hanging" ? 1.5 : 6;
+export const studioPanelHeight = (design: StudioDesign) => design.mount === "hanging" ? CLOZX_P86_HEIGHT_IN
+  : design.roomHeightIn !== undefined && design.roomHeightIn - CLOZX_P96_HEIGHT_IN >= STUDIO_CEILING_CLEARANCE_IN ? CLOZX_P96_HEIGHT_IN : CLOZX_P86_HEIGHT_IN;
+export const studioFixedBottom = (design: StudioDesign) => design.mount === "hanging" ? 0.75 : CLOZX_TOE_KICK_HEIGHT_IN;
+export const studioMountOffsetIn = (design: StudioDesign) => design.mount === "hanging" ? 0 : 0;
 export const studioFixedTop = (design: StudioDesign) => studioPanelHeight(design) - THICKNESS;
 export const studioWidth = (design: StudioDesign) => studioWidthForWall(design, design.wall);
 export const studioWallLength = (design: StudioDesign, wall: StudioWall = design.wall) => wall === "left" || wall === "right" ? design.roomDepthIn : design.wallWidthIn;
@@ -237,7 +231,7 @@ export const studioTowerFootprint = (design: StudioDesign, wall: StudioWall = de
   const connectedShelf = studioCornerShelves(design).find((shelf) => shelf.towerConnection === "visualAligned" && shelf.wallIds.includes(wall));
   if (connectedShelf) {
     const footprint = studioCornerPlanningFootprint(design, connectedShelf);
-    const depth = 14.5;
+    const depth = 14;
     if (wall === "back") return connectedShelf.cornerId === "back-left"
       ? { xMin: footprint.xMax, xMax: footprint.xMax + span, zMin: footprint.zMin, zMax: footprint.zMin + depth }
       : { xMin: footprint.xMin - span, xMax: footprint.xMin, zMin: footprint.zMin, zMax: footprint.zMin + depth };
@@ -251,10 +245,10 @@ export const studioTowerFootprint = (design: StudioDesign, wall: StudioWall = de
       ? { xMin: footprint.xMax - depth, xMax: footprint.xMax, zMin: footprint.zMax, zMax: footprint.zMax + span }
       : { xMin: footprint.xMax - depth, xMax: footprint.xMax, zMin: footprint.zMin - span, zMax: footprint.zMin };
   }
-  if (wall === "front") return { xMin: 0, xMax: span, zMin: design.roomDepthIn - 14.5, zMax: design.roomDepthIn };
-  if (wall === "left") return { xMin: 0, xMax: 14.5, zMin: studioWallStartIn(design, "left"), zMax: studioWallStartIn(design, "left") + span };
-  if (wall === "right") return { xMin: design.wallWidthIn - 14.5, xMax: design.wallWidthIn, zMin: studioWallStartIn(design, "right"), zMax: studioWallStartIn(design, "right") + span };
-  return { xMin: 0, xMax: span, zMin: 0, zMax: 14.5 };
+  if (wall === "front") return { xMin: 0, xMax: span, zMin: design.roomDepthIn - 14, zMax: design.roomDepthIn };
+  if (wall === "left") return { xMin: 0, xMax: 14, zMin: studioWallStartIn(design, "left"), zMax: studioWallStartIn(design, "left") + span };
+  if (wall === "right") return { xMin: design.wallWidthIn - 14, xMax: design.wallWidthIn, zMin: studioWallStartIn(design, "right"), zMax: studioWallStartIn(design, "right") + span };
+  return { xMin: 0, xMax: span, zMin: 0, zMax: 14 };
 };
 const intervalsOverlap = (aMin: number, aMax: number, bMin: number, bMax: number) => aMin < bMax - EPS && bMin < aMax - EPS;
 const footprintsOverlap = (a: StudioFootprint, b: StudioFootprint) => intervalsOverlap(a.xMin, a.xMax, b.xMin, b.xMax) && intervalsOverlap(a.zMin, a.zMax, b.zMin, b.zMax);
@@ -394,14 +388,14 @@ export function studioCornerMeasuredGap(design: StudioDesign, shelf: Pick<Studio
 
 const studioCornerProduct = (design: StudioDesign, mount: StudioCornerShelfMount) => {
   const sku = studioCornerShelfSku(design.finish, mount);
-  const product = masterTracProduct(sku);
+  const product = clozxProduct(sku);
   return product?.finish === design.finish && product.category === "Shelves" && /Corner Shelf/i.test(product.description) ? product : undefined;
 };
 
 function studioCornerPlacementError(design: StudioDesign, candidate: StudioCornerShelf, excludeId?: string): string | null {
-  if (design.mount !== "floor") return "Corner planning is limited to the floor-mounted visual-planning envelope; hanging support is not verified.";
+  if (design.mount === "hanging") return "Corner planning is limited to floor-standing CLOzX partitions; hanging support is not verified.";
   if (candidate.nominalFootprintIn !== STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN || candidate.profile !== "curved-illustrative") return "Use the saved 2026 29.5 in curved-shelf planning envelope; the precise profile is not source-verified.";
-  if (candidate.geometryRevision !== STUDIO_CORNER_SHELF_GEOMETRY_REVISION || candidate.geometrySource !== "MasterTrac Spec Book NP 2026 p. 13") return "This corner shelf geometry source is not supported by the Studio planning registry.";
+  if (candidate.geometryRevision !== STUDIO_CORNER_SHELF_GEOMETRY_REVISION || candidate.geometrySource !== "CLOzX visual-planning envelope") return "This corner shelf geometry source is not supported by the Studio planning registry.";
   if (candidate.wallIds[0] !== CORNER_WALL_IDS[candidate.cornerId][0] || candidate.wallIds[1] !== CORNER_WALL_IDS[candidate.cornerId][1]) return "Choose the two incident walls of a 90° room corner.";
   if (design.wallWidthIn < candidate.nominalFootprintIn || design.roomDepthIn < candidate.nominalFootprintIn) return "The room is too small for the conservative 29.5 in corner planning envelope.";
   if (!Number.isFinite(candidate.elevationIn) || candidate.elevationIn < studioFixedBottom(design) + THICKNESS || candidate.elevationIn + STUDIO_CORNER_SHELF_THICKNESS_IN > studioFixedTop(design)) return `Corner shelf elevation must fit between the fixed shelves (${studioFixedBottom(design) + THICKNESS}–${studioFixedTop(design)} in within the panel).`;
@@ -436,7 +430,7 @@ export function studioCornerDesignError(design: StudioDesign): string | null {
 
 export function addStudioCornerShelf(design: StudioDesign, cornerId: StudioCornerId, mount: StudioCornerShelfMount, elevationIn: number, id = `corner-${Date.now()}`):
   { ok: true; design: StudioDesign; shelf: StudioCornerShelf } | { ok: false; reason: string } {
-  const shelf: StudioCornerShelf = { id, sku: studioCornerShelfSku(design.finish, mount), finish: design.finish, mount, profile: "curved-illustrative", cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "MasterTrac Spec Book NP 2026 p. 13", capability: "visualPlanning" };
+  const shelf: StudioCornerShelf = { id, sku: studioCornerShelfSku(design.finish, mount), finish: design.finish, mount, profile: "curved-illustrative", cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "CLOzX visual-planning envelope", capability: "visualPlanning" };
   const error = studioCornerPlacementError(design, shelf);
   if (error) return { ok: false, reason: error };
   return { ok: true, shelf, design: { ...design, cornerShelves: [...studioCornerShelves(design), shelf] } };
@@ -455,7 +449,7 @@ export function addStudioConnectedCorner(design: StudioDesign, cornerId: StudioC
       candidate = replaceStudioWallBays(candidate, wallId, [{ id: `${id}-${wallId}-tower`, wallId, widthIn: 24, items: [] }]);
     }
   }
-  const shelf: StudioCornerShelf = { id, sku: studioCornerShelfSku(candidate.finish, mount), finish: candidate.finish, mount, profile: "curved-illustrative", cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "MasterTrac Spec Book NP 2026 p. 13", towerConnection: "visualAligned", capability: "visualPlanning" };
+  const shelf: StudioCornerShelf = { id, sku: studioCornerShelfSku(candidate.finish, mount), finish: candidate.finish, mount, profile: "curved-illustrative", cornerId, wallIds: CORNER_WALL_IDS[cornerId], elevationIn: Math.round(elevationIn), nominalFootprintIn: STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, geometryRevision: STUDIO_CORNER_SHELF_GEOMETRY_REVISION, geometrySource: "CLOzX visual-planning envelope", towerConnection: "visualAligned", capability: "visualPlanning" };
   const error = studioCornerPlacementError(candidate, shelf);
   if (error) return { ok: false, reason: error };
   const next = { ...candidate, cornerShelves: [...studioCornerShelves(candidate), shelf] };
@@ -483,7 +477,7 @@ export function removeStudioCornerShelf(design: StudioDesign, id: string): Studi
  */
 export function changeStudioFinish(design: StudioDesign, finish: StudioDesign["finish"]):
   { ok: true; design: StudioDesign } | { ok: false; reason: string } {
-  if (!STUDIO_FINISHES.includes(finish)) return { ok: false, reason: "Choose one of the available MasterTrac finishes." };
+  if (!STUDIO_FINISHES.includes(finish)) return { ok: false, reason: "Choose one of the available CLOzX finishes." };
   if (design.finish === finish) return { ok: true, design };
   const cornerShelves = studioCornerShelves(design).map((shelf) => ({ ...shelf, finish, sku: studioCornerShelfSku(finish, shelf.mount) }));
   const candidate = { ...design, finish, cornerShelves };
@@ -515,7 +509,7 @@ export function studioFitCapability(sku: string): StudioFitCapability | undefine
 export function addStudioBasketReference(design: StudioDesign, sku: string, id = `basket-reference-${Date.now()}`):
   { ok: true; design: StudioDesign; reference: StudioBasketReference } | { ok: false; reason: string } {
   const option = STUDIO_BASKET_REFERENCE_OPTIONS.find((entry) => entry.sku === sku);
-  const product = masterTracProduct(sku);
+  const product = clozxProduct(sku);
   const capability = studioFitCapability(sku);
   if (!option || !product || product.finish !== option.finish || product.category !== "Accessories" || product.placeable || product.packQty !== 1 || capability?.status !== "visualPlanning")
     return { ok: false, reason: "This historical basket reference is not available from the approved source registry." };
@@ -536,7 +530,7 @@ export function updateStudioBasketReference(design: StudioDesign, id: string, sk
 const basketOption = (sku: string) => STUDIO_BASKET_REFERENCE_OPTIONS.find((option) => option.sku === sku);
 const basketPlacementCapability = (sku: string) => {
   const option = basketOption(sku);
-  const product = masterTracProduct(sku);
+  const product = clozxProduct(sku);
   const capability = studioFitCapability(sku);
   return option && product?.finish === option.finish && product.category === "Accessories" && product.packQty === 1 && capability?.status === "visualPlanning" ? option : undefined;
 };
@@ -545,10 +539,10 @@ const basketPlacementCapability = (sku: string) => {
 function studioBasketPlacementError(design: StudioDesign, bayIndex: number, candidate: StudioBasketPlacement, excludeId?: string): string | null {
   const bay = studioBays(design)[bayIndex];
   if (!bay) return "Choose a tower bay for the basket visual plan.";
-  if (design.mount !== "floor") return "Basket visual planning is limited to floor-mounted towers until hanging support and rail fit are source-verified.";
+  if (design.mount === "hanging") return "Basket visual planning is limited to floor-standing CLOzX partitions until hanging support and rail fit are source-verified.";
   if (candidate.wallId !== design.wall || candidate.bayId !== bay.id) return "Choose a basket location on the active wall and selected tower bay.";
   const option = basketPlacementCapability(candidate.sku);
-  if (!option || candidate.finish !== "Chrome" || candidate.nominalHeightIn !== option.nominalHeightIn || candidate.nominalWidthIn !== option.nominalWidthIn
+  if (!option || candidate.finish !== CLOZX_HARDWARE_FINISH || candidate.nominalHeightIn !== option.nominalHeightIn || candidate.nominalWidthIn !== option.nominalWidthIn
     || candidate.nominalDepthIn !== STUDIO_BASKET_VISUAL_DEPTH_IN || candidate.sourceRevision !== "floor-579554-p13-historical-basket-visual-envelope-v1" || candidate.capability !== "visualPlanning")
     return "This basket is not available from the approved historical visual-planning registry.";
   if (studioBayCut(bay)) return "Basket fit is not verified in a field-cut shelf bay. Restore full stock width before visual planning.";
@@ -573,7 +567,7 @@ export function addStudioBasketPlacement(design: StudioDesign, bayIndex: number,
   const bay = studioBays(design)[bayIndex];
   const option = basketOption(sku);
   if (!bay || !option) return { ok: false, reason: "Choose a sourced basket and tower bay first." };
-  const placement: StudioBasketPlacement = { id, sku, finish: "Chrome", nominalHeightIn: option.nominalHeightIn, nominalWidthIn: option.nominalWidthIn, nominalDepthIn: STUDIO_BASKET_VISUAL_DEPTH_IN, bottomIn: Math.round(bottomIn), wallId: design.wall, bayId: bay.id, sourceRevision: "floor-579554-p13-historical-basket-visual-envelope-v1", capability: "visualPlanning" };
+  const placement: StudioBasketPlacement = { id, sku, finish: CLOZX_HARDWARE_FINISH, nominalHeightIn: option.nominalHeightIn, nominalWidthIn: option.nominalWidthIn, nominalDepthIn: STUDIO_BASKET_VISUAL_DEPTH_IN, bottomIn: Math.round(bottomIn), wallId: design.wall, bayId: bay.id, sourceRevision: "floor-579554-p13-historical-basket-visual-envelope-v1", capability: "visualPlanning" };
   const error = studioBasketPlacementError(design, bayIndex, placement);
   if (error) return { ok: false, reason: error };
   return { ok: true, placement, design: { ...design, version: 3, basketPlacements: [...studioBasketPlacements(design), placement] } };
@@ -676,12 +670,12 @@ export function studioCollision(design: StudioDesign, bayIndex: number, candidat
   return null;
 }
 
-export function studioProduct(design: StudioDesign, category: string, description: RegExp, widthIn?: number, heightIn?: number): MasterTracProduct | undefined {
-  return CLOSET_PARTS.find((p) => p.category === category && p.finish === design.finish && p.packQty === 1 && description.test(p.description)
+export function studioProduct(design: StudioDesign, category: string, description: RegExp, widthIn?: number, heightIn?: number): ClozxProduct | undefined {
+  return CLOZX_PARTS.find((p) => p.category === category && p.finish === design.finish && p.packQty === 1 && description.test(p.description)
     && (widthIn == null || p.widthIn === widthIn || p.lengthIn === widthIn)
-    && (heightIn == null || p.heightIn === heightIn) && (category === "Cleats" || p.depthIn === 14.5));
+    && (heightIn == null || p.heightIn === heightIn) && (category === "Cleats" || category === "Drawer Fronts" || p.depthIn === 14));
 }
-export function studioPartReferences(design: StudioDesign, bayIndex: number, kind: StudioReferenceKind): MasterTracProduct[] | null {
+export function studioPartReferences(design: StudioDesign, bayIndex: number, kind: StudioReferenceKind): ClozxProduct[] | null {
   const bay = studioBays(design)[bayIndex];
   if (!bay) return null;
   const stockWidthIn = studioStockWidth(bay);
@@ -692,14 +686,17 @@ export function studioPartReferences(design: StudioDesign, bayIndex: number, kin
   // The manual's field-cut steps are limited to straight fixed/adjustable shelves; other changed-width fits are not verified.
   if (studioBayCut(bay)) return null;
   if (kind === "rod") {
-    const rod = CLOSET_PARTS.find((p) => p.category === "Accessories" && p.finish === "Chrome" && p.packQty === 1 && /^8' Rod\b/i.test(p.description));
-    const cup = CLOSET_PARTS.find((p) => p.category === "Accessories" && p.finish === "Chrome" && p.packQty === 10 && /^Rod Cup \(10 Each\)/i.test(p.description));
+    const rod = CLOZX_PARTS.find((p) => p.category === "Accessories" && p.finish === CLOZX_HARDWARE_FINISH && p.packQty === 1 && /^8' Rod\b/i.test(p.description));
+    const cup = CLOZX_PARTS.find((p) => p.category === "Accessories" && p.finish === CLOZX_HARDWARE_FINISH && p.packQty === 10 && /^Rod Cup \(10 Each\)/i.test(p.description));
     return rod && cup ? [rod, cup] : null;
   }
-  const refs = towerStorageSkuReferences(kind === "drawer"
-    ? { kind: "drawers", count: 1, drawerSize: "small", frontStyle: "slab" }
-    : { kind: "shoe", count: 1, fenceFinish: "Chrome" }, bay.widthIn, 14.5, design.finish);
-  return refs.ok ? refs.parts.map((line) => line.product) : null;
+  if (kind === "drawer") {
+    const box = studioProduct(design, "Drawer Boxes", /\bSmall Drawer\b/i, bay.widthIn);
+    const front = studioProduct(design, "Drawer Fronts", /\bSmall Slab Drawer Front\b/i, bay.widthIn);
+    return box && front ? [front, box] : null;
+  }
+  const shoe = studioProduct(design, "Accessories", /\bShoe Shelf\b/i, bay.widthIn);
+  return shoe ? [shoe] : null;
 }
 
 /** Plans a measured straight-shelf cut; this is not a cutting, drilling, or installation instruction. */
@@ -708,7 +705,7 @@ export function configureStudioBayCut(design: StudioDesign, bayIndex: number, st
   const bays = studioBays(design);
   const bay = bays[bayIndex];
   if (!bay) return { ok: false, reason: "Choose a tower bay." };
-  if (design.mount !== "floor") return { ok: false, reason: "Cut-to-fit planning is documented here only for floor-mounted straight shelves." };
+  if (design.mount === "hanging") return { ok: false, reason: "Cut-to-fit planning is documented here only for floor-standing CLOzX straight shelves." };
   if (!WIDTHS.includes(stockWidthIn)) return { ok: false, reason: `Choose a sourced ${STUDIO_STOCK_WIDTHS.join(", ").replace(/, ([^,]*)$/, " or $1")} inch stock shelf.` };
   if (!Number.isFinite(installedWidthIn) || installedWidthIn < CUT_PLANNING_MIN_IN || installedWidthIn > stockWidthIn + EPS)
     return { ok: false, reason: `Installed width must be ${CUT_PLANNING_MIN_IN}–${stockWidthIn} in for this planning tool.` };
@@ -733,7 +730,7 @@ export function configureStudioBayCut(design: StudioDesign, bayIndex: number, st
 
 export function canStageStudioPart(design: StudioDesign, bayIndex: number, kind: StudioKind): string | null {
   if (!studioBays(design)[bayIndex]) return "Choose a tower bay.";
-  if (!studioPartReferences(design, bayIndex, kind)) return `No verified March 2022 ${kind} SKU combination fits this bay and finish.`;
+  if (!studioPartReferences(design, bayIndex, kind)) return `No verified Quest CLOzX 2025 ${kind} SKU combination fits this bay and finish.`;
   if (studioWidth(design) > studioWallLength(design)) return "The connected towers exceed the selected wall length.";
   return null;
 }
@@ -889,7 +886,7 @@ export const studioSnapShelfHeight = (design: StudioDesign, bottomIn: number) =>
 
 /** Shareable, isolated sample. Never substitute this for a customer's saved draft. */
 export function createStudioReviewDemo(): StudioDesign {
-  let design: StudioDesign = { ...createStudioDesign(), finish: "Spiced Mahogany" };
+  let design: StudioDesign = { ...createStudioDesign(), finish: "Boardwalk" };
   const neighbor = addStudioBay(design);
   if (!neighbor.ok) throw new Error(neighbor.reason);
   design = neighbor.design;
@@ -904,7 +901,7 @@ export function createStudioReviewDemo(): StudioDesign {
 }
 
 /**
- * Kids' closet planning numbers. Sources (rules of thumb, not a MasterTrac specification):
+ * Kids' closet planning numbers. Sources (rules of thumb, not a CLOzX specification):
  * - Reach: ADA Standards for Accessible Design 2010, Advisory 308.1 (children's reach ranges by age).
  * - Rod heights: Refined Space, HomeGuide, ClosetDesign.app and Oregon State University Extension closet-planning guidance.
  * - Tip restraint: ASTM F2057 / 16 CFR 1261 (clothing storage units 27 in or taller).
@@ -917,7 +914,7 @@ export const KIDS_AGE_BANDS = [
 ] as const;
 export const KIDS_ADULT_DOUBLE_HANG_AGE = 11; // switch to adult 40/80 double hang
 export const KIDS_UPPER_ROD_IN = 80;          // off-season / next-size clothes
-export const KIDS_CHILD_SHELF_DEPTH_IN = 12;  // guidance; MasterTrac Studio boards are 14.5 in
+export const KIDS_CHILD_SHELF_DEPTH_IN = 12;  // guidance; CLOzX Studio boards are 14 in
 export const KIDS_CLOSET_DEPTH_IN = 24;       // build depth so it grows into an adult closet
 export const KIDS_TIP_RESTRAINT_MIN_HEIGHT_IN = 27;
 export const KIDS_MIN_AGE = 3;
@@ -1000,7 +997,7 @@ export function kidsGuidance(design: StudioDesign): string[] {
     if (topIn > itemLimitIn + EPS) notes.push(`Reach warning: ${KIDS_ITEM_NAMES[item.kind].toLowerCase()} at ${item.bottomIn} in (top ${topIn} in) in Tower ${index + 1} on the ${wall} wall is above the ${itemLimitIn} in kids' reach limit.`);
   }));
   notes.push(`Upper rod at ${KIDS_UPPER_ROD_IN} in holds off-season and next-size clothes.`);
-  notes.push(`Plan the closet ${KIDS_CLOSET_DEPTH_IN} in deep so it can become an adult closet; keep shelves the child uses about ${KIDS_CHILD_SHELF_DEPTH_IN} in deep (Studio boards are 14.5 in).`);
+  notes.push(`Plan the closet ${KIDS_CLOSET_DEPTH_IN} in deep so it can become an adult closet; keep shelves the child uses about ${KIDS_CHILD_SHELF_DEPTH_IN} in deep (Studio boards are 14 in).`);
   if (design.roomDepthIn < KIDS_CLOSET_DEPTH_IN + 36) notes.push("Leave a 3 ft walkway in front of hanging clothes.");
   notes.push("Toy bins and shoes go in floor-level open cubbies.");
   notes.push("Anchor every tall unit to studs.");
@@ -1170,7 +1167,7 @@ export type StudioAutoBuildInput = {
   /** Guided flow only: put one bay's hanging on a single high rod for long dresses and coats. */
   longHangBay?: boolean;
   /**
-   * Guided flow only: the customer asked for the 29.5 in MasterTrac corner shelf. Honoured only where
+   * Guided flow only: the customer asked for the 29.5 in CLOzX corner shelf. Honoured only where
    * `studioCornerOption` offers it; reach-ins and small walk-ins fall back to shared-geometry corners
    * so their walls still fill, and the build says so in its notices.
    */
@@ -1180,7 +1177,7 @@ export type StudioAutoBuildResult = { design: StudioDesign; notices: string[] };
 
 const AUTO_HANG_DEPTH_IN = 24;
 const AUTO_WALKWAY_IN = 36;
-const AUTO_TOWER_DEPTH_IN = 14.5;
+const AUTO_TOWER_DEPTH_IN = 14;
 const AUTO_MAX_BAYS_PER_WALL = 4;
 const AUTO_CORNER_ELEVATION_IN = 36;
 const AUTO_SHELF_STEP_IN = 12;
@@ -1195,9 +1192,9 @@ const AUTO_STORAGE_WIDTHS = [18, 24, 30] as const;
 
 /* ----------------------------------------------------------------------------------------------
  * General closet-design rules (Owner brief, Tom, Nov 2026). These come from standard closet
- * planning guides, NOT from a MasterTrac specification, so every one of them is applied through
- * the same sourced-part fit rules. Where a guide figure conflicts with what MasterTrac actually
- * sells or with the 14.5 in board depth, the sourced geometry wins and `AUTO_GUIDE_CONFLICTS`
+ * planning guides, NOT from a CLOzX specification, so every one of them is applied through
+ * the same sourced-part fit rules. Where a guide figure conflicts with what CLOzX actually
+ * sells or with the 14 in board depth, the sourced geometry wins and `AUTO_GUIDE_CONFLICTS`
  * records the difference so the UI can state it instead of silently pretending they agree.
  * ---------------------------------------------------------------------------------------------- */
 
@@ -1206,22 +1203,22 @@ export const AUTO_ANCHOR_LOWER_ROD_IN = 40;
 export const AUTO_ANCHOR_UPPER_ROD_IN = 82;
 /**
  * Long hang (dresses and coats) needs a clear drop. Guides ask for 8–13 in of *extra* width beyond
- * a normal bay, with an 18 in floor. MasterTrac's narrowest stocked bay is 18 in, so the floor and
+ * a normal bay, with an 18 in floor. CLOzX's narrowest stocked bay is 18 in, so the floor and
  * the guide's own minimum agree; the extra width is applied to whichever bay hosts the long hang.
  */
 export const AUTO_LONG_HANG_MIN_BAY_IN = 18;
 export const AUTO_LONG_HANG_EXTRA_IN = 13;
 /**
  * Rod clearance is the source conflict. A guide's 82 in upper rod cannot also leave the 72 in of
- * clear drop this planner requires for a dress, because MasterTrac floor uprights are 87 or 94 in
+ * clear drop this planner requires for a dress, because CLOzX floor uprights are 87 or 94 in
  * tall and a rod needs to clear the fixed top shelf. The planner therefore puts a long-hang rod at
  * the stocked height that still leaves a real dress drop, and reports the guide's 82 in figure as
  * unavailable in this panel height. Same idea for the 40 in lower rod: it is used exactly as the
  * guide asks wherever the geometry allows it.
  */
 export const AUTO_GUIDE_CONFLICTS = [
-  "A guide's 82 in upper rod is not usable in this closet: MasterTrac floor uprights are 87 or 94 in tall, so an 82 in rod cannot leave the clear drop a long dress needs above the floor.",
-  "Guide dimensions are general closet-planning guidance, not MasterTrac specifications. Every part, width and elevation here still resolves to the sourced March 2022 catalog.",
+  "A guide's 82 in upper rod is not usable in this closet: CLOzX standard partitions are P_86 (86-7/16 in) or P_96 (95-1/4 in), so an 82 in rod cannot leave the clear drop a long dress needs above the floor.",
+  "Guide dimensions are general closet-planning guidance, not CLOzX specifications. Every part, width and elevation here still resolves to the sourced Quest CLOzX 2025 catalog.",
 ] as const;
 
 /** Shelf openings a tighter middle filler bay gets: folded clothes, shoes, boots. */
@@ -1234,7 +1231,7 @@ export const AUTO_SIDE_SECTION_START_IN = 24;
 export const AUTO_SIDE_SECTION_MAX_IN = 30;
 /**
  * The source reconciliation for that rule. The guide asks for side-wall sections to start 24–30 in
- * from the back wall, "bridged by a corner shelf". MasterTrac's only real corner shelf is a 29.5 in
+ * from the back wall, "bridged by a corner shelf". CLOzX's only real corner shelf is a 29.5 in
  * board, and it occupies exactly that much of both incident walls — so the side run starts at
  * 29.5 in and the guide's own range is satisfied by the sourced dimension, not approximated to it.
  * Checked here once so the two numbers cannot drift apart silently.
@@ -1246,7 +1243,7 @@ export const AUTO_SIDE_SECTION_BRIDGES_GUIDE_RANGE =
 export const AUTO_DOOR_SWING_CLEARANCE_IN = 30;
 
 /**
- * When a closet may be offered the 29.5 in MasterTrac corner shelf.
+ * When a closet may be offered the 29.5 in CLOzX corner shelf.
  *
  * Tom's rule: every **walk-in** is offered it, because a corner shelf is a real layout choice that
  * adds shelf spots, and **reach-ins never are** — a reach-in is one wall, so a corner shelf there
@@ -1320,7 +1317,7 @@ function studioWallFillOptions(availableIn: number, minTowers = 1): { widths: St
 }
 
 /**
- * The tower run that fills one wall using only real MasterTrac stock widths: most wall covered,
+ * The tower run that fills one wall using only real CLOzX stock widths: most wall covered,
  * then the fewest towers, then the widest bays. `minTowers` keeps a tower for each part plan the
  * caller still has to place, so filling the wall never costs the room a requested drawer or shoe
  * shelf. `leftoverIn` is either the gap that no sourced width can cover or, when nothing fits at
@@ -1477,7 +1474,7 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
     version: 2, mode, mount: input.mount, finish: input.finish, wall: "back", wallWidthIn: input.wallWidthIn, roomDepthIn: input.roomDepthIn, roomHeightIn: input.roomHeightIn,
     ...(mode === "kids" ? { kids } : {}), wallLayouts: layouts, bays: layouts.back.bays,
   };
-  if (design.mount === "floor" && input.roomHeightIn < 87 + STUDIO_CEILING_CLEARANCE_IN) notices.push(`A ${input.roomHeightIn} in ceiling leaves less than ${STUDIO_CEILING_CLEARANCE_IN} in above the shortest 87 in floor upright; confirm the ceiling clearance before ordering.`);
+  if (design.mount !== "hanging" && input.roomHeightIn < CLOZX_P86_HEIGHT_IN + STUDIO_CEILING_CLEARANCE_IN) notices.push(`A ${input.roomHeightIn} in ceiling leaves less than ${STUDIO_CEILING_CLEARANCE_IN} in above the standard CLOzX P_86 partition; confirm the ceiling clearance before ordering.`);
 
   // Reach-in (back wall only) or walk-in (back plus side walls that keep a 36 in walkway).
   const walkIn = input.roomDepthIn >= AUTO_HANG_DEPTH_IN + AUTO_WALKWAY_IN;
@@ -1737,7 +1734,7 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   /* ------------------------------------------------------- corner connection */
   // Only sides planned around a 29.5 in envelope get one. A shared-corner side was filled edge to
   // edge on purpose, so adding the envelope there would undo the fill.
-  if (design.mount === "floor") for (const side of sides) {
+  if (design.mount !== "hanging") for (const side of sides) {
     if (sharedSides.has(side)) continue;
     const cornerId: StudioCornerId = side === "left" ? "back-left" : "back-right";
     if (!studioBays(design, side).length) continue;
@@ -1772,7 +1769,7 @@ export const autoBuildStudioDesign = (input: StudioAutoBuildInput): StudioDesign
 export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   const rows = new Map<string, ReferenceLine>();
   const missing: string[] = [];
-  const add = (p: MasterTracProduct | undefined, section: ReferenceLine["section"], qty = 1, packNote?: string, cut?: StudioShelfCut | null) => {
+  const add = (p: ClozxProduct | undefined, section: ReferenceLine["section"], qty = 1, packNote?: string, cut?: StudioShelfCut | null) => {
     if (!p) { missing.push(`A ${section} SKU or exact assembly quantity is not verified.`); return; }
     const key = `${section}:${p.sku}:${cut ? `${cut.stockWidthIn}:${cut.installedWidthIn}` : "full"}`;
     const row = rows.get(key);
@@ -1791,7 +1788,7 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
       });
     }
   };
-  const panelCategory = design.mount === "hanging" ? "Panels (Hang)" : "Panels (Floor)";
+  const panelCategory = design.mount === "hanging" ? "Panels (Hang)" : design.mount === "cleat" ? "Panels (Cleat)" : "Panels (Floor)";
   const panelHeight = studioPanelHeight(design);
   let rods = 0;
   for (const wallId of STUDIO_WALLS) {
@@ -1822,7 +1819,7 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
     }
   }
   for (const shelf of studioCornerShelves(design)) {
-    const corner = masterTracProduct(shelf.sku);
+    const corner = clozxProduct(shelf.sku);
     const key = `shelf:${shelf.sku}:corner:${shelf.mount}:${shelf.geometryRevision}`;
     const row = rows.get(key);
     const cornerLabel = `${corner?.description ?? "Corner Shelf"} · ${shelf.finish} · ${shelf.mount} · 2026 planning envelope 29.5″ × 29.5″ · reference only`;
@@ -1832,11 +1829,11 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
     else rows.set(key, { sku: corner.sku, label: cornerLabel, qty: 1, unitUsd: corner.packQty > 1 ? corner.listPackUsd : corner.listEachUsd, section: "shelf", packNote: cornerNote });
   }
   for (const placement of studioBasketPlacements(design)) {
-    const product = masterTracProduct(placement.sku);
+    const product = clozxProduct(placement.sku);
     add(product, "accessory", 1, `Visual planning only · ${placement.wallId} wall · ${placement.nominalWidthIn}″ W × ${placement.nominalHeightIn}″ H nominal envelope at ${placement.bottomIn}″ · supplier rail, door, travel, mounting, and clearance verification required`);
   }
   if (rods) {
-    const cups = CLOSET_PARTS.find((p) => p.category === "Accessories" && p.finish === "Chrome" && p.packQty === 10 && /^Rod Cup \(10 Each\)/i.test(p.description));
+    const cups = CLOZX_PARTS.find((p) => p.category === "Accessories" && p.finish === CLOZX_HARDWARE_FINISH && p.packQty === 10 && /^Rod Cup \(10 Each\)/i.test(p.description));
     add(cups, "hardware", Math.ceil(rods * 2 / 10), `${rods * 2} cups required · sold in packs of 10`);
   }
   if (STUDIO_WALLS.some((wallId) => studioBays(design, wallId).some((bay) => bay.items.some((item) => item.kind === "shoe"))))
@@ -1848,7 +1845,7 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   if (studioBasketReferences(design).length)
     missing.push(`Basket references selected: ${studioBasketReferences(design).map((reference) => reference.sku).join(", ")}. They are not placed, priced in the material lines, or fit-approved because outer envelope, rails, mounting offsets, extension travel, and clearance requirements are not source-verified.`);
   if (studioBasketPlacements(design).length)
-    missing.push(`${studioBasketPlacements(design).map((placement) => `Basket ${placement.sku} is visual planning only`).join("; ")}. Each uses only its sourced nominal width/height and the Studio 14.5″ bay depth as a conservative visual envelope; supplier rail/slide inclusion, mounting offsets, door occlusion, extension travel, vertical clearance, hardware, and installation fit remain unverified.`);
+    missing.push(`${studioBasketPlacements(design).map((placement) => `Basket ${placement.sku} is visual planning only`).join("; ")}. Each uses only its sourced nominal width/height and the Studio 14″ bay depth as a conservative visual envelope; supplier rail/slide inclusion, mounting offsets, door occlusion, extension travel, vertical clearance, hardware, and installation fit remain unverified.`);
   if (STUDIO_WALLS.some((wallId) => studioBays(design, wallId).some((bay) => studioBayCut(bay)))) missing.push("Field-cut shelf planning: measure the finished opening; use the manufacturer’s adjustable-shelf template or fixed-shelf connector-hole jig as applicable. This Studio is not a cutting or drilling guide.");
   missing.push("Wall anchors, cleat fasteners, connector/cam-lock quantities, and drawer slide hardware are not verified by the provided sources; obtain the installation schedule before ordering.");
   if (design.mount === "hanging") missing.push("Hanging-panel installation elevation and fastener locations are not certified here; the 3D height is illustrative.");
@@ -1864,8 +1861,8 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object") return null;
     const v = value as Partial<StudioDesign>;
-    if ((v.version !== 1 && v.version !== 2 && v.version !== 3) || !STUDIO_MODES.includes(v.mode!) || !["floor", "hanging"].includes(v.mount!)
-      || !STUDIO_FINISHES.includes(v.finish!) || !STUDIO_WALLS.includes(v.wall!)
+    if ((v.version !== 1 && v.version !== 2 && v.version !== 3) || !STUDIO_MODES.includes(v.mode!) || !["floor", "hanging", "cleat"].includes(v.mount!)
+      || !clozxCanonicalFinish(String(v.finish ?? "")) || !STUDIO_WALLS.includes(v.wall!)
       || !Number.isFinite(v.wallWidthIn) || !Number.isFinite(v.roomDepthIn)
       || v.wallWidthIn! < 24 || v.wallWidthIn! > 360 || v.roomDepthIn! < 24 || v.roomDepthIn! > 360
       || (v.cornerShelves != null && !Array.isArray(v.cornerShelves))
@@ -1879,12 +1876,14 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
       && (bay.stockWidthIn == null || (WIDTHS.includes(bay.stockWidthIn) && bay.widthIn <= bay.stockWidthIn + EPS))
       && (bay.stockWidthIn != null || WIDTHS.includes(bay.widthIn as 18 | 24 | 30))
       && Array.isArray(bay.items) && bay.items.every((item: StudioItem) => !!item && typeof item.id === "string" && STUDIO_PART_KINDS.includes(item.kind) && Number.isFinite(item.bottomIn) && (!requireIdentity || item.wallId === wallId)));
+    const finish = clozxCanonicalFinish(String(v.finish ?? ""));
+    if (!finish) return null;
     let design: StudioDesign;
     if (v.version === 1) {
       if (!validBays(v.bays, v.wall!, false) || !v.bays.length) return null;
       const wallLayouts = blankWallLayouts();
       wallLayouts[v.wall!] = { wallId: v.wall!, bays: withWallIdentity(v.bays, v.wall!) };
-      design = { ...(v as StudioDesign), version: 2, wallLayouts, bays: wallLayouts[v.wall!].bays };
+      design = { ...(v as StudioDesign), finish, version: 2, wallLayouts, bays: wallLayouts[v.wall!].bays };
     } else {
       if (!v.wallLayouts || typeof v.wallLayouts !== "object") return null;
       const wallLayouts = blankWallLayouts();
@@ -1894,14 +1893,14 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
         wallLayouts[wallId] = { wallId, bays: withWallIdentity(layout.bays, wallId) };
       }
       if (!Array.isArray(v.bays) || JSON.stringify(v.bays) !== JSON.stringify(wallLayouts[v.wall!].bays)) return null;
-      design = { ...(v as StudioDesign), version: v.version, wallLayouts, bays: wallLayouts[v.wall!].bays, ...(v.basketPlacements ? { basketPlacements: v.basketPlacements } : {}) };
+      design = { ...(v as StudioDesign), finish, version: v.version, wallLayouts, bays: wallLayouts[v.wall!].bays, ...(v.basketPlacements ? { basketPlacements: v.basketPlacements } : {}) };
     }
     for (const wallId of STUDIO_WALLS) {
       const scoped = switchStudioWall(design, wallId);
       const bays = studioBays(scoped);
       if (studioWidth(scoped) > studioWallLength(scoped)) return null;
       for (let i = 0; i < bays.length; i++) {
-        if (studioBayCut(bays[i]) && scoped.mount !== "floor") return null;
+        if (studioBayCut(bays[i]) && scoped.mount === "hanging") return null;
         if (!studioPartReferences(scoped, i, "fixedShelf")) return null;
         for (const item of bays[i].items) if (studioCollision(scoped, i, item, item.id) || !studioPartReferences(scoped, i, item.kind)) return null;
       }
@@ -1914,7 +1913,7 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
         || !["back-left", "back-right", "front-left", "front-right"].includes(shelf.cornerId)
         || !Array.isArray(shelf.wallIds) || shelf.wallIds.length !== 2 || !STUDIO_WALLS.includes(shelf.wallIds[0]) || !STUDIO_WALLS.includes(shelf.wallIds[1])
         || !Number.isFinite(shelf.elevationIn) || shelf.nominalFootprintIn !== STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN
-        || shelf.geometryRevision !== STUDIO_CORNER_SHELF_GEOMETRY_REVISION || shelf.geometrySource !== "MasterTrac Spec Book NP 2026 p. 13"
+        || shelf.geometryRevision !== STUDIO_CORNER_SHELF_GEOMETRY_REVISION || shelf.geometrySource !== "CLOzX visual-planning envelope"
         || (shelf.towerConnection != null && shelf.towerConnection !== "visualAligned") || shelf.capability !== "visualPlanning") return null;
       seenCornerIds.add(shelf.id);
     }
@@ -1922,23 +1921,23 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
     const seenBasketIds = new Set<string>();
     for (const reference of studioBasketReferences(design)) {
       const option = STUDIO_BASKET_REFERENCE_OPTIONS.find((entry) => entry.sku === reference?.sku);
-      const product = reference ? masterTracProduct(reference.sku) : undefined;
+      const product = reference ? clozxProduct(reference.sku) : undefined;
       if (!reference || typeof reference.id !== "string" || seenBasketIds.has(reference.id)
-        || reference.finish !== "Chrome" || reference.capability !== "referenceOnly" || reference.sourceRevision !== "floor-579554-p13-historical-reference-v1"
+        || reference.finish !== CLOZX_HARDWARE_FINISH || reference.capability !== "referenceOnly" || reference.sourceRevision !== "floor-579554-p13-historical-reference-v1"
         || !option || reference.nominalHeightIn !== option.nominalHeightIn || reference.nominalWidthIn !== option.nominalWidthIn
-        || !product || product.finish !== "Chrome" || product.category !== "Accessories" || product.placeable || studioFitCapability(reference.sku)?.status !== "visualPlanning") return null;
+        || !product || product.finish !== CLOZX_HARDWARE_FINISH || product.category !== "Accessories" || product.placeable || studioFitCapability(reference.sku)?.status !== "visualPlanning") return null;
       seenBasketIds.add(reference.id);
     }
     const seenBasketPlacementIds = new Set<string>();
     for (const placement of studioBasketPlacements(design)) {
       const option = basketOption(placement?.sku);
-      const product = placement ? masterTracProduct(placement.sku) : undefined;
+      const product = placement ? clozxProduct(placement.sku) : undefined;
       if (!placement || typeof placement.id !== "string" || seenBasketPlacementIds.has(placement.id)
-        || !STUDIO_WALLS.includes(placement.wallId) || !option || placement.finish !== "Chrome"
+        || !STUDIO_WALLS.includes(placement.wallId) || !option || placement.finish !== CLOZX_HARDWARE_FINISH
         || placement.nominalHeightIn !== option.nominalHeightIn || placement.nominalWidthIn !== option.nominalWidthIn
         || placement.nominalDepthIn !== STUDIO_BASKET_VISUAL_DEPTH_IN || !Number.isFinite(placement.bottomIn)
         || typeof placement.bayId !== "string" || placement.sourceRevision !== "floor-579554-p13-historical-basket-visual-envelope-v1"
-        || placement.capability !== "visualPlanning" || !product || product.finish !== "Chrome" || product.category !== "Accessories"
+        || placement.capability !== "visualPlanning" || !product || product.finish !== CLOZX_HARDWARE_FINISH || product.category !== "Accessories"
         || studioFitCapability(placement.sku)?.status !== "visualPlanning") return null;
       seenBasketPlacementIds.add(placement.id);
     }

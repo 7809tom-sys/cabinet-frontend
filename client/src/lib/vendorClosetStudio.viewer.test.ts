@@ -90,18 +90,17 @@ describe("shelf spacing tool", () => {
   it("starts at the 4.5-in mark and steps by 10 in by default", () => {
     // A bare tower, so the run is the only thing in it.
     const design = emptyBackWall();
-    expect(studioFixedBottom(design)).toBe(6);
-    // The owner's 4.5-in mark sits inside the fixed bottom shelf, so the first placeable shelf is the
-    // first legal height above it, and every following shelf keeps the 10-in pitch.
-    expect(start).toBe(6.75);
+    expect(studioFixedBottom(design)).toBe(3.75);
+    // The owner's 4.5-in mark sits above the CLOzX toe kick, so the first shelf starts there.
+    expect(start).toBe(4.5);
     const run = placeStudioShelfLadder(design, 0, 5);
     expect(run.ok).toBe(true);
     if (!run.ok) return;
     expect(run.skipped).toEqual([]);
-    expect(run.placed.map((item) => item.bottomIn)).toEqual([6.75, 16.75, 26.75, 36.75, 46.75]);
+    expect(run.placed.map((item) => item.bottomIn)).toEqual([4.5, 14.5, 24.5, 34.5, 44.5]);
     expect(run.spacings).toEqual([0, 10, 20, 30, 40]);
     expect(studioBays(run.design)[0].items.filter((item) => item.kind === "shelf").map((item) => item.bottomIn))
-      .toEqual([6.75, 16.75, 26.75, 36.75, 46.75]);
+      .toEqual([4.5, 14.5, 24.5, 34.5, 44.5]);
   });
 
   it("honours an edited spacing and never places a shelf past the fixed top", () => {
@@ -109,7 +108,7 @@ describe("shelf spacing tool", () => {
     const tight = placeStudioShelfLadder(design, 0, 4, 20);
     expect(tight.ok).toBe(true);
     if (!tight.ok) return;
-    expect(tight.placed.map((item) => item.bottomIn)).toEqual([6.75, 26.75, 46.75, 66.75]);
+    expect(tight.placed.map((item) => item.bottomIn)).toEqual([4.5, 24.5, 44.5, 64.5]);
 
     // 14 in spacing runs past the fixed top shelf; the shelves that do not fit are reported, not forced.
     const run = placeStudioShelfLadder(design, 0, 8, 14);
@@ -171,7 +170,7 @@ describe("exact and dragged shelf heights", () => {
     expect(studioSnapShelfHeight(design, 20.1)).toBe(20);
     expect(studioSnapShelfHeight(design, 20.14)).toBe(20.25);
     expect(studioSnapShelfHeight(design, -50)).toBe(studioFixedBottom(design) + 0.75);
-    expect(studioSnapShelfHeight(design, 500)).toBe(studioFixedTop(design) - studioItemHeight("shelf"));
+    expect(studioSnapShelfHeight(design, 500)).toBe(Math.round((studioFixedTop(design) - studioItemHeight("shelf")) * 4) / 4);
   });
 
   it("moves a shelf with moveStudioItem exactly like the drag does", () => {
@@ -209,11 +208,11 @@ describe("one format for every wall", () => {
       // The run starts at x = 0 with its board face at the tower depth, for every wall.
       expect(Math.round(run.xMin * 1000) / 1000).toBe(0);
       expect(Math.round(run.zMin * 1000) / 1000).toBe(0);
-      expect(Math.round(run.zMax * 1000) / 1000).toBe(14.5);
+      expect(Math.round(run.zMax * 1000) / 1000).toBe(14);
     }
     expect(new Set(seen).size).toBe(1);
     // One 24-in tower plus two uprights, whichever wall it is on.
-    expect(seen[0]).toBe("25.5x14.5");
+    expect(seen[0]).toBe("25.5x14");
   });
 
   it("points the camera at each wall from inside the room", () => {

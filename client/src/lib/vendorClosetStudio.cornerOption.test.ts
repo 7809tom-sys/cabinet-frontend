@@ -8,10 +8,10 @@ import {
   STUDIO_GUIDED_ROOM_DEFAULTS, STUDIO_STOCK_WIDTHS, STUDIO_WALLS, switchStudioWall,
   type StudioAutoBuildInput, type StudioDesign, type StudioWall,
 } from "./vendorClosetStudio";
-import { CLOSET_PARTS } from "./closet";
+import { CLOZX_PARTS } from "./clozxCatalog";
 
 const build = (input: Partial<StudioAutoBuildInput> = {}) => autoBuildStudio({
-  mode: "closet", mount: "floor", finish: "Glacier White", wallWidthIn: 120, roomDepthIn: 108, roomHeightIn: 96, ...input,
+  mode: "closet", mount: "floor", finish: "White Velvet", wallWidthIn: 120, roomDepthIn: 108, roomHeightIn: 96, ...input,
 });
 
 const itemsOn = (design: StudioDesign, wall: StudioWall, bayIndex: number) => studioBays(design, wall)[bayIndex]?.items ?? [];
@@ -62,12 +62,12 @@ describe("corner shelf option: walk-in offers it", () => {
     for (const shelf of corners) {
       expect(shelf.nominalFootprintIn).toBe(29.5);
       // Real SKU for the finish and mount, and a real catalog record.
-      expect(shelf.sku).toBe("432556");
-      expect(CLOSET_PARTS.some((part) => part.sku === shelf.sku)).toBe(true);
+      expect(shelf.sku).toBe("CLOZX-CORNER-FIX-SM10");
+      expect(CLOZX_PARTS.some((part) => part.sku === shelf.sku)).toBe(true);
       expect(shelf.towerConnection).toBe("visualAligned");
     }
     const bill = studioTakeoff(design);
-    expect(bill.lines.find((line) => line.sku === "432556")?.qty).toBe(2);
+    expect(bill.lines.find((line) => line.sku === "CLOZX-CORNER-FIX-SM10")?.qty).toBe(2);
   });
 
   it("still fills every wall correctly with corner shelves chosen", () => {
@@ -114,15 +114,15 @@ describe("corner shelf option: guided answers carry the choice", () => {
   const answers = (overrides: Partial<typeof STUDIO_GUIDED_DEFAULTS> = {}) => ({ ...STUDIO_GUIDED_DEFAULTS, closetType: "walkIn" as const, ...overrides });
 
   it("passes the guided answer through to the build", () => {
-    const chosen = autoBuildStudioFromAnswers({ answers: answers({ cornerShelves: "yes" }), mount: "floor", finish: "Glacier White", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
+    const chosen = autoBuildStudioFromAnswers({ answers: answers({ cornerShelves: "yes" }), mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
     expect(studioCornerShelves(chosen.design).length).toBe(2);
-    const declined = autoBuildStudioFromAnswers({ answers: answers({ cornerShelves: "no" }), mount: "floor", finish: "Glacier White", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
+    const declined = autoBuildStudioFromAnswers({ answers: answers({ cornerShelves: "no" }), mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.walkIn });
     expect(studioCornerShelves(declined.design)).toEqual([]);
   });
 
   it("ignores a corner answer on a reach-in", () => {
     const result = autoBuildStudioFromAnswers({
-      answers: { ...STUDIO_GUIDED_DEFAULTS, cornerShelves: "yes" }, mount: "floor", finish: "Glacier White", room: STUDIO_GUIDED_ROOM_DEFAULTS.reachIn,
+      answers: { ...STUDIO_GUIDED_DEFAULTS, cornerShelves: "yes" }, mount: "floor", finish: "White Velvet", room: STUDIO_GUIDED_ROOM_DEFAULTS.reachIn,
     });
     expect(studioCornerShelves(result.design)).toEqual([]);
   });
@@ -136,14 +136,14 @@ describe("guide rules: anchor sections double hang at about 40 and 82 in", () =>
   it("places the anchor rods at the guide heights, clamped to the real panel", () => {
     // The 94 in upright (a 100 in ceiling leaves the 4 in clearance) reaches the guide's 82 in.
     const tall = build({ roomHeightIn: 100 }).design;
-    expect(studioPanelHeight(tall)).toBe(94);
+    expect(studioPanelHeight(tall)).toBe(95.25);
     const rods = STUDIO_WALLS.flatMap((wall) => studioBays(tall, wall)).flatMap((bay) => bay.items.filter((item) => item.kind === "rod").map((item) => item.bottomIn));
     expect(rods).toContain(AUTO_ANCHOR_LOWER_ROD_IN);
     expect(rods).toContain(AUTO_ANCHOR_UPPER_ROD_IN);
 
     // The 87 in upright cannot reach 82 in and still leave a shelf above the rod, so it clamps just under.
     const normal = build({ roomHeightIn: 96 }).design;
-    expect(studioPanelHeight(normal)).toBe(87);
+    expect(studioPanelHeight(normal)).toBe(86.4375);
     const normalRods = STUDIO_WALLS.flatMap((wall) => studioBays(normal, wall)).flatMap((bay) => bay.items.filter((item) => item.kind === "rod").map((item) => item.bottomIn));
     expect(normalRods).toContain(AUTO_ANCHOR_LOWER_ROD_IN);
     expect(Math.max(...normalRods)).toBeLessThan(AUTO_ANCHOR_UPPER_ROD_IN);
@@ -152,7 +152,7 @@ describe("guide rules: anchor sections double hang at about 40 and 82 in", () =>
 
   it("states the guide-versus-SKU conflicts instead of pretending they agree", () => {
     expect(AUTO_GUIDE_CONFLICTS.some((line) => /82 in upper rod/.test(line))).toBe(true);
-    expect(AUTO_GUIDE_CONFLICTS.some((line) => /not MasterTrac specifications/i.test(line))).toBe(true);
+    expect(AUTO_GUIDE_CONFLICTS.some((line) => /not CLOzX specifications/i.test(line))).toBe(true);
   });
 });
 
@@ -332,7 +332,7 @@ describe("guide rules: every part still resolves to a real SKU", () => {
       const { design } = build(input);
       for (const wall of STUDIO_WALLS) for (const bay of studioBays(design, wall)) expect(STUDIO_STOCK_WIDTHS).toContain(bay.stockWidthIn ?? bay.widthIn);
       const bill = studioTakeoff(design);
-      for (const line of bill.lines) expect(CLOSET_PARTS.some((part) => part.sku === line.sku), `${line.sku} must exist`).toBe(true);
+      for (const line of bill.lines) expect(CLOZX_PARTS.some((part) => part.sku === line.sku), `${line.sku} must exist`).toBe(true);
       expect(restoreStudioDesign(JSON.stringify(design))).toEqual(design);
       // Nothing is left resting outside its tower.
       for (const wall of STUDIO_WALLS) {

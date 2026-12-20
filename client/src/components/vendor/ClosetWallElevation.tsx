@@ -5,11 +5,12 @@ import {
   type StudioDesign, type StudioWall,
 } from "@/lib/vendorClosetStudio";
 import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_BOARD_IN, STUDIO_DECOR_SHOE_HEX, studioWallDecor, type StudioDecorBay } from "@/lib/vendorClosetDecor";
+import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxHangRailBottomIn } from "@/lib/clozxCatalog";
 
 const SCALE = 6; // px per inch
 const MARGIN = { left: 76, right: 56, top: 34, bottom: 78 };
 const UPRIGHT_IN = 0.75;
-const finishFill: Record<StudioDesign["finish"], string> = { "Glacier White": "#f1f0eb", "Slate Rift": "#6a6a67", "Spiced Mahogany": "#8a5a45" };
+const finishFill = (finish: StudioDesign["finish"]) => clozxFinishHex(finish);
 const wallTitles: Record<StudioWall, string> = { back: "Back wall", left: "Left wall", right: "Right wall", front: "Front wall" };
 /** Inches, rounded for labels: 24 → 24″, 22.5 → 22.5″. */
 const inches = (value: number) => `${Math.round(value * 100) / 100}″`;
@@ -103,7 +104,7 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
   const height = roomIn * SCALE + MARGIN.top + MARGIN.bottom;
   const x = (inch: number) => MARGIN.left + inch * SCALE;
   const y = (inchFromFloor: number) => MARGIN.top + (roomIn - inchFromFloor) * SCALE;
-  const fill = finishFill[design.finish];
+  const fill = finishFill(design.finish);
   let cursorIn = startIn;
   const columns = bays.map((bay) => {
     const left = cursorIn + UPRIGHT_IN;
@@ -138,6 +139,19 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
       <text transform={`translate(${x(startIn) - 28} ${(y(0) + y(panelIn)) / 2}) rotate(-90)`} textAnchor="middle" fontSize="11" fill="#4b4338">{inches(panelIn)} upright</text>
       {/* Uprights */}
       {[startIn, ...columns.map((column) => column.right)].map((at, index) => <rect key={`upright-${index}`} x={x(at)} y={y(panelIn)} width={UPRIGHT_IN * SCALE} height={panelIn * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />)}
+      {design.mount !== "cleat" && <g data-testid="elevation-wall-track">
+        <rect x={x(startIn)} y={y(clozxHangRailBottomIn(panelIn) + 1.15)} width={Math.max(usedIn, 12) * SCALE} height={1.15 * SCALE} fill="#9aa3a8" stroke="#5f676c" strokeWidth="0.6" />
+        <rect x={x(startIn)} y={y(clozxHangRailBottomIn(panelIn) + 1.5)} width={Math.max(usedIn, 12) * SCALE} height={0.35 * SCALE} fill="#d5dbe0" stroke="#8b9398" strokeWidth="0.5" />
+        <text x={x(startIn)} y={y(clozxHangRailBottomIn(panelIn) + 1.7) - 4} fontSize="9" fill="#5f676c">CLOzX wall track + cover · rail bottom {clozxHangRailBottomIn(panelIn)}″</text>
+      </g>}
+      {design.mount === "cleat" && <g data-testid="elevation-wall-cleat">
+        <rect x={x(startIn)} y={y(panelIn)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_CLEAT_WIDTH_IN * SCALE} fill="#cfc6b8" stroke="#8e8576" strokeWidth="0.6" />
+        <text x={x(startIn)} y={y(panelIn) - 4} fontSize="9" fill="#5f676c">CLOzX wall cleat · 3.75″ · 2 RTA cams</text>
+      </g>}
+      {design.mount !== "hanging" && <g data-testid="elevation-toe-kick">
+        <rect x={x(startIn)} y={y(CLOZX_TOE_KICK_HEIGHT_IN)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_TOE_KICK_HEIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.6" />
+        <text x={x(startIn)} y={y(0) + 12} fontSize="9" fill="#5f676c">3.75″ finished toe kick</text>
+      </g>}
       {columns.map(({ bay, left, right }, index) => <g key={bay.id} data-testid={`elevation-tower-${index + 1}`}>
         <rect x={x(left)} y={y(panelIn)} width={bay.widthIn * SCALE} height={panelIn * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
         <rect x={x(left)} y={y(bottomIn + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />

@@ -37,9 +37,9 @@ describe("Closet Studio shelf placement tool", () => {
     // The user only has to type how many shelves.
     fireEvent.change(within(run).getByRole("spinbutton", { name: "Number of shelves to add" }), { target: { value: "4" } });
     fireEvent.click(within(run).getByRole("button", { name: "Add 4 shelves from the bottom" }));
-    // 6.75 in is the first legal height at or above the 4.5-in mark, then every 10 in.
-    expect(screen.getByRole("status").textContent).toMatch(/Added 4 shelves at 6\.75 in, 16\.75 in, 26\.75 in, 36\.75 in\./);
-    expect(run.textContent).toMatch(/6\.75 in, 16\.75 in, 26\.75 in, 36\.75 in/);
+    // 4.5 in is the first legal height at the CLOzX toe-kick opening, then every 10 in.
+    expect(screen.getByRole("status").textContent).toMatch(/Added 4 shelves at 4\.5 in, 14\.5 in, 24\.5 in, 34\.5 in\./);
+    expect(run.textContent).toMatch(/4\.5 in, 14\.5 in, 24\.5 in, 34\.5 in/);
   });
 
   it("lets the spacing be edited and reports the shelves that do not fit", () => {
