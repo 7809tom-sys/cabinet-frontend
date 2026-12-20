@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MULTI_UNIT_PROJECT_TYPES, defaultMultiUnitRoomsFor } from "@shared/multiUnitBuilder";
+import {
+  MULTI_UNIT_PROJECT_TYPES,
+  bathroomFixtureKindLabel,
+  defaultMultiUnitRoomsFor,
+  mergeMultiUnitBathroomFixtures,
+} from "@shared/multiUnitBuilder";
 import {
   PROJECT_TYPE_OPTIONS,
   isBathroomDesignerRoomType,
@@ -35,5 +40,15 @@ describe("Multi-Unit bathroom builder UI", () => {
     expect(multiUnitRoomDesignerLabel("Bathroom", true)).toBe("Open in Bathroom Designer");
     expect(multiUnitRoomDesignerLabel("Kitchen", false)).toBe("Design room");
     expect(multiUnitRoomDesignerLabel("Kitchen", true)).toBe("Open in Designer");
+  });
+
+  it("groups bathroom fixtures and labels their types for the roll-up", () => {
+    const grouped = mergeMultiUnitBathroomFixtures([
+      { product: { id: "1", name: "Vortex Toilet", code: "PL-12005" }, kind: "toilet", quantity: 1 },
+      { product: { id: "1", name: "Vortex Toilet", code: "PL-12005" }, kind: "toilet", quantity: 2 },
+    ]);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].quantity).toBe(3);
+    expect(bathroomFixtureKindLabel("shower-door")).toBe("Shower door");
   });
 });

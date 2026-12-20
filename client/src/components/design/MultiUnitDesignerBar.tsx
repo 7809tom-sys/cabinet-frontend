@@ -37,9 +37,10 @@ export function MultiUnitDesignerBar({
   const [issuesOpen, setIssuesOpen] = useState(false);
   const context = multiUnitApi.getDesignerContext.useQuery({ projectId, roomId }, { retry: false });
   const save = multiUnitApi.saveFloorPlanDesign.useMutation({
-    onSuccess: (result: { kitchenDesignId: number; totalQuantity: number }) => {
+    onSuccess: (result: { kitchenDesignId: number; totalQuantity: number; bathroomFixtureCount?: number }) => {
+      const fixtureCount = result.bathroomFixtureCount ?? 0;
       toast.success("Saved to the Multi-Unit Builder project", {
-        description: `${result.totalQuantity} cabinet piece${result.totalQuantity === 1 ? "" : "s"} saved on this floor plan.`,
+        description: `${result.totalQuantity} cabinet piece${result.totalQuantity === 1 ? "" : "s"}${fixtureCount > 0 ? ` + ${fixtureCount} bathroom fixture${fixtureCount === 1 ? "" : "s"}` : ""} saved on this floor plan.`,
       });
       navigate(`/multi-unit-builder/${projectId}?tab=rollup`);
     },
