@@ -46,7 +46,7 @@ describe("Closet Studio tablet workspace", () => {
     expect(within(overview).getByRole("button", { name: /Left wall: filled, 25\.5 of \d+ inches used/i })).toBeTruthy();
     const scene = readFileSync(`${process.cwd()}/client/src/components/vendor/VendorClosetScene.tsx`, "utf8");
     expect(scene).toContain("studioCornerShelvesForWall(design)");
-    expect(scene).toContain("if (design.bays.length && !omitEndUpright) box");
+    expect(scene).toContain("if (design.bays.length && !omitWallEnd)");
   });
 
   it("keeps the room map a small collapsible inset over the canvas instead of a large picture", () => {
@@ -191,9 +191,9 @@ describe("Closet Studio tablet workspace", () => {
     expect(within(dock()).getByRole("button", { name: "Select Tower 2" })).toBeTruthy();
     fireEvent.click(parts);
     expect(within(dock()).getByTestId("vendor-accessory-shoe")).toBeTruthy();
-    fireEvent.click(within(dock()).getByRole("button", { name: /Adjustable shelf/ }));
+    fireEvent.click(within(dock()).getByTestId("vendor-accessory-shelf"));
     const source = readFileSync(`${process.cwd()}/client/src/pages/VendorClosetStudio.tsx`, "utf8");
-    expect(source).toContain("Drag to rotate · tap a tower to edit its parts");
+    expect(source).toContain("Drag to rotate · tap a tower or a vertical partition");
     expect(source).toContain("scrollWithinScroller");
     // Neither the intro jump nor the section jump may use the document-wide scrollIntoView that
     // used to pull the whole page back to the top.

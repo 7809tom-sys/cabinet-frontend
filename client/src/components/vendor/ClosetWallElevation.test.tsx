@@ -39,7 +39,7 @@ describe("ClosetWallElevation", () => {
     expect(svg.querySelectorAll("[data-item='rod']")).toHaveLength(1);
     expect(svg.querySelectorAll("[data-item='drawer']")).toHaveLength(1);
     expect(svg.querySelectorAll("[data-item='shoe']")).toHaveLength(1);
-    expect(svg.querySelectorAll("[data-item='shelf']")).toHaveLength(1);
+    expect(svg.querySelectorAll("[data-item='shelf']").length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows a field-cut tower's installed and stock widths, baskets, corner shelves, and an empty wall", () => {

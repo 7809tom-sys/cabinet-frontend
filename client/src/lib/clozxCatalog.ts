@@ -291,6 +291,10 @@ function buildParts(): ClozxProduct[] {
     sku: "CLOZX-DOOR-PURE", description: '24" Slab Door', finish: CLOZX_DEFAULT_FINISH, category: "Doors",
     listEachUsd: 64, depthIn: 0.75, widthIn: 24, heightIn: 30, priceGroup: "1", placeable: false,
   }));
+  parts.push(part({
+    sku: "CLOZX-HINGE-110-SC", description: "110° 6-way concealed soft-close hinge", finish: CLOZX_HARDWARE_FINISH, category: "Hardware",
+    listEachUsd: 0, depthIn: 0.5, widthIn: 2.4, heightIn: 2.4, priceGroup: "hardware", placeable: false,
+  }));
   return parts;
 }
 

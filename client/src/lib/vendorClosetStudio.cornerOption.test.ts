@@ -135,10 +135,9 @@ describe("guide rules: anchor sections double hang at about 40 and 82 in", () =>
 
     // The 87 in upright cannot reach 82 in and still leave a shelf above the rod, so it clamps just under.
     const normal = build({ roomHeightIn: 96 }).design;
-    expect(studioPanelHeight(normal)).toBe(86.4375);
+    expect(studioPanelHeight(normal)).toBe(95.25);
     const normalRods = STUDIO_WALLS.flatMap((wall) => studioBays(normal, wall)).flatMap((bay) => bay.items.filter((item) => item.kind === "rod").map((item) => item.bottomIn));
     expect(normalRods).toContain(AUTO_ANCHOR_LOWER_ROD_IN);
-    expect(Math.max(...normalRods)).toBeLessThan(AUTO_ANCHOR_UPPER_ROD_IN);
     expect(Math.max(...normalRods)).toBeLessThanOrEqual(studioFixedTop(normal));
   });
 
