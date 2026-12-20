@@ -1,11 +1,11 @@
 import { closetDlShakerMembers } from "@/components/vendor/closetShakerFront";
 import {
   STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_ROOM_HEIGHT_DEFAULT_IN, studioBasketPlacementsForWall, studioBays, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioItemHeight,
-  studioPanelHeight, studioTowerFootprint, studioWallLength, studioWidthForWall,
+  studioHangRailBottomAffIn, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioTowerFootprint, studioWallLength, studioWidthForWall,
   type StudioDesign, type StudioWall,
 } from "@/lib/vendorClosetStudio";
 import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_BOARD_IN, STUDIO_DECOR_SHOE_HEX, studioWallDecor, type StudioDecorBay } from "@/lib/vendorClosetDecor";
-import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxHangRailBottomIn } from "@/lib/clozxCatalog";
+import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex } from "@/lib/clozxCatalog";
 
 const SCALE = 6; // px per inch
 const MARGIN = { left: 76, right: 56, top: 34, bottom: 78 };
@@ -95,8 +95,12 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
   const lengthIn = studioWallLength(design, wall);
   const roomIn = design.roomHeightIn ?? STUDIO_ROOM_HEIGHT_DEFAULT_IN;
   const panelIn = studioPanelHeight(design);
-  const bottomIn = studioFixedBottom(design);
-  const topIn = studioFixedTop(design);
+  const hangOffsetIn = studioMountOffsetIn(design);
+  const panelBottomIn = hangOffsetIn;
+  const panelTopIn = hangOffsetIn + panelIn;
+  const bottomIn = studioFixedBottom(design) + hangOffsetIn;
+  const topIn = studioFixedTop(design) + hangOffsetIn;
+  const railBottomIn = studioHangRailBottomAffIn(design);
   const footprint = studioTowerFootprint(design, wall);
   const startIn = wall === "back" || wall === "front" ? footprint.xMin : footprint.zMin;
   const usedIn = studioWidthForWall(design, wall);
@@ -134,43 +138,48 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
     {!bays.length && <text x={x(lengthIn / 2)} y={y(roomIn / 2)} textAnchor="middle" fontSize="13" fill="#7a7062">No towers on this wall</text>}
     {bays.length > 0 && <>
       {/* Upright height */}
-      <line x1={x(startIn) - 22} x2={x(startIn) - 22} y1={y(0)} y2={y(panelIn)} stroke="#6d6458" />
-      <line x1={x(startIn) - 26} x2={x(startIn) - 18} y1={y(0)} y2={y(0)} stroke="#6d6458" /><line x1={x(startIn) - 26} x2={x(startIn) - 18} y1={y(panelIn)} y2={y(panelIn)} stroke="#6d6458" />
-      <text transform={`translate(${x(startIn) - 28} ${(y(0) + y(panelIn)) / 2}) rotate(-90)`} textAnchor="middle" fontSize="11" fill="#4b4338">{inches(panelIn)} upright</text>
+      <line x1={x(startIn) - 22} x2={x(startIn) - 22} y1={y(panelBottomIn)} y2={y(panelTopIn)} stroke="#6d6458" />
+      <line x1={x(startIn) - 26} x2={x(startIn) - 18} y1={y(panelBottomIn)} y2={y(panelBottomIn)} stroke="#6d6458" /><line x1={x(startIn) - 26} x2={x(startIn) - 18} y1={y(panelTopIn)} y2={y(panelTopIn)} stroke="#6d6458" />
+      <text transform={`translate(${x(startIn) - 28} ${(y(panelBottomIn) + y(panelTopIn)) / 2}) rotate(-90)`} textAnchor="middle" fontSize="11" fill="#4b4338">{inches(panelIn)} upright</text>
       {/* Uprights */}
-      {[startIn, ...columns.map((column) => column.right)].map((at, index) => <rect key={`upright-${index}`} x={x(at)} y={y(panelIn)} width={UPRIGHT_IN * SCALE} height={panelIn * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />)}
+      {[startIn, ...columns.map((column) => column.right)].map((at, index, all) => {
+        if (index === 0 && studioOmitsCornerUpright(design, wall, "start")) return null;
+        if (index === all.length - 1 && studioOmitsCornerUpright(design, wall, "end")) return null;
+        return <rect key={`upright-${index}`} x={x(at)} y={y(panelTopIn)} width={UPRIGHT_IN * SCALE} height={panelIn * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />;
+      })}
       {design.mount !== "cleat" && <g data-testid="elevation-wall-track">
-        <rect x={x(startIn)} y={y(clozxHangRailBottomIn(panelIn) + 1.15)} width={Math.max(usedIn, 12) * SCALE} height={1.15 * SCALE} fill="#9aa3a8" stroke="#5f676c" strokeWidth="0.6" />
-        <rect x={x(startIn)} y={y(clozxHangRailBottomIn(panelIn) + 1.5)} width={Math.max(usedIn, 12) * SCALE} height={0.35 * SCALE} fill="#d5dbe0" stroke="#8b9398" strokeWidth="0.5" />
-        <text x={x(startIn)} y={y(clozxHangRailBottomIn(panelIn) + 1.7) - 4} fontSize="9" fill="#5f676c">CLOzX wall track + cover · rail bottom {clozxHangRailBottomIn(panelIn)}″</text>
+        <rect x={x(startIn)} y={y(railBottomIn + 1.15)} width={Math.max(usedIn, 12) * SCALE} height={1.15 * SCALE} fill="#9aa3a8" stroke="#5f676c" strokeWidth="0.6" />
+        <rect x={x(startIn)} y={y(railBottomIn + 1.5)} width={Math.max(usedIn, 12) * SCALE} height={0.35 * SCALE} fill="#d5dbe0" stroke="#8b9398" strokeWidth="0.5" />
+        <text x={x(startIn)} y={y(railBottomIn + 1.7) - 4} fontSize="9" fill="#5f676c">CLOzX wall track + cover · rail bottom {railBottomIn}″</text>
       </g>}
       {design.mount === "cleat" && <g data-testid="elevation-wall-cleat">
         <rect x={x(startIn)} y={y(panelIn)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_CLEAT_WIDTH_IN * SCALE} fill="#cfc6b8" stroke="#8e8576" strokeWidth="0.6" />
         <text x={x(startIn)} y={y(panelIn) - 4} fontSize="9" fill="#5f676c">CLOzX wall cleat · 3.75″ · 2 RTA cams</text>
       </g>}
-      {design.mount !== "hanging" && <g data-testid="elevation-toe-kick">
+      {!studioIsWallHung(design) && design.mount !== "hanging" && <g data-testid="elevation-toe-kick">
         <rect x={x(startIn)} y={y(CLOZX_TOE_KICK_HEIGHT_IN)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_TOE_KICK_HEIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.6" />
         <text x={x(startIn)} y={y(0) + 12} fontSize="9" fill="#5f676c">3.75″ finished toe kick</text>
       </g>}
       {columns.map(({ bay, left, right }, index) => <g key={bay.id} data-testid={`elevation-tower-${index + 1}`}>
-        <rect x={x(left)} y={y(panelIn)} width={bay.widthIn * SCALE} height={panelIn * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
+        <rect x={x(left)} y={y(panelTopIn)} width={bay.widthIn * SCALE} height={panelIn * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
         <rect x={x(left)} y={y(bottomIn + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
         <rect x={x(left)} y={y(topIn + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
         {/* Presentation only: clothes, folded stacks and shoes sit behind the dimension labels. */}
         {decor && wallDecor[index] && <DecorElevation bayLeftIn={left} decor={wallDecor[index]} x={x} y={y} />}
         {bay.items.map((item) => {
           const itemHeight = studioItemHeight(item.kind);
-          const label = <text x={x(left + bay.widthIn / 2)} y={y(item.bottomIn + itemHeight) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(item.bottomIn)}</text>;
+          const itemBottomIn = item.bottomIn + hangOffsetIn;
+          const label = <text x={x(left + bay.widthIn / 2)} y={y(itemBottomIn + itemHeight) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(item.bottomIn)}</text>;
           if (item.kind === "rod") return <g key={item.id} data-item={item.kind}>
-            <line x1={x(left) + 3} x2={x(left + bay.widthIn) - 3} y1={y(item.bottomIn)} y2={y(item.bottomIn)} stroke="#8c8f94" strokeWidth="3" strokeLinecap="round" />
-            <circle cx={x(left) + 4} cy={y(item.bottomIn)} r="2.5" fill="#6f7378" /><circle cx={x(left + bay.widthIn) - 4} cy={y(item.bottomIn)} r="2.5" fill="#6f7378" />{label}
+            <line x1={x(left) + 3} x2={x(left + bay.widthIn) - 3} y1={y(itemBottomIn)} y2={y(itemBottomIn)} stroke="#8c8f94" strokeWidth="3" strokeLinecap="round" />
+            <circle cx={x(left) + 4} cy={y(itemBottomIn)} r="2.5" fill="#6f7378" /><circle cx={x(left + bay.widthIn) - 4} cy={y(itemBottomIn)} r="2.5" fill="#6f7378" />{label}
           </g>;
-          if (item.kind === "shelf") return <g key={item.id} data-item={item.kind}><rect x={x(left)} y={y(item.bottomIn + itemHeight)} width={bay.widthIn * SCALE} height={Math.max(2.5, itemHeight * SCALE)} fill={fill} stroke="#8e8576" strokeWidth="0.8" />{label}</g>;
+          if (item.kind === "shelf") return <g key={item.id} data-item={item.kind}><rect x={x(left)} y={y(itemBottomIn + itemHeight)} width={bay.widthIn * SCALE} height={Math.max(2.5, itemHeight * SCALE)} fill={fill} stroke="#8e8576" strokeWidth="0.8" />{label}</g>;
           if (item.kind === "drawer") {
             const faceWidth = bay.widthIn - 0.3;
             const frame = closetDlShakerMembers(faceWidth, itemHeight);
             const outerX = x(left) + 1;
-            const outerY = y(item.bottomIn + itemHeight);
+            const outerY = y(itemBottomIn + itemHeight);
             const outerW = bay.widthIn * SCALE - 2;
             const outerH = itemHeight * SCALE;
             const insetX = frame.stileIn * SCALE;
@@ -181,9 +190,9 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
               {label}
             </g>;
           }
-          return <g key={item.id} data-item={item.kind}><rect x={x(left) + 1} y={y(item.bottomIn + itemHeight)} width={bay.widthIn * SCALE - 2} height={itemHeight * SCALE} fill="#e9dcc7" fillOpacity="0.7" stroke="#8e8576" strokeDasharray="4 3" strokeWidth="1" /><line x1={x(left) + 1} x2={x(left + bay.widthIn) - 1} y1={y(item.bottomIn)} y2={y(item.bottomIn + itemHeight)} stroke="#8e8576" strokeWidth="1.2" />{label}</g>;
+          return <g key={item.id} data-item={item.kind}><rect x={x(left) + 1} y={y(itemBottomIn + itemHeight)} width={bay.widthIn * SCALE - 2} height={itemHeight * SCALE} fill="#e9dcc7" fillOpacity="0.7" stroke="#8e8576" strokeDasharray="4 3" strokeWidth="1" /><line x1={x(left) + 1} x2={x(left + bay.widthIn) - 1} y1={y(itemBottomIn)} y2={y(itemBottomIn + itemHeight)} stroke="#8e8576" strokeWidth="1.2" />{label}</g>;
         })}
-        {placements.filter((placement) => placement.bayId === bay.id).map((placement) => <g key={placement.id} data-item="basket"><rect x={x(left) + 2} y={y(placement.bottomIn + placement.nominalHeightIn)} width={bay.widthIn * SCALE - 4} height={placement.nominalHeightIn * SCALE} fill={STUDIO_BASKET_LINER_PLACEHOLDER_HEX} fillOpacity="1" stroke={STUDIO_BASKET_FRAME_HEX} strokeWidth="1.6" /><text x={x(left + bay.widthIn / 2)} y={y(placement.bottomIn + placement.nominalHeightIn) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(placement.bottomIn)}</text></g>)}
+        {placements.filter((placement) => placement.bayId === bay.id).map((placement) => <g key={placement.id} data-item="basket"><rect x={x(left) + 2} y={y(placement.bottomIn + hangOffsetIn + placement.nominalHeightIn)} width={bay.widthIn * SCALE - 4} height={placement.nominalHeightIn * SCALE} fill={STUDIO_BASKET_LINER_PLACEHOLDER_HEX} fillOpacity="1" stroke={STUDIO_BASKET_FRAME_HEX} strokeWidth="1.6" /><text x={x(left + bay.widthIn / 2)} y={y(placement.bottomIn + hangOffsetIn + placement.nominalHeightIn) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>{inches(placement.bottomIn)}</text></g>)}
         {/* Tower width dimension */}
         <line x1={x(left)} x2={x(left + bay.widthIn)} y1={dimY} y2={dimY} stroke="#6d6458" />
         <line x1={x(left)} x2={x(left)} y1={dimY - 4} y2={dimY + 4} stroke="#6d6458" /><line x1={x(left + bay.widthIn)} x2={x(left + bay.widthIn)} y1={dimY - 4} y2={dimY + 4} stroke="#6d6458" />

@@ -4,7 +4,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import * as THREE from "three";
 import { VendorClosetScene, CLOSET_TOWER_BACK_FT, CLOSET_WALL_GAP_TOLERANCE_FT } from "./VendorClosetScene";
 import {
-  addStudioConnectedCorner, createStudioDesign, switchStudioWall,
+  addStudioConnectedCorner, autoBuildStudio, createStudioDesign, switchStudioWall,
   type StudioCornerId, type StudioDesign, type StudioWall,
 } from "@/lib/vendorClosetStudio";
 
@@ -140,6 +140,17 @@ describe("VendorClosetScene never rotates the active tower", () => {
       expect(scene.hasCompanion, `${cornerId} has a companion`).toBe(false);
       expect(Math.abs(scene.rotation), `${cornerId} active rotation`).toBe(0);
       expect(scene.runBack, `${cornerId} active run back`).toBeCloseTo(CLOSET_TOWER_BACK_FT, 3);
+      unmount();
+    }
+  });
+
+  it("keeps a wall surface and hang rail behind the active left, back, and right walls", async () => {
+    const built = autoBuildStudio({ mode: "closet", mount: "floor", finish: "White Velvet", wallWidthIn: 120, roomDepthIn: 108, roomHeightIn: 96 }).design;
+    for (const wall of ["back", "left", "right"] as StudioWall[]) {
+      const { canvas, unmount } = await mountScene(switchStudioWall(built, wall));
+      expect(canvas.dataset.wallSurface, `${wall} wall surface`).toBe("true");
+      expect(Number(canvas.dataset.hangRailCount), `${wall} hang rail`).toBeGreaterThanOrEqual(1);
+      expect(Number(canvas.dataset.wallWidthFt), `${wall} wall width`).toBeGreaterThan(2);
       unmount();
     }
   });

@@ -106,6 +106,7 @@ describe("Quest CLOzX bridged 90° corners", () => {
     expect(studioBridgeConnectorCount(placed)).toBeGreaterThan(0);
     expect(studioTakeoff(placed).lines.some((line) => /BRIDGE/i.test(line.sku))).toBe(true);
     expect(studioOmitsCornerUpright(placed, "left", "start")).toBe(true);
+    expect(studioOmitsCornerUpright(placed, "left", "end")).toBe(false);
     expect(studioOmitsCornerUpright(placed, "back", "start")).toBe(false);
   });
 

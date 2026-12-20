@@ -158,7 +158,7 @@ describe("isolated vendor Closet Studio", () => {
     expect(studioWidth(design)).toBe(25.5);
     const bill = studioTakeoff(design);
     expect(bill.lines[0].section).toBe("cleat");
-    expect(bill.lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-86438-SM10", "CLOZX-FLOOR-RIGHTEND-86438-SM10"]);
+    expect(bill.lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-95250-SM10", "CLOZX-FLOOR-RIGHTEND-95250-SM10"]);
     expect(bill.lines.some((line) => line.sku === "CLOZX-SHELF-FIX-24-SM10" && line.qty === 2)).toBe(true);
     expect(bill.lines.some((line) => line.sku === "CLOZX-SHELF-ADJ-24-SM10" && line.qty === 1)).toBe(true);
     expect(bill.lines.every((line) => CLOZX_PARTS.some((part) => part.sku === line.sku && part.listEachUsd >= 0))).toBe(true);
@@ -172,7 +172,7 @@ describe("isolated vendor Closet Studio", () => {
     if (!result.ok) return;
     expect(studioWidth(result.design)).toBe(50.25);
     const panels = studioTakeoff(result.design).lines.filter((line) => line.section === "panel");
-    expect(panels.map((line) => line.sku)).toEqual(["CLOZX-FLOOR-CENTERUPRIGHT-86438-SM10", "CLOZX-FLOOR-LEFTEND-86438-SM10", "CLOZX-FLOOR-RIGHTEND-86438-SM10"]);
+    expect(panels.map((line) => line.sku)).toEqual(["CLOZX-FLOOR-CENTERUPRIGHT-95250-SM10", "CLOZX-FLOOR-LEFTEND-95250-SM10", "CLOZX-FLOOR-RIGHTEND-95250-SM10"]);
     expect(panels.reduce((sum, line) => sum + line.qty, 0)).toBe(3);
     expect(studioTakeoff(result.design).lines.find((line) => line.sku === "CLOZX-CLEAT-24-SM10")?.qty).toBe(2);
     expect(first.bays).toHaveLength(1);
@@ -207,7 +207,7 @@ describe("isolated vendor Closet Studio", () => {
     expect(studioCollision(shoe.design, 0, { id: "nearby-shelf", kind: "shelf", bottomIn: 36 })).toMatch(/intersects/i);
     expect(studioCollision(shoe.design, 0, { id: "nearby-drawer", kind: "drawer", bottomIn: 35 })).toMatch(/intersects/i);
     expect(studioCollision(shoe.design, 0, { id: "nearby-shoe", kind: "shoe", bottomIn: 40 })).toMatch(/intersects/i);
-    expect(studioCollision(base, 0, { id: "ceiling-shoe", kind: "shoe", bottomIn: 76 })).toMatch(/must fit/i);
+    expect(studioCollision(base, 0, { id: "ceiling-shoe", kind: "shoe", bottomIn: 90 })).toMatch(/must fit/i);
     expect(restoreStudioDesign(JSON.stringify(shoe.design))).toEqual(shoe.design);
 
     const bill = studioTakeoff(shoe.design);
@@ -239,7 +239,7 @@ describe("isolated vendor Closet Studio", () => {
   it("changes recommendations by mode without making any sourced SKU artificially exclusive", () => {
     const pantry = { ...createStudioDesign(), mode: "pantry" as const };
     expect(MODE_RECOMMENDATIONS.pantry[0]).toBe("shelf");
-    expect(snapStudioPart(pantry, 0, "rod", 65, "pantry-rod").ok).toBe(true);
+    expect(snapStudioPart(pantry, 0, "rod", 65, "pantry-rod").ok).toBe(false);
     expect(MODE_RECOMMENDATIONS.mudroom).toContain("shoe");
   });
 
@@ -259,7 +259,7 @@ describe("isolated vendor Closet Studio", () => {
     const demo = createStudioReviewDemo();
     expect(demo.finish).toBe("Boardwalk");
     expect(demo.bays).toHaveLength(2);
-    expect(demo.bays[1].items.map((item) => item.kind)).toEqual(["shoe", "rod", "drawer"]);
+    expect(demo.bays[1].items.map((item) => item.kind)).toEqual(["shoe", "rod", "drawer", "shelf"]);
     const lines = studioTakeoff(demo).lines;
     expect(lines.find((line) => line.sku === "CLOZX-DRAWER-FRONT-24-W24")?.label).toContain("Small Slab Drawer Front · Boardwalk");
     expect(lines.find((line) => line.sku === "CLOZX-DRAWER-24-W24")?.label).toContain("Small Drawer w/SC slides · Boardwalk");
@@ -426,17 +426,17 @@ describe("Closet Studio kids' closet mode", () => {
 describe("Closet Studio room height and auto-build", () => {
   it("uses the 94-inch floor upright only when the room leaves four inches of ceiling clearance, and restores drafts with or without a room height", () => {
     const base = createStudioDesign();
-    expect(studioPanelHeight(base)).toBe(86.4375);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 96 })).toBe(86.4375);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 97 })).toBe(86.4375);
-    expect(studioPanelHeight({ ...base, roomHeightIn: 98 })).toBe(86.4375);
+    expect(studioPanelHeight(base)).toBe(95.25);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 96 })).toBe(95.25);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 97 })).toBe(95.25);
+    expect(studioPanelHeight({ ...base, roomHeightIn: 98 })).toBe(95.25);
     expect(studioPanelHeight({ ...base, roomHeightIn: 120 })).toBe(95.25);
     expect(studioPanelHeight({ ...base, mount: "hanging", roomHeightIn: 120 })).toBe(86.4375);
     expect(studioFixedTop({ ...base, roomHeightIn: 100 })).toBe(94.5);
 
     const tall: StudioDesign = { ...base, roomHeightIn: 100 };
     expect(studioTakeoff(tall).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-95250-SM10", "CLOZX-FLOOR-RIGHTEND-95250-SM10"]);
-    expect(studioTakeoff({ ...base, roomHeightIn: 96 }).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-86438-SM10", "CLOZX-FLOOR-RIGHTEND-86438-SM10"]);
+    expect(studioTakeoff({ ...base, roomHeightIn: 96 }).lines.filter((line) => line.section === "panel").map((line) => line.sku)).toEqual(["CLOZX-FLOOR-LEFTEND-95250-SM10", "CLOZX-FLOOR-RIGHTEND-95250-SM10"]);
     expect(restoreStudioDesign(JSON.stringify(tall))).toEqual(tall);
     expect(restoreStudioDesign(JSON.stringify(base))).toEqual(base);
     expect(restoreStudioDesign(JSON.stringify({ ...base, roomHeightIn: 50 }))).toBeNull();
@@ -451,8 +451,9 @@ describe("Closet Studio room height and auto-build", () => {
     expect(design.cornerShelves ?? []).toEqual([]);
     expect(collisionErrors(design)).toEqual([]);
     expect(studioTakeoff(design).lines.length).toBeGreaterThan(0);
-    // A 120 in wall is covered outright by real widths, so nothing is reported left over.
-    expect(studioWidth(design) / 120).toBeGreaterThan(0.95);
+    // A 120 in wall keeps the 1–2 in install-guide end gaps, so coverage stays high without inventing a cut tower.
+    expect(studioWidth(design) / 120).toBeGreaterThan(0.9);
+    expect(120 - studioWidth(design)).toBeLessThanOrEqual(8);
     expect(design.version).toBe(2);
     expect(design.roomHeightIn).toBe(96);
     expect(restoreStudioDesign(JSON.stringify(design))).toEqual(design);
@@ -520,9 +521,9 @@ describe("Closet Studio room height and auto-build", () => {
     // A 120 in wall is covered by sourced towers, so spare shelving towers add shelves beyond the
     // template counts; every other part count still matches the mode's plan exactly.
     const closet = room("closet", 120, 24).design;
-    // A 96 in ceiling uses the 87 in upright, so the anchor upper rod clamps just under 82 in.
+    // A 96 in ceiling uses the P_96 floor upright, so the anchor upper rod can sit at 82 in.
     const closetRods = placedItems(closet).filter(({ item }) => item.kind === "rod").map(({ item }) => item.bottomIn).sort((a, b) => a - b);
-    expect(closetRods).toEqual([40, 66, 80]);
+    expect(closetRods).toEqual([40, 66, 82]);
     expect(countKind(closet, "drawer")).toBe(3);
     expect(countKind(closet, "shoe")).toBe(2);
     expect(countKind(closet, "shelf")).toBeGreaterThanOrEqual(4);

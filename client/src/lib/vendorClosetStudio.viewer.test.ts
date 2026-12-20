@@ -70,7 +70,9 @@ describe("tower insertion keeps every other tower's contents", () => {
     }
     expect(studioBays(design)).toHaveLength(4);
     const tooMany = insertStudioBay(design, 24, 0, "bay-5");
-    expect(tooMany).toEqual({ ok: false, reason: "Choose up to four sourced tower bays." });
+    expect(tooMany.ok).toBe(false);
+    if (tooMany.ok) return;
+    expect(tooMany.reason).toMatch(/wall space|eight sourced tower/i);
 
     const wide = { ...createStudioDesign(), wallWidthIn: 40 };
     const noRoom = insertStudioBay(wide, 24, 0, "bay-too-wide");

@@ -7,6 +7,12 @@ import {
   CLOZX_BRIDGE_PRICE_NOTE, CLOZX_CAM_BRIDGE_SOURCE, clozxBridgeSku, clozxCamBridgeForFinish,
   type ClozxBridgeColor, type ClozxCamColor,
 } from "./clozxCamBridge";
+import {
+  CLOZX_HINGE_SKU, CLOZX_ROD_SPAN_MAX_IN, CLOZX_SHELF_SPAN_MAX_IN, CLOZX_SPECIAL_ORDER_DEPTH_MULTIPLIER,
+  clozxDoorStyleSpec, studioBaySpanCapIn, studioClampPartitionDepth, studioDoorCountForWidth, studioDoorHingeForBay,
+  studioDrawerDepthWarning, studioHingesPerDoor, studioIsSpecialOrderDepth,
+  type StudioDoorHinge,
+} from "./clozxStudioRules";
 
 export type StudioMode = "closet" | "pantry" | "mudroom" | "kids";
 export type StudioMount = "floor" | "hanging" | "cleat";
@@ -14,7 +20,7 @@ export type StudioWall = "back" | "left" | "right" | "front";
 export type StudioKind = "shelf" | "rod" | "drawer" | "shoe";
 export type StudioReferenceKind = StudioKind | "fixedShelf";
 /** New v2 records retain their physical wall identity; it is optional only while v1 drafts are migrated on restore. */
-export type StudioItem = { id: string; kind: StudioKind; bottomIn: number; wallId?: StudioWall };
+export type StudioItem = { id: string; kind: StudioKind; bottomIn: number; wallId?: StudioWall; /** Drawer-stack cap and other structural shelves stay fixed. */ fixed?: boolean };
 export type StudioCornerId = "back-left" | "back-right" | "front-left" | "front-right";
 export type StudioCornerShelfMount = "fixed" | "adjustable";
 export type StudioCornerKind = "curvedShelf" | "continuousCurved" | "revolve";
@@ -62,7 +68,7 @@ export type StudioBasketPlacement = {
 };
 /** `widthIn` is the measured installed clear width; `stockWidthIn` retains the purchased shelf SKU width when field-cut. */
 /** New v2 tower groups retain their wall identity; it is optional only while v1 drafts are migrated on restore. */
-export type StudioBay = { id: string; widthIn: number; stockWidthIn?: StudioStockWidth; wallId?: StudioWall; items: StudioItem[] };
+export type StudioBay = { id: string; widthIn: number; stockWidthIn?: StudioStockWidth; wallId?: StudioWall; items: StudioItem[]; doors?: boolean; doorHinge?: StudioDoorHinge };
 export type StudioWallLayout = { wallId: StudioWall; bays: StudioBay[] };
 export type StudioWallOccupancy = { wallId: StudioWall; usedSpanIn: number; availableSpanIn: number; bayCount: number; itemCount: number; cornerCount: number; cornerSpanIn: number; filled: boolean };
 export type StudioDesign = {
@@ -88,7 +94,11 @@ export type StudioDesign = {
   doorStyle?: string;
   /** Quest CLOzX side-partition height. Unset keeps the previous P_86 / P_96 ceiling rule. */
   partitionCode?: StudioPartitionCode;
+  /** Closet board depth. Unset is Quest's standard 14 in; 8–24 in otherwise, with non-14 tagged Special Order. */
+  partitionDepthIn?: number;
 };
+export type { StudioDoorHinge };
+export { studioDoorCountForWidth };
 /** Standard 6-inch CLOzX module widths used by auto-layout, presets, and the default cut list. */
 export const STUDIO_SIX_INCH_WIDTHS = [12, 18, 24, 30, 36, 42] as const;
 export const STUDIO_SIX_INCH_INCREMENT_IN = 6;
@@ -239,6 +249,7 @@ export const studioWidthForWall = (design: StudioDesign, wall: StudioWall = desi
 /** Where along its own wall a tower run begins: past the corner shelf, else past the back run's bay depth so the two runs never interpenetrate. */
 const AUTO_SIDE_CLEAR_IN = 14;
 export const studioWallStartIn = (design: StudioDesign, wall: StudioWall = design.wall): number => {
+  const sideClearIn = studioPartitionDepthIn(design);
   if (wall === "back" && studioBays(design, "right").length && !studioBays(design, "left").length) {
     return Math.max(0, Math.round((design.wallWidthIn - studioWidthForWall(design, "back")) * 100) / 100);
   }
@@ -246,7 +257,7 @@ export const studioWallStartIn = (design: StudioDesign, wall: StudioWall = desig
   const connected = studioCornerShelves(design).find((shelf) => shelf.towerConnection === "visualAligned" && shelf.wallIds.includes(wall));
   if (connected) return STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
   if (wall === "left" || wall === "right") {
-    if (studioBays(design, "back").length) return AUTO_SIDE_CLEAR_IN;
+    if (studioBays(design, "back").length) return sideClearIn;
     if (studioBays(design, "front").length) return 0;
   }
   return 0;
@@ -274,13 +285,32 @@ export const STUDIO_TALL_FLOOR_PANEL_IN = CLOZX_P96_HEIGHT_IN;
 export const STUDIO_CEILING_CLEARANCE_IN = 4;
 export const STUDIO_ROOM_HEIGHT_DEFAULT_IN = 96;
 export const studioDefaultPartitionCode = (design: Pick<StudioDesign, "mount" | "roomHeightIn">): StudioPartitionCode =>
-  design.mount === "hanging" ? "P_86"
-    : design.roomHeightIn !== undefined && design.roomHeightIn - CLOZX_P96_HEIGHT_IN >= STUDIO_CEILING_CLEARANCE_IN ? "P_96" : "P_86";
+  design.mount === "hanging" ? "P_86" : "P_96";
 export const studioPartitionCode = (design: StudioDesign): StudioPartitionCode =>
   design.partitionCode && STUDIO_PARTITION_CODES.includes(design.partitionCode) ? design.partitionCode : studioDefaultPartitionCode(design);
 export const studioPanelHeight = (design: StudioDesign) => studioPartitionByCode(studioPartitionCode(design)).heightIn;
-export const studioFixedBottom = (design: StudioDesign) => design.mount === "hanging" ? 0.75 : CLOZX_TOE_KICK_HEIGHT_IN;
-export const studioMountOffsetIn = (design: StudioDesign) => design.mount === "hanging" ? 0 : 0;
+export const studioPartitionDepthIn = (design: Pick<StudioDesign, "partitionDepthIn">) =>
+  studioClampPartitionDepth(design.partitionDepthIn ?? CLOZX_STANDARD_DEPTH_IN);
+/** P_24–P_86 hang from the wall track; only P_96 stands on the floor with a toe kick. Cleat stays floor-standing. */
+export const studioIsWallHung = (design: StudioDesign) =>
+  design.mount !== "cleat" && studioPartitionCode(design) !== "P_96";
+/** Wall-hung closet top: Quest's standard 86-7/16 in, never above the finished ceiling. */
+export const studioClosetTopIn = (design: StudioDesign) => {
+  if (!studioIsWallHung(design)) return studioPanelHeight(design);
+  const room = design.roomHeightIn ?? STUDIO_ROOM_HEIGHT_DEFAULT_IN;
+  return Math.min(CLOZX_P86_HEIGHT_IN, room);
+};
+export const studioFixedBottom = (design: StudioDesign) => studioIsWallHung(design) || design.mount === "hanging" ? 0.75 : CLOZX_TOE_KICK_HEIGHT_IN;
+/** Inches the hanging panel is lifted so its top sits on the closet top and open floor remains below. */
+export const studioMountOffsetIn = (design: StudioDesign) =>
+  studioIsWallHung(design) ? Math.max(0, studioClosetTopIn(design) - studioPanelHeight(design)) : 0;
+export const studioPanelBottomAffIn = (design: StudioDesign) => studioMountOffsetIn(design);
+export const studioPanelTopAffIn = (design: StudioDesign) => studioMountOffsetIn(design) + studioPanelHeight(design);
+export const studioHangRailBottomAffIn = (design: StudioDesign) => {
+  const top = studioIsWallHung(design) ? studioClosetTopIn(design) : studioPanelHeight(design);
+  if (Math.abs(top - CLOZX_P86_HEIGHT_IN) < 0.02) return 82.5;
+  return Math.round((top - 3.875) * 1000) / 1000;
+};
 export const studioFixedTop = (design: StudioDesign) => studioPanelHeight(design) - THICKNESS;
 export const studioWidth = (design: StudioDesign) => studioWidthForWall(design, design.wall);
 export const studioWallLength = (design: StudioDesign, wall: StudioWall = design.wall) => wall === "left" || wall === "right" ? design.roomDepthIn : design.wallWidthIn;
@@ -313,7 +343,7 @@ export const studioTowerFootprint = (design: StudioDesign, wall: StudioWall = de
   const connectedShelf = studioCornerShelves(design).find((shelf) => shelf.towerConnection === "visualAligned" && shelf.wallIds.includes(wall));
   if (connectedShelf) {
     const footprint = studioCornerPlanningFootprint(design, connectedShelf);
-    const depth = 14;
+    const depth = studioPartitionDepthIn(design);
     if (wall === "back") return connectedShelf.cornerId === "back-left"
       ? { xMin: footprint.xMax, xMax: footprint.xMax + span, zMin: footprint.zMin, zMax: footprint.zMin + depth }
       : { xMin: footprint.xMin - span, xMax: footprint.xMin, zMin: footprint.zMin, zMax: footprint.zMin + depth };
@@ -330,12 +360,14 @@ export const studioTowerFootprint = (design: StudioDesign, wall: StudioWall = de
   if (wall === "front") {
     const start = studioBays(design, "right").length && !studioBays(design, "left").length
       ? Math.max(0, design.wallWidthIn - span) : 0;
-    return { xMin: start, xMax: start + span, zMin: design.roomDepthIn - 14, zMax: design.roomDepthIn };
+    const depth = studioPartitionDepthIn(design);
+    return { xMin: start, xMax: start + span, zMin: design.roomDepthIn - depth, zMax: design.roomDepthIn };
   }
-  if (wall === "left") return { xMin: 0, xMax: 14, zMin: studioWallStartIn(design, "left"), zMax: studioWallStartIn(design, "left") + span };
-  if (wall === "right") return { xMin: design.wallWidthIn - 14, xMax: design.wallWidthIn, zMin: studioWallStartIn(design, "right"), zMax: studioWallStartIn(design, "right") + span };
+  const depth = studioPartitionDepthIn(design);
+  if (wall === "left") return { xMin: 0, xMax: depth, zMin: studioWallStartIn(design, "left"), zMax: studioWallStartIn(design, "left") + span };
+  if (wall === "right") return { xMin: design.wallWidthIn - depth, xMax: design.wallWidthIn, zMin: studioWallStartIn(design, "right"), zMax: studioWallStartIn(design, "right") + span };
   const backStart = studioWallStartIn(design, "back");
-  return { xMin: backStart, xMax: backStart + span, zMin: 0, zMax: 14 };
+  return { xMin: backStart, xMax: backStart + span, zMin: 0, zMax: depth };
 };
 const intervalsOverlap = (aMin: number, aMax: number, bMin: number, bMax: number) => aMin < bMax - EPS && bMin < aMax - EPS;
 const footprintsOverlap = (a: StudioFootprint, b: StudioFootprint) => intervalsOverlap(a.xMin, a.xMax, b.xMin, b.xMax) && intervalsOverlap(a.zMin, a.zMax, b.zMin, b.zMax);
@@ -360,16 +392,35 @@ const bayShelfElevations = (design: StudioDesign, wall: StudioWall, bayIndex: nu
   return [...new Set(elevations.map((value) => Math.round(value * 100) / 100))].sort((a, b) => a - b);
 };
 
+const cornerBayHasRod = (design: StudioDesign, wall: StudioWall, cornerId: StudioCornerId) => {
+  const bay = studioBays(design, wall)[cornerBayIndexForWall(design, wall, cornerId)];
+  return Boolean(bay?.items.some((item) => item.kind === "rod"));
+};
+
+/**
+ * The single bridged-corner partition follows whichever wall needs a flat face for the closet rod.
+ * Default owner is the through wall (back/front). If only the returning wall has a corner rod, the
+ * partition flips so that rod mounts into the partition face and runs toward the front wall.
+ */
+export function studioCornerPartitionOwner(design: StudioDesign, cornerId: StudioCornerId): { throughWall: StudioWall; returnWall: StudioWall } {
+  const wallIds = CORNER_WALL_IDS[cornerId];
+  const defaultThrough = wallIds[0];
+  const defaultReturn = wallIds[1];
+  const throughHasRod = cornerBayHasRod(design, defaultThrough, cornerId);
+  const returnHasRod = cornerBayHasRod(design, defaultReturn, cornerId);
+  if (returnHasRod && !throughHasRod) return { throughWall: defaultReturn, returnWall: defaultThrough };
+  return { throughWall: defaultThrough, returnWall: defaultReturn };
+}
+
 /** L- and U-shaped walk-ins join adjacent straight shelves at a 90° interior corner with a Quest H-channel Bridge. */
 export function studioBridgedCorners(design: StudioDesign): StudioBridgedCorner[] {
   const colors = clozxCamBridgeForFinish(design.finish);
   const corners: StudioBridgedCorner[] = [];
   for (const cornerId of STUDIO_CORNER_IDS) {
     const wallIds = CORNER_WALL_IDS[cornerId];
-    const throughWall = wallIds[0];
-    const returnWall = wallIds[1];
-    if (!studioBays(design, throughWall).length || !studioBays(design, returnWall).length) continue;
-    if (!footprintsTouch(studioTowerFootprint(design, throughWall), studioTowerFootprint(design, returnWall))) continue;
+    if (!studioBays(design, wallIds[0]).length || !studioBays(design, wallIds[1]).length) continue;
+    if (!footprintsTouch(studioTowerFootprint(design, wallIds[0]), studioTowerFootprint(design, wallIds[1]))) continue;
+    const { throughWall, returnWall } = studioCornerPartitionOwner(design, cornerId);
     const throughBay = cornerBayIndexForWall(design, throughWall, cornerId);
     const returnBay = cornerBayIndexForWall(design, returnWall, cornerId);
     const throughElev = bayShelfElevations(design, throughWall, throughBay);
@@ -377,7 +428,7 @@ export function studioBridgedCorners(design: StudioDesign): StudioBridgedCorner[
     const elevationsIn = throughElev.filter((elevation) => returnElev.some((other) => Math.abs(other - elevation) <= BRIDGE_ELEVATION_EPS));
     if (!elevationsIn.length) continue;
     corners.push({
-      cornerId, wallIds, throughWall, returnWall, depthIn: CLOZX_STANDARD_DEPTH_IN, elevationsIn,
+      cornerId, wallIds, throughWall, returnWall, depthIn: studioPartitionDepthIn(design), elevationsIn,
       camColor: colors.camColor, bridgeColor: colors.bridgeColor, camBridgeSource: colors.source,
     });
   }
@@ -391,12 +442,18 @@ export function studioBridgeSeam(design: StudioDesign, corner: Pick<StudioBridge
   const through = studioTowerFootprint(design, corner.throughWall);
   const ret = studioTowerFootprint(design, corner.returnWall);
   if (!footprintsTouch(through, ret)) return null;
-  const depthIn = CLOZX_STANDARD_DEPTH_IN;
-  // The H-channel matches the 14 in shelf depth and sits on the returning shelf's butting end.
+  const depthIn = studioPartitionDepthIn(design);
+  // The H-channel matches the shelf depth and sits on the returning shelf's butting end.
+  // When the corner partition flips to the side wall, the seam flips with it.
   if (corner.returnWall === "left" || corner.returnWall === "right") {
     const z = corner.throughWall === "front" ? design.roomDepthIn - depthIn : depthIn;
     const x1 = corner.returnWall === "left" ? 0 : design.wallWidthIn - depthIn;
     return { x1, z1: z, x2: x1 + depthIn, z2: z, lengthIn: depthIn };
+  }
+  if (corner.throughWall === "left" || corner.throughWall === "right") {
+    const x = corner.throughWall === "left" ? depthIn : design.wallWidthIn - depthIn;
+    const z1 = corner.returnWall === "front" ? design.roomDepthIn - depthIn : 0;
+    return { x1: x, z1, x2: x, z2: z1 + depthIn, lengthIn: depthIn };
   }
   const x = corner.throughWall === "back" || corner.returnWall === "back" ? 0 : design.wallWidthIn;
   return { x1: x, z1: 0, x2: x, z2: depthIn, lengthIn: depthIn };
@@ -406,15 +463,98 @@ export const studioBridgedCompanionWalls = (design: StudioDesign, wall: StudioWa
   [...new Set(studioBridgedCorners(design).filter((corner) => corner.wallIds.includes(wall)).flatMap((corner) => corner.wallIds.filter((id) => id !== wall)))];
 
 /**
- * At a bridged 90° corner the through wall owns the single corner partition.
- * The returning wall omits its corner upright so nothing juts 14 in out in front of the corner.
+ * At a bridged 90° corner one wall owns the single corner partition.
+ * The other wall omits its corner upright so nothing juts out in front of the seam.
+ * Ownership follows the closet rod: the partition stays perpendicular to the wall whose rod needs a flat mounting face.
  */
+const studioCornerWallsMeet = (design: StudioDesign, cornerId: StudioCornerId) => {
+  const [wallA, wallB] = CORNER_WALL_IDS[cornerId];
+  if (!studioBays(design, wallA).length || !studioBays(design, wallB).length) return false;
+  return footprintsTouch(studioTowerFootprint(design, wallA), studioTowerFootprint(design, wallB));
+};
+
 export function studioOmitsCornerUpright(design: StudioDesign, wall: StudioWall, end: "start" | "end"): boolean {
-  return studioBridgedCorners(design).some((corner) => {
-    if (corner.returnWall !== wall) return false;
-    if (wall === "left" || wall === "right") return end === "start" ? corner.cornerId.startsWith("back") : corner.cornerId.startsWith("front");
+  return STUDIO_CORNER_IDS.some((cornerId) => {
+    if (!studioCornerWallsMeet(design, cornerId)) return false;
+    const { returnWall } = studioCornerPartitionOwner(design, cornerId);
+    if (returnWall !== wall) return false;
+    if (wall === "left" || wall === "right") return end === "start" ? cornerId.startsWith("back") : cornerId.startsWith("front");
+    if (wall === "back" || wall === "front") return end === "start" ? cornerId.endsWith("left") : cornerId.endsWith("right");
     return false;
   });
+}
+
+/**
+ * The 3D scene draws every wall from canonical x = 0. On the left wall that origin is the free/outer
+ * end, not the bridged corner, so start/end omit flags must be swapped before skipping an upright.
+ */
+export function studioCanonicalRunReversed(design: StudioDesign, wall: StudioWall = design.wall): boolean {
+  const start = studioWallStartIn(design, wall);
+  const startPoint = wall === "left" || wall === "right"
+    ? { x: wall === "left" ? 0 : design.wallWidthIn, z: start }
+    : { x: start, z: wall === "front" ? design.roomDepthIn : 0 };
+  const endPoint = wall === "left" || wall === "right"
+    ? { x: wall === "left" ? 0 : design.wallWidthIn, z: studioTowerFootprint(design, wall).zMax }
+    : { x: studioTowerFootprint(design, wall).xMax, z: wall === "front" ? design.roomDepthIn : 0 };
+  return studioCanonicalPoint(design, startPoint, wall).x > studioCanonicalPoint(design, endPoint, wall).x + EPS;
+}
+
+const studioWallAlongPoint = (design: StudioDesign, wall: StudioWall, alongIn: number) =>
+  wall === "left" || wall === "right"
+    ? { x: wall === "left" ? 0 : design.wallWidthIn, z: alongIn }
+    : { x: alongIn, z: wall === "front" ? design.roomDepthIn : 0 };
+
+/** Wall-along inches (from the room origin of that wall) to the canonical viewer X. */
+export function studioCanonicalAlongIn(design: StudioDesign, wall: StudioWall, alongIn: number): number {
+  return studioCanonicalPoint(design, studioWallAlongPoint(design, wall, alongIn), wall).x;
+}
+
+/** Inverse of `studioCanonicalAlongIn`, so a 3D click on any wall maps back to that wall's inches. */
+export function studioWallAlongFromCanonicalIn(design: StudioDesign, wall: StudioWall, canonicalX: number): number {
+  const x0 = studioCanonicalAlongIn(design, wall, 0);
+  const x1 = studioCanonicalAlongIn(design, wall, 1);
+  const slope = x1 - x0;
+  if (Math.abs(slope) < EPS) return 0;
+  return (canonicalX - x0) / slope;
+}
+
+/** Full active-wall span in the canonical viewer frame, including unused wall beside the towers. */
+export function studioCanonicalWallSpan(design: StudioDesign, wall: StudioWall = design.wall): { xMin: number; xMax: number } {
+  const length = studioWallLength(design, wall);
+  const a = studioCanonicalAlongIn(design, wall, 0);
+  const b = studioCanonicalAlongIn(design, wall, length);
+  return { xMin: Math.min(a, b), xMax: Math.max(a, b) };
+}
+
+/** Usable run on the selected wall after the back-wall return and the open-end gap. */
+export function studioWallUsableSpanIn(design: StudioDesign, wall: StudioWall = design.wall): number {
+  const start = studioWallStartIn(design, wall);
+  const remaining = Math.max(0, studioWallLength(design, wall) - start);
+  const corners = studioBridgedCorners(design).filter((corner) => corner.wallIds.includes(wall)).length;
+  const gaps = studioOpenEndCount(wall, corners) * CLOZX_END_GAP_MIN_IN;
+  return Math.max(0, Math.round((remaining - gaps) * 100) / 100);
+}
+
+export function studioDrawnOmitEnds(design: StudioDesign, wall: StudioWall = design.wall): { omitFirst: boolean; omitLast: boolean } {
+  const omitStart = studioOmitsCornerUpright(design, wall, "start");
+  const omitEnd = studioOmitsCornerUpright(design, wall, "end");
+  return studioCanonicalRunReversed(design, wall)
+    ? { omitFirst: omitEnd, omitLast: omitStart }
+    : { omitFirst: omitStart, omitLast: omitEnd };
+}
+
+/** Partition count at a bridged corner must stay at one: the rod-anchor upright, never a second seam panel. */
+export function studioCornerPartitionCount(design: StudioDesign, cornerId: StudioCornerId): number {
+  if (!studioCornerWallsMeet(design, cornerId)) return 0;
+  const { throughWall, returnWall } = studioCornerPartitionOwner(design, cornerId);
+  const throughEnd = throughWall === "left" || throughWall === "right"
+    ? (cornerId.startsWith("back") ? "start" : "end")
+    : (cornerId.endsWith("left") ? "start" : "end");
+  const returnEnd = returnWall === "left" || returnWall === "right"
+    ? (cornerId.startsWith("back") ? "start" : "end")
+    : (cornerId.endsWith("left") ? "start" : "end");
+  return (studioOmitsCornerUpright(design, throughWall, throughEnd) ? 0 : 1)
+    + (studioOmitsCornerUpright(design, returnWall, returnEnd) ? 0 : 1);
 }
 
 /**
@@ -491,17 +631,18 @@ const fillStudioWallWithShelves = (design: StudioDesign, wall: StudioWall): Stud
   const walkIn = design.roomDepthIn >= 60;
   if (!walkIn || design.mount === "hanging") return design;
   const sides: StudioWall[] = [];
-  if (design.wallWidthIn - 14 >= 36) sides.push("left");
-  if (design.wallWidthIn - 28 >= 36) sides.push("right");
+  const depthIn = studioPartitionDepthIn(design);
+  if (design.wallWidthIn - depthIn >= 36) sides.push("left");
+  if (design.wallWidthIn - depthIn * 2 >= 36) sides.push("right");
   if (wall !== "back" && !sides.includes(wall)) return design;
   if (studioBays(design, wall).length && wall !== "back") return design;
   const span = wall === "back"
     ? studioFillSpanWithEndGap(design.wallWidthIn, studioOpenEndCount("back"))
-    : studioFillSpanWithEndGap(design.roomDepthIn - 14, studioOpenEndCount(wall));
+    : studioFillSpanWithEndGap(design.roomDepthIn - studioPartitionDepthIn(design), studioOpenEndCount(wall));
   const fill = studioWallFill(span, wall);
   if (studioBays(design, wall).length && wall !== "back") return design;
   if (wall === "back" && studioBays(design, "back").length) {
-    const rightNeeded = sides.includes("right") ? design.wallWidthIn - 14 : studioTowerFootprint(design, "back").xMax;
+    const rightNeeded = sides.includes("right") ? design.wallWidthIn - studioPartitionDepthIn(design) : studioTowerFootprint(design, "back").xMax;
     if (studioTowerFootprint(design, "back").xMax >= rightNeeded - 0.51) return design;
     design = replaceStudioWallBays(design, "back", []);
   }
@@ -509,7 +650,7 @@ const fillStudioWallWithShelves = (design: StudioDesign, wall: StudioWall): Stud
   const appendOnly = false;
   const widths = fill.widths;
   for (const widthIn of widths) {
-    if (appendOnly && wall === "back" && sides.includes("right") && studioTowerFootprint(next, "back").xMax >= design.wallWidthIn - 14 - 0.51) break;
+    if (appendOnly && wall === "back" && sides.includes("right") && studioTowerFootprint(next, "back").xMax >= design.wallWidthIn - studioPartitionDepthIn(design) - 0.51) break;
     const added = insertStudioBay(next, widthIn, undefined, `walkin-${wall}-${studioBays(next, wall).length + 1}-${widthIn}`);
     if (!added.ok) continue;
     next = added.design;
@@ -540,7 +681,7 @@ export function ensureStudioBridgedCorners(design: StudioDesign): StudioDesign {
 export function setStudioPartitionCode(design: StudioDesign, code: StudioPartitionCode): { ok: true; design: StudioDesign } | { ok: false; reason: string } {
   if (!STUDIO_PARTITION_CODES.includes(code)) return { ok: false, reason: "Choose a Quest CLOzX partition from P_24 through P_96." };
   const partition = studioPartitionByCode(code);
-  const mount: StudioMount = code === "P_96" ? "floor" : code === "P_24" || code === "P_36" || code === "P_48" || code === "P_60" ? "hanging" : design.mount === "hanging" && (code === "P_77" || code === "P_86") ? "hanging" : design.mount === "cleat" ? "cleat" : "floor";
+  const mount: StudioMount = code === "P_96" ? "floor" : design.mount === "cleat" ? "cleat" : "hanging";
   let next: StudioDesign = { ...design, partitionCode: code, mount };
   const top = studioFixedTop(next);
   const bottom = studioFixedBottom(next);
@@ -552,22 +693,58 @@ export function setStudioPartitionCode(design: StudioDesign, code: StudioPartiti
     }));
     next = replaceStudioWallBays(next, wallId, bays);
   }
-  if (partition.heightIn > (design.roomHeightIn ?? STUDIO_ROOM_HEIGHT_DEFAULT_IN) - 0.5) {
-    return { ok: false, reason: `${code} needs more ceiling height than this ${design.roomHeightIn ?? STUDIO_ROOM_HEIGHT_DEFAULT_IN} in room.` };
+  const roomIn = design.roomHeightIn ?? STUDIO_ROOM_HEIGHT_DEFAULT_IN;
+  const neededTop = studioIsWallHung(next) ? studioClosetTopIn(next) : partition.heightIn;
+  if (neededTop > roomIn - 0.5) {
+    return { ok: false, reason: `${code} needs more ceiling height than this ${roomIn} in room.` };
   }
-  return { ok: true, design: ensureStudioBridgedCorners(next) };
+  return { ok: true, design: applyStudioClosetRules(ensureStudioBridgedCorners(next)) };
 }
 
+const evenStudioBayWidths = (usableIn: number, count: number): number[] | null => {
+  if (count <= 0) return [];
+  const clear = usableIn - (count + 1) * THICKNESS;
+  if (clear + EPS < count * STUDIO_BAY_WIDTH_MIN_IN) return null;
+  const targetClear = Math.min(clear, count * STUDIO_BAY_WIDTH_MAX_IN);
+  const base = Math.floor(targetClear / count);
+  const widths = Array.from({ length: count }, () => base);
+  let leftover = Math.round(targetClear - base * count);
+  for (let index = 0; leftover > 0; index++, leftover--) widths[index % count] += 1;
+  if (widths.some((width) => width < STUDIO_BAY_WIDTH_MIN_IN || width > STUDIO_BAY_WIDTH_MAX_IN)) return null;
+  return widths;
+};
+
+/** Rebuild the selected wall into `count` even bays across that wall's usable span. */
 export function setStudioWallSectionCount(design: StudioDesign, count: number): { ok: true; design: StudioDesign } | { ok: false; reason: string } {
-  const target = Math.max(0, Math.min(4, Math.round(count)));
-  let next = design;
-  while (studioBays(next).length < target) {
-    const added = addStudioBay(next, 24);
-    if (!added.ok) return { ok: false, reason: added.reason };
-    next = added.design;
+  const target = Math.max(0, Math.min(8, Math.round(count)));
+  const wall = design.wall;
+  if (target === 0) {
+    return { ok: true, design: applyStudioClosetRules(replaceStudioWallBays(design, wall, [])) };
   }
-  if (studioBays(next).length > target) next = replaceStudioWallBays(next, next.wall, studioBays(next).slice(0, target));
-  return { ok: true, design: ensureStudioBridgedCorners(next) };
+  const usable = studioWallUsableSpanIn(design, wall);
+  const widths = evenStudioBayWidths(usable, target);
+  if (!widths) {
+    return { ok: false, reason: `This ${wall} wall cannot split into ${target} sections of at least ${STUDIO_BAY_WIDTH_MIN_IN} in.` };
+  }
+  const previous = studioBays(design, wall);
+  const nextBays: StudioBay[] = widths.map((widthIn, index) => {
+    const prior = previous[index];
+    const stockWidthIn = studioStockWidthForInstalled(widthIn);
+    const bay: StudioBay = {
+      id: prior?.id ?? `section-${wall}-${index + 1}`,
+      wallId: wall,
+      widthIn,
+      items: (prior?.items ?? []).filter((item) => item.bottomIn + studioItemHeight(item.kind) <= studioFixedTop(design) + EPS).map((item) => ({ ...item, wallId: wall })),
+      ...(prior?.doors ? { doors: true, doorHinge: prior.doorHinge } : {}),
+      ...(!studioIsSixInchWidth(widthIn) ? { stockWidthIn } : {}),
+    };
+    return bay;
+  });
+  const candidate = replaceStudioWallBays(design, wall, nextBays);
+  if (studioWidth(candidate) > studioWallLength(candidate) + EPS) {
+    return { ok: false, reason: "Those sections would push the towers past the selected wall." };
+  }
+  return { ok: true, design: applyStudioClosetRules(candidate) };
 }
 
 export function setStudioBayWidth(design: StudioDesign, bayIndex: number, widthIn: number, stepIn: 1 | 3 = 3): { ok: true; design: StudioDesign } | { ok: false; reason: string } {
@@ -585,7 +762,220 @@ export function setStudioBayWidth(design: StudioDesign, bayIndex: number, widthI
     return { ok: false, reason: "Drawer and shoe fit is verified on standard 6 in modules. Keep shelves or hanging in a 3 in or 1 in adjusted bay." };
   const candidate = replaceStudioWallBays(design, design.wall, studioBays(design).map((current, index) => index === bayIndex ? candidateBay : current));
   if (studioWidth(candidate) > studioWallLength(candidate)) return { ok: false, reason: "This tower would exceed the selected wall. Choose a narrower bay or a longer wall." };
-  return { ok: true, design: ensureStudioBridgedCorners(candidate) };
+  return { ok: true, design: enforceStudioSpanCaps(applyStudioClosetRules(ensureStudioBridgedCorners(candidate))) };
+}
+
+export function setStudioPartitionDepth(design: StudioDesign, depthIn: number): { ok: true; design: StudioDesign; warning: string | null } | { ok: false; reason: string } {
+  if (!Number.isFinite(depthIn) || depthIn < 8 || depthIn > 24) return { ok: false, reason: "Choose a Quest CLOzX depth from 8 in to 24 in." };
+  const next = { ...design, partitionDepthIn: studioClampPartitionDepth(depthIn) };
+  const hasDrawers = STUDIO_WALLS.some((wall) => studioBays(next, wall).some((bay) => bay.items.some((item) => item.kind === "drawer")));
+  return { ok: true, design: applyStudioClosetRules(next), warning: studioDrawerDepthWarning(studioPartitionDepthIn(next), hasDrawers) };
+}
+
+export function setStudioBayDoors(design: StudioDesign, bayIndex: number, enabled: boolean, hinge: StudioDoorHinge = "left"): { ok: true; design: StudioDesign } | { ok: false; reason: string } {
+  const bay = studioBays(design)[bayIndex];
+  if (!bay) return { ok: false, reason: "Choose a tower bay." };
+  const nextBay: StudioBay = enabled
+    ? { ...bay, doors: true, doorHinge: studioDoorCountForWidth(bay.widthIn) === 1 ? hinge : undefined }
+    : { ...bay, doors: false, doorHinge: undefined };
+  if (!enabled) delete nextBay.doorHinge;
+  return { ok: true, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, studioBays(design).map((current, index) => index === bayIndex ? nextBay : current))) };
+}
+
+const drawerCapId = (bayId: string) => `drawer-cap-${bayId}`;
+
+export function ensureStudioDrawerCaps(design: StudioDesign): StudioDesign {
+  let next = design;
+  for (const wallId of STUDIO_WALLS) {
+    const scoped = switchStudioWall(next, wallId);
+    const bays = studioBays(scoped).map((bay) => {
+      const drawers = bay.items.filter((item) => item.kind === "drawer").sort((a, b) => a.bottomIn - b.bottomIn);
+      let items = bay.items.filter((item) => item.id !== drawerCapId(bay.id));
+      if (!drawers.length) return { ...bay, items };
+      const stackBottom = drawers[0].bottomIn;
+      const stackTop = drawers[drawers.length - 1].bottomIn + studioItemHeight("drawer");
+      items = items.filter((item) => !(item.kind === "shelf" && !item.fixed && item.bottomIn + THICKNESS > stackBottom && item.bottomIn < stackTop));
+      if (stackTop + THICKNESS <= studioFixedTop(scoped) + EPS) {
+        items.push({ id: drawerCapId(bay.id), kind: "shelf", bottomIn: Math.round(stackTop * 100) / 100, wallId, fixed: true });
+      }
+      return { ...bay, items };
+    });
+    next = replaceStudioWallBays(next, wallId, bays);
+  }
+  return switchStudioWall(next, design.wall);
+}
+
+const splitBayForCap = (bay: StudioBay, capIn: number): StudioBay[] | null => {
+  if (bay.widthIn <= capIn + EPS) return null;
+  const usable = bay.widthIn - THICKNESS;
+  const sixInchPairs = STUDIO_SIX_INCH_WIDTHS.flatMap((left) => STUDIO_SIX_INCH_WIDTHS.map((right) => [left, right] as const))
+    .filter(([left, right]) => left <= capIn && right <= capIn && left + right <= usable + EPS)
+    .sort((a, b) => (b[0] + b[1]) - (a[0] + a[1]) || Math.abs(a[0] - a[1]) - Math.abs(b[0] - b[1]));
+  const pair = sixInchPairs[0];
+  if (!pair) return null;
+  const [left, right] = pair;
+  const leftBay: StudioBay = { ...bay, id: `${bay.id}-a`, widthIn: left, items: bay.items.map((item) => ({ ...item, id: `${item.id}-a` })) };
+  const rightBay: StudioBay = { ...bay, id: `${bay.id}-b`, widthIn: right, items: bay.items.filter((item) => item.kind === "shelf").map((item) => ({ ...item, id: `${item.id}-b` })) };
+  delete leftBay.stockWidthIn;
+  delete rightBay.stockWidthIn;
+  return [leftBay, rightBay];
+};
+
+export function enforceStudioSpanCaps(design: StudioDesign): StudioDesign {
+  let next = design;
+  for (const wallId of STUDIO_WALLS) {
+    let guard = 0;
+    while (guard++ < 8) {
+      const scoped = switchStudioWall(next, wallId);
+      const bays = studioBays(scoped);
+      const index = bays.findIndex((bay) => bay.widthIn > studioBaySpanCapIn(bay.items.some((item) => item.kind === "rod")) + EPS);
+      if (index < 0) break;
+      const bay = bays[index];
+      const cap = studioBaySpanCapIn(bay.items.some((item) => item.kind === "rod"));
+      const split = bays.length < 8 ? splitBayForCap(bay, cap) : null;
+      if (split) {
+        const candidate = replaceStudioWallBays(scoped, wallId, [...bays.slice(0, index), ...split, ...bays.slice(index + 1)]);
+        if (studioWidthForWall(candidate, wallId) <= studioWallLength(candidate, wallId) + EPS) {
+          next = candidate;
+          continue;
+        }
+      }
+      next = replaceStudioWallBays(scoped, wallId, bays.map((current, bayIndex) => bayIndex === index ? { ...current, widthIn: cap, stockWidthIn: studioStockWidthForInstalled(cap) } : current));
+    }
+  }
+  return switchStudioWall(next, design.wall);
+}
+
+export function studioPartitionAlongWallIn(design: StudioDesign, wall: StudioWall, partitionIndex: number): number | null {
+  const bays = studioBays(design, wall);
+  if (partitionIndex < 0 || partitionIndex > bays.length) return null;
+  let cursor = studioWallStartIn(design, wall);
+  if (partitionIndex === 0) return cursor;
+  for (let index = 0; index < partitionIndex; index++) cursor += THICKNESS + bays[index].widthIn;
+  return cursor;
+}
+
+export function moveStudioPartition(design: StudioDesign, partitionIndex: number, alongWallIn: number, stepIn: 1 | 3 = 3): { ok: true; design: StudioDesign } | { ok: false; reason: string } {
+  const bays = studioBays(design);
+  if (partitionIndex <= 0 || partitionIndex >= bays.length) return { ok: false, reason: "Drag an interior partition between two towers, starting from the corner." };
+  const left = bays[partitionIndex - 1];
+  const right = bays[partitionIndex];
+  const current = studioPartitionAlongWallIn(design, design.wall, partitionIndex);
+  if (current == null) return { ok: false, reason: "Choose a partition on this wall." };
+  const snapped = Math.round(alongWallIn / stepIn) * stepIn;
+  const delta = snapped - current;
+  const leftWidth = studioSnapBayWidth(left.widthIn + delta, stepIn);
+  const rightWidth = studioSnapBayWidth(right.widthIn - delta, stepIn);
+  if (Math.abs((leftWidth + rightWidth) - (left.widthIn + right.widthIn)) > 0.51)
+    return { ok: false, reason: "That partition move would change the combined tower span. Stay on the 3 in steps or 1 in fine-tune." };
+  const leftCap = studioBaySpanCapIn(left.items.some((item) => item.kind === "rod"));
+  const rightCap = studioBaySpanCapIn(right.items.some((item) => item.kind === "rod"));
+  if (leftWidth > leftCap || rightWidth > rightCap)
+    return { ok: false, reason: `That move would make a bay wider than ${Math.min(leftCap, rightCap)} in. Keep shelf bays at ${CLOZX_SHELF_SPAN_MAX_IN} in or less and clothes-rod bays at ${CLOZX_ROD_SPAN_MAX_IN} in or less.` };
+  const candidateBays = bays.map((bay, index) => index === partitionIndex - 1 ? { ...bay, widthIn: leftWidth } : index === partitionIndex ? { ...bay, widthIn: rightWidth } : bay);
+  const candidate = replaceStudioWallBays(design, design.wall, candidateBays);
+  if (studioBayBlocksDrawers(candidate, design.wall, partitionIndex - 1) && candidateBays[partitionIndex - 1].items.some((item) => item.kind === "drawer"))
+    return { ok: false, reason: `Keep ${STUDIO_CORNER_DRAWER_CLEARANCE_IN} in clear of the 90° corner before a drawer bay can start.` };
+  if (studioBayBlocksDrawers(candidate, design.wall, partitionIndex) && candidateBays[partitionIndex].items.some((item) => item.kind === "drawer"))
+    return { ok: false, reason: `Keep ${STUDIO_CORNER_DRAWER_CLEARANCE_IN} in clear of the 90° corner before a drawer bay can start.` };
+  if (studioWidth(candidate) > studioWallLength(candidate) + EPS) return { ok: false, reason: "This partition would push the towers past the wall." };
+  return { ok: true, design: applyStudioClosetRules(candidate) };
+}
+
+/**
+ * Drop or click a partition inside an existing bay: split that span in place.
+ * The new 3/4 in upright comes out of the bay's own clear width, so the wall measurement stays the same.
+ */
+export function splitStudioBayWithPartition(design: StudioDesign, bayIndex: number, alongBayIn?: number, stepIn: 1 | 3 = 3, id = `bay-split-${Date.now()}`):
+  { ok: true; design: StudioDesign; index: number } | { ok: false; reason: string } {
+  const bays = studioBays(design);
+  const bay = bays[bayIndex];
+  if (!bay) return { ok: false, reason: "Choose a tower bay to split." };
+  if (bays.length >= 8) return { ok: false, reason: "This wall already has the maximum number of partitions." };
+  const usable = bay.widthIn - THICKNESS;
+  if (usable < STUDIO_BAY_WIDTH_MIN_IN * 2) return { ok: false, reason: `A ${bay.widthIn} in bay is too narrow to split into two ${STUDIO_BAY_WIDTH_MIN_IN} in openings.` };
+  const preferred = alongBayIn == null || !Number.isFinite(alongBayIn) ? usable / 2 : alongBayIn;
+  let left = studioSnapBayWidth(preferred, stepIn);
+  left = Math.max(STUDIO_BAY_WIDTH_MIN_IN, Math.min(usable - STUDIO_BAY_WIDTH_MIN_IN, left));
+  const right = Math.round((usable - left) * 100) / 100;
+  if (right < STUDIO_BAY_WIDTH_MIN_IN) return { ok: false, reason: "Leave at least 9 in on both sides of the new partition." };
+  const leftBay: StudioBay = {
+    ...bay,
+    widthIn: left,
+    items: bay.items.map((item) => ({ ...item })),
+    ...(studioIsSixInchWidth(left) ? {} : { stockWidthIn: studioStockWidthForInstalled(left) }),
+  };
+  if (studioIsSixInchWidth(left)) delete leftBay.stockWidthIn;
+  const rightBay: StudioBay = {
+    ...bay,
+    id,
+    widthIn: right,
+    items: bay.items.filter((item) => item.kind === "shelf" || item.kind === "rod").map((item) => ({ ...item, id: `${item.id}-split` })),
+    ...(studioIsSixInchWidth(right) ? {} : { stockWidthIn: studioStockWidthForInstalled(right) }),
+  };
+  if (studioIsSixInchWidth(right)) delete rightBay.stockWidthIn;
+  const nextBays = [...bays.slice(0, bayIndex), leftBay, rightBay, ...bays.slice(bayIndex + 1)];
+  const candidate = replaceStudioWallBays(design, design.wall, nextBays);
+  if (Math.abs(studioWidth(candidate) - studioWidth(design)) > 0.02)
+    return { ok: false, reason: "Splitting a bay must keep the same wall measurement." };
+  if (studioWidth(candidate) > studioWallLength(candidate) + EPS)
+    return { ok: false, reason: "This partition would push the towers past the wall." };
+  return { ok: true, design: applyStudioClosetRules(candidate), index: bayIndex + 1 };
+}
+
+export function removeStudioPartition(design: StudioDesign, partitionIndex: number): { ok: true; design: StudioDesign } | { ok: false; reason: string } {
+  const bays = studioBays(design);
+  if (!bays.length || partitionIndex < 0 || partitionIndex > bays.length) return { ok: false, reason: "Choose a partition on this wall." };
+  if (bays.length === 1) return { ok: true, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, [])) };
+  if (partitionIndex === 0) return { ok: true, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, bays.slice(1))) };
+  if (partitionIndex === bays.length) return { ok: true, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, bays.slice(0, -1))) };
+  const left = bays[partitionIndex - 1];
+  const right = bays[partitionIndex];
+  const widthIn = Math.round((left.widthIn + THICKNESS + right.widthIn) * 100) / 100;
+  if (widthIn > STUDIO_BAY_WIDTH_MAX_IN + EPS) {
+    return { ok: false, reason: `Removing this partition would leave a ${widthIn} in span, wider than the ${STUDIO_BAY_WIDTH_MAX_IN} in shelf cap.` };
+  }
+  const merged: StudioBay = {
+    ...left,
+    widthIn,
+    items: [...left.items, ...right.items.map((item) => ({ ...item, id: `${item.id}-merged` }))],
+    ...(studioIsSixInchWidth(widthIn) ? {} : { stockWidthIn: studioStockWidthForInstalled(widthIn) }),
+  };
+  if (studioIsSixInchWidth(widthIn)) delete merged.stockWidthIn;
+  const nextBays = [...bays.slice(0, partitionIndex - 1), merged, ...bays.slice(partitionIndex + 1)];
+  return { ok: true, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, nextBays)) };
+}
+
+export function addStudioPartitionBeside(design: StudioDesign, partitionIndex: number, id = `bay-beside-${Date.now()}`):
+  { ok: true; design: StudioDesign; index: number } | { ok: false; reason: string } {
+  const bays = studioBays(design);
+  if (!bays.length) return { ok: false, reason: "Add a tower on this wall before adding a partition beside it." };
+  const bayIndex = partitionIndex < bays.length ? partitionIndex : Math.max(0, partitionIndex - 1);
+  return splitStudioBayWithPartition(design, bayIndex, undefined, 3, id);
+}
+
+export function dropStudioPartition(design: StudioDesign, alongWallIn: number, stepIn: 1 | 3 = 3):
+  { ok: true; design: StudioDesign; index: number } | { ok: false; reason: string } {
+  const bays = studioBays(design);
+  if (!bays.length) {
+    const added = insertStudioBay(design, 24, 0);
+    return added.ok ? { ok: true, design: added.design, index: added.index } : added;
+  }
+  const snapped = Math.round(alongWallIn / stepIn) * stepIn;
+  let cursor = studioWallStartIn(design, design.wall);
+  for (let index = 0; index < bays.length; index++) {
+    const bayStart = cursor + THICKNESS;
+    const bayEnd = bayStart + bays[index].widthIn;
+    if (snapped >= bayStart - 0.51 && snapped <= bayEnd + 0.51) {
+      return splitStudioBayWithPartition(design, index, snapped - bayStart, stepIn);
+    }
+    cursor = bayEnd;
+  }
+  return { ok: false, reason: "Drop the partition inside an existing bay so the span splits in place." };
+}
+
+export function applyStudioClosetRules(design: StudioDesign): StudioDesign {
+  return ensureStudioDrawerCaps(design);
 }
 
 /**
@@ -1079,8 +1469,12 @@ export function configureStudioBayCut(design: StudioDesign, bayIndex: number, st
 
 export function canStageStudioPart(design: StudioDesign, bayIndex: number, kind: StudioKind): string | null {
   if (!studioBays(design)[bayIndex]) return "Choose a tower bay.";
+  if (design.mode === "pantry" && (kind === "rod" || kind === "shoe"))
+    return "Pantry mode uses shelves, drawers, pull-out baskets, and doors. Clothes rods and shoe organizers stay in closet modes.";
+  if (kind === "drawer" && studioPartitionDepthIn(design) < CLOZX_DRAWER_BOX.minDepthIn)
+    return studioDrawerDepthWarning(studioPartitionDepthIn(design), true) ?? `Quest drawers need at least ${CLOZX_DRAWER_BOX.minDepthIn} in depth.`;
   if (kind === "drawer" && studioBayBlocksDrawers(design, design.wall, bayIndex))
-    return `Keep ${STUDIO_CORNER_DRAWER_CLEARANCE_IN} in clear of the 90° corner before a drawer bay can start. Use shelves or hanging in this bay.`;
+    return `Keep ${STUDIO_CORNER_DRAWER_CLEARANCE_IN} in clear of the 90° corner before a drawer bay can start. Use shelves${design.mode === "pantry" ? "" : " or hanging"} in this bay.`;
   if (!studioPartReferences(design, bayIndex, kind)) return `No verified Quest CLOzX 2025 ${kind} SKU combination fits this bay and finish.`;
   if (studioWidth(design) > studioWallLength(design)) return "The connected towers exceed the selected wall length.";
   return null;
@@ -1089,6 +1483,11 @@ export function canStageStudioPart(design: StudioDesign, bayIndex: number, kind:
 /** First free quarter-inch physical slot, or the preferred height snapped to the nearest valid inch. */
 export function snapStudioPart(design: StudioDesign, bayIndex: number, kind: StudioKind, preferredIn?: number, id = `item-${Date.now()}`):
   { ok: true; design: StudioDesign; item: StudioItem } | { ok: false; reason: string } {
+  if (kind === "drawer") {
+    design = replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex
+      ? { ...bay, items: bay.items.filter((item) => item.id !== drawerCapId(bay.id)) }
+      : bay));
+  }
   const sourceError = canStageStudioPart(design, bayIndex, kind);
   if (sourceError) return { ok: false, reason: sourceError };
   const min = studioFixedBottom(design) + THICKNESS;
@@ -1100,7 +1499,7 @@ export function snapStudioPart(design: StudioDesign, bayIndex: number, kind: Stu
   for (const bottomIn of candidates) {
     const item = { id, kind, bottomIn, wallId: design.wall };
     if (studioCollision(design, bayIndex, item)) continue;
-    return { ok: true, item, design: replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex ? { ...bay, items: [...bay.items, item] } : bay)) };
+    return { ok: true, item, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex ? { ...bay, items: [...bay.items, item] } : bay))) };
   }
   return { ok: false, reason: `There is no physical space left in Tower ${bayIndex + 1}; move or remove an item first.` };
 }
@@ -1121,7 +1520,7 @@ export function moveStudioItem(design: StudioDesign, bayIndex: number, itemId: s
 export function insertStudioBay(design: StudioDesign, widthIn: StudioStockWidth = 24, insertIndex?: number, id = `bay-${Date.now()}`):
   { ok: true; design: StudioDesign; index: number } | { ok: false; reason: string } {
   const bays = studioBays(design);
-  if (!WIDTHS.includes(widthIn as StudioStockWidth) || bays.length >= 4) return { ok: false, reason: "Choose up to four sourced tower bays." };
+  if (!WIDTHS.includes(widthIn as StudioStockWidth) || bays.length >= 8) return { ok: false, reason: "Choose up to eight sourced tower bays." };
   const index = Math.max(0, Math.min(bays.length, Math.round(Number.isFinite(insertIndex ?? NaN) ? insertIndex! : bays.length)));
   const inserted: StudioBay = { id, wallId: design.wall, widthIn, items: [] };
   const candidate = replaceStudioWallBays(design, design.wall, [...bays.slice(0, index), inserted, ...bays.slice(index)]);
@@ -1496,12 +1895,17 @@ export function studioGuidedSummaryLines(design: StudioDesign, answers: StudioGu
   const hangingBays = bays.filter((bay) => bay.items.some((item) => item.kind === "rod")).length;
 
   const lines: string[] = [];
-  lines.push(answers.closetType === "walkIn" ? "A walk-in closet: shelves and hanging space on more than one wall." : "A reach-in closet: one wall of shelves and hanging space.");
-  if (rods) lines.push(hangingBays === 1 ? "Hanging space in one tower, with room for clothes on hangers." : `Hanging space in ${hangingBays} towers, with room for clothes on hangers.`);
-  if (answers.longHang === "yes" && rods) lines.push("One hanging area is kept high and clear for long dresses and coats.");
-  if (shelves) lines.push(shelves === 1 ? "A shelf for folded clothes, bins, and baskets." : `${shelves} shelves for folded clothes, bins, and baskets.`);
+  const pantry = design.mode === "pantry";
+  lines.push(pantry
+    ? (answers.closetType === "walkIn" ? "A walk-in pantry: shelves, drawers, and pull-out baskets on more than one wall." : "A reach-in pantry: one wall of shelves, drawers, and pantry storage.")
+    : (answers.closetType === "walkIn" ? "A walk-in closet: shelves and hanging space on more than one wall." : "A reach-in closet: one wall of shelves and hanging space."));
+  if (rods && !pantry) lines.push(hangingBays === 1 ? "Hanging space in one tower, with room for clothes on hangers." : `Hanging space in ${hangingBays} towers, with room for clothes on hangers.`);
+  if (answers.longHang === "yes" && rods && !pantry) lines.push("One hanging area is kept high and clear for long dresses and coats.");
+  if (shelves) lines.push(pantry
+    ? (shelves === 1 ? "A shelf for cans, boxes, and pantry baskets." : `${shelves} shelves for cans, boxes, and pantry baskets.`)
+    : (shelves === 1 ? "A shelf for folded clothes, bins, and baskets." : `${shelves} shelves for folded clothes, bins, and baskets.`));
   if (drawers) lines.push(`${drawers} drawer${drawers === 1 ? "" : "s"} for smaller things you would rather not see.`);
-  else if (answers.drawers !== "none") lines.push("No drawers fit in this room, so everything is open shelving and hanging.");
+  else if (answers.drawers !== "none") lines.push(pantry ? "No drawers fit in this room, so everything is open pantry shelving." : "No drawers fit in this room, so everything is open shelving and hanging.");
   if (shoes) lines.push(shoes === 1 ? "A shoe shelf to keep pairs together on the floor." : `${shoes} shoe shelves to keep pairs together on the floor.`);
   else if (answers.shoes !== "none") lines.push("No separate shoe shelf fit, so shoes go on the lowest shelf.");
   const cornerShelves = studioCornerShelves(design);
@@ -1788,7 +2192,7 @@ function planAutoBays(design: StudioDesign, mode: StudioMode, options: StudioAut
     }
   };
   if (mode === "closet") { if (longHangBay) longHang(); hang(); shoes(4); shelfDrawer(5); }
-  else if (mode === "pantry") { shelfDrawer(6); hang(); shoes(4); }
+  else if (mode === "pantry") { shelfDrawer(6); }
   else if (mode === "mudroom") {
     while (left.shoes > 0 || left.rods > 0) {
       const specs = shoesLow(take("shoes", 2));
@@ -1833,7 +2237,7 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   let design: StudioDesign = {
     version: 2, mode, mount: input.mount, finish: input.finish, wall: "back", wallWidthIn: input.wallWidthIn, roomDepthIn: input.roomDepthIn, roomHeightIn: input.roomHeightIn,
     hardwareFinish: CLOZX_HARDWARE_FINISH, pullStyle: "standard", doorStyle: "quest-pure",
-    partitionCode: input.mount === "hanging" ? "P_86" : input.roomHeightIn - CLOZX_P96_HEIGHT_IN >= STUDIO_CEILING_CLEARANCE_IN ? "P_96" : "P_86",
+    partitionCode: input.mount === "hanging" ? "P_86" : "P_96",
     ...(mode === "kids" ? { kids } : {}), wallLayouts: layouts, bays: layouts.back.bays,
   };
   if (design.mount !== "hanging" && input.roomHeightIn < CLOZX_P86_HEIGHT_IN + STUDIO_CEILING_CLEARANCE_IN) notices.push(`A ${input.roomHeightIn} in ceiling leaves less than ${STUDIO_CEILING_CLEARANCE_IN} in above the standard CLOzX P_86 partition; confirm the ceiling clearance before ordering.`);
@@ -2149,14 +2553,14 @@ export function autoBuildStudio(input: StudioAutoBuildInput): StudioAutoBuildRes
   if (skipped) notices.push(`${skipped} part${skipped === 1 ? "" : "s"} could not be placed without breaking a fit or spacing rule and ${skipped === 1 ? "was" : "were"} skipped.`);
   // Filling the wall costs real shelves, so say so: the reference total is not just the slider counts.
   if (spareTowers) notices.push(`${spareTowers} extra tower${spareTowers === 1 ? "" : "s"} filled the rest of the wall as open shelving; ${spareTowers === 1 ? "it is" : "they are"} in the material reference.`);
-  design = ensureStudioBridgedCorners(design);
+  design = enforceStudioSpanCaps(ensureStudioBridgedCorners(design));
   const bridged = studioBridgedCorners(design);
   if (bridged.length) {
     const colors = clozxCamBridgeForFinish(design.finish);
     const connectors = studioBridgeConnectorCount(design);
     notices.push(`${bridged.length === 1 ? "The 90° corner uses" : `${bridged.length} 90° corners use`} Quest CLOzX Bridged 90° connections: straight shelves meet over the corner partition and take ${connectors} ${colors.bridgeColor} H-channel Bridge connector${connectors === 1 ? "" : "s"} (Cam ${colors.camColor}, catalog p. 242).`);
   }
-  return { design: switchStudioWall(design, "back"), notices };
+  return { design: applyStudioClosetRules(switchStudioWall(design, "back")), notices };
 }
 
 export const autoBuildStudioDesign = (input: StudioAutoBuildInput): StudioDesign => autoBuildStudio(input).design;
@@ -2208,10 +2612,17 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
       const cut = studioBayCut(bay);
       const fixed = studioPartReferences(scoped, i, "fixedShelf")?.[0];
       add(fixed, "shelf", 2, undefined, cut);
+      if (bay.doors) {
+        const doorCount = studioDoorCountForWidth(bay.widthIn);
+        const style = clozxDoorStyleSpec(design.doorStyle);
+        add(clozxProduct("CLOZX-DOOR-PURE") ?? fixed, "accessory", doorCount, `${style.name} · ${style.design} · ${style.construction} · ${doorCount === 1 ? `single door, ${studioDoorHingeForBay(bay.widthIn, bay.doorHinge)} hinge` : "double-door pair"} · vertical grain`);
+        add(clozxProduct(CLOZX_HINGE_SKU), "hardware", doorCount * studioHingesPerDoor(panelHeight), `${doorCount * studioHingesPerDoor(panelHeight)} × 110° 6-way concealed soft-close hinges · ${CLOZX_HARDWARE_PRICE_NOTE}`);
+      }
       for (const item of bay.items) {
         const parts = studioPartReferences(scoped, i, item.kind);
         if (!parts) { missing.push(`${wallId} wall Tower ${i + 1}: ${item.kind} has no compatible verified SKU.`); continue; }
         if (item.kind === "rod") { rods++; add(parts[0], "accessory"); }
+        else if (item.fixed && item.kind === "shelf") add(studioPartReferences(scoped, i, "fixedShelf")?.[0], "shelf", 1, "Fixed shelf capping the drawer stack", cut);
         else parts.forEach((part) => add(part, item.kind === "shelf" ? "shelf" : "accessory", 1, undefined, item.kind === "shelf" ? cut : null));
       }
     }
@@ -2287,8 +2698,8 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   let adjustableShelves = 0;
   for (const wallId of STUDIO_WALLS) {
     for (const bay of studioBays(design, wallId)) {
-      fixedShelves += 2;
-      adjustableShelves += bay.items.filter((item) => item.kind === "shelf").length;
+      fixedShelves += 2 + bay.items.filter((item) => item.fixed && item.kind === "shelf").length;
+      adjustableShelves += bay.items.filter((item) => item.kind === "shelf" && !item.fixed).length;
     }
   }
   const colors = clozxCamBridgeForFinish(design.finish);
@@ -2298,19 +2709,27 @@ export function studioTakeoff(design: StudioDesign): StudioTakeoff {
   }
   if (adjustableShelves) add(clozxProduct("CLOZX-SHELF-PIN-5MM"), "hardware", adjustableShelves * 4, `4 pins per adjustable shelf · ${CLOZX_HARDWARE_PRICE_NOTE}`);
   if (rods) {
-    add(clozxProduct("CLOZX-ROD-FLANGE-CLOSED"), "hardware", rods, `1 closed flange per hanging rod · ${CLOZX_HARDWARE_PRICE_NOTE}`);
-    add(clozxProduct("CLOZX-ROD-FLANGE-OPEN"), "hardware", rods, `1 open flange per hanging rod · ${CLOZX_HARDWARE_PRICE_NOTE}`);
+    add(clozxProduct("CLOZX-ROD-FLANGE-CLOSED"), "hardware", rods, `${design.mode === "pantry" ? "1 closed flange per rod" : "1 closed flange per hanging rod"} · ${CLOZX_HARDWARE_PRICE_NOTE}`);
+    add(clozxProduct("CLOZX-ROD-FLANGE-OPEN"), "hardware", rods, `${design.mode === "pantry" ? "1 open flange per rod" : "1 open flange per hanging rod"} · ${CLOZX_HARDWARE_PRICE_NOTE}`);
   }
   const panelCode = studioPartitionCode(design);
   if (design.mount !== "hanging" && (panelCode === "P_77" || panelCode === "P_86" || panelCode === "P_96") && filledWalls.length) {
     add(clozxProduct("CLOZX-TOE-KICK-CLEAT"), "hardware", filledWalls.length, `Toe kick cleat for floor-mounted ${panelCode} partitions · ${CLOZX_HARDWARE_PRICE_NOTE}`);
   }
+  const depthIn = studioPartitionDepthIn(design);
+  if (studioIsSpecialOrderDepth(depthIn)) {
+    missing.push(`Special Order / Premium: partition depth ${depthIn}″ is not Quest's standard 14″. Planning multiplier ${CLOZX_SPECIAL_ORDER_DEPTH_MULTIPLIER} applies until the dealer confirms the special-order price.`);
+  }
+  const drawerDepthWarning = studioDrawerDepthWarning(depthIn, drawerCount > 0);
+  if (drawerDepthWarning) missing.push(drawerDepthWarning);
   missing.push("Drawer slide hardware, wall anchors, and remaining fasteners are unverified by the provided sources; obtain the installation schedule before ordering.");
   if (design.mount === "hanging") missing.push("Hanging-panel installation elevation and fastener locations are not certified here; the 3D height is illustrative.");
   if (design.mode === "kids") missing.push(...kidsGuidance(design));
   const order: ReferenceLine["section"][] = ["cleat", "panel", "shelf", "accessory", "hardware"];
   const lines = Array.from(rows.values()).sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section) || a.sku.localeCompare(b.sku));
-  return { lines, subtotalUsd: Math.round(lines.reduce((sum, line) => sum + line.qty * line.unitUsd, 0) * 100) / 100, missing };
+  const depthFactor = studioIsSpecialOrderDepth(studioPartitionDepthIn(design)) ? CLOZX_SPECIAL_ORDER_DEPTH_MULTIPLIER : 1;
+  const priced = depthFactor === 1 ? lines : lines.map((line) => line.section === "hardware" ? line : { ...line, unitUsd: Math.round(line.unitUsd * depthFactor * 100) / 100, packNote: [line.packNote, "Special Order / Premium depth"].filter(Boolean).join(" · ") });
+  return { lines: priced, subtotalUsd: Math.round(priced.reduce((sum, line) => sum + line.qty * line.unitUsd, 0) * 100) / 100, missing };
 }
 
 export function restoreStudioDesign(raw: string | null): StudioDesign | null {
@@ -2330,13 +2749,16 @@ export function restoreStudioDesign(raw: string | null): StudioDesign | null {
       || (v.kids != null && !validKids(v.kids)) || (v.mode === "kids" && !validKids(v.kids))
       || (v.hardwareFinish != null && !["Matte Nickel", "Matte Black", "Polished Chrome"].includes(v.hardwareFinish))
       || (v.pullStyle != null && !["standard", "tab", "handleless"].includes(v.pullStyle))
-      || (v.partitionCode != null && !STUDIO_PARTITION_CODES.includes(v.partitionCode))) return null;
-    const validBays = (bays: unknown, wallId: StudioWall, requireIdentity: boolean): bays is StudioBay[] => Array.isArray(bays) && bays.length <= 4 && bays.every((bay: StudioBay) => !!bay && typeof bay.id === "string" && Number.isFinite(bay.widthIn)
+      || (v.partitionCode != null && !STUDIO_PARTITION_CODES.includes(v.partitionCode))
+      || (v.partitionDepthIn != null && (!Number.isFinite(v.partitionDepthIn) || v.partitionDepthIn < 8 || v.partitionDepthIn > 24))) return null;
+    const validBays = (bays: unknown, wallId: StudioWall, requireIdentity: boolean): bays is StudioBay[] => Array.isArray(bays) && bays.length <= 8 && bays.every((bay: StudioBay) => !!bay && typeof bay.id === "string" && Number.isFinite(bay.widthIn)
       && bay.widthIn >= CUT_PLANNING_MIN_IN && bay.widthIn <= STUDIO_STOCK_WIDTHS[STUDIO_STOCK_WIDTHS.length - 1]
       && (!requireIdentity || bay.wallId === wallId)
       && (bay.stockWidthIn == null || (WIDTHS.includes(bay.stockWidthIn) && bay.widthIn <= bay.stockWidthIn + EPS))
       && (bay.stockWidthIn != null || WIDTHS.includes(bay.widthIn as StudioStockWidth) || (bay.widthIn >= STUDIO_BAY_WIDTH_MIN_IN && bay.widthIn <= STUDIO_BAY_WIDTH_MAX_IN))
-      && Array.isArray(bay.items) && bay.items.every((item: StudioItem) => !!item && typeof item.id === "string" && STUDIO_PART_KINDS.includes(item.kind) && Number.isFinite(item.bottomIn) && (!requireIdentity || item.wallId === wallId)));
+      && (bay.doors == null || typeof bay.doors === "boolean")
+      && (bay.doorHinge == null || bay.doorHinge === "left" || bay.doorHinge === "right")
+      && Array.isArray(bay.items) && bay.items.every((item: StudioItem) => !!item && typeof item.id === "string" && STUDIO_PART_KINDS.includes(item.kind) && Number.isFinite(item.bottomIn) && (item.fixed == null || typeof item.fixed === "boolean") && (!requireIdentity || item.wallId === wallId)));
     const finish = clozxCanonicalFinish(String(v.finish ?? ""));
     if (!finish) return null;
     let design: StudioDesign;
