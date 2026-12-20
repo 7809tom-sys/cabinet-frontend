@@ -28,8 +28,12 @@ describe("independent partition heights, doors, and accessory placement", () => 
     expect(studioUprightGeometry(last.design, 1).floorMounted).toBe(false);
     expect(studioUprightGeometry(last.design, 0).floorMounted).toBe(true);
     expect(studioUprightGeometry(last.design, 1).bottomAffIn).toBeGreaterThan(20);
+    const tops = [0, 1, 2, 3].map((index) => studioUprightGeometry(last.design, index).topAffIn);
+    expect(new Set(tops.map((top) => Math.round(top * 1000) / 1000)).size).toBe(1);
+    expect(tops[0]).toBeCloseTo(95.25, 5);
     const bay = studioBayFrame(last.design, 1);
     expect(bay.heightIn).toBe(36);
+    expect(bay.topAffIn).toBeCloseTo(95.25, 5);
   });
 
   it("drops a partition at the dragged height without inheriting a neighbor", () => {

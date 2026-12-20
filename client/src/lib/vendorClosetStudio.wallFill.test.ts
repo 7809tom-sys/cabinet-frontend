@@ -89,7 +89,18 @@ describe("decorative content is presentation only", () => {
     const billWithDecor = studioTakeoff(design);
     const decorated = STUDIO_WALLS.flatMap((wall) => studioWallDecor(design, wall));
     // The auto-build asked for rods, shelves, drawers and shoes, so the preview must have content.
-    expect(decorated.some((bay) => bay.hangers.length > 0)).toBe(true);
+    // Bridged corner shelves now continue into rod bays, so hangers appear only where a rod still
+    // has the 30 in clear drop a shirt needs.
+    const rodsHaveClearDrop = STUDIO_WALLS.some((wall) => studioBays(design, wall).some((bay) => {
+      const rods = bay.items.filter((item) => item.kind === "rod");
+      return rods.some((rod) => {
+        const below = bay.items.filter((item) => item.id !== rod.id && item.bottomIn < rod.bottomIn)
+          .map((item) => item.bottomIn + studioItemHeight(item.kind));
+        const obstruction = below.length ? Math.max(...below) : 0;
+        return rod.bottomIn - obstruction >= 30;
+      });
+    }));
+    expect(decorated.some((bay) => bay.hangers.length > 0)).toBe(rodsHaveClearDrop);
     expect(decorated.some((bay) => bay.folded.length > 0)).toBe(true);
     expect(decorated.some((bay) => bay.shoes.length > 0)).toBe(true);
 

@@ -352,10 +352,17 @@ const studioAnyHangingUpright = (design: StudioDesign) =>
 /** P_24–P_86 hang from the wall track; only P_96 stands on the floor with a toe kick. Cleat stays floor-standing. */
 export const studioIsWallHung = (design: StudioDesign) =>
   design.mount !== "cleat" && (studioPartitionCode(design) !== "P_96" || studioAnyHangingUpright(design));
-/** Wall-hung closet top: Quest's standard 86-7/16 in, never above the finished ceiling. */
+/**
+ * One closet-wide top datum. Any P_96 upright (or a standard floor-mounted CLOzX closet) sets the
+ * P_96 top; an all-wall-hung closet uses Quest's 86-7/16 in top. Never above the finished ceiling.
+ */
 export const studioClosetTopIn = (design: StudioDesign) => {
-  if (!studioIsWallHung(design)) return studioPanelHeight(design);
   const room = design.roomHeightIn ?? STUDIO_ROOM_HEIGHT_DEFAULT_IN;
+  if (design.mount === "cleat") return Math.min(studioPanelHeight(design), room);
+  const codes = STUDIO_WALLS.flatMap((wall) => studioWallPartitionCodes(design, wall));
+  const anyP96 = codes.includes("P_96") || (!codes.length && studioDefaultPartitionCode(design) === "P_96");
+  if (anyP96) return Math.min(CLOZX_P96_HEIGHT_IN, room);
+  if (!studioIsWallHung(design)) return Math.min(studioPanelHeight(design), room);
   return Math.min(CLOZX_P86_HEIGHT_IN, room);
 };
 export const studioFixedBottom = (design: StudioDesign) => studioIsWallHung(design) || design.mount === "hanging" ? 0.75 : CLOZX_TOE_KICK_HEIGHT_IN;
@@ -365,10 +372,18 @@ export const studioMountOffsetIn = (design: StudioDesign) =>
 export const studioPanelBottomAffIn = (design: StudioDesign) => studioMountOffsetIn(design);
 export const studioPanelTopAffIn = (design: StudioDesign) => studioMountOffsetIn(design) + studioPanelHeight(design);
 export const studioHangRailBottomAffIn = (design: StudioDesign) => {
-  const top = studioIsWallHung(design) ? studioClosetTopIn(design) : studioPanelHeight(design);
+  const top = studioClosetTopIn(design);
   if (Math.abs(top - CLOZX_P86_HEIGHT_IN) < 0.02) return 82.5;
   return Math.round((top - 3.875) * 1000) / 1000;
 };
+/** Quest hang-rail end setback: keep the metal track 1 in inside each wall end. */
+export function studioHangRailAlongSpan(design: StudioDesign, wall: StudioWall = design.wall): { startIn: number; endIn: number; widthIn: number } {
+  const length = studioWallLength(design, wall);
+  const setback = Math.min(CLOZX_END_GAP_MIN_IN, Math.max(0, length / 2));
+  const startIn = setback;
+  const endIn = Math.max(startIn, length - setback);
+  return { startIn, endIn, widthIn: Math.max(0, endIn - startIn) };
+}
 export const studioFixedTop = (design: StudioDesign) => studioPanelHeight(design) - THICKNESS;
 export type StudioUprightGeometry = {
   code: StudioPartitionCode;
@@ -381,10 +396,10 @@ export function studioUprightGeometry(design: StudioDesign, partitionIndex: numb
   const code = studioPartitionCodeAt(design, partitionIndex, wall);
   const heightIn = studioPartitionByCode(code).heightIn;
   const floorMounted = studioUprightIsFloorMounted(code, design.mount);
-  const closetTop = studioIsWallHung(design) ? studioClosetTopIn(design) : Math.max(studioPanelHeight(design), heightIn);
-  const hangTop = floorMounted ? heightIn : closetTop;
-  const bottomAffIn = floorMounted ? 0 : Math.max(0, hangTop - heightIn);
-  return { code, heightIn, bottomAffIn, topAffIn: bottomAffIn + heightIn, floorMounted };
+  const closetTop = studioClosetTopIn(design);
+  const topAffIn = closetTop;
+  const bottomAffIn = Math.max(0, Math.round((closetTop - heightIn) * 1000) / 1000);
+  return { code, heightIn, bottomAffIn, topAffIn, floorMounted };
 }
 export type StudioBayFrame = {
   heightIn: number;
@@ -524,7 +539,12 @@ const cornerBayIndexForWall = (design: StudioDesign, wall: StudioWall, cornerId:
 const bayShelfElevations = (design: StudioDesign, wall: StudioWall, bayIndex: number) => {
   const bay = studioBays(design, wall)[bayIndex];
   if (!bay) return [] as number[];
-  const elevations = [studioFixedBottom(design), studioFixedTop(design), ...bay.items.filter((item) => item.kind === "shelf").map((item) => item.bottomIn)];
+  const offset = studioBayMountOffsetIn(design, bayIndex, wall);
+  const elevations = [
+    studioBayOpeningFixedBottom(design, bayIndex, wall) + offset,
+    studioBayOpeningFixedTop(design, bayIndex, wall) + offset,
+    ...bay.items.filter((item) => item.kind === "shelf").map((item) => item.bottomIn + offset),
+  ];
   return [...new Set(elevations.map((value) => Math.round(value * 100) / 100))].sort((a, b) => a - b);
 };
 
@@ -693,9 +713,13 @@ export function studioCornerPartitionCount(design: StudioDesign, cornerId: Studi
     + (studioOmitsCornerUpright(design, returnWall, returnEnd) ? 0 : 1);
 }
 
+const shelfAffIn = (design: StudioDesign, wall: StudioWall, bayIndex: number, bottomIn: number) =>
+  bottomIn + studioBayMountOffsetIn(design, bayIndex, wall);
+
 /**
  * Make the returning-wall corner bay carry the same straight-shelf elevations as the through wall,
- * so the H-channel Bridge can sit on a real 90° shelf-to-shelf seam.
+ * so the H-channel Bridge can sit on a real 90° shelf-to-shelf seam. A rod, drawer, or shoe in the
+ * corner bay does not skip the pair: the matching shelf is added whenever it still fits.
  */
 export function alignStudioBridgedCornerShelves(design: StudioDesign): StudioDesign {
   let next = design;
@@ -709,15 +733,17 @@ export function alignStudioBridgedCornerShelves(design: StudioDesign): StudioDes
       const fromBayRecord = studioBays(next, fromWall)[fromBay];
       const toBayRecord = studioBays(next, toWall)[toBay];
       if (!fromBayRecord || !toBayRecord || toBay < 0) return;
-      if (toBayRecord.items.some((entry) => entry.kind === "rod" || entry.kind === "drawer" || entry.kind === "shoe")) return;
       for (const item of fromBayRecord.items.filter((entry) => entry.kind === "shelf")) {
+        const aff = shelfAffIn(next, fromWall, fromBay, item.bottomIn);
         const targetItems = studioBays(next, toWall)[toBay]?.items ?? [];
-        const copyId = `bridge-align-${cornerId}-${toWall}-${item.id}-${item.bottomIn}`;
-        const already = targetItems.some((entry) => entry.id === copyId || (entry.kind === "shelf" && Math.abs(entry.bottomIn - item.bottomIn) <= BRIDGE_ELEVATION_EPS));
+        const copyId = `bridge-align-${cornerId}-${toWall}-${item.id}-${Math.round(aff * 100) / 100}`;
+        const already = targetItems.some((entry) => entry.id === copyId || (entry.kind === "shelf" && Math.abs(shelfAffIn(next, toWall, toBay, entry.bottomIn) - aff) <= BRIDGE_ELEVATION_EPS));
         if (already) continue;
+        const targetBottom = Math.round((aff - studioBayMountOffsetIn(next, toBay, toWall)) * 100) / 100;
         const scoped = switchStudioWall(next, toWall);
-        const placed = snapStudioPart(scoped, toBay, "shelf", item.bottomIn, copyId);
-        if (placed.ok && Math.abs(placed.item.bottomIn - item.bottomIn) <= BRIDGE_ELEVATION_EPS) next = placed.design;
+        const candidate: StudioItem = { id: copyId, kind: "shelf", bottomIn: targetBottom, wallId: toWall };
+        if (studioCollision(scoped, toBay, candidate)) continue;
+        next = replaceStudioWallBays(scoped, toWall, studioBays(scoped, toWall).map((bay, index) => index === toBay ? { ...bay, items: [...bay.items, candidate] } : bay));
       }
     };
     copyShelves(throughWall, returnWall);
@@ -752,6 +778,21 @@ export function studioBayAlongWallRange(design: StudioDesign, wall: StudioWall, 
     cursor = endIn;
   }
   return null;
+}
+
+/**
+ * Along-wall span of a bay shelf. Interior bays sit between the flanking partitions. A corner bay
+ * whose upright is omitted extends through that 3/4 in slot so the board butts the returning wall.
+ */
+export function studioBayShelfAlongSpan(design: StudioDesign, wall: StudioWall, bayIndex: number): { startIn: number; endIn: number; widthIn: number } | null {
+  const range = studioBayAlongWallRange(design, wall, bayIndex);
+  const bays = studioBays(design, wall);
+  if (!range || !bays[bayIndex]) return null;
+  const omitStart = bayIndex === 0 && studioOmitsCornerUpright(design, wall, "start");
+  const omitEnd = bayIndex === bays.length - 1 && studioOmitsCornerUpright(design, wall, "end");
+  const startIn = omitStart ? range.startIn - THICKNESS : range.startIn;
+  const endIn = omitEnd ? range.endIn + THICKNESS : range.endIn;
+  return { startIn, endIn, widthIn: Math.max(0, endIn - startIn) };
 }
 
 /** A drawer bay must sit entirely outside the 18 in zone measured from each interior 90° corner. */
@@ -1788,7 +1829,8 @@ export function snapStudioPart(design: StudioDesign, bayIndex: number, kind: Stu
   for (const bottomIn of candidates) {
     const item = { id, kind, bottomIn, wallId: design.wall };
     if (studioCollision(design, bayIndex, item)) continue;
-    return { ok: true, item, design: applyStudioClosetRules(replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex ? { ...bay, items: [...bay.items, item] } : bay))) };
+    const placed = applyStudioClosetRules(replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex ? { ...bay, items: [...bay.items, item] } : bay)));
+    return { ok: true, item, design: kind === "shelf" ? alignStudioBridgedCornerShelves(placed) : placed };
   }
   return { ok: false, reason: `There is no physical space left in Tower ${bayIndex + 1}; move or remove an item first.` };
 }
@@ -1799,8 +1841,9 @@ export function moveStudioItem(design: StudioDesign, bayIndex: number, itemId: s
   const next = { ...item, bottomIn: Math.round(bottomIn) };
   const error = studioCollision(design, bayIndex, next, itemId);
   if (error) return { ok: false, reason: error };
-  return { ok: true, design: replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, i) => i === bayIndex
-    ? { ...bay, items: bay.items.map((existing) => existing.id === itemId ? next : existing) } : bay)) };
+  const moved = replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, i) => i === bayIndex
+    ? { ...bay, items: bay.items.map((existing) => existing.id === itemId ? next : existing) } : bay));
+  return { ok: true, design: item.kind === "shelf" ? alignStudioBridgedCornerShelves(moved) : moved };
 }
 /**
  * Adds a tower and reports where it landed. A new tower is inserted at `insertIndex` (end by default),
@@ -1880,7 +1923,7 @@ export function placeStudioShelfLadder(design: StudioDesign, bayIndex: number, c
     } else skipped.push(index + 1);
   }
   if (!placed.length) return { ok: false, reason: "No shelf in this run fits between the fixed shelves. Remove a part or use a wider spacing." };
-  return { ok: true, design: next, placed, skipped, spacings };
+  return { ok: true, design: alignStudioBridgedCornerShelves(next), placed, skipped, spacings };
 }
 
 /** One shelf at one exact quarter-inch height, through the same sourced-SKU and collision rules as a drop. */
@@ -1910,8 +1953,8 @@ export function setStudioShelfHeight(design: StudioDesign, bayIndex: number, ite
   return {
     ok: true,
     item: { ...item, bottomIn: snapped },
-    design: replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex
-      ? { ...bay, items: bay.items.map((existing) => existing.id === itemId ? { ...existing, bottomIn: snapped } : existing) } : bay)),
+    design: alignStudioBridgedCornerShelves(replaceStudioWallBays(design, design.wall, studioBays(design).map((bay, index) => index === bayIndex
+      ? { ...bay, items: bay.items.map((existing) => existing.id === itemId ? { ...existing, bottomIn: snapped } : existing) } : bay))),
   };
 }
 
