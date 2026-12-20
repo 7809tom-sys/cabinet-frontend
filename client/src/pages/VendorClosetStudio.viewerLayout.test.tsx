@@ -155,7 +155,8 @@ describe("Closet Studio viewer stays centered and at the top of the page", () =>
     // It floats over the viewer panel, so the drawing keeps the full row width.
     expect(screen.getByTestId("vendor-workspace").className).not.toContain("_250px");
     const reference = within(blueprint).getByTestId("vendor-reference-panel");
-    expect(reference.textContent).toMatch(/2022 List|Material reference/i);
+    expect(reference.textContent).toMatch(/Material reference/i);
+    expect(reference.textContent).not.toMatch(/2022 List|Sauder|MasterTrac/i);
   });
 
   it("never covers the Decor toggle that shares the view-tab row", () => {

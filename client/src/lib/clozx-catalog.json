@@ -73,7 +73,7 @@
     "shelfPins": "5mm nickel shelf pins at 32mm system-hole intervals",
     "assembly": "Doweled construction; finished interior, sides, and back standard",
     "hinges": "110 degree 6-way adjustable concealed soft-close hinge",
-    "drawers": "Double-wall metal drawer box with soft-close undermount slides; min 12 in wide × 14 in deep",
+    "drawers": "Q-Box double-wall metal drawer box with 0.625 in TFL bottom and back; full-extension synchronized soft-close undermount slides; min 12 in wide × 14 in deep",
     "overlayIn": 0.3125,
     "revealIn": 0.1875,
     "grain": "Vertical grain on doors, horizontal grain on drawer fronts"
@@ -89,6 +89,15 @@
     "drawerMinWidthIn": 12,
     "drawerMinDepthIn": 14,
     "planningBayWidthsIn": [
+      12,
+      18,
+      24,
+      30,
+      36,
+      42
+    ],
+    "sixInchIncrementsIn": [
+      12,
       18,
       24,
       30,
@@ -184,6 +193,44 @@
       "systemHoles": 9
     }
   ],
+  "drawerBox": {
+    "system": "Q-Box",
+    "construction": "Double-wall metal drawer box",
+    "bottomAndBack": "0.625 in TFL bottom and back",
+    "slides": "Full-extension, synchronized, soft-close undermount slides",
+    "minWidthIn": 12,
+    "minDepthIn": 14,
+    "maxDepthIn": 22,
+    "maxBoxHeightIn": 10.125,
+    "frontHeightsIn": [6, 7, 9, 10, 11],
+    "systemHoles": [5, 6, 7, 8, 9],
+    "slabFrontStandardThroughIn": 9,
+    "profiledFrontAboveIn": 9,
+    "frontNote": "Slab front standard up to 9 in; profiled to match the door above 9 in on transitional styles",
+    "grain": "Horizontal grain on drawer fronts, vertical grain on doors"
+  },
+  "pulls": {
+    "defaultStyle": "standard",
+    "defaultFinish": "Matte Nickel",
+    "styles": [
+      {
+        "id": "standard",
+        "name": "Standard pull",
+        "note": "Default CLOzX pull for slab and profiled doors and drawers"
+      },
+      {
+        "id": "tab",
+        "name": "Tab pull",
+        "note": "Tab pull for aluminum-framed doors"
+      },
+      {
+        "id": "handleless",
+        "name": "Handleless",
+        "note": "No pull; doors and drawers open without hardware"
+      }
+    ],
+    "drillingNote": "Drilling for pulls is not included from the factory."
+  },
   "hardwareFinishes": [
     {
       "id": "matte-nickel",
@@ -728,7 +775,7 @@
   "pendingDealerSheet": [
     "Official Quest CLOzX dealer price list by Price Group",
     "Full CLOzX SKU sheet for partitions, shelves, drawers, rods, wall track, cover caps, cleats, and accessories",
-    "Corner-shelf and pull-out basket SKUs if Quest publishes them for CLOzX",
+    "Pull and pull-out basket SKUs if Quest publishes them for CLOzX",
     "Group 6.1 dealer multiplier"
   ]
 }

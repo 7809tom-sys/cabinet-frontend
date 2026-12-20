@@ -48,15 +48,12 @@ describe("ClosetWallElevation", () => {
     expect(basket.ok).toBe(true);
     if (basket.ok) design = basket.design;
     const corner = addStudioCornerShelf(design, "back-right", "fixed", 40, "elev-corner");
-    if (corner.ok) design = corner.design;
+    expect(corner.ok).toBe(false);
     render(<ClosetWallElevation design={design} wall="back" />);
     const svg = screen.getByTestId("closet-wall-elevation");
     expect(svg.querySelectorAll("[data-item='basket']").length).toBe(1);
     expect(svg.textContent).toContain("50″");
-    if (corner.ok) {
-      expect(svg.querySelectorAll("[data-item='corner-shelf']").length).toBe(1);
-      expect(svg.textContent).toContain("corner 40″");
-    }
+    expect(svg.querySelectorAll("[data-item='corner-shelf']").length).toBe(0);
     cleanup();
 
     render(<ClosetWallElevation design={switchStudioWall(design, "left")} wall="left" />);

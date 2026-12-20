@@ -189,12 +189,7 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
         <line x1={x(left)} x2={x(left)} y1={dimY - 4} y2={dimY + 4} stroke="#6d6458" /><line x1={x(left + bay.widthIn)} x2={x(left + bay.widthIn)} y1={dimY - 4} y2={dimY + 4} stroke="#6d6458" />
         <text x={x(left + bay.widthIn / 2)} y={dimY + 15} textAnchor="middle" fontSize="11" fill="#3d362d">{inches(bay.widthIn)}{bay.stockWidthIn ? ` (cut from ${inches(bay.stockWidthIn)})` : ""}</text>
       </g>)}
-      {corners.map((shelf) => {
-        const atStart = wall === "back" || wall === "front" ? shelf.cornerId.endsWith("left") : shelf.cornerId.startsWith("back");
-        const from = atStart ? 0 : lengthIn - shelf.nominalFootprintIn;
-        return <g key={shelf.id} data-item="corner-shelf"><rect x={x(from)} y={y(shelf.elevationIn + 0.75)} width={shelf.nominalFootprintIn * SCALE} height={Math.max(2.5, 0.75 * SCALE)} fill={fill} fillOpacity="0.7" stroke="#8e8576" strokeDasharray="5 3" />
-          <text x={x(from + shelf.nominalFootprintIn / 2)} y={y(shelf.elevationIn + 0.75) - 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="#3d362d" style={halo}>corner {inches(shelf.elevationIn)}</text></g>;
-      })}
+      {corners.length > 0 && null}
       {/* Total used vs wall length. A side run starts at `startIn`, and the shared-corner offset and
           the corner shelves are accounted for separately rather than reported as planning gaps. */}
       <line x1={x(startIn)} x2={x(startIn + usedIn)} y1={totalY} y2={totalY} stroke="#4b4338" />

@@ -1,4 +1,16 @@
-import type { RoomData, WallOpening } from "./design";
+/** Local planning shapes so Closet Studio presets do not import the kitchen Designer engine. */
+type RoomData = { width: number; depth: number; ceilingHeight: number };
+type WallOpening = {
+  uid: string;
+  kind: "door";
+  doorStyle?: "bifold";
+  label: string;
+  side: "bottom";
+  offset: number;
+  width: number;
+  height: number;
+  sill: number;
+};
 
 /** Planning-room dimensions only; these are not manufacturer cabinet or door SKUs. */
 export interface ReachInClosetPreset {

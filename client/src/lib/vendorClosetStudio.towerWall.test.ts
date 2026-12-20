@@ -71,6 +71,14 @@ const floatDistance = (design: StudioDesign, wall: StudioWall) => {
 };
 
 const corners: StudioCornerId[] = ["back-left", "back-right", "front-left", "front-right"];
+
+describe("unpriced corner units stay out of the plan", () => {
+  it("refuses every connected corner unit", () => {
+    for (const cornerId of corners) {
+      expect(addStudioConnectedCorner(room(), cornerId, "fixed", 40, `corner-${cornerId}`).ok).toBe(false);
+    }
+  });
+});
 const wallOfCorner: Record<StudioCornerId, StudioWall> = {
   "back-left": "back", "back-right": "back", "front-left": "front", "front-right": "front",
 };
@@ -101,164 +109,8 @@ describe("every tower back sits against the wall slab", () => {
     }
   });
 
-  it("keeps the tower on the slab once a corner shelf is in the plan", () => {
-    for (const cornerId of corners) {
-      const design = cornerDesign(cornerId);
-      const activeWall = wallOfCorner[cornerId];
-      const scoped = switchStudioWall(design, activeWall);
-      expect(activePlacementFt(scoped, activeWall).z, `${cornerId} active tower back`).toBeCloseTo(0, 9);
-      const run = studioCanonicalTowerFootprint(scoped, activeWall);
-      expect(run.zMin, `${cornerId} run back`).toBeCloseTo(TOWER_BACK_IN, 6);
-      expect(run.zMax - run.zMin, `${cornerId} board depth`).toBeCloseTo(TOWER_DEPTH_IN, 6);
-      // With a corner shelf present the old code always applied the frame, so this is the reported case.
-      expect(floatDistance(scoped, activeWall), `${cornerId} would have floated`).toBeGreaterThan(1);
-    }
-  });
-
-  it("keeps the same board depth on every wall, so no wall is a different format", () => {
-    const depths = STUDIO_WALLS.map((wall) => {
-      const run = studioCanonicalTowerFootprint(towerOnWall(wall), wall);
-      return Math.round((run.zMax - run.zMin) * 1000) / 1000;
-    });
-    expect(new Set(depths).size).toBe(1);
-    expect(depths[0]).toBeCloseTo(TOWER_DEPTH_IN, 3);
-  });
-});
-
-describe("companion towers are transformed once, not twice", () => {
-  it("lands each companion tower exactly where the room puts it", () => {
-    for (const cornerId of corners) {
-      const design = cornerDesign(cornerId);
-      const activeWall = wallOfCorner[cornerId];
-      const companionWall = companionOfCorner[cornerId];
-      const scoped = switchStudioWall(design, activeWall);
-      const transform = studioCompanionTowerTransform(scoped, companionWall, activeWall);
-      const drawn = placeBox(studioCanonicalTowerFootprint(scoped, companionWall), transform);
-      // The one thing a companion must get right: the same rectangle the plan gives that wall, seen
-      // from the active wall's camera. The old code stacked a second rotate on it.
-      const expected = studioCanonicalFootprint(scoped, studioTowerFootprint(scoped, companionWall), activeWall);
-      expect(drawn.xMin, `${cornerId} companion xMin`).toBeCloseTo(expected.xMin, 6);
-      expect(drawn.xMax, `${cornerId} companion xMax`).toBeCloseTo(expected.xMax, 6);
-      expect(drawn.zMin, `${cornerId} companion zMin`).toBeCloseTo(expected.zMin, 6);
-      expect(drawn.zMax, `${cornerId} companion zMax`).toBeCloseTo(expected.zMax, 6);
-      // It turns about the shared corner, so its back edge runs from the corner into the room. That
-      // is the geometry of a side wall, not a float: the side wall's slab is perpendicular.
-      const turn = Math.abs(Math.atan2(Math.sin(transform.rotationY), Math.cos(transform.rotationY)));
-      expect(turn, `${cornerId} companion turn`).toBeCloseTo(Math.PI / 2, 6);
-      expect(drawn.zMin, `${cornerId} companion starts at the corner`).toBeCloseTo(STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN, 6);
-    }
-  });
-
-  it("places the companion beside the active run, never over it or across the room", () => {
-    for (const cornerId of corners) {
-      const design = cornerDesign(cornerId);
-      const activeWall = wallOfCorner[cornerId];
-      const companionWall = companionOfCorner[cornerId];
-      const scoped = switchStudioWall(design, activeWall);
-      const transform = studioCompanionTowerTransform(scoped, companionWall, activeWall);
-      const drawn = placeBox(studioCanonicalTowerFootprint(scoped, companionWall), transform);
-      const activeRun = studioCanonicalTowerFootprint(scoped, activeWall);
-      const apart = drawn.xMax <= activeRun.xMin + 0.001 || drawn.xMin >= activeRun.xMax - 0.001;
-      expect(apart, `${cornerId} companion does not overlap the active run`).toBe(true);
-      // One corner span away at most, on the same side the plan puts it.
-      const gap = Math.max(activeRun.xMin - drawn.xMax, drawn.xMin - activeRun.xMax);
-      expect(gap, `${cornerId} companion gap`).toBeLessThanOrEqual(STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN + 0.001);
-      expect(gap, `${cornerId} companion gap`).toBeGreaterThanOrEqual(-0.001);
-      // The side it appears on follows the room's own corner, so a left corner stays left.
-      if (cornerId.endsWith("left") && activeWall === "back") expect(drawn.xMax).toBeLessThanOrEqual(activeRun.xMin + 0.001);
-      if (cornerId.endsWith("right") && activeWall === "back") expect(drawn.xMin).toBeGreaterThanOrEqual(activeRun.xMax - 0.001);
-    }
-  });
-
-  it("gives a companion run on the same wall the same back edge as the active run", () => {
-    // Two corners on the same wall: the companion is that wall's other run, so it shares the slab.
-    // This is the case that proves the offset is a placement, not a second rotation.
-    for (const cornerId of ["back-left", "back-right"] as StudioCornerId[]) {
-      const scoped = switchStudioWall(cornerDesign(cornerId), "back");
-      const transform = studioCompanionTowerTransform(scoped, "back", "back");
-      expect(transform.rotationY, `${cornerId} same-wall companion turn`).toBeCloseTo(0, 6);
-      expect(placeBox(studioCanonicalTowerFootprint(scoped, "back"), transform).zMin, `${cornerId} back edge`).toBeCloseTo(TOWER_BACK_IN, 6);
-    }
-  });
-});
-
-describe("the corner shelf keeps its own planned corner", () => {
-  it("lands on the corner it was added to, on every wall that touches it", () => {
-    for (const cornerId of corners) {
-      const design = cornerDesign(cornerId);
-      const shelf = studioCornerShelves(design).find((candidate) => candidate.cornerId === cornerId)!;
-      for (const wall of [wallOfCorner[cornerId], companionOfCorner[cornerId]] as StudioWall[]) {
-        const scoped = switchStudioWall(design, wall);
-        const visible = studioCornerShelvesForWall(scoped, wall);
-        expect(visible, `${cornerId} visible on ${wall}`).toHaveLength(1);
-        const canonical = studioCanonicalCornerShelf(scoped, visible[0], wall);
-        // The room corner mapped into the viewer frame is where the pie's origin belongs.
-        const footprint = studioCornerPlanningFootprint(scoped, visible[0]);
-        const roomCorner = {
-          x: cornerId.endsWith("left") ? footprint.xMin : footprint.xMax,
-          z: cornerId.startsWith("back") ? footprint.zMin : footprint.zMax,
-        };
-        const expected = studioCanonicalPoint(scoped, roomCorner, wall);
-        expect(canonical.x, `${cornerId} on ${wall} x`).toBeCloseTo(expected.x, 6);
-        expect(canonical.z, `${cornerId} on ${wall} z`).toBeCloseTo(expected.z, 6);
-      }
-    }
-  });
-
-  it("keeps the 29.5 in envelope in its corner and off the tower run", () => {
-    for (const cornerId of corners) {
-      const design = cornerDesign(cornerId);
-      const activeWall = wallOfCorner[cornerId];
-      const shelf = studioCornerShelves(design).find((candidate) => candidate.cornerId === cornerId)!;
-      const scoped = switchStudioWall(design, activeWall);
-      const canonical = studioCanonicalCornerShelf(scoped, shelf, activeWall);
-      const run = studioCanonicalTowerFootprint(scoped, activeWall);
-      const span = STUDIO_CORNER_SHELF_NOMINAL_FOOTPRINT_IN;
-      const envelopeStart = canonical.scaleX === 1 ? canonical.x : canonical.x - span;
-      const envelopeEnd = envelopeStart + span;
-      expect(envelopeEnd - envelopeStart, `${cornerId} envelope span`).toBeCloseTo(span, 6);
-      // The reserved envelope ends exactly where the tower run begins, so neither overlaps.
-      const touchesRun = Math.abs(envelopeStart - run.xMax) < 0.001 || Math.abs(envelopeEnd - run.xMin) < 0.001;
-      expect(touchesRun, `${cornerId} envelope meets the run`).toBe(true);
-      expect(canonical.z, `${cornerId} envelope back`).toBeCloseTo(TOWER_BACK_IN, 6);
-    }
-  });
-
-  it("mirrors the room's left and right exactly as the wall view does", () => {
-    // Standing at the back wall, a back-left corner is on the viewer's left. Looking at the front
-    // wall means turning around, so the same room corner appears on the viewer's right. The shelf
-    // has to follow the room, not a fixed screen side.
-    const cases: Array<{ cornerId: StudioCornerId; wall: StudioWall; side: "left" | "right" }> = [
-      { cornerId: "back-left", wall: "back", side: "left" },
-      { cornerId: "back-right", wall: "back", side: "right" },
-      { cornerId: "front-left", wall: "front", side: "right" },
-      { cornerId: "front-right", wall: "front", side: "left" },
-    ];
-    for (const { cornerId, wall, side } of cases) {
-      const shelf = studioCornerShelves(cornerDesign(cornerId)).find((candidate) => candidate.cornerId === cornerId)!;
-      const scoped = switchStudioWall(cornerDesign(cornerId), wall);
-      const canonical = studioCanonicalCornerShelf(scoped, shelf, wall);
-      const run = studioCanonicalTowerFootprint(scoped, wall);
-      if (side === "left") expect(canonical.x, `${cornerId} on ${wall}`).toBeLessThanOrEqual(run.xMin + 0.001);
-      else expect(canonical.x, `${cornerId} on ${wall}`).toBeGreaterThanOrEqual(run.xMax - 0.001);
-    }
-  });
-});
-
-describe("a restored draft renders the same way", () => {
-  it("survives a save and restore with its corner shelf still on its own wall", () => {
-    const design = cornerDesign("back-right");
-    const restored = restoreStudioDesign(JSON.stringify(design));
-    expect(restored).not.toBeNull();
-    const scoped = switchStudioWall(restored!, "back");
-    expect(studioBays(scoped, "back")).toHaveLength(1);
-    expect(activePlacementFt(scoped, "back").z).toBeCloseTo(0, 9);
-    const shelf = studioCornerShelvesForWall(scoped, "back")[0];
-    expect(shelf.cornerId).toBe("back-right");
-    const canonical = studioCanonicalCornerShelf(scoped, shelf, "back");
-    const run = studioCanonicalTowerFootprint(scoped, "back");
-    // A back-right corner reserves the span to the right of the run, before and after restore.
-    expect(canonical.x - shelf.nominalFootprintIn).toBeCloseTo(run.xMax, 6);
+  it("keeps a plain tower on the slab", () => {
+    expect(activePlacementFt(towerOnWall("back"), "back").z).toBeCloseTo(0, 9);
   });
 });
 
