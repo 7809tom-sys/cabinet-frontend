@@ -33,6 +33,17 @@ export const ISLAND_MAX_LENGTH_IN = 96;
 export const ISLAND_MIN_LENGTH_IN = 48;
 /** Base depth needed for cabinets on both faces: two base boxes back to back. */
 export const ISLAND_BACK_TO_BACK_DEPTH_IN = ISLAND_BASE_DEPTH_IN * 2;
+/**
+ * Single-sided island seating (Tom, Dec 19 2026: "needs seating too"). The
+ * cabinets go on the back face, doors toward the sink wall, and the counter
+ * runs 12 in past the cabinets on the open front side for stools.
+ */
+export const AUTO_DESIGN_ISLAND_SEATING_OVERHANG_IN = 12;
+/** One bar stool about every 24 in along the seating side (same as the peninsula). */
+export const AUTO_DESIGN_ISLAND_STOOL_SPACING_IN = 24;
+const ISLAND_STOOL_DIAMETER_IN = 14;
+/** Uid prefix of the island bar stools, so a new build can replace the old ones. */
+export const AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX = "island-stool:";
 
 export type IslandRunFace = "front" | "back";
 
@@ -208,8 +219,8 @@ export function planAutoDesignIsland(input: {
   };
 }
 
-import { islandFacePlacement } from "./islandScene";
-import { STD, type IslandZone, type PlacedCabinet } from "./design";
+import { islandFacePlacement, islandWithFaceSeatingOverhang } from "./islandScene";
+import { STD, type IslandZone, type PlacedCabinet, type PlacedFurniture } from "./design";
 import { isKitchenIslandBaseRow, isVanityCabinetRow, pickIslandCooktopBase, pickKitchenIslandBase } from "./kitchenBaseEligibility";
 
 export type AutoDesignIslandPoolRow = {
@@ -270,6 +281,11 @@ export type AutoDesignIslandSeat = {
   notes: string[];
   /** Vanity rows that were in the pool and were refused for the island. */
   refusedVanityCodes: string[];
+  /**
+   * Bar stools along the open seating side of a single-sided island (Tom, Dec 19
+   * 2026). Empty for a back-to-back island or when no island cabinets were seated.
+   */
+  furniture: PlacedFurniture[];
 };
 
 /**
@@ -328,7 +344,7 @@ export function seatAutoDesignIslandRun(input: {
   }
   if (!front || length <= 0) {
     notes.push("Island: the selected line has no kitchen base cabinets that fit the island, so no island cabinets were placed. Vanities are never used in an island.");
-    return { zone: { ...plan.zone }, cabinets: [], notes, refusedVanityCodes };
+    return { zone: { ...plan.zone }, cabinets: [], notes, refusedVanityCodes, furniture: [] };
   }
   if (Math.abs(length - planned) > 0.01) {
     notes.push("Island: shortened from " + planned + " in to " + length + " in so the kitchen bases fill it exactly, with no filler and no blank spot.");
@@ -356,6 +372,9 @@ export function seatAutoDesignIslandRun(input: {
   };
 
   const cabinets: PlacedCabinet[] = [];
+  // Single-sided: cabinets on the BACK face so the doors face the sink wall and
+  // the open front side becomes the seating side (Tom, Dec 19 2026).
+  const workingFace: IslandRunFace = backToBack ? "front" : "back";
   const seatFace = (run: readonly number[], face: IslandRunFace) => {
     let offset = 0;
     for (const width of run) {
@@ -368,9 +387,9 @@ export function seatAutoDesignIslandRun(input: {
 
   if (cooktopPick) {
     const { left, right } = splitAroundCentre(front);
-    seatFace(left, "front");
+    seatFace(left, workingFace);
     const leftSum = left.reduce((sum, width) => sum + width, 0);
-    const cooktopBase = seatRow(cooktopPick.row, cooktopWidth, "front", leftSum);
+    const cooktopBase = seatRow(cooktopPick.row, cooktopWidth, workingFace, leftSum);
     if (!cooktopPick.dedicated) {
       cooktopBase.fieldModificationNote = cooktopPick.row.masterCode + " is used as the island cooktop base (this line sells no cooktop base); the counter is cut for the cooktop.";
     }
@@ -378,18 +397,65 @@ export function seatAutoDesignIslandRun(input: {
     let offset = leftSum + cooktopWidth;
     for (const width of right) {
       const row = pickKitchenIslandBase(kitchenRows, width);
-      if (row) cabinets.push(seatRow(row, width, "front", offset));
+      if (row) cabinets.push(seatRow(row, width, workingFace, offset));
       offset += width;
     }
     notes.push("Island cooktop: " + cooktopPick.row.masterCode + " is the cooktop base, centred on the island with cabinets on both sides and no filler beside it. Ventilation is a downdraft or an island hood on the material list.");
   } else {
-    seatFace([...front].sort((a, b) => a - b), "front");
+    seatFace([...front].sort((a, b) => a - b), workingFace);
   }
   if (backToBack && back) seatFace([...back].sort((a, b) => a - b), "back");
   if (refusedVanityCodes.length) {
     notes.push("Island: kitchen base cabinets only; vanity rows (" + refusedVanityCodes.slice(0, 6).join(", ") + (refusedVanityCodes.length > 6 ? ", ..." : "") + ") are never used in an island.");
   }
-  return { zone, cabinets, notes, refusedVanityCodes };
+  let seatingZone = zone;
+  let furniture: PlacedFurniture[] = [];
+  if (!backToBack) {
+    seatingZone = islandWithFaceSeatingOverhang(zone, cabinets, "front", AUTO_DESIGN_ISLAND_SEATING_OVERHANG_IN);
+    furniture = autoDesignIslandStools(zone, cabinets, input.makeUid);
+    notes.push(
+      "Island seating: the base cabinets sit on the back face with their doors toward the sink wall, and the counter runs "
+      + AUTO_DESIGN_ISLAND_SEATING_OVERHANG_IN + " in past the cabinets on the open front side for "
+      + furniture.length + (furniture.length === 1 ? " bar stool." : " bar stools."),
+    );
+  }
+  return { zone: seatingZone, cabinets, notes, refusedVanityCodes, furniture };
+}
+
+/**
+ * Bar stools centred along the open front (seating) side of a single-sided
+ * island, tucked under the 12 in overhang the way the peninsula stools are.
+ * No stool sits directly in front of an island cooktop.
+ */
+export function autoDesignIslandStools(
+  zone: Pick<IslandZone, "x" | "y" | "width" | "depth">,
+  cabinets: readonly PlacedCabinet[],
+  makeUid: () => string,
+): PlacedFurniture[] {
+  const length = zone.width;
+  const count = Math.max(1, Math.floor(length / AUTO_DESIGN_ISLAND_STOOL_SPACING_IN));
+  const spacing = count > 1 ? Math.min(AUTO_DESIGN_ISLAND_STOOL_SPACING_IN, (length - 12) / (count - 1)) : 0;
+  const first = (length - spacing * (count - 1)) / 2;
+  const cooktops = cabinets.filter((cabinet) => cabinet.masterCode === "COOKTOP");
+  const blocked = (along: number) => cooktops.some((top) => {
+    const start = top.x - zone.x;
+    return along >= start - 1 && along <= start + Number(top.width) + 1;
+  });
+  // Same tuck as the peninsula: the stool centre sits half a stool inside the overhang edge.
+  const stoolOut = zone.depth + AUTO_DESIGN_ISLAND_SEATING_OVERHANG_IN - ISLAND_STOOL_DIAMETER_IN / 2;
+  const stools: PlacedFurniture[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const along = first + spacing * index;
+    if (blocked(along)) continue;
+    stools.push({
+      uid: AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX + makeUid(),
+      defId: "stool-bar",
+      x: zone.x + along - ISLAND_STOOL_DIAMETER_IN / 2,
+      y: zone.y + stoolOut - ISLAND_STOOL_DIAMETER_IN / 2,
+      rotation: 0,
+    });
+  }
+  return stools;
 }
 
 /** The cooktop in the island counter, on its own base (same uid convention as the range-top picker). */
