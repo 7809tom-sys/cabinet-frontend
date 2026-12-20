@@ -4,13 +4,14 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("./DesignTool.tsx", import.meta.url), "utf8");
 
 describe("room templates ask for a door style before creating the room", () => {
-  it("opens the shared door picker from the bathroom and closet templates when no style is chosen", () => {
+  it("opens the shared door picker from the bathroom template when no style is chosen", () => {
     expect(source).toContain("const beginRoomTemplateAfterDoorStyle = useCallback((apply: () => void) => {");
     expect(source).toContain("if (styleId != null || colorOneIdRef.current != null) {");
     expect(source).toContain("pendingRoomApplyRef.current = apply;");
     expect(source).toContain("if (colorOneIdRef.current != null) return;");
     expect(source).toContain("onClick={() => beginRoomTemplateAfterDoorStyle(applyBathroomStarterTemplate)}");
-    expect(source).toContain("beginRoomTemplateAfterDoorStyle(() => {");
+    expect(source).toContain("onClosetSelect={() => {");
+    expect(source).toContain("openClosetStudio();");
     const finish = source.slice(source.indexOf("const finishCabinetStylePopup"), source.indexOf("const beginRoomTemplateAfterDoorStyle"));
     expect(finish).toContain("const pendingRoom = pendingRoomApplyRef.current;");
     expect(finish).toContain("if (pendingRoom) {\n      pendingRoom();\n      return;\n    }");

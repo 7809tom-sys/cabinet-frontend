@@ -20,6 +20,8 @@ interface Props {
   autoDesign?: { onClick: () => void; enabled: boolean; title?: string; note?: string | null; anchorNote?: string | null };
   /** Lets the dialog grow a little once a room's choices are open. */
   onRoomChange?: (room: RoomLayoutPopupRoom | null) => void;
+  /** Closet is planned in Closet Studio; choosing it leaves the kitchen Designer. */
+  onClosetSelect?: () => void;
 }
 
 /**
@@ -29,7 +31,7 @@ interface Props {
  * layouts, so the room plan and the door style come first and Auto-Design lays
  * out the cabinets and the outline on that plan (Tom, Nov 26 2026).
  */
-export function RoomLayoutPopupPicker({ bathroom, kitchen, closet, autoDesign, onRoomChange }: Props) {
+export function RoomLayoutPopupPicker({ bathroom, kitchen, closet, autoDesign, onRoomChange, onClosetSelect }: Props) {
   const [open, setOpen] = useState<RoomLayoutPopupRoom | null>(null);
   const body: Record<RoomLayoutPopupRoom, ReactNode> = { bathroom, kitchen, closet };
   useEffect(() => {
@@ -48,7 +50,13 @@ export function RoomLayoutPopupPicker({ bathroom, kitchen, closet, autoDesign, o
               data-testid={`room-layout-popup-${room.id}`}
               aria-expanded={expanded}
               aria-controls={`room-layout-popup-panel-${room.id}`}
-              onClick={() => setOpen(room.id)}
+              onClick={() => {
+                if (room.id === "closet" && onClosetSelect) {
+                  onClosetSelect();
+                  return;
+                }
+                setOpen(room.id);
+              }}
               className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-semibold leading-4 text-[#192432] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192432] ${expanded ? "border-[#192432] bg-[#f3efe6]" : "border-slate-300 bg-white hover:bg-slate-50"}`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

@@ -379,7 +379,7 @@ import {
   closetPaletteByCategory, closetPartPrice, isClosetPart,
   isMasterTracPlaceable, masterTracProduct,
 } from "@/lib/closet";
-import { REACH_IN_CLOSET_PRESETS, WALK_IN_CLOSET_PRESETS, roomFromReachInPreset, roomFromWalkInPreset } from "@/lib/closetRoomPresets";
+import { REACH_IN_CLOSET_PRESETS, WALK_IN_CLOSET_PRESETS } from "@/lib/closetRoomPresets";
 import { MasterTracTowerPlanner } from "@/components/design/MasterTracTowerPlanner";
 import { MasterTracCorner3D, MasterTracCornerElevation } from "@/components/design/MasterTracCornerViews";
 import { MasterTracRod3D, MasterTracRodElevation } from "@/components/design/MasterTracRodViews";
@@ -3122,6 +3122,16 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   const [paletteType, setPaletteType] = useState<HeightFilterPaletteType>(() => defaultPaletteTabForRoom(requestedDesignerRoom(search) ?? "kitchen"));
   const showClosetStudioHandoff = roomType === "closet" || paletteType === "closetparts";
   const closetStudioHref = affiliateSlug ? `/store/${encodeURIComponent(affiliateSlug)}/closet` : "/closet";
+  const openClosetStudio = useCallback(() => {
+    navigate(closetStudioHref);
+  }, [closetStudioHref, navigate]);
+  // A Closet link into /design is a new Closet Studio start, unless a saved
+  // closet plan is being opened. Saved URLs keep the legacy Designer load path.
+  useEffect(() => {
+    if (requestedDesignerRoom(search) !== "closet") return;
+    if (loadDesignId != null) return;
+    navigate(closetStudioHref, { replace: true });
+  }, [closetStudioHref, loadDesignId, navigate, search]);
   const [catalogCollapseRequest, setCatalogCollapseRequest] = useState<HeightFilterPaletteType | null>("base");
   const [paletteHeightByType, setPaletteHeightByType] = useState<Partial<Record<HeightFilterPaletteType, number | null>>>({});
   const [furniture, setFurniture] = useState<PlacedFurniture[]>([]);
@@ -22245,15 +22255,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                      toast.error(`${t(("dt_room_" + rt.value) as SiteStringKey)} is not published for affiliates.`);
 	                      return;
 	                    }
+                    if (rt.value === "closet") {
+                      openClosetStudio();
+                      return;
+                    }
 	                    setRoomType(rt.value);
-	                    if (rt.value === "closet") setViewMode("plan");
                     // Pick a sensible starting tab for the chosen room type
-                    // without forbidding the others. Closet stays on /design
-                    // and hands off to Closet Studio instead of a parts catalog.
+                    // without forbidding the others.
                     setPaletteType(
-                      rt.value === "closet"
-                        ? "closetparts"
-                        : rt.value === "bathroom"
+                      rt.value === "bathroom"
                         ? "vanity"
                         : rt.value === "laundry"
                         ? "appliance"
@@ -27752,6 +27762,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2.5 sm:px-3.5">
 	            <RoomLayoutPopupPicker
 	              onRoomChange={setLayoutStarterRoom}
+	              onClosetSelect={() => {
+	                setLayoutStarterOpen(false);
+	                openClosetStudio();
+	              }}
 	              autoDesign={{ onClick: () => { setLayoutStarterOpen(false); setTimeout(openAutoDesign, 120); }, enabled: autoDesignControl.enabled, title: autoDesignControl.title, note: autoDesignBlockedNote, anchorNote: autoDesignAnchorNote }}
 	              bathroom={(
 	            <section data-testid="bathroom-room-template" className="rounded-lg border border-sky-300/70 bg-sky-50/60 p-2">
@@ -27783,28 +27797,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                    data-testid={`closet-template-${preset.id}`}
 	                    disabled={layoutLocked || Boolean(placed.length || openings.length || island || sinks.length || furniture.length || ponyWalls.length || annotations.length)}
 	                    onClick={() => {
-	                      if (layoutLocked || placed.length || openings.length || island || sinks.length || furniture.length || ponyWalls.length || annotations.length) return;
-	                      beginRoomTemplateAfterDoorStyle(() => {
-	                        const { room: presetRoom, openings: presetOpenings } = "doorWidthIn" in preset ? roomFromWalkInPreset(preset, makeUid()) : roomFromReachInPreset(preset, makeUid());
-	                        applyRoom(presetRoom);
-	                        setOpenings(presetOpenings);
-	                        setSelectedLayoutPresetId(preset.id);
-	                        setRoomType("closet");
-	                        setPaletteType("closetparts");
-	                        setActiveWall("top");
-	                        setPlacementTarget("wall");
-	                        setViewMode("plan");
-	                        setSelectedUid(null);
-	                        setSelectedOpeningUid(null);
-	                        setPolygonEditMode(false);
-	                        setDrawMode(false);
-	                        setMeasureMode(false);
-	                        setLayoutStarterOpen(false);
-	                        setRoomSizeOffersAutoDesign(false);
-	                        setRoomSizeStarterLayouts([]);
-	                        revealRoomSizePrompt();
-	                        toast.success(`${preset.label} applied. Measure your actual closet and door opening before ordering.`);
-	                      });
+	                      setLayoutStarterOpen(false);
+	                      openClosetStudio();
 	                    }}
 	                    className="rounded-md border border-[#c8a972]/60 bg-white px-2 py-1.5 text-left transition-colors hover:border-[#a87f33] hover:bg-[#fffaf0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#192432] disabled:cursor-not-allowed disabled:opacity-50"
 	                  >

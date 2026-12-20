@@ -16,11 +16,17 @@ describe("public Closet Studio replacement boundary", () => {
     expect(app).toContain('<VendorClosetStudio />');
   });
 
-  it("keeps the Designer Closet tab as a Closet Studio handoff without MasterTrac catalog UI", () => {
+  it("sends a Closet selection on /design straight to Closet Studio without MasterTrac catalog UI", () => {
     const chooser = designer.slice(designer.indexOf("{ROOM_TYPES.map((rt) => ("), designer.indexOf('data-testid="closet-studio-handoff"'));
     expect(chooser).toContain('setRoomType(rt.value)');
     expect(chooser).toContain('rt.value === "closet"');
-    expect(chooser).not.toContain('window.location.assign("/closet")');
+    expect(chooser).toContain("openClosetStudio()");
+    expect(chooser).not.toContain('rt.value === "closet"\n                        ? "closetparts"');
+    expect(designer).toContain("const openClosetStudio = useCallback(() => {");
+    expect(designer).toContain("navigate(closetStudioHref);");
+    expect(designer).toContain('if (requestedDesignerRoom(search) !== "closet") return;');
+    expect(designer).toContain("if (loadDesignId != null) return;");
+    expect(designer).toContain("onClosetSelect={() => {");
     expect(designer).toContain('data-testid="open-closet-studio-from-legacy"');
     expect(designer).toContain('href={closetStudioHref}');
     expect(designer).toContain('const closetStudioHref = affiliateSlug ? `/store/${encodeURIComponent(affiliateSlug)}/closet` : "/closet"');

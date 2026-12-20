@@ -8,6 +8,11 @@ describe("Designer room entry from the URL", () => {
     expect(requestedDesignerRoom("?room=vanity")).toBe("bathroom");
   });
 
+  it("recognizes a Closet designer link so /design can hand it to Closet Studio", () => {
+    expect(requestedDesignerRoom("?room=closet")).toBe("closet");
+    expect(requestedDesignerRoom("?roomType=storage")).toBe("closet");
+  });
+
   it("keeps every existing link on the kitchen when no room is named", () => {
     expect(requestedDesignerRoom("")).toBeNull();
     expect(requestedDesignerRoom("?affiliate=reaves-way-cabinet-shop")).toBeNull();
