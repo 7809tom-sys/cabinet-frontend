@@ -27,9 +27,15 @@ describe("isolated vendor Closet Studio", () => {
 
     const backAgain = switchStudioWall(leftShelf.design, "back");
     expect(studioBays(backAgain)).toHaveLength(1);
-    expect(studioBays(backAgain)[0]?.items).toMatchObject([{ id: "shelf-1", wallId: "back" }]);
+    expect(studioBays(backAgain)[0]?.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "shelf-1", wallId: "back", bottomIn: 38 }),
+      expect.objectContaining({ kind: "shelf", wallId: "back", bottomIn: 46 }),
+    ]));
     const leftAgain = switchStudioWall(backAgain, "left");
-    expect(studioBays(leftAgain)[0]?.items).toMatchObject([{ id: "left-shelf", wallId: "left" }]);
+    expect(studioBays(leftAgain)[0]?.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "left-shelf", wallId: "left", bottomIn: 46 }),
+      expect.objectContaining({ kind: "shelf", wallId: "left", bottomIn: 38 }),
+    ]));
     expect(studioWallOccupancy(leftAgain)).toMatchObject({ back: { usedSpanIn: 25.5 }, left: { usedSpanIn: 19.5 }, right: { filled: false } });
 
     const corner = addStudioCornerShelf(backAgain, "back-right", "fixed", 36, "corner-shared");

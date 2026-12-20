@@ -5,7 +5,7 @@ import { ThreeDRendererHost } from "@/components/design/threeDRendererHost";
 import { ThreeDStartNotice } from "@/components/design/ThreeDStartNotice";
 import { useThreeDRendererRecovery } from "@/components/design/useThreeDRendererRecovery";
 import type { StudioDesign, StudioKind, StudioWall } from "@/lib/vendorClosetStudio";
-import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayAlongWallRange, studioBayCut, studioBayDoorBottomIn, studioBayDoorHeightIn, studioBayFixedBottom, studioBayFixedTop, studioBayFrame, studioBayMountOffsetIn, studioBayOpeningFixedBottom, studioBayOpeningFixedTop, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalAlongIn, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCanonicalWallSpan, studioCompanionTowerTransform, studioCornerShelvesForWall, studioDrawnOmitEnds, studioFixedBottom, studioFixedTop, studioHangRailBottomAffIn, studioHardwareFinish, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioPartitionAlongWallIn, studioPartitionDepthIn, studioPullStyle, studioSnapShelfHeight, studioUprightGeometry, studioWallAlongFromCanonicalIn, studioWallPartitionCodes, studioWidth, type StudioPartitionCode } from "@/lib/vendorClosetStudio";
+import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayAlongWallRange, studioBayCut, studioBayDoorBottomIn, studioBayDoorHeightIn, studioBayFrame, studioBayMountOffsetIn, studioBayOpeningFixedBottom, studioBayOpeningFixedTop, studioBayShelfAlongSpan, studioBays, studioBridgeSeam, studioBridgedCompanionWalls, studioBridgedCorners, studioCanonicalAlongIn, studioCanonicalCornerShelf, studioCanonicalPoint, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCanonicalWallSpan, studioClosetTopIn, studioCompanionTowerTransform, studioCornerShelvesForWall, studioDrawnOmitEnds, studioHangRailAlongSpan, studioHangRailBottomAffIn, studioHardwareFinish, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioPartitionAlongWallIn, studioPartitionDepthIn, studioPullStyle, studioSnapShelfHeight, studioUprightGeometry, studioWallAlongFromCanonicalIn, studioWallLength, studioWallPartitionCodes, studioWidth, type StudioPartitionCode } from "@/lib/vendorClosetStudio";
 import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxFinishSwatchSrc } from "@/lib/clozxCatalog";
 import { studioDoorCountForWidth } from "@/lib/clozxStudioRules";
 import { createClozxCatalogFront } from "./closetDoorFront";
@@ -335,8 +335,6 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       mesh.castShadow = false; mesh.receiveShadow = false; activeTowerParts.add(mesh); return mesh;
     };
     const panelHeight = studioPanelHeight(design);
-    const fixedBottom = studioFixedBottom(design);
-    const fixedTop = studioFixedTop(design);
     const depth = studioPartitionDepthIn(design);
     const pantryMode = design.mode === "pantry";
     const wallCodes = studioWallPartitionCodes(design, design.wall);
@@ -382,7 +380,6 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
     const hangerBarGeometry = new THREE.BoxGeometry(1, 1, 1);
     const hangerHookGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 6);
     const decorMaterialList = [...decorFabric, ...decorShoe];
-    const hangingOffsetIn = studioMountOffsetIn(design);
     /**
      * The shoe-shelf group built for each bay, keyed by bay id, in bay order. Decor shoes are added
      * *inside* the matching group so they inherit that shelf's elevation, mount offset and pitch.
@@ -395,6 +392,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       const group = new THREE.Group();
       group.userData = { decorOnly: true, notInMaterialReference: true, bayId };
       group.visible = decorVisible;
+      const bayHangOffsetIn = studioBayMountOffsetIn(design, bayIndex, design.wall);
       decorBay.hangers.forEach((hanger, hangerIndex) => {
         const dropIn = hanger.kind === "dress" ? 50 : hanger.kind === "coat" ? 44 : hanger.kind === "trouser" ? 34 : 28;
         // Hanging clothes overlap on the rod, exactly like a real closet, so each garment is drawn
@@ -404,25 +402,25 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
         const hemVarianceIn = ((hangerIndex * 7) % 5) - 2;
         const body = new THREE.Mesh(garmentGeometries[hanger.kind], decorFabric[(bayIndex + hanger.kind.length) % decorFabric.length]);
         body.scale.set(bodyWidth * IN, (dropIn + hemVarianceIn) * IN, 1);
-        body.position.set((bayLeftIn + hanger.leftIn + hanger.widthIn / 2) * IN, (hanger.rodBottomIn + hangingOffsetIn - dropIn) * IN, depth * 0.58 * IN - (hangerIndex % 3) * 0.02);
+        body.position.set((bayLeftIn + hanger.leftIn + hanger.widthIn / 2) * IN, (hanger.rodBottomIn + bayHangOffsetIn - dropIn) * IN, depth * 0.58 * IN - (hangerIndex % 3) * 0.02);
         body.castShadow = false; body.receiveShadow = false;
         body.userData = { decorKind: "hanger", hangerKind: hanger.kind, silhouette: true };
         group.add(body);
         // Hanger bar and hook, so the garment reads as hanging rather than floating.
         const bar = new THREE.Mesh(hangerBarGeometry, metalMat);
         bar.scale.set(Math.min(bodyWidth, 12) * IN, 0.05, 0.05);
-        bar.position.set((bayLeftIn + hanger.leftIn + hanger.widthIn / 2) * IN, (hanger.rodBottomIn + hangingOffsetIn - 0.15) * IN, depth * 0.58 * IN);
+        bar.position.set((bayLeftIn + hanger.leftIn + hanger.widthIn / 2) * IN, (hanger.rodBottomIn + bayHangOffsetIn - 0.15) * IN, depth * 0.58 * IN);
         group.add(bar);
         const hook = new THREE.Mesh(hangerHookGeometry, metalMat);
         hook.scale.set(1, 1.1 * IN, 1);
-        hook.position.set((bayLeftIn + hanger.leftIn + hanger.widthIn / 2) * IN, (hanger.rodBottomIn + hangingOffsetIn + 0.45) * IN, depth * 0.58 * IN);
+        hook.position.set((bayLeftIn + hanger.leftIn + hanger.widthIn / 2) * IN, (hanger.rodBottomIn + bayHangOffsetIn + 0.45) * IN, depth * 0.58 * IN);
         group.add(hook);
       });
       for (const stack of decorBay.folded) {
         for (let layer = 0; layer < stack.stackIn; layer += 1) {
           const piece = new THREE.Mesh(hangerBarGeometry, decorFabric[(stack.hueIndex + layer) % decorFabric.length]);
           piece.scale.set(stack.widthIn * IN, 1.1 * IN, 9 * IN);
-          piece.position.set((bayLeftIn + stack.leftIn + stack.widthIn / 2) * IN, (stack.shelfBottomIn + 0.75 + 1.1 * (layer + 0.5) + layer * 0.12 + hangingOffsetIn) * IN, 7.6 * IN);
+          piece.position.set((bayLeftIn + stack.leftIn + stack.widthIn / 2) * IN, (stack.shelfBottomIn + 0.75 + 1.1 * (layer + 0.5) + layer * 0.12 + bayHangOffsetIn) * IN, 7.6 * IN);
           piece.castShadow = false; piece.receiveShadow = false;
           piece.userData = { decorKind: "folded" };
           group.add(piece);
@@ -472,10 +470,11 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       const bayRightAlong = range?.endIn ?? bay.widthIn;
       const bayLeftIn = Math.min(localAlong(bayLeftAlong), localAlong(bayRightAlong));
       const cx = (localAlong(bayLeftAlong) + localAlong(bayRightAlong)) / 2;
-      const shelfLeadIn = index === 0 && omitWallStart ? 0 : 0.75;
-      const shelfTrail = index === design.bays.length - 1 && omitWallEnd ? 0.75 : 0;
-      const shelfWidth = bay.widthIn + (index === 0 && omitWallStart ? 0.75 : 0) + shelfTrail;
-      const shelfMid = cx + (shelfTrail - shelfLeadIn) / 2 * Math.sign(localAlong(bayRightAlong) - localAlong(bayLeftAlong) || 1);
+      const shelfSpan = studioBayShelfAlongSpan(design, design.wall, index);
+      const shelfStartLocal = localAlong(shelfSpan?.startIn ?? bayLeftAlong);
+      const shelfEndLocal = localAlong(shelfSpan?.endIn ?? bayRightAlong);
+      const shelfWidth = shelfSpan?.widthIn ?? bay.widthIn;
+      const shelfMid = (shelfStartLocal + shelfEndLocal) / 2;
       const bayFrame = studioBayFrame(design, index, design.wall);
       const bayOffset = studioBayMountOffsetIn(design, index, design.wall);
       const bayFixedBottom = studioBayOpeningFixedBottom(design, index, design.wall);
@@ -647,17 +646,24 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
     }
     const coverCapMat = new THREE.MeshStandardMaterial({ color: 0xd9dde0, metalness: 0.42, roughness: 0.32 });
     const railBottomAff = studioHangRailBottomAffIn(design);
-    const addHangRail = (parent: THREE.Group, widthIn: number, xIn: number) => {
+    const addHangRail = (parent: THREE.Group, widthIn: number, xIn: number, wallId: StudioWall) => {
       if (design.mount === "cleat" || widthIn <= 0) return;
       const railBottom = railBottomAff;
+      const railSpan = studioHangRailAlongSpan(design, wallId);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(widthIn * IN, 1.7 * IN, 0.95 * IN), metalMat);
       rail.position.set(xIn * IN, (railBottom + 0.7) * IN, -0.08 * IN);
-      rail.userData = { clozxWallTrack: true, railBottomIn: railBottom, hangRailBelowTopIn: 3.875, endGapMinIn: 1, endGapMaxIn: 2 };
+      rail.userData = { clozxWallTrack: true, railBottomIn: railBottom, hangRailBelowTopIn: 3.875, endGapMinIn: 1, endGapMaxIn: 2, railStartIn: railSpan.startIn, railEndIn: railSpan.endIn, wallLengthIn: studioWallLength(design, wallId) };
       parent.add(rail);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(widthIn * IN, 0.55 * IN, 1.1 * IN), coverCapMat);
       cap.position.set(xIn * IN, (railBottom + 1.55) * IN, -0.02 * IN);
       cap.userData = { clozxCoverCap: true };
       parent.add(cap);
+    };
+    const hangRailLocal = (wallId: StudioWall, offsetX: number) => {
+      const railSpan = studioHangRailAlongSpan(design, wallId);
+      const x1 = studioCanonicalAlongIn(design, wallId, railSpan.startIn) - offsetX;
+      const x2 = studioCanonicalAlongIn(design, wallId, railSpan.endIn) - offsetX;
+      return { widthIn: Math.abs(x2 - x1), xIn: (x1 + x2) / 2 };
     };
     const addPanelHangers = (parent: THREE.Group, xIn: number) => {
       if (design.mount === "cleat") return;
@@ -670,10 +676,8 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       }
     };
     if (design.bays.length) {
-      const wallSpan = studioCanonicalWallSpan(design, design.wall);
-      const railWidth = Math.max(12, wallSpan.xMax - wallSpan.xMin - 2);
-      const railCenterLocal = (wallSpan.xMin + wallSpan.xMax) / 2 - runOffsetX;
-      addHangRail(activeTowerParts, railWidth, railCenterLocal);
+      const rail = hangRailLocal(design.wall, runOffsetX);
+      addHangRail(activeTowerParts, rail.widthIn, rail.xIn, design.wall);
       for (let partitionIndex = 0; partitionIndex <= design.bays.length; partitionIndex++) {
         if (partitionIndex === 0 && omitWallStart) continue;
         if (partitionIndex === design.bays.length && omitWallEnd) continue;
@@ -721,10 +725,9 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       }
       bays.forEach((bay, index) => {
         const range = studioBayAlongWallRange(design, wallId, index);
-        const mid = range ? (companionLocal(range.startIn) + companionLocal(range.endIn)) / 2 : run.xMin + bay.widthIn / 2;
-        const shelfLeadIn = index === 0 && omitStart ? 0 : 0.75;
-        const shelfTrail = index === bays.length - 1 && omitEnd ? 0.75 : 0;
-        const shelfWidth = bay.widthIn + (index === 0 && omitStart ? 0.75 : 0) + shelfTrail;
+        const shelfSpan = studioBayShelfAlongSpan(design, wallId, index);
+        const mid = shelfSpan ? (companionLocal(shelfSpan.startIn) + companionLocal(shelfSpan.endIn)) / 2 : (range ? (companionLocal(range.startIn) + companionLocal(range.endIn)) / 2 : run.xMin + bay.widthIn / 2);
+        const shelfWidth = shelfSpan?.widthIn ?? bay.widthIn;
         const bayOffset = studioBayMountOffsetIn(design, index, wallId);
         const shelfY = (value: number) => value + 0.375 + bayOffset;
         add(shelfWidth, 0.75, depth, mid, shelfY(studioBayOpeningFixedBottom(design, index, wallId)), depth / 2);
@@ -751,13 +754,13 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       group.add(wallMesh);
       if (design.mount !== "cleat") {
         const railBottom = railBottomAff;
-        const railWidth = Math.max(companionWall.xMax - companionWall.xMin - 2, 12);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(railWidth * IN, 1.7 * IN, 0.95 * IN), metalMat);
-        rail.position.set(((companionWall.xMin + companionWall.xMax) / 2 - companionOffsetX) * IN, (railBottom + 0.7) * IN, -0.08 * IN);
-        rail.userData = { clozxWallTrack: true, companionRail: true, railBottomIn: railBottom };
-        group.add(rail);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(railWidth * IN, 0.55 * IN, 1.1 * IN), coverCapMat);
-        cap.position.set(((companionWall.xMin + companionWall.xMax) / 2 - companionOffsetX) * IN, (railBottom + 1.55) * IN, -0.02 * IN);
+        const rail = hangRailLocal(wallId, companionOffsetX);
+        const railMesh = new THREE.Mesh(new THREE.BoxGeometry(rail.widthIn * IN, 1.7 * IN, 0.95 * IN), metalMat);
+        railMesh.position.set(rail.xIn * IN, (railBottom + 0.7) * IN, -0.08 * IN);
+        railMesh.userData = { clozxWallTrack: true, companionRail: true, railBottomIn: railBottom };
+        group.add(railMesh);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(rail.widthIn * IN, 0.55 * IN, 1.1 * IN), coverCapMat);
+        cap.position.set(rail.xIn * IN, (railBottom + 1.55) * IN, -0.02 * IN);
         cap.userData = { clozxCoverCap: true, companionRail: true };
         group.add(cap);
       }
@@ -782,7 +785,7 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
       for (const elevationIn of corner.elevationsIn) {
         const geometry = createBridgeHChannelGeometry(Math.min(lengthIn, corner.depthIn));
         const mesh = new THREE.Mesh(geometry, bridgeMat);
-        mesh.position.set(((start.x + end.x) / 2) * IN, (elevationIn + 0.375 + studioMountOffsetIn(design)) * IN, ((start.z + end.z) / 2) * IN);
+        mesh.position.set(((start.x + end.x) / 2) * IN, (elevationIn + 0.375) * IN, ((start.z + end.z) / 2) * IN);
         mesh.rotation.y = Math.atan2(dz, dx);
         mesh.castShadow = false; mesh.receiveShadow = false;
         mesh.userData = {
@@ -838,6 +841,11 @@ export function VendorClosetScene({ design, selectedBay, selectedPartition = nul
     dataset.bridgeMaxLengthIn = String(round(bridgeMaxLengthIn));
     dataset.hangRailCount = String(activeTowerParts.children.filter((child) => child.userData.clozxWallTrack).length + companion.children.reduce((sum, group) => sum + group.children.filter((child) => child.userData.clozxWallTrack).length, 0));
     dataset.hangRailBottomIn = String(railBottomAff);
+    dataset.closetTopIn = String(studioClosetTopIn(design));
+    const activeRailSpan = studioHangRailAlongSpan(design, design.wall);
+    dataset.hangRailStartIn = String(activeRailSpan.startIn);
+    dataset.hangRailEndIn = String(activeRailSpan.endIn);
+    dataset.hangRailOverhangIn = String(Math.max(0, -activeRailSpan.startIn, activeRailSpan.endIn - studioWallLength(design, design.wall)));
     dataset.wallSurface = "true";
     dataset.selectedPartition = selectedPartition == null ? "" : String(selectedPartition);
     dataset.panelHangerCount = String(activeTowerParts.children.filter((child) => child.userData.clozxPanelHanger).length);

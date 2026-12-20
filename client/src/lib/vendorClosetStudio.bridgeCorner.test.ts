@@ -92,8 +92,12 @@ describe("Quest CLOzX bridged 90° corners", () => {
     const corners = studioBridgedCorners(design);
     expect(corners).toHaveLength(1);
     expect(corners[0].cornerId).toBe("back-left");
-    // Fixed top and bottom always meet; the unmatched 38 vs 46 adjustable shelves do not add a third connector.
-    expect(corners[0].elevationsIn.length).toBeGreaterThanOrEqual(2);
+    // Fixed top and bottom always meet, and the 38 in shelf is paired onto the returning wall.
+    expect(corners[0].elevationsIn.length).toBeGreaterThanOrEqual(3);
+    const backBay = studioBays(design, "back")[0];
+    const leftBay = studioBays(switchStudioWall(design, "left"), "left")[0];
+    expect(backBay.items.some((item) => item.kind === "shelf" && Math.abs(item.bottomIn - 38) < 0.06)).toBe(true);
+    expect(leftBay.items.some((item) => item.kind === "shelf" && Math.abs(item.bottomIn - 38) < 0.06)).toBe(true);
     expect(restoreStudioDesign(JSON.stringify(design))).toEqual(design);
   });
 

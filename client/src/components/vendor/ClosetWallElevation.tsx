@@ -1,7 +1,7 @@
 import { closetDlShakerMembers } from "@/components/vendor/closetShakerFront";
 import {
   STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_ROOM_HEIGHT_DEFAULT_IN, studioBasketPlacementsForWall, studioBayDoorBottomIn, studioBayDoorHeightIn, studioBayMountOffsetIn, studioBayOpeningFixedBottom, studioBayOpeningFixedTop, studioBays, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioItemHeight,
-  studioHangRailBottomAffIn, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioTowerFootprint, studioUprightGeometry, studioWallLength, studioWallPartitionCodes, studioWidthForWall,
+  studioBayFrame, studioHangRailAlongSpan, studioHangRailBottomAffIn, studioIsWallHung, studioMountOffsetIn, studioOmitsCornerUpright, studioPanelHeight, studioTowerFootprint, studioUprightGeometry, studioWallLength, studioWallPartitionCodes, studioWidthForWall,
   type StudioDesign, type StudioWall,
 } from "@/lib/vendorClosetStudio";
 import { STUDIO_DECOR_FABRIC_HEX, STUDIO_DECOR_SHOE_BOARD_IN, STUDIO_DECOR_SHOE_HEX, studioWallDecor, type StudioDecorBay } from "@/lib/vendorClosetDecor";
@@ -102,6 +102,7 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
   const bottomIn = studioFixedBottom(design) + hangOffsetIn;
   const topIn = studioFixedTop(design) + hangOffsetIn;
   const railBottomIn = studioHangRailBottomAffIn(design);
+  const railSpan = studioHangRailAlongSpan(design, wall);
   const footprint = studioTowerFootprint(design, wall);
   const startIn = wall === "back" || wall === "front" ? footprint.xMin : footprint.zMin;
   const usedIn = studioWidthForWall(design, wall);
@@ -150,9 +151,9 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
         return <rect key={`upright-${index}`} data-partition-code={upright.code} x={x(at)} y={y(upright.topAffIn)} width={UPRIGHT_IN * SCALE} height={upright.heightIn * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />;
       })}
       {design.mount !== "cleat" && <g data-testid="elevation-wall-track">
-        <rect x={x(startIn)} y={y(railBottomIn + 1.15)} width={Math.max(usedIn, 12) * SCALE} height={1.15 * SCALE} fill="#9aa3a8" stroke="#5f676c" strokeWidth="0.6" />
-        <rect x={x(startIn)} y={y(railBottomIn + 1.5)} width={Math.max(usedIn, 12) * SCALE} height={0.35 * SCALE} fill="#d5dbe0" stroke="#8b9398" strokeWidth="0.5" />
-        <text x={x(startIn)} y={y(railBottomIn + 1.7) - 4} fontSize="9" fill="#5f676c">CLOzX wall track + cover · rail bottom {railBottomIn}″</text>
+        <rect x={x(railSpan.startIn)} y={y(railBottomIn + 1.15)} width={Math.max(railSpan.widthIn, 12) * SCALE} height={1.15 * SCALE} fill="#9aa3a8" stroke="#5f676c" strokeWidth="0.6" />
+        <rect x={x(railSpan.startIn)} y={y(railBottomIn + 1.5)} width={Math.max(railSpan.widthIn, 12) * SCALE} height={0.35 * SCALE} fill="#d5dbe0" stroke="#8b9398" strokeWidth="0.5" />
+        <text x={x(railSpan.startIn)} y={y(railBottomIn + 1.7) - 4} fontSize="9" fill="#5f676c">CLOzX wall track + cover · rail bottom {railBottomIn}″</text>
       </g>}
       {design.mount === "cleat" && <g data-testid="elevation-wall-cleat">
         <rect x={x(startIn)} y={y(panelIn)} width={Math.max(usedIn, 12) * SCALE} height={CLOZX_CLEAT_WIDTH_IN * SCALE} fill="#cfc6b8" stroke="#8e8576" strokeWidth="0.6" />
@@ -166,9 +167,9 @@ export function ClosetWallElevation({ design, wall, decor = false }: { design: S
         const bayOffset = studioBayMountOffsetIn(design, index, wall);
         const bayBottom = studioBayOpeningFixedBottom(design, index, wall) + bayOffset;
         const bayTop = studioBayOpeningFixedTop(design, index, wall) + bayOffset;
-        const bayHeight = studioUprightGeometry(design, index, wall).heightIn;
+        const bayFrame = studioBayFrame(design, index, wall);
         return <g key={bay.id} data-testid={`elevation-tower-${index + 1}`}>
-        <rect x={x(left)} y={y(bayOffset + bayHeight)} width={bay.widthIn * SCALE} height={bayHeight * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
+        <rect x={x(left)} y={y(bayFrame.topAffIn)} width={bay.widthIn * SCALE} height={bayFrame.heightIn * SCALE} fill="#fffdf9" fillOpacity="0.55" stroke="#d6cdbf" strokeWidth="0.6" />
         <rect x={x(left)} y={y(bayBottom + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
         <rect x={x(left)} y={y(bayTop + UPRIGHT_IN)} width={bay.widthIn * SCALE} height={UPRIGHT_IN * SCALE} fill={fill} stroke="#8e8576" strokeWidth="0.8" />
         {/* Presentation only: clothes, folded stacks and shoes sit behind the dimension labels. */}
