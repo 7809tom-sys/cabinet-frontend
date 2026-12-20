@@ -135,7 +135,7 @@ describe("island aisle measured to a real 45 degree wall", () => {
     expect(diagonal).toBeGreaterThan(0);
   });
 
-  it("refuses the island when a diagonal wall cuts inside the aisle", () => {
+  it("moves the island clear when a diagonal wall cuts inside the aisle (shift/shorten, Dec 19 2026)", () => {
     const plan = planAutoDesignIsland({
       roomWidthIn: 144,
       roomDepthIn: 166,
@@ -143,10 +143,11 @@ describe("island aisle measured to a real 45 degree wall", () => {
       selectedRunWidthsIn: [24, 30, 36],
       wallSegmentsIn: [{ x1: 100, y1: 110, x2: 140, y2: 150 }],
     });
-    expect(plan.ok).toBe(false);
-    if (plan.ok) return;
-    expect(plan.reason).toContain("45");
-    expect(plan.reason).toContain("42 in");
+    // Used to refuse; now the island is shifted to keep the 42 in aisle.
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    const diagonal = [{ x1: 100, y1: 110, x2: 140, y2: 150 }];
+    expect(islandClearanceToWalls({ ...plan.zone, depth: plan.zone.depth + 1.5 }, diagonal)).toBeGreaterThanOrEqual(42);
   });
 
   it("keeps the island when the 45 degree wall is far enough away", () => {
@@ -204,7 +205,7 @@ describe("the Designer wires the island into the measured build", () => {
     expect(start).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(start);
     const build = source.slice(start, end);
-    expect(build).toContain("input.intake?.islandOrPeninsula === \"island\"");
+    expect(build).toContain("input.intake?.islandOrPeninsula !== \"peninsula\"");
     expect(build).toContain("planAutoDesignIsland({");
     expect(build).toContain("seatAutoDesignIslandRun({ plan: islandPlan, pool, makeUid })");
     expect(build).toContain("setIsland(islandSeat.zone)");

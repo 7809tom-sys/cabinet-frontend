@@ -110,6 +110,84 @@ export function fillIslandRun(lengthIn: number, baseWidthsIn: readonly number[])
 }
 
 /**
+ * True when the island counter would run into the 24 in band of base cabinets
+ * along a straight outer wall. The aisle is measured to the wall lines, so a
+ * shifted island 42 in from a wall would otherwise sit only 18 in from that
+ * wall's cabinets. Angled walls are covered by the 42 in wall clearance, which
+ * is more than a base cabinet's depth.
+ */
+function overlapsPerimeterCabinetBand(
+  rect: { x: number; y: number; width: number; depth: number },
+  segments: readonly AutoDesignIslandSegment[],
+  roomWidth: number,
+  roomDepth: number,
+): boolean {
+  const band = ISLAND_BASE_DEPTH_IN;
+  const eps = 0.01;
+  for (const seg of segments) {
+    const horizontal = Math.abs(seg.y1 - seg.y2) < eps;
+    const vertical = Math.abs(seg.x1 - seg.x2) < eps;
+    let box: { x: number; y: number; width: number; depth: number } | null = null;
+    if (horizontal && Math.abs(seg.y1) < eps) {
+      box = { x: Math.min(seg.x1, seg.x2), y: 0, width: Math.abs(seg.x2 - seg.x1), depth: band };
+    } else if (horizontal && Math.abs(seg.y1 - roomDepth) < eps) {
+      box = { x: Math.min(seg.x1, seg.x2), y: roomDepth - band, width: Math.abs(seg.x2 - seg.x1), depth: band };
+    } else if (vertical && Math.abs(seg.x1) < eps) {
+      box = { x: 0, y: Math.min(seg.y1, seg.y2), width: band, depth: Math.abs(seg.y2 - seg.y1) };
+    } else if (vertical && Math.abs(seg.x1 - roomWidth) < eps) {
+      box = { x: roomWidth - band, y: Math.min(seg.y1, seg.y2), width: band, depth: Math.abs(seg.y2 - seg.y1) };
+    }
+    if (!box) continue;
+    const overlapX = Math.min(rect.x + rect.width, box.x + box.width) - Math.max(rect.x, box.x);
+    const overlapY = Math.min(rect.y + rect.depth, box.y + box.depth) - Math.max(rect.y, box.y);
+    if (overlapX > eps && overlapY > eps) return true;
+  }
+  return false;
+}
+
+/**
+ * Largest island (longest, then back-to-back before single-sided) that keeps the
+ * aisle to every real wall line, searched over shifted positions on a 1 in grid
+ * and lengths from the cap down to the 48 in minimum. Ties go to the position
+ * nearest where the centred island would sit. Null when nothing fits.
+ */
+function fitAutoDesignIslandToWalls(args: {
+  roomWidth: number;
+  roomDepth: number;
+  wallSegments: readonly AutoDesignIslandSegment[];
+  aisle: number;
+  lengthCap: number;
+  tryBackToBack: boolean;
+  centredY: number;
+}): { x: number; y: number; length: number; depth: number; backToBack: boolean } | null {
+  const { roomWidth, roomDepth, wallSegments, aisle } = args;
+  const depthChoices: { depth: number; backToBack: boolean }[] = [];
+  if (args.tryBackToBack) depthChoices.push({ depth: ISLAND_BACK_TO_BACK_DEPTH_IN, backToBack: true });
+  depthChoices.push({ depth: ISLAND_BASE_DEPTH_IN, backToBack: false });
+  const maxLength = Math.floor(Math.min(args.lengthCap, roomWidth));
+  for (let length = maxLength; length >= ISLAND_MIN_LENGTH_IN; length -= 1) {
+    for (const choice of depthChoices) {
+      let best: { x: number; y: number; score: number } | null = null;
+      const centredX = (roomWidth - length) / 2;
+      for (let x = 0; x <= roomWidth - length + 0.001; x += 1) {
+        for (let y = 0; y <= roomDepth - choice.depth + 0.001; y += 1) {
+          const clearance = islandClearanceToWalls(
+            { x, y, width: length, depth: choice.depth + ISLAND_COUNTER_OVERHANG_IN },
+            wallSegments,
+          );
+          if (clearance + 0.001 < aisle) continue;
+          if (overlapsPerimeterCabinetBand({ x, y, width: length, depth: choice.depth + ISLAND_COUNTER_OVERHANG_IN }, wallSegments, roomWidth, roomDepth)) continue;
+          const score = Math.hypot(x - centredX, y - args.centredY);
+          if (!best || score < best.score - 0.001) best = { x, y, score };
+        }
+      }
+      if (best) return { x: best.x, y: best.y, length, depth: choice.depth, backToBack: choice.backToBack };
+    }
+  }
+  return null;
+}
+
+/**
  * Plan the island for a room that has a perimeter run on `perimeterDepthIn` of
  * floor. `selectedRunWidthsIn` is the line's base catalog in inches.
  */
@@ -167,10 +245,11 @@ export function planAutoDesignIsland(input: {
       Number(input.perimeterRunLengthIn) > 0 ? Number(input.perimeterRunLengthIn) : Number.POSITIVE_INFINITY,
     ),
   );
-  const runWidths = fillIslandRun(length, input.selectedRunWidthsIn);
-  if (runWidths.length === 0) {
-    return { ok: false, reason: "The selected cabinet line has no base widths that fit an island run." };
-  }
+  const lengthCap = Math.min(
+    requested > 0 ? requested : ISLAND_MAX_LENGTH_IN,
+    ISLAND_MAX_LENGTH_IN,
+    Number(input.perimeterRunLengthIn) > 0 ? Number(input.perimeterRunLengthIn) : Number.POSITIVE_INFINITY,
+  );
 
   // Centre the island in the floor the room actually leaves: the aisle at each
   // end of its width, and the perimeter depth plus aisle behind its back.
@@ -179,29 +258,57 @@ export function planAutoDesignIsland(input: {
   // A 45° wall is nearer than the bounding box says. Measure to the real lines
   // and refuse rather than put a box inside the aisle at the diagonal.
   const wallSegments = input.wallSegmentsIn ?? [];
+  let planLength = length;
+  let planDepth = depth;
+  let planBackToBack = backToBack;
+  let planX = x;
+  let planY = y;
+  let shifted = false;
   if (wallSegments.length > 0) {
     // Measure to the counter edge: the island's base plus its overhang.
     const clearance = islandClearanceToWalls({ x, y, width: length, depth: depth + ISLAND_COUNTER_OVERHANG_IN }, wallSegments);
     if (clearance < aisle) {
-      return {
-        ok: false,
-        reason: `The island would sit ${Math.round(clearance)} in from a wall this room really has (including any 45° wall), and the plan keeps ${aisle} in. Shrink or move the island from the island tool, or remove the wall.`,
-      };
+      // Angled / 45° rooms (Tom, Dec 19 2026): instead of refusing, look for the
+      // largest island that keeps the full aisle to every real wall line, by
+      // shifting it on the floor and shortening it down to the 48 in minimum.
+      // A back-to-back island that cannot fit anywhere is retried single-sided.
+      const fit = fitAutoDesignIslandToWalls({
+        roomWidth, roomDepth, wallSegments, aisle,
+        lengthCap,
+        tryBackToBack: backToBack,
+        centredY: y,
+      });
+      if (!fit) {
+        return {
+          ok: false,
+          reason: `No island of ${ISLAND_MIN_LENGTH_IN} in or more keeps ${aisle} in from every wall this room really has (including any 45° wall); the centred island would sit ${Math.round(clearance)} in from one. Add an island from the island tool if one fits, or remove the wall.`,
+        };
+      }
+      planLength = fit.length;
+      planDepth = fit.depth;
+      planBackToBack = fit.backToBack;
+      planX = fit.x;
+      planY = fit.y;
+      shifted = true;
     }
   }
+  const runWidths = fillIslandRun(planLength, input.selectedRunWidthsIn);
+  if (runWidths.length === 0) {
+    return { ok: false, reason: "The selected cabinet line has no base widths that fit an island run." };
+  }
   const notes = [
-    `Island: a ${Math.round(length)} in × ${Math.round(depth + ISLAND_COUNTER_OVERHANG_IN)} in island counter (a ${Math.round(depth)} in base run plus its overhang) is centred on the floor with a ${aisle} in aisle to the perimeter counters.`,
+    `Island: a ${Math.round(planLength)} in × ${Math.round(planDepth + ISLAND_COUNTER_OVERHANG_IN)} in island counter (a ${Math.round(planDepth)} in base run plus its overhang) ${shifted ? "is placed on the floor, moved or shortened to clear the angled walls," : "is centred on the floor"} with a ${aisle} in aisle to the perimeter counters.`,
     `Island run: ${runWidths.map((width) => `${width}″`).join(" + ")} = ${Math.round(runWidths.reduce((sum, width) => sum + width, 0))} in of base cabinets.`,
-    backToBack
+    planBackToBack
       ? "Island: there is room for two base depths, so kitchen base cabinets go on both faces, back to back."
       : "Island: base cabinets on the front face; the back is the finished seating side.",
   ];
   if (wantCooktop) notes.push("Island: a cooktop sits in the island on a cooktop base, so no range goes on the wall.");
   return {
     ok: true,
-    zone: { x, y, width: length, depth, rotation: 0 },
+    zone: { x: planX, y: planY, width: planLength, depth: planDepth, rotation: 0 },
     runWidthsIn: runWidths,
-    faces: backToBack ? ["front", "back"] : ["front"],
+    faces: planBackToBack ? ["front", "back"] : ["front"],
     cooktop: wantCooktop,
     aisleIn: aisle,
     notes,

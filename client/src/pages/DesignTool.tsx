@@ -5412,7 +5412,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // the same source-priced base rows and the same aisle rule, instead of posting
     // a finding telling the customer to add one themselves. A room too tight for
     // the aisle is refused with the real numbers rather than squeezed.
-    if (input.intake?.islandOrPeninsula === "island") {
+    // AUTO ISLAND (Tom, Dec 19 2026): an island is added whenever the room keeps
+    // the 42 in aisles, even when the questions say "Neither" or were not
+    // answered. Only a peninsula choice skips it; planAutoDesignIsland refuses
+    // with the real numbers when no island fits.
+    if (input.intake?.islandOrPeninsula !== "peninsula") {
       const islandPlan = planAutoDesignIsland({
         roomWidthIn: room.width,
         roomDepthIn: room.depth,
