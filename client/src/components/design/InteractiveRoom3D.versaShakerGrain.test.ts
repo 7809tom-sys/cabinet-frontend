@@ -261,7 +261,11 @@ describe("Hickory Shaker keeps pale honey boards on the fronts", () => {
     expect(sides.length).toBeGreaterThan(0);
     for (const mesh of sides) {
       const material = mesh.material as THREE.MeshStandardMaterial;
-      expect(material.userData.photographWoodGrain).toBe(true);
+      // Straight honey grain, not the board strips, with the doors' unlit tone.
+      expect(material.userData.photographWoodGrain).not.toBe(true);
+      expect(material.userData.hickoryHoneySideGrain).toBe(true);
+      expect(material.userData.plainSideGrain).toBe(true);
+      expect(mesh.geometry.userData.plainWoodGrainUv).toBe(true);
       expect(material.userData.photographWoodTone).toBe(true);
       expect(material.color.getHexString()).toBe("ffffff");
       expect(material.toneMapped).toBe(false);

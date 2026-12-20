@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { photoWoodSampleInches } from "@/lib/woodPanelGrain";
+import { flatStainGrainCanvas, honeyStraightGrainCanvas, photoWoodCanvas, photoWoodSampleInches } from "@/lib/woodPanelGrain";
 import { addCabinet, restoreThreeDFinishShader, syncContinuousToeKickMaterials } from "./InteractiveRoom3D";
 
 const HICKORY = {
@@ -150,11 +150,17 @@ describe("Hickory grain stays at the door photo's real size", () => {
     }
     for (const mesh of sides) {
       const material = mesh.material as THREE.MeshStandardMaterial;
-      expect(material.userData.photographWoodGrain).toBe(true);
+      // Straight grain (no honey board strips or seams), in the honey colour, unlit like the doors.
+      expect(material.userData.photographWoodGrain).not.toBe(true);
+      expect(material.userData.hickoryHoneySideGrain).toBe(true);
+      expect(material.userData.plainSideGrain).toBe(true);
+      expect(mesh.geometry.userData.plainWoodGrainUv).toBe(true);
+      expect(mesh.geometry.userData.photoWoodUv).not.toBe(true);
       expect(material.userData.photographWoodTone).toBe(true);
+      expect(material.userData.cleanWoodSurface).not.toBe(true);
       expect(material.color.getHexString()).toBe("ffffff");
       expect(material.toneMapped).toBe(false);
-      expect(mesh.userData.plainSideGrain).not.toBe(true);
+      expect(mesh.userData.plainSideGrain).toBe(true);
       expect(material.customProgramCacheKey()).toBe("photograph-wood-tone");
     }
     const kicks: THREE.Mesh[] = [];
@@ -166,7 +172,7 @@ describe("Hickory grain stays at the door photo's real size", () => {
       const material = mesh.material as THREE.MeshStandardMaterial;
       expect(material.userData.photographWoodTone).toBe(true);
       expect(material.customProgramCacheKey()).toBe("photograph-wood-tone");
-      expect(mesh.geometry.userData.woodPanelGrain === "along-length" || mesh.userData.cabinetSideToFloor).toBeTruthy();
+      expect(mesh.geometry.userData.plainWoodGrain === "horizontal" || mesh.userData.cabinetSideToFloor).toBeTruthy();
     }
     const stiles: THREE.Mesh[] = [];
     const drawers: THREE.Mesh[] = [];
@@ -242,6 +248,121 @@ describe("Hickory grain stays at the door photo's real size", () => {
     syncContinuousToeKickMaterials(root);
     expect((kick.material as THREE.MeshStandardMaterial).customProgramCacheKey()).toBe("photograph-wood-tone");
     expect(kick.geometry.userData.woodPanelGrain).toBe("along-length");
+  });
+
+  it("keeps Hickory fridge panels, upper fillers, lazy Susan toe kicks, and exposed sides on straight honey grain", async () => {
+    mockPhoto();
+    const cases = [
+      { placementUid: "repv", masterCode: "REPV-96", description: 'Refrigerator End Panel 96"H', placementType: "tall", width: 0.75, depth: 27, height: 96, numberOfDoors: 0, numberOfDrawers: 0, customProfile: "refrigerator-end-panel" },
+      { placementUid: "wf", masterCode: "WF342", description: '3" Wall Filler', placementType: "wall", width: 3, depth: 12, height: 42, numberOfDoors: 0, numberOfDrawers: 0 },
+      { placementUid: "ls", masterCode: "LS36", description: "36 inch Lazy Susan Base Cabinet", placementType: "base", width: 36, depth: 36, height: 34.5, numberOfDoors: 2, numberOfDrawers: 0, cornerType: "lazy-susan" },
+      { placementUid: "b24", masterCode: "B24", description: "base", placementType: "base", width: 24, depth: 24, height: 34.5, numberOfDoors: 1, numberOfDrawers: 1 },
+    ];
+    for (const sku of cases) {
+      const root = new THREE.Group();
+      addCabinet(
+        root,
+        sku as never,
+        null,
+        {},
+        144,
+        120,
+        "#cc9f5e",
+        "#f4f1ea",
+        HICKORY as never,
+        { x: 12, z: 12, rotation: 0 },
+        "/manus-storage/media-library/hickory_shaker_door.jpg",
+        undefined,
+        { selectedToeKick: true },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const sides: THREE.Mesh[] = [];
+      root.traverse((node) => {
+        if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+        const data = node.userData;
+        if (data.carcassShell || data.selectedStyleSideSkin || data.selectedFinishSideSkin || data.refrigeratorEndPanel || data.baseToeKick || data.lCornerToeKick || data.cabinetSideToFloor) sides.push(node);
+      });
+      expect(sides.length, sku.masterCode).toBeGreaterThan(0);
+      if (sku.placementUid === "ls") {
+        expect(sides.some((mesh) => mesh.userData.lCornerToeKick), "lazy Susan toe kick").toBe(true);
+      }
+      for (const mesh of sides) {
+        const material = mesh.material as THREE.MeshStandardMaterial;
+        expect(material.userData.hickoryHoneySideGrain, sku.masterCode + " honey").toBe(true);
+        expect(material.userData.plainSideGrain, sku.masterCode + " straight").toBe(true);
+        expect(mesh.geometry.userData.plainWoodGrainUv, sku.masterCode + " straight uv").toBe(true);
+        expect(mesh.geometry.userData.photoWoodUv, sku.masterCode + " no board uv").not.toBe(true);
+        expect(material.customProgramCacheKey(), sku.masterCode + " unlit").toBe("photograph-wood-tone");
+        expect(material.userData.cleanWoodSurface, sku.masterCode + " not darkened").not.toBe(true);
+      }
+      for (const mesh of sides.filter((candidate) => candidate.userData.baseToeKick || candidate.userData.lCornerToeKick)) {
+        expect(mesh.geometry.userData.plainWoodGrain, sku.masterCode + " toe kick grain runs along").toBe("horizontal");
+      }
+    }
+  });
+
+  it("paints the Hickory straight side grain from the pale honey boards, not the dark center knot", () => {
+    // Stand-in Hickory sample: pale boards with a darker knot in the flat center.
+    const width = 200;
+    const height = 280;
+    // The mock cannot crop, so the small flat-center probe sees the knot colour
+    // and the honey boards (strips beside the knot) see the pale board colour.
+    void width; void height;
+    const fills: string[] = [];
+    const context = {
+      fillStyle: "",
+      imageSmoothingEnabled: true,
+      fillRect() { fills.push(String(this.fillStyle)); },
+      drawImage() {},
+      save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+      createRadialGradient: () => ({ addColorStop() {} }),
+      getImageData(_x: number, _y: number, w: number, h: number) {
+        const out = new Uint8ClampedArray(w * h * 4);
+        for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+          const di = (y * w + x) * 4;
+          const knotProbe = w <= 24 && h <= 24;
+          out[di] = knotProbe ? 150 : 222;
+          out[di + 1] = knotProbe ? 100 : 172;
+          out[di + 2] = knotProbe ? 50 : 101;
+          out[di + 3] = 255;
+        }
+        return { data: out, width: w, height: h };
+      },
+      putImageData() {},
+    };
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => context as unknown as CanvasRenderingContext2D);
+    const image = { width, height } as unknown as CanvasImageSource & { width: number; height: number };
+    const board = photoWoodCanvas(image, { knots: false })!;
+    const boardPixels = context.getImageData(0, 0, board.width, board.height).data;
+    const honey = [0, 0, 0];
+    for (let i = 0; i < boardPixels.length; i += 4) { honey[0]! += boardPixels[i]!; honey[1]! += boardPixels[i + 1]!; honey[2]! += boardPixels[i + 2]!; }
+    for (let c = 0; c < 3; c += 1) honey[c]! /= boardPixels.length / 4;
+    const mean = (list: string[]) => {
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (const fill of list) {
+        const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill);
+        if (!m) continue;
+        sum[0]! += Number(m[1]); sum[1]! += Number(m[2]); sum[2]! += Number(m[3]); n += 1;
+      }
+      return sum.map((v) => v / Math.max(1, n));
+    };
+    fills.length = 0;
+    honeyStraightGrainCanvas(image, "vertical");
+    const straight = mean([...fills]);
+    fills.length = 0;
+    honeyStraightGrainCanvas(image, "horizontal");
+    const straightAcross = mean([...fills]);
+    fills.length = 0;
+    flatStainGrainCanvas(image, "vertical");
+    const dark = mean([...fills]);
+    spy.mockRestore();
+    expect(straight.length).toBe(3);
+    for (let c = 0; c < 3; c += 1) {
+      expect(Math.abs(straight[c]! - honey[c]!)).toBeLessThan(2);
+      expect(Math.abs(straightAcross[c]! - honey[c]!)).toBeLessThan(2);
+    }
+    expect(straight[0]!).toBeGreaterThan(dark[0]! + 20);
   });
 
   it("leaves a Preston sample door on its own photograph, not the wood-grain tile", async () => {

@@ -682,6 +682,67 @@ function channel(value: number) {
 }
 
 /**
+ * Hickory sides, end panels, fridge panels, upper fillers, and corner toe kicks:
+ * the same fine straight grain (no board seams), painted in the average colour
+ * of the pale honey boards the Hickory doors use. Returns null when the honey
+ * board cannot be built, so the caller keeps the plain straight grain.
+ */
+export function honeyStraightGrainCanvas(
+  image: CanvasImageSource & { width: number; height: number },
+  grain: PlainWoodGrain,
+): HTMLCanvasElement | null {
+  if (typeof document === "undefined" || image.width < 4 || image.height < 4) return null;
+  const honey = photoWoodCanvas(image, { knots: false });
+  if (!honey) return null;
+  const honeyContext = honey.getContext("2d", { willReadFrequently: true });
+  if (!honeyContext) return null;
+  const pixels = honeyContext.getImageData(0, 0, honey.width, honey.height).data;
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  let count = 0;
+  const lums: number[] = [];
+  for (let index = 0; index < pixels.length; index += 4) {
+    const r = pixels[index] ?? 0;
+    const g = pixels[index + 1] ?? 0;
+    const b = pixels[index + 2] ?? 0;
+    red += r;
+    green += g;
+    blue += b;
+    lums.push(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    count += 1;
+  }
+  if (!count) return null;
+  red /= count;
+  green /= count;
+  blue /= count;
+  const meanLum = lums.reduce((sum, value) => sum + value, 0) / count;
+  const variance = lums.reduce((sum, value) => sum + (value - meanLum) ** 2, 0) / count;
+  const spread = Math.min(14, Math.max(5, Math.sqrt(variance) * 0.45));
+  const across = 32;
+  const along = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = grain === "horizontal" ? along * 2 : across * 2;
+  canvas.height = grain === "horizontal" ? across * 2 : along * 2;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const half = grain === "horizontal" ? canvas.height / 2 : canvas.width / 2;
+  for (let line = 0; line < half; line += 1) {
+    const wave = Math.sin(line * 1.31 + 0.4) * 0.62 + Math.sin(line * 0.47 + 1.7) * 0.38;
+    const shift = wave * spread;
+    context.fillStyle = `rgb(${channel(red + shift)}, ${channel(green + shift * 0.92)}, ${channel(blue + shift * 0.8)})`;
+    if (grain === "horizontal") {
+      context.fillRect(0, line, canvas.width, 1);
+      context.fillRect(0, canvas.height - 1 - line, canvas.width, 1);
+    } else {
+      context.fillRect(line, 0, 1, canvas.height);
+      context.fillRect(canvas.width - 1 - line, 0, 1, canvas.height);
+    }
+  }
+  return canvas;
+}
+
+/**
  * Fine straight grain in the colour of the photo's flat center. The tile is
  * painted from the average colour and a small capped variation. No pixels from
  * the door's bevel or rails are copied, so a narrow stile cannot show chips.
