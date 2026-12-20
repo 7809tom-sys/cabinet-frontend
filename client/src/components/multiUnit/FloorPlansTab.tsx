@@ -241,7 +241,7 @@ export function FloorPlansTab({ data, refetch }: { data: any; refetch: () => Pro
           <div>
             <p className="font-semibold">Uses the existing Bathroom Designer</p>
             <p className="mt-1 leading-6 text-sky-900/80">
-              Bathroom and Vanity rooms on this plan open the same Bathroom Designer used across Cabinet Deals. Design the room once; its takeoff comes back into this Multi-Unit project.
+              Bathroom and Vanity rooms on this plan open the same Bathroom Designer used across Old Guys Cabinetry. Design the room once; its takeoff comes back into this Multi-Unit project.
             </p>
           </div>
         </div>

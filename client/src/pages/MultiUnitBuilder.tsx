@@ -57,7 +57,7 @@ const STEPS = [
 
 export default function MultiUnitBuilder() {
   useSeo({
-    title: "Multi-Unit Builder — Cabinet Deals",
+    title: "Multi-Unit Builder — Old Guys Cabinetry",
     description: "Design each floor plan once and get one rolled-up build order sized in shipping containers.",
   });
   const { user, loading, isAuthenticated } = useAuth();
@@ -130,7 +130,7 @@ export default function MultiUnitBuilder() {
               Design one floor plan.<br /><span className="text-amber-300">Roll it up for every unit.</span>
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-              Multi-Unit Builder is a mode inside the Cabinet Deals Designer for apartment complexes, hotels and bathroom builders.
+              Multi-Unit Builder is a mode inside the Old Guys Cabinetry Designer for apartment complexes, hotels and bathroom builders.
               Design each distinct plan once, assign its unit count, choose the project finish and get one build order. Bathroom plans open the existing Bathroom Designer.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -199,7 +199,7 @@ export default function MultiUnitBuilder() {
               <div>
                 <h3 className="text-lg font-semibold text-stone-900">Sign in to see your projects</h3>
                 <p className="mt-1 max-w-xl text-sm text-stone-600">
-                  Your projects, floor plans, finish choices and samples stay with your Cabinet Deals account.
+                  Your projects, floor plans, finish choices and samples stay with your Old Guys Cabinetry account.
                 </p>
               </div>
               <Button asChild>
