@@ -7,6 +7,7 @@ import {
   isChunkLoadError,
   pageReloadEnv,
   pageReloadPending,
+  recoverFromStaleChunk,
   reloadForStaleChunk,
   resetPageReloadState,
 } from "./staleChunkReload";
@@ -94,6 +95,18 @@ describe("stale build chunks", () => {
     vi.advanceTimersByTime(STALE_CHUNK_STABLE_MS + 1);
     expect(stored[STALE_CHUNK_RELOAD_FLAG]).toBeDefined();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads once for a stale dynamic import and never shows a second reload", () => {
+    const stale = new TypeError("Failed to fetch dynamically imported module: https://www.cabinetdealz.com/assets/VendorClosetStudio-old.js");
+    expect(recoverFromStaleChunk(stale)).toBe(true);
+    vi.runAllTimers();
+    expect(reload).toHaveBeenCalledTimes(1);
+    resetPageReloadState();
+    expect(recoverFromStaleChunk(stale)).toBe(true);
+    vi.runAllTimers();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(recoverFromStaleChunk(new Error("Maximum update depth exceeded"))).toBe(false);
   });
 
   it("re-arms the guard after a page load runs cleanly", () => {

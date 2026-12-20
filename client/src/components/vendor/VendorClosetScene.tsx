@@ -5,7 +5,7 @@ import { ThreeDRendererHost } from "@/components/design/threeDRendererHost";
 import { ThreeDStartNotice } from "@/components/design/ThreeDStartNotice";
 import { useThreeDRendererRecovery } from "@/components/design/useThreeDRendererRecovery";
 import type { StudioDesign, StudioKind, StudioWall } from "@/lib/vendorClosetStudio";
-import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayCut, studioBays, studioCanonicalCornerShelf, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCompanionTowerTransform, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioMountOffsetIn, studioPanelHeight, studioSnapShelfHeight, studioWidth } from "@/lib/vendorClosetStudio";
+import { STUDIO_BASKET_FRAME_HEX, STUDIO_BASKET_LINER_PLACEHOLDER_HEX, STUDIO_CORNER_SHELF_THICKNESS_IN, STUDIO_ILLUSTRATIVE_SHOE_PITCH_DEG, studioBasketPlacementsForWall, studioBasketSurface, studioBayCut, studioBays, studioCanonicalCornerShelf, studioCanonicalTowerFootprint, studioCanonicalTowerOffset, studioCompanionTowerTransform, studioCornerShelvesForWall, studioFixedBottom, studioFixedTop, studioHardwareFinish, studioMountOffsetIn, studioPanelHeight, studioPullStyle, studioSnapShelfHeight, studioWidth } from "@/lib/vendorClosetStudio";
 import { CLOZX_CLEAT_WIDTH_IN, CLOZX_TOE_KICK_DEPTH_IN, CLOZX_TOE_KICK_HEIGHT_IN, clozxFinishHex, clozxFinishSwatchSrc, clozxHangRailBottomIn } from "@/lib/clozxCatalog";
 import { CLOSET_FRAME_PADDING, closetCabinetCorners, closetFitDistance, frameClosetStudioCamera, projectClosetPoint, type ClosetAabb, type ClosetCameraFrame, type ClosetCameraView } from "./closetStudioCamera";
 import { createClosetDlShakerFront } from "./closetShakerFront";
@@ -155,7 +155,14 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
     const texture = woodTexture(design.finish);
     const boardMat = new THREE.MeshPhysicalMaterial({ color: palette.face, map: texture, roughness: 0.65, metalness: 0.02, clearcoat: 0.09, clearcoatRoughness: 0.65 });
     const edgeMat = new THREE.MeshStandardMaterial({ color: palette.edge, roughness: 0.75 });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0xb4b9b7, metalness: 0.75, roughness: 0.27 });
+    const hardwareFinish = studioHardwareFinish(design);
+    const metalLook = hardwareFinish === "Polished Chrome"
+      ? { color: 0xf4f6f8, metalness: 1, roughness: 0.06 }
+      : hardwareFinish === "Matte Black"
+        ? { color: 0x1a1a1a, metalness: 0.72, roughness: 0.46 }
+        : { color: 0xc4bfb6, metalness: 0.88, roughness: 0.34 };
+    const metalMat = new THREE.MeshStandardMaterial({ ...metalLook });
+    metalMat.userData = { hardwareFinish, closetHardwareMetal: true };
     const shoeMat = new THREE.MeshPhysicalMaterial({ color: palette.face, map: texture, roughness: 0.72 });
     const shakerMaterials: THREE.Material[] = [];
     const brass = new THREE.MeshStandardMaterial({ color: 0xb9a37b, metalness: 0.7, roughness: 0.33 });
@@ -356,10 +363,24 @@ export function VendorClosetScene({ design, selectedBay, selectedCornerId = null
             }
           });
           activeTowerParts.add(front);
+          if (studioPullStyle(design) !== "handleless") {
+            const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, Math.min(4.2, faceWidth * 0.42) * IN, 12), metalMat);
+            pull.rotation.z = Math.PI / 2;
+            pull.position.set(cx * IN, (bottom + faceHeight / 2) * IN, (depth + 0.15) * IN);
+            pull.userData = { closetPull: true, hardwareFinish, illustrativePull: true };
+            activeTowerParts.add(pull);
+          }
         } else {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, bay.widthIn * IN, 14), metalMat);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, bay.widthIn * IN, 18), metalMat);
           rod.rotation.z = Math.PI / 2; rod.position.set(cx * IN, bottom * IN, depth * 0.58 * IN);
-          rod.userData = { illustrativeDiameter: true }; activeTowerParts.add(rod);
+          rod.userData = { illustrativeDiameter: true, hardwareFinish, closetRod: true }; activeTowerParts.add(rod);
+          for (const side of [-1, 1] as const) {
+            const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 14), metalMat);
+            bracket.rotation.z = Math.PI / 2;
+            bracket.position.set((cx + side * (bay.widthIn / 2 - 0.2)) * IN, bottom * IN, depth * 0.58 * IN);
+            bracket.userData = { closetRodBracket: true, hardwareFinish };
+            activeTowerParts.add(bracket);
+          }
         }
       }
       renderBayDecor(bay.id, index, cursor + 0.75, bay.widthIn);

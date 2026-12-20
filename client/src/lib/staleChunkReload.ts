@@ -114,10 +114,29 @@ export function reloadForStaleChunk(source: string, alsoFlags: readonly string[]
  * cancelling it stops the import from rejecting while the page reloads. A page
  * load that runs STALE_CHUNK_STABLE_MS without a stale chunk re-arms the guard.
  */
+/**
+ * A stale chunk is recovered by one guarded reload. Returns true when the error
+ * is a stale chunk, including after the one reload has already been used, so the
+ * raw "Failed to fetch dynamically imported module" banner is never shown.
+ */
+export function recoverFromStaleChunk(error: unknown, source = "page"): boolean {
+  if (!isChunkLoadError(error)) return false;
+  reloadForStaleChunk(source);
+  return true;
+}
+
 export function installStaleChunkReload(target: Pick<Window, "addEventListener"> = window): void {
   resetPageReloadState();
   target.addEventListener("vite:preloadError", (event) => {
     if (reloadForStaleChunk("page")) event.preventDefault();
+  });
+  target.addEventListener("unhandledrejection", (event) => {
+    const reason = (event as PromiseRejectionEvent).reason;
+    if (recoverFromStaleChunk(reason)) event.preventDefault();
+  });
+  target.addEventListener("error", (event) => {
+    const message = (event as ErrorEvent).message || (event as ErrorEvent).error;
+    if (recoverFromStaleChunk(message)) event.preventDefault();
   });
   setTimeout(() => {
     if (!staleChunkThisLoad) clearReloadGuard(STALE_CHUNK_RELOAD_FLAG);
