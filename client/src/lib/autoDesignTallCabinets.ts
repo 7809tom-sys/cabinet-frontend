@@ -27,6 +27,8 @@ import {
   roomWallRunFrames,
   wallCeilingMin,
   wallRunJoinAt,
+  wallRunOffset,
+  wallRunSpan,
   wallPlacementAt,
   type DesignCabinet,
   type PlacedCabinet,
@@ -285,6 +287,129 @@ export type AutoDesignTallFitInput = {
   sinkLandingIn?: number;
 };
 
+
+/**
+ * Tom, Dec 19 2026: "rule is put on opposite ends or next to each other". When the
+ * kitchen has a refrigerator, a tall box (pantry / oven tower) goes either right
+ * beside the refrigerator or at the opposite end of the kitchen, never in the
+ * middle of a counter run while one of those two is legal.
+ */
+type FridgeAnchor = {
+  wallId: string;
+  /** Outer faces of the refrigerator assembly (fridge + its end panels), along its wall. */
+  limit: { startIn: number; endIn: number };
+  center: { x: number; y: number };
+};
+
+function pointAlongFrame(frame: { start: { x: number; y: number }; tangent: { x: number; y: number } }, alongIn: number) {
+  return { x: frame.start.x + frame.tangent.x * alongIn, y: frame.start.y + frame.tangent.y * alongIn };
+}
+
+function findFridgeAnchor(placed: readonly PlacedCabinet[], room: RoomData): FridgeAnchor | null {
+  for (const item of placed) {
+    if (item.placement !== "appliance" || !/^FRIDGE-/i.test(item.masterCode ?? "")) continue;
+    const wallId = cabinetWall(item, room);
+    const frame = roomWallRunFrames(room).find((candidate) => candidate.id === wallId);
+    if (!wallId || !frame) continue;
+    const limit = refrigeratorLimitIn({ placed: [...placed], room, wallId }) ?? (() => {
+      const start = wallRunOffset(item, wallId, room);
+      return { startIn: start, endIn: start + wallRunSpan(item, wallId, room) };
+    })();
+    return { wallId, limit, center: pointAlongFrame(frame, (limit.startIn + limit.endIn) / 2) };
+  }
+  return null;
+}
+
+/** A seat whose near edge is within this of a wall end reads as that end (corner setbacks, fillers). */
+const KITCHEN_END_REACH_IN = 15;
+/** Slack between a seat edge and the refrigerator's outer panel face (a filler / clearance strip). */
+const BESIDE_FRIDGE_SLACK_IN = 4;
+
+type SeatClass = {
+  /**
+   * 0 beside the refrigerator;
+   * 1 at the opposite end of the kitchen (the kitchen end farthest from the refrigerator);
+   * 2 at the far corner end of the opposite wall (when its open end is blocked, e.g. by the sink landing);
+   * 3 anywhere else (mid-run).
+   */
+  tier: 0 | 1 | 2 | 3;
+  /** Plan distance from the seat centre to the refrigerator centre. */
+  fridgeDistance: number;
+};
+
+type KitchenEnds = {
+  fridge: FridgeAnchor;
+  /** Wall ends that close the kitchen: open ends, or ends meeting a wall with no kitchen run. */
+  terminals: Array<{ wallId: string; at: "start" | "end"; point: { x: number; y: number } }>;
+  /** The terminal farthest from the refrigerator: the opposite end of the kitchen. */
+  opposite: { wallId: string; at: "start" | "end" } | null;
+};
+
+function kitchenEnds(fridge: FridgeAnchor, room: RoomData, walls: readonly string[], runWalls: readonly string[], placed: readonly PlacedCabinet[]): KitchenEnds {
+  const frames = roomWallRunFrames(room);
+  const carriesRun = (wallId: string) => runWalls.includes(wallId) || placed.some((item) => (
+    item.placement !== "appliance" && !item.islandFace && cabinetWall(item, room) === wallId
+  ));
+  const terminals: KitchenEnds["terminals"] = [];
+  for (const wallId of walls) {
+    const frame = frames.find((candidate) => candidate.id === wallId);
+    if (!frame || frame.kind === "peninsula") continue;
+    for (const at of ["start", "end"] as const) {
+      const join = wallRunJoinAt(frame, at, room);
+      if (join && carriesRun(join.frame.id)) continue;
+      terminals.push({ wallId, at, point: at === "start" ? frame.start : frame.end });
+    }
+  }
+  let opposite: KitchenEnds["opposite"] = null;
+  let farthest = -1;
+  for (const terminal of terminals) {
+    const distance = Math.hypot(terminal.point.x - fridge.center.x, terminal.point.y - fridge.center.y);
+    if (distance > farthest + 0.01) {
+      farthest = distance;
+      opposite = { wallId: terminal.wallId, at: terminal.at };
+    }
+  }
+  return { fridge, terminals, opposite };
+}
+
+function classifySeatAgainstFridge(
+  ends: KitchenEnds,
+  wallId: string,
+  seatAlong: number,
+  widthIn: number,
+  room: RoomData,
+): SeatClass {
+  const fridge = ends.fridge;
+  const frame = roomWallRunFrames(room).find((candidate) => candidate.id === wallId);
+  const seatCenter = frame
+    ? pointAlongFrame(frame, seatAlong + widthIn / 2)
+    : { x: fridge.center.x, y: fridge.center.y };
+  const fridgeDistance = Math.hypot(seatCenter.x - fridge.center.x, seatCenter.y - fridge.center.y);
+  if (wallId === fridge.wallId) {
+    const beforeGap = fridge.limit.startIn - (seatAlong + widthIn);
+    const afterGap = seatAlong - fridge.limit.endIn;
+    if ((beforeGap >= -COLLISION_EPSILON_IN && beforeGap <= BESIDE_FRIDGE_SLACK_IN)
+      || (afterGap >= -COLLISION_EPSILON_IN && afterGap <= BESIDE_FRIDGE_SLACK_IN)) {
+      return { tier: 0, fridgeDistance };
+    }
+  }
+  const opposite = ends.opposite;
+  if (frame && opposite && wallId === opposite.wallId) {
+    const reach = KITCHEN_END_REACH_IN + COLLISION_EPSILON_IN;
+    const nearOpposite = opposite.at === "start"
+      ? seatAlong - frame.runStart <= reach
+      : frame.runEnd - (seatAlong + widthIn) <= reach;
+    if (nearOpposite) return { tier: 1, fridgeDistance };
+    // The far corner end of the opposite wall, when its open end is blocked
+    // (sink landing, window, a door).
+    const nearOther = opposite.at === "start"
+      ? frame.runEnd - (seatAlong + widthIn) <= reach
+      : seatAlong - frame.runStart <= reach;
+    if (nearOther) return { tier: 2, fridgeDistance };
+  }
+  return { tier: 3, fridgeDistance };
+}
+
 /**
  * Seats one tall box at the END of a run on the kitchen's own walls.
  *
@@ -320,7 +445,26 @@ export function planAutoDesignTallFit(input: AutoDesignTallFitInput): AutoDesign
   // True when the only seats left would jam the sink base against this box.
   let landingBlocked = false;
   // Best candidate seen so far, so a blocked span does not hide a later fit.
-  let best: { wallId: string; alongIn: number; seat: AutoDesignTallSeat; spot: ReturnType<typeof wallPlacementAt>; score: number } | null = null;
+  let best: { wallId: string; alongIn: number; seat: AutoDesignTallSeat; spot: ReturnType<typeof wallPlacementAt>; score: number; seatClass: SeatClass | null } | null = null;
+  // Tom, Dec 19 2026: fridge kitchens rank beside-fridge first, then the opposite end.
+  // A second tall pick keeps the old run-end rule so it closes the run next to the first.
+  const tallAlreadyPlaced = input.placed.some((item) => item.placement === "tall" && !isPanelItem(item) && cabinetWall(item, room) != null);
+  const fridgeFound = tallAlreadyPlaced ? null : findFridgeAnchor(input.placed, room);
+  const fridgeAnchor = fridgeFound
+    ? kitchenEnds(fridgeFound, room, walls, input.runWallIds ?? input.wallIds, input.placed)
+    : null;
+  const beatsBest = (seatClass: SeatClass | null, score: number) => {
+    if (!best) return true;
+    if (!fridgeAnchor || !seatClass || !best.seatClass) return score < best.score;
+    const a = seatClass;
+    const b = best.seatClass;
+    if (a.tier !== b.tier) return a.tier < b.tier;
+    // Among the ends of the kitchen, the one farthest from the refrigerator is the opposite end.
+    if ((a.tier === 1 || a.tier === 2) && Math.abs(a.fridgeDistance - b.fridgeDistance) > 1) {
+      return a.fridgeDistance > b.fridgeDistance;
+    }
+    return score < best.score;
+  };
   for (const wallId of walls) {
     const ceiling = wallCeilingMin(room, wallId as WallSide);
     if (Number.isFinite(ceiling) && ceiling > 0 && ceiling + COLLISION_EPSILON_IN < product.heightIn) {
@@ -428,8 +572,9 @@ export function planAutoDesignTallFit(input: AutoDesignTallFitInput): AutoDesign
         // Keep the best-scoring seat across every candidate: a lower-scoring end can
         // follow a higher-scoring one in this list, so the first accepted candidate
         // is not necessarily the right one.
-        if (!best || score < best.score) {
-          best = { wallId, alongIn: seatAlong, seat: candidate.seat, spot, score };
+        const seatClass = fridgeAnchor ? classifySeatAgainstFridge(fridgeAnchor, wallId, seatAlong, product.widthIn, room) : null;
+        if (beatsBest(seatClass, score)) {
+          best = { wallId, alongIn: seatAlong, seat: candidate.seat, spot, score, seatClass };
         }
       }
     }
