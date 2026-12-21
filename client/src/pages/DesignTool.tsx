@@ -6058,10 +6058,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       setAutoDesignAccessPrompt({ reason: decision.reason, message: decision.message });
       return { ok: false, message: decision.message };
     }
-    const result = buildAutoDesignLayout(input);
-    if (result.ok && autoDesignAccess.gateEnabled) void autoDesignAccess.noteRun(roomType).catch(() => undefined);
-    return result;
-  }, [autoDesignAccess, buildAutoDesignLayout, roomType]);
+    return buildAutoDesignLayout(input);
+  }, [autoDesignAccess, buildAutoDesignLayout]);
   // A previous automatic microwave workflow could persist WSC30—the real
   // 30×6 spice cabinet—directly above an MW-30. Convert only that centered
   // legacy microwave assembly to the selected source W30 bridge; ordinary spice
