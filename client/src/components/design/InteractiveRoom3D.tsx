@@ -12465,6 +12465,109 @@ export function syncContinuousToeKickMaterials(root: THREE.Object3D) {
     material.needsUpdate = true;
     material.userData = { ...material.userData, toeKickSoffitFinish: true };
   });
+  syncCornerCabinetToeKickMaterials(root, finishByUid, placedUidOf, fallback);
+}
+
+/**
+ * Corner base cabinets (lazy Susan / easy reach / corner drawer L corners,
+ * diagonal, blind and triangle corners, base end corners) are left out of the
+ * shared continuous toe-kick board, so they draw their own recessed toe-kick
+ * boards. Those boards kept their plain lit structural finish while the shared
+ * board beside them carries the finished door material, so in the shaded
+ * recess the corner toe kick read as flat gray and looked missing. Give every
+ * corner toe-kick board and its finish skin the same finished material the
+ * shared board shows, with the same unlit finish shader.
+ */
+function syncCornerCabinetToeKickMaterials(
+  root: THREE.Object3D,
+  finishByUid: Map<string, { material: THREE.MeshStandardMaterial; rank: number }>,
+  placedUidOf: (node: THREE.Object3D) => string,
+  fallback: THREE.MeshStandardMaterial | undefined,
+) {
+  const hasUnlitFinishShader = (material: THREE.MeshStandardMaterial) => Boolean(
+    material.userData?.photographWoodTone
+    || material.userData?.photographWoodGrain
+    || material.userData?.samplePhotographFace
+    || material.userData?.sampleMatchedStructure
+    || material.userData?.cleanWoodSurface
+    || material.userData?.plainSideGrain
+    || material.userData?.hickoryHoneySideGrain
+  );
+  const isCornerToeKick = (node: THREE.Mesh) => {
+    const data = node.userData ?? {};
+    if (data.continuousToeKick === true || data.toeKickSoffit === true) return false;
+    if (data.cabinetSideToFloor === true || data.dishwasherToeKick === true) return false;
+    const toeKickBoard = data.baseToeKick === true
+      || data.lCornerToeKick === true
+      || data.endReturnToeKick === true
+      || data.baseAngleEndToeKick === true
+      || data.selectedToeKickFinishSkin === true;
+    if (!toeKickBoard) return false;
+    // Only toe kicks carrying the selected toe-kick finish follow the door.
+    // With that finish off the corner keeps its own dark recessed kick.
+    let owner: THREE.Object3D | null = node.parent;
+    while (owner && typeof owner.userData?.cornerGeometryKind !== "string") owner = owner.parent;
+    if (!owner) return false;
+    const kind = String(owner.userData.cornerGeometryKind);
+    const cornerTagged = data.lCornerToeKick === true || data.endReturnToeKick === true;
+    if (kind === "standard" && !cornerTagged) return false;
+    let ownerHasSelectedFinish = false;
+    owner.traverse((child) => {
+      if (child.userData?.selectedToeKickFinishSkin === true) ownerHasSelectedFinish = true;
+    });
+    return ownerHasSelectedFinish;
+  };
+  // The shared board is what the neighboring base run shows, so it is the
+  // reference finish whenever the corner's own door finish was not ranked.
+  let continuousReference: THREE.MeshStandardMaterial | undefined;
+  root.traverse((node) => {
+    if (continuousReference || !(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    if (node.userData?.continuousToeKick === true && node.material instanceof THREE.MeshStandardMaterial) continuousReference = node.material;
+  });
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
+    if (!(node.material instanceof THREE.MeshStandardMaterial)) return;
+    if (!isCornerToeKick(node)) return;
+    // Photographed wood (Hickory honey, other straight side grain, matched
+    // samples) already paints the corner toe kick with its own unlit finish,
+    // so it stays exactly as that grain pass left it.
+    if (node.material.userData?.cornerToeKickFinishSynced !== true && hasUnlitFinishShader(node.material)) return;
+    const uid = placedUidOf(node);
+    const own = uid ? finishByUid.get(uid)?.material : undefined;
+    const source: THREE.MeshStandardMaterial | undefined = own ?? continuousReference ?? fallback;
+    if (!source || source === node.material) return;
+    const current = node.material;
+    const sample = source.userData?.woodPanelSampleIn as { width?: number; height?: number } | undefined;
+    const needsGrainUv = Boolean(
+      source.userData?.photographWoodGrain
+      && sample
+      && typeof sample.width === "number"
+      && typeof sample.height === "number"
+      && node.geometry.userData?.photoWoodUv !== true
+    );
+    const alreadyFinished = current.map === source.map
+      && current.userData?.photographWoodGrain === source.userData?.photographWoodGrain
+      && current.userData?.photographWoodTone === source.userData?.photographWoodTone
+      && current.color.getHex() === source.color.getHex()
+      && current.customProgramCacheKey() === source.customProgramCacheKey()
+      && current.type === source.type
+      && current.userData?.cornerToeKickFinishSynced === true;
+    if (alreadyFinished && !needsGrainUv) return;
+    if (!alreadyFinished) {
+      const next = source.clone();
+      next.userData = { ...source.userData, cornerToeKickFinishSynced: true };
+      // clone() keeps the map and the color, and drops the unlit finish shader.
+      restoreThreeDFinishShader(next);
+      // The replaced material can be shared with this cabinet's structural
+      // finish list, so it is left undisposed rather than freed under it.
+      node.material = next;
+    }
+    if (needsGrainUv && sample && typeof sample.width === "number" && typeof sample.height === "number") {
+      const previous = node.geometry;
+      node.geometry = applyPhotoWoodUv(previous, "along-length", { width: sample.width, height: sample.height }, 0.2, 0.4);
+      if (previous !== node.geometry) previous.dispose();
+    }
+  });
 }
 
 export type ThreeDGlassStackerRearSupportSpec = {
