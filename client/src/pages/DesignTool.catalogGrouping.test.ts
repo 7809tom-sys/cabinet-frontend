@@ -79,6 +79,9 @@ describe("DesignTool cabinet catalog organization", () => {
     expect(source).toContain('All distributors');
     expect(source).toContain('onValueChange={(value) => chooseCatalogDistributor(value === "all" ? null : Number(value))}');
     expect(source).toContain('styles={displayUniqueDoorStyles}');
-    expect(source).toContain('if (panelDrawerMode) {\n\t                        setMobilePanel("style");');
+    // The left-sidebar "Pick a door style to start" callout (whose button opened
+    // the mobile style panel) was removed; the right-hand door-style-picker-card
+    // is now the only door style picker.
+    expect(source).toContain('id="door-style-picker-card"');
   });
 });

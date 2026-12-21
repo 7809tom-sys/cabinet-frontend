@@ -22441,48 +22441,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 		                }}>Review current door styles</button>
 		              </div>
 		            )}
-	            {/* Door-style-first prompt: the palette is empty until a door style
-                is picked (catalog + pricing key off it). Make that obvious with a
-                clear call-out + a jump to the picker, instead of leaving users
-                staring at an empty list. */}
-		            {!styleId &&
-		              !(roomType === "bathroom" && paletteType === "vanity") &&
-	              paletteType !== "opening" &&
-	              paletteType !== "closetparts" &&
-	              paletteType !== "surfaces" &&
-	              !usesBathroomFixturePalette &&
-	              paletteType !== "accessory" && paletteType !== "panel" && (
-	                <div className="mb-2 rounded-lg border border-[#a87f33]/40 bg-[#a87f33]/10 px-3 py-3 text-center space-y-2">
-	                  <p className="text-xs font-semibold text-foreground">
-	                    {catalogDistributorScopeId == null ? "Pick a distributor, then a door style" : t("dt_pl_need_style_title")}
-	                  </p>
-	                  <p className="text-[11px] leading-snug text-muted-foreground">
-	                    {catalogDistributorScopeId == null
-	                      ? "Use the distributor picker above to narrow the line, then choose a door style for its cabinets and pricing."
-	                      : t("dt_pl_need_style_body")}
-	                  </p>
-	                  <Button
-	                    size="sm"
-	                    className="h-7 bg-[#a87f33] text-white hover:bg-[#a87f33]/90 text-[11px]"
-	                    onClick={() => {
-	                      if (panelDrawerMode) {
-	                        setMobilePanel("style");
-	                        return;
-	                      }
-	                      const el = document.getElementById("door-style-picker-card");
-	                      if (el) {
-                        el.scrollIntoView({ behavior: "smooth", block: "center" });
-                        el.classList.add("ring-2", "ring-[#a87f33]", "rounded-lg");
-                        window.setTimeout(() => {
-                          el.classList.remove("ring-2", "ring-[#a87f33]", "rounded-lg");
-                        }, 1800);
-                      }
-                    }}
-                  >
-                    {t("dt_pl_need_style_cta")}
-                  </Button>
-                </div>
-              )}
             {/* Per-style availability hint: when a style is selected and the user
                 isn't searching, show how many cabinets that finish carries for the
                 current tab. Makes a smaller per-finish lineup obvious instead of
