@@ -94,6 +94,7 @@ import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { seatFridgePanelOutsideFillers } from "./autoDesignFridgePanelOutsideFiller";
 import { seatFortyFiveNarrowSpicePullOut } from "./autoDesignFortyFiveNarrowSpice";
 import { seatWallClearanceFillers } from "./autoDesignWallClearanceFillers";
+import { matchUpperFillersBesideFridgePanels } from "./autoDesignFridgePanelUpperMatch";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
 import { applySinkFlankingWallHinges, ensureSingleDoorBase, pairAdjacentSingleDoorHandles, normalizeUpperHeights } from "./designerFaceRules";
@@ -3273,6 +3274,13 @@ function runAutoDesignLayoutOnce(rawArgs: {
     working = wallClearance.placed;
     notes.push(...wallClearance.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...wallClearance.findings);
+  }
+  // Tom, voice, Dec 21 2026 (Glace Cinder L): the base filler kept between the sink base and the outside of a
+  // refrigerator panel gets its matching upper filler, even when it is wider than the 3" upper-match cap.
+  if (!budgetFriendly && !hasPreference(input.intake, "budget-friendly")) {
+    const fridgePanelUppers = matchUpperFillersBesideFridgePanels({ placed: working, room, fillers: catalogFillers, makeUid, styleId: args.styleId });
+    working = fridgePanelUppers.placed;
+    notes.push(...fridgePanelUppers.notes.filter((note) => !notes.includes(note)));
   }
   // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
   // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
