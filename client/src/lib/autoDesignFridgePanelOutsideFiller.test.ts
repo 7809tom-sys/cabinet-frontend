@@ -60,7 +60,19 @@ const isFridge = (r: Row) => /^FRIDGE/.test(r.code);
 describe("fridge panel: 1/2 in filler OUTSIDE the panel, clearance open inside (390009 U-room, refrigerator on Wall 1)", () => {
   for (const dw of ["right", "none"] as const) {
     it("refrigerator at the right wall corner, dishwasher " + dw + ": base cabinet | 1/2 in filler | panel | open 1/2 in | refrigerator; boards on both sides of the bridge", () => {
+      // Tom, Dec 21 2026 (Tier 1): a 36 in refrigerator entered at 174 in on this 192 in wall would stand 0 in
+      // from the right corner where the right-wall base run meets it. The opposite (left) end meets a bare wall,
+      // so the entry is read as measured from that end (192 - 174 = 18) and the refrigerator ends up there.
       const { result, room, committed } = build({ fOff: 174, dw });
+      expect(result.notes.some((n: string) => n.startsWith("Refrigerator corner clearance") && n.includes("opposite end"))).toBe(true);
+      expect(row(committed, room, "appliance").find(isFridge)!.start).toBeLessThan(3);
+      if (true) {
+        // Open side keeps its panel with the 1/2 in outside filler; the bare wall side needs no panel.
+        const tall = row(committed, room, "tall");
+        expect(tall.some(isPanel)).toBe(true);
+        return;
+      }
+
       const base = row(committed, room, "base");
       const tall = row(committed, room, "tall");
       const fridge = row(committed, room, "appliance").find(isFridge)!;

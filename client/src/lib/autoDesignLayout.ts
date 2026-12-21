@@ -1,3 +1,4 @@
+import { formatCornerInches, obstaclesInLabelSpace, plannedAutoDesignRunWallIds, resolveTallUnitCenter, tallUnitCornerEnds } from "./autoDesignTallCornerClearance";
 import { applyBridgeAreaFillerRule, ensureBridgeHalfInchFillers, isBridgeHalfInchFiller, normalizeBridgeBoards } from "./bridgeHalfInchFillers";
 import { hasAefPrintedGeometry } from "@shared/aefFramelessGeometry";
 import { FRAMELESS_TOP_WALL_HEIGHT_IN } from "./framelessWallTopAlignment";
@@ -1180,9 +1181,52 @@ function runAutoDesignLayoutOnce(rawArgs: {
     });
   })();
   if (keepClear) notes.push(...keepClear.notes);
-  for (const anchor of plan.plan.anchors) {
+  // Tom, Dec 21 2026 (Tier 1): a measured refrigerator never stands in a 90° inside corner where a
+  // perpendicular cabinet run meets it (27" from the corner), nor within 3" of a bare 90° wall, so
+  // its doors can open (a bare 90° wall keeps the existing 3" wall-clearance filler pass). Try the mirrored offset from the opposite end first, then the nearest valid
+  // center. A refrigerator already on the plan is a fixed anchor and is never moved.
+  const cornerAnchorWallIds = plan.plan.anchors.flatMap((anchor) => {
+    const wall = wallLabelToEngineWallId(anchor.wallLabel, room, input.originCorner, input.runDirection);
+    return wall ? [wall.engineWallId] : [];
+  });
+  const cornerRunWallIds = plannedAutoDesignRunWallIds({
+    layoutType: input.layoutType, room, originCorner: input.originCorner, runDirection: input.runDirection,
+    anchorWallIds: cornerAnchorWallIds, placed: working,
+  });
+  const cornerAdjustedAnchors = plan.plan.anchors.map((anchor) => {
+    if (anchor.kind !== "refrigerator" || anchoredRefrigerator) return anchor;
+    const wall = wallLabelToEngineWallId(anchor.wallLabel, room, input.originCorner, input.runDirection);
+    if (!wall) return anchor;
+    const ends = tallUnitCornerEnds({ wallId: wall.engineWallId, room, runWallIds: cornerRunWallIds, placed: working, kind: "fridge" });
+    if (!ends.length) return anchor;
+    const obstacles = obstaclesInLabelSpace({ wallId: wall.engineWallId, room, startCorner: wall.startCorner, placed: working });
+    for (const other of plan.plan.anchors) {
+      if (other === anchor || other.wallLabel !== anchor.wallLabel) continue;
+      const otherWidth = other.kind === "sink" ? sinkBaseWidth : other.kind === "refrigerator" ? refrigeratorWidth
+        : dim((other.kind === "stove" ? applianceByKind.stove : applianceByKind.dishwasher)?.width, 24);
+      const otherCenter = other.kind === "dishwasher" && other.source === "adjacent-to-sink"
+        ? adjacentDishwasherCenterIn(input.sink.centerOffsetIn, sinkBaseWidth, otherWidth, input.dishwasherSide === "left" ? "left" : "right")
+        : other.centerOffsetIn;
+      obstacles.push({ start: otherCenter - otherWidth / 2, end: otherCenter + otherWidth / 2 });
+    }
+    const resolved = resolveTallUnitCenter({
+      centerOffsetIn: anchor.centerOffsetIn, widthIn: refrigeratorWidth, wallLengthIn: wall.frame.length,
+      startCorner: wall.startCorner, ends, obstacles, surroundIn: budgetFriendly ? 0 : 1.5,
+    });
+    if (!resolved.moved) {
+      if (resolved.impossible) notes.push(`${anchor.wallLabel}: the ${refrigeratorWidth}″ refrigerator entered at ${formatCornerInches(anchor.centerOffsetIn)}″ is too close to an inside corner for its doors to open, and no spot on this wall clears both corners. It was left at the entered measurement for review.`);
+      return anchor;
+    }
+    const how = resolved.how === "flipped"
+      ? `read as measured from the opposite end of the wall (${formatCornerInches(wall.frame.length)}″ − ${formatCornerInches(anchor.centerOffsetIn)}″)`
+      : "moved to the nearest spot where its doors can open";
+    notes.push(`Refrigerator corner clearance: the ${refrigeratorWidth}″ refrigerator was entered at ${formatCornerInches(anchor.centerOffsetIn)}″ on ${anchor.wallLabel}, too close to an inside corner for its doors to open. It was ${how}, so its center is now ${formatCornerInches(resolved.centerOffsetIn)}″ from the ${anchor.wallLabel} start.`);
+    return { ...anchor, centerOffsetIn: resolved.centerOffsetIn };
+  });
+  for (const anchor of cornerAdjustedAnchors) {
     // Already seated from the plan above.
     if (anchor.kind === "refrigerator" && anchoredRefrigerator) continue;
+
     const source = anchor.kind === "sink" ? sinkBaseSource : applianceByKind[anchor.kind]!;
     const width = anchor.kind === "sink" ? sinkBaseWidth : anchor.kind === "refrigerator" ? refrigeratorWidth : dim(source.width, 24);
     const depth = dim(source.depth, 24);
