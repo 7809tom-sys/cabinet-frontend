@@ -4659,7 +4659,8 @@ describe("interactive 3D room scene helpers", () => {
 	      const group = root.children.find((node) => node.userData.placedUid === filler.uid)!;
 	      const body = group.children.find((node) => node.userData.fullDepthReservedForCountertop) as THREE.Mesh;
 	      const bounds = new THREE.Box3().setFromObject(body);
-	      expect(bounds.min.x).toBeCloseTo(96 / 12, 5);
+	      // The filler finishes on the door-face plane, 0.056 ft ahead of the carcass.
+	      expect(bounds.min.x).toBeCloseTo(96 / 12 - 0.056, 5);
 	      expect(body.userData.installedFillerVisibleDepthIn).toBeCloseTo(0.75, 8);
 	      expect(body.userData.fullDepthReservedForCountertop).toBe(true);
 	    }
