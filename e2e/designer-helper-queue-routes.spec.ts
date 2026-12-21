@@ -31,6 +31,9 @@ test("the real Designer panel offers Share / Get a designer helper", async ({ pa
     await email.fill("dana.miller@example.com");
     const name = page.locator('input[autocomplete="name"], input[placeholder*="Name"]').first();
     if (await name.count()) await name.fill("Dana Miller");
+    // Phone is required on the entry gate alongside email and name.
+    const phone = page.locator('input[autocomplete="tel"]').first();
+    if (await phone.count()) await phone.fill("555-123-4567");
     await page.getByRole("button", { name: /Launch Designer/i }).first().click();
   }
 

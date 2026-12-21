@@ -33,6 +33,9 @@ async function passEmailGate(page: Page) {
 
   if (await gate.isVisible().catch(() => false)) {
     await gate.fill("designer@cabinetdealz.test");
+    // Name and phone are required on the entry gate alongside email.
+    await page.getByPlaceholder("Full name").fill("Designer Test");
+    await page.getByPlaceholder("Phone number").fill("555-123-4567");
     await page.getByRole("button", { name: /Launch Designer/i }).click();
   }
   await expect(toolbar).toBeVisible({ timeout: 60_000 });

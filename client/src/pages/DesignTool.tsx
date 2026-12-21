@@ -435,7 +435,6 @@ import { findClosestPlanCabinet } from "@/lib/planImportMapper";
 import { EmailGate, type LeadContact } from "@/components/design/EmailGate";
 import { DesignerPriceVisibilityProvider, useDesignerOpenReporter, useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
 import { handOffDesignerContact, takeDesignerContactHandoff } from "@/lib/designerReloadHandoff";
-import { OptionalContactNudge } from "@/components/design/OptionalContactNudge";
 import { DesignDeliveryDialog } from "@/components/design/DesignDeliveryDialog";
 import { DesignActions, type BuildSheetRow } from "@/components/design/DesignActions";
 import { DesignerHelperShare } from "@/components/design/DesignerHelperShare";
@@ -864,7 +863,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     left: ArrowLeft,
     right: ArrowRight,
   };
-  // Contact gate (email required; name + phone optional)
+  // Contact gate (email, name, and phone all required)
   const [contactHandoff] = useState(takeDesignerContactHandoff);
   const [verified, setVerified] = useState(contactHandoff != null);
   const [verifiedEmail, setVerifiedEmail] = useState(contactHandoff?.email ?? "");
@@ -894,8 +893,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
   }, [verified, verifiedEmail, verifiedName, verifiedPhone]);
-  const [showOptionalContactNudge, setShowOptionalContactNudge] = useState(false);
-  const [optionalContactDismissed, setOptionalContactDismissed] = useState(false);
   const captureLead = trpc.design.captureLead.useMutation();
   const trpcUtils = trpc.useUtils();
   const saveMasterCabinetConfig = trpc.masterSku.propagateCabinetConfig.useMutation({
@@ -932,29 +929,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       featuredStyleId: featuredStyleIdForAttribution,
     });
   }, [affiliateSlug, captureLead, featuredStyleIdForAttribution, signedInRole]);
-  const addOptionalContact = useCallback((contact: Pick<LeadContact, "name" | "phone">) => {
-    if (!verifiedEmail || (!contact.name && !contact.phone)) return;
-    setVerifiedName(contact.name ?? "");
-    setVerifiedPhone(contact.phone ?? "");
-    setShowOptionalContactNudge(false);
-    if (skipsDesignerLeadGate(signedInRole)) return;
-    captureLead.mutate({
-      email: verifiedEmail,
-      name: contact.name,
-      phone: contact.phone,
-	  affiliateSlug: affiliateSlug ?? undefined,
-      featuredStyleId: featuredStyleIdForAttribution,
-      interaction: "contact_update",
-    }, {
-      onSuccess: () => toast.success("Contact details saved"),
-      onError: () => toast.error("Your design is still available, but we could not save those contact details."),
-    });
-  }, [affiliateSlug, captureLead, featuredStyleIdForAttribution, signedInRole, verifiedEmail]);
-  useEffect(() => {
-    if (!verified || skipsDesignerLeadGate(signedInRole) || verifiedName || verifiedPhone || optionalContactDismissed) return;
-    const timer = window.setTimeout(() => setShowOptionalContactNudge(true), 90_000);
-    return () => window.clearTimeout(timer);
-  }, [optionalContactDismissed, signedInRole, verified, verifiedName, verifiedPhone]);
   // Optional saved design to load (?load=<designId>), e.g. from a CRM deal's
   // "Linked Designs" list. A prior Designer link shape used `designId`; honor
   // it as a read-compatible alias so an existing saved plan cannot silently
@@ -21103,9 +21077,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	            onSaveSuccess={(designName, designId) => {
 	              setActiveSavedDesignId(designId);
 	              void trpcUtils.design.byId.invalidate({ id: designId, affiliateSlug: storeScope, crmDealId: crmDealId ?? undefined });
-	              if (!verifiedName && !verifiedPhone && !optionalContactDismissed) {
-	                setShowOptionalContactNudge(true);
-	              }
 	              if (isMobile) {
                 toast.success("Design saved now", {
 	                  id: "designer-manual-save",
@@ -21282,17 +21253,6 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         menuRef={setToolbarOverflowMenu}
         hidden={toolbarOverflowHidden.length === 0}
       />
-
-      {showOptionalContactNudge && !verifiedName && !verifiedPhone && !canvasOnly && (
-        <OptionalContactNudge
-          onAdd={addOptionalContact}
-          onDismiss={() => {
-            setOptionalContactDismissed(true);
-            setShowOptionalContactNudge(false);
-          }}
-          isSaving={captureLead.isPending}
-        />
-      )}
 
       {/* Contextual row: keep desktop cabinet editing inline, but free up mobile
           canvas space by moving cabinet editing into a bottom sheet. Canvas-only

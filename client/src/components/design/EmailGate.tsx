@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { normalizePhone } from "@shared/customerDirectory";
 
 export interface LeadContact {
   email: string;
@@ -12,7 +13,7 @@ export interface LeadContact {
 }
 
 interface Props {
-  // Called once a valid email is provided (with optional name + phone).
+  // Called once a valid email, name, and phone are provided.
   onVerified: (contact: LeadContact) => void;
   brandName?: string | null;
   primaryColor?: string | null;
@@ -22,9 +23,10 @@ interface Props {
 }
 
 // Lightweight contact gate before entering the design tool.
-// Email is required (it gates entry). Name + phone are optional so we keep the
-// gate low-friction, but capturing them gives reps real contact info to follow
-// up on. If the user is already logged in, we skip straight through.
+// Email, name, and phone are all required to continue (Tom, Dec 20 2026:
+// "must have a name and phone number to continue"), so a rep always has real
+// contact info to follow up on. If the user is already logged in, we skip
+// straight through.
 export function EmailGate({ onVerified, brandName, primaryColor, accentColor, roomLabel }: Props) {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -32,6 +34,7 @@ export function EmailGate({ onVerified, brandName, primaryColor, accentColor, ro
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [touched, setTouched] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   // Logged-in users bypass the gate. Run as an effect (never during render)
   // to avoid "setState during render" warnings in the parent.
@@ -47,6 +50,10 @@ export function EmailGate({ onVerified, brandName, primaryColor, accentColor, ro
   }
 
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const nameValid = name.trim().length > 0;
+  // Same phone rule the customer directory uses: at least 10 digits.
+  const phoneValid = normalizePhone(phone) != null;
+  const canContinue = valid && nameValid && phoneValid;
   const primary = primaryColor || "#1a2744";
   const accent = accentColor || "#d4a75a";
   const subtitle = brandName
@@ -58,11 +65,12 @@ export function EmailGate({ onVerified, brandName, primaryColor, accentColor, ro
   const title = roomLabel?.trim() ? `Start Your ${roomLabel.trim()} Design` : t("dt_gate_title");
 
   const submit = () => {
-    if (!valid) return;
+    setAttempted(true);
+    if (!canContinue) return;
     onVerified({
       email: email.trim(),
-      name: name.trim() || undefined,
-      phone: phone.trim() || undefined,
+      name: name.trim(),
+      phone: phone.trim(),
     });
   };
 
@@ -86,6 +94,8 @@ export function EmailGate({ onVerified, brandName, primaryColor, accentColor, ro
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               type="email"
+              required
+              aria-required="true"
               autoComplete="email"
               placeholder={t("dt_gate_email_ph")}
               className="pl-9"
@@ -97,50 +107,57 @@ export function EmailGate({ onVerified, brandName, primaryColor, accentColor, ro
             </div>
           </label>
 
-          <div className="border-t border-border pt-4">
-            <p className="text-xs font-semibold text-foreground">Optional design help</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Add these details if you’d like a designer to help with your plan. They are not required to open the Designer.</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                Name (optional)
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    type="text"
-                    autoComplete="name"
-                    placeholder={t("dt_gate_name_ph")}
-                    className="pl-9"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
-                  />
-                </div>
-              </label>
-              <label className="space-y-1 text-xs font-medium text-muted-foreground">
-                Phone (optional)
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder={t("dt_gate_phone_ph")}
-                    className="pl-9"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
-                  />
-                </div>
-              </label>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5 text-sm font-semibold" style={{ color: primary }}>
+              Name <span className="font-normal text-muted-foreground">(required)</span>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="text"
+                  required
+                  aria-required="true"
+                  autoComplete="name"
+                  placeholder={t("dt_gate_name_ph")}
+                  className="pl-9"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+                />
+              </div>
+            </label>
+            <label className="block space-y-1.5 text-sm font-semibold" style={{ color: primary }}>
+              Phone <span className="font-normal text-muted-foreground">(required)</span>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  required
+                  aria-required="true"
+                  autoComplete="tel"
+                  placeholder={t("dt_gate_phone_ph")}
+                  className="pl-9"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+                />
+              </div>
+            </label>
           </div>
 
           {touched && !valid && (
             <p className="text-xs text-destructive">{t("dt_gate_invalid_email")}</p>
           )}
+          {attempted && !nameValid && (
+            <p className="text-xs text-destructive" role="alert">Please enter your name.</p>
+          )}
+          {attempted && !phoneValid && (
+            <p className="text-xs text-destructive" role="alert">Please enter a valid phone number (at least 10 digits).</p>
+          )}
           <Button
             className="w-full text-white gap-2"
             style={{ backgroundColor: primary }}
-            disabled={!valid}
+            aria-disabled={!canContinue}
             onClick={submit}
           >
             {t("dt_gate_launch")} <ArrowRight className="h-4 w-4" />
