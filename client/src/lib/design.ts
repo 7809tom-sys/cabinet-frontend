@@ -625,7 +625,10 @@ export function normalizeInstalledFillersToAdjacentCabinets(
     // filler that belongs to the refrigerator or its end panel keeps that owner, but its board
     // is never stretched to the appliance's or the panel's height: it takes the base cabinet
     // beside it, or the standard 34.5" base board when nothing else is beside it.
-    if (!bridgeOwner && !item.fillerTransitionKind && fillerLayer(item.placement) === "floor"
+    // Tom, Dec 20 2026: the 3" board between a refrigerator and the wall it stands against is one
+    // full-height board beside the refrigerator and its bridge, so it keeps its full height.
+    const wallClearanceBoard = typeof item.fillerPieceGroupId === "string" && item.fillerPieceGroupId.startsWith("wall-clearance-filler");
+    if (!bridgeOwner && !wallClearanceBoard && !item.fillerTransitionKind && fillerLayer(item.placement) === "floor"
       && (isRefrigerator(owner) || isRefrigeratorEndPanel(owner))) {
       const baseNeighbour = baseLevelNeighbourForFiller(item, placements, room);
       const envelope = baseNeighbour ? elevationBox(baseNeighbour, room) : { bottom: 0, height: STD.BASE_HEIGHT };
@@ -678,6 +681,25 @@ export function normalizeInstalledFillersToAdjacentCabinets(
         fillerMatchesFullOwnerEnvelope: owner.placement === "appliance" && isRefrigerator(owner),
         styleId: owner.styleId ?? null,
       };
+    }
+    if (wallClearanceBoard) {
+      // One full-height board from the floor to the top of the refrigerator surround / pantry (84" or more).
+      const ownerTop = elevationBox(owner, room);
+      const tallTop = Math.max(84, Number(item.height) || 0, ownerTop.bottom + ownerTop.height);
+      const board: PlacedCabinet = {
+        ...item,
+        placement: "tall",
+        mountBottom: 0,
+        height: tallTop,
+        fillerForCabinetUid: owner.uid,
+        fillerContinuousVertical: true,
+        fillerMatchesFullOwnerEnvelope: true,
+      };
+      const same = item.placement === "tall" && Number(item.mountBottom ?? 0) === 0 && Math.abs(Number(item.height) - tallTop) < 0.001
+        && item.fillerForCabinetUid === owner.uid && item.fillerContinuousVertical === true;
+      if (same) return item;
+      changed = true;
+      return board;
     }
     const matched = matchInstalledFillerToCabinet(item, owner, room);
     const itemBottom = item.mountBottom == null ? null : Number(item.mountBottom);
