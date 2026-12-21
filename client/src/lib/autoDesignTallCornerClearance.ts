@@ -172,7 +172,16 @@ export function resolveTallUnitCenter(input: {
   // today's behavior (the build reports it).
   if (cornerOk(input.centerOffsetIn)) return { moved: false };
   const flipped = wallLengthIn - input.centerOffsetIn;
-  if (Math.abs(flipped - input.centerOffsetIn) > EPS && valid(flipped)) {
+  // A flip that lands the fridge body within the 3" wall-clearance distance of a BARE 90° wall end is
+  // not accepted: the wall-side passes then pull the fridge to that wall and leave an unfillable gap
+  // beside its open-side panel (matrix varied-2: 4.75"). The nearest valid center is used instead.
+  const bareEnds = input.ends.filter((rule) => !rule.adjoiningRun);
+  const nearBareEnd = (center: number) => bareEnds.some((rule) => {
+    const atLabelStart = rule.end === labelStartEnd;
+    const distance = atLabelStart ? center - half : wallLengthIn - (center + half);
+    return distance < FRIDGE_BARE_CORNER_CLEAR_IN - EPS;
+  });
+  if (Math.abs(flipped - input.centerOffsetIn) > EPS && valid(flipped) && !nearBareEnd(flipped)) {
     return { moved: true, centerOffsetIn: flipped, how: "flipped" };
   }
   if (lo > hi + EPS) return { moved: false, impossible: true };

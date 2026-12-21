@@ -47,10 +47,22 @@ describe("resolveTallUnitCenter", () => {
   it("keeps a center that already clears both corners", () => {
     expect(resolveTallUnitCenter({ centerOffsetIn: 60, widthIn: 36, wallLengthIn: 144, startCorner: "start", ends: runBoth, obstacles: [] })).toEqual({ moved: false });
   });
-  it("flips 19.5 to the opposite end when that end is clear", () => {
+  it("does not flip 19.5 onto a bare opposite wall end when the flipped body would sit within 3 in of it", () => {
     const ends = [runBoth[0]!, { end: "end" as const, joinedWallId: "right", adjoiningRun: false, clearIn: 0 }];
+    // 144 - 19.5 = 124.5 puts the body 1.5 in from the bare end, so the nearest valid center (45) is used.
+    expect(resolveTallUnitCenter({ centerOffsetIn: 19.5, widthIn: 36, wallLengthIn: 144, startCorner: "start", ends, obstacles: [] }))
+      .toEqual({ moved: true, centerOffsetIn: 45, how: "nearest" });
+  });
+  it("still flips to the opposite end when that end is open (no wall joins there)", () => {
+    const ends = [runBoth[0]!];
     expect(resolveTallUnitCenter({ centerOffsetIn: 19.5, widthIn: 36, wallLengthIn: 144, startCorner: "start", ends, obstacles: [] }))
       .toEqual({ moved: true, centerOffsetIn: 124.5, how: "flipped" });
+  });
+  it("still flips to a bare opposite wall end when the flipped body stays at least 3 in off it", () => {
+    const ends = [runBoth[0]!, { end: "end" as const, joinedWallId: "right", adjoiningRun: false, clearIn: 0 }];
+    // 144 - 30 = 114 puts the body 12 in from the bare end.
+    expect(resolveTallUnitCenter({ centerOffsetIn: 30, widthIn: 36, wallLengthIn: 144, startCorner: "start", ends, obstacles: [] }))
+      .toEqual({ moved: true, centerOffsetIn: 114, how: "flipped" });
   });
   it("rejects the flip when the opposite end is also a corner with a run, and slides to 45", () => {
     expect(resolveTallUnitCenter({ centerOffsetIn: 19.5, widthIn: 36, wallLengthIn: 144, startCorner: "start", ends: runBoth, obstacles: [] }))
@@ -99,6 +111,30 @@ describe("measured refrigerator vs inside corners (Tom, Dec 21 2026)", () => {
     });
     expect(placed.ok, placed.message).toBe(true);
     expect(placed.notes.some((n: string) => n.startsWith("Refrigerator corner clearance"))).toBe(false);
+  });
+});
+
+describe("bare-end flip leaves no blank gap (matrix varied-2-u-shape-510004)", () => {
+  it("168 in U-shape, fridge entered at 148 in near the right corner: not flipped to 20 in against the bare left wall, and no open gap over 3 in", () => {
+    const room = { width: 168, depth: 132, ceilingHeight: 96, openWallPath: false } as RoomData;
+    const placed = build({
+      layoutType: "u-shape", sink: { wallLabel: "Wall 3", centerOffsetIn: 84 }, dishwasherSide: "left",
+      stove: { wallLabel: "Wall 1", centerOffsetIn: 84 }, refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 148 }, refrigeratorWidthIn: 36,
+    }, room);
+    expect(placed.ok, placed.message).toBe(true);
+    const note = placed.notes.find((n: string) => n.startsWith("Refrigerator corner clearance"));
+    expect(note).toBeTruthy();
+    expect(note).not.toMatch(/opposite end/);
+    const fridge = fridgeOn(placed.placed, room, "top");
+    expect(168 - fridge.end).toBeGreaterThanOrEqual(27 - 0.01);
+    // Walk the top wall base row: no blank opening over 3 in between consecutive floor pieces.
+    const row = spans(placed.placed, room, "top");
+    const gaps: string[] = [];
+    for (let i = 1; i < row.length; i += 1) {
+      const gap = row[i]!.start - row[i - 1]!.end;
+      if (gap > 3 + 0.01) gaps.push(`${row[i - 1]!.item.masterCode}|${row[i]!.item.masterCode} ${gap.toFixed(2)}`);
+    }
+    expect(gaps, row.map((r) => `${r.start}-${r.end} ${r.item.masterCode}`).join(", ")).toEqual([]);
   });
 });
 
