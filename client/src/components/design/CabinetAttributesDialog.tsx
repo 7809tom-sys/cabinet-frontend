@@ -809,7 +809,7 @@ export function CabinetAttributesDialog({
           )}
         </DialogHeader>
 
-        <div className="space-y-2">
+        <div className="min-w-0 max-w-full space-y-2 overflow-x-hidden">
           {/* Dimensions */}
           <section className="space-y-1">
             <div className="flex items-center justify-between">
@@ -1031,13 +1031,13 @@ export function CabinetAttributesDialog({
             />
           )}
 
-          <details data-testid="cabinet-attributes-more-options" className="group rounded-lg border border-border bg-muted/15">
+          <details data-testid="cabinet-attributes-more-options" className="group min-w-0 max-w-full overflow-x-hidden rounded-lg border border-border bg-muted/15">
             <Tooltip>
               <TooltipTrigger asChild>
-                <summary aria-label="Open optional cabinet settings" className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                  <span>More cabinet options</span>
-                  <span className="text-[11px] font-normal text-muted-foreground group-open:hidden">Placement, finish &amp; specialty settings</span>
-                  <span className="hidden text-[11px] font-normal text-muted-foreground group-open:inline">Hide optional settings</span>
+                <summary aria-label="Open optional cabinet settings" className="flex min-w-0 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 break-words">More cabinet options</span>
+                  <span className="min-w-0 break-words text-[11px] font-normal text-muted-foreground group-open:hidden">Placement, finish &amp; specialty settings</span>
+                  <span className="hidden min-w-0 break-words text-[11px] font-normal text-muted-foreground group-open:inline">Hide optional settings</span>
                 </summary>
               </TooltipTrigger>
               <TooltipContent>Open optional placement, finish, and specialty settings.</TooltipContent>

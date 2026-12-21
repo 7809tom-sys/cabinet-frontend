@@ -103,6 +103,31 @@ describe("CabinetAttributeSinkFaucet", () => {
     fireEvent.click(screen.getByTestId("cabinet-attr-faucet-remove"));
     expect(onRemoveSink).toHaveBeenCalled();
     expect(onRemoveFaucet).toHaveBeenCalled();
+    expect(screen.getByTestId("cabinet-attr-sink-remove")).toBeTruthy();
+    expect(screen.getByTestId("cabinet-attr-faucet-remove")).toBeTruthy();
+  });
+
+  it("shows each faucet finish on its own line so similar models stay distinguishable", () => {
+    const faucet = DEMO_FAUCETS.find((row) => /Brushed Nickel/i.test(row.name)) ?? DEMO_FAUCETS[0]!;
+    const current: SinkFixture = {
+      uid: "sink-1",
+      type: "single",
+      x: 0,
+      y: 0,
+      width: 18,
+      depth: 16,
+      faucet: true,
+      cabinetUid: "b21",
+      pelicanProductId: DEMO_SINKS[0]!.id,
+      pelicanProductName: DEMO_SINKS[0]!.name,
+      pelicanFaucetProductId: faucet.id,
+      pelicanFaucetProductName: faucet.name,
+    };
+    renderPicker(cabinet("B21", 21), current);
+    fireEvent.click(screen.getByTestId("cabinet-attr-faucet-more"));
+    const finish = screen.getByTestId(`cabinet-attr-faucet-finish-${faucet.id}`);
+    expect(finish.textContent).toMatch(/Brushed Nickel|Chrome|Matte Black|Brushed Gold|Oil Rubbed Bronze/i);
+    expect(screen.getByTestId(`cabinet-attr-faucet-option-${faucet.id}`).textContent).toContain(finish.textContent ?? "");
   });
 
   it("does not render sink controls on a wall cabinet", () => {

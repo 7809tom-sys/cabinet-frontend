@@ -10,5 +10,6 @@ describe("Cabinet Attributes dialog responsive layout", () => {
   it("prevents horizontal scrolling while keeping long forms vertically usable", () => {
     expect(CABINET_ATTRIBUTES_DIALOG_CLASS).toContain("overflow-x-hidden");
     expect(CABINET_ATTRIBUTES_DIALOG_CLASS).toContain("overflow-y-auto");
+    expect(CABINET_ATTRIBUTES_DIALOG_CLASS).toContain("min-w-0");
   });
 });
