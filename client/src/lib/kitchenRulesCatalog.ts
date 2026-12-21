@@ -285,7 +285,7 @@ const ownerSeeds: KitchenRuleSeed[] = [
     ruleCode: "owner-bridge-cabinets",
     category: "Owner vertical",
     title: "Bridge cabinets over the range",
-    ruleDescription: "A bridge cabinet always goes over the range. Its width matches the range, and its height is whatever puts its top on the same line as the wall cabinets beside it: 30 inch uppers finish at 84, so the bridge is 12 inches (a W3012 over a 30 inch range). A 42 inch run finishes at 96, so that bridge is 24 inches. When a microwave or hood hangs below it, the bridge starts at the 72 inch datum. When nothing hangs below, it starts at 66.",
+    ruleDescription: "A bridge cabinet goes over the range when an over-the-range microwave hangs below it, and over a refrigerator. A decorative range hood never gets a bridge or any other wall cabinet above it: the wall stays open so the chimney can run up. Bridge width matches the range, and its height is whatever puts its top on the same line as the wall cabinets beside it: 30 inch uppers finish at 84, so the bridge is 12 inches (a W3012 over a 30 inch range). A 42 inch run finishes at 96, so that bridge is 24 inches. When a microwave hangs below it, the bridge starts at the 72 inch datum. When nothing hangs below, it starts at 66.",
     parameters: { bridge_hung_bottom_in: 72, bridge_open_bottom_in: 66, bridge_upper_height_in: 30 },
     enforcementKind: "auto",
     sourceText: "Owner",

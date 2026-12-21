@@ -162,11 +162,12 @@ describe("the bridge is matched to the range width", () => {
     const widePalette = [
       ...palette,
       { id: 9, masterCode: "RANGE-36", description: "RANGE-36", category: "Appliance", subCategory: "Appliance", width: "36", depth: "25", height: "36", placement: "appliance" } as DesignCabinet,
+      { id: 10, masterCode: "MW-36", description: 'Over-Range Microwave 36"', category: "Appliance", subCategory: "Appliance", width: "36", depth: "15", height: "16", placement: "appliance" } as DesignCabinet,
     ];
     const pack = catalog["330014"]!;
     let uid = 0;
     const result = runAutoDesignLayout({
-      input: inputsFor("330014", { stove: { wallLabel: "Wall 1", centerOffsetIn: 100 } }),
+      input: inputsFor("330014", { stove: { wallLabel: "Wall 1", centerOffsetIn: 100 }, overRangeAnswer: "microwave-bridge" }),
       room,
       openings: [],
       baseCatalog: pack.base,
@@ -207,7 +208,7 @@ describe("the bridge is matched to the range width", () => {
 });
 
 describe("the bridge is placed whatever the answer is", () => {
-  for (const answer of ["hood", "open", "microwave-bridge", null] as const) {
+  for (const answer of ["open", "microwave-bridge", null] as const) {
     it(`places the bridge with the answer ${answer ?? "unset"}`, () => {
       const room = roomOf();
       const result = build(inputsFor("540005", { overRangeAnswer: answer }), room, "540005");
@@ -218,6 +219,15 @@ describe("the bridge is placed whatever the answer is", () => {
     });
   }
 
+  it("places no bridge when the answer is hood", () => {
+    const room = roomOf();
+    const result = build(inputsFor("540005", { overRangeAnswer: "hood" }), room, "540005");
+    expect(result.ok, result.ok ? "" : result.message).toBe(true);
+    if (!result.ok) return;
+    expect(bridgesOver(result.placed)).toHaveLength(0);
+    expect(result.placed.some((item) => /^HOOD-/.test(item.masterCode))).toBe(true);
+  });
+
   it("still adds the microwave for the microwave-bridge answer, on top of the bridge", () => {
     const room = roomOf();
     const result = build(inputsFor("540005", { overRangeAnswer: "microwave-bridge" }), room, "540005");
@@ -226,11 +236,11 @@ describe("the bridge is placed whatever the answer is", () => {
     expect(result.placed.some((item) => /^MW-/.test(item.masterCode))).toBe(true);
   });
 
-  it("adds the hood for the hood answer and keeps the bridge", () => {
+  it("adds the hood for the hood answer and leaves the wall above it open", () => {
     const room = roomOf();
     const result = build(inputsFor("540005", { overRangeAnswer: "hood" }), room, "540005");
     if (!result.ok) return;
-    expect(bridgesOver(result.placed)).toHaveLength(1);
+    expect(bridgesOver(result.placed)).toHaveLength(0);
     expect(result.placed.some((item) => /^HOOD-/.test(item.masterCode))).toBe(true);
   });
 

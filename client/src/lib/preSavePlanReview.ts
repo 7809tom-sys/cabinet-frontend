@@ -18,6 +18,7 @@ import {
 } from "@/lib/smallGapFiller";
 import { findOpenBaseGaps, formatGapInches } from "@/lib/openBaseGaps";
 import { reviewKitchenAdjacency, type AdjacencySkip } from "@/lib/kitchenAdjacency";
+import { cabinetsAboveRangeHoods, RANGE_HOOD_CLEAR_SPAN_MESSAGE } from "@/lib/rangeHoodClearSpan";
 import type { KitchenUsageProfile } from "@/lib/kitchenUsage";
 import { kitchenGuidanceRules } from "@/lib/kitchenRuleGuidance";
 
@@ -141,6 +142,17 @@ export function buildPreSavePlanReview({
         refrigeratorUid: refrigerator.uid,
         ...(unsuitableWallCabinet ? { replaceCabinetUid: unsuitableWallCabinet.uid, replaceCabinetCode: unsuitableWallCabinet.masterCode } : {}),
       },
+    });
+  }
+
+  for (const { hood, cabinet } of cabinetsAboveRangeHoods(placed, room)) {
+    findings.push({
+      id: `range-hood-clear:${hood.uid}:${cabinet.uid}`,
+      severity: "attention",
+      title: `${cabinet.masterCode} is above the range hood`,
+      description: RANGE_HOOD_CLEAR_SPAN_MESSAGE,
+      actionLabel: "Review placement",
+      action: { kind: "issue", cabinetUid: cabinet.uid },
     });
   }
 

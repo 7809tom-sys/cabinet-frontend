@@ -313,7 +313,20 @@ function audit(spec: CaseSpec, run: AutoDesignLayoutSuccess, room: RoomData): st
   // range. The build seats it before the upper run tiles, so a build that reaches
   // here without one fails. (The dedicated `overRangeBridgeMatrix.test.ts` asserts
   // the geometry: centered, at the 72" datum, matched to the range width.)
-  if (range && !overRangeHasBridge(placed, range, room)) issues.push(`no bridge above ${range.masterCode}`);
+  if (range && hood) {
+    const hoodWall = cabinetWall(hood, room);
+    const hoodStart = wallRunOffset(hood, hoodWall, room);
+    const hoodEnd = hoodStart + wallRunSpan(hood, hoodWall, room);
+    const above = placed.filter((item) => {
+      if (item.placement !== "wall" || cabinetWall(item, room) !== hoodWall) return false;
+      const start = wallRunOffset(item, hoodWall, room);
+      return Math.min(hoodEnd, start + wallRunSpan(item, hoodWall, room)) - Math.max(hoodStart, start) > 0.5;
+    });
+    if (above.length) issues.push(`cabinet ${above[0]!.masterCode} above hood ${hood.masterCode}`);
+    if (overRangeHasBridge(placed, range, room)) issues.push(`bridge above hood on ${range.masterCode}`);
+  } else if (range && !overRangeHasBridge(placed, range, room)) {
+    issues.push(`no bridge above ${range.masterCode}`);
+  }
   // On the frameless line the bridge hangs from the fixed 72" datum and its TOP
   // meets the run's own top line (Tom, Nov 15 2026; was the single 94-1/4" line).
   if (range) {

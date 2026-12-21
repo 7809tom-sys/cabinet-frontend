@@ -43,9 +43,9 @@ A successful fit adds a layout note saying it seated `at the end of the run` (or
 - `client/src/lib/autoDesignTallCabinets.test.ts` — run-end seating on an empty wall, closing a run that stops short of the wall end, the interior-span case, several talls in turn, the ceiling and no-span codes.
 - `client/src/lib/autoDesignSinkAndTall.build.test.ts` — the measured build: the tower closes the run at the far wall end with nothing beyond it, two picks both seat without overlapping, and every dropped pick is named with a reason.
 
-# Above the range (HARD RULE, Nov 5 2026)
+# Above the range (HARD RULE, Nov 5 2026; hood exception Dec 21 2026)
 
-**A bridge wall cabinet is always placed above the range.** It is not optional, not skippable by the pop-up answer, and not skippable by any fallback chain. It goes in **first** — before any microwave or hood — on every build and on every layout load, in both build paths (`runAutoDesignLayout` and the DesignTool builder).
+**A bridge wall cabinet is placed above the range when an over-the-range microwave hangs below it.** A decorative range hood is the exception (Tom, Dec 21 2026): no bridge and no wall cabinet may sit in the hood's chimney span. The wall above the hood stays open all the way up. Bridge cabinets still belong over an OTR microwave and over a refrigerator.
 
 `client/src/lib/overRangeFill.ts` owns the rule.
 

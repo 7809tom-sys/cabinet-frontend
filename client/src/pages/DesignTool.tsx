@@ -84,6 +84,7 @@ import { designerThreeDAssignments, type DesignerStyleRow } from "@/lib/designer
 import { cabinetDoorSampleUrlsFromFacePlans, ensureSelectedColorStyleChoice, resolvedCatalogDoorSampleUrl, uniqueColorStylesForPicker } from "@/lib/colorStylePickerChoices";
 import { useStainGrainTextureVersion } from "@/lib/stainGrainTexture";
 import { fillOverRangeAnswer, overRangeAnswerToPersist, overRangeFullyDressed, placeMandatoryOverRangeBridges, rangesInPlan, readOverRangeAnswer, resolveAutoDesignOverRangeAnswer } from "@/lib/overRangeFill";
+import { RANGE_HOOD_CLEAR_SPAN_MESSAGE, cabinetsAboveRangeHood, clearCabinetsAboveRangeHoods, rangeHoodClearSpanBlockReason } from "@/lib/rangeHoodClearSpan";
 import {
   affiliateSlugForStoreScope,
   cartPathForStoreScope,
@@ -5884,6 +5885,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       wallCabinetHeightIn: stage.input.wallCabinetHeightIn ?? 30,
       styleId: styleIdRef.current ?? null,
       makeUid,
+      answer: stage.input.overRangeAnswer,
     });
     if (mandatoryBridge.added) working = mandatoryBridge.placed;
     const reviewFindings: DesignerReviewFinding[] = [];
@@ -10523,7 +10525,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       // several items quickly. Reject a true footprint collision rather than
       // silently rendering a drawer base, appliance, panel, or accessory over
       // an existing item. Edge-to-edge cabinet runs remain valid.
-	      const normalizedPrevious = normalizeRefrigeratorBayUppers(islandPlacementPrevious, room);
+	      let workingPrev = prev;
+	      let normalizedPrevious = normalizeRefrigeratorBayUppers(islandPlacementPrevious, room);
       // The generic snap pass resolves overlapping plan footprints. An OTR
       // microwave intentionally projects over its range, so retain the exact
       // wall/run center calculated above instead of allowing snapPosition to
@@ -10552,14 +10555,31 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         const edgeSnap = snapPosition(finalCab, room, normalizedPrevious, island);
         finalCab = { ...finalCab, x: edgeSnap.x, y: edgeSnap.y };
       }
-	      let normalizedRun = requestedIslandFace ? [...islandPlacementPrevious, finalCab] : normalizeRefrigeratorBayUppers([...prev, finalCab], room);
+	      let normalizedRun = requestedIslandFace ? [...islandPlacementPrevious, finalCab] : normalizeRefrigeratorBayUppers([...workingPrev, finalCab], room);
 	      finalCab = normalizedRun.find((cabinet) => cabinet.uid === finalCab.uid) ?? finalCab;
 	      // A 2D or 3D resolver may already have seated this cabinet in a verified
 	      // full wall opening. Do not run the generic seam snap again: it can pull
 	      // the cabinet from that opening into a neighboring narrow sub-gap.
 	      if (automaticSnapping && !requestedIslandFace && !strictDropTarget && !openSinkSpot && !peninsulaRunById(room, finalCab.wallId)) finalCab = snapCabinetSeamOverlap(finalCab, normalizedPrevious, undefined, room);
-	      normalizedRun = requestedIslandFace ? [...islandPlacementPrevious, finalCab] : normalizeRefrigeratorBayUppers([...prev, finalCab], room);
+	      normalizedRun = requestedIslandFace ? [...islandPlacementPrevious, finalCab] : normalizeRefrigeratorBayUppers([...workingPrev, finalCab], room);
 	      const validMountedMicrowavePair = mountedRange ? isMicrowaveOverRangePair(finalCab, mountedRange) : false;
+	      if (isRangeHoodPlacement(finalCab)) {
+	        const aboveHood = cabinetsAboveRangeHood(normalizedPrevious, finalCab, room);
+	        if (aboveHood.length > 0) {
+	          const remove = new Set(aboveHood.map((item) => item.uid));
+	          workingPrev = workingPrev.filter((item) => !remove.has(item.uid));
+	          islandPlacementPrevious = islandPlacementPrevious.filter((item) => !remove.has(item.uid));
+	          normalizedPrevious = normalizedPrevious.filter((item) => !remove.has(item.uid));
+	          normalizedRun = requestedIslandFace ? [...islandPlacementPrevious, finalCab] : normalizeRefrigeratorBayUppers([...workingPrev, finalCab], room);
+	          toast.info(`Removed ${aboveHood.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
+	        }
+	      }
+	      const hoodSpanBlock = rangeHoodClearSpanBlockReason(finalCab, normalizedPrevious, room);
+	      if (hoodSpanBlock) {
+	        setPlacementWarning(hoodSpanBlock);
+	        toast.error(hoodSpanBlock);
+	        return;
+	      }
 	      const rangeHoodConflict = rangeHoodPlacement?.ok && isRangeHoodPlacement(finalCab)
 	        ? cabinetCollisionDetail(finalCab, normalizedPrevious)
 	        : null;
@@ -10598,13 +10618,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        // either object silently or allow physical overlap. Offer the shopper
 	        // one explicit replacement action instead.
 	        if (rangeHoodConflict?.cabinet.placement === "wall") {
-	          setRangeHoodReplacementRecommendation({
-	            hood: finalCab,
-	            conflictingUpper: rangeHoodConflict.cabinet,
-	          });
-	          const message = `${finalCab.masterCode} mounts above the selected range, but ${rangeHoodConflict.cabinet.masterCode} occupies that upper-cabinet space. Replace that upper cabinet with the hood?`;
+	          const message = RANGE_HOOD_CLEAR_SPAN_MESSAGE;
 	          setPlacementWarning(message);
-	          toast.info(message);
+	          toast.error(message);
 	          return;
 	        }
 	        if (requestedIslandFace) {
@@ -14881,6 +14897,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         ...attributePatch,
         ...(isRangeHoodPlacement(cabinet) ? { rangeHoodPositionAdjusted: true } : {}),
       };
+      const hoodMoveBlock = rangeHoodClearSpanBlockReason(movedCabinet, peers, room);
+      if (hoodMoveBlock) {
+        setPlacementWarning(hoodMoveBlock);
+        toast.error(hoodMoveBlock);
+        return prev;
+      }
       if (shouldBlockPlacementCollision(movedCabinet, peers, customPlacementMode, room)) {
         const message = wallCabinetPlacementReason(movedCabinet, room, peers, openings) ?? collisionReason(movedCabinet, peers) ?? `${cabinet.masterCode} was not moved because it would overlap an existing item.`;
         setPlacementWarning(message);
@@ -15285,6 +15307,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 		        : Math.max(0, Math.min(limit!.maxBottom, Math.round(mountBottom * 8) / 8));
 		      const candidate = { ...current, mountBottom: bounded, mountBottomAdjusted: true };
       const peers = prev.filter((p) => p.uid !== uid);
+      const hoodMountBlock = rangeHoodClearSpanBlockReason(candidate, peers, room);
+      if (hoodMountBlock) {
+        setPlacementWarning(hoodMountBlock);
+        toast.error(hoodMountBlock);
+        return prev;
+      }
       if (shouldBlockPlacementCollision(candidate, peers, customPlacementMode, room)) {
         const message = wallCabinetPlacementReason(candidate, room, peers, openings) ?? collisionReason(candidate, peers) ?? `${candidate.masterCode} cannot move there because it would overlap another item.`;
         setPlacementWarning(message);
@@ -15428,6 +15456,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    if (!seatedTarget && (Math.abs(contained.x - candidate.x) > COLLISION_EPSILON_IN || Math.abs(contained.y - candidate.y) > COLLISION_EPSILON_IN)) {
 	      return blocked(`${cabinet.masterCode} cannot move ${direction}; it would extend beyond the room boundary.`);
 	    }
+		    const hoodNudgeBlock = rangeHoodClearSpanBlockReason(candidate, peers, room);
+		    if (hoodNudgeBlock) return blocked(hoodNudgeBlock);
 		    if (shouldBlockPlacementCollision(candidate, peers, customPlacementMode, room)) {
 		      return blocked(wallCabinetPlacementReason(candidate, room, peers, openings) ?? collisionReason(candidate, peers) ?? `${cabinet.masterCode} cannot move ${direction} because it would overlap another item.`);
 	    }
@@ -16444,6 +16474,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        );
 	        const peers = prev.filter((c) => c.uid !== p.uid);
 	        const seated = snapCabinetSeamOverlap({ ...resized, x: snapped.x, y: snapped.y }, peers, undefined, room);
+	        const hoodResizeBlock = rangeHoodClearSpanBlockReason(seated, peers, room);
+	        if (hoodResizeBlock) {
+          setPlacementWarning(hoodResizeBlock);
+          toast.error(hoodResizeBlock);
+          return p;
+        }
 	        if (hasCollision(seated, peers)) {
           const message = `${p.masterCode} was not resized because it would overlap an existing item.`;
           setPlacementWarning(message);
@@ -16513,6 +16549,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        const peers = prev.filter((c) => c.uid !== p.uid);
 	        const snapped = snapPosition(resized, room, peers);
 	        const seated = snapCabinetSeamOverlap({ ...resized, x: snapped.x, y: snapped.y }, peers, undefined, room);
+	        const hoodDepthBlock = rangeHoodClearSpanBlockReason(seated, peers, room);
+	        if (hoodDepthBlock) {
+          setPlacementWarning(hoodDepthBlock);
+          toast.error(hoodDepthBlock);
+          return p;
+        }
 	        if (hasCollision(seated, peers)) {
           const message = `${p.masterCode} was not resized because it would overlap an existing item.`;
           setPlacementWarning(message);
@@ -16894,6 +16936,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          ...move.candidate,
 	          peninsulaSide: peninsula ? move.candidate.peninsulaSide ?? selected.peninsulaSide ?? peninsula.cabinetSide : undefined,
 	        };
+	        const hoodSnapBlock = rangeHoodClearSpanBlockReason(candidate, peers, room);
+	        if (hoodSnapBlock) {
+	          setPlacementWarning(hoodSnapBlock);
+	          toast.error(hoodSnapBlock);
+	          return prev;
+	        }
 	        if (shouldBlockPlacementCollision(candidate, peers, customPlacementMode, room)) {
 	          const message = collisionReason(candidate, peers, room) ?? `${selected.masterCode} cannot snap to this ${wallLabel} without overlapping another item.`;
           setPlacementWarning(message);
