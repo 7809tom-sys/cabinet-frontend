@@ -203,6 +203,8 @@ export type RemoveFillersOutsidePanelsResult = {
   removed: FillerOutsidePanel[];
   /** Fillers that were moved from the outside of a panel to the far side of the next cabinet. */
   relocated: FillerOutsidePanel[];
+  /** Boards between a cabinet and the outside of a refrigerator panel that could not move and were kept (Tom, Dec 21 2026). */
+  kept: FillerOutsidePanel[];
   notes: string[];
   findings: DesignerReviewFinding[];
 };
@@ -276,10 +278,11 @@ export function removeFillersOutsideExposedPanels(input: {
   wallLabelOf?: (wallId: string) => string | null | undefined;
 }): RemoveFillersOutsidePanelsResult {
   const hits = fillersOutsideExposedPanels(input);
-  if (!hits.length) return { placed: [...input.placed], removed: [], relocated: [], notes: [], findings: [] };
+  if (!hits.length) return { placed: [...input.placed], removed: [], relocated: [], kept: [], notes: [], findings: [] };
   let working: PlacedCabinet[] = [...input.placed];
   const dropped: FillerOutsidePanel[] = [];
   const relocated: FillerOutsidePanel[] = [];
+  const kept: FillerOutsidePanel[] = [];
   const notes: string[] = [];
   const findings: DesignerReviewFinding[] = [];
   for (const entry of hits) {
@@ -291,6 +294,17 @@ export function removeFillersOutsideExposedPanels(input: {
     const label = input.wallLabelOf?.(entry.wallId) ?? null;
     const where = `${label ?? entry.wallId} (${layer} run)`;
     const moved = relocateBehindNeighbour(live, working, input.room, input.openings ?? []);
+    // Tom, voice, Dec 21 2026 (Glace Cinder L): "There's about three inches gap between the sink and the
+    // refrigerator. You gotta have like a filler sitting there." When the board sits between a cabinet and the
+    // outside of a refrigerator panel and cannot move to the far side of that cabinet (the sink base, the
+    // dishwasher or another anchor does not slide), it stays where it is and closes the seam, instead of being
+    // dropped and leaving the gap open. A board whose far side is open space, a wall or an opening is still dropped.
+    if (!moved && live.farSide === "cabinet" && isRefrigeratorEndPanel(live.panel)) {
+      kept.push(live);
+      const keptWidth = interval(live.filler, live.wallId, input.room);
+      notes.push(`${live.filler.masterCode} filler (${inches(keptWidth.end - keptWidth.start)}) stays between the next cabinet and the ${live.panel.masterCode} panel on ${where}: the cabinet beside it cannot slide, so the board closes the seam (Tom, Dec 21 2026).`);
+      continue;
+    }
     if (moved) {
       working = moved;
       relocated.push(live);
@@ -312,5 +326,5 @@ export function removeFillersOutsideExposedPanels(input: {
       cabinetCode: entry.panel.masterCode,
     });
   }
-  return { placed: working, removed: dropped, relocated, notes, findings };
+  return { placed: working, removed: dropped, relocated, kept, notes, findings };
 }
