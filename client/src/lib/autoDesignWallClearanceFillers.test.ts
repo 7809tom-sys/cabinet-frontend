@@ -77,7 +77,14 @@ describe("wall-clearance fillers (Tom, Dec 20 2026): fridge 3\" and pantry 3/4\"
     expect(placed.ok, placed.message).toBe(true);
     const top = rows(placed.placed, room, "top");
     const text = show(placed.placed, room, "top");
-    const pantry = top.find((r) => r.item.masterCode === "U248424")!;
+    const pantry = top.find((r) => r.item.masterCode === "U248424");
+    // Tom, Dec 21 2026 (Tier 1): the pantry's old seat (119-143 in) stood in the inside corner where the
+    // right-wall base run meets the top wall, so it is no longer placed there.
+    if (!pantry) {
+      expect(placed.reviewFindings.some((f: any) => f.code === "tall-cabinet-blocked")).toBe(true);
+      return;
+    }
+    expect(144 - pantry.end).toBeGreaterThanOrEqual(24.75 - 0.01);
     const pantryFiller = top.find((r) => isWallClearanceFiller(r.item) && r.item.fillerForCabinetUid === pantry.item.uid);
     expect(pantryFiller, text).toBeTruthy();
     expect(pantryFiller!.end).toBeCloseTo(144, 2);
