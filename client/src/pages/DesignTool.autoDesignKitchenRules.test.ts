@@ -63,7 +63,9 @@ describe("Auto-Design kitchen rules wiring", () => {
     expect(dialog).toContain('data-testid="auto-design-sink-window"');
     expect(dialog).toContain('aria-label="window"');
     expect(dialog).toContain("sinkWindowCenter: windowAboveSink");
-    expect(dialog).toContain("centerOffsetIn: Number(values.sink.centerOffsetIn)");
+    // Old construction still uses the entered sink center; new construction uses Auto-Design's placement.
+    expect(dialog).toContain("return measurement(field);");
+    expect(dialog).toContain('? placedMeasurement("sink")');
     expect(dialog).not.toContain("auto-design-window-center");
     expect(dialog).not.toContain("Window above the sink");
     expect(dialog).not.toContain("auto-design-window-help");

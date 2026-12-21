@@ -83,7 +83,8 @@ describe("AutoDesignDialog", () => {
       skipDishwasher: true,
       dishwasherSide: "none",
     }));
-    expect((document.getElementById("auto-design-dishwasher-center") as HTMLInputElement).disabled).toBe(true);
+    // New construction skips the appliance center questions (Tom, Dec 21 2026).
+    expect(document.getElementById("auto-design-dishwasher-center")).toBeNull();
   });
 
   it("builds a regular sink base unless the admin explicitly chooses farmhouse", () => {
@@ -127,7 +128,8 @@ describe("AutoDesignDialog", () => {
     }
     expect(screen.queryByTestId("auto-design-refrigerator-options")).toBeNull();
     expect((screen.getByLabelText("Dishwasher side") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    // Old construction keeps the customer's placed sink wall.
+    fireEvent.click(screen.getByTestId("intake-construction-old"));
     fireEvent.click(screen.getByTestId("auto-design-build-submit"));
 
     expect(onBuild).toHaveBeenCalledWith(expect.objectContaining({
@@ -251,7 +253,7 @@ describe("AutoDesignDialog", () => {
   it("submits sinkWindowCenter when the window box is checked and clears it when unchecked", () => {
     const onBuild = vi.fn((): { ok: true } => ({ ok: true }));
     render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={onBuild} />);
-    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    fireEvent.click(screen.getByTestId("intake-construction-old"));
     fireEvent.click(screen.getByTestId("auto-design-sink-window"));
     fireEvent.click(screen.getByTestId("auto-design-build-submit"));
     expect(onBuild).toHaveBeenCalledWith(expect.objectContaining({
@@ -266,7 +268,7 @@ describe("AutoDesignDialog", () => {
   it("defaults the window center to the current sink measurement, including after the sink value changes", () => {
     const onBuild = vi.fn((): { ok: true } => ({ ok: true }));
     render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={onBuild} />);
-    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    fireEvent.click(screen.getByTestId("intake-construction-old"));
     fireEvent.click(screen.getByTestId("auto-design-sink-window"));
     fireEvent.change(screen.getByLabelText("Sink base center from selected wall start in inches"), { target: { value: "36" } });
     fireEvent.click(screen.getByTestId("auto-design-build-submit"));
@@ -274,6 +276,63 @@ describe("AutoDesignDialog", () => {
       sinkWindowCenter: expect.objectContaining({ wallLabel: "Wall 1", centerOffsetIn: 36 }),
       sink: expect.objectContaining({ wallLabel: "Wall 1", centerOffsetIn: 36 }),
     }));
+  });
+});
+
+describe("AutoDesignDialog new construction skips utility questions (Tom, Dec 21 2026)", () => {
+  it("hides the utility questions and the appliance wall/center questions for new construction", () => {
+    render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={() => ({ ok: true })} />);
+    // Before a choice, and for old construction, the questions are shown.
+    expect(screen.getByTestId("intake-utilities-step")).toBeTruthy();
+    expect(screen.getByLabelText("Sink base center from selected wall start in inches")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("intake-construction-old"));
+    expect(screen.getByTestId("intake-move-plumbing-no")).toBeTruthy();
+    expect(screen.getByLabelText("Range / stove — place on wall")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    expect(screen.queryByTestId("intake-utilities-step")).toBeNull();
+    expect(screen.queryByTestId("intake-move-plumbing-no")).toBeNull();
+    expect(screen.getByTestId("intake-utilities-skipped-new-construction")).toBeTruthy();
+    expect(screen.queryByLabelText("Sink base center from selected wall start in inches")).toBeNull();
+    expect(screen.queryByLabelText("Range / stove — place on wall")).toBeNull();
+    expect(screen.queryByLabelText("Refrigerator — place on wall")).toBeNull();
+    expect(screen.getByTestId("auto-design-new-construction-appliances")).toBeTruthy();
+    // Step 3 (customer wants) stays.
+    expect(screen.getByTestId("intake-preferences-trigger")).toBeTruthy();
+
+    // Switching back to old construction brings the questions back.
+    fireEvent.click(screen.getByTestId("intake-construction-old"));
+    expect(screen.getByTestId("intake-utilities-step")).toBeTruthy();
+    expect(screen.getByLabelText("Sink base center from selected wall start in inches")).toBeTruthy();
+  });
+
+  it("builds new construction from Auto-Design's own placements, ignoring earlier typed positions", () => {
+    const onBuild = vi.fn((): { ok: true } => ({ ok: true }));
+    render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={onBuild} wallCount={6} />);
+    fireEvent.click(screen.getByLabelText("Sink base — place on wall"));
+    fireEvent.click(screen.getByRole("option", { name: "Wall 5" }));
+    fireEvent.change(screen.getByLabelText("Sink base center from selected wall start in inches"), { target: { value: "30" } });
+    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    fireEvent.click(screen.getByTestId("auto-design-sink-window"));
+    fireEvent.click(screen.getByTestId("auto-design-build-submit"));
+    expect(onBuild).toHaveBeenCalledTimes(1);
+    const built = ((onBuild.mock.calls[0] as unknown as unknown[])[0]) as { sink: { wallLabel: string; centerOffsetIn: number }; sinkWindowCenter: { wallLabel: string; centerOffsetIn: number } | null };
+    expect(built.sink.wallLabel).not.toBe("Wall 5");
+    expect(built.sink.centerOffsetIn).not.toBe(30);
+    expect(built.sinkWindowCenter).toEqual(built.sink);
+  });
+
+  it("still lets new construction leave out the range or refrigerator", () => {
+    const onBuild = vi.fn((): { ok: true } => ({ ok: true }));
+    render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={onBuild} />);
+    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    fireEvent.click(screen.getByTestId("auto-design-new-construction-refrigerator"));
+    fireEvent.click(screen.getByRole("option", { name: "Do not add Refrigerator" }));
+    fireEvent.click(screen.getByTestId("auto-design-new-construction-stove"));
+    fireEvent.click(screen.getByRole("option", { name: "Do not add Range / stove" }));
+    expect(screen.queryByTestId("auto-design-refrigerator-options")).toBeNull();
+    fireEvent.click(screen.getByTestId("auto-design-build-submit"));
+    expect(onBuild).toHaveBeenCalledWith(expect.objectContaining({ stove: null, refrigerator: null }));
   });
 });
 

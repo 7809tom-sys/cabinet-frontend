@@ -4,6 +4,7 @@ import {
   PREFERENCE_OPTIONS,
   togglePreference,
   intakeMissing,
+  emptyAutoDesignIntake,
   type UtilityId,
   type PreferenceId,
   type IslandOrPeninsula,
@@ -45,6 +46,11 @@ export function AutoDesignIntakeSection(props: {
         ? "The layout respects the existing walls and openings."
         : "Pick one before the layout math starts.";
 
+  // Tom, Dec 21 2026: "When we type new construction, you can put utilities
+  // anywhere you want, so it should not have those questions." New construction
+  // hides Step 2 (utilities and wiggle room) and treats every utility as movable.
+  const newConstruction = intake.construction === "new";
+
   const setCanMove = (id: UtilityId, value: boolean) => {
     onChange({
       ...intake,
@@ -82,7 +88,15 @@ export function AutoDesignIntakeSection(props: {
             className={intake.construction === "new" ? "bg-[#244338] text-[#fffdf9] hover:bg-[#244338]/90" : undefined}
             aria-pressed={intake.construction === "new"}
             data-testid="intake-construction-new"
-            onClick={() => onChange({ ...intake, construction: "new" })}
+            onClick={() =>
+              onChange({
+                ...intake,
+                construction: "new",
+                // New construction can put utilities anywhere: drop any earlier
+                // "cannot move" answers so nothing is locked.
+                canMove: { ...emptyAutoDesignIntake().canMove },
+              })
+            }
           >
             New construction
           </Button>
@@ -101,8 +115,16 @@ export function AutoDesignIntakeSection(props: {
         <p className="text-xs text-neutral-500">{constructionLine}</p>
       </div>
 
-      {/* Step 2 · Utilities and wiggle room (rule 2) */}
-      <div className="grid gap-2">
+      {/* Step 2 · Utilities and wiggle room (rule 2) — skipped for new construction */}
+      {newConstruction ? (
+        <p
+          data-testid="intake-utilities-skipped-new-construction"
+          className="text-xs text-neutral-500"
+        >
+          New construction: utilities can go anywhere, so there are no utility questions. Auto-Design places the sink, range, dishwasher, and refrigerator.
+        </p>
+      ) : (
+      <div className="grid gap-2" data-testid="intake-utilities-step">
         <p className="text-sm font-semibold text-[#244338]">
           Step 2 · Utilities and wiggle room
         </p>
@@ -145,6 +167,7 @@ export function AutoDesignIntakeSection(props: {
           })}
         </div>
       </div>
+      )}
 
       {/* Step 3 · What the customer wants (rule 12) */}
       <div className="grid gap-2">

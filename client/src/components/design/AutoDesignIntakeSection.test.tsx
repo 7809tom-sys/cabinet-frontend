@@ -81,3 +81,24 @@ describe("AutoDesignIntakeSection", () => {
     expect(container.querySelector("textarea")).toBeNull();
   });
 });
+
+describe("AutoDesignIntakeSection new construction (Tom, Dec 21 2026)", () => {
+  it("hides Step 2 utility questions when New construction is picked and shows them again for Old construction", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    expect(screen.getByText("Step 2 · Utilities and wiggle room")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("intake-construction-new"));
+    expect(screen.queryByText("Step 2 · Utilities and wiggle room")).toBeNull();
+    for (const id of ["electrical", "plumbing", "fridgeWater", "rangeHookup", "sinkBase"]) {
+      expect(screen.queryByTestId(`intake-move-${id}-yes`)).toBeNull();
+      expect(screen.queryByTestId(`intake-move-${id}-no`)).toBeNull();
+    }
+    expect(screen.getByTestId("intake-utilities-skipped-new-construction")).toBeTruthy();
+    expect(screen.getByText("Step 3 · What the customer wants")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("intake-construction-old"));
+    expect(screen.getByText("Step 2 · Utilities and wiggle room")).toBeTruthy();
+    expect(screen.getByTestId("intake-move-plumbing-no")).toBeTruthy();
+  });
+});
