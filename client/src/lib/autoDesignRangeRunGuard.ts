@@ -55,7 +55,7 @@ import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFiller
 import { isProtectedCornerFiller } from "./autoDesignFillerConsolidation";
 import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
-import { fillersOnExposedEnds, runSideIsLegalEnd } from "./autoDesignExposedFillerEnds";
+import { CORNER_GAP_FILLER_REASON_PREFIX, fillersOnExposedEnds, runSideIsLegalEnd } from "./autoDesignExposedFillerEnds";
 import { lazySusanCornerClass } from "./autoDesignLazySusanCornerUppers";
 
 const EDGE_IN = 0.1;
@@ -297,6 +297,110 @@ function placeFiller(stock: CatalogFillerCandidate, along: number, width: number
     numberOfDoors: 0,
     numberOfDrawers: 0,
   } as PlacedCabinet;
+}
+
+/**
+ * Tom, Dec 20 2026: "FILLER MUST PUT IN THE GAP" (beside the corner cabinet).
+ *
+ * A 36 in lazy Susan / easy-reach corner (LS36 / ERB36) seated on the perpendicular wall reaches 36 in along
+ * this wall, so the base run that stops at its face can leave a small gap (3DB24 ends 106.25, ERB36 face at
+ * 108). blankRunGaps only sees gaps between two pieces of the same wall, and the exposed-end check reads that
+ * corner end as open (its corner square is 24 + 3.5 in), so the range flank leaves the gap empty and the
+ * countertop splits there. This last pass seats one catalog filler in that gap, only when the gap runs right
+ * up to the face of a corner cabinet seated at that corner on the perpendicular wall, is within the filler
+ * cap, and does not touch the range. Runs after the range guard so the flank re-plan (which removes fillers
+ * beside the range) is left exactly as it was.
+ */
+export function fillGapsBesidePerpendicularCornerCabinet(input: {
+  placed: readonly PlacedCabinet[];
+  room: RoomData;
+  wallIds: readonly string[];
+  fillers: readonly CatalogFillerCandidate[];
+  fillerMaxIn: number;
+  styleId: number | null;
+  makeUid: () => string;
+  wallLabelOf?: (wallId: string) => string | null | undefined;
+}): { placed: PlacedCabinet[]; notes: string[]; changed: boolean } {
+  const { room } = input;
+  let working = [...input.placed];
+  const notes: string[] = [];
+  let changed = false;
+  const label = (wall: string) => input.wallLabelOf?.(wall) ?? wall;
+  for (const wall of input.wallIds) {
+    if (!STANDARD_WALLS.includes(wall as WallSide)) continue;
+    const frame = wallRunFrame(wall, room);
+    if (!frame) continue;
+    for (const side of ["start", "end"] as const) {
+      const join = wallRunJoinAt(frame, side, room);
+      if (!join || join.turnDeg !== 90) continue;
+      const other = join.frame;
+      const vertex = side === "start" ? frame.start : frame.end;
+      const joinAtOtherStart = Math.hypot(vertex.x - other.start.x, vertex.y - other.start.y) <= 1;
+      const bases = () => working.filter((item) => onWall(item, wall, room) && inLayer(item, "base") && !item.islandFace)
+        .map((item) => ({ item, ...spanOf(item, wall, room) }))
+        .filter((piece) => piece.end - piece.start > 0.01);
+      for (const corner of working) {
+        if (corner.islandFace || corner.placement !== "base" || cabinetWall(corner, room) !== other.id) continue;
+        if (isFillerItem(corner) || isPanelItem(corner)) continue;
+        if (!isCornerCabinet(corner.masterCode, corner.description, corner.cornerType ?? null)) continue;
+        const co = spanOf(corner, other.id, room);
+        const seated = joinAtOtherStart ? co.start <= 1 : other.length - co.end <= 1;
+        if (!seated) continue;
+        const faceSpan = spanOf(corner, wall, room);
+        // Face of the corner cabinet along this wall, and how far it reaches in from the corner.
+        const face = side === "end" ? faceSpan.start : faceSpan.end;
+        const reach = side === "end" ? frame.length - face : face;
+        if (reach <= 0.5 || reach > 48) continue;
+        const row = bases();
+        // Something already stands in the corner square on this wall (a corner cabinet on this wall): not ours.
+        if (row.some((piece) => side === "end" ? piece.end > face + 0.6 : piece.start < face - 0.6)) continue;
+        const candidates = row.filter((piece) => side === "end" ? piece.end <= face + 0.1 : piece.start >= face - 0.1);
+        if (!candidates.length) continue;
+        const last = candidates.sort((a, b) => side === "end" ? b.end - a.end : a.start - b.start)[0]!;
+        const gapStart = side === "end" ? last.end : face;
+        const gapEnd = side === "end" ? face : last.start;
+        const gapIn = round3(gapEnd - gapStart);
+        if (gapIn < NOISE_IN || gapIn > input.fillerMaxIn + 0.01) continue;
+        if (isRangeAppliance(last.item)) continue;
+        // Only a run that ends in a real cabinet (or its filler) is closed; an appliance end keeps its own rules.
+        if (last.item.placement !== "base") continue;
+        const filler = catalogFillerForGap(input.fillers, gapIn, "base");
+        if (!filler) continue;
+        const neighbor = last.item;
+        working = [...working, placeFiller(filler, gapStart, gapIn, "base", wall as WallSide, room, neighbor.styleId ?? input.styleId, input.makeUid(), { height: STD.BASE_HEIGHT },
+          CORNER_GAP_FILLER_REASON_PREFIX + ": FILLER MUST PUT IN THE GAP): the " + fmt(gapIn) + " between " + neighbor.masterCode + " and " + corner.masterCode + ".")];
+        changed = true;
+        notes.push("Filler in the gap beside the corner cabinet on " + label(wall) + ": " + filler.masterCode + " closes the " + fmt(gapIn) + " between " + neighbor.masterCode + " and the face of " + corner.masterCode + " (Tom, Dec 20 2026: FILLER MUST PUT IN THE GAP).");
+        // The uppers above: an upper gap over the new base filler only counts as a blank spot once a base stands
+        // below it, so close that same gap on the wall row too (the uppers follow the bases).
+        const uppers = working.filter((item) => onWall(item, wall, room) && inLayer(item, "wall") && !item.islandFace)
+          .map((item) => ({ item, ...spanOf(item, wall, room) }))
+          .filter((piece) => piece.end - piece.start > 0.01);
+        const before = uppers.filter((piece) => side === "end" ? piece.end <= gapStart + 0.1 : piece.start >= gapEnd - 0.1)
+          .sort((a, b) => side === "end" ? b.end - a.end : a.start - b.start)[0];
+        const after = uppers.filter((piece) => side === "end" ? piece.start >= gapEnd - 0.1 : piece.end <= gapStart + 0.1)
+          .sort((a, b) => side === "end" ? a.start - b.start : b.end - a.end)[0];
+        const covered = uppers.some((piece) => piece.start < gapEnd - 0.05 && piece.end > gapStart + 0.05);
+        if (before && after && !covered && Math.abs((side === "end" ? before.end : before.start) - (side === "end" ? gapStart : gapEnd)) <= 0.1) {
+          const upperGapStart = side === "end" ? before.end : after.end;
+          const upperGapEnd = side === "end" ? after.start : before.start;
+          const upperGapIn = round3(upperGapEnd - upperGapStart);
+          if (upperGapIn >= NOISE_IN && upperGapIn <= input.fillerMaxIn + 0.01) {
+            const upperFiller = catalogFillerForGap(input.fillers, upperGapIn, "wall");
+            if (upperFiller) {
+              const upperNeighbor = before.item.placement === "wall" && !isFillerItem(before.item) ? before.item : after.item;
+              working = [...working, placeFiller(upperFiller, upperGapStart, upperGapIn, "wall", wall as WallSide, room, upperNeighbor.styleId ?? input.styleId, input.makeUid(),
+                { height: Number(upperNeighbor.height) || 30, mountBottom: Number(upperNeighbor.mountBottom) || STD.WALL_MOUNT_BOTTOM },
+                CORNER_GAP_FILLER_REASON_PREFIX + ", upper): the " + fmt(upperGapIn) + " over the base filler beside " + corner.masterCode + ".")];
+              notes.push("Upper filler beside the corner cabinet on " + label(wall) + ": " + upperFiller.masterCode + " closes the " + fmt(upperGapIn) + " upper gap over the new base filler beside " + corner.masterCode + ".");
+            }
+          }
+        }
+        break;
+      }
+    }
+  }
+  return { placed: working, notes, changed };
 }
 
 export type RangeRunGuardInput = {

@@ -28,6 +28,9 @@ import {
 import { isProtectedCornerFiller } from "./autoDesignFillerConsolidation";
 import { sideAgainstJoinedWall, sideButtedToFinish, type ExposedSide } from "./exposedPanelRule";
 
+/** Opening words of the reason written on a filler seated in the gap beside a perpendicular corner cabinet. */
+export const CORNER_GAP_FILLER_REASON_PREFIX = "Filler in the gap beside the corner cabinet (Tom, Dec 20 2026";
+
 /** A filler end counts as touching a room wall within this many inches. */
 export const EXPOSED_END_WALL_TOUCH_IN = 0.6;
 
@@ -134,6 +137,10 @@ export function fillersOnExposedEnds(
   for (const item of placed) {
     if (!isFillerItem(item) || isPanelItem(item)) continue;
     if (isProtectedCornerFiller(item, placed, room)) continue;
+    // Seated by fillGapsBesidePerpendicularCornerCabinet against the face of a corner cabinet on the
+    // perpendicular wall (Tom, Dec 20 2026: "FILLER MUST PUT IN THE GAP"). That face is its seat, so it is
+    // a corner board, not a run-end filler facing nothing.
+    if (String(item.autoPlacedReason ?? "").startsWith(CORNER_GAP_FILLER_REASON_PREFIX)) continue;
     if (item.placement !== "base" && item.placement !== "wall" && item.placement !== "tall") continue;
     if (item.islandFace) {
       if (islandEndExposed(item, placed)) found.push({ filler: item, side: "island-end", wallId: null });

@@ -129,7 +129,7 @@ import {
 import { exposedPanelTypeForCatalog } from "./exposedSidePanels";
 import { buildAnchoredRefrigeratorBay } from "./autoDesignRefrigeratorAnchor";
 import { dropFullHeightWhenNothingTallBeside, normalizeContinuousVerticalFillers } from "./verticalFiller";
-import { blankRunGaps, enforceRangeFillerBanAndContinuousRuns, fillersTouchingRangeAssembly, MICROWAVE_GAP_NOTE_PREFIX } from "./autoDesignRangeRunGuard";
+import { blankRunGaps, enforceRangeFillerBanAndContinuousRuns, fillGapsBesidePerpendicularCornerCabinet, fillersTouchingRangeAssembly, MICROWAVE_GAP_NOTE_PREFIX } from "./autoDesignRangeRunGuard";
 import {
   autoDesignPeninsulaAttachment,
   buildAutoDesignPeninsula,
@@ -3143,6 +3143,16 @@ function runAutoDesignLayoutOnce(rawArgs: {
     if (guard.changed && !hasPreference(input.intake, "budget-friendly")) working = guard.placed;
     notes.push(...guard.notes.filter((note) => !notes.includes(note)));
     reviewFindings.push(...guard.findings);
+  }
+  // Tom, Dec 20 2026: "FILLER MUST PUT IN THE GAP" beside a 36 in lazy Susan / easy-reach corner seated on
+  // the perpendicular wall. After the range guard, so the flank re-plan is unchanged.
+  if (!budgetFriendly && !hasPreference(input.intake, "budget-friendly")) {
+    const cornerGaps = fillGapsBesidePerpendicularCornerCabinet({
+      placed: working, room, wallIds: runWalls, fillers: catalogFillers, fillerMaxIn: autoDesignFillerMaxIn(),
+      styleId: args.styleId, makeUid, wallLabelOf: (wallId) => wallNames[wallId] ?? null,
+    });
+    if (cornerGaps.changed) working = cornerGaps.placed;
+    notes.push(...cornerGaps.notes.filter((note) => !notes.includes(note)));
   }
   // Tom, voice, Dec 16 2026 (9:23 and 9:25 PM CT): at a refrigerator end panel the run is cabinet | 1/2" filler | panel |
   // 1/2" open clearance | refrigerator, on the base row and the upper row. Last, so no pass above re-tiles it away.
