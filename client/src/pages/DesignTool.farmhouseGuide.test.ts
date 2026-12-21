@@ -85,7 +85,7 @@ describe("a farmhouse sink base takes the regular sink-base path", () => {
     expect(placementBranch).not.toContain("placementDialog === \"fixture-pick\"");
     expect(placementBranch).not.toContain("setFixturePickOpen(true)");
     expect(placementBranch).not.toContain("} else if (isFarmSinkBasePaletteItem(finalCab)) {");
-    expect(source).toContain("sinksFittingExistingBase(autoDesignSinkProducts, base)");
+    expect(source).toContain("sinksForCabinetAttributes(autoDesignSinkProducts, base, roomType)");
   });
 
   it("is recognised as a sink base by the bathroom path", () => {

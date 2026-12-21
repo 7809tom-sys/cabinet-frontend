@@ -38,6 +38,7 @@ import {
 } from "@shared/catalogCategorySpelling";
 import {
   PlacedCabinet,
+  type SinkFixture,
   type CabinetHardwarePosition,
   hasDoorSwing,
   resolveSwing,
@@ -69,6 +70,8 @@ import { RollOutTrayPicker } from "@/components/design/RollOutTrayPicker";
 import { attributeAddOnTarget } from "@/components/design/BaseCabinetAddOnButtons";
 import { isBaseCabinetAttributeAddOnEligible, isDrawerBaseCabinet } from "@/lib/baseCabinetAttributeAddOns";
 import { CABINET_ATTRIBUTES_DIALOG_CLASS } from "@/lib/cabinetAttributesDialogLayout";
+import { CabinetAttributeSinkFaucet } from "@/components/design/CabinetAttributeSinkFaucet";
+import type { SinkBaseFaucetRow, SinkBaseSinkRow } from "@/lib/sinkBaseSelection";
 import { cabinetEditConfigLink } from "@/lib/cabinetEditConfigLink";
 import { masterTracProduct, MASTERTRAC_PRICE_DATE } from "@/lib/closet";
 import { trpc } from "@/lib/trpc";
@@ -436,6 +439,15 @@ export interface CabinetAttributesDialogProps {
   onSetRolloutQty: (uid: string, qty: number) => void;
   /** Opens the existing sink and faucet picker for this cabinet. */
   onAddSinkAndFaucet?: (uid: string) => void;
+  roomType?: string | null;
+  attributeSinkProducts?: readonly SinkBaseSinkRow[];
+  attributeFaucetProducts?: readonly SinkBaseFaucetRow[];
+  attributeCurrentSink?: SinkFixture | null;
+  attributeSinkCatalogLoading?: boolean;
+  onSelectAttributeSink?: (productId: number) => void;
+  onSelectAttributeFaucet?: (productId: number) => void;
+  onRemoveAttributeSink?: () => void;
+  onRemoveAttributeFaucet?: () => void;
   // Glass door upgrade toggle
   onSetGlassDoor: (uid: string, glassDoor: boolean) => void;
   onSetDecorativeEnd: (uid: string, treatment: "none" | "left" | "right" | "both") => void;
@@ -639,6 +651,15 @@ export function CabinetAttributesDialog({
 	  pricingTier,
   onSetRolloutQty,
   onAddSinkAndFaucet,
+  roomType = "kitchen",
+  attributeSinkProducts = [],
+  attributeFaucetProducts = [],
+  attributeCurrentSink = null,
+  attributeSinkCatalogLoading = false,
+  onSelectAttributeSink,
+  onSelectAttributeFaucet,
+  onRemoveAttributeSink,
+  onRemoveAttributeFaucet,
   onSetGlassDoor,
   onSetDecorativeEnd,
   glassDoorAvailable,
@@ -788,7 +809,7 @@ export function CabinetAttributesDialog({
           )}
         </DialogHeader>
 
-        <div className="space-y-2">
+        <div className="min-w-0 max-w-full space-y-2 overflow-x-hidden">
           {/* Dimensions */}
           <section className="space-y-1">
             <div className="flex items-center justify-between">
@@ -992,17 +1013,31 @@ export function CabinetAttributesDialog({
               pricingTier={pricingTier}
               qty={cabinet.rolloutQty ?? 0}
               onSetQty={(q) => onSetRolloutQty(uid, q)}
-              onAddSinkAndFaucet={onAddSinkAndFaucet}
             />
           )}
 
-          <details data-testid="cabinet-attributes-more-options" className="group rounded-lg border border-border bg-muted/15">
+          {onSelectAttributeSink && onSelectAttributeFaucet && onRemoveAttributeSink && onRemoveAttributeFaucet && (
+            <CabinetAttributeSinkFaucet
+              cabinet={cabinet}
+              roomType={roomType}
+              sinkProducts={attributeSinkProducts}
+              faucetProducts={attributeFaucetProducts}
+              currentSink={attributeCurrentSink}
+              loading={attributeSinkCatalogLoading}
+              onSelectSink={onSelectAttributeSink}
+              onSelectFaucet={onSelectAttributeFaucet}
+              onRemoveSink={onRemoveAttributeSink}
+              onRemoveFaucet={onRemoveAttributeFaucet}
+            />
+          )}
+
+          <details data-testid="cabinet-attributes-more-options" className="group min-w-0 max-w-full overflow-x-hidden rounded-lg border border-border bg-muted/15">
             <Tooltip>
               <TooltipTrigger asChild>
-                <summary aria-label="Open optional cabinet settings" className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                  <span>More cabinet options</span>
-                  <span className="text-[11px] font-normal text-muted-foreground group-open:hidden">Placement, finish &amp; specialty settings</span>
-                  <span className="hidden text-[11px] font-normal text-muted-foreground group-open:inline">Hide optional settings</span>
+                <summary aria-label="Open optional cabinet settings" className="flex min-w-0 cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 break-words">More cabinet options</span>
+                  <span className="min-w-0 break-words text-[11px] font-normal text-muted-foreground group-open:hidden">Placement, finish &amp; specialty settings</span>
+                  <span className="hidden min-w-0 break-words text-[11px] font-normal text-muted-foreground group-open:inline">Hide optional settings</span>
                 </summary>
               </TooltipTrigger>
               <TooltipContent>Open optional placement, finish, and specialty settings.</TooltipContent>

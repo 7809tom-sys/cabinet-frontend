@@ -1009,7 +1009,9 @@ export function verifiedPelicanSinkFitsCabinet(profile: VerifiedPelicanSinkProfi
  * plan footprint may swap width/depth, but that must never turn an FSB-36 into
  * a 24-inch opening during a sink compatibility check.
  */
-export function sinkBaseOpeningWidthIn(base?: { width?: number | null }): number {
+export function sinkBaseOpeningWidthIn(base?: { width?: number | null; nominalWidth?: number | null }): number {
+  const nominal = Number(base?.nominalWidth ?? 0);
+  if (Number.isFinite(nominal) && nominal > 0) return nominal;
   const width = Number(base?.width ?? 0);
   return Number.isFinite(width) && width > 0 ? width : 0;
 }

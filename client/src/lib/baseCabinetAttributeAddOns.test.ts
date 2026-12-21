@@ -247,7 +247,7 @@ describe("tray matching and sink placement for an eligible base", () => {
     expect(farm.sink.apronFront).toBe(true);
   });
 
-  it("still refuses a drawer base and a base under 21 inches", () => {
+  it("still refuses a drawer base, and places a fitting compact sink on an 18 inch straight base", () => {
     const drawer = {
       uid: "db24",
       cabinetId: 25,
@@ -273,13 +273,22 @@ describe("tray matching and sink placement for an eligible base", () => {
     expect(refused.ok).toBe(false);
 
     const narrow = { ...drawer, uid: "b18", masterCode: "B18", description: '18" Base Cabinet', subCategory: "Base", width: 18 } as PlacedCabinet;
-    const tooSmall = placeSinkOnBase({
+    const compact = placeSinkOnBase({
       base: narrow,
       room: DEFAULT_ROOM,
       roomType: "kitchen",
       product: { id: 9104, pelicanCode: "PL-HA104 R0 16G", name: "PL-HA104" },
       faucet: null,
     });
-    expect(tooSmall.ok).toBe(false);
+    expect(compact.ok).toBe(true);
+
+    const tooWide = placeSinkOnBase({
+      base: narrow,
+      room: DEFAULT_ROOM,
+      roomType: "kitchen",
+      product: { id: 9108, pelicanCode: "PL-HA108 R0 16G", name: "PL-HA108" },
+      faucet: null,
+    });
+    expect(tooWide.ok).toBe(false);
   });
 });

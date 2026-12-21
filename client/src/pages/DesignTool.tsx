@@ -142,6 +142,15 @@ import {
   sinkFamilyForBase,
   sinkRowFitsBase,
 } from "@/lib/sinkBaseSelection";
+import {
+  applyAttributeFaucet,
+  applyAttributeSink,
+  cabinetCanHostAttributeSink,
+  faucetsForCabinetAttributes,
+  removeAttributeFaucet,
+  removeAttributeSinkCabinetPatch,
+  sinksForCabinetAttributes,
+} from "@/lib/attributeSinkFaucet";
 import { mergeBathroomFaucetRows } from "@/lib/bathroomFixtureCatalog";
 import { cabinetFixtureRemoval, planSupportsCountertop, surfaceIdsToDropWithFixtures } from "@/lib/bathroomVanityRemoval";
 import { bottomGridsForSink } from "@/lib/sinkBottomGrid";
@@ -347,7 +356,7 @@ import { clampSinkDragForFaucet, raiseWindowsForDeckFaucet, type FaucetWindowCle
 import { dropDuplicateAutoWindows, moveWindowsWithWallTops } from "@/lib/windowOpenings";
 import { useTransientNotice } from "@/components/design/useTransientNotice";
 import { autoDesignSinkWindow, windowOverlapsReservation } from "@/lib/autoDesignSinkWindow";
-import { catalogSinkInstallation, isAutoDesignSinkProduct, planAutoDesignSinkPlacement, sinkBasePairing, sinksFittingExistingBase, type AutoDesignSinkProduct } from "@/lib/autoDesignSink";
+import { catalogSinkInstallation, isAutoDesignSinkProduct, planAutoDesignSinkPlacement, sinkBasePairing, type AutoDesignSinkProduct } from "@/lib/autoDesignSink";
 import { postBuildFixturePrompts, productFromOpeningPick, savedSinkLabel, withPreBuildFaucet, withPreBuildSink } from "@/lib/autoDesignOpeningFixturePick";
 import { dialogAfterFixturePick, followUpAfterCabinetStyle, initialDesignerPopup, popupsForRestoredDraft, shouldPromptFixturePick, sinkBasePlacementDialog, sinkFlowCoversSelectedCabinetSheet } from "@/lib/designerStartPopups";
 import { applySinkFlankingWallHinges } from "@/lib/designerFaceRules";
@@ -12460,7 +12469,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Auto-Design faucet picker. Same catalog the Products page and the Designer
   // surfaces picker already use: pelican.byCategory (Sinks & Faucets / Faucets)
   // plus surfaces.recommended role "faucet". No local product list.
-  const autoDesignFaucetCatalogEnabled = sinkAttrOpen || faucetAttrOpen || (autoDesignAvailable && (
+  const cabinetAttributeSinkCatalogEnabled = Boolean(selectedUid);
+  const autoDesignFaucetCatalogEnabled = sinkAttrOpen || faucetAttrOpen || cabinetAttributeSinkCatalogEnabled || (autoDesignAvailable && (
     autoDesignOpen
     || autoDesignCornerStage != null
     || autoDesignFaucetPrompt != null
@@ -12728,7 +12738,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Sink catalog for the auto-designer pop-up. Same Pelican source the Products
   // page and the sink-base chooser already read: pelican.byCategory
   // (Sinks & Faucets / Sinks) plus the recommended sink role. No local list.
-  const autoDesignSinkCatalogEnabled = sinkAttrOpen || (autoDesignAvailable && (
+  const autoDesignSinkCatalogEnabled = sinkAttrOpen || cabinetAttributeSinkCatalogEnabled || (autoDesignAvailable && (
     autoDesignOpen
     || autoDesignCornerStage != null
     || autoDesignSinkPrompt != null
@@ -12800,9 +12810,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     [attributeSink, placed],
   );
   const attributeSinkChoices = useMemo(() => {
-    const fitting = attributeSinkBase ? sinksFittingExistingBase(autoDesignSinkProducts, attributeSinkBase) : autoDesignSinkProducts;
-    return fitting.length > 0 ? fitting : autoDesignSinkProducts;
-  }, [attributeSinkBase, autoDesignSinkProducts]);
+    if (!attributeSinkBase) return autoDesignSinkProducts;
+    return sinksForCabinetAttributes(autoDesignSinkProducts, attributeSinkBase, roomType);
+  }, [attributeSinkBase, autoDesignSinkProducts, roomType]);
   const attributeFaucetChoices = useMemo(() => {
     const vanity = sinkFamilyForBase(attributeSinkBase, roomType) === "vanity" || attributeSink?.bathroomVanitySink === true;
     const vanityFaucets = autoDesignFaucetProducts.filter((product) => isVerifiedPelicanVanityFaucet(product.pelicanCode) || /vanity|bathroom faucet/i.test(product.name));
@@ -16304,13 +16314,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  // Set 0–5 roll-out trays inside the exact eligible cabinet. The matching
 	  // same-line RS shelf is resolved by the picker and flows into BOM/cart lines.
   const openSinkAndFaucetPicker = useCallback((uid: string) => {
-    fixturePickPromptedUidsRef.current.add(uid);
-    fixturePickTargetUidRef.current = uid;
+    setSelectedUid(uid);
+    setAttrUid(uid);
+    setAttrOpen(true);
+    setCabEditSheetOpen(false);
+    setSinkBaseDialog(null);
     setFixturePickOpen(false);
-    setFixturePickStep("sink");
-    setRangeTopStep("choose");
-    setSinkBaseDialog({ cabinetUid: uid });
-    setAttrOpen(false);
   }, []);
 	  const setRolloutQtyFor = useCallback((uid: string, qty: number) => {
 	    const normalizedQty = normalizedRollOutTrayQty(qty);
@@ -25505,9 +25514,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          step={fixturePickStep}
 	          sinkProducts={(() => {
 	            const base = placed.find((cabinet) => cabinet.uid === fixturePickTargetUidRef.current);
-	            return base && isSinkBaseCabinet(base)
-	              ? sinksFittingExistingBase(autoDesignSinkProducts, base)
-	              : [];
+            return base && cabinetCanHostAttributeSink(base)
+              ? sinksForCabinetAttributes(autoDesignSinkProducts, base, roomType)
+              : [];
 	          })()}
 	          faucetProducts={autoDesignFaucetProducts}
 	          loading={autoDesignSinkCatalogLoading || autoDesignFaucetCatalogLoading}
@@ -25956,6 +25965,90 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        pricingTier={DESIGN_TIER_TO_SHARED[tier]}
 	        onSetRolloutQty={setRolloutQtyFor}
 	        onAddSinkAndFaucet={openSinkAndFaucetPicker}
+        roomType={roomType}
+        attributeSinkProducts={autoDesignSinkProducts}
+        attributeFaucetProducts={faucetsForCabinetAttributes(
+          autoDesignFaucetProducts,
+          attrUid ? placed.find((cabinet) => cabinet.uid === attrUid) ?? null : null,
+          roomType,
+        )}
+        attributeCurrentSink={(() => {
+          const cabinet = attrUid ? placed.find((item) => item.uid === attrUid) ?? null : null;
+          return cabinet ? sinks.find((sink) => fixtureBelongsToCabinet(sink, cabinet)) ?? null : null;
+        })()}
+        attributeSinkCatalogLoading={autoDesignSinkCatalogLoading || autoDesignFaucetCatalogLoading}
+        onSelectAttributeSink={(productId) => {
+          const cabinet = attrUid ? placedRef.current.find((item) => item.uid === attrUid) ?? null : null;
+          const product = autoDesignSinkProductsRef.current.find((candidate) => candidate.id === productId) ?? null;
+          if (!cabinet || !product) return;
+          const existing = sinksRef.current.find((sink) => fixtureBelongsToCabinet(sink, cabinet)) ?? null;
+          const faucet = existing && !existing.faucetRemoved && existing.pelicanFaucetProductId != null
+            ? autoDesignFaucetProductsRef.current.find((candidate) => candidate.id === existing.pelicanFaucetProductId) ?? null
+            : null;
+          const placedSink = applyAttributeSink({ cabinet, room, roomType, product, faucet, existingSink: existing });
+          if (!placedSink.ok) {
+            toast.error(placedSink.reason);
+            return;
+          }
+          setSinks((current) => [...current.filter((sink) => !fixtureBelongsToCabinet(sink, cabinet)), placedSink.sink]);
+          setSelectedSinkUid(placedSink.sink.uid);
+          setCabAttr(cabinet.uid, placedSink.cabinetPatch);
+          setSelectedSurfaces((previous) => previous.some((surface) => surface.id === product.id) ? previous : [...previous, {
+            id: product.id,
+            pelicanCode: product.pelicanCode ?? null,
+            slug: product.name,
+            name: product.name,
+            category: product.category ?? "Sinks & Faucets",
+            subCategory: product.subCategory ?? "Sinks",
+            size: product.size ?? null,
+            imageUrl: product.imageUrl ?? null,
+            sellPrice: product.sellPrice ?? null,
+          }]);
+          setCountertop(true);
+        }}
+        onSelectAttributeFaucet={(productId) => {
+          const cabinet = attrUid ? placedRef.current.find((item) => item.uid === attrUid) ?? null : null;
+          const product = autoDesignFaucetProductsRef.current.find((candidate) => candidate.id === productId) ?? null;
+          const sink = cabinet ? sinksRef.current.find((item) => fixtureBelongsToCabinet(item, cabinet)) ?? null : null;
+          if (!cabinet || !product) return;
+          if (!sink) {
+            toast.info("Choose a sink first, then pick a faucet.");
+            return;
+          }
+          const placedFaucet = applyAttributeFaucet({ sink, faucet: product });
+          if (!placedFaucet.ok) return;
+          setSinks((current) => current.map((item) => item.uid === sink.uid ? placedFaucet.sink : item));
+          setCabAttr(cabinet.uid, placedFaucet.cabinetPatch);
+          setSelectedSurfaces((previous) => previous.some((surface) => surface.id === product.id) ? previous : [...previous, {
+            id: product.id,
+            pelicanCode: product.pelicanCode ?? null,
+            slug: product.name,
+            name: product.name,
+            category: product.category ?? "Sinks & Faucets",
+            subCategory: product.subCategory ?? "Faucets",
+            size: product.size ?? null,
+            imageUrl: product.imageUrl ?? null,
+            sellPrice: product.sellPrice ?? null,
+          }]);
+        }}
+        onRemoveAttributeSink={() => {
+          const cabinet = attrUid ? placedRef.current.find((item) => item.uid === attrUid) ?? null : null;
+          if (!cabinet) return;
+          deleteAttachedSinkFixtures(cabinet);
+          setCabAttr(cabinet.uid, removeAttributeSinkCabinetPatch());
+        }}
+        onRemoveAttributeFaucet={() => {
+          const cabinet = attrUid ? placedRef.current.find((item) => item.uid === attrUid) ?? null : null;
+          const sink = cabinet ? sinksRef.current.find((item) => fixtureBelongsToCabinet(item, cabinet)) ?? null : null;
+          if (!cabinet || !sink) return;
+          const cleared = removeAttributeFaucet(sink);
+          setSinks((current) => current.map((item) => item.uid === sink.uid ? cleared.sink : item));
+          setCabAttr(cabinet.uid, cleared.cabinetPatch);
+          if (sink.pelicanFaucetProductId != null) {
+            const faucetId = sink.pelicanFaucetProductId;
+            setSelectedSurfaces((previous) => previous.filter((surface) => surface.id !== faucetId || sinksRef.current.some((other) => other.uid !== sink.uid && other.pelicanFaucetProductId === faucetId && !other.faucetRemoved)));
+          }
+        }}
         onSetGlassDoor={setGlassDoorFor}
         onSetDecorativeEnd={(uid, treatment) => setCabAttr(uid, { decorativeEnd: treatment })}
         glassDoorAvailable={glassDoorAvailableForAttr}
