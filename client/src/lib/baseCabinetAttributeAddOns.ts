@@ -151,6 +151,12 @@ export function isCornerBaseCabinet(cabinet: {
 
 /** True for the bases that show Add roll-out tray and Add sink & faucet. */
 export function isBaseCabinetAttributeAddOnEligible(cabinet: BaseCabinetAddOnTarget): boolean {
+  return isStraightBaseSinkHost(cabinet)
+    && cabinetNominalWidthIn(cabinet) + 1e-9 >= MIN_BASE_ATTRIBUTE_ADDON_WIDTH_IN;
+}
+
+/** Straight door bases that can take a sink from Attributes, including narrow widths. */
+export function isStraightBaseSinkHost(cabinet: BaseCabinetAddOnTarget): boolean {
   const placement = (cabinet.placement ?? "").toLowerCase();
   if (placement !== "base") return false;
   if (isDrawerBaseCabinet(cabinet)) return false;
@@ -159,7 +165,7 @@ export function isBaseCabinetAttributeAddOnEligible(cabinet: BaseCabinetAddOnTar
   if (/^(?:UNIV-ROT|RS-?\d|ROT-?\d|RO-?\d)/.test(code)) return false;
   const kind = `${cabinet.category ?? ""} ${cabinet.subCategory ?? ""}`.toLowerCase();
   if (/\bfiller\b|\bpanel\b|\bskin\b|moulding|molding/.test(kind)) return false;
-  return cabinetNominalWidthIn(cabinet) + 1e-9 >= MIN_BASE_ATTRIBUTE_ADDON_WIDTH_IN;
+  return cabinetNominalWidthIn(cabinet) > 0;
 }
 
 export function traySourceCode(row: CatalogTraySource): string {

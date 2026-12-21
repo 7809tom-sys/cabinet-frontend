@@ -44,7 +44,7 @@ import {
 } from "./bathroomVanityCatalog";
 import { isAutoFilledFaucet, withDefaultFaucet } from "./autoDesignFaucet";
 import { DEFAULT_VANITY_BASIN_SKU, resolveSinkFinish } from "./bathroomSinkFinish";
-import { isBaseCabinetAttributeAddOnEligible } from "./baseCabinetAttributeAddOns";
+import { isBaseCabinetAttributeAddOnEligible, isStraightBaseSinkHost } from "./baseCabinetAttributeAddOns";
 
 export type SinkFamily = "vanity" | "farmhouse" | "standard";
 export type FaucetFamily = "vanity" | "kitchen";
@@ -52,6 +52,7 @@ export type FaucetFamily = "vanity" | "kitchen";
 type SinkBaseIdentity = Pick<PlacedCabinet, "masterCode" | "description" | "subCategory" | "category"> & {
   placement?: string | null;
   width?: number | string | null;
+  nominalWidth?: number | string | null;
   depth?: number | string | null;
 };
 
@@ -118,7 +119,10 @@ export function sinkRowFitsBase(row: SinkBaseSinkRow, base: SinkBaseIdentity | n
   const family = sinkFamilyForBase(base, roomType);
   const describedAsFarm = /farm(?:house)?|apron[-\s]?front/i.test(`${row.name ?? ""} ${row.description ?? ""}`);
   if (!profile) return family === "farmhouse" && describedAsFarm;
-  const openingWidthIn = sinkBaseOpeningWidthIn({ width: Number(base.width ?? 0) });
+  const openingWidthIn = sinkBaseOpeningWidthIn({
+    width: Number(base.width ?? 0),
+    nominalWidth: base.nominalWidth == null ? null : Number(base.nominalWidth),
+  });
   if (!verifiedPelicanSinkFitsCabinet(profile, openingWidthIn)) return false;
   switch (family) {
     case "vanity":
@@ -236,7 +240,7 @@ export function placeSinkOnBase(input: {
   const { base, room, product, faucet } = input;
   if (!base || base.placement !== "base") return { ok: false, reason: "Select a sink base first." };
   const sinkBase = isSinkBaseCabinet(base);
-  const attributeAddOnBase = isBaseCabinetAttributeAddOnEligible({
+  const sinkHostTarget = {
     placement: base.placement,
     category: base.category,
     subCategory: base.subCategory,
@@ -247,7 +251,8 @@ export function placeSinkOnBase(input: {
     nominalWidth: base.nominalWidth ?? null,
     width: typeof base.width === "number" ? base.width : Number(base.width),
     height: typeof base.height === "number" ? base.height : Number(base.height),
-  });
+  };
+  const attributeAddOnBase = isBaseCabinetAttributeAddOnEligible(sinkHostTarget) || isStraightBaseSinkHost(sinkHostTarget);
   if (!sinkBase && !attributeAddOnBase) return { ok: false, reason: `${base.masterCode} is not a sink base.` };
   const family = sinkFamilyForBase(base, input.roomType);
 

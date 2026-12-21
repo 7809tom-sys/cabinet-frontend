@@ -38,6 +38,7 @@ import {
 } from "@shared/catalogCategorySpelling";
 import {
   PlacedCabinet,
+  type SinkFixture,
   type CabinetHardwarePosition,
   hasDoorSwing,
   resolveSwing,
@@ -69,6 +70,8 @@ import { RollOutTrayPicker } from "@/components/design/RollOutTrayPicker";
 import { attributeAddOnTarget } from "@/components/design/BaseCabinetAddOnButtons";
 import { isBaseCabinetAttributeAddOnEligible, isDrawerBaseCabinet } from "@/lib/baseCabinetAttributeAddOns";
 import { CABINET_ATTRIBUTES_DIALOG_CLASS } from "@/lib/cabinetAttributesDialogLayout";
+import { CabinetAttributeSinkFaucet } from "@/components/design/CabinetAttributeSinkFaucet";
+import type { SinkBaseFaucetRow, SinkBaseSinkRow } from "@/lib/sinkBaseSelection";
 import { cabinetEditConfigLink } from "@/lib/cabinetEditConfigLink";
 import { masterTracProduct, MASTERTRAC_PRICE_DATE } from "@/lib/closet";
 import { trpc } from "@/lib/trpc";
@@ -436,6 +439,15 @@ export interface CabinetAttributesDialogProps {
   onSetRolloutQty: (uid: string, qty: number) => void;
   /** Opens the existing sink and faucet picker for this cabinet. */
   onAddSinkAndFaucet?: (uid: string) => void;
+  roomType?: string | null;
+  attributeSinkProducts?: readonly SinkBaseSinkRow[];
+  attributeFaucetProducts?: readonly SinkBaseFaucetRow[];
+  attributeCurrentSink?: SinkFixture | null;
+  attributeSinkCatalogLoading?: boolean;
+  onSelectAttributeSink?: (productId: number) => void;
+  onSelectAttributeFaucet?: (productId: number) => void;
+  onRemoveAttributeSink?: () => void;
+  onRemoveAttributeFaucet?: () => void;
   // Glass door upgrade toggle
   onSetGlassDoor: (uid: string, glassDoor: boolean) => void;
   onSetDecorativeEnd: (uid: string, treatment: "none" | "left" | "right" | "both") => void;
@@ -639,6 +651,15 @@ export function CabinetAttributesDialog({
 	  pricingTier,
   onSetRolloutQty,
   onAddSinkAndFaucet,
+  roomType = "kitchen",
+  attributeSinkProducts = [],
+  attributeFaucetProducts = [],
+  attributeCurrentSink = null,
+  attributeSinkCatalogLoading = false,
+  onSelectAttributeSink,
+  onSelectAttributeFaucet,
+  onRemoveAttributeSink,
+  onRemoveAttributeFaucet,
   onSetGlassDoor,
   onSetDecorativeEnd,
   glassDoorAvailable,
@@ -992,7 +1013,21 @@ export function CabinetAttributesDialog({
               pricingTier={pricingTier}
               qty={cabinet.rolloutQty ?? 0}
               onSetQty={(q) => onSetRolloutQty(uid, q)}
-              onAddSinkAndFaucet={onAddSinkAndFaucet}
+            />
+          )}
+
+          {onSelectAttributeSink && onSelectAttributeFaucet && onRemoveAttributeSink && onRemoveAttributeFaucet && (
+            <CabinetAttributeSinkFaucet
+              cabinet={cabinet}
+              roomType={roomType}
+              sinkProducts={attributeSinkProducts}
+              faucetProducts={attributeFaucetProducts}
+              currentSink={attributeCurrentSink}
+              loading={attributeSinkCatalogLoading}
+              onSelectSink={onSelectAttributeSink}
+              onSelectFaucet={onSelectAttributeFaucet}
+              onRemoveSink={onRemoveAttributeSink}
+              onRemoveFaucet={onRemoveAttributeFaucet}
             />
           )}
 
