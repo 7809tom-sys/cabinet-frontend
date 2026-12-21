@@ -31,8 +31,8 @@ const pick = (trigger: string, option: string | RegExp) => {
   fireEvent.click(screen.getByRole("option", { name: option }));
 };
 
-function submitted(onBuild: ReturnType<typeof vi.fn>): AutoDesignInputs {
-  fireEvent.click(screen.getByTestId("intake-construction-new"));
+function submitted(onBuild: ReturnType<typeof vi.fn>, construction: "new" | "old" = "new"): AutoDesignInputs {
+  fireEvent.click(screen.getByTestId(`intake-construction-${construction}`));
   fireEvent.click(screen.getByTestId("auto-design-build-submit"));
   expect(onBuild).toHaveBeenCalled();
   return onBuild.mock.calls.at(-1)![0] as AutoDesignInputs;
@@ -73,7 +73,8 @@ describe("AutoDesignDialog starting centers", () => {
     pick("Layout type", "L-shape");
     pick("Sink base size", "SB42 · 42″");
     expect(centerInput("Sink base").value).toBe("40");
-    const input = submitted(onBuild);
+    // Typed placements are honored for old construction; new construction places freely.
+    const input = submitted(onBuild, "old");
     expect(input.sink).toEqual({ wallLabel: "Wall 1", centerOffsetIn: 40 });
     expect(input.refrigeratorWidthIn).toBe(42);
     // The range and refrigerator moved around the typed sink base (and its dishwasher).
@@ -90,7 +91,7 @@ describe("AutoDesignDialog starting centers", () => {
     render(<AutoDesignDialog open onOpenChange={vi.fn()} onBuild={onBuild} room={DEFAULT_ROOM} wallCount={4} />);
     pick("Range / stove — place on wall", /^Wall 3/);
     pick("Layout type", "Galley");
-    const input = submitted(onBuild);
+    const input = submitted(onBuild, "old");
     expect(input.stove?.wallLabel).toBe("Wall 3");
     expect(input.stove?.centerOffsetIn).toBe(18);
   });

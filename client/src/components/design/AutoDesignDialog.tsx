@@ -129,6 +129,25 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
   const [intake, setIntake] = useState<AutoDesignIntake>(() => emptyAutoDesignIntake());
   const [submitError, setSubmitError] = useState<string | null>(null);
   const ovenCabinetChosen = tallPickIncludesOvenCabinet(selectedTallSummary);
+  // Tom, Dec 21 2026: new construction can put utilities anywhere, so the
+  // appliance wall / center questions are skipped and Auto-Design places them.
+  const newConstruction = intake.construction === "new";
+  const changeIntake = (next: AutoDesignIntake) => {
+    // Switching to new construction forgets any typed appliance walls/centers,
+    // so earlier placements never pin a utility the designer may move freely.
+    if (next.construction === "new" && intake.construction !== "new") {
+      setEdited({ sink: false, stove: false, dishwasher: false, refrigerator: false });
+      setValues((current) => ({ ...current, dishwasher: { ...current.dishwasher, centerOffsetIn: "" } }));
+    }
+    setIntake(next);
+  };
+  const placedMeasurement = (field: "sink" | "stove" | "refrigerator") => {
+    if (newConstruction) {
+      const start = startingCenters[field];
+      if (start) return { wallLabel: start.wallLabel, centerOffsetIn: start.centerOffsetIn };
+    }
+    return measurement(field);
+  };
   const islandCooktopChosen = resolvedIslandCooktop(intake, ovenCabinetChosen);
 
   useEffect(() => {
@@ -245,19 +264,19 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
       originCorner,
       runDirection,
       wallCabinetHeightIn: wallCabinetHeight,
-      sink: measurement("sink"),
+      sink: placedMeasurement("sink"),
       sinkBaseWidthIn: sinkBaseWidth,
       sinkBaseKind,
-      stove: omitted.stove || islandCooktopChosen ? null : measurement("stove"),
-      dishwasher: noDishwasher ? null : optionalMeasurement("dishwasher"),
+      stove: omitted.stove || islandCooktopChosen ? null : placedMeasurement("stove"),
+      dishwasher: noDishwasher || newConstruction ? null : optionalMeasurement("dishwasher"),
       skipDishwasher: noDishwasher,
       dishwasherSide: noDishwasher ? "none" : dishwasherSide,
-      refrigerator: omitted.refrigerator ? null : measurement("refrigerator"),
+      refrigerator: omitted.refrigerator ? null : placedMeasurement("refrigerator"),
       refrigeratorWidthIn: refrigeratorWidth,
       refrigeratorPanels: "both",
       refrigeratorEnclosure: "cabinet-above",
       sinkWindowCenter: windowAboveSink
-        ? { wallLabel: values.sink.wallLabel, centerOffsetIn: Number(values.sink.centerOffsetIn) }
+        ? placedMeasurement("sink")
         : null,
       overRangeAnswer,
       kitchenUsage: kitchenUses.length
@@ -281,7 +300,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
 	          </DialogDescription>
 	        </DialogHeader>
 	        <div className="grid gap-4">
-	          <AutoDesignIntakeSection intake={intake} onChange={setIntake} ovenCabinetChosen={ovenCabinetChosen} />
+	          <AutoDesignIntakeSection intake={intake} onChange={changeIntake} ovenCabinetChosen={ovenCabinetChosen} />
 	          {onLoadSixWallTrainingRoom && (
 	            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50/70 p-3">
 	              <div className="min-w-0 text-xs leading-relaxed text-slate-700">
@@ -328,7 +347,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
 
               <div data-testid="auto-design-floor-plan-wall-key" className="rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-xs text-slate-700">
                 <p className="font-semibold text-slate-900">Wall widths for this setup</p>
-                <p className="mt-1 leading-relaxed">Each width follows the current room and this starting corner and direction. Place each appliance at the center measurement you want along that wall.</p>
+                <p className="mt-1 leading-relaxed">Each width follows the current room and this starting corner and direction. {newConstruction ? "New construction: Auto-Design places each appliance." : "Place each appliance at the center measurement you want along that wall."}</p>
                 {wallWidths.length > 0 && (
                   <ul data-testid="auto-design-wall-widths" className="mt-2 grid gap-1 sm:grid-cols-2">
                     {wallWidths.map((row) => (
@@ -341,9 +360,11 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
                 <p className="mt-2 leading-relaxed">Colored Wall 1–6 markers are shown on the Floor Plan. The matching small dot marks the corner where that wall’s center measurements begin.</p>
               </div>
 
-	          <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground">
+	          {!newConstruction && (
+          <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground">
             Choose from up to six real room walls for each appliance. The measurement is that item’s center from the selected wall’s labeled starting corner; raw X/Y floor coordinates are never used. The sink base remains required; choose Do not add for a range, dishwasher, or refrigerator you do not want in this build.
           </div>
+          )}
           <div className="rounded-lg border bg-muted/20 p-3 text-sm" data-testid="auto-design-build-order">
             <p className="font-semibold">Build order</p>
             <p>1. Measured appliances and sink base. 2. Place the required corner cabinets automatically before any other cabinets on those walls. 3. Fill remaining runs with the largest practical regular base cabinets. 4. Place source-sized, aligned wall cabinets above.</p>
@@ -364,6 +385,38 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
             <p className="text-xs text-muted-foreground">Choose the source-priced upper-cabinet height for this kitchen: 30″, 36″, or 42″.</p>
           </div>
 
+          {newConstruction ? (
+          <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3" data-testid="auto-design-new-construction-appliances">
+            <p className="text-xs text-muted-foreground sm:col-span-3">
+              New construction: utilities can go anywhere, so Auto-Design places the sink base, range, dishwasher, and refrigerator. Choose any you do not want in this build.
+            </p>
+            <div className="space-y-1.5">
+              <Label>Range / stove</Label>
+              <Select value={omitted.stove ? "omit" : "add"} onValueChange={(value) => setOmitted((current) => ({ ...current, stove: value === "omit" }))}>
+                <SelectTrigger className="w-full min-w-0" aria-label="Range / stove in this build" data-testid="auto-design-new-construction-stove"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="add">Add Range / stove</SelectItem>
+                  <SelectItem value="omit">Do not add Range / stove</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Refrigerator</Label>
+              <Select value={omitted.refrigerator ? "omit" : "add"} onValueChange={(value) => setOmitted((current) => ({ ...current, refrigerator: value === "omit" }))}>
+                <SelectTrigger className="w-full min-w-0" aria-label="Refrigerator in this build" data-testid="auto-design-new-construction-refrigerator"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="add">Add Refrigerator</SelectItem>
+                  <SelectItem value="omit">Do not add Refrigerator</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <label htmlFor="auto-design-sink-window" className="flex items-center gap-2 text-sm font-medium sm:self-end sm:pb-2" data-testid="auto-design-sink-window-label">
+              <Checkbox id="auto-design-sink-window" checked={windowAboveSink} onCheckedChange={(checked) => setWindowAboveSink(checked === true)} aria-label="window" data-testid="auto-design-sink-window" />
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              window above sink
+            </label>
+          </div>
+          ) : (
           <div className="grid gap-2">
             <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,11rem)] items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>Appliance / fixture</span><span>Place on wall</span><span>Center from selected wall start (in.)</span>
@@ -412,6 +465,7 @@ export function AutoDesignDialog({ open, onOpenChange, onBuild, catalogLoading =
               </div>
             ))}
           </div>
+          )}
 
           <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
             <div className="space-y-1.5">
