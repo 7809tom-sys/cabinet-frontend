@@ -5267,6 +5267,9 @@ function threeDPlanRectsShareEdge(first: ThreeDPlanRect, second: ThreeDPlanRect,
   return (touchesVertically && yOverlap > toleranceIn) || (touchesHorizontally && xOverlap > toleranceIn);
 }
 
+/** How far a standard door or drawer front's outer face stands beyond the carcass, in scene feet. */
+const CABINET_FRONT_PROUD_FT = 0.056;
+
 /** A base filler cannot add a cabinet toe kick into a dishwasher opening. */
 export function threeDFittedFillerToeKickSuppressionUids(placed: PlacedCabinet[]): Set<string> {
   const dishwashers = placed.filter((cabinet) => (
@@ -6911,6 +6914,13 @@ export function addCabinet(
     || Boolean(surfaceTextures?.suppressFittedFillerToeKick);
 	  const installedFillerBoardDepth = Math.min(bodyDepth, 0.75 * INCH);
   const installedFillerFrontOffset = isFrontFlushFillerBoard ? bodyDepth / 2 - installedFillerBoardDepth / 2 : 0;
+  // Door and drawer fronts stand proud of the carcass. A straight filler must
+  // finish on that same plane, or it sits recessed behind its neighbors and
+  // reads as an empty slot. Mitered and transition pieces keep their own
+  // measured geometry.
+  const isStraightFiller = !isAngledTransitionFiller && !isMiteredWallFiller
+    && (isBaseFillerPiece || (isWall && isFillerItem({ masterCode: sku.masterCode, description: sku.description })));
+  const fillerFaceProud = isStraightFiller ? CABINET_FRONT_PROUD_FT : 0;
   const bottom = usesBaseFillerFaceElevation
     // Base cabinet catalog records can preserve either 0 or the historical
     // 4½-inch toe datum as mountBottom; in both cases their visible face begins
@@ -7731,13 +7741,15 @@ export function addCabinet(
 		        ? angledTransitionFillerPrismGeometry(transitionFootprint, bodyHeight)
 		        : isMiteredWallFiller
 		        ? miteredFillerPrismGeometry(bodyWidth, bodyHeight, fillerBodyDepth, sku.fillerMiteredEnd!)
-		        : new THREE.BoxGeometry(bodyWidth, bodyHeight, fillerBodyDepth),
+		        : new THREE.BoxGeometry(bodyWidth, bodyHeight, fillerBodyDepth + (isFrontFlushFillerBoard ? 0 : fillerFaceProud)),
 			      bodyMaterial,
 		    );
 		    // The front-miter pair arrives as an exact world-plan footprint in this
 		    // group's local frame. Do not apply the generic filler front shift a
 		    // second time or the board becomes a detached leg in front of the run.
-		    if (isFrontFlushFillerBoard && !isAngledTransitionFiller) body.position.z = installedFillerFrontOffset;
+		    if (isFrontFlushFillerBoard && !isAngledTransitionFiller) body.position.z = installedFillerFrontOffset + fillerFaceProud;
+		    // A full-depth wall filler grows forward only; its back stays on the wall.
+		    else if (isStraightFiller) body.position.z = fillerFaceProud / 2;
 		    body.userData = {
 		...(isRefrigeratorAppliance
         ? { refrigeratorNeutralShell: true, neutralApplianceSidesAndTop: true }
@@ -8459,7 +8471,7 @@ export function addCabinet(
   // or 0.052-ft door mesh inside the box. Seat the deepest supported front just
   // beyond the box plane, leaving a small deterministic clearance while keeping
   // its left/right edges constrained by the configured cabinet width below.
-  const faceDepth = bodyDepth / 2 + 0.052 / 2 + 0.004;
+  const faceDepth = bodyDepth / 2 + CABINET_FRONT_PROUD_FT - 0.052 / 2;
   // A verified Cabinet Config product visual carries the supplied cabinet's
   // actual front layout. Keep the measured 3D carcass behind it, but place the
   // provided visual on the visible face instead of inventing a generic panel.
