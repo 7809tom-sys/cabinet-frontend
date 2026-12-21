@@ -1,3 +1,4 @@
+import { formatCornerInches, obstaclesInLabelSpace, plannedAutoDesignRunWallIds, resolveTallUnitCenter, tallUnitCornerEnds } from "./autoDesignTallCornerClearance";
 import { applyBridgeAreaFillerRule, ensureBridgeHalfInchFillers, isBridgeHalfInchFiller, normalizeBridgeBoards } from "./bridgeHalfInchFillers";
 import { hasAefPrintedGeometry } from "@shared/aefFramelessGeometry";
 import { FRAMELESS_TOP_WALL_HEIGHT_IN } from "./framelessWallTopAlignment";
@@ -83,6 +84,7 @@ import { raiseWindowsForDeckFaucet } from "./faucetPlacement";
 import { ensureBlindCornerFlankCabinets } from "./autoDesignBlindCornerFlank";
 import { buildAutoDesignWallCabinets, catalogMatchingWallDesignHeight, enforceFortyTwoWallCabinets, resolveWallHeightClass, withoutNoGlassUppers, type AutoDesignUpperCorner } from "./autoDesignWallCabinets";
 import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRangeFill";
+import { clearCabinetsAboveRangeHoods, reviewRangeHoodClearSpan } from "./rangeHoodClearSpan";
 import { closeOverRangeMicrowaveSideGaps } from "./overRangeMicrowaveFiller";
 import { closeGapsBesideAppliancesAndTalls } from "./autoDesignApplianceGapFillers";
 import { placeSinkBridges } from "./autoDesignSinkBridge";
@@ -1181,9 +1183,52 @@ function runAutoDesignLayoutOnce(rawArgs: {
     });
   })();
   if (keepClear) notes.push(...keepClear.notes);
-  for (const anchor of plan.plan.anchors) {
+  // Tom, Dec 21 2026 (Tier 1): a measured refrigerator never stands in a 90° inside corner where a
+  // perpendicular cabinet run meets it (27" from the corner), nor within 3" of a bare 90° wall, so
+  // its doors can open (a bare 90° wall keeps the existing 3" wall-clearance filler pass). Try the mirrored offset from the opposite end first, then the nearest valid
+  // center. A refrigerator already on the plan is a fixed anchor and is never moved.
+  const cornerAnchorWallIds = plan.plan.anchors.flatMap((anchor) => {
+    const wall = wallLabelToEngineWallId(anchor.wallLabel, room, input.originCorner, input.runDirection);
+    return wall ? [wall.engineWallId] : [];
+  });
+  const cornerRunWallIds = plannedAutoDesignRunWallIds({
+    layoutType: input.layoutType, room, originCorner: input.originCorner, runDirection: input.runDirection,
+    anchorWallIds: cornerAnchorWallIds, placed: working,
+  });
+  const cornerAdjustedAnchors = plan.plan.anchors.map((anchor) => {
+    if (anchor.kind !== "refrigerator" || anchoredRefrigerator) return anchor;
+    const wall = wallLabelToEngineWallId(anchor.wallLabel, room, input.originCorner, input.runDirection);
+    if (!wall) return anchor;
+    const ends = tallUnitCornerEnds({ wallId: wall.engineWallId, room, runWallIds: cornerRunWallIds, placed: working, kind: "fridge" });
+    if (!ends.length) return anchor;
+    const obstacles = obstaclesInLabelSpace({ wallId: wall.engineWallId, room, startCorner: wall.startCorner, placed: working });
+    for (const other of plan.plan.anchors) {
+      if (other === anchor || other.wallLabel !== anchor.wallLabel) continue;
+      const otherWidth = other.kind === "sink" ? sinkBaseWidth : other.kind === "refrigerator" ? refrigeratorWidth
+        : dim((other.kind === "stove" ? applianceByKind.stove : applianceByKind.dishwasher)?.width, 24);
+      const otherCenter = other.kind === "dishwasher" && other.source === "adjacent-to-sink"
+        ? adjacentDishwasherCenterIn(input.sink.centerOffsetIn, sinkBaseWidth, otherWidth, input.dishwasherSide === "left" ? "left" : "right")
+        : other.centerOffsetIn;
+      obstacles.push({ start: otherCenter - otherWidth / 2, end: otherCenter + otherWidth / 2 });
+    }
+    const resolved = resolveTallUnitCenter({
+      centerOffsetIn: anchor.centerOffsetIn, widthIn: refrigeratorWidth, wallLengthIn: wall.frame.length,
+      startCorner: wall.startCorner, ends, obstacles, surroundIn: budgetFriendly ? 0 : 1.5,
+    });
+    if (!resolved.moved) {
+      if (resolved.impossible) notes.push(`${anchor.wallLabel}: the ${refrigeratorWidth}″ refrigerator entered at ${formatCornerInches(anchor.centerOffsetIn)}″ is too close to an inside corner for its doors to open, and no spot on this wall clears both corners. It was left at the entered measurement for review.`);
+      return anchor;
+    }
+    const how = resolved.how === "flipped"
+      ? `read as measured from the opposite end of the wall (${formatCornerInches(wall.frame.length)}″ − ${formatCornerInches(anchor.centerOffsetIn)}″)`
+      : "moved to the nearest spot where its doors can open";
+    notes.push(`Refrigerator corner clearance: the ${refrigeratorWidth}″ refrigerator was entered at ${formatCornerInches(anchor.centerOffsetIn)}″ on ${anchor.wallLabel}, too close to an inside corner for its doors to open. It was ${how}, so its center is now ${formatCornerInches(resolved.centerOffsetIn)}″ from the ${anchor.wallLabel} start.`);
+    return { ...anchor, centerOffsetIn: resolved.centerOffsetIn };
+  });
+  for (const anchor of cornerAdjustedAnchors) {
     // Already seated from the plan above.
     if (anchor.kind === "refrigerator" && anchoredRefrigerator) continue;
+
     const source = anchor.kind === "sink" ? sinkBaseSource : applianceByKind[anchor.kind]!;
     const width = anchor.kind === "sink" ? sinkBaseWidth : anchor.kind === "refrigerator" ? refrigeratorWidth : dim(source.width, 24);
     const depth = dim(source.depth, 24);
@@ -2159,11 +2204,10 @@ function runAutoDesignLayoutOnce(rawArgs: {
   // anchor cap); nothing else moves. A sink that still has no landing is named.
   const landingFix = slideSinkForLanding({ placed: working, room, notes, reviewFindings, lockedUids });
   working = landingFix.placed;
-  // HARD RULE (owner, Nov 5 2026): a real bridge wall cabinet is placed above the
-  // range on EVERY build, and it goes in BEFORE the upper run tiles. Seating it
-  // first makes the bridge an occupied upper, so the wall run never lays an
-  // ordinary cabinet over the range and never leaves a sliver beside the bridge.
-  // It is mandatory: no popup answer and no fallback chain can skip it.
+  // HARD RULE: a bridge goes above a range that will take a microwave, seated
+  // BEFORE the upper run tiles so the wall run never lays an ordinary cabinet
+  // over the range. A decorative range hood is the exception (Tom, Dec 21 2026):
+  // that range gets no bridge and no wall cabinet in the hood's chimney span.
   const bridgeResult = placeMandatoryOverRangeBridges({
     placed: working,
     room,
@@ -2171,6 +2215,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
     wallCabinetHeightIn: stage.input.wallCabinetHeightIn ?? 30,
     styleId: args.styleId,
     makeUid,
+    answer: stage.input.overRangeAnswer,
   });
   if (bridgeResult.added) {
     working = bridgeResult.placed;
@@ -2335,6 +2380,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
     notes.push(...overRunCompanions.notes);
   }
   reviewFindings.push(...overRunCompanions.findings);
+  reviewFindings.push(...reviewRangeHoodClearSpan({ placed: working, room }));
   // A 42" design: every upper that is not above an appliance is the line's 42"
   // box. The microwave bridge, the refrigerator cap, and the range/hood bridge stay.
   const fortyTwo = enforceFortyTwoWallCabinets({
@@ -3258,12 +3304,20 @@ function runAutoDesignLayoutOnce(rawArgs: {
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   // Rule 10, last: only an open run end needs 3/4" stock. Judge the finished plan, so a side
   // that ends against a wall or butts a cabinet is not listed after a later pass moves it.
-  const returnedPlaced = applySinkFlankingWallHinges({
+  const hingedPlaced = applySinkFlankingWallHinges({
     placed: working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid),
     room,
     openings: workingOpenings,
     sinks,
   }).placed;
+  // Later gap-closing can widen a neighbor into the hood column. Strip those
+  // boxes last so the chimney stays open on the finished plan.
+  const hoodClear = clearCabinetsAboveRangeHoods(hingedPlaced, room);
+  if (hoodClear.removed.length > 0) {
+    notes.push(`Removed ${hoodClear.removed.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
+  }
+  const returnedPlaced = hoodClear.placed;
+  reviewFindings.push(...reviewRangeHoodClearSpan({ placed: returnedPlaced, room }));
   const panelRequirements = exposedPanelRequirements({ placed: returnedPlaced, room, openings: workingOpenings });
   reviewFindings.push(...exposedPanelFindings(panelRequirements, new Set()));
   return {

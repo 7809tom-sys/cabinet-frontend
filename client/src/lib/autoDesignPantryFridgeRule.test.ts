@@ -195,8 +195,10 @@ describe("planAutoDesignTallFit: fridge rule on a U kitchen", () => {
     ]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.wallId).toBe("left");
-    expect(result.alongIn).toBeCloseTo(0, 1);
+    // Tom, Dec 21 2026 (Tier 1): along 0 on the left wall is the inside corner where the top-wall run
+    // meets it, so the tall box no longer stands there; it takes another seat clear of that corner.
+    const inCorner = result.wallId === "left" && result.alongIn < 24.75 - 0.01;
+    expect(inCorner).toBe(false);
   });
 
   it("no refrigerator: keeps the existing run-end behavior", () => {

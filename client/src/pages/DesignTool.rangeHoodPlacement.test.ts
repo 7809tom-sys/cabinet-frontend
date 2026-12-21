@@ -17,14 +17,14 @@ describe("Design Tool range hood placement wiring", () => {
 	    expect(addSource).toContain("mountBottom: rangeHoodPlacement.mountBottom");
 	    expect(addSource).toContain("setPlacementWarning(rangeHoodPlacement.message)");
 	    expect(addSource).toContain("const rangeHoodConflict = rangeHoodPlacement?.ok && isRangeHoodPlacement(finalCab)");
-	    expect(addSource).toContain("setRangeHoodReplacementRecommendation({");
+	    expect(addSource).toContain("cabinetsAboveRangeHood(normalizedPrevious, finalCab, room)");
+	    expect(addSource).toContain("rangeHoodClearSpanBlockReason(finalCab, normalizedPrevious, room)");
 	  });
 
-	  it("offers an explicit upper-cabinet replacement instead of silently moving or overlapping a range-mounted hood", () => {
-	    expect(source).toContain("Upper cabinet occupies the hood space");
-	    expect(source).toContain("Replace with range hood");
-	    expect(source).toContain("const replaceUpperWithRangeHood = useCallback");
-	    expect(source).toContain("filter((cabinet) => cabinet.uid !== recommendation.conflictingUpper.uid)");
+	  it("clears a wall cabinet above a range hood instead of leaving the chimney blocked", () => {
+	    expect(source).toContain("so the wall above the range hood stays open.");
+	    expect(source).toContain("RANGE_HOOD_CLEAR_SPAN_MESSAGE");
+	    expect(source).toContain("cabinetsAboveRangeHood(");
 	  });
 
   it("does not announce a successful 3D hood add until the shared placement transaction succeeds", () => {

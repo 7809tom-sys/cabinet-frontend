@@ -437,7 +437,7 @@ export const KITCHEN_RULE_DEFINITIONS: readonly KitchenRuleSettingDefinition[] =
     key: "bridge_above_range_required",
     title: "Bridge cabinet above the range",
     description:
-      "Hard rule from Tom. Every range keeps a bridge cabinet above it. This cannot be switched off and its value cannot be overridden.",
+      "Hard rule from Tom. A range with an over-the-range microwave keeps a bridge cabinet above it. A decorative range hood never gets a bridge or any wall cabinet above it.",
     category: "Locked hard rules",
     valueType: "toggle",
     defaultValue: 1,

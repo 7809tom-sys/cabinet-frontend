@@ -13,6 +13,7 @@
  * tall boxes and never appear here; they stay add-on accessory lines.
  */
 import { cabinetDrawingType } from "./cabinetGraphics";
+import { tallUnitCornerEnds } from "./autoDesignTallCornerClearance";
 import {
   COLLISION_EPSILON_IN,
   STD,
@@ -23,6 +24,7 @@ import {
   freeSegmentsOnWall,
   isPanelItem,
   isSinkBaseCabinet,
+  isCornerCabinet,
   resolvedDesignCabinetDimensions,
   roomWallRunFrames,
   wallCeilingMin,
@@ -446,6 +448,9 @@ export function planAutoDesignTallFit(input: AutoDesignTallFitInput): AutoDesign
   let landingBlocked = false;
   // Best candidate seen so far, so a blocked span does not hide a later fit.
   let best: { wallId: string; alongIn: number; seat: AutoDesignTallSeat; spot: ReturnType<typeof wallPlacementAt>; score: number; seatClass: SeatClass | null } | null = null;
+  // Tom, Dec 21 2026 (Tier 1): every seat a standard tall pantry / oven cabinet may take, so a seat
+  // inside a 90° inside corner can be swapped for the nearest seat that clears it.
+  const cornerSeats: Array<{ wallId: string; alongIn: number; seat: AutoDesignTallSeat; spot: ReturnType<typeof wallPlacementAt>; score: number; seatClass: SeatClass | null }> = [];
   // Tom, Dec 19 2026: fridge kitchens rank beside-fridge first, then the opposite end.
   // A second tall pick keeps the old run-end rule so it closes the run next to the first.
   const tallAlreadyPlaced = input.placed.some((item) => item.placement === "tall" && !isPanelItem(item) && cabinetWall(item, room) != null);
@@ -576,7 +581,38 @@ export function planAutoDesignTallFit(input: AutoDesignTallFitInput): AutoDesign
         if (beatsBest(seatClass, score)) {
           best = { wallId, alongIn: seatAlong, seat: candidate.seat, spot, score, seatClass };
         }
+        cornerSeats.push({ wallId, alongIn: seatAlong, seat: candidate.seat, spot, score, seatClass });
       }
+    }
+  }
+  // Tom, Dec 21 2026 (Tier 1): a standard tall pantry / oven cabinet never stands in a 90° inside
+  // corner where a perpendicular base run meets it: it keeps 27" from that corner when the wall
+  // allows, else at least 24 3/4". A bare 90° wall keeps 3/4". Purpose-built corner cabinets are exempt.
+  if (best && !isCornerCabinet(product.masterCode, product.description)) {
+    const clears = (seat: { wallId: string; alongIn: number }, tight: boolean) => {
+      const frame = roomWallRunFrames(room).find((candidate) => candidate.id === seat.wallId);
+      if (!frame) return true;
+      const ends = tallUnitCornerEnds({ wallId: seat.wallId, room, runWallIds: input.runWallIds ?? input.wallIds, placed: input.placed, kind: "tall", tightTall: tight });
+      // A bare 90° wall keeps today's seating: the 3/4" wall-clearance filler pass moves the pantry off it.
+      return ends.filter((rule) => rule.adjoiningRun).every((rule) => (rule.end === "start"
+        ? seat.alongIn - frame.runStart
+        : frame.runEnd - (seat.alongIn + product.widthIn)) >= rule.clearIn - 0.01);
+    };
+    if (!clears(best, false)) {
+      const frameOf = (wallId: string) => roomWallRunFrames(room).find((candidate) => candidate.id === wallId);
+      const pick = (tight: boolean) => {
+        const ok = cornerSeats.filter((seat) => clears(seat, tight));
+        if (!ok.length) return null;
+        const here = best!;
+        const hereFrame = frameOf(here.wallId);
+        const dist = (seat: typeof ok[number]) => seat.wallId === here.wallId
+          ? Math.abs(seat.alongIn - here.alongIn)
+          : 1000 + Math.abs(seat.alongIn - here.alongIn) + (hereFrame ? 0 : 0);
+        return ok.sort((a, b) => dist(a) - dist(b) || a.score - b.score)[0]!;
+      };
+      const replacement = pick(false) ?? pick(true);
+      if (replacement) best = replacement;
+      else if (!clears(best, true)) { best = null; insideCornerBlocked = true; }
     }
   }
   if (best) {

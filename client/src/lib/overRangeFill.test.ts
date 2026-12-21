@@ -44,7 +44,12 @@ import { isBridgeOverRangeCabinet, overRangeBridgeFor } from "./overRangeCompani
 type Fixture = Record<string, { base: unknown[]; wall: unknown[]; accessory: unknown[] }>;
 const REAL = catalogFixture as unknown as Fixture;
 const wallRows = (style: string) => REAL[style]!.wall as DesignCabinet[];
-const appliancePalette = APPLIANCES.map(applianceAsDesignCabinet);
+const appliancePalette = [
+  ...APPLIANCES.map(applianceAsDesignCabinet),
+  { id: 901, masterCode: "MW-33", description: 'Over-Range Microwave 33"', category: "Appliance", subCategory: "Appliance", width: "33", depth: "15", height: "16", placement: "appliance" },
+  { id: 902, masterCode: "MW-36", description: 'Over-Range Microwave 36"', category: "Appliance", subCategory: "Appliance", width: "36", depth: "15", height: "16", placement: "appliance" },
+  { id: 903, masterCode: "MW-42", description: 'Over-Range Microwave 42"', category: "Appliance", subCategory: "Appliance", width: "42", depth: "15", height: "16", placement: "appliance" },
+] as DesignCabinet[];
 const BRIDGE_CODE = /^W(\d{2})(12|15|18|21|24)$/;
 
 function range(start: number, width = 30): PlacedCabinet {
@@ -104,11 +109,12 @@ describe("the bridge is mandatory, whatever the answer", () => {
     expect(result.placed.some((item) => /^HOOD-/.test(item.masterCode))).toBe(false);
   });
 
-  it("places a bridge when the answer is 'hood'", () => {
+  it("places a hood with no bridge when the answer is 'hood'", () => {
     const result = fill({ answer: "hood" });
     expect(result.everyRangeBridged).toBe(true);
-    expect(bridges(result.placed)).toHaveLength(1);
+    expect(bridges(result.placed)).toHaveLength(0);
     expect(result.placed.some((item) => /^HOOD-/.test(item.masterCode))).toBe(true);
+    expect(result.placed.some((item) => item.overRangeMicrowaveBridge === true)).toBe(false);
   });
 
   it("places a bridge when the answer is 'microwave-bridge'", () => {
@@ -208,11 +214,12 @@ describe("the microwave and hood stay add-only on top of the bridge", () => {
     expect(result.everyRangeBridged).toBe(true);
   });
 
-  it("keeps an existing hood and still places the bridge", () => {
+  it("keeps an existing hood and never adds a bridge above it", () => {
     const hood = { ...range(60), uid: "hood-1", masterCode: "HOOD-30", mountBottom: 54, depth: 18, height: 18 } as PlacedCabinet;
     const result = fill({ placed: [range(60), hood] });
     expect(result.placed.some((item) => item.uid === "hood-1")).toBe(true);
     expect(result.everyRangeBridged).toBe(true);
+    expect(result.placed.some((item) => item.overRangeMicrowaveBridge === true)).toBe(false);
     expect(result.placed.some((item) => /^MW-/.test(item.masterCode))).toBe(false);
   });
 });
@@ -283,7 +290,7 @@ describe("a bridge that cannot seat is reported, never silently skipped", () => 
       const code = (row.masterCode ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       return !BRIDGE_CODE.test(code) && !/^W(12|15|18|21)30$/.test(code);
     });
-    const result = fill({ wallCatalog: noBridge });
+    const result = fill({ wallCatalog: noBridge, answer: "open" });
     expect(result.everyRangeBridged).toBe(false);
     expect(result.findings).toHaveLength(1);
     const finding = result.findings[0]!;
@@ -302,7 +309,7 @@ describe("a bridge that cannot seat is reported, never silently skipped", () => 
       const normalized = (row.masterCode ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
       return !/^W\d{2}12$/.test(normalized);
     });
-    const result = fill({ room: tinyRoom, wallCatalog: noTwelveInchBridge });
+    const result = fill({ room: tinyRoom, wallCatalog: noTwelveInchBridge, answer: "open" });
     expect(result.everyRangeBridged).toBe(false);
     expect(result.findings[0]!.detail).toMatch(/ceiling/i);
   });
@@ -318,7 +325,7 @@ describe("a bridge that cannot seat is reported, never silently skipped", () => 
       depth: 12,
       height: 42,
     } as PlacedCabinet;
-    const result = fill({ placed: [range(60), blocker] });
+    const result = fill({ placed: [range(60), blocker], answer: "open" });
     // The blocker is not a bridge family box, so the bridge is attempted and found blocked.
     expect(result.everyRangeBridged).toBe(false);
     expect(result.findings[0]!.detail).toMatch(/occupied|clear upper wall/i);
