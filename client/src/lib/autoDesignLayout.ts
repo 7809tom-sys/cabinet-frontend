@@ -91,6 +91,7 @@ import { tightenRunOpenings, windowCrossingFindings } from "./autoDesignTightenO
 import { removeFillersOutsideExposedPanels } from "./fillerOutsideExposedPanel";
 import { seatFridgePanelOutsideFillers } from "./autoDesignFridgePanelOutsideFiller";
 import { seatFortyFiveNarrowSpicePullOut } from "./autoDesignFortyFiveNarrowSpice";
+import { seatWallClearanceFillers } from "./autoDesignWallClearanceFillers";
 import { ensureMandatorySinkFaucets, type AutoDesignFaucetProduct } from "./autoDesignFaucet";
 import { boundedWallPlacementAt, cabinetInsideBounds, dropWallCabinetsWithoutWall, noWallCabinetFinding, uShapeRunWallLabels } from "./designerBounds";
 import { applySinkFlankingWallHinges, ensureSingleDoorBase, pairAdjacentSingleDoorHandles, normalizeUpperHeights } from "./designerFaceRules";
@@ -3172,6 +3173,18 @@ function runAutoDesignLayoutOnce(rawArgs: {
     });
     working = narrowFortyFive.placed;
     notes.push(...narrowFortyFive.notes.filter((note) => !notes.includes(note)));
+  }
+  // Tom, Dec 20 2026 (t1281u): a refrigerator against a perpendicular wall gets a 3" filler between it and
+  // the wall, and a tall pantry against a wall gets a 3/4" filler between it and the wall. Last, so no pass
+  // above slides them back or strips the board. Standard flows only.
+  if (!budgetFriendly && !hasPreference(input.intake, "budget-friendly")) {
+    const wallClearance = seatWallClearanceFillers({
+      placed: working, room, fillers: catalogFillers, styleId: args.styleId, makeUid,
+      lockedUids: new Set(fixedAnchorUids), wallLabelOf: (wallId) => wallNames[wallId] ?? null,
+    });
+    working = wallClearance.placed;
+    notes.push(...wallClearance.notes.filter((note) => !notes.includes(note)));
+    reviewFindings.push(...wallClearance.findings);
   }
   // Tom, Dec 10 2026: the plan commit runs the under-1.5" filler pass on this plan (DesignTool
   // setPlaced). Dry-run it here so a seam that pass cannot close is named on the report and the
