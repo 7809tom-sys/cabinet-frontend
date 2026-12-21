@@ -108,6 +108,8 @@ async function launchDesigner() {
   );
   await act(async () => {});
   fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "visitor@example.com" } });
+  fireEvent.change(screen.getByLabelText(/^Name/i), { target: { value: "Visitor Test" } });
+  fireEvent.change(screen.getByLabelText(/^Phone/i), { target: { value: "555-123-4567" } });
   await act(async () => {});
   fireEvent.click(screen.getByRole("button", { name: /Launch Designer/i }));
   await act(async () => {});
