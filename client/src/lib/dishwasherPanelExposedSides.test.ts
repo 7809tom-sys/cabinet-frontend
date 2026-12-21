@@ -118,8 +118,28 @@ describe("exposed dishwasher side, straight run", () => {
     expect(panels[0]!.wallOffset).toBeCloseTo(51, 6);
   });
 
-  it("keeps a filler that leads to the wall: no panel", () => {
+  // Tom, Dec 20 2026: "an open end needs a panel". The end of a straight wall is open unless the
+  // dishwasher itself is seated in a closed corner, so a filler between the dishwasher and the wall
+  // end no longer hides the side: the panel goes beyond the filler.
+  it("panels beyond a filler that leads to the open end of the wall", () => {
     const placed = [piece(straightRoom, "b1", "top", 0), dishwasher(straightRoom, "dw", "top", 123), filler(straightRoom, "f", "top", 147, 3)];
+    const panels = sync(placed, straightRoom).placed.filter(isPanel);
+    expect(panels.map((item) => item.autoPlacedSide).sort()).toEqual(["end", "start"]);
+    expect(panels.find((item) => item.autoPlacedSide === "end")!.wallOffset).toBeCloseTo(150, 6);
+  });
+
+  it("keeps a filler that leads to a closed corner closed by the adjoining run: no panel there", () => {
+    const placed = [
+      piece(straightRoom, "b1", "top", 0),
+      dishwasher(straightRoom, "dw", "top", 123),
+      filler(straightRoom, "f", "top", 147, 3),
+      piece(straightRoom, "corner", "right", 0),
+    ];
+    expect(sync(placed, straightRoom).placed.filter(isPanel).map((item) => item.autoPlacedSide)).toEqual(["start"]);
+  });
+
+  it("leaves a dishwasher seated against a closed corner alone", () => {
+    const placed = [piece(straightRoom, "b1", "top", 100), dishwasher(straightRoom, "dw", "top", 132)];
     expect(sync(placed, straightRoom).placed.filter(isPanel).map((item) => item.autoPlacedSide)).toEqual(["start"]);
   });
 });

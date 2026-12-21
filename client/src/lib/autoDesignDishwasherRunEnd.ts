@@ -24,6 +24,8 @@ import {
   isPanelItem,
   placedFootprint,
   wallPlacementAt,
+  wallRunFrame,
+  wallRunJoinAt,
   wallRunOffset,
   wallRunSpan,
   type DesignCabinet,
@@ -64,6 +66,24 @@ function overlaps(a: ReturnType<typeof bbox>, b: ReturnType<typeof bbox>): boole
   return a.x0 < b.x1 - EPS && b.x0 < a.x1 - EPS && a.y0 < b.y1 - EPS && b.y0 < a.y1 - EPS;
 }
 
+/** The dishwasher's own side is this close to a joined wall corner: the corner wall itself hides it. */
+const SEATED_AT_CORNER_IN = 0.5;
+/** A dishwasher panel cut narrower than this no longer covers the side. */
+const MIN_CUT_PANEL_IN = 0.75;
+
+/**
+ * True when the wall end is a closed corner: a perpendicular perimeter wall joins it and the
+ * dishwasher's own edge is seated against that corner (within 1/2").
+ */
+function wallEndIsClosedCorner(wallId: string, edge: "start" | "end", room: RoomData, dishwasherEdge?: number): boolean {
+  const frame = wallRunFrame(wallId, room);
+  if (!frame || frame.kind === "peninsula") return false;
+  if (wallRunJoinAt(frame, edge, room) == null) return false;
+  if (dishwasherEdge == null) return true;
+  const distance = edge === "start" ? dishwasherEdge : frame.length - dishwasherEdge;
+  return distance <= SEATED_AT_CORNER_IN;
+}
+
 /** What follows the run end at `along` (just past it, in the run's direction). */
 export function dishwasherRunEndFollower(input: {
   wallId: WallSide;
@@ -73,13 +93,20 @@ export function dishwasherRunEndFollower(input: {
   openings: readonly WallOpening[];
   placed: readonly PlacedCabinet[];
   ignoreUids: ReadonlySet<string>;
+  /** The dishwasher's own edge on this side (before any filler chain). */
+  dishwasherEdge?: number;
 }): DishwasherRunEndFollower {
   const { wallId, along, direction, room } = input;
   const segment = cabinetWallRunSegment(wallId, room);
   const runStart = segment.start;
   const runEnd = segment.start + segment.length;
-  // The room wall itself.
-  if (direction === 1 ? along >= runEnd - 0.5 : along <= runStart + 0.5) return "wall";
+  // Reaching the end of this wall's run only means "a wall follows" when that end is a closed corner:
+  // a perpendicular wall joins there AND the dishwasher's own side is seated against it. A filler
+  // between the dishwasher and an open wall end (Tom, Dec 20 2026: "an open end needs a panel"), such
+  // as the open front end of an L-kitchen side wall, leaves the dishwasher's side exposed.
+  if (direction === 1 ? along >= runEnd - 0.5 : along <= runStart + 0.5) {
+    if (wallEndIsClosedCorner(wallId, direction === 1 ? "end" : "start", room, input.dishwasherEdge)) return "wall";
+  }
   // A door or cased opening on this wall right past the end.
   const opening = input.openings.some((o) => {
     if (o.side !== wallId || !blocksFloorRun(o.kind)) return false;
@@ -155,9 +182,17 @@ export function applyDishwasherRunEndRule(input: {
       const follows = dishwasherRunEndFollower({
         wallId, along: far, direction: edge === "end" ? 1 : -1, room, openings: input.openings, placed: current,
         ignoreUids: new Set([dishwasher.uid, ...fillers.map((f) => f.uid)]),
+        dishwasherEdge: edge === "end" ? own.end : own.start,
       });
       if (follows === "wall" || follows === "cabinet") continue; // a wall follows: the base filler is right
       const fillerIn = Math.abs(far - (edge === "end" ? own.end : own.start));
+      // At the open end of the wall, when less than the stock panel width is left between the
+      // dishwasher and the wall end, the panel is cut to that space so the exposed side is still covered.
+      const segForPanel = cabinetWallRunSegment(wallId, room);
+      const roomForPanel = edge === "end"
+        ? segForPanel.start + segForPanel.length - own.end
+        : own.start - segForPanel.start;
+      const panelWidth = roomForPanel + EPS >= stockWidth ? stockWidth : Math.max(0, roomForPanel);
       const removed = new Set(fillers.map((f) => f.uid));
       let placed = current.filter((p) => !removed.has(p.uid));
       const where = follows === "opening" ? "an opening follows" : "it is not known that a wall follows";
@@ -165,10 +200,10 @@ export function applyDishwasherRunEndRule(input: {
       if (!stock) {
         result.notes.push(`${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so it takes a dishwasher panel, not a base filler — the selected line sells no dishwasher panel (DWR), so the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler was removed and the side is left open. Add a panel to finish it.`);
       } else {
-        const along = edge === "end" ? own.end : own.start - stockWidth;
+        const along = edge === "end" ? own.end : own.start - panelWidth;
         const depth = Number(stock.depth) || 24;
         const height = Number(stock.height) || 34.5;
-        const spot = wallPlacementAt(along, stockWidth, depth, wallId, room, null, false);
+        const spot = wallPlacementAt(along, panelWidth, depth, wallId, room, null, false);
         const panel: PlacedCabinet = {
           uid: `auto-dw-panel:${dishwasher.uid}:${edge}`,
           cabinetId: stock.id,
@@ -179,10 +214,10 @@ export function applyDishwasherRunEndRule(input: {
           placement: "base",
           x: spot.x,
           y: spot.y,
-          width: stockWidth,
+          width: panelWidth,
           depth,
           height,
-          nominalWidth: stockWidth,
+          nominalWidth: panelWidth,
           nominalHeight: height,
           nominalDepth: depth,
           rotation: spot.rotation,
@@ -198,12 +233,12 @@ export function applyDishwasherRunEndRule(input: {
           islandFace: dishwasher.islandFace ?? null,
         } as PlacedCabinet;
         // The panel must not reach into the opening or another piece.
-        const panelSpan = { start: along, end: along + stockWidth };
+        const panelSpan = { start: along, end: along + panelWidth };
         const segment = cabinetWallRunSegment(wallId, room);
         const blockedByOpening = input.openings.some((o) => o.side === wallId && blocksFloorRun(o.kind)
           && Number(o.offset) < panelSpan.end - EPS && Number(o.offset) + Number(o.width) > panelSpan.start + EPS);
         const outside = panelSpan.start < segment.start - EPS || panelSpan.end > segment.start + segment.length + EPS;
-        if (blockedByOpening || outside) {
+        if (blockedByOpening || outside || panelWidth < MIN_CUT_PANEL_IN) {
           result.notes.push(`${dishwasher.masterCode} ends the run on ${wallId} and ${where}, so it takes the line's dishwasher panel ${stock.masterCode}, not a base filler — but the ${stockWidth}″ panel has no clear ${stockWidth}″ there, so the ${fillerIn.toFixed(2).replace(/\.?0+$/, "")}″ base filler was removed and the side is left open. Slide the run to make room for the panel.`);
         } else {
           placed = [...placed, panel];
