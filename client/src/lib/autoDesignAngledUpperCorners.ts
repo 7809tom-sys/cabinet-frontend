@@ -18,7 +18,7 @@
  * SKU is invented, nothing is stacked, and a corner that still cannot close is
  * named by `autoDesignOpenAngledCornerFindings` instead of being skipped silently.
  */
-import { angledWallFillerStock, measuredAngledWallTransition } from "./angledWallFiller";
+import { angledWallFillerStock, measuredAngledWallTransition, measuredAngledWallTransitions, type AngledWallTransitionMeasurement } from "./angledWallFiller";
 import { fortyFiveCornerSeat } from "./autoDesignFortyFiveCornerSeat";
 import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
 import type { CatalogFillerCandidate } from "./catalogFiller";
@@ -98,6 +98,69 @@ function stockFor(item: PlacedCabinet, room: RoomData, placed: readonly PlacedCa
   return { measurement, stock: angledWallFillerStock(item, room, measurement, fillers) };
 }
 
+function seatFlankingUppersOnFortyFiveRangeWalls(input: {
+  placed: PlacedCabinet[];
+  room: RoomData;
+  wallCatalog: readonly DesignCabinet[];
+  notes: string[];
+}): PlacedCabinet[] {
+  const { room, wallCatalog, notes } = input;
+  let working = [...input.placed];
+  const standardHeight = working.find((p) => isUpperRunCabinet(p) && (Number(p.height) || 0) >= 24)?.height ?? 30;
+  const standardBottom = working.find((p) => isUpperRunCabinet(p) && (Number(p.height) || 0) >= 24)?.mountBottom ?? 54;
+  const rows = autoDesignStandardUpperRows(wallCatalog, Number(standardHeight) || 30)
+    .filter((r) => Math.abs(dim(r.depth, 12) - 12) <= 0.5)
+    .sort((a, b) => dim(b.width, 0) - dim(a.width, 0));
+  if (rows.length === 0) return working;
+
+  for (const frame of roomWallRunFrames(room)) {
+    const sSeat = fortyFiveCornerSeat(room, frame.id, "start", "wall");
+    const eSeat = fortyFiveCornerSeat(room, frame.id, "end", "wall");
+    if (!sSeat || !eSeat) continue;
+    const wallUppers = working.filter((p) => p.wallId === frame.id && isUpperRunCabinet(p));
+    // Only when the 45° wall has an over-range bridge (short upper, e.g. W3012) and no full-height flanking uppers yet
+    if (wallUppers.length !== 1) continue;
+    const bridge = wallUppers[0]!;
+    if ((Number(bridge.height) || 0) >= Number(standardHeight) - 1) continue;
+    const bStart = wallRunOffset(bridge, frame.id, room);
+    const bEnd = bStart + wallRunSpan(bridge, frame.id, room);
+    const minHold = Math.max(sSeat.frontMiterIn + 0.6, insideCornerHoldIn(45, 12));
+    for (const side of ["start", "end"] as const) {
+      const avail = side === "start" ? bStart - minHold : (frame.length - minHold) - bEnd;
+      const row = rows.find((r) => dim(r.width, 0) <= avail + EPSILON_IN);
+      if (!row) continue;
+      const w = dim(row.width, 0);
+      const d = dim(row.depth, 12);
+      const h = dim(row.height, Number(standardHeight) || 30);
+      const start = side === "start" ? bStart - w : bEnd;
+      const spot = wallPlacementAt(start, w, d, frame.id as WallSide, room);
+      const candidate: PlacedCabinet = {
+        ...bridge,
+        uid: `${bridge.uid}-45flank-${side}`,
+        cabinetId: row.id,
+        masterCode: row.masterCode,
+        description: row.description,
+        category: row.category,
+        subCategory: row.subCategory,
+        width: w,
+        depth: d,
+        height: h,
+        mountBottom: Number(standardBottom) || 54,
+        numberOfDoors: row.numberOfDoors ?? 1,
+        numberOfDrawers: row.numberOfDrawers ?? 0,
+        catalogImageUrl: row.catalogImageUrl ?? null,
+        overRangeMicrowaveBridge: undefined,
+        ...spot,
+        wallOffset: spot.wallOffset ?? start,
+      };
+      if (cabinetPlacementCollisionDetail(candidate, working, room)) continue;
+      working = [...working, candidate];
+      notes.push(`${row.masterCode} seated beside ${bridge.masterCode} on 45° wall ${frame.id} so the upper corner closes with a front-miter filler pair.`);
+    }
+  }
+  return working;
+}
+
 export function closeAutoDesignAngledUpperCorners(input: {
   placed: readonly PlacedCabinet[];
   room: RoomData;
@@ -105,22 +168,37 @@ export function closeAutoDesignAngledUpperCorners(input: {
   fillers: readonly CatalogFillerCandidate[];
 }): { placed: PlacedCabinet[]; notes: string[] } {
   const { room } = input;
-  let working = [...input.placed];
   const notes: string[] = [];
+  let working = seatFlankingUppersOnFortyFiveRangeWalls({
+    placed: [...input.placed],
+    room,
+    wallCatalog: input.wallCatalog,
+    notes,
+  });
   const handled = new Set<string>();
 
-  for (const original of input.placed) {
-    if (!isUpperRunCabinet(original)) continue;
-    const owner = working.find((item) => item.uid === original.uid);
-    if (!owner) continue;
-    const first = stockFor(owner, room, working, input.fillers);
-    if (!first.measurement || first.stock) continue;
-    const key = [owner.uid, first.measurement.neighborUid].sort().join("|");
-    if (handled.has(key)) continue;
-    handled.add(key);
+  for (let pass = 0; pass < 2; pass++) {
+    const snapshot = [...working];
+    for (const original of snapshot) {
+      if (!isUpperRunCabinet(original)) continue;
+      const owner = working.find((item) => item.uid === original.uid);
+      if (!owner) continue;
+      const allMeasurements = measuredAngledWallTransitions(owner, room, working);
+      for (const meas of allMeasurements) {
+        const curOwner = working.find((item) => item.uid === original.uid);
+        if (!curOwner) break;
+        const freshMeas = measuredAngledWallTransitions(curOwner, room, working)
+          .find((m) => m.sharedVertexId === meas.sharedVertexId && m.neighborUid === meas.neighborUid);
+        if (!freshMeas) continue;
+        if (angledWallFillerStock(curOwner, room, freshMeas, input.fillers)) continue;
+        const key = [curOwner.uid, freshMeas.neighborUid, freshMeas.sharedVertexId].sort().join("|");
+        if (handled.has(key)) continue;
+        handled.add(key);
+        const first: { measurement: AngledWallTransitionMeasurement | null; stock: CatalogFillerCandidate | null } = { measurement: freshMeas, stock: null };
+        const ownerNow = curOwner;
 
-    const neighbor = working.find((item) => item.uid === first.measurement!.neighborUid);
-    if (!neighbor || !isUpperRunCabinet(neighbor)) continue;
+        const neighbor = working.find((item) => item.uid === first.measurement!.neighborUid);
+        if (!neighbor || !isUpperRunCabinet(neighbor)) continue;
     // Each side needs its own board, so both corner-end uppers may have to grow.
     // Options per side: keep it, or the next wider stock rows that stay clear of
     // that upper's own 45° hold. The smallest total growth that lets real stock
@@ -131,7 +209,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
       if (!wallId) return [{ item: target, extra: null, growth: 0 }];
       const hold = insideCornerHoldIn(45, target.depth);
       const wallLen = wallLength(wallId as WallSide, room);
-      const others = working.filter((item) => item.uid !== target.uid && item.uid !== owner.uid && item.uid !== neighbor.uid);
+      const others = working.filter((item) => item.uid !== target.uid && item.uid !== ownerNow.uid && item.uid !== neighbor.uid);
       const rowsFor = (item: PlacedCabinet) => autoDesignStandardUpperRows(input.wallCatalog, Number(item.height) || 0)
         .filter((row) => Math.abs(dim(row.depth, 0) - item.depth) <= 0.5 && dim(row.width, 0) > item.width + EPSILON_IN)
         .sort((left, right) => dim(left.width, 0) - dim(right.width, 0));
@@ -190,7 +268,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
       // already the widest stock row and nothing behind it can grow), re-tile
       // that one upper as two stock uppers over the same far edge, starting as
       // close as stock allows to the end of a 3″ angled filler (Tom's rule).
-      if (out.length === 1) {
+      {
         const seat = fortyFiveCornerSeat(room, wallId, at, "wall");
         const rows = autoDesignStandardUpperRows(input.wallCatalog, Number(target.height) || 0)
           .filter((row) => Math.abs(dim(row.depth, 0) - target.depth) <= 0.5);
@@ -237,7 +315,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
       }
       return out;
     };
-    const ownerOptions = options(owner, first.measurement.at);
+    const ownerOptions = options(ownerNow, first.measurement.at);
     const neighborOptions = options(neighbor, first.measurement.neighborAt);
     const combos = ownerOptions.flatMap((ownerOption) => neighborOptions.map((neighborOption) => ({
       ownerOption,
@@ -253,10 +331,12 @@ export function closeAutoDesignAngledUpperCorners(input: {
       const added = [ownerOption, neighborOption].filter((option) => option.extraIsNew && option.extra).map((option) => option.extra!);
       if (added.some((item) => cabinetPlacementCollisionDetail(item, working.filter((other) => !replace.has(other.uid)), room))) continue;
       const next = [...working.map((item) => replace.get(item.uid) ?? item), ...added];
-      const check = stockFor(ownerOption.item, room, next, input.fillers);
-      if (!check.measurement || !check.stock || check.measurement.neighborUid !== neighbor.uid) continue;
+      const checkMeas = measuredAngledWallTransitions(ownerOption.item, room, next).find((m) => m.sharedVertexId === freshMeas.sharedVertexId && m.neighborUid === neighbor.uid) ?? null;
+      const checkStock = checkMeas ? angledWallFillerStock(ownerOption.item, room, checkMeas, input.fillers) : null;
+      const check = { measurement: checkMeas, stock: checkStock };
+      if (!check.measurement || !check.stock) continue;
       working = next;
-      for (const [before, after, option] of [[owner, ownerOption.item, ownerOption], [neighbor, neighborOption.item, neighborOption]] as const) {
+      for (const [before, after, option] of [[ownerNow, ownerOption.item, ownerOption], [neighbor, neighborOption.item, neighborOption]] as const) {
         if (option.extraIsNew) continue;
         if (before.masterCode === after.masterCode && Math.abs(before.width - after.width) <= EPSILON_IN) continue;
         notes.push(`${before.masterCode} at the 45° corner on ${before.wallId} became ${after.masterCode}, so the angled upper filler is cut from ${check.stock.masterCode} stock (the ${formatEighthInches(first.measurement.requiredStockWidthIn)} cut it needed is wider than any wall filler this line sells).`);
@@ -264,7 +344,7 @@ export function closeAutoDesignAngledUpperCorners(input: {
       for (const option of [ownerOption, neighborOption]) {
         if (!option.extra) continue;
         if (option.extraIsNew) {
-          const was = option === ownerOption ? owner : neighbor;
+          const was = option === ownerOption ? ownerNow : neighbor;
           notes.push(`${was.masterCode} at the 45° corner on ${was.wallId} became ${option.item.masterCode} + ${option.extra.masterCode}, so the upper run starts near the end of the 3″ angled filler and the filler is cut from ${check.stock.masterCode} stock.`);
           continue;
         }
@@ -273,8 +353,10 @@ export function closeAutoDesignAngledUpperCorners(input: {
       }
       break;
     }
-    // A corner that still cannot close is named by
-    // autoDesignOpenAngledCornerFindings after the shared miter repair.
+        // A corner that still cannot close is named by
+        // autoDesignOpenAngledCornerFindings after the shared miter repair.
+      }
+    }
   }
   return { placed: working, notes };
 }
@@ -293,24 +375,24 @@ export function autoDesignOpenAngledCornerFindings(
   const seen = new Set<string>();
   for (const item of placed) {
     if ((item.placement !== "base" && item.placement !== "wall") || item.fillerPieceGroupId || isFillerItem(item)) continue;
-    const measurement = measuredAngledWallTransition(item, room, placed);
-    if (!measurement) continue;
-    const key = `${item.placement}|${measurement.sharedVertexId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    seen.add(`${item.placement}|${[measurement.wallId, measurement.neighborWallId].sort().join("|")}`);
-    const stock = angledWallFillerStock(item, room, measurement, fillers);
-    findings.push({
-      ruleId: "angled-wall-filler",
-      code: item.placement === "wall" ? "angled-upper-corner-open" : "angled-base-corner-open",
-      severity: "warning",
-      title: `${item.placement === "wall" ? "Upper" : "Base"} run left open at the 45° corner of ${measurement.wallId} and ${measurement.neighborWallId}`,
-      detail: stock
-        ? `The ${formatEighthInches(measurement.requiredStockWidthIn)} angled filler pair from ${stock.masterCode} could not be seated without a collision.`
-        : `The angled filler pair needs ${formatEighthInches(measurement.requiredStockWidthIn)} of stock per side and this line sells no ${item.placement === "wall" ? "wall" : "base"} filler that wide.`,
-      cabinetUid: item.uid,
-      cabinetCode: item.masterCode,
-    });
+    for (const measurement of measuredAngledWallTransitions(item, room, placed)) {
+      const key = `${item.placement}|${measurement.sharedVertexId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      seen.add(`${item.placement}|${[measurement.wallId, measurement.neighborWallId].sort().join("|")}`);
+      const stock = angledWallFillerStock(item, room, measurement, fillers);
+      findings.push({
+        ruleId: "angled-wall-filler",
+        code: item.placement === "wall" ? "angled-upper-corner-open" : "angled-base-corner-open",
+        severity: "warning",
+        title: `${item.placement === "wall" ? "Upper" : "Base"} run left open at the 45° corner of ${measurement.wallId} and ${measurement.neighborWallId}`,
+        detail: stock
+          ? `The ${formatEighthInches(measurement.requiredStockWidthIn)} angled filler pair from ${stock.masterCode} could not be seated without a collision.`
+          : `The angled filler pair needs ${formatEighthInches(measurement.requiredStockWidthIn)} of stock per side and this line sells no ${item.placement === "wall" ? "wall" : "base"} filler that wide.`,
+        cabinetUid: item.uid,
+        cabinetCode: item.masterCode,
+      });
+    }
   }
   // A run that ends against a tall box or an appliance on the next wall (a
   // refrigerator and its end panel, a pantry) has no cabinet-to-cabinet pair to

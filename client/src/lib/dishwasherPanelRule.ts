@@ -466,10 +466,10 @@ export function syncDishwasherPanels(input: {
     const own = runSpanOf(dishwasher, wallId, room);
     const closeGap = closedSideGapIn();
     const wallBase = withoutPanels.filter((other) => (
-      other.uid !== dishwasher.uid && other.placement !== "wall" && closesDishwasherSide(other) && cabinetWall(other, room) === wallId
+      other.uid !== dishwasher.uid && other.placement !== "wall" && other.fillerTransitionKind !== "front-miter-pair" && closesDishwasherSide(other) && cabinetWall(other, room) === wallId
     ));
     // Fillers are looked through: a filler that leads to open floor is not a finish.
-    const fillerPeers = wallBase.filter((other) => isFillerItem(other) && !isPanelItem(other) && other.placement !== "wall");
+    const fillerPeers = wallBase.filter((other) => isFillerItem(other) && !isPanelItem(other) && other.placement !== "wall" && other.fillerTransitionKind !== "front-miter-pair");
     const peers = wallBase.filter((other) => !fillerPeers.includes(other));
     const chainFor = (edge: RunEdge): { far: number; fillers: PlacedCabinet[] } => {
       const fillers: PlacedCabinet[] = [];

@@ -327,7 +327,7 @@ export function fillGapsBesidePerpendicularCornerCabinet(input: {
   let changed = false;
   const label = (wall: string) => input.wallLabelOf?.(wall) ?? wall;
   for (const wall of input.wallIds) {
-    if (!STANDARD_WALLS.includes(wall as WallSide)) continue;
+    if (!wallRunFrame(wall, room)) continue;
     const frame = wallRunFrame(wall, room);
     if (!frame) continue;
     for (const side of ["start", "end"] as const) {
@@ -439,7 +439,7 @@ export function fillersTouchingRangeAssembly(placed: readonly PlacedCabinet[], r
       const layer: Layer = piece === range ? "base" : "wall";
       const s = spanOf(piece, wall, room);
       for (const item of placed) {
-        if (ids.has(item.uid) || !isFillerItem(item) || isPanelItem(item) || !onWall(item, wall, room) || !inLayer(item, layer)) continue;
+        if (ids.has(item.uid) || !isFillerItem(item) || isPanelItem(item) || item.fillerTransitionKind === "front-miter-pair" || !onWall(item, wall, room) || !inLayer(item, layer)) continue;
         if (layer === "wall" && item.placement !== "wall") continue;
         const f = spanOf(item, wall, room);
         if (Math.abs(f.end - s.start) <= EDGE_IN || Math.abs(f.start - s.end) <= EDGE_IN) out.set(item.uid, item);
@@ -456,7 +456,7 @@ export const MICROWAVE_GAP_NOTE_PREFIX = "Blank spot beside the microwave on ";
 export function blankRunGaps(placed: readonly PlacedCabinet[], room: RoomData, openings: readonly WallOpening[], wallIds: readonly string[]): Array<{ wall: WallSide; layer: Layer; start: number; end: number; left: PlacedCabinet; right: PlacedCabinet }> {
   const out: Array<{ wall: WallSide; layer: Layer; start: number; end: number; left: PlacedCabinet; right: PlacedCabinet }> = [];
   for (const wall of wallIds) {
-    if (!STANDARD_WALLS.includes(wall as WallSide) || !wallRunFrame(wall, room)) continue;
+    if (!wallRunFrame(wall, room)) continue;
     for (const layer of ["base", "wall"] as Layer[]) {
       const pieces = placed.filter((item) => onWall(item, wall, room) && inLayer(item, layer))
         .map((item) => ({ item, ...spanOf(item, wall, room) }))
@@ -548,7 +548,7 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
       const range = working.find((item) => item.uid === rangeAtStart.uid);
       if (!range) return;
       const wall = cabinetWall(range, room) as WallSide;
-      if (!STANDARD_WALLS.includes(wall) || !input.wallIds.includes(wall)) return;
+      if (!wallRunFrame(wall, room) || !input.wallIds.includes(wall)) return;
       const assembly = rangeAssembly(range, working, room);
       const assemblyIds = new Set(assembly.map((item) => item.uid));
       const rSpan = spanOf(range, wall, room);
@@ -1012,7 +1012,7 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
   // A loose filler left lying inside a cabinet (an earlier slide moved the cabinet and not its board) is not a
   // real board at all: it would be billed twice and reads as a filler facing nothing. It comes out.
   for (const wall of input.wallIds) {
-    if (!STANDARD_WALLS.includes(wall as WallSide)) continue;
+    if (!wallRunFrame(wall, room)) continue;
     for (const layer of ["base", "wall"] as Layer[]) {
       const stray = working.filter((item) => onWall(item, wall, room) && inLayer(item, layer) && item.placement !== "tall" && isFillerItem(item) && isLooseFiller(item, working, room)
         && (() => { const fs = spanOf(item, wall, room); return working.some((other) => other.uid !== item.uid && !isFillerItem(other) && !isPanelItem(other) && onWall(other, wall, room) && inLayer(other, layer) && other.placement === item.placement
@@ -1054,7 +1054,7 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
   };
   for (let pass = 0; pass < 8; pass += 1) {
     const hit = fillersOnExposedEnds(working, room, input.openings).find((entry) => entry.wallId != null && entry.side !== "island-end" && !triedExposed.has(entry.filler.uid)
-      && input.wallIds.includes(entry.wallId) && STANDARD_WALLS.includes(entry.wallId as WallSide) && (entry.filler.placement === "base" || entry.filler.placement === "wall") && isLooseFiller(entry.filler, working, room));
+      && input.wallIds.includes(entry.wallId) && wallRunFrame(entry.wallId, room) != null && (entry.filler.placement === "base" || entry.filler.placement === "wall") && isLooseFiller(entry.filler, working, room));
     if (!hit) break;
     triedExposed.add(hit.filler.uid);
     if (fixExposedEnd(hit.filler, hit.side as "start" | "end", hit.wallId as WallSide)) continue;
@@ -1129,7 +1129,7 @@ export function enforceRangeFillerBanAndContinuousRuns(input: RangeRunGuardInput
     const range = working.find((item) => item.uid === rangeAtStart.uid);
     if (!range) continue;
     const wall = cabinetWall(range, room) as WallSide;
-    if (!STANDARD_WALLS.includes(wall) || !input.wallIds.includes(wall)) continue;
+    if (!wallRunFrame(wall, room) || !input.wallIds.includes(wall)) continue;
     if (input.openings.some((opening) => opening.side === wall)) continue;
     const rSpan = spanOf(range, wall, room);
     const bases = () => working.filter((item) => onWall(item, wall, room) && inLayer(item, "base") && item.placement !== "tall")

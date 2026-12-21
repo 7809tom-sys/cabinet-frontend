@@ -28,6 +28,8 @@
  * finished placements and answers "is this board legal, and if not, why".
  */
 import { isBridgeAreaFiller } from "./bridgeHalfInchFillers";
+import { CORNER_GAP_FILLER_REASON_PREFIX } from "./autoDesignExposedFillerEnds";
+import { isDishwasherPanelPlacement, isDishwasherPanelStock } from "./dishwasherPanelRule";
 import {
   cabinetWall,
   elevationBox,
@@ -114,11 +116,16 @@ function boundAt(input: {
   const mine = runInterval(input.filler, wallId, input.room);
   const at = input.end === "start" ? mine.start : mine.end;
   if (frame) {
+    const isCustomWall = Boolean(input.room.customWalls?.length);
     if (input.end === "start" && Math.abs(at - Math.max(0, frame.runStart)) <= FILLER_SEAM_TOLERANCE_IN) {
-      return { at: input.end, kind: "wall", item: null };
+      if (!isCustomWall || wallRunJoinAt(frame, "start", input.room) != null) {
+        return { at: input.end, kind: "wall", item: null };
+      }
     }
     if (input.end === "end" && Math.abs(at - frame.runEnd) <= FILLER_SEAM_TOLERANCE_IN) {
-      return { at: input.end, kind: "wall", item: null };
+      if (!isCustomWall || wallRunJoinAt(frame, "end", input.room) != null) {
+        return { at: input.end, kind: "wall", item: null };
+      }
     }
   }
   const opening = input.openings.find((candidate) => candidate.side === wallId
@@ -291,12 +298,20 @@ export function fillerRuleViolation(input: {
   // A wall blind corner's 3-inch face board is drawn by its owner cabinet and
   // has no independent footprint. It is not a placed seam board.
   if (filler.integratedWallBlindFiller === true) return null;
+  // AD-69: filler seated in the gap beside a perpendicular 36" corner cabinet is a required corner board.
+  if (String(filler.autoPlacedReason ?? "").startsWith(CORNER_GAP_FILLER_REASON_PREFIX)) return null;
   // Island and peninsula faces have no room-wall run to measure.
   if (filler.islandFace || !filler.wallId) return null;
   if (!wallRunFrame(filler.wallId, room)) return null;
 
   const through = placed.find((candidate) => {
     if (candidate.uid === filler.uid || !isPanelItem(candidate) || !overlapsInPlan(filler, candidate, room)) return false;
+    // AD-71: a mandatory 45° front-miter-pair filler may share fitted corner contact with a dishwasher return panel (BEP(DWR)3).
+    if (filler.fillerTransitionKind === "front-miter-pair"
+      && !isRefrigeratorEndPanel(candidate)
+      && (isDishwasherPanelPlacement(candidate) || isDishwasherPanelStock(candidate))) {
+      return false;
+    }
     // The microwave-side board is cut under the bridge panel, in the open
     // band beside the appliance. Sharing a plan footprint is not running
     // through that panel when the two boards do not share a height.
@@ -327,7 +342,12 @@ export function fillerRuleViolation(input: {
   // filler on its other side closes the microwave-to-cabinet seam, not a panel face.
   const narrowCabinetToPanel = (Number(filler.width) || 0) <= 1.5 + FILLER_SEAM_TOLERANCE_IN;
   const bridgeBoard = panelBound?.item != null && !isRefrigeratorEndPanel(panelBound.item) && isThinBridgeBoard(panelBound.item, placed, room);
-  if (panelBound?.item && !narrowCabinetToPanel && !bridgeBoard) {
+  // AD-71: a mandatory 45° front-miter-pair filler may sit flush against a dishwasher return panel (BEP(DWR)3) at a 45° corner.
+  const miterAgainstDishwasherPanel = filler.fillerTransitionKind === "front-miter-pair"
+    && panelBound?.item != null
+    && !isRefrigeratorEndPanel(panelBound.item)
+    && (isDishwasherPanelPlacement(panelBound.item) || isDishwasherPanelStock(panelBound.item));
+  if (panelBound?.item && !narrowCabinetToPanel && !bridgeBoard && !miterAgainstDishwasherPanel) {
     return {
       code: "against-refrigerator-panel",
       detail: `${filler.masterCode} is cut against the ${panelBound.item.masterCode} panel. A filler closes a cabinet-to-cabinet, cabinet-to-wall, or cabinet-to-appliance gap, never a panel side.`,

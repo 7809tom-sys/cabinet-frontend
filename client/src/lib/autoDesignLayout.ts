@@ -3005,6 +3005,38 @@ function runAutoDesignLayoutOnce(rawArgs: {
   // Rule 12: "Glass cabinets above" keeps the uppers solid and puts the line's
   // own 12/15/18 in glass stacker on top of each one (tallest that fits under
   // the ceiling), never an invented SKU (Tom, Nov 17 2026).
+  // Re-close any 45° upper corner that matchedLast / enforceUpperFillerLimit / microwave side pass moved or shrank.
+  // Runs BEFORE glass stackers so stacker SKUs are never widened.
+  {
+    const staleGroupIds = new Set<string>();
+    for (const item of working) {
+      if (item.placement !== "wall" || item.fillerTransitionKind !== "front-miter-pair" || !item.fillerPieceGroupId || !item.wallId) continue;
+      const owner = working.find((c) => c.uid === item.fillerForCabinetUid);
+      if (!owner || owner.wallId !== item.wallId) { staleGroupIds.add(item.fillerPieceGroupId); continue; }
+      const fStart = wallRunOffset(item, item.wallId, room);
+      const fEnd = fStart + wallRunSpan(item, item.wallId, room);
+      const oStart = wallRunOffset(owner, item.wallId, room);
+      const oEnd = oStart + wallRunSpan(owner, item.wallId, room);
+      const touches = Math.abs(fEnd - oStart) <= 0.15 || Math.abs(fStart - oEnd) <= 0.15;
+      if (!touches) staleGroupIds.add(item.fillerPieceGroupId);
+    }
+    if (staleGroupIds.size > 0) {
+      working = working.filter((item) => !item.fillerPieceGroupId || !staleGroupIds.has(item.fillerPieceGroupId));
+    }
+    const reclosedUppers = closeAutoDesignAngledUpperCorners({
+      placed: working, room, wallCatalog: args.wallCatalog, fillers: catalogFillers,
+    });
+    working = reclosedUppers.placed;
+    notes.push(...reclosedUppers.notes.filter((note) => !notes.includes(note)));
+    working = repairMissingAngledWallFillers(working, room, catalogFillers, makeUid, args.styleId).placed;
+    // Refresh open-angled-corner findings after the final upper close
+    for (let i = reviewFindings.length - 1; i >= 0; i -= 1) {
+      if (reviewFindings[i]!.code === "angled-upper-corner-open" || reviewFindings[i]!.code === "angled-base-corner-open") {
+        reviewFindings.splice(i, 1);
+      }
+    }
+    reviewFindings.push(...autoDesignOpenAngledCornerFindings(working, room, catalogFillers));
+  }
   const glassUppers = applyGlassUpperPreference({
     placed: working,
     wallCatalog: args.wallCatalog,

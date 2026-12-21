@@ -14580,9 +14580,8 @@ function angledCornerCountertopContinuedDistance(
   let edge = edgeStart;
   const fillers = placed.filter((item) => item.placement === "base"
     && item.wallId === wallId
-    && item.fillerTransitionKind === "front-miter-pair"
-    && isFillerItem(item)
-    && !isPanelItem(item));
+    && ((isFillerItem(item) && !isPanelItem(item))
+      || (isPanelItem(item) && !isRefrigeratorEndPanel(item) && /DWR|BEP/i.test(item.masterCode ?? ""))));
   const used = new Set<string>();
   let grew = true;
   while (grew) {
@@ -14618,9 +14617,23 @@ function measuredWallCountertopEndpointCabinet(
     // run that ends on one must be mitered and closed exactly like a base
     // cabinet end. Skipping appliances here left the two slabs untrimmed
     // rectangles that overlapped at the 45° vertex instead of sharing one seam.
-    .filter((cabinet) => (cabinet.placement === "base" || isBaseHeightAppliance(cabinet))
-      && cabinet.wallId === wallId
-      && bearsCountertop(cabinet))
+    .filter((cabinet) => cabinet.wallId === wallId && (
+      ((cabinet.placement === "base" || isBaseHeightAppliance(cabinet)) && bearsCountertop(cabinet))
+      || (allowRequiredFortyFiveHold
+        && cabinet.placement === "base"
+        && cabinet.fillerTransitionKind === "front-miter-pair"
+        && isFillerItem(cabinet)
+        && placed.some((other) => other.wallId === wallId
+          && other.placement === "appliance"
+          && isRangeOrOven(other.masterCode, other.description)
+          && (() => {
+            const fs = wallRunOffset(cabinet, wallId, room);
+            const fe = fs + wallRunSpan(cabinet, wallId, room);
+            const rs = wallRunOffset(other, wallId, room);
+            const re = rs + wallRunSpan(other, wallId, room);
+            return Math.abs(fe - rs) <= 0.25 || Math.abs(fs - re) <= 0.25;
+          })()))
+    ))
     .map((cabinet) => {
       const start = wallRunOffset(cabinet, wallId, room);
       const end = start + wallRunSpan(cabinet, wallId, room);
