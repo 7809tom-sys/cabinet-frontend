@@ -83,6 +83,7 @@ import { raiseWindowsForDeckFaucet } from "./faucetPlacement";
 import { ensureBlindCornerFlankCabinets } from "./autoDesignBlindCornerFlank";
 import { buildAutoDesignWallCabinets, catalogMatchingWallDesignHeight, enforceFortyTwoWallCabinets, resolveWallHeightClass, withoutNoGlassUppers, type AutoDesignUpperCorner } from "./autoDesignWallCabinets";
 import { fillOverRangeAnswer, placeMandatoryOverRangeBridges } from "./overRangeFill";
+import { clearCabinetsAboveRangeHoods, reviewRangeHoodClearSpan } from "./rangeHoodClearSpan";
 import { closeOverRangeMicrowaveSideGaps } from "./overRangeMicrowaveFiller";
 import { closeGapsBesideAppliancesAndTalls } from "./autoDesignApplianceGapFillers";
 import { placeSinkBridges } from "./autoDesignSinkBridge";
@@ -2158,11 +2159,10 @@ function runAutoDesignLayoutOnce(rawArgs: {
   // anchor cap); nothing else moves. A sink that still has no landing is named.
   const landingFix = slideSinkForLanding({ placed: working, room, notes, reviewFindings, lockedUids });
   working = landingFix.placed;
-  // HARD RULE (owner, Nov 5 2026): a real bridge wall cabinet is placed above the
-  // range on EVERY build, and it goes in BEFORE the upper run tiles. Seating it
-  // first makes the bridge an occupied upper, so the wall run never lays an
-  // ordinary cabinet over the range and never leaves a sliver beside the bridge.
-  // It is mandatory: no popup answer and no fallback chain can skip it.
+  // HARD RULE: a bridge goes above a range that will take a microwave, seated
+  // BEFORE the upper run tiles so the wall run never lays an ordinary cabinet
+  // over the range. A decorative range hood is the exception (Tom, Dec 21 2026):
+  // that range gets no bridge and no wall cabinet in the hood's chimney span.
   const bridgeResult = placeMandatoryOverRangeBridges({
     placed: working,
     room,
@@ -2170,6 +2170,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
     wallCabinetHeightIn: stage.input.wallCabinetHeightIn ?? 30,
     styleId: args.styleId,
     makeUid,
+    answer: stage.input.overRangeAnswer,
   });
   if (bridgeResult.added) {
     working = bridgeResult.placed;
@@ -2334,6 +2335,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
     notes.push(...overRunCompanions.notes);
   }
   reviewFindings.push(...overRunCompanions.findings);
+  reviewFindings.push(...reviewRangeHoodClearSpan({ placed: working, room }));
   // A 42" design: every upper that is not above an appliance is the line's 42"
   // box. The microwave bridge, the refrigerator cap, and the range/hood bridge stay.
   const fortyTwo = enforceFortyTwoWallCabinets({
@@ -3218,12 +3220,20 @@ function runAutoDesignLayoutOnce(rawArgs: {
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   // Rule 10, last: only an open run end needs 3/4" stock. Judge the finished plan, so a side
   // that ends against a wall or butts a cabinet is not listed after a later pass moves it.
-  const returnedPlaced = applySinkFlankingWallHinges({
+  const hingedPlaced = applySinkFlankingWallHinges({
     placed: working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid),
     room,
     openings: workingOpenings,
     sinks,
   }).placed;
+  // Later gap-closing can widen a neighbor into the hood column. Strip those
+  // boxes last so the chimney stays open on the finished plan.
+  const hoodClear = clearCabinetsAboveRangeHoods(hingedPlaced, room);
+  if (hoodClear.removed.length > 0) {
+    notes.push(`Removed ${hoodClear.removed.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
+  }
+  const returnedPlaced = hoodClear.placed;
+  reviewFindings.push(...reviewRangeHoodClearSpan({ placed: returnedPlaced, room }));
   const panelRequirements = exposedPanelRequirements({ placed: returnedPlaced, room, openings: workingOpenings });
   reviewFindings.push(...exposedPanelFindings(panelRequirements, new Set()));
   return {

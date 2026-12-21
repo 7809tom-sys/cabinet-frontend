@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Range hood clear span</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #eef1f4; font-family: system-ui, sans-serif; }
+      #root { position: relative; width: 100vw; height: 100vh; }
+      #root canvas { display: block; }
+      #caption {
+        position: absolute; left: 16px; top: 16px; right: 16px; max-width: 520px;
+        padding: 12px 16px; background: rgba(255,255,255,0.94); border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(15,23,42,0.16); color: #0f172a; font-size: 13px; line-height: 1.5;
+      }
+      #caption strong { font-size: 15px; }
+      #caption .dim { color: #475569; font-size: 12px; }
+      #caption .ok { color: #047857; font-weight: 600; }
+      #caption .bad { color: #b45309; font-weight: 600; }
+      #banner {
+        display: none; position: absolute; left: 16px; right: 16px; bottom: 16px;
+        padding: 12px 16px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px;
+        color: #9a3412; font-size: 14px; line-height: 1.45;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="caption">Building the kitchen…</div>
+      <div id="banner"></div>
+    </div>
+    <script type="module" src="/src/rangeHoodClearShotHarness.ts"></script>
+  </body>
+</html>

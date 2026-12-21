@@ -63,15 +63,15 @@ describe("the add-only over-range pass", () => {
     expect(designTool).toContain("const overRangeFillRanRef = useRef");
   });
 
-  it("never deletes, replaces, or moves an existing bridge or microwave", () => {
-    // Everything the pass adds goes through the shared collision gate, and the
-    // module is add-only by construction.
+  it("never deletes, replaces, or moves an existing microwave bridge, and clears cabinets above a hood", () => {
+    // Microwave ranges stay add-only. A decorative hood is the exception: any
+    // wall cabinet in its chimney span is removed so the wall stays open.
     const fillModule = readFileSync(new URL("../lib/overRangeFill.ts", import.meta.url), "utf8");
     expect(fillModule).toContain("appendCollisionFreePlacements(");
-    expect(fillModule).not.toMatch(/\.filter\(\(item\) => item\.uid !==/);
     expect(fillModule).not.toContain("splice(");
     expect(fillModule).toContain("existingOverRangeBridge(placed, range, room)");
     expect(fillModule).toContain("everyRangeBridged");
+    expect(fillModule).toContain("clearCabinetsAboveRangeHoods");
   });
 
   it("persists the popup answer with the layout, including 'leave it open'", () => {

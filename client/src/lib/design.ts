@@ -4416,6 +4416,13 @@ export function sharesPlanCollisionZone(a: PlacedCabinet, b: PlacedCabinet): boo
   // by batch placement or legacy-layout cleanup.
   if (isRefrigeratorEndPanel(a) || isRefrigeratorEndPanel(b)) return false;
   if (isHoodOverRangePair(a, b)) return false;
+  // A decorative range hood occupies its whole wall column up to the ceiling.
+  // A bridge or any other wall cabinet in that span collides even when the
+  // catalog boxes only touch at the hood top (the chimney still hits the cabinet).
+  if (
+    (isRangeHoodPlacement(a) && b.placement === "wall")
+    || (isRangeHoodPlacement(b) && a.placement === "wall")
+  ) return true;
   // An over-range microwave snaps to the center of a range but lives in the
   // upper elevation band (normally 54–71 inches). It can therefore share the
   // plan projection with the floor range without either item physically
@@ -4640,6 +4647,19 @@ export function removeOverlappingPlacements(placements: PlacedCabinet[], room?: 
     if (isRefrigeratorEndPanel(candidate) && refrigeratorEndPanelConflictDetail(candidate, resolution.placed, undefined, room)) {
       resolution.rejected.push(candidate);
       continue;
+    }
+    // A decorative range hood keeps its wall column. If a saved plan still has a
+    // bridge or wall cabinet in that span, drop the cabinet and keep the hood.
+    if (isRangeHoodPlacement(candidate)) {
+      const kept: PlacedCabinet[] = [];
+      for (const existing of resolution.placed) {
+        if (existing.placement === "wall" && cabinetCollisionDetail(candidate, [existing])) {
+          resolution.rejected.push(existing);
+          continue;
+        }
+        kept.push(existing);
+      }
+      resolution.placed = kept;
     }
     // Sink bases are required planning anchors.  Keep them in the restored or
     // newly committed plan even when the user intentionally places one over a
@@ -6114,8 +6134,22 @@ export function conflictingUids(placed: PlacedCabinet[], room?: RoomData): Set<s
       );
       if (cooktopOverOwnBase(a, b) || cooktopOverOwnBase(b, a)) continue;
       // EXEMPTION: a bridge (short) wall cabinet mounted over an over-range
-      // microwave/hood is the intended layout, so it must never be flagged.
+      // microwave is the intended layout, so it must never be flagged.
+      // A range hood is different: nothing may sit in its wall column.
       if (isBridgeOverRange(a, b)) continue;
+      const hoodWallPair =
+        (isRangeHoodPlacement(a) && b.placement === "wall")
+        || (isRangeHoodPlacement(b) && a.placement === "wall");
+      if (hoodWallPair) {
+        const physicalOverlap = room
+          ? cabinetPlacementCollisionDetail(a, [b], room) != null
+          : footprintsOverlap(a, b);
+        if (physicalOverlap) {
+          conflicts.add(a.uid);
+          conflicts.add(b.uid);
+        }
+        continue;
+      }
       // EXEMPTION: the 3/4" end panel Auto-Design adds on the side of a wall cabinet that faces a range, oven or
       // hood ("wall-beside-range") sits against the cooking appliance on purpose. Auto-Design's own placement check
       // ignores the cooking appliance for that panel, so the warning rail must too, or it flags Auto-Design's output.
@@ -12676,6 +12710,9 @@ export function wallCabinetPlacementReason(
   // shallow boundary seam; re-checking with the raw rectangle helper here
   // incorrectly reports that allowed F342 overlap as a hard rejection.
   const collision = cabinetPlacementCollisionDetail(moving, others, room);
+  if (moving.placement === "wall" && collision && isRangeHoodPlacement(collision.cabinet)) {
+    return "A cabinet cannot go above a range hood. Leave the wall above the hood open so the chimney can run up to the ceiling.";
+  }
   if (moving.placement !== "wall" && moving.placement !== "base") return collisionReason(moving, others);
   const fit = wallCabinetFitMeasure(moving, room, others, openings);
   if (!fit.seated) return collisionReason(moving, others);

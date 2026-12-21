@@ -1,19 +1,17 @@
 /**
  * Above the range: the BRIDGE is mandatory, the rest is add-only.
  *
- * Owner HARD RULE (Nov 5 2026): every auto-design build places a real bridge wall
- * cabinet above the range. It is not optional and not skippable by the pop-up
- * answer or by any fallback chain. The bridge goes in FIRST; a microwave and a hood
- * are then added by the existing add-only logic.
+ * Owner HARD RULE: a range that takes an over-the-range microwave still gets a
+ * real bridge wall cabinet. A decorative range hood is the exception (Tom,
+ * Dec 21 2026): no bridge and no wall cabinet may sit in the hood's chimney span.
  *
  * Order of work, per range, on every build and every layout load:
  *
- *   1. MANDATORY BRIDGE. If a bridge is already over the range it is kept exactly
- *      as it is. Otherwise a real bridge box (`W30xx`/`W36xx`, 12–24" tall) matched
- *      to the range width is placed at the 72" datum, centered on the range.
- *      Nothing is ever deleted, replaced, or moved.
- *   2. MICROWAVE + HOOD, add-only, driven by the saved answer (or the fallback
- *      chain when there is no answer).
+ *   1. BRIDGE, unless the range already has a hood or the answer is "hood".
+ *      A microwave range still gets its bridge at the 72" datum.
+ *   2. MICROWAVE + HOOD, driven by the saved answer (or the fallback chain).
+ *      When a hood is placed, any wall cabinet in its span is removed so the
+ *      chimney stays open.
  *
  * No wall run tiles over the range (`upperReservedZones` in
  * `autoDesignSeamFillers.ts`), so the bridge always has its span.
@@ -53,6 +51,11 @@ import {
   type OverRangeAnswer,
 } from "./overRangeCompanion";
 import { autoDesignRangeHood, autoDesignRangeNeedsVentilation } from "./autoDesignRangeHood";
+import {
+  cabinetsAboveRangeHood,
+  clearCabinetsAboveRangeHoods,
+  reviewRangeHoodClearSpan,
+} from "./rangeHoodClearSpan";
 
 export type OverRangeAnswerValue = NonNullable<OverRangeAnswer>;
 export const OVER_RANGE_ANSWERS: readonly OverRangeAnswerValue[] = ["microwave-bridge", "hood", "open"] as const;
@@ -171,17 +174,38 @@ export function overRangeIsOccupied(
 }
 
 /**
- * True when this range needs nothing more: it has its mandatory bridge AND a
- * microwave or hood above it. Used to skip a redundant pass; the pass itself is
- * idempotent, so a false answer only costs one cheap re-check.
+ * True when this range needs nothing more. A microwave still needs its bridge.
+ * A decorative range hood is finished when the hood is present and the wall
+ * above it is open — no bridge and no other wall cabinet in that span.
  */
 export function overRangeFullyDressed(
   placed: readonly PlacedCabinet[],
   range: PlacedCabinet,
   room: RoomData,
 ): boolean {
+  const hood = existingOverRangeHood(placed, range);
+  if (hood) return cabinetsAboveRangeHood(placed, hood, room).length === 0;
   return overRangeHasBridge(placed, range, room)
-    && (existingOverRangeMicrowave(placed, range) != null || existingOverRangeHood(placed, range) != null);
+    && existingOverRangeMicrowave(placed, range) != null;
+}
+
+/** A range dressed with a hood does not take a bridge; every other wall range still does. */
+function rangeSatisfiedWithoutBridge(
+  placed: readonly PlacedCabinet[],
+  range: PlacedCabinet,
+  room: RoomData,
+): boolean {
+  const hood = existingOverRangeHood(placed, range);
+  if (hood) return cabinetsAboveRangeHood(placed, hood, room).length === 0;
+  return overRangeHasBridge(placed, range, room);
+}
+
+function rangeSkipsBridge(
+  placed: readonly PlacedCabinet[],
+  range: PlacedCabinet,
+  answer: OverRangeAnswerValue | null,
+): boolean {
+  return answer === "hood" || existingOverRangeHood(placed, range) != null;
 }
 
 /** True when this range has its mandatory bridge. */
@@ -313,14 +337,18 @@ export function placeMandatoryOverRangeBridges(input: {
   wallCabinetHeightIn: number;
   styleId: number | null;
   makeUid: () => string;
+  /** When the shopper chose a range hood, that range never gets a bridge. */
+  answer?: unknown;
 }): OverRangeFillResult {
   const initial = [...input.placed];
   const notes: string[] = [];
   const findings: DesignerReviewFinding[] = [];
   let working = initial;
   let addedAny = false;
+  const answer = readOverRangeAnswer(input.answer);
 
   for (const range of rangesInPlan(working)) {
+    if (rangeSkipsBridge(working, range, answer)) continue;
     const seated = seatMandatoryBridge({
       placed: working,
       range,
@@ -345,7 +373,7 @@ export function placeMandatoryOverRangeBridges(input: {
     notes,
     added: addedAny,
     findings,
-    everyRangeBridged: finalRanges.every((range) => overRangeHasBridge(working, range, input.room)),
+    everyRangeBridged: finalRanges.every((range) => rangeSatisfiedWithoutBridge(working, range, input.room)),
   };
 }
 
@@ -380,8 +408,9 @@ export function fillOverRangeAnswer(input: {
   let addedAny = false;
   let bridgePlaced = false;
 
-  // ── 1. The mandatory bridge, first, for every range ──────────────────────────
+  // ── 1. The mandatory bridge, first, for every range that is not getting a hood
   for (const range of rangesInPlan(working)) {
+    if (rangeSkipsBridge(working, range, answer)) continue;
     const seated = seatMandatoryBridge({
       placed: working,
       range,
@@ -452,16 +481,23 @@ export function fillOverRangeAnswer(input: {
         notes.push(hood.message);
         continue;
       }
+      const cleared = clearCabinetsAboveRangeHoods([...working, hood.hood], input.room);
+      const withoutConflicts = cleared.placed.filter((item) => item.uid !== hood.hood.uid);
+      if (cleared.removed.length > 0) {
+        working = withoutConflicts;
+        addedAny = true;
+        notes.push(`Removed ${cleared.removed.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
+      }
       const accepted = appendCollisionFreePlacements(working, [hood.hood], input.room);
       if (accepted.rejected.length > 0 || !accepted.placed.some((item) => item.uid === hood.hood.uid)) {
-        notes.push(`The hood needs a clear upper-wall span above ${range.masterCode}; the bridge was kept and nothing else was added.`);
+        notes.push(`The hood needs a clear upper-wall span above ${range.masterCode}.`);
         continue;
       }
       working = accepted.placed;
       addedAny = true;
       addedByAnswerOrFallback = true;
-      source = bridgePlaced ? "mandatory-bridge-answer" : "answer";
-      notes.push(`${hood.hood.masterCode} was centered above ${range.masterCode} as answered.`);
+      source = "answer";
+      notes.push(`${hood.hood.masterCode} was centered above ${range.masterCode} as answered. The wall above the hood stays open.`);
       continue;
     }
 
@@ -473,10 +509,16 @@ export function fillOverRangeAnswer(input: {
     if (mic && seatedBridge) {
       // Reuse the seated bridge's own catalog row so the microwave centers exactly
       // on the box already on the plan, whatever width it is.
-      const bridgeSource = input.wallCatalog.find((row) => (
-        row.masterCode === seatedBridge.masterCode
-        && Math.abs((Number(row.width) || 0) - (Number(seatedBridge.width) || 0)) <= 0.05
-      )) ?? null;
+      const bridgeSource = input.wallCatalog.find((row) => {
+        if (row.masterCode !== seatedBridge.masterCode) return false;
+        const rowWidth = Number(row.width) || 0;
+        const rowHeight = Number(row.height) || 0;
+        const seatedWidth = Number(seatedBridge.width) || 0;
+        // A turned single-door box is stored upright in the catalog (W1242 is
+        // 12 wide × 42 tall) and hung 42 wide over the range.
+        return Math.abs(rowWidth - seatedWidth) <= 0.05
+          || (seatedBridge.turnedSideways === true && Math.abs(rowHeight - seatedWidth) <= 0.05);
+      }) ?? null;
       if (bridgeSource) {
         const plan = overRangeCompanionPlanFor({ range, room: input.room, microwave: mic, bridge: bridgeSource });
         const microwaveDraft = overRangeCompanionPlacements(plan, { makeUid: input.makeUid, styleId: input.styleId })
@@ -492,15 +534,32 @@ export function fillOverRangeAnswer(input: {
         }
       }
     }
+    // A matching microwave exists: do not fall through to a hood, which would
+    // then strip the bridge. The range keeps its microwave bridge.
+    if (mic && seatedBridge) {
+      notes.push(`The ${mic.masterCode} microwave did not fit above ${range.masterCode}; the bridge was kept and nothing else was added.`);
+      continue;
+    }
     const hood = autoDesignRangeHood({ range, room: input.room, palette: input.appliancePalette, uid: input.makeUid() });
     if (hood.ok) {
+      const cleared = clearCabinetsAboveRangeHoods(
+        // Clear against the hood that is about to land, plus any hood already there.
+        [...working, hood.hood],
+        input.room,
+      );
+      const withoutConflicts = cleared.placed.filter((item) => item.uid !== hood.hood.uid);
+      if (cleared.removed.length > 0) {
+        working = withoutConflicts;
+        addedAny = true;
+        notes.push(`Removed ${cleared.removed.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
+      }
       const accepted = appendCollisionFreePlacements(working, [hood.hood], input.room);
       if (accepted.rejected.length === 0 && accepted.placed.some((item) => item.uid === hood.hood.uid)) {
         working = accepted.placed;
         addedAny = true;
         addedByAnswerOrFallback = true;
-        source = bridgePlaced ? "mandatory-bridge-fallback" : "fallback-hood";
-        notes.push(`${hood.hood.masterCode} was centered above ${range.masterCode}: no answer was saved and no microwave was available.`);
+        source = "fallback-hood";
+        notes.push(`${hood.hood.masterCode} was centered above ${range.masterCode}: no answer was saved and no microwave was available. The wall above the hood stays open.`);
         continue;
       }
     }
@@ -508,6 +567,15 @@ export function fillOverRangeAnswer(input: {
       notes.push(`Nothing could be added above ${range.masterCode}.`);
     }
   }
+
+  // A hood already on the plan still cannot keep a cabinet in its chimney span.
+  const clearedExisting = clearCabinetsAboveRangeHoods(working, input.room);
+  if (clearedExisting.removed.length > 0) {
+    working = clearedExisting.placed;
+    addedAny = true;
+    notes.push(`Removed ${clearedExisting.removed.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
+  }
+  findings.push(...reviewRangeHoodClearSpan({ placed: working, room: input.room }));
 
   // A bridge-only pass still counts as a change.
   if (!addedByAnswerOrFallback && bridgePlaced) source = "mandatory-bridge";
@@ -519,7 +587,7 @@ export function fillOverRangeAnswer(input: {
     notes,
     added: addedAny,
     findings,
-    everyRangeBridged: finalRanges.every((range) => overRangeHasBridge(working, range, input.room)),
+    everyRangeBridged: finalRanges.every((range) => rangeSatisfiedWithoutBridge(working, range, input.room)),
   };
 }
 

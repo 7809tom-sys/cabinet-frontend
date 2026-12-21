@@ -69,7 +69,7 @@ function range(start: number, width = 30, code = "RANGE-30", description = "30 i
 function dress(placed: PlacedCabinet[], room: RoomData, answer: unknown, wallCatalog: DesignCabinet[], styleId: number) {
   let n = 0;
   const makeUid = () => "t-" + (++n);
-  const mandatory = placeMandatoryOverRangeBridges({ placed, room, wallCatalog, wallCabinetHeightIn: 30, styleId, makeUid });
+  const mandatory = placeMandatoryOverRangeBridges({ placed, room, wallCatalog, wallCabinetHeightIn: 30, styleId, makeUid, answer });
   const fill = fillOverRangeAnswer({
     placed: mandatory.placed, room, answer, appliancePalette, wallCatalog, wallCabinetHeightIn: 30, styleId, makeUid,
   });
@@ -88,11 +88,15 @@ describe("wall ranges keep their mandatory bridge and microwave / hood", () => {
     it("30 in wall range, answer " + String(answer) + ": bridge placed exactly as before", () => {
       const result = dress([range(60)], DEFAULT_ROOM, answer, wallCatalog, 330011);
       const bridges = result.added.filter(isBridge);
-      expect(bridges).toHaveLength(1);
-      expect(Math.round(Number(bridges[0]!.width))).toBe(30);
       const codes = result.added.map((item) => item.masterCode);
+      if (answer === "hood") {
+        expect(bridges).toHaveLength(0);
+        expect(codes).toContain("HOOD-30");
+      } else {
+        expect(bridges).toHaveLength(1);
+        expect(Math.round(Number(bridges[0]!.width))).toBe(30);
+      }
       if (answer === "microwave-bridge" || answer === undefined) expect(codes).toContain("MW-30");
-      if (answer === "hood") expect(codes).toContain("HOOD-30");
       if (answer === "open") expect(codes.filter((code) => /^(MW|HOOD)-/.test(code ?? ""))).toEqual([]);
     });
   }
