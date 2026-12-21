@@ -5,6 +5,8 @@ import {
   appendCollisionFreePlacements,
   customWallJoinTurnsFortyFive,
   elevationBox,
+  isBaseHeightAppliance,
+  isRangeOrOven,
   peninsulaRunById,
   peninsulaRunEndpoints,
   STD,
@@ -34,6 +36,18 @@ function isTransitionCabinetPlacement(
   placement: PlacedCabinet["placement"],
 ): placement is "base" | "wall" | "tall" {
   return placement === "base" || placement === "wall" || placement === "tall";
+}
+
+function isTransitionParticipant(item: Pick<PlacedCabinet, "placement" | "masterCode" | "description" | "height" | "mountBottom">): boolean {
+  return isTransitionCabinetPlacement(item.placement) || (item.placement === "appliance" && isBaseHeightAppliance(item as PlacedCabinet) && isRangeOrOven(item.masterCode, item.description));
+}
+
+function transitionElevation(item: PlacedCabinet, room: RoomData): { bottom: number; height: number } {
+  if (item.placement === "appliance" && isBaseHeightAppliance(item)) {
+    return { bottom: 0, height: STD.BASE_HEIGHT };
+  }
+  const box = elevationBox(item, room);
+  return { bottom: box.bottom, height: box.height };
 }
 
 export type AngledWallTransitionPoint = { x: number; y: number };
@@ -295,17 +309,28 @@ export function measuredAngledWallTransition(
   room: RoomData,
   placed: readonly PlacedCabinet[],
 ): AngledWallTransitionMeasurement | null {
+  return measuredAngledWallTransitions(cabinet, room, placed)[0] ?? null;
+}
+
+export function measuredAngledWallTransitions(
+  cabinet: PlacedCabinet,
+  room: RoomData,
+  placed: readonly PlacedCabinet[],
+): AngledWallTransitionMeasurement[] {
 	  // This is a cabinet-run rule, not a base-cabinet rule. Any independently
-	  // supported cabinet family may meet a true 45° turn; the two selected-line
-	  // filler boards follow the shared elevation band of those two cabinets.
-	  if (!isTransitionCabinetPlacement(cabinet.placement) || !cabinet.wallId) return null;
+	  // supported cabinet family (including a base-height appliance like a range
+	  // or dishwasher on a 45° wall) may meet a true 45° turn; the two selected-line
+	  // filler boards follow the shared elevation band of those two pieces.
+	  const myPlacement = transitionPlacementOf(cabinet);
+	  if (!myPlacement || !cabinet.wallId) return [];
 	  const joins = transitionJoins(cabinet.wallId, room);
-	  if (joins.length === 0) return null;
+	  if (joins.length === 0) return [];
 
 	  const wallLen = wallLength(cabinet.wallId as WallSide, room);
 	  const start = wallRunOffset(cabinet, cabinet.wallId, room);
 	  const end = start + wallRunSpan(cabinet, cabinet.wallId, room);
-	  const currentElevation = elevationBox(cabinet, room);
+	  const currentElevation = transitionElevation(cabinet, room);
+	  const found: AngledWallTransitionMeasurement[] = [];
 
 	  // A cabinet can sit on a wall with a 45° join at BOTH ends. Only the join it
 	  // actually terminates counts: another same-layer box between this cabinet
@@ -348,11 +373,11 @@ export function measuredAngledWallTransition(
 	    const neighborCandidate = placed
 	      .filter((item) => item.uid !== cabinet.uid
 	        && !item.fillerPieceGroupId
-	        && item.placement === cabinet.placement
+	        && transitionPlacementOf(item) === myPlacement
 	        && item.wallId === shared.neighborWallId)
 	      .map((item) => {
 	      const neighborGap = gapOnNeighbor(item);
-	      const itemElevation = elevationBox(item, room);
+	      const itemElevation = transitionElevation(item, room);
 	      const sameElevation = Math.abs(itemElevation.bottom - currentElevation.bottom) <= JOIN_EPSILON_IN
 	        && Math.abs(itemElevation.height - currentElevation.height) <= JOIN_EPSILON_IN;
 	      return { item, neighborGap, sameElevation };
@@ -383,6 +408,24 @@ export function measuredAngledWallTransition(
 	      (item.fillerForCabinetUid === cabinet.uid && item.fillerTransitionNeighborUid === neighbor.uid)
 	      || (item.fillerForCabinetUid === neighbor.uid && item.fillerTransitionNeighborUid === cabinet.uid)
 	    ))) continue;
+	    // Also skip when a front-miter-pair of this layer & elevation already closes this vertex on both walls
+	    // (e.g. a straight filler or panel was inserted/swapped next to the corner after the miter pair was placed).
+	    const hasExistingPairAtVertex = (() => {
+	      const pairPieces = placed.filter((item) => item.fillerTransitionKind === "front-miter-pair"
+	        && item.placement === myPlacement
+	        && Math.abs(elevationBox(item, room).bottom - currentElevation.bottom) <= JOIN_EPSILON_IN
+	        && Math.abs(elevationBox(item, room).height - currentElevation.height) <= JOIN_EPSILON_IN);
+	      const nearEnd = (item: PlacedCabinet, wId: string, wLen: number, at: "start" | "end") => {
+	        if (item.wallId !== wId) return false;
+	        const s = wallRunOffset(item, wId, room);
+	        const e = s + wallRunSpan(item, wId, room);
+	        const d = at === "start" ? s : wLen - e;
+	        return d >= -0.5 && d <= Math.max(ownerGap, neighborCandidate.neighborGap) + 2;
+	      };
+	      return pairPieces.some((p) => nearEnd(p, cabinet.wallId!, wallLen, shared.at))
+	        && pairPieces.some((p) => nearEnd(p, shared.neighborWallId, neighborLen, shared.neighborAt));
+	    })();
+	    if (hasExistingPairAtVertex) continue;
 
 	    const neighborGap = neighborCandidate.neighborGap;
 	    if (ownerGap < 0.125 && neighborGap < 0.125) continue;
@@ -419,7 +462,7 @@ export function measuredAngledWallTransition(
 	    const ownerRearCutIn = roundedEighth(distance(ownerRearLine, rearMiterPoint));
 	    const neighborRearCutIn = roundedEighth(distance(neighborRearLine, rearMiterPoint));
 	    if (ownerFrontCutIn < 0.5 || neighborFrontCutIn < 0.5) continue;
-	    return {
+	    found.push({
 	      wallId: cabinet.wallId,
 	      neighborWallId: shared.neighborWallId,
       sharedVertexId: shared.vertexId,
@@ -440,9 +483,9 @@ export function measuredAngledWallTransition(
 	      neighborFrontMiterOffsetIn,
 	      ownerRearMiterOffsetIn,
 	      neighborRearMiterOffsetIn,
-    };
+    });
   }
-  return null;
+  return found;
 }
 
 /**
@@ -472,12 +515,12 @@ export function angledWallTransitionFootprint(
     : null;
 }
 
-function transitionPlacementOf(cabinet: Pick<PlacedCabinet, "placement">): "base" | "wall" | "tall" | null {
-  return cabinet.placement === "wall"
-    ? "wall"
-    : cabinet.placement === "base"
-      ? "base"
-      : cabinet.placement === "tall" ? "tall" : null;
+function transitionPlacementOf(cabinet: Pick<PlacedCabinet, "placement" | "masterCode" | "description" | "height" | "mountBottom">): "base" | "wall" | "tall" | null {
+  if (cabinet.placement === "wall") return "wall";
+  if (cabinet.placement === "base") return "base";
+  if (cabinet.placement === "tall") return "tall";
+  if (cabinet.placement === "appliance" && isBaseHeightAppliance(cabinet as PlacedCabinet) && isRangeOrOven(cabinet.masterCode, cabinet.description)) return "base";
+  return null;
 }
 
 /**
@@ -493,7 +536,7 @@ export function angledWallFillerStock(
 ): CatalogFillerCandidate | null {
   const transitionPlacement = transitionPlacementOf(cabinet);
   if (!transitionPlacement) return null;
-  const currentElevation = elevationBox(cabinet, room);
+  const currentElevation = transitionElevation(cabinet, room);
   const heightCompatibleCandidates = candidates.filter((candidate) => {
     const height = numberValue(candidate.height);
     if (height + JOIN_EPSILON_IN < currentElevation.height) return false;
@@ -527,7 +570,7 @@ export function automaticAngledWallFiller(
 	if (!transitionPlacement) return null;
 	  const measurement = measuredAngledWallTransition(cabinet, room, placed);
 	  if (!measurement) return null;
-	  const currentElevation = elevationBox(cabinet, room);
+	  const currentElevation = transitionElevation(cabinet, room);
 	  const source = angledWallFillerStock(cabinet, room, measurement, candidates);
 	  if (!source) return null;
 
@@ -645,14 +688,16 @@ export function repairMissingAngledWallFillers(
   let next = [...placed];
   const added: PlacedCabinet[] = [];
   for (const cabinet of placed) {
-	if (cabinet.fillerPieceGroupId || !isTransitionCabinetPlacement(cabinet.placement)) continue;
+    if (cabinet.fillerPieceGroupId || !isTransitionParticipant(cabinet)) continue;
     const fillerStyleId = typeof styleId === "function" ? styleId(cabinet) : styleId;
-    const resolution = automaticAngledWallFiller(cabinet, room, next, candidates, makeUid, fillerStyleId);
-    if (!resolution) continue;
-    const appended = appendCollisionFreePlacements(next, resolution.fillers, room);
-    if (!resolution.fillers.every((filler) => appended.placed.some((item) => item.uid === filler.uid))) continue;
-    next = appended.placed;
-    added.push(...resolution.fillers);
+    for (let cornerPass = 0; cornerPass < 2; cornerPass++) {
+      const resolution = automaticAngledWallFiller(cabinet, room, next, candidates, makeUid, fillerStyleId);
+      if (!resolution) break;
+      const appended = appendCollisionFreePlacements(next, resolution.fillers, room);
+      if (!resolution.fillers.every((filler) => appended.placed.some((item) => item.uid === filler.uid))) break;
+      next = appended.placed;
+      added.push(...resolution.fillers);
+    }
   }
   return { placed: added.length > 0 ? next : [...placed], added };
 }

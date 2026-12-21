@@ -36,6 +36,7 @@ import {
 } from "./design";
 import { fortyFiveCornerSeat } from "./autoDesignFortyFiveCornerSeat";
 import { repairMissingAngledWallFillers } from "./angledWallFiller";
+import { closeAutoDesignAngledUpperCorners } from "./autoDesignAngledUpperCorners";
 import type { CatalogFillerCandidate } from "./catalogFiller";
 
 const EPS = 0.05;
@@ -122,18 +123,24 @@ function clearNeighborCorner(input: {
   const byCorner = items
     .filter((s) => gapToCorner(s) >= -0.5)
     .sort((a, b) => gapToCorner(a) - gapToCorner(b));
-  let target = byCorner[0];
-  if (!target) return input.placed;
-  if (isFillerItem(target.item) && !isPanelItem(target.item)) {
-    if (gapToCorner(target) >= setback - EPS) return input.placed;
-    const next = byCorner.find((s) => s.item.uid !== target!.item.uid);
-    if (!next) return input.placed;
-    target = next;
+  const invadingFillerUids = new Set(
+    byCorner
+      .filter((s) => isFillerItem(s.item) && !isPanelItem(s.item) && s.item.fillerTransitionKind !== "front-miter-pair" && gapToCorner(s) < setback - EPS)
+      .map((s) => s.item.uid)
+  );
+  const nonInvading = byCorner.filter((s) => !invadingFillerUids.has(s.item.uid));
+  const target = nonInvading[0];
+  if (!target) return invadingFillerUids.size > 0 ? input.placed.filter((p) => !invadingFillerUids.has(p.uid)) : input.placed;
+  if (gapToCorner(target) >= setback - EPS) {
+    return invadingFillerUids.size > 0 ? input.placed.filter((p) => !invadingFillerUids.has(p.uid)) : input.placed;
   }
-  if (gapToCorner(target) >= setback - EPS) return input.placed;
   const cab = target.item;
+  // If the neighbour already clears the 45° front miter plus minimum 0.5" filler cut, no move is needed.
+  if (gapToCorner(target) >= seat.frontMiterIn + 0.5 - EPS) {
+    return invadingFillerUids.size > 0 ? input.placed.filter((p) => !invadingFillerUids.has(p.uid)) : input.placed;
+  }
   const plain = layer === "base"
-    ? cab.placement === "base" && /^B\d/.test(cab.masterCode ?? "") && !isSinkBaseCabinet(cab)
+    ? cab.placement === "base" && /^(?:B|BT|3DB|2DB)\d/.test(cab.masterCode ?? "") && !isSinkBaseCabinet(cab)
       && !isCornerCabinet(cab.masterCode, cab.description) && !isFillerItem(cab) && !isPanelItem(cab)
     : cab.placement === "wall" && !isFillerItem(cab) && !isPanelItem(cab) && !cab.overRangeMicrowaveBridge
       && !cab.refrigeratorAssemblyRole && !/bridge/i.test(text(cab));
@@ -170,7 +177,7 @@ function clearNeighborCorner(input: {
       catalogImageUrl: row.catalogImageUrl ?? cab.catalogImageUrl ?? null,
     } as PlacedCabinet;
   }
-  const others = input.placed.filter((item) => item.uid !== cab.uid);
+  const others = input.placed.filter((item) => item.uid !== cab.uid && !invadingFillerUids.has(item.uid));
   if (collides(moved, others, room)) return null;
   input.notes.push(row
     ? cab.masterCode + " on " + neighborWallId + " became " + row.masterCode + " and sits back at the 45° corner setback, so the 6″ spice pull-out fits on the angled wall and the run stays closed toward " + (inward?.item.masterCode ?? "the next cabinet") + "."
@@ -204,7 +211,9 @@ export function seatFortyFiveNarrowSpicePullOut(input: {
     const usableStart = startSeat.cabinetSetbackIn;
     const usableEnd = wallLen - endSeat.cabinetSetbackIn;
     const usable = usableEnd - usableStart;
-    if (usable < FORTY_FIVE_SPICE_MIN_USABLE_IN - EPS || usable >= FORTY_FIVE_SPICE_MAX_USABLE_IN - EPS) continue;
+    const betweenFrontMiters = wallLen - startSeat.frontMiterIn - endSeat.frontMiterIn;
+    const fitsWithTrimmedFillers = betweenFrontMiters >= FORTY_FIVE_SPICE_MIN_USABLE_IN + 4.0 - EPS;
+    if ((!fitsWithTrimmedFillers && usable < FORTY_FIVE_SPICE_MIN_USABLE_IN - EPS) || usable >= FORTY_FIVE_SPICE_MAX_USABLE_IN - EPS) continue;
     const occupied = onWall(working, wallId, room).some((item) => (item.placement === "base" || item.placement === "tall")
       && !isFillerItem(item) && !isPanelItem(item));
     if (occupied) continue;
@@ -273,6 +282,9 @@ export function seatFortyFiveNarrowSpicePullOut(input: {
         break;
       }
     }
+    const closedUppers = closeAutoDesignAngledUpperCorners({ placed: working, room, wallCatalog: input.wallCatalog, fillers: input.fillers });
+    working = closedUppers.placed;
+    notes.push(...closedUppers.notes);
     working = repairMissingAngledWallFillers(working, room, input.fillers, input.makeUid, input.styleId).placed;
   }
   return { placed: working, notes };
