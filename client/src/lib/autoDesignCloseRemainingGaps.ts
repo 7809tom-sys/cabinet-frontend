@@ -25,6 +25,7 @@ import {
   dim,
   elevationBox,
   fillerOverlapIsSeamOnly,
+  isCornerCabinet,
   freeSegmentsOnWall,
   isFillerItem,
   isPanelItem,
@@ -55,9 +56,25 @@ function widthOf(row: { width?: string | number | null }): number {
   return dim(row.width == null ? null : String(row.width), 0);
 }
 
+/**
+ * Corner wall cabinets (diagonal DCW/WDC, easy-reach WER, blind WBC, lazy Susan)
+ * belong only in a room corner, which the corner passes own. They are never a
+ * fill for a straight run opening. Judged by the catalog's corner code / stored
+ * corner type (isCornerCabinet) or the corner words in the row's own text.
+ */
+function isCornerWallRow(row: DesignCabinet): boolean {
+  if (isCornerCabinet(row.masterCode, row.description, row.cornerType ?? null)) return true;
+  return /corner|diagonal|lazy|susan|blind/i.test(`${row.masterCode} ${row.description} ${row.subCategory ?? ""}`);
+}
+
 function sellable(row: DesignCabinet, layer: "base" | "wall"): boolean {
   if (row.id <= 0) return false;
-  if (layer === "wall") return row.placement === "wall" && widthOf(row) >= 9 && !/filler|scribe|panel|hood|bridge/i.test(`${row.masterCode} ${row.description} ${row.subCategory ?? ""}`);
+  if (layer === "wall") return row.placement === "wall" && widthOf(row) >= 9
+    && !/filler|scribe|panel|hood|bridge/i.test(`${row.masterCode} ${row.description} ${row.subCategory ?? ""}`)
+    // A straight wall opening is never closed with a corner upper (Tom, Dec 20 2026:
+    // a 24" upper opening beside the diagonal corner got a second DCW2430, which
+    // was later dropped for having no wall behind it and left the wall blank).
+    && !isCornerWallRow(row);
   // Kitchen bases only: a 48 in gap is never closed with a VSD48 vanity (Tom, Dec 1 2026).
   return (row.placement === "base" || !row.placement) && widthOf(row) >= 9
     && !isVanityCabinetRow(row)
