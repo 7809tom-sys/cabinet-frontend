@@ -3812,6 +3812,55 @@ export function lCornerCountertopWorldPolygon(
   ].map(worldPoint);
 }
 
+/**
+ * Diagonal corner sink-base countertop: the cabinet pentagon, with the
+ * finished overhang carried only on the 45-degree front. Wall returns stay
+ * flush so the top does not fill the square that the carcass already cut away.
+ */
+export function diagonalCornerSinkCountertopWorldPolygon(
+  cabinet: PlacedCabinet,
+  room?: RoomData,
+  frontOverhang = COUNTERTOP_DEPTH_IN - STD.BASE_DEPTH,
+): PlanFootprintPoint[] {
+  const bounds = placedFootprint(cabinet);
+  const rotation = room
+    ? cornerRotationForPlaced(cabinet, room)
+    : ((Number(cabinet.rotation) % 360) + 360) % 360;
+  const overhang = Math.max(0, Number.isFinite(frontOverhang) ? frontOverhang : 0);
+  const radians = rotation * Math.PI / 180;
+  const tangent = { x: Math.cos(radians), y: Math.sin(radians) };
+  const normal = { x: -Math.sin(radians), y: Math.cos(radians) };
+  const center = { x: cabinet.x + bounds.w / 2, y: cabinet.y + bounds.d / 2 };
+  const clean = (value: number) => Math.abs(value) < 1e-9 ? 0 : Math.round(value * 1e9) / 1e9;
+  const worldPoint = (local: PlanFootprintPoint): PlanFootprintPoint => {
+    const along = local.x - bounds.w / 2;
+    const inward = local.y - bounds.d / 2;
+    return {
+      x: clean(center.x + tangent.x * along + normal.x * inward),
+      y: clean(center.y + tangent.y * along + normal.y * inward),
+    };
+  };
+  // Local frame at rotation 0: wall corner at the top-left, diagonal from
+  // (width, depth/2) to (width/2, depth). The outward normal of that edge
+  // points into the room.
+  const start = { x: bounds.w, y: bounds.d / 2 };
+  const end = { x: bounds.w / 2, y: bounds.d };
+  const edge = { x: end.x - start.x, y: end.y - start.y };
+  const length = Math.hypot(edge.x, edge.y) || 1;
+  const outward = { x: edge.y / length, y: -edge.x / length };
+  const shift = (point: PlanFootprintPoint) => ({
+    x: point.x + outward.x * overhang,
+    y: point.y + outward.y * overhang,
+  });
+  return [
+    { x: 0, y: 0 },
+    { x: bounds.w, y: 0 },
+    shift(start),
+    shift(end),
+    { x: 0, y: bounds.d },
+  ].map(worldPoint);
+}
+
 /** Quarter-octagon countertop for BA-24 / BEC24 / BAC24, overhanging only the two door faces. */
 export function baseAngleEndCountertopWorldPolygon(
   cabinet: PlacedCabinet,
@@ -6970,7 +7019,10 @@ export function isDiagonalCorner(masterCode: string, description?: string): bool
   // cabinet. It is handled by the independent end-angle drawing profile.
   // DCSB is the diagonal corner sink base. DCFF (already listed) is a sink
   // front, not a cabinet; DCSF is left out of this prefix list.
-  if (/^(DCW|WDC|KWD|DCB|DCSB|DCFF|AG-|AG\d|CAG)/.test(code) || normalizedCode.includes("DCW") || normalizedCode.includes("WDC")) return true;
+  // CSB is the catalog "Corner Sink Base" (CSB36). Live rows store
+  // cornerType "diagonal"; the code itself is the same diagonal cabinet when
+  // an older placement dropped that field.
+  if (/^(DCW|WDC|KWD|DCB|DCSB|CSB|DCFF|AG-|AG\d|CAG)/.test(code) || normalizedCode.includes("DCW") || normalizedCode.includes("WDC")) return true;
   const desc = (description || "").toLowerCase();
   if (/diagonal corner sink|diagonal|angled corner|appliance garage/.test(desc)) return true;
   return false;
@@ -15763,6 +15815,14 @@ export function countertopSurfaces(
       if (surface) out.push(customWall ? { ...surface, customWallId: customWall.id } : surface);
       continue;
     }
+    // A diagonal corner sink base keeps the square envelope in plan, but the
+    // finished top follows the clipped carcass. A straight 25½-inch run slab
+    // left the basin square to the walls and hanging past the angled door.
+    if (cornerGeometry === "diagonal" && isSinkBaseCabinet(p)) {
+      const surface = countertopSurfaceFromWorldPolygon(diagonalCornerSinkCountertopWorldPolygon(p, room));
+      if (surface) out.push(customWall ? { ...surface, customWallId: customWall.id } : surface);
+      continue;
+    }
     if (isBaseAngleEndCabinet(p)) {
       const surface = countertopSurfaceFromWorldPolygon(baseAngleEndCountertopWorldPolygon(p));
       if (surface) out.push(customWall ? { ...surface, customWallId: customWall.id } : surface);
@@ -16474,6 +16534,12 @@ export function makeSinkForCabinet(
 	    : cabinetWall(cabinet, room);
   const rawWidth = dimensions?.width ?? SINK_PRESETS[type].width;
   const rawDepth = dimensions?.depth ?? SINK_PRESETS[type].depth;
+  // Diagonal corner sink bases (CSB, DCSB) face the room on a 45-degree door.
+  // The basin, and the faucet drawn off its local back edge, follow that face
+  // in every corner. Straight sink bases keep the wall-aligned path below.
+  if (type !== "farmhouse" && placedCornerGeometryKind(cabinet) === "diagonal" && isSinkBaseCabinet(cabinet)) {
+    return makeDiagonalCornerSinkForCabinet(type, cabinet, room, { width: rawWidth, depth: rawDepth }, options?.frontSetbackIn);
+  }
   const plan = sinkPlanDimensions(rawWidth, rawDepth, side);
   const footprint = placedFootprint(cabinet);
   const centeredX = Math.max(cabinet.x, Math.min(cabinet.x + footprint.w - plan.width, cabinet.x + footprint.w / 2 - plan.width / 2));
@@ -16517,6 +16583,56 @@ export function makeSinkForCabinet(
 	      ...(deckPlacement.faucetDeckTight ? { faucetDeckAdvisory: "tight-rear-deck" as const } : {}),
 	    } : {}),
 	  };
+}
+
+/**
+ * Seats a sink on a diagonal corner sink base. The stored rectangle is the
+ * unrotated basin; `planRotation` turns it so the front is parallel to the
+ * cabinet's diagonal door. Local `wallSide` stays "top" so the faucet sits on
+ * the basin's back edge and turns with the same rotation.
+ */
+function makeDiagonalCornerSinkForCabinet(
+  type: SinkType,
+  cabinet: PlacedCabinet,
+  room: RoomData,
+  dimensions: { width: number; depth: number },
+  requestedFrontSetbackIn?: number,
+): SinkFixture {
+  const footprint = placedFootprint(cabinet);
+  const cornerRotation = cornerRotationForPlaced(cabinet, room);
+  const frontSetbackIn = Number.isFinite(requestedFrontSetbackIn)
+    ? Number(requestedFrontSetbackIn)
+    : NON_APRON_SINK_FRONT_SETBACK.defaultIn;
+  const frontWidth = Math.hypot(footprint.w / 2, footprint.d / 2);
+  const width = Math.max(8, Math.min(dimensions.width, frontWidth - 1));
+  const depth = Math.max(8, Math.min(dimensions.depth, Math.min(footprint.w, footprint.d) * 0.5));
+  // Rotation 0 faces the diagonal toward the bottom-right. Each quarter turn
+  // walks that face around the room. The unrotated basin faces +Y, and a
+  // clockwise plan turn of corner+315 degrees points that front at the door.
+  const faceNormal = (() => {
+    switch (cornerRotation) {
+      case 90: return { x: -Math.SQRT1_2, y: Math.SQRT1_2 };
+      case 180: return { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };
+      case 270: return { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
+      default: return { x: Math.SQRT1_2, y: Math.SQRT1_2 };
+    }
+  })();
+  const faceMid = {
+    x: cabinet.x + footprint.w / 2 + faceNormal.x * (Math.min(footprint.w, footprint.d) / (2 * Math.SQRT2)),
+    y: cabinet.y + footprint.d / 2 + faceNormal.y * (Math.min(footprint.w, footprint.d) / (2 * Math.SQRT2)),
+  };
+  const center = {
+    x: faceMid.x - faceNormal.x * (frontSetbackIn + depth / 2),
+    y: faceMid.y - faceNormal.y * (frontSetbackIn + depth / 2),
+  };
+  const planRotation = (cornerRotation + 315) % 360;
+  return {
+    ...makeSink(type, center.x - width / 2, center.y - depth / 2, "top", { width, depth }),
+    cabinetUid: cabinet.uid,
+    planRotation,
+    frontSetbackIn,
+    faucetRearDeckOffsetIn: FAUCET_REAR_DECK_BODY_OFFSET_IN,
+  };
 }
 
 /** Default visual-planning sink created with a required sink base. */

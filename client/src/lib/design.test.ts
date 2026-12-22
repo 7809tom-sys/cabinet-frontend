@@ -3933,6 +3933,7 @@ describe("diagonal corner footprint", () => {
     expect(isDiagonalCorner("WDC-24")).toBe(true);
     expect(isDiagonalCorner("DCB-36")).toBe(true); // diagonal corner base
     expect(isDiagonalCorner("DCSB36")).toBe(true); // diagonal corner sink base
+    expect(isDiagonalCorner("CSB36", "Corner Sink Base")).toBe(true); // catalog corner sink base
     expect(isDiagonalCorner("AW-12")).toBe(false); // angled wall END, not a room corner
     expect(isDiagonalCorner("X-99", "Diagonal Corner Wall Cabinet")).toBe(true);
     expect(isDiagonalCorner("B-24", "Base 24 inch")).toBe(false); // ordinary base
