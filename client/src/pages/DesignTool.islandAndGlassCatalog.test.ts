@@ -281,8 +281,10 @@ describe("DesignTool island scene and glass catalog wiring", () => {
   });
 
 	  it("exposes real PG wall cabinets and base-plus-PGWDC corner glass choices without inventing combined SKUs", () => {
-    expect(source).toContain('label: "Glass Door Wall Cabinets"');
+    expect(source).toContain("designerWallCatalogSections(heightFilteredPalette");
     expect(source).toContain('label: "Glass Door Corner Wall Cabinets"');
+    const wallSections = fs.readFileSync(new URL("../lib/designerWallCatalogSections.ts", import.meta.url), "utf8");
+    expect(wallSections).toContain('GLASS_DOOR_WALL_CABINETS_LABEL = "Glass Door Wall Cabinets"');
 	    expect(source).toContain("buildGlassCornerCatalogChoices(");
 	    expect(source).toContain("c.displayMasterCode ?? c.masterCode");
 	    expect(source).toContain("sourceCabinetId: Number(item.id)");
