@@ -45,7 +45,7 @@ import { isMilestoneCrystalGlass } from "@shared/crystalGlass";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
+import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, isSinkBaseCabinet, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
 import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
 import { roomWallRunFrames } from "@/lib/design";
 import { removeIllegalFillers } from "@/lib/fillerPlacementRule";
@@ -5308,6 +5308,52 @@ export function diagonalCornerFootprintVertices(bodyWidth: number, bodyDepth: nu
 }
 
 /**
+ * Toe-kick / bottom-platform outline for a diagonal corner sink base.
+ * The wall corner stays put; the two returns and the diagonal front step
+ * back by the same recess used on a straight base, so the platform follows
+ * the clipped carcass instead of filling the square envelope.
+ */
+export function diagonalCornerToeKickVertices(
+  bodyWidth: number,
+  bodyDepth: number,
+  recess: number,
+) {
+  const inset = Math.max(0, Math.min(recess, bodyWidth / 4, bodyDepth / 4));
+  const halfW = bodyWidth / 2;
+  const halfD = bodyDepth / 2;
+  const rightX = halfW - inset;
+  const frontZ = halfD - inset;
+  const start = { x: halfW, z: -halfD + bodyDepth * 0.5 };
+  const end = { x: -halfW + bodyWidth * 0.5, z: halfD };
+  const edge = { x: end.x - start.x, z: end.z - start.z };
+  const length = Math.hypot(edge.x, edge.z) || 1;
+  // Outward normal of the diagonal, then step the face back into the cabinet.
+  const outward = { x: edge.z / length, z: -edge.x / length };
+  const faceStart = { x: start.x - outward.x * inset, z: start.z - outward.z * inset };
+  const faceEnd = { x: end.x - outward.x * inset, z: end.z - outward.z * inset };
+  const faceDir = { x: faceEnd.x - faceStart.x, z: faceEnd.z - faceStart.z };
+  const hitRight = (() => {
+    const denom = faceDir.x;
+    if (Math.abs(denom) < 1e-8) return { x: rightX, z: faceStart.z };
+    const t = (rightX - faceStart.x) / denom;
+    return { x: rightX, z: faceStart.z + faceDir.z * t };
+  })();
+  const hitFront = (() => {
+    const denom = faceDir.z;
+    if (Math.abs(denom) < 1e-8) return { x: faceEnd.x, z: frontZ };
+    const t = (frontZ - faceStart.z) / denom;
+    return { x: faceStart.x + faceDir.x * t, z: frontZ };
+  })();
+  return [
+    { x: -halfW, z: -halfD },
+    { x: rightX, z: -halfD },
+    hitRight,
+    hitFront,
+    { x: -halfW, z: frontZ },
+  ];
+}
+
+/**
  * The diagonal-corner countertop is the cabinet's exact pentagon, with its
  * wall-side returns held flush and its single 45-degree door edge carried out
  * by the finished front overhang. Expanding the whole square would push stone
@@ -7064,6 +7110,11 @@ export function addCabinet(
       bodyMeshes.push(baseMolding);
     } else {
     const lCornerKind = specialty.kind === "corner-drawer" || specialty.kind === "l-corner";
+    const diagonalCornerSinkBase = specialty.kind === "diagonal-corner" && isSinkBaseCabinet({
+      masterCode: sku.masterCode,
+      description: sku.description,
+      subCategory: sku.subCategory,
+    });
     if (lCornerKind) {
       // ERB/BER/LSB and corner-drawer bases have two exposed room-facing legs.
       // Build only two thin strips immediately behind those faces, not deep
@@ -7174,6 +7225,31 @@ export function addCabinet(
         cabinet.add(toeKick);
         bodyMeshes.push(toeKick);
       }
+    } else if (diagonalCornerSinkBase) {
+      // The diagonal carcass is a pentagon, but the shared rectangular kick
+      // filled the leftover square and stuck out past the angled door. Cut the
+      // platform and the recessed kick to that same pentagon.
+      const toeKickRecess = THREE_D_TOE_KICK_RECESS_IN * INCH;
+      const toeKick = new THREE.Mesh(
+        quarterOctagonExtrusion(
+          diagonalCornerToeKickVertices(bodyWidth, bodyDepth, toeKickRecess),
+          toeKickHeight,
+        ),
+        toeKickMaterial,
+      );
+      toeKick.position.y = -bodyHeight / 2 - toeKickHeight / 2;
+      toeKick.userData = {
+        baseToeKick: true,
+        floorStandingToeKick: true,
+        diagonalCornerSinkToeKick: true,
+        diagonalCornerBottomPlatform: true,
+        toeKickHeightIn: THREE_D_TOE_KICK,
+        toeKickRecessIn: THREE_D_TOE_KICK_RECESS_IN,
+        selectedToeKickFinishSkin: hasSelectedToeKickFinish,
+        visibleToeKickFrontPlane: hasSelectedToeKickFinish,
+      };
+      cabinet.add(toeKick);
+      bodyMeshes.push(toeKick);
     } else if (!suppressInstalledFillerToeKick && !surfaceTextures?.suppressContinuousBaseToeKick) {
       const sideThickness = Math.min(0.75 * INCH, Math.max(0.02, bodyWidth / 2));
       const toeKick = new THREE.Mesh(

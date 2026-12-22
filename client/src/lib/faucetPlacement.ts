@@ -272,7 +272,11 @@ export function resolveDeckFaucetPlacement(
   if (!sink.faucet) return emptyPlacement(sink);
   const anchor = sinkAnchor(sink, room);
   const requestedOffset = sink.faucetRearDeckOffsetIn ?? 1.25;
-  if (!anchor) {
+  // A basin turned off the wall axes (diagonal corner sink, 45-degree run)
+  // carries its faucet on the rotated back edge. Anchoring to the unrotated
+  // wall datum would park the faucet square to the wall, off the basin.
+  const turnedOffAxis = Math.abs(((Number(sink.planRotation) || 0) % 90)) > 0.01;
+  if (!anchor || turnedOffAxis) {
     return {
       ...emptyPlacement(sink),
       renderFaucet: true,
