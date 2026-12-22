@@ -379,7 +379,8 @@ import { reviewAfterShift, separateRangeAndRefrigerator } from "@/lib/kitchenAdj
 import { bakesALot, cooksALot, normalizeKitchenUsage } from "@/lib/kitchenUsage";
 import { acceptMeasuredCornerRefrigeratorBay } from "@/lib/autoDesignRefrigeratorBay";
 import { buildAutoDesignWallCabinets, resolveWallHeightClass, type AutoDesignUpperCorner } from "@/lib/autoDesignWallCabinets";
-import { designerWallWineRackSections, isWallWineRackCabinet, withWallWineRacks } from "@shared/wallWineRack";
+import { isWallWineRackCabinet, withWallWineRacks } from "@shared/wallWineRack";
+import { designerWallCatalogSections, isDesignerCatalogGlassChoice } from "@/lib/designerWallCatalogSections";
 import { seatAutoDesignCornerFromCatalog } from "@/lib/autoDesignCornerPlacement";
 import { type AutoDesignApplianceMove } from "@/lib/autoDesignCornerSeating";
 import { cornerOccupantRefrigeratorUids, refrigeratorOccupyingCorner, validatePlacedCornerRefrigerator } from "@/lib/cornerRefrigeratorPlacement";
@@ -5154,11 +5155,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       isCornerCabinet(c.masterCode, c.description || undefined)
     );
 	  }, [isAngledWall]);
-	  const isCatalogGlassChoice = useCallback((c: DesignCabinet) => (
-	    c.glassDoor === true
-	    || /(?:PG|GD)(?:\d|$)/i.test(c.masterCode ?? "")
-	    || /glass[- ]?door|glass front/i.test(c.description ?? "")
-	  ), []);
+	  const isCatalogGlassChoice = useCallback((c: DesignCabinet) => isDesignerCatalogGlassChoice(c), []);
 	  const cornerWallGlassVariants = useMemo<DesignCabinet[]>(() => buildGlassCornerCatalogChoices(
 	    (cornerWallCabinets as DesignCabinet[] | undefined) ?? [],
 	    [...((wallCabPool as DesignCabinet[] | undefined) ?? []), ...catalogFillers],
@@ -6342,23 +6339,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      return sortGroups(sections);
 	    }
 	    if (paletteType === "wall") {
-	      const glass = heightFilteredPalette.filter(isCatalogGlassChoice);
-	      const standard = heightFilteredPalette.filter((cabinet) => !isCatalogGlassChoice(cabinet) && !isWallWineRackCabinet(cabinet));
-	      const sections: { label: string; items: DesignCabinet[] }[] = [
-	        ...designerWallWineRackSections(heightFilteredPalette.filter((cabinet) => !isCatalogGlassChoice(cabinet))),
-	      ];
-	      if (glass.length > 0) sections.push({ label: "Glass Door Wall Cabinets", items: glass });
-	      const byHeight = new Map<number, DesignCabinet[]>();
-	      for (const cabinet of standard) {
-	        const height = resolvedDesignCabinetDimensions(cabinet).height;
-	        const items = byHeight.get(height) ?? [];
-	        items.push(cabinet);
-	        byHeight.set(height, items);
-	      }
-	      for (const [height, items] of Array.from(byHeight.entries()).sort((a, b) => a[0] - b[0])) {
-	        sections.push({ label: t("dt_pl_grp_high", { h: formatCatalogInchValue(height) }), items });
-	      }
-	      return sortGroups(sections);
+	      // Regular non-glass heights first, then wine racks, then glass doors.
+	      return sortGroups(designerWallCatalogSections(heightFilteredPalette, {
+	        isGlass: isCatalogGlassChoice,
+	        heightOf: (cabinet) => resolvedDesignCabinetDimensions(cabinet).height,
+	        heightSectionLabel: (height) => t("dt_pl_grp_high", { h: formatCatalogInchValue(height) }),
+	      }));
 	    }
     // The "Base" tab is organized by base TYPE (not height): standard door
     // bases first, then drawer bases, sink bases, full-height door bases, and

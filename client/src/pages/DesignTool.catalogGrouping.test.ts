@@ -58,6 +58,7 @@ describe("DesignTool cabinet catalog organization", () => {
     const groupingEnd = source.indexOf('// The "Base" tab is organized by base TYPE', groupingStart);
     const groupingBlock = source.slice(groupingStart, groupingEnd);
     expect(groupingBlock).toContain('t("dt_pl_grp_high", { h: formatCatalogInchValue(height) })');
+    expect(groupingBlock).toContain("designerWallCatalogSections(heightFilteredPalette");
     expect(groupingBlock).not.toContain("formatInches(height)");
 
     const itemStart = source.indexOf("const isBaseBox =");
