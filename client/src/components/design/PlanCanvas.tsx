@@ -36,6 +36,18 @@ import { baseAngleEndClipPath, isBaseAngleEndCabinet, type BaseAngleEndHand } fr
 import { isWallAngleEndCabinet, wallAngleEndClipPath } from "@/lib/wallAngleEndLayout";
 import { catalogFillerSuggestion, type CatalogFillerCandidate } from "@/lib/catalogFiller";
 import { layoutFillerLabels, shortFillerLabel, type FillerLabelInput } from "@/lib/fillerLabelLayout";
+import {
+  floorPlanDimensionLabelMetrics,
+  floorPlanDimensionRailPx,
+  floorPlanDimensionDisplayLabel,
+  floorPlanDimensionPaddingPx,
+  floorPlanDimensionRails,
+  floorPlanMaxExtraLaneByRail,
+  floorPlanStackedRailPx,
+  layoutFloorPlanDimensionLabels,
+  type FloorPlanDimensionLabelBox,
+  type FloorPlanDimensionRail,
+} from "@/lib/floorPlanDimensionLabelLayout";
 import { angledWallTransitionFootprint } from "@/lib/angledWallFiller";
 import { islandCountertopVisibleRects, islandFaceCapacity, islandRaisedBarRects } from "@/lib/islandScene";
 import { hostOffsetAtPoint, miteredWallOutlinesFromInteriorFaces, ROOM_WALL_THICKNESS_IN } from "@/lib/polygonRoom";
@@ -878,6 +890,12 @@ export function PlanCanvas({
   const [floorPlanPan, setFloorPlanPan] = useState({ x: 0, y: 0 });
   const ppi = fitPpi * floorPlanZoom;
   const ppiRef = useRef(4);
+  const dimensionRails = floorPlanDimensionRails({
+    ppi,
+    fontSizePx: room.dimensionLabelStyle?.fontSizePx,
+    showWallLayer,
+    hasOpenings: openings.length > 0,
+  });
   useEffect(() => { ppiRef.current = ppi; }, [ppi]);
   // Every filler banner on the plan, laid out per run so no banner can cover
   // another one or the cabinet code beneath it. A crowded run collapses its
@@ -1029,7 +1047,13 @@ export function PlanCanvas({
   // Dimensioned plans reserve a true exterior drafting gutter. This keeps all
   // dimension rails outside the wall/cabinet footprint rather than squeezing
   // labels through the room as an overlay.
-  const PADDING = autoDimensions && measurementBubblesVisible ? 104 : 48;
+  const PADDING = autoDimensions && measurementBubblesVisible
+    ? floorPlanDimensionPaddingPx({
+      fontSizePx: room.dimensionLabelStyle?.fontSizePx,
+      showWallLayer,
+      hasOpenings: openings.length > 0,
+    })
+    : 48;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -1052,13 +1076,17 @@ export function PlanCanvas({
       const spanW = room.width + overflowX * 2 + (overflowX > 0 ? 12 : 0);
       const spanH = room.depth + overflowY * 2 + (overflowY > 0 ? 12 : 0);
       const fitPpi = Math.min(availW / spanW, availH / spanH);
-      setFitPpi(Math.max(1.5, Math.min(fitPpi, 8)));
+      // Keep walls long enough in pixels that shortened fit labels can share a
+      // rail. A smaller floor made phone walls so short that labels stacked
+      // past the canvas edge.
+      const minFitPpi = autoDimensions && measurementBubblesVisible ? 0.95 : 1.5;
+      setFitPpi(Math.max(minFitPpi, Math.min(fitPpi, 8)));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [room.width, room.depth, room.vertices, autoDimensions]);
+  }, [room.width, room.depth, room.vertices, autoDimensions, measurementBubblesVisible, showWallLayer, openings.length, room.dimensionLabelStyle?.fontSizePx]);
 
   const setZoom = useCallback((next: number) => {
     setFloorPlanZoom(clampFloorPlanZoom(next));
@@ -1654,7 +1682,7 @@ export function PlanCanvas({
       ref={containerRef}
       data-testid="floor-plan-canvas"
       data-floor-plan-zoom={floorPlanZoom}
-      className={`relative w-full h-full overflow-hidden bg-[#eef1f5] select-none touch-none ${drawMode || measureMode ? "cursor-crosshair" : ""}`}
+      className={`relative w-full h-full ${autoDimensions && measurementBubblesVisible ? "overflow-visible" : "overflow-hidden"} bg-[#eef1f5] select-none touch-none ${drawMode || measureMode ? "cursor-crosshair" : ""}`}
       onClick={(e) => { if (!measureMode && !drawMode && e.target === e.currentTarget) { onSelect(null); onSelectPonyWall?.(null); setPlanItemMenu(null); } }}
       onPointerDown={onCanvasPointerDown}
       onPointerMove={onCanvasPointerMove}
@@ -3568,7 +3596,7 @@ export function PlanCanvas({
           // Choose the nearest perimeter edge to exit toward.
           const distTop = cy, distBottom = roomPxH - cy, distLeft = cx, distRight = roomPxW - cx;
           const minD = Math.min(distTop, distBottom, distLeft, distRight);
-          const gap = 26; // how far outside the wall to place the chip
+          const gap = autoDimensions && measurementBubblesVisible ? dimensionRails.selectedChipPx : 26; // how far outside the wall to place the chip
           let ex = cx, ey = cy;
           if (minD === distTop) { ey = -gap; }
           else if (minD === distBottom) { ey = roomPxH + gap; }
@@ -3638,18 +3666,13 @@ export function PlanCanvas({
             .filter((chain) => chain.layer === "base" || showWallLayer);
           const availableCabinetSpans = floorPlanAvailableCabinetSpans(room, cabinets, openings, showWallLayer);
           const activeLayers = showWallLayer ? ["base", "wall"] as const : ["base"] as const;
-          // 2020-style exterior drafting rails: every wall dimension lives
-          // outside the drawing, with the detail chain nearest the wall and
-          // the overall wall length farthest out. The canvas reserves a
-          // matching gutter above, so nothing sits on cabinet faces.
-          const baseRailOffsetIn = 3;
-          const wallRailOffsetIn = 6;
-          const openingRailOffsetIn = 8.5;
-          const outerRailOffsetIn = 11;
-          const labelOffsetIn = 1.4;
+          // Exterior drafting rails: base nearest the wall, then wall, openings,
+          // and the overall length. Offsets are pixels so a fitted phone plan
+          // cannot collapse the wall measurement onto the base measurement.
           const tickPx = 4;
-          const dimensionFontSize = Math.max(8, Math.min(18, Number(room.dimensionLabelStyle?.fontSizePx) || 9));
+          const dimensionFontSize = dimensionRails.fontSizePx;
           const dimensionColor = room.dimensionLabelStyle?.color || "#1a2744";
+          const labelOffsetIn = dimensionRails.labelGapPx / ppi;
           const pointAt = (frame: typeof wallFrames[number], along: number, inwardIn: number) => ({
             x: (frame.start.x + frame.tangent.x * along + frame.inward.x * inwardIn) * ppi,
             y: (frame.start.y + frame.tangent.y * along + frame.inward.y * inwardIn) * ppi,
@@ -3657,10 +3680,9 @@ export function PlanCanvas({
           const adjustmentFor = (key: string): FloorPlanDimensionAdjustment => room.dimensionAdjustments?.[key] ?? {};
           const railPoint = (frame: typeof wallFrames[number], along: number, railOffsetIn: number, adjustment: FloorPlanDimensionAdjustment) =>
             pointAt(frame, along + (adjustment.alongIn ?? 0), -(railOffsetIn + (adjustment.outsideIn ?? 0)));
-          const labelMetrics = (characters: number) => ({
-            width: Math.max(38, Math.round(dimensionFontSize * Math.max(4.4, characters * 0.64))),
-            height: Math.max(14, Math.round(dimensionFontSize + 7)),
-          });
+          const labelMetrics = (characters: number) => floorPlanDimensionLabelMetrics(dimensionFontSize, characters);
+          const railOffsetInFor = (rail: FloorPlanDimensionRail, extraLane: number, wallId: string) =>
+            floorPlanStackedRailPx(dimensionRails, rail, extraLane, maxExtraByWall.get(wallId) ?? {}) / ppi;
           const wallPoint = (frame: typeof wallFrames[number], along: number) => pointAt(frame, along, 0);
           const labelAngle = (frame: typeof wallFrames[number]) => parallelWallLabelAngleDeg(frame.tangent.x, frame.tangent.y);
           const tickVector = (frame: typeof wallFrames[number]) => ({ x: -frame.tangent.y * tickPx, y: frame.tangent.x * tickPx });
@@ -3699,6 +3721,66 @@ export function PlanCanvas({
 	                .sort((left, right) => left - right)[0] ?? null;
 	              return { frame, depth, aisle };
 	            });
+          const labelBoxes: FloorPlanDimensionLabelBox[] = [];
+          for (const frame of wallFrames) {
+            const label = formatDisplayDimension(frame.length);
+            labelBoxes.push({
+              id: `wall:${frame.id}`,
+              wallId: frame.id,
+              rail: "overall",
+              alongPx: (frame.length / 2) * ppi,
+              widthPx: labelMetrics(label.length).width,
+              wallLengthPx: frame.length * ppi,
+            });
+          }
+          for (const chain of chains) {
+            const frame = wallFrames.find((candidate) => candidate.id === chain.wallId);
+            if (!frame) continue;
+            chain.segments.filter((segment) => segment.kind === "cabinet").forEach((segment, index) => {
+              const label = formatDisplayDimension(segment.length);
+              labelBoxes.push({
+                id: `run:${chain.wallId}:${chain.layer}:${index}`,
+                wallId: chain.wallId,
+                rail: chain.layer === "wall" ? "wall" : "base",
+                alongPx: (segment.start + segment.length / 2) * ppi,
+                widthPx: labelMetrics(label.length).width,
+                wallLengthPx: frame.length * ppi,
+              });
+            });
+          }
+          availableCabinetSpans.forEach((gap, index) => {
+            const frame = wallFrames.find((candidate) => candidate.id === gap.side);
+            if (!frame) return;
+            const fullLabel = `Fits up to ${formatDisplayDimension(gap.length)} — ${gap.layer === "wall" ? "Wall" : "Base"}`;
+            const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
+            labelBoxes.push({
+              id: `available:${gap.side}:${gap.layer}:${index}`,
+              wallId: gap.side,
+              rail: gap.layer === "wall" ? "wall" : "base",
+              alongPx: (gap.start + gap.length / 2) * ppi,
+              widthPx: labelMetrics(label.length).width,
+              wallLengthPx: frame.length * ppi,
+            });
+          });
+          for (const { opening, frame, start, width, end } of openingDimensions) {
+            const openingKind = opening.kind === "door" ? "Door" : opening.kind === "window" ? "Window" : "Wall opening";
+            const fullLabel = `${openingKind} ${formatDisplayDimension(width)} · ${formatDisplayDimension(start)} / ${formatDisplayDimension(end)} to ends`;
+            const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
+            labelBoxes.push({
+              id: `opening:${opening.uid}`,
+              wallId: frame.id,
+              rail: "opening",
+              alongPx: (start + width / 2) * ppi,
+              widthPx: labelMetrics(label.length).width,
+              wallLengthPx: frame.length * ppi,
+            });
+          }
+          const laidOutLabels = layoutFloorPlanDimensionLabels(labelBoxes);
+          const labelPlacements = new Map(laidOutLabels.map((placement) => [placement.id, placement]));
+          const maxExtraByWall = floorPlanMaxExtraLaneByRail(labelBoxes, laidOutLabels);
+          const placedAlongIn = (id: string, fallbackAlong: number) => (labelPlacements.get(id)?.alongPx ?? fallbackAlong * ppi) / ppi;
+          const placedRailIn = (rail: FloorPlanDimensionRail, id: string, wallId: string) =>
+            railOffsetInFor(rail, labelPlacements.get(id)?.extraLane ?? 0, wallId);
           return (
             <svg data-testid="floor-plan-live-dimensions" className="pointer-events-none absolute inset-0 z-30 overflow-visible" width={roomPxW} height={roomPxH} aria-label="Live Floor Plan dimensions" style={measurementBubbleStyle}>
               {/* Outer physical-wall lines: corner-to-corner, including measured 45° walls. */}
@@ -3707,9 +3789,10 @@ export function PlanCanvas({
                 const adjustment = adjustmentFor(dimensionKey);
                 const label = formatDisplayDimension(frame.length);
                 const metrics = labelMetrics(label.length);
-                const start = railPoint(frame, 0, outerRailOffsetIn, adjustment);
-                const end = railPoint(frame, frame.length, outerRailOffsetIn, adjustment);
-                const middle = railPoint(frame, frame.length / 2, outerRailOffsetIn + labelOffsetIn, adjustment);
+                const railOffsetIn = placedRailIn("overall", dimensionKey, frame.id);
+                const start = railPoint(frame, 0, railOffsetIn, adjustment);
+                const end = railPoint(frame, frame.length, railOffsetIn, adjustment);
+                const middle = railPoint(frame, placedAlongIn(dimensionKey, frame.length / 2), railOffsetIn + labelOffsetIn, adjustment);
                 const wallStart = wallPoint(frame, 0);
                 const wallEnd = wallPoint(frame, frame.length);
                 const tick = tickVector(frame);
@@ -3717,6 +3800,7 @@ export function PlanCanvas({
                   key={`floor-dimension-wall-${frame.id}`}
                   data-testid={`floor-dimension-wall-${frame.id}`}
                   data-dimension-key={dimensionKey}
+                  data-dimension-rail="overall"
                   className={onDimensionAdjustmentChange ? "pointer-events-auto cursor-grab active:cursor-grabbing" : undefined}
                   onPointerDown={(event) => beginDimensionLeaderDrag(event, dimensionKey, frame)}
                   onPointerMove={moveDimensionLeaderDrag}
@@ -3741,25 +3825,28 @@ export function PlanCanvas({
               {chains.flatMap((chain) => {
                 const frame = wallFrames.find((candidate) => candidate.id === chain.wallId);
                 if (!frame) return [];
-                const railOffsetIn = chain.layer === "wall" ? wallRailOffsetIn : baseRailOffsetIn;
+                const rail = chain.layer === "wall" ? "wall" as const : "base" as const;
                 const tick = tickVector(frame);
                 return chain.segments.filter((segment) => segment.kind === "cabinet").map((segment, index) => {
                   const dimensionKey = `run:${chain.wallId}:${chain.layer}:${index}`;
                   const adjustment = adjustmentFor(dimensionKey);
                   const label = formatDisplayDimension(segment.length);
                   const metrics = labelMetrics(label.length);
+                  const railOffsetIn = placedRailIn(rail, dimensionKey, chain.wallId);
                   const start = railPoint(frame, segment.start, railOffsetIn, adjustment);
                   const end = railPoint(frame, segment.start + segment.length, railOffsetIn, adjustment);
-                  const middle = railPoint(frame, segment.start + segment.length / 2, railOffsetIn + labelOffsetIn, adjustment);
+                  const labelAlong = placedAlongIn(dimensionKey, segment.start + segment.length / 2);
+                  const middle = railPoint(frame, labelAlong, railOffsetIn + labelOffsetIn, adjustment);
                   const wallStart = wallPoint(frame, segment.start);
                   const wallEnd = wallPoint(frame, segment.start + segment.length);
-                  const short = segment.length * ppi < 30;
-                  const labelPoint = short ? railPoint(frame, segment.start + segment.length / 2, railOffsetIn + 4.5, adjustment) : middle;
+                  const short = segment.length * ppi < 30 || Math.abs(labelAlong - (segment.start + segment.length / 2)) > 0.2;
+                  const labelPoint = middle;
                   const color = "#1a2744";
                   return <g
                     key={`floor-dimension-run-${chain.wallId}-${chain.layer}-${index}`}
                     data-testid={`floor-dimension-run-${chain.wallId}-${chain.layer}-${index}`}
                     data-dimension-key={dimensionKey}
+                    data-dimension-rail={rail}
                     className={onDimensionAdjustmentChange ? "pointer-events-auto cursor-grab active:cursor-grabbing" : undefined}
                     onPointerDown={(event) => beginDimensionLeaderDrag(event, dimensionKey, frame)}
                     onPointerMove={moveDimensionLeaderDrag}
@@ -3785,23 +3872,27 @@ export function PlanCanvas({
               {availableCabinetSpans.map((gap, index) => {
                 const frame = wallFrames.find((candidate) => candidate.id === gap.side);
                 if (!frame) return null;
-                const railOffsetIn = gap.layer === "wall" ? wallRailOffsetIn : baseRailOffsetIn;
+                const rail = gap.layer === "wall" ? "wall" as const : "base" as const;
                 const dimensionKey = `available:${gap.side}:${gap.layer}:${index}`;
                 const adjustment = adjustmentFor(dimensionKey);
-                const label = `Fits up to ${formatDisplayDimension(gap.length)} — ${gap.layer === "wall" ? "Wall" : "Base"}`;
+                const fullLabel = `Fits up to ${formatDisplayDimension(gap.length)} — ${gap.layer === "wall" ? "Wall" : "Base"}`;
+                const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
                 const metrics = labelMetrics(label.length);
+                const railOffsetIn = placedRailIn(rail, dimensionKey, gap.side);
                 const start = railPoint(frame, gap.start, railOffsetIn, adjustment);
                 const end = railPoint(frame, gap.start + gap.length, railOffsetIn, adjustment);
-                const middle = railPoint(frame, gap.start + gap.length / 2, railOffsetIn + labelOffsetIn, adjustment);
+                const labelAlong = placedAlongIn(dimensionKey, gap.start + gap.length / 2);
+                const middle = railPoint(frame, labelAlong, railOffsetIn + labelOffsetIn, adjustment);
                 const wallStart = wallPoint(frame, gap.start);
                 const wallEnd = wallPoint(frame, gap.start + gap.length);
-                const short = gap.length * ppi < 30;
-                const labelPoint = short ? railPoint(frame, gap.start + gap.length / 2, railOffsetIn + 4.5, adjustment) : middle;
+                const short = gap.length * ppi < 30 || Math.abs(labelAlong - (gap.start + gap.length / 2)) > 0.2;
+                const labelPoint = middle;
                 const color = "#dc2626";
                 return <g
                   key={`floor-available-gap-${gap.side}-${gap.layer}-${index}`}
                   data-testid={`floor-available-gap-${gap.side}-${gap.layer}-${index}`}
                   data-dimension-key={dimensionKey}
+                  data-dimension-rail={rail}
                   aria-label={`${gap.layer === "wall" ? "Wall" : "Base"} cabinet space: fits up to ${formatDisplayDimension(gap.length)}.`}
                   className={onDimensionAdjustmentChange ? "pointer-events-auto cursor-grab active:cursor-grabbing" : undefined}
                   onPointerDown={(event) => beginDimensionLeaderDrag(event, dimensionKey, frame)}
@@ -3817,6 +3908,7 @@ export function PlanCanvas({
                   {short && <line x1={(start.x + end.x) / 2} y1={(start.y + end.y) / 2} x2={labelPoint.x} y2={labelPoint.y} stroke={color} strokeWidth={1} />}
                   <g transform={`translate(${labelPoint.x} ${labelPoint.y}) rotate(${labelAngle(frame)})`}>
                     <rect x={-metrics.width / 2} y={-metrics.height / 2} width={metrics.width} height={metrics.height} rx={3} fill="#fff1f2" stroke="#fecdd3" />
+                    <title>{fullLabel}</title>
                     <text x={0} y={dimensionFontSize * 0.34} textAnchor="middle" fontSize={Math.max(8, dimensionFontSize - 1)} fontWeight={800} fill="#dc2626">{label}</text>
                   </g>
                 </g>;
@@ -3831,17 +3923,20 @@ export function PlanCanvas({
                   : opening.kind === "window"
                     ? "Window"
                     : "Wall opening";
-                const label = `${openingKind} ${formatDisplayDimension(width)} · ${formatDisplayDimension(start)} / ${formatDisplayDimension(end)} to ends`;
+                const fullLabel = `${openingKind} ${formatDisplayDimension(width)} · ${formatDisplayDimension(start)} / ${formatDisplayDimension(end)} to ends`;
+                const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
                 const metrics = labelMetrics(label.length);
-                const a = railPoint(frame, start, openingRailOffsetIn, adjustment);
-                const b = railPoint(frame, start + width, openingRailOffsetIn, adjustment);
-                const m = railPoint(frame, start + width / 2, openingRailOffsetIn + labelOffsetIn, adjustment);
+                const railOffsetIn = placedRailIn("opening", dimensionKey, frame.id);
+                const a = railPoint(frame, start, railOffsetIn, adjustment);
+                const b = railPoint(frame, start + width, railOffsetIn, adjustment);
+                const m = railPoint(frame, placedAlongIn(dimensionKey, start + width / 2), railOffsetIn + labelOffsetIn, adjustment);
                 const wallStart = wallPoint(frame, start);
                 const wallEnd = wallPoint(frame, start + width);
                 return <g
                   key={`floor-dimension-opening-${opening.uid}`}
                   data-testid={`floor-dimension-opening-${opening.uid}`}
                   data-dimension-key={dimensionKey}
+                  data-dimension-rail="opening"
                   className={onDimensionAdjustmentChange ? "pointer-events-auto cursor-grab active:cursor-grabbing" : undefined}
                   onPointerDown={(event) => beginDimensionLeaderDrag(event, dimensionKey, frame)}
                   onPointerMove={moveDimensionLeaderDrag}
@@ -3852,6 +3947,7 @@ export function PlanCanvas({
                   <line x1={wallEnd.x} y1={wallEnd.y} x2={b.x} y2={b.y} stroke="#0f766e" strokeOpacity={0.55} strokeWidth={0.75} />
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#0f766e" strokeWidth={1} strokeDasharray="2 2" />
                   <g transform={`translate(${m.x} ${m.y}) rotate(${labelAngle(frame)})`}>
+                    <title>{fullLabel}</title>
                     <rect x={-metrics.width / 2} y={-metrics.height / 2} width={metrics.width} height={metrics.height} rx={3} fill="white" fillOpacity={0.96} />
                     <text x={0} y={dimensionFontSize * 0.34} textAnchor="middle" fontSize={Math.max(8, dimensionFontSize - 1)} fontWeight={700} fill={dimensionColor}>{label}</text>
                   </g>
