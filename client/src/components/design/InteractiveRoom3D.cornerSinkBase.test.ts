@@ -8,8 +8,10 @@ import {
   existingCabinetSku,
   existingCabinetTransform,
   sinkFaucetTransform,
+  sinkFaucetWorldForward,
   sinkFixtureTransform,
 } from "./InteractiveRoom3D";
+import { placePelicanFaucet } from "@/lib/pelicanFaucetMesh";
 
 const room = { ...DEFAULT_ROOM, width: 144, depth: 120 };
 
@@ -125,5 +127,75 @@ describe("corner sink base 3D platform and sink", () => {
     const unrotated = sinkFaucetTransform({ ...sink, planRotation: 0 });
     expect(Math.hypot(faucetWorld.x - bowl.x, faucetWorld.z - bowl.z)).toBeGreaterThan(0.05);
     expect(unrotated.x).toBeCloseTo(bowl.x, 5);
+  });
+
+  it.each([
+    { name: "top-left", x: 0, y: 0, rotation: 0, wallId: "top" },
+    { name: "top-right", x: 108, y: 0, rotation: 90, wallId: "top" },
+    { name: "bottom-right", x: 108, y: 84, rotation: 180, wallId: "bottom" },
+    { name: "bottom-left", x: 0, y: 84, rotation: 270, wallId: "left" },
+  ])("points the $name corner faucet spout over the basin", ({ x, y, rotation, wallId }) => {
+    const cabinet = { ...cornerSink, x, y, rotation, wallId };
+    const sink = { ...makeSinkForCabinet("single", cabinet, room), faucet: true };
+    const bowl = sinkFixtureTransform(sink);
+    const forward = sinkFaucetWorldForward(sink);
+    const root = new THREE.Group();
+    addSinkFixture(root, { ...sink, faucetOverallHeight: 16, faucetSpoutLength: 9, faucetSpoutHeight: 6, faucetForm: "articulated-swing" });
+    root.updateMatrixWorld(true);
+    let base: THREE.Object3D | undefined;
+    root.traverse((node) => {
+      if (node.userData.sinkFaucetBase) base = node;
+    });
+    const mount = base!.getWorldPosition(new THREE.Vector3());
+    const towardBowl = { x: bowl.x - mount.x, z: bowl.z - mount.z };
+    const towardLength = Math.hypot(towardBowl.x, towardBowl.z) || 1;
+    expect(forward.x).toBeCloseTo(towardBowl.x / towardLength, 5);
+    expect(forward.z).toBeCloseTo(towardBowl.z / towardLength, 5);
+
+    // PL-8206's mesh points its spout along local -X. After the fixture turn,
+    // that spout tip must land on the basin side of the deck mount.
+    const template = new THREE.Group();
+    const tip = new THREE.Object3D();
+    tip.position.set(-0.4, 0.2, 0);
+    tip.name = "spout-tip";
+    template.add(tip);
+    const yaw = sinkFixtureTransform(sink).rotation;
+    const pivot = placePelicanFaucet(template, forward.x, forward.z, "-x", yaw);
+    const fixture = new THREE.Group();
+    fixture.position.set(bowl.x, 0, bowl.z);
+    fixture.rotation.y = yaw;
+    const holder = new THREE.Group();
+    const unrotatedMount = sinkFaucetTransform(sink);
+    holder.position.set(unrotatedMount.x - bowl.x, 0, unrotatedMount.z - bowl.z);
+    holder.add(pivot);
+    fixture.add(holder);
+    fixture.updateMatrixWorld(true);
+    let clonedTip: THREE.Object3D | undefined;
+    pivot.traverse((node) => {
+      if (node.name === "spout-tip") clonedTip = node;
+    });
+    const tipWorld = clonedTip!.getWorldPosition(new THREE.Vector3());
+    const tipFromMount = { x: tipWorld.x - mount.x, z: tipWorld.z - mount.z };
+    expect(tipFromMount.x * forward.x + tipFromMount.z * forward.z).toBeGreaterThan(0.2);
+    expect(Math.hypot(tipWorld.x - bowl.x, tipWorld.z - bowl.z)).toBeLessThan(Math.hypot(mount.x - bowl.x, mount.z - bowl.z));
+  });
+
+  it("keeps a straight sink-base faucet aimed from the back deck into the basin", () => {
+    const straight = {
+      ...cornerSink,
+      uid: "sb36",
+      masterCode: "SB36",
+      description: '36" Sink Base',
+      depth: 24,
+      cornerType: null,
+      x: 48,
+      wallId: "top",
+      rotation: 0,
+    };
+    const sink = { ...makeSinkForCabinet("single", straight, room), faucet: true };
+    expect(sink.planRotation ?? 0).toBe(0);
+    const forward = sinkFaucetWorldForward(sink);
+    expect(forward.x).toBeCloseTo(0, 5);
+    expect(forward.z).toBeCloseTo(1, 5);
   });
 });
