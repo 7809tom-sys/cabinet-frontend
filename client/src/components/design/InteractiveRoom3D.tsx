@@ -12880,6 +12880,26 @@ export function sinkFixtureTransform(sink: SinkFixture) {
   };
 }
 
+/**
+ * World direction the faucet spout must face. The deck mount is stored on the
+ * unrotated basin and then turned with the sink, so a diagonal corner sink's
+ * spout has to use that same turn. Aiming the manufacturer mesh along the
+ * unrotated wall axis left the spout pointing back at the room corner.
+ */
+export function sinkFaucetWorldForward(sink: SinkFixture) {
+  const { back } = sinkFaucetTransform(sink);
+  const length = Math.hypot(back.x, back.z) || 1;
+  const localX = -back.x / length;
+  const localZ = -back.z / length;
+  const yaw = sinkFixtureTransform(sink).rotation;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  return {
+    x: localX * cos + localZ * sin,
+    z: -localX * sin + localZ * cos,
+  };
+}
+
 export function sinkFaucetTransform(sink: SinkFixture, rearDeckOffsetIn?: number) {
   const sinkTransform = sinkFixtureTransform(sink);
   const sinkDepth = sink.sourceDepth ?? sink.depth;
@@ -13818,6 +13838,10 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
   // A registered faucet mesh replaces this measured assembly once it loads.
   // The tube, base, and handle stay up while the file is in flight, and they
   // stay for good if this faucet has no mesh or the file fails.
+  // The procedural spout is built in the unrotated basin frame and turns with
+  // the fixture group. The manufacturer mesh sets its own world yaw, so it
+  // needs the already-turned forward direction.
+  const meshForward = sinkFaucetWorldForward(sink);
   attachPelicanFaucetMesh(
     {
       pelicanFaucetProfileId: sink.pelicanFaucetProfileId,
@@ -13825,8 +13849,8 @@ export function addSinkFixture(root: THREE.Group, sink: SinkFixture, faucetPlace
       x: faucet.x,
       y: countertopTop,
       z: faucet.z,
-      forwardX: forward.x,
-      forwardZ: forward.z,
+      forwardX: meshForward.x,
+      forwardZ: meshForward.z,
       parentYaw: rotatesFixture ? rotation : 0,
     },
     faucetMaterial,
