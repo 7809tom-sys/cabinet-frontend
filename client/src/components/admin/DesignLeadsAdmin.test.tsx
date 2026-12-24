@@ -61,46 +61,41 @@ describe("DesignLeadsAdmin", () => {
     listState.current = { data: [detailedLead], isLoading: false };
     render(<DesignLeadsAdmin />);
 
-    const table = screen.getByTestId("design-leads-table");
-    expect(within(table).getByText("Jordan Tester")).toBeTruthy();
-    expect(within(table).getByText("Sarasota, FL, US")).toBeTruthy();
-    expect(within(table).getByText("mobile · Safari")).toBeTruthy();
-    expect(within(table).getByText("https://houzz.com/kitchens")).toBeTruthy();
-    expect(within(table).getByText("/design?utm_source=houzz")).toBeTruthy();
-    expect(within(table).getByText("houzz / referral / spring")).toBeTruthy();
-
     const cards = screen.getByTestId("design-leads-cards");
-    expect(within(cards).getByText("Location")).toBeTruthy();
+    expect(within(cards).getByText("Jordan Tester")).toBeTruthy();
     expect(within(cards).getByText("Sarasota, FL, US")).toBeTruthy();
-    expect(within(cards).getByText("Campaign")).toBeTruthy();
+    expect(within(cards).getByText("mobile · Safari")).toBeTruthy();
+    expect(within(cards).getByText("https://houzz.com/kitchens")).toBeTruthy();
+    expect(within(cards).getByText("/design?utm_source=houzz")).toBeTruthy();
     expect(within(cards).getByText("houzz / referral / spring")).toBeTruthy();
+    expect(within(cards).getByText("Location")).toBeTruthy();
+    expect(within(cards).getByText("Campaign")).toBeTruthy();
   });
 
   it("shows a dash when the backend has not added the new fields", () => {
     listState.current = { data: [legacyLead], isLoading: false };
     render(<DesignLeadsAdmin />);
 
-    const table = screen.getByTestId("design-leads-table");
-    expect(within(table).getByText("legacy@example.com")).toBeTruthy();
-    expect(within(table).getByText("Member")).toBeTruthy();
-    const dashes = within(table).getAllByText("—");
-    expect(dashes.length).toBeGreaterThanOrEqual(6);
+    const card = screen.getByTestId("design-lead-card");
+    expect(within(card).getByText("legacy@example.com")).toBeTruthy();
+    expect(within(card).getByText("Member")).toBeTruthy();
+    expect(within(card).getAllByText("—").length).toBeGreaterThanOrEqual(6);
   });
 
   it("keeps search working across contact fields and the new details", () => {
     listState.current = { data: [detailedLead, legacyLead], isLoading: false };
     render(<DesignLeadsAdmin />);
 
-    fireEvent.change(screen.getByPlaceholderText("Search name, email, phone, location, source"), {
+    fireEvent.change(screen.getByLabelText("Search name, email, phone, location, source"), {
       target: { value: "sarasota" },
     });
-    expect(screen.getAllByText("jordan@example.com").length).toBeGreaterThan(0);
+    expect(screen.getByText("jordan@example.com")).toBeTruthy();
     expect(screen.queryByText("legacy@example.com")).toBeNull();
 
-    fireEvent.change(screen.getByPlaceholderText("Search name, email, phone, location, source"), {
+    fireEvent.change(screen.getByLabelText("Search name, email, phone, location, source"), {
       target: { value: "legacy" },
     });
-    expect(screen.getAllByText("legacy@example.com").length).toBeGreaterThan(0);
+    expect(screen.getByText("legacy@example.com")).toBeTruthy();
     expect(screen.queryByText("jordan@example.com")).toBeNull();
   });
 
