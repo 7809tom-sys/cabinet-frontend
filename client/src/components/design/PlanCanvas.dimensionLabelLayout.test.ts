@@ -21,4 +21,13 @@ describe("PlanCanvas floor-plan dimension label rails", () => {
     expect(source).toContain("dimensionRails.selectedChipPx");
     expect(source).toContain("floorPlanDimensionPaddingPx({");
   });
+
+  it("keeps the phone Measurements control from spilling into the opacity value", () => {
+    expect(source).toContain('<span className="hidden sm:inline">Measurements</span>');
+    expect(source).toContain("floorPlanCompactCanvas(planCanvasWidth)");
+    expect(source).toContain('data-testid="floor-plan-wall-selected-tag"');
+    expect(source).toContain('data-testid="floor-plan-cabinet-code"');
+    expect(source).toContain("compact: compactPlan");
+    expect(source).toContain("priceMissing && !compactPlan");
+  });
 });

@@ -24,6 +24,23 @@ describe("floorPlanDimensionRails", () => {
     expect(rails.paddingPx).toBeGreaterThan(rails.selectedChipPx);
     expect(floorPlanDimensionPaddingPx({ fontSizePx: 9, showWallLayer: true, hasOpenings: true }))
       .toBeGreaterThan(rails.selectedChipPx);
+    expect(floorPlanDimensionPaddingPx({ fontSizePx: 9, showWallLayer: true, hasOpenings: true, canvasWidthPx: 390 }))
+      .toBeLessThanOrEqual(92);
+  });
+
+  it("lets a phone cabinet-width chip stay narrower than its 21 inch span", () => {
+    const phone = floorPlanDimensionLabelMetrics(9, 3, true);
+    const desktop = floorPlanDimensionLabelMetrics(9, 3, false);
+    expect(phone.width).toBeLessThan(28);
+    expect(desktop.width).toBeGreaterThanOrEqual(38);
+    const rails = floorPlanDimensionRails({
+      ppi: 1.4,
+      fontSizePx: 9,
+      showWallLayer: true,
+      hasOpenings: true,
+      compact: true,
+    });
+    expect(rails.wallPx - rails.basePx).toBeGreaterThanOrEqual(rails.labelHeightPx + 2);
   });
 
   it("still separates the rails on a tablet and a desktop fit", () => {
@@ -99,6 +116,7 @@ describe("floorPlanDimensionDisplayLabel", () => {
   it("keeps the full fit text on a long wall and shortens it on a phone-sized wall", () => {
     expect(floorPlanDimensionDisplayLabel('Fits up to 96" — Wall', 420, 9)).toBe('Fits up to 96" — Wall');
     expect(floorPlanDimensionDisplayLabel('Fits up to 96" — Wall', 160, 9)).toBe('96" Wall');
+    expect(floorPlanDimensionDisplayLabel('Fits up to 9" — Wall', 160, 9, true)).toBe('9"');
     expect(floorPlanDimensionShortLabel('Wall opening 36" · 31 3/4" / 52 1/4" to ends')).toBe('Opening 36"');
   });
 });

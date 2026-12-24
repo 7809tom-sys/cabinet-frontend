@@ -39,6 +39,7 @@ import { layoutFillerLabels, shortFillerLabel, type FillerLabelInput } from "@/l
 import {
   floorPlanDimensionLabelMetrics,
   floorPlanDimensionRailPx,
+  floorPlanCompactCanvas,
   floorPlanDimensionDisplayLabel,
   floorPlanDimensionPaddingPx,
   floorPlanDimensionRails,
@@ -884,6 +885,8 @@ export function PlanCanvas({
   };
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const [planCanvasWidth, setPlanCanvasWidth] = useState(0);
+  const compactPlan = floorPlanCompactCanvas(planCanvasWidth);
   const [wallMenu, setWallMenu] = useState<null | { x: number; y: number; side: WallSide; point: { x: number; y: number }; label: string }>(null);
   const [fitPpi, setFitPpi] = useState(4);
   const [floorPlanZoom, setFloorPlanZoom] = useState(1);
@@ -895,6 +898,7 @@ export function PlanCanvas({
     fontSizePx: room.dimensionLabelStyle?.fontSizePx,
     showWallLayer,
     hasOpenings: openings.length > 0,
+    compact: compactPlan,
   });
   useEffect(() => { ppiRef.current = ppi; }, [ppi]);
   // Every filler banner on the plan, laid out per run so no banner can cover
@@ -1052,6 +1056,7 @@ export function PlanCanvas({
       fontSizePx: room.dimensionLabelStyle?.fontSizePx,
       showWallLayer,
       hasOpenings: openings.length > 0,
+      canvasWidthPx: planCanvasWidth,
     })
     : 48;
 
@@ -1059,6 +1064,7 @@ export function PlanCanvas({
     const el = containerRef.current;
     if (!el) return;
     const fit = () => {
+      setPlanCanvasWidth(el.clientWidth);
       const availW = el.clientWidth - PADDING * 2;
       const availH = el.clientHeight - PADDING * 2;
       let minX = 0;
@@ -1086,7 +1092,7 @@ export function PlanCanvas({
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [room.width, room.depth, room.vertices, autoDimensions, measurementBubblesVisible, showWallLayer, openings.length, room.dimensionLabelStyle?.fontSizePx]);
+  }, [room.width, room.depth, room.vertices, autoDimensions, measurementBubblesVisible, showWallLayer, openings.length, room.dimensionLabelStyle?.fontSizePx, PADDING]);
 
   const setZoom = useCallback((next: number) => {
     setFloorPlanZoom(clampFloorPlanZoom(next));
@@ -1682,7 +1688,7 @@ export function PlanCanvas({
       ref={containerRef}
       data-testid="floor-plan-canvas"
       data-floor-plan-zoom={floorPlanZoom}
-      className={`relative w-full h-full ${autoDimensions && measurementBubblesVisible ? "overflow-visible" : "overflow-hidden"} bg-[#eef1f5] select-none touch-none ${drawMode || measureMode ? "cursor-crosshair" : ""}`}
+      className={`relative w-full h-full overflow-hidden bg-[#eef1f5] select-none touch-none ${drawMode || measureMode ? "cursor-crosshair" : ""}`}
       onClick={(e) => { if (!measureMode && !drawMode && e.target === e.currentTarget) { onSelect(null); onSelectPonyWall?.(null); setPlanItemMenu(null); } }}
       onPointerDown={onCanvasPointerDown}
       onPointerMove={onCanvasPointerMove}
@@ -2257,8 +2263,16 @@ export function PlanCanvas({
               {isActive && (
                 <>
                   <span
-                    className="pointer-events-none rounded border border-slate-400 bg-white/98 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-sm whitespace-nowrap"
-                    style={{ transform: horizontal ? "none" : "rotate(-90deg)" }}
+                    data-testid="floor-plan-wall-selected-tag"
+                    className={`pointer-events-none rounded border border-slate-400 bg-white/98 px-1.5 py-0.5 font-extrabold text-slate-950 shadow-sm whitespace-nowrap ${compactPlan ? "text-[8px]" : "text-[10px]"}`}
+                    style={{
+                      transform: horizontal ? "none" : "rotate(-90deg)",
+                      ...(compactPlan
+                        ? horizontal
+                          ? { position: "absolute", [side === "top" ? "top" : "bottom"]: 20 }
+                          : { position: "absolute", [side === "left" ? "left" : "right"]: 22 }
+                        : {}),
+                    }}
                   >
                     {wallLabel[side].toUpperCase()}{wallLocked ? t("dt_pc_wall_locked_suffix") : " SELECTED"}
                   </span>
@@ -3076,7 +3090,9 @@ export function PlanCanvas({
                     ? `1.5px dashed ${edgeColor}`
                     : `1.5px solid ${edgeColor}`,
                   boxShadow: priceMissing
-                    ? "0 0 0 4px rgba(220,38,38,0.55), 0 0 16px rgba(220,38,38,0.7)"
+                    ? compactPlan
+                      ? "0 0 0 2px rgba(220,38,38,0.45)"
+                      : "0 0 0 4px rgba(220,38,38,0.55), 0 0 16px rgba(220,38,38,0.7)"
                     : inConflict
                     ? "0 0 0 3px rgba(220,38,38,0.45)"
                     : isAttributesTarget
@@ -3109,7 +3125,7 @@ export function PlanCanvas({
 	                data-placement-detail-tooltip={placementHoverDetail ? "true" : undefined}
                 data-price-missing={priceMissing ? "true" : undefined}
               >
-                {priceMissing && (
+                {priceMissing && !compactPlan && (
                   <span
                     data-testid="price-missing-indicator"
                     role="alert"
@@ -3123,7 +3139,9 @@ export function PlanCanvas({
                   const placement = fillerLabelPlacements.get(p.uid);
                   const installedText = formatEighthInches(installedFillerWidth);
                   const fullText = `FILLER ${installedText} · MAX ${formatEighthInches(BLIND_CORNER_FILLER_WIDTH_IN)}`;
-                  const text = placement?.text ?? fullText;
+                  const text = compactPlan
+                    ? planFillerShortLabel(installedText, false)
+                    : (placement?.text ?? fullText);
                   return (
                   <span
                     data-testid="bbc-filler-measurement-label"
@@ -3146,7 +3164,9 @@ export function PlanCanvas({
                     : "";
                   const overMaxText = fillerExceedsMaximum ? ` · MAX ${formatEighthInches(fillerMaximum!)} · OVER MAX` : "";
                   const fullText = `FILLER ${installedText}${gapText}${overMaxText}`;
-                  const text = placement?.text ?? fullText;
+                  const text = compactPlan
+                    ? planFillerShortLabel(installedText, fillerExceedsMaximum)
+                    : (placement?.text ?? fullText);
                   return (
                   <span
                     data-testid="measured-filler-measurement-label"
@@ -3202,7 +3222,7 @@ export function PlanCanvas({
 	                    90° BEND SNAP
 	                  </span>
 	                )}
-	                <div className="w-full h-full flex flex-col items-center justify-center overflow-hidden px-0.5 relative">
+	                <div className={`w-full h-full flex flex-col overflow-hidden px-0.5 relative ${compactPlan && isCorner && !isBlind ? "items-start justify-start pt-0.5" : "items-center justify-center"}`}>
 	                  {applianceSnap && (
 	                    <span
 	                      data-testid="continuous-wall-appliance-snap-indicator"
@@ -3414,19 +3434,38 @@ export function PlanCanvas({
                     return null;
                   })()}
                   <span
-                    className="text-[9px] font-bold leading-none truncate max-w-full relative z-10"
-                    style={{ color: lbl.color, textShadow: lbl.shadow }}
+                    data-testid="floor-plan-cabinet-code"
+                    className={`font-bold leading-none relative z-10 ${compactPlan ? "max-w-full whitespace-nowrap" : "max-w-full truncate text-[9px]"}`}
+                    style={{
+                      color: lbl.color,
+                      textShadow: lbl.shadow,
+                      ...(compactPlan
+                        ? {
+                            fontSize: Math.max(
+                              5,
+                              Math.min(
+                                7,
+                                Math.floor(
+                                  ((((transitionBounds ? transitionBounds.maxX - transitionBounds.minX : bodyW) * ppi) * (isCorner && !isBlind ? 0.52 : 1)) - 3)
+                                    / Math.max((p.masterCode || "").length, 1)
+                                    / 0.62,
+                                ),
+                              ),
+                            ),
+                          }
+                        : {}),
+                    }}
                   >
                     {p.masterCode}
                   </span>
-                  <span
+                  {!compactPlan && <span
                     className="text-[7px] leading-none mt-0.5 relative z-10"
                     style={{ color: lbl.color, opacity: 0.8, textShadow: lbl.shadow }}
                   >
                     {isRefrigeratorEndPanel(p)
                       ? `${formatEighthInches(Number(p.width) || 0)} × ${formatEighthInches(Number(p.depth) || 0)} D`
                       : formatEighthInches(Number(p.width) || 0)}
-                  </span>
+                  </span>}
                 </div>
                 {!isWall && (!isCorner || isBlind) && (
                   <div
@@ -3680,7 +3719,7 @@ export function PlanCanvas({
           const adjustmentFor = (key: string): FloorPlanDimensionAdjustment => room.dimensionAdjustments?.[key] ?? {};
           const railPoint = (frame: typeof wallFrames[number], along: number, railOffsetIn: number, adjustment: FloorPlanDimensionAdjustment) =>
             pointAt(frame, along + (adjustment.alongIn ?? 0), -(railOffsetIn + (adjustment.outsideIn ?? 0)));
-          const labelMetrics = (characters: number) => floorPlanDimensionLabelMetrics(dimensionFontSize, characters);
+          const labelMetrics = (characters: number) => floorPlanDimensionLabelMetrics(dimensionFontSize, characters, compactPlan);
           const railOffsetInFor = (rail: FloorPlanDimensionRail, extraLane: number, wallId: string) =>
             floorPlanStackedRailPx(dimensionRails, rail, extraLane, maxExtraByWall.get(wallId) ?? {}) / ppi;
           const wallPoint = (frame: typeof wallFrames[number], along: number) => pointAt(frame, along, 0);
@@ -3752,7 +3791,7 @@ export function PlanCanvas({
             const frame = wallFrames.find((candidate) => candidate.id === gap.side);
             if (!frame) return;
             const fullLabel = `Fits up to ${formatDisplayDimension(gap.length)} — ${gap.layer === "wall" ? "Wall" : "Base"}`;
-            const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
+            const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize, compactPlan);
             labelBoxes.push({
               id: `available:${gap.side}:${gap.layer}:${index}`,
               wallId: gap.side,
@@ -3765,7 +3804,7 @@ export function PlanCanvas({
           for (const { opening, frame, start, width, end } of openingDimensions) {
             const openingKind = opening.kind === "door" ? "Door" : opening.kind === "window" ? "Window" : "Wall opening";
             const fullLabel = `${openingKind} ${formatDisplayDimension(width)} · ${formatDisplayDimension(start)} / ${formatDisplayDimension(end)} to ends`;
-            const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
+            const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize, compactPlan);
             labelBoxes.push({
               id: `opening:${opening.uid}`,
               wallId: frame.id,
@@ -3876,7 +3915,7 @@ export function PlanCanvas({
                 const dimensionKey = `available:${gap.side}:${gap.layer}:${index}`;
                 const adjustment = adjustmentFor(dimensionKey);
                 const fullLabel = `Fits up to ${formatDisplayDimension(gap.length)} — ${gap.layer === "wall" ? "Wall" : "Base"}`;
-                const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
+                const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize, compactPlan);
                 const metrics = labelMetrics(label.length);
                 const railOffsetIn = placedRailIn(rail, dimensionKey, gap.side);
                 const start = railPoint(frame, gap.start, railOffsetIn, adjustment);
@@ -3924,7 +3963,7 @@ export function PlanCanvas({
                     ? "Window"
                     : "Wall opening";
                 const fullLabel = `${openingKind} ${formatDisplayDimension(width)} · ${formatDisplayDimension(start)} / ${formatDisplayDimension(end)} to ends`;
-                const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize);
+                const label = floorPlanDimensionDisplayLabel(fullLabel, frame.length * ppi, dimensionFontSize, compactPlan);
                 const metrics = labelMetrics(label.length);
                 const railOffsetIn = placedRailIn("opening", dimensionKey, frame.id);
                 const a = railPoint(frame, start, railOffsetIn, adjustment);
@@ -4219,7 +4258,7 @@ export function PlanCanvas({
                 onChange={(event) => setMeasurementBubbleOpacity(Math.max(0.25, Math.min(1, Number(event.target.value) / 100)))}
 	                className="h-1.5 w-12 accent-[#1a2744] disabled:cursor-not-allowed"
 	              />
-	              <output data-testid="floor-plan-measurement-opacity-value" className="w-7 text-right tabular-nums" aria-live="polite">
+	              <output data-testid="floor-plan-measurement-opacity-value" className="min-w-8 text-right tabular-nums" aria-live="polite">
                 {Math.round(measurementBubbleOpacity * 100)}%
               </output>
             </label>
@@ -4233,7 +4272,7 @@ export function PlanCanvas({
 	              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1 rounded-lg border px-0 text-[11px] font-bold shadow-md transition active:scale-[0.97] sm:w-auto sm:px-2 ${measurementBubblesVisible ? "border-[#1a2744]/30 bg-white/95 text-[#1a2744] hover:bg-[#f2f5f8]" : "border-[#d4a75a] bg-[#fff9ed] text-[#1a2744] hover:bg-[#fff4dc]"}`}
 	            >
 	              {measurementBubblesVisible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-	              <span className="hidden min-[360px]:inline">Measurements</span>
+	              <span className="hidden sm:inline">Measurements</span>
 	            </button>
 	          {onToggleWallLayer && (
 	            <button

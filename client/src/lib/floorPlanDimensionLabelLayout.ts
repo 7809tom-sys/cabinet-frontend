@@ -62,8 +62,17 @@ export function floorPlanDimensionFontSize(fontSizePx?: number | null): number {
 export function floorPlanDimensionLabelMetrics(
   fontSizePx: number,
   characters: number,
+  compact = false,
 ): FloorPlanDimensionLabelMetrics {
   const font = floorPlanDimensionFontSize(fontSizePx);
+  if (compact) {
+    // Phone chips were forced to 38px, so a 21" cabinet width could not sit on
+    // its own span and the spare-lane stack crowded the wall-fit labels.
+    return {
+      width: Math.max(18, Math.round(font * Math.max(2.1, characters * 0.58) + 6)),
+      height: Math.max(13, Math.round(font + 5)),
+    };
+  }
   return {
     width: Math.max(38, Math.round(font * Math.max(4.4, characters * 0.64))),
     height: Math.max(14, Math.round(font + 7)),
@@ -75,10 +84,12 @@ export function floorPlanDimensionRails(options: {
   fontSizePx?: number | null;
   showWallLayer: boolean;
   hasOpenings: boolean;
+  compact?: boolean;
 }): FloorPlanDimensionRails {
   const fontSizePx = floorPlanDimensionFontSize(options.fontSizePx);
-  const labelHeightPx = floorPlanDimensionLabelMetrics(fontSizePx, 4).height;
-  const lanePx = labelHeightPx + 3;
+  const compact = Boolean(options.compact);
+  const labelHeightPx = floorPlanDimensionLabelMetrics(fontSizePx, 4, compact).height;
+  const lanePx = labelHeightPx + (compact ? 4 : 3);
   const labelGapPx = Math.ceil(labelHeightPx / 2) + 1;
   const ppi = Math.max(options.ppi, 0.01);
   const inchPx = (inches: number) => inches * ppi;
@@ -113,8 +124,21 @@ export function floorPlanDimensionPaddingPx(options: {
   fontSizePx?: number | null;
   showWallLayer: boolean;
   hasOpenings: boolean;
+  canvasWidthPx?: number;
 }): number {
-  return floorPlanDimensionRails({ ...options, ppi: 8 }).paddingPx;
+  const compact = floorPlanCompactCanvas(options.canvasWidthPx ?? 0);
+  const full = floorPlanDimensionRails({ ...options, ppi: 8, compact }).paddingPx;
+  // A phone canvas cannot spare the desktop gutter. Keep enough room for the
+  // four rails, and let the larger plan give cabinet labels and the wall tag
+  // space to stay readable.
+  if ((options.canvasWidthPx ?? 0) > 0 && (options.canvasWidthPx ?? 0) < 640) {
+    return Math.min(full, 92);
+  }
+  return full;
+}
+
+export function floorPlanCompactCanvas(canvasWidthPx: number): boolean {
+  return canvasWidthPx > 0 && canvasWidthPx < 640;
 }
 
 export function floorPlanDimensionRailPx(
@@ -282,8 +306,14 @@ export function floorPlanDimensionShortLabel(fullText: string): string {
   return fullText;
 }
 
-export function floorPlanDimensionDisplayLabel(fullText: string, wallLengthPx: number, fontSizePx: number): string {
-  const fullWidth = floorPlanDimensionLabelMetrics(fontSizePx, fullText.length).width;
-  if (fullWidth <= Math.max(72, wallLengthPx * 0.42)) return fullText;
+export function floorPlanDimensionDisplayLabel(fullText: string, wallLengthPx: number, fontSizePx: number, compact = false): string {
+  if (compact) {
+    const fit = /^Fits up to (.+) — (Wall|Base)$/.exec(fullText);
+    // The rail already says wall or base. On a phone, "9\" Wall" is wide enough
+    // to shove the neighboring 21" cabinet widths onto a spare lane.
+    if (fit) return fit[1]!;
+  }
+  const fullWidth = floorPlanDimensionLabelMetrics(fontSizePx, fullText.length, compact).width;
+  if (fullWidth <= Math.max(compact ? 56 : 72, wallLengthPx * 0.42)) return fullText;
   return floorPlanDimensionShortLabel(fullText);
 }
