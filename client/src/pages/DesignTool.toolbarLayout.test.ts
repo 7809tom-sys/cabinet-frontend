@@ -191,7 +191,7 @@ describe("designer toolbar layout", () => {
 	    expect(planCanvasSource).toContain('data-testid="floor-plan-wall-layer-toggle"');
 	    expect(planCanvasSource).toContain('aria-label={showWallLayer ? "Hide wall cabinets in this Floor Plan view" : "Show wall cabinets in this Floor Plan view"}');
 	    expect(planCanvasSource).toContain('<span className="max-[300px]:hidden sm:hidden">Walls</span>');
-	    expect(planCanvasSource).toContain('<span className="hidden min-[360px]:inline">Measurements</span>');
+	    expect(planCanvasSource).toContain('<span className="hidden sm:inline">Measurements</span>');
 	    expect(planCanvasSource).toContain('<RotateCw className="h-4 w-4" /> <span className="max-[300px]:hidden">Rotate</span>');
 	  });
 

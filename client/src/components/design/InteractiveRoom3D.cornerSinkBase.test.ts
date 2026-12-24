@@ -35,14 +35,13 @@ const cornerSink = {
 
 describe("corner sink base 3D platform and sink", () => {
   it("keeps the toe-kick platform inside the diagonal footprint", () => {
-    const vertices = diagonalCornerToeKickVertices(3, 3, 0.25);
-    const maxX = Math.max(...vertices.map((point) => point.x));
-    const maxZ = Math.max(...vertices.map((point) => point.z));
-    // The square envelope reaches 1.5. The clipped platform stops short of the
-    // cut-away room corner and stays inside the recessed diagonal.
-    expect(maxX).toBeLessThan(1.4);
-    expect(maxZ).toBeLessThan(1.4);
-    expect(vertices.some((point) => point.x > 1.2 && point.z > 1.2)).toBe(false);
+    const vertices = diagonalCornerToeKickVertices(3, 3, 0.25, 24 / 36);
+    const rightReturn = vertices.filter((point) => point.x > 1.2);
+    const leftReturn = vertices.filter((point) => point.z > 1.2);
+    // Wall corner is at -1.5 ft. A 24" leg, recessed 3", ends near 0.25 ft.
+    expect(Math.max(...rightReturn.map((point) => point.z))).toBeGreaterThan(0.15);
+    expect(Math.max(...leftReturn.map((point) => point.x))).toBeGreaterThan(0.15);
+    expect(vertices.some((point) => point.x > 1.3 && point.z > 1.3)).toBe(false);
   });
 
   it("draws a pentagon toe kick for CSB36 and a square kick for a straight sink base", () => {
@@ -71,8 +70,18 @@ describe("corner sink base 3D platform and sink", () => {
     const platform = kicks.find((kick) => kick.userData.diagonalCornerBottomPlatform)!;
     platform.geometry.computeBoundingBox();
     const box = platform.geometry.boundingBox!;
+    // The recessed platform follows the 24" returns and stays inside the
+    // clipped diagonal instead of filling the 36" square.
     expect(box.max.x).toBeLessThan(1.45);
     expect(box.max.z).toBeLessThan(1.45);
+    const positions = platform.geometry.getAttribute("position");
+    let returnZ = -Infinity;
+    const point = new THREE.Vector3();
+    for (let index = 0; index < positions.count; index += 1) {
+      point.fromBufferAttribute(positions, index);
+      if (point.x > 1.1) returnZ = Math.max(returnZ, point.z);
+    }
+    expect(returnZ).toBeGreaterThan(0.1);
 
     const straight = {
       ...cornerSink,
@@ -178,6 +187,67 @@ describe("corner sink base 3D platform and sink", () => {
     const tipFromMount = { x: tipWorld.x - mount.x, z: tipWorld.z - mount.z };
     expect(tipFromMount.x * forward.x + tipFromMount.z * forward.z).toBeGreaterThan(0.2);
     expect(Math.hypot(tipWorld.x - bowl.x, tipWorld.z - bowl.z)).toBeLessThan(Math.hypot(mount.x - bowl.x, mount.z - bowl.z));
+  });
+
+  it.each([
+    { name: "CSB36", masterCode: "CSB36", description: '36" Corner Sink Base' },
+    { name: "DCSB36", masterCode: "DCSB36", description: '36" Diagonal Corner Sink Base' },
+  ])("brings each $name leg 24 inches out from its wall", ({ masterCode, description }) => {
+    const cabinet = { ...cornerSink, masterCode, description, depth: 24 };
+    const root = new THREE.Group();
+    addCabinet(
+      root,
+      existingCabinetSku(cabinet, room),
+      null,
+      {},
+      144,
+      120,
+      "#8a9a7b",
+      "#f8f8f6",
+      undefined,
+      existingCabinetTransform(cabinet, room),
+    );
+    let wedge: THREE.Mesh | undefined;
+    root.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.userData.diagonalCornerWedge) wedge = node;
+    });
+    expect(wedge).toBeDefined();
+    const position = wedge!.geometry.getAttribute("position");
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    const vertex = new THREE.Vector3();
+    for (let index = 0; index < position.count; index += 1) {
+      vertex.fromBufferAttribute(position, index);
+      maxX = Math.max(maxX, vertex.x);
+      maxZ = Math.max(maxZ, vertex.z);
+    }
+    // Local wall corner is at -1.5 ft. A 24" return ends at +0.5 ft.
+    expect(maxX).toBeCloseTo(1.5, 5);
+    expect(maxZ).toBeCloseTo(1.5, 5);
+    let returnDepth = 0;
+    for (let index = 0; index < position.count; index += 1) {
+      vertex.fromBufferAttribute(position, index);
+      if (Math.abs(vertex.x - 1.5) < 1e-4) returnDepth = Math.max(returnDepth, vertex.z - (-1.5));
+    }
+    expect(returnDepth * 12).toBeCloseTo(24, 4);
+  });
+
+  it("keeps the corner faucet on the back deck, closer to the room corner than the basin", () => {
+    const sink = { ...makeSinkForCabinet("single", cornerSink, room), faucet: true };
+    const bowl = sinkFixtureTransform(sink);
+    const root = new THREE.Group();
+    addSinkFixture(root, { ...sink, faucetOverallHeight: 12.8, faucetSpoutLength: 7.06, faucetSpoutHeight: 8.4, faucetForm: "standard-arc" });
+    root.updateMatrixWorld(true);
+    let base: THREE.Object3D | undefined;
+    root.traverse((node) => {
+      if (node.userData.sinkFaucetBase) base = node;
+    });
+    const mount = base!.getWorldPosition(new THREE.Vector3());
+    const corner = { x: 0, z: 0 };
+    expect(Math.hypot(mount.x - corner.x, mount.z - corner.z)).toBeLessThan(Math.hypot(bowl.x - corner.x, bowl.z - corner.z));
+    const forward = sinkFaucetWorldForward(sink);
+    expect(forward.x).toBeGreaterThan(0.5);
+    expect(forward.z).toBeGreaterThan(0.5);
   });
 
   it("keeps a straight sink-base faucet aimed from the back deck into the basin", () => {
