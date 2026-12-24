@@ -8,10 +8,11 @@
  *
  *  - A 90° inside corner whose adjoining wall carries a base run (24" deep): the fridge body stays
  *    at least 24" + 3" = 27" from the corner, so both doors swing past the perpendicular run.
- *  - A 90° inside corner with a bare adjoining wall: unchanged here; the existing 3" fridge /
- *    3/4" pantry wall-clearance filler pass (Dec 20 2026) keeps handling it.
+ *  - A 90° inside corner with a bare adjoining wall: unchanged here; the existing 3" fridge
+ *    wall-clearance filler and the door-cabinet-to-wall filler pass keep handling it.
  *  - A tall pantry / oven cabinet at a corner with a base run: 27" when the wall allows, else at
- *    least 24" + 3/4" (doors clear the countertop overhang); bare wall: 3/4".
+ *    least 24" + 3/4" (doors clear the countertop overhang); bare wall: 3/4" seat, then the
+ *    door-cabinet wall filler (3/4", 2", or 3") is cut between the pantry and the wall.
  *
  * A measured refrigerator that breaks a clearance is first tried at the mirrored offset from the
  * opposite end of the same wall (wall length - entered center). Only when that spot is blocked too

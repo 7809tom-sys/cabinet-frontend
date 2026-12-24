@@ -62,6 +62,7 @@ export const KITCHEN_RULE_APPLIED_BY_LABEL: Record<string, string> = {
   autoDesignRangeHood: "Auto-Design hood height",
   dishwasherPanelRule: "Auto-Design dishwasher panel",
   autoDesignTallCabinets: "Auto-Design tall cabinet seating",
+  autoDesignWallClearanceFillers: "Auto-Design wall-clearance filler",
   autoDesignSinkLanding: "Auto-Design sink landing and sink seating",
   designerFaceRules: "Upper height pass",
   exposedSidePanels: "Exposed-side panel engine",
@@ -221,6 +222,26 @@ export const KITCHEN_RULE_DEFINITIONS: readonly KitchenRuleSettingDefinition[] =
     min: 0,
     max: 24,
     appliedBy: "autoDesignSeamFillers",
+  },
+  {
+    key: "door_cabinet_wall_filler",
+    title: "Door-cabinet-to-wall filler (hinged side)",
+    description:
+      "Tier 1 (Rich). Place a filler on the hinged side between any cabinet with doors, a tall pantry or a base cabinet, and an adjacent wall. Use 3/4 in as the minimum, so the door clears the wall. Use 2 in if the handle must clear the wall. Use 3 in if the cabinet has roll-out trays, so the trays don't scrape on the door. Double-door cabinets get the filler on the wall side only.",
+    category: "Fillers",
+    valueType: "toggle",
+    defaultValue: 1,
+    appliedBy: "autoDesignWallClearanceFillers",
+  },
+  {
+    key: "wall_cabinet_filler_matches_base",
+    title: "Wall cabinet filler matches base",
+    description:
+      "Tier 2 (looks only). A wall cabinet above a base cabinet that has a wall filler gets a filler of the same width on the same side, so the lines run straight up the wall.",
+    category: "Fillers",
+    valueType: "toggle",
+    defaultValue: 1,
+    appliedBy: "autoDesignWallClearanceFillers",
   },
 
   // ── Cabinet widths ─────────────────────────────────────────────────────────
@@ -979,7 +1000,9 @@ export type KitchenRuleNumericKey =
   | "panel_tall_enabled"
   | "tall_at_run_end"
   | "dishwasher_panel_enabled"
-  | "dishwasher_panel_forty_five_enabled";
+  | "dishwasher_panel_forty_five_enabled"
+  | "door_cabinet_wall_filler"
+  | "wall_cabinet_filler_matches_base";
 
 function defaultNumber(key: KitchenRuleNumericKey): number {
   const value = BY_KEY.get(key)?.defaultValue;
@@ -1051,6 +1074,8 @@ export const KITCHEN_RULE_PARAMETER_DEFAULTS: Record<KitchenRuleNumericKey, numb
   tall_at_run_end: defaultNumber("tall_at_run_end"),
   dishwasher_panel_enabled: defaultNumber("dishwasher_panel_enabled"),
   dishwasher_panel_forty_five_enabled: defaultNumber("dishwasher_panel_forty_five_enabled"),
+  door_cabinet_wall_filler: defaultNumber("door_cabinet_wall_filler"),
+  wall_cabinet_filler_matches_base: defaultNumber("wall_cabinet_filler_matches_base"),
 };
 
 /** Text rules with a code default, read through `kitchenRuleText`. */

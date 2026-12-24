@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+  Screenshot harness for the door-cabinet-to-wall filler rule.
+  ?shot=admin   the real Kitchen Rules admin table, searched to the new rows.
+  ?shot=layout  a real Auto Design L kitchen with a pantry and a base against a wall.
+  Served by the Vite dev server; used only by e2e/door-cabinet-wall-filler-screenshots.spec.ts.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Door-cabinet wall filler</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #f4f1ea; font-family: system-ui, sans-serif; }
+      #root { padding: 16px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/wallFillerShotHarness.tsx"></script>
+  </body>
+</html>

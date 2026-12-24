@@ -3263,9 +3263,11 @@ function runAutoDesignLayoutOnce(rawArgs: {
     working = narrowFortyFive.placed;
     notes.push(...narrowFortyFive.notes.filter((note) => !notes.includes(note)));
   }
-  // Tom, Dec 20 2026 (t1281u): a refrigerator against a perpendicular wall gets a 3" filler between it and
-  // the wall, and a tall pantry against a wall gets a 3/4" filler between it and the wall. Last, so no pass
-  // above slides them back or strips the board. Standard flows only.
+  // Tom, Dec 20 2026 (t1281u) and the later hinged-side rule: a refrigerator against a perpendicular
+  // wall keeps its 3" filler. A door cabinet (tall pantry or base) against a wall gets a filler on the
+  // wall side: 3/4" minimum, 2" when the handle must clear the wall, 3" when the cabinet has roll-out
+  // trays. A wall cabinet above a base wall filler gets a matching filler of the same width. Last, so
+  // no pass above slides them back or strips the board. Standard flows only.
   if (!budgetFriendly && !hasPreference(input.intake, "budget-friendly")) {
     const wallClearance = seatWallClearanceFillers({
       placed: working, room, fillers: catalogFillers, styleId: args.styleId, makeUid,

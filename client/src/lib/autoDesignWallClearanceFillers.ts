@@ -1,21 +1,25 @@
 /**
- * Tom, chat, Dec 20 2026 (t1281u): "if a fridge is against a wall there should be a filler of 3 inches
- * between the fridge and the wall, and if a pantry is against a wall there should be a 3/4 inch filler
- * between the pantry" (and the wall).
+ * Tom, chat, Dec 20 2026 (t1281u): a refrigerator against a wall keeps a 3 inch filler.
+ * Later owner rule (Tier 1, Rich): between any cabinet with doors — a tall pantry or a base
+ * cabinet — and an adjacent wall, place a filler on the hinged / wall side. 3/4 in is the
+ * minimum so the door clears the wall. 2 in if the handle must clear the wall. 3 in if the
+ * cabinet has roll-out trays, so the trays don't scrape on the door. Double-door cabinets
+ * get the filler on the wall side only.
+ * Looks-only companion (Tier 2): a wall cabinet above a base that has a wall filler gets a
+ * filler of the same width on the same side.
  *
- * "Against a wall" means the refrigerator (or its surround) or the tall pantry stands at the end of its
- * wall run where a perpendicular room wall joins, within about an inch of that wall. An open run end
- * (no wall joins there) gets nothing.
+ * "Against a wall" means the refrigerator (or its surround) or the door cabinet stands at the
+ * end of its wall run where a perpendicular room wall joins, within about an inch of that wall.
+ * An open run end (no wall joins there) gets nothing.
  *
  * Refrigerator: wall | 3" filler | refrigerator surround. The surround keeps its own pieces: the 1/2"
  * bridge board on the wall side (Dec 16 2026, 37" opening) stays right beside the bridge, so the
  * refrigerator stands 3 1/2" off the wall when that board is there. One full-height board (3" stock,
  * F396 / F342 cut to 3") fills the 3".
- * Pantry: wall | 3/4" filler | pantry. One full-height board cut to 3/4".
  *
- * The inches come from the run beyond the refrigerator / pantry: the whole stretch between it and the
- * first plain filler or open gap that can give them slides away from the wall, and that filler is
- * re-cut narrower (or removed). Nothing is invented: when the run cannot give the inches (an anchor,
+ * The inches come from the run beyond the refrigerator / door cabinet: the whole stretch between it
+ * and the first plain filler or open gap that can give them slides away from the wall, and that filler
+ * is re-cut narrower (or removed). Nothing is invented: when the run cannot give the inches (an anchor,
  * a corner cabinet, the range, or a far wall with no slack), nothing moves and a review finding says so.
  */
 import {
@@ -29,6 +33,8 @@ import {
   isSinkBaseCabinet,
   isRefrigerator,
   isRefrigeratorEndPanel,
+  hasDoorSwing,
+  resolveSwing,
   wallPlacementAtUnbounded,
   wallRunFrame,
   wallRunJoinAt,
@@ -39,13 +45,18 @@ import {
   type RoomData,
   type WallSide,
 } from "./design";
+import { parseCatalogNomenclature } from "@shared/catalogNomenclature";
 import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
 import { isBridgeAreaFiller } from "./bridgeHalfInchFillers";
 import { isRequiredBlindCornerFillerGroupId } from "./blindCornerRequiredFiller";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
 
 export const FRIDGE_WALL_CLEARANCE_IN = 3;
+/** Minimum door-cabinet-to-wall filler. Kept as the old pantry constant name for callers. */
 export const PANTRY_WALL_CLEARANCE_IN = 0.75;
+export const DOOR_CABINET_WALL_FILLER_MIN_IN = 0.75;
+export const DOOR_CABINET_WALL_HANDLE_IN = 2;
+export const DOOR_CABINET_WALL_ROLLOUT_IN = 3;
 export const WALL_CLEARANCE_FILLER_GROUP = "wall-clearance-filler";
 /** A refrigerator / pantry this close to the joined wall end reads as against that wall. */
 const AGAINST_WALL_IN = 1.25;
@@ -72,6 +83,51 @@ function isTallPantry(item: PlacedCabinet): boolean {
   const hay = `${item.subCategory ?? ""} ${item.description ?? ""} ${item.masterCode ?? ""}`.toLowerCase();
   if (/\boven\b/.test(hay)) return false;
   return /pantry|utility/.test(hay) || /^U\d/.test((item.masterCode ?? "").toUpperCase());
+}
+
+/** True when this placed cabinet has roll-out trays the wall filler must clear. */
+export function doorCabinetHasRollOutTrays(item: PlacedCabinet): boolean {
+  if ((Number(item.rolloutQty) || 0) > 0) return true;
+  const nomenclature = parseCatalogNomenclature(item.masterCode ?? "");
+  if ((nomenclature.rollOutShelfCount ?? 0) > 0) return true;
+  const hay = `${item.description ?? ""} ${item.subCategory ?? ""} ${item.masterCode ?? ""}`.toLowerCase();
+  return /roll-?outs?|rollout/.test(hay);
+}
+
+/**
+ * Handle sits on the wall-facing edge. Single-door: handle is opposite the hinge
+ * (`resolveSwing`, default left when the swing was never authored). Double-door:
+ * a handle sits on each outer edge, so the wall-side handle always needs clearance.
+ */
+export function handleFacesWall(item: PlacedCabinet, wallEnd: "start" | "end"): boolean {
+  if (item.handleSide === "left" || item.handleSide === "right") {
+    return wallEnd === "start" ? item.handleSide === "left" : item.handleSide === "right";
+  }
+  const swing = resolveSwing(item);
+  if (swing === "double") return true;
+  if (swing === "none") return false;
+  const handle = swing === "left" ? "right" : "left";
+  return wallEnd === "start" ? handle === "left" : handle === "right";
+}
+
+/** Width of the door-cabinet-to-wall filler for this cabinet and wall end. */
+export function doorCabinetWallFillerWidthIn(item: PlacedCabinet, wallEnd: "start" | "end"): number {
+  let width = DOOR_CABINET_WALL_FILLER_MIN_IN;
+  if (handleFacesWall(item, wallEnd)) width = Math.max(width, DOOR_CABINET_WALL_HANDLE_IN);
+  if (doorCabinetHasRollOutTrays(item)) width = DOOR_CABINET_WALL_ROLLOUT_IN;
+  return width;
+}
+
+/** A tall pantry or a base (or other tall) with doors, not a corner, fridge, filler, or panel. */
+export function isDoorCabinetWallFillerTarget(item: PlacedCabinet): boolean {
+  if (item.islandFace) return false;
+  if (isFillerItem(item) || isPanelItem(item) || isRefrigerator(item) || isRefrigeratorEndPanel(item)) return false;
+  if (item.refrigeratorAssemblyId || item.refrigeratorAssemblyRole) return false;
+  if (item.placement !== "base" && item.placement !== "tall") return false;
+  if (isCornerCabinet(item.masterCode ?? "", item.description ?? undefined, item.cornerType ?? undefined) || item.cornerType) return false;
+  if (item.noDoor) return false;
+  if (isTallPantry(item)) return true;
+  return hasDoorSwing(item);
 }
 
 function protectedFiller(item: PlacedCabinet): boolean {
@@ -113,16 +169,18 @@ export function seatWallClearanceFillers(input: {
     return { item, start, end: start + wallRunSpan(item, wall, room) };
   };
 
-  type Target = { uid: string; kind: "fridge" | "pantry"; need: number };
+  type Target = { uid: string; kind: "fridge" | "pantry" | "door"; need: number | null };
   const targets: Target[] = [];
   for (const item of working) {
     if (item.islandFace) continue;
     if (isRefrigerator(item) && !isFillerItem(item)) targets.push({ uid: item.uid, kind: "fridge", need: FRIDGE_WALL_CLEARANCE_IN });
-    else if (isTallPantry(item)) targets.push({ uid: item.uid, kind: "pantry", need: PANTRY_WALL_CLEARANCE_IN });
+    else if (isDoorCabinetWallFillerTarget(item)) {
+      targets.push({ uid: item.uid, kind: isTallPantry(item) ? "pantry" : "door", need: null });
+    }
   }
-  // Pantries first: a pantry moved 3/4" off its wall keeps that space before a refrigerator on the
+  // Door cabinets first: a cabinet moved off its wall keeps that space before a refrigerator on the
   // same wall looks for slack.
-  targets.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "pantry" ? -1 : 1));
+  targets.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "fridge" ? 1 : -1));
 
   for (const target of targets) {
     const piece = working.find((item) => item.uid === target.uid);
@@ -146,6 +204,16 @@ export function seatWallClearanceFillers(input: {
       for (const item of working) {
         if (item.fillerForCabinetUid && bridgeUids.has(item.fillerForCabinetUid) && isBridgeAreaFiller(item)) assembly.add(item.uid);
       }
+    } else if (piece.placement === "base" || piece.placement === "tall") {
+      // Uppers that share this cabinet's span have to slide with it, or the
+      // wall filler collides with a wall cabinet that stayed against the wall.
+      const ownerSpan = spanOf(piece, wall);
+      for (const item of working) {
+        if (item.placement !== "wall" || item.islandFace || cabinetWall(item, room) !== wall) continue;
+        const upper = spanOf(item, wall);
+        if (upper.end <= ownerSpan.start + EPS || upper.start >= ownerSpan.end - EPS) continue;
+        assembly.add(item.uid);
+      }
     }
     const onWall = working.filter((item) => !item.islandFace && cabinetWall(item, room) === wall).map((item) => spanOf(item, wall));
     const mine = onWall.filter((span) => assembly.has(span.item.uid));
@@ -159,19 +227,28 @@ export function seatWallClearanceFillers(input: {
       const joined = wallRunJoinAt(frame, end, room);
       if (!joined || joined.frame.kind === "peninsula") continue; // open run end: no wall blocks the door
       if (Math.abs(joined.turnDeg - 90) > 1) continue; // only a square enclosing wall
+      // A corner cabinet already fills the join, so this piece is not against a bare wall.
+      const cornerAtJoin = working.some((item) => {
+        if (item.islandFace || cabinetWall(item, room) !== wall) return false;
+        if (!(isCornerCabinet(item.masterCode ?? "", item.description ?? undefined, item.cornerType ?? undefined) || item.cornerType)) return false;
+        const corner = spanOf(item, wall);
+        return end === "start" ? corner.start <= runStart + AGAINST_WALL_IN : corner.end >= runEnd - AGAINST_WALL_IN;
+      });
+      if (cornerAtJoin && target.kind !== "fridge") continue;
       // Something of this assembly already has its wall-clearance board.
       if (working.some((item) => isWallClearanceFiller(item) && item.fillerForCabinetUid === piece.uid)) break;
-      const name = target.kind === "fridge" ? "refrigerator" : "pantry";
-      const needText = target.kind === "fridge" ? "3\"" : "3/4\"";
+      const need = target.kind === "fridge" ? FRIDGE_WALL_CLEARANCE_IN : doorCabinetWallFillerWidthIn(piece, end);
+      const name = target.kind === "fridge" ? "refrigerator" : target.kind === "pantry" ? "pantry" : "cabinet";
+      const needText = need === 3 ? "3\"" : need === 2 ? "2\"" : "3/4\"";
       if (input.lockedUids?.has(piece.uid)) {
         findings.push(finding(label, piece, name, needText, "it is a locked (measured) piece, so it was not moved."));
         break;
       }
-      const shift = Math.round((target.need - Math.max(0, gapToWall)) * 1000) / 1000;
+      const shift = Math.round((need - Math.max(0, gapToWall)) * 1000) / 1000;
       const dir: 1 | -1 = end === "start" ? 1 : -1;
       const result = shift <= EPS
         ? { ok: true as const, placed: working, taken: "" }
-        : makeRoom({ working, wall, assembly, aStart, aEnd, dir, shift, room, fillers: input.fillers, spanOf, runStart, runEnd, lockedUids: input.lockedUids });
+        : makeRoom({ working, wall, assembly, aStart, aEnd, dir, shift, room, fillers: input.fillers, spanOf, runStart, runEnd, lockedUids: input.lockedUids, holdCorner: target.kind !== "fridge", consumeWallFillers: target.kind === "fridge" });
       if (!result.ok) {
         findings.push(finding(label, piece, name, needText, result.reason));
         notes.push(label + ": no " + needText + " filler between the wall and " + piece.masterCode + ": " + result.reason);
@@ -180,15 +257,21 @@ export function seatWallClearanceFillers(input: {
       const moved = result.placed;
       const nowMine = moved.filter((item) => assembly.has(item.uid)).map((item) => spanOf(item, wall));
       const outer = end === "start" ? Math.min(...nowMine.map((s) => s.start)) : Math.max(...nowMine.map((s) => s.end));
-      const width = target.need;
+      const width = need;
       const fillerStart = end === "start" ? outer - width : outer;
-      const stock = catalogFillerForGap(input.fillers, width, "tall") ?? catalogFillerForGap(input.fillers, width, "base");
+      const tallTarget = target.kind === "fridge" || piece.placement === "tall";
+      const stock = catalogFillerForGap(input.fillers, width, tallTarget ? "tall" : "base")
+        ?? catalogFillerForGap(input.fillers, width, "tall")
+        ?? catalogFillerForGap(input.fillers, width, "base");
       if (!stock) {
         findings.push(finding(label, piece, name, needText, "this line sells no filler stock to cut it from."));
         break;
       }
-      const height = Math.max(84, Number(piece.height) || 0, ...nowMine.filter((s) => s.item.placement === "tall").map((s) => Number(s.item.height) || 0));
-      const spot = wallPlacementAtUnbounded(fillerStart, width, STD.BASE_DEPTH, wall as WallSide, room);
+      const height = tallTarget
+        ? Math.max(84, Number(piece.height) || 0, ...nowMine.filter((s) => s.item.placement === "tall").map((s) => Number(s.item.height) || 0))
+        : STD.BASE_HEIGHT;
+      const depth = tallTarget ? STD.BASE_DEPTH : (Number(piece.depth) || STD.BASE_DEPTH);
+      const spot = wallPlacementAtUnbounded(fillerStart, width, depth, wall as WallSide, room);
       const filler = {
         uid: input.makeUid(),
         cabinetId: stock.id,
@@ -196,11 +279,11 @@ export function seatWallClearanceFillers(input: {
         description: fittedCatalogFillerDescription(stock, width),
         category: stock.category ?? "Filler",
         subCategory: stock.subCategory ?? "Filler",
-        placement: "tall",
+        placement: tallTarget ? "tall" : "base",
         ...spot,
         width,
         nominalWidth: dim(stock.width, width),
-        depth: STD.BASE_DEPTH,
+        depth,
         height,
         mountBottom: 0,
         styleId: input.styleId,
@@ -211,8 +294,8 @@ export function seatWallClearanceFillers(input: {
         fillerBillingRole: "primary",
         fillerTotalWidth: width,
         fillerForCabinetUid: piece.uid,
-        fillerContinuousVertical: true,
-        fillerMatchesFullOwnerEnvelope: true,
+        fillerContinuousVertical: tallTarget,
+        fillerMatchesFullOwnerEnvelope: tallTarget,
       } as unknown as PlacedCabinet;
       const stationary = moved.filter((item) => !result.changed?.has(item.uid));
       const accepted = appendCollisionFreePlacements(stationary, [...moved.filter((item) => result.changed?.has(item.uid)), filler], room);
@@ -224,16 +307,95 @@ export function seatWallClearanceFillers(input: {
       added.push(filler);
       notes.push(label + ": " + filler.masterCode + " cut to " + needText + " seated between the wall and the " + name + " " + piece.masterCode
         + (shift > EPS ? ", which moved " + (Math.round(shift * 100) / 100) + "\" off the wall" : "") + ". " + result.taken);
+      if (!tallTarget) {
+        const matched = matchWallFillerAboveBase({
+          working, room, wall, filler, fillers: input.fillers, styleId: input.styleId, makeUid: input.makeUid, label,
+        });
+        working = matched.placed;
+        if (matched.added) {
+          added.push(matched.added);
+          notes.push(matched.note);
+        }
+      }
       break;
     }
   }
   return { placed: working, notes: notes.map((n) => n.trim()), findings, added };
 }
 
+/** Looks-only: the wall cabinet above a base wall filler gets a filler of the same width on the same side. */
+function matchWallFillerAboveBase(input: {
+  working: PlacedCabinet[];
+  room: RoomData;
+  wall: string;
+  filler: PlacedCabinet;
+  fillers: readonly CatalogFillerCandidate[];
+  styleId: number | null;
+  makeUid: () => string;
+  label: string;
+}): { placed: PlacedCabinet[]; added: PlacedCabinet | null; note: string } {
+  const { room, wall, filler } = input;
+  const fillerStart = wallRunOffset(filler, wall, room);
+  const fillerEnd = fillerStart + wallRunSpan(filler, wall, room);
+  const width = fillerEnd - fillerStart;
+  const uppers = input.working.filter((item) => (
+    item.placement === "wall" && !item.islandFace && cabinetWall(item, room) === wall
+    && !isFillerItem(item) && !isPanelItem(item)
+  ));
+  const beside = uppers.find((item) => {
+    const start = wallRunOffset(item, wall, room);
+    const end = start + wallRunSpan(item, wall, room);
+    return Math.abs(start - fillerEnd) <= 0.08 || Math.abs(end - fillerStart) <= 0.08;
+  });
+  if (!beside) return { placed: input.working, added: null, note: "" };
+  const already = input.working.some((item) => (
+    isFillerItem(item) && item.placement === "wall" && cabinetWall(item, room) === wall
+    && Math.abs(wallRunOffset(item, wall, room) - fillerStart) <= 0.08
+    && Math.abs(wallRunSpan(item, wall, room) - width) <= 0.08
+  ));
+  if (already) return { placed: input.working, added: null, note: "" };
+  const stock = catalogFillerForGap(input.fillers, width, "wall") ?? catalogFillerForGap(input.fillers, width, "base");
+  if (!stock) return { placed: input.working, added: null, note: "" };
+  const height = Number(beside.height) || STD.WALL_HEIGHT;
+  const mountBottom = Number(beside.mountBottom ?? STD.WALL_MOUNT_BOTTOM) || STD.WALL_MOUNT_BOTTOM;
+  const depth = Number(beside.depth) || STD.WALL_DEPTH;
+  const spot = wallPlacementAtUnbounded(fillerStart, width, depth, wall as WallSide, room);
+  const upper = {
+    uid: input.makeUid(),
+    cabinetId: stock.id,
+    masterCode: stock.masterCode,
+    description: fittedCatalogFillerDescription(stock, width),
+    category: stock.category ?? "Filler",
+    subCategory: stock.subCategory ?? "Filler",
+    placement: "wall",
+    ...spot,
+    width,
+    nominalWidth: dim(stock.width, width),
+    depth,
+    height,
+    mountBottom,
+    styleId: input.styleId,
+    numberOfDoors: 0,
+    numberOfDrawers: 0,
+    catalogImageUrl: stock.catalogImageUrl ?? null,
+    fillerPieceGroupId: WALL_CLEARANCE_FILLER_GROUP + "-wall-match-" + filler.uid,
+    fillerBillingRole: "primary",
+    fillerTotalWidth: width,
+    fillerForCabinetUid: beside.uid,
+  } as unknown as PlacedCabinet;
+  const accepted = appendCollisionFreePlacements(input.working, [upper], room);
+  if (accepted.rejected.length > 0) return { placed: input.working, added: null, note: "" };
+  return {
+    placed: accepted.placed,
+    added: upper,
+    note: input.label + ": " + upper.masterCode + " cut to " + (Math.round(width * 100) / 100) + "\" matches the base wall filler above " + beside.masterCode + ".",
+  };
+}
+
 function finding(label: string, piece: PlacedCabinet, name: string, needText: string, reason: string): DesignerReviewFinding {
   return {
     ruleId: "wall-clearance-filler",
-    code: name === "refrigerator" ? "wall-clearance-fridge-not-seated" : "wall-clearance-pantry-not-seated",
+    code: name === "refrigerator" ? "wall-clearance-fridge-not-seated" : name === "pantry" ? "wall-clearance-pantry-not-seated" : "wall-clearance-door-cabinet-not-seated",
     severity: "warning",
     title: label + ": no " + needText + " filler between the wall and the " + name + " " + piece.masterCode,
     detail: "The " + name + " stands against the wall. " + reason,
@@ -267,6 +429,8 @@ function makeRoom(input: {
   runStart: number;
   runEnd: number;
   lockedUids?: ReadonlySet<string>;
+  holdCorner?: boolean;
+  consumeWallFillers?: boolean;
 }): RoomResult {
   const { working, wall, assembly, dir, shift, room, spanOf } = input;
   const beyond = working
@@ -296,9 +460,11 @@ function makeRoom(input: {
       if (remaining <= EPS) break;
     }
     const width = span.end - span.start;
-    if (isFillerItem(span.item) && !protectedFiller(span.item)) {
-      // Plain filler boards in this slot (base and upper) give their width.
-      const slot = beyond.filter((s) => isFillerItem(s.item) && !protectedFiller(s.item) && Math.abs(s.start - span.start) < 0.06 && Math.abs(s.end - span.end) < 0.06);
+    // Only a floor-level filler frees inches beside a pantry or base. A wall
+    // filler sits above the run and must slide with it, not give its width.
+    if (isFillerItem(span.item) && !protectedFiller(span.item) && (input.consumeWallFillers || span.item.placement !== "wall")) {
+      // Plain filler boards in this slot give their width. Door cabinets ignore wall-layer boards, which sit above the run.
+      const slot = beyond.filter((s) => isFillerItem(s.item) && !protectedFiller(s.item) && (input.consumeWallFillers || s.item.placement !== "wall") && Math.abs(s.start - span.start) < 0.06 && Math.abs(s.end - span.end) < 0.06);
       const give = Math.min(width, remaining);
       const left = Math.round((width - give) * 1000) / 1000;
       for (const s of slot) {
@@ -332,7 +498,12 @@ function makeRoom(input: {
     cursor = dir === 1 ? Math.max(cursor, far) : Math.min(cursor, far);
   }
   if (remaining > EPS && !blockedBy) {
-    const bound = dir === 1 ? input.runEnd : input.runStart;
+    const frame = wallRunFrame(wall, room);
+    const farEnd: End = dir === 1 ? "end" : "start";
+    const join = frame ? wallRunJoinAt(frame, farEnd, room) : null;
+    // A square join is closed by the corner, not an open end. Do not slide the run into that corner.
+    const cornerHold = input.holdCorner && join && Math.abs(join.turnDeg - 90) <= 1 ? 24 : 0;
+    const bound = dir === 1 ? input.runEnd - cornerHold : input.runStart + cornerHold;
     const tail = dir === 1 ? bound - cursor : cursor - bound;
     if (tail >= remaining - EPS) {
       takenParts.push(fmt(remaining) + "\" from the open end of the run");

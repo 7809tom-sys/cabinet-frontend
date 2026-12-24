@@ -50,7 +50,7 @@ function overlaps(placed: PlacedCabinet[], room: RoomData): string[] {
 const L = (w: number, d: number) => ({ width: w, depth: d, ceilingHeight: 96, openWallPath: false }) as RoomData;
 const PANTRY = LIVE.tall.find((row: any) => row.masterCode === "U248424");
 
-describe("wall-clearance fillers (Tom, Dec 20 2026): fridge 3\" and pantry 3/4\" off an enclosing wall", () => {
+describe("wall-clearance fillers: fridge 3\" and door-cabinet fillers off an enclosing wall", () => {
   it("L kitchen, fridge against the left wall: 3\" filler between the wall and the fridge surround, 1/2\" bridge board kept", () => {
     const room = L(144, 120);
     const placed = build(room, { layoutType: "l-shape", sink: { wallLabel: "Wall 1", centerOffsetIn: 72 }, skipStove: true, refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36, skipDishwasher: true });
@@ -71,7 +71,7 @@ describe("wall-clearance fillers (Tom, Dec 20 2026): fridge 3\" and pantry 3/4\"
     expect(overlaps(placed.placed, room), show(placed.placed, room, "top")).toEqual([]);
   });
 
-  it("L kitchen, fridge against the left wall and pantry against the right wall: 3\" by the fridge and 3/4\" between the pantry and the wall", () => {
+  it("L kitchen, fridge against the left wall and pantry against the right wall: 3\" by the fridge and a door-cabinet filler between the pantry and the wall", () => {
     const room = L(144, 120);
     const placed = build(room, { layoutType: "l-shape", sink: { wallLabel: "Wall 1", centerOffsetIn: 72 }, skipStove: true, refrigerator: { wallLabel: "Wall 1", centerOffsetIn: 18 }, refrigeratorWidthIn: 36, skipDishwasher: true, tallCabinets: [{ cabinetId: PANTRY.id, masterCode: PANTRY.masterCode }] });
     expect(placed.ok, placed.message).toBe(true);
@@ -84,11 +84,12 @@ describe("wall-clearance fillers (Tom, Dec 20 2026): fridge 3\" and pantry 3/4\"
       expect(placed.reviewFindings.some((f: any) => f.code === "tall-cabinet-blocked")).toBe(true);
       return;
     }
-    expect(144 - pantry.end).toBeGreaterThanOrEqual(24.75 - 0.01);
+    expect(144 - pantry.end).toBeGreaterThanOrEqual(26 - 0.01);
     const pantryFiller = top.find((r) => isWallClearanceFiller(r.item) && r.item.fillerForCabinetUid === pantry.item.uid);
     expect(pantryFiller, text).toBeTruthy();
     expect(pantryFiller!.end).toBeCloseTo(144, 2);
-    expect(pantryFiller!.end - pantryFiller!.start).toBeCloseTo(0.75, 2);
+    // U248424 is a double-door pantry, so the handle on the wall side needs 2 in.
+    expect(pantryFiller!.end - pantryFiller!.start).toBeCloseTo(2, 2);
     expect(pantry.end).toBeCloseTo(pantryFiller!.start, 2);
     expect(Number(pantryFiller!.item.height)).toBeGreaterThanOrEqual(84);
     expect(overlaps(placed.placed, room), text).toEqual([]);
@@ -119,5 +120,52 @@ describe("wall-clearance fillers (Tom, Dec 20 2026): fridge 3\" and pantry 3/4\"
     const result = seatWallClearanceFillers({ placed: plan2, room, fillers: LIVE.accessory, styleId: null, makeUid: () => "t-" + (++n) });
     expect(result.added).toEqual([]);
     expect(result.placed.map((it) => it.masterCode + "@" + r2(wallRunOffset(it, "w1", room))).join(" ")).toBe(plan2.map((it) => it.masterCode + "@" + r2(wallRunOffset(it, "w1", room))).join(" "));
+  });
+});
+
+describe("door-cabinet-to-wall filler widths", () => {
+  it("uses 3/4 in when the hinge is on the wall, 2 in when the handle faces the wall, and 3 in for roll-out trays", async () => {
+    const { doorCabinetWallFillerWidthIn, handleFacesWall } = await import("./autoDesignWallClearanceFillers");
+    const hingeOnWall = { masterCode: "B18", description: "18 inch single door base", placement: "base", numberOfDoors: 1, swing: "left" } as PlacedCabinet;
+    const handleOnWall = { masterCode: "B18", description: "18 inch single door base", placement: "base", numberOfDoors: 1, swing: "right" } as PlacedCabinet;
+    const doubleDoor = { masterCode: "B30", description: "30 inch two door base", placement: "base", numberOfDoors: 2 } as PlacedCabinet;
+    const rollOut = { masterCode: "B18FH2RS", description: "18 inch full-height base with 2 roll-out shelves", placement: "base", numberOfDoors: 1, swing: "left", rolloutQty: 2 } as PlacedCabinet;
+    expect(handleFacesWall(hingeOnWall, "start")).toBe(false);
+    expect(doorCabinetWallFillerWidthIn(hingeOnWall, "start")).toBe(0.75);
+    expect(handleFacesWall(handleOnWall, "start")).toBe(true);
+    expect(doorCabinetWallFillerWidthIn(handleOnWall, "start")).toBe(2);
+    expect(doorCabinetWallFillerWidthIn(doubleDoor, "end")).toBe(2);
+    expect(doorCabinetWallFillerWidthIn(rollOut, "start")).toBe(3);
+  });
+
+  it("places a base wall filler and a matching wall-cabinet filler on an L-shape enclosing wall", async () => {
+    const { seatWallClearanceFillers } = await import("./autoDesignWallClearanceFillers");
+    const { wallPlacementAt } = await import("./design");
+    const room = L(144, 120);
+    let n = 0;
+    const piece = (code: string, placement: string, along: number, width: number, extra: Record<string, unknown> = {}) => ({
+      uid: code + "-" + along, cabinetId: 1, masterCode: code, description: code, placement,
+      ...wallPlacementAt(along, width, placement === "wall" ? 12 : 24, "top" as never, room),
+      width, depth: placement === "wall" ? 12 : 24,
+      height: placement === "tall" ? 84 : placement === "wall" ? 30 : 34.5,
+      mountBottom: placement === "wall" ? 54 : 0,
+      wallId: "top", numberOfDoors: placement === "wall" || placement === "base" ? 2 : 0, ...extra,
+    }) as unknown as PlacedCabinet;
+    // Double-door base and wall cabinet flush to the right enclosing wall, with a spare filler the run can give.
+    const plan = [
+      piece("B30", "base", 84, 30),
+      piece("F342", "base", 114, 3),
+      piece("B24", "base", 120, 24, { numberOfDoors: 2 }),
+      piece("W3030", "wall", 84, 30),
+      piece("W2430", "wall", 120, 24),
+    ];
+    const result = seatWallClearanceFillers({ placed: plan, room, fillers: LIVE.accessory, styleId: null, makeUid: () => "b-" + (++n) });
+    const baseFiller = result.added.find((item) => item.placement === "base" && isWallClearanceFiller(item));
+    expect(baseFiller, result.notes.join(" | ")).toBeTruthy();
+    expect(baseFiller!.width).toBe(2);
+    const wallFiller = result.added.find((item) => item.placement === "wall");
+    expect(wallFiller, result.notes.join(" | ")).toBeTruthy();
+    expect(wallFiller!.width).toBe(2);
+    expect(r2(wallRunOffset(wallFiller!, "top", room))).toBeCloseTo(r2(wallRunOffset(baseFiller!, "top", room)), 2);
   });
 });
