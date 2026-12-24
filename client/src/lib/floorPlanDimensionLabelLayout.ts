@@ -306,6 +306,40 @@ export function floorPlanDimensionShortLabel(fullText: string): string {
   return fullText;
 }
 
+export type FloorPlanCompactCabinetCodeLayout = {
+  fontSizePx: number;
+  rotateDeg: 0 | -90;
+};
+
+/**
+ * Phone cabinet boxes are only a few dozen pixels wide. A 7px code such as
+ * W2142 or U249624 is wider than that box, so the ends get clipped. Shrink the
+ * code to the usable width, and rotate it only when the cabinet is taller than
+ * it is wide and the upright code still cannot fit.
+ */
+export function floorPlanCompactCabinetCodeLayout(options: {
+  code: string;
+  boxWidthPx: number;
+  boxHeightPx: number;
+  borderPx?: number;
+}): FloorPlanCompactCabinetCodeLayout {
+  const characters = Math.max((options.code || "").length, 1);
+  const borderPx = Math.max(0, options.borderPx ?? 0);
+  const usableWidth = Math.max(4, options.boxWidthPx - borderPx * 2 - 3);
+  const usableHeight = Math.max(4, options.boxHeightPx - borderPx * 2 - 3);
+  const fit = (span: number) => Math.min(7, span / characters / 0.72);
+  const horizontal = fit(usableWidth);
+  const vertical = fit(usableHeight);
+  if (horizontal >= 4.25 || horizontal >= vertical) {
+    return { fontSizePx: Math.max(3.5, Math.floor(horizontal * 10) / 10), rotateDeg: 0 };
+  }
+  // After a -90deg turn, the glyph height becomes the cabinet's narrow side.
+  // Cap that size so a 3" filler does not paint the code over its own edge.
+  const crossFit = Math.min(7, Math.max(2.4, (options.boxWidthPx - 0.8) / 1.35));
+  const rotated = Math.min(vertical, crossFit);
+  return { fontSizePx: Math.max(2.4, Math.floor(rotated * 10) / 10), rotateDeg: -90 };
+}
+
 export function floorPlanDimensionDisplayLabel(fullText: string, wallLengthPx: number, fontSizePx: number, compact = false): string {
   if (compact) {
     const fit = /^Fits up to (.+) — (Wall|Base)$/.exec(fullText);

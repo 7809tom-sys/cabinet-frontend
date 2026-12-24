@@ -40,6 +40,7 @@ import {
   floorPlanDimensionLabelMetrics,
   floorPlanDimensionRailPx,
   floorPlanCompactCanvas,
+  floorPlanCompactCabinetCodeLayout,
   floorPlanDimensionDisplayLabel,
   floorPlanDimensionPaddingPx,
   floorPlanDimensionRails,
@@ -3033,9 +3034,39 @@ export function PlanCanvas({
                 ? `${cornerStatus.angle}° inside corner · ${cornerStatus.clearanceIn}" required clearance`
                 : `${cornerStatus.angle}° corner · seated flush (0" corner clearance)${isSeatedErb36 ? " · ERB36 corner snap confirmed" : isSeatedBlindCorner ? ` · ${p.masterCode} blind-corner snap confirmed` : ""}`
               : null;
+            const cabinetBoxW = (transitionBounds ? transitionBounds.maxX - transitionBounds.minX : bodyW) * ppi;
+            const cabinetBoxH = (transitionBounds ? transitionBounds.maxY - transitionBounds.minY : bodyD) * ppi;
+            const cabinetBorderPx = priceMissing
+              ? 3
+              : inConflict
+              ? 2.5
+              : isAttributesTarget
+              ? 3
+              : isWindowCenteredSink || applianceSnap
+              ? 3
+              : showWallSnapSuccess
+              ? 3
+              : showSeatedPeninsulaCornerFeedback || showProtectedCornerFeedback
+              ? 2.5
+              : isSelected
+              ? 2
+              : collides
+              ? 2
+              : 1.5;
+            // A border-box narrower than its own border paints at the border width.
+            const paintedBoxW = Math.max(cabinetBoxW, cabinetBorderPx * 2);
+            const paintedBoxH = Math.max(cabinetBoxH, cabinetBorderPx * 2);
+            const compactCodeLayout = compactPlan
+              ? floorPlanCompactCabinetCodeLayout({
+                  code: p.masterCode || "",
+                  boxWidthPx: paintedBoxW,
+                  boxHeightPx: paintedBoxH,
+                  borderPx: cabinetBorderPx,
+                })
+              : null;
             return (
+              <Fragment key={p.uid}>
               <div
-                key={p.uid}
                 onPointerDown={(e) => handlePointerDown(e, p)}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
@@ -3433,31 +3464,13 @@ export function PlanCanvas({
                     }
                     return null;
                   })()}
-                  <span
+                  {!compactPlan && <span
                     data-testid="floor-plan-cabinet-code"
-                    className={`font-bold leading-none relative z-10 ${compactPlan ? "max-w-full whitespace-nowrap" : "max-w-full truncate text-[9px]"}`}
-                    style={{
-                      color: lbl.color,
-                      textShadow: lbl.shadow,
-                      ...(compactPlan
-                        ? {
-                            fontSize: Math.max(
-                              5,
-                              Math.min(
-                                7,
-                                Math.floor(
-                                  ((((transitionBounds ? transitionBounds.maxX - transitionBounds.minX : bodyW) * ppi) * (isCorner && !isBlind ? 0.52 : 1)) - 3)
-                                    / Math.max((p.masterCode || "").length, 1)
-                                    / 0.62,
-                                ),
-                              ),
-                            ),
-                          }
-                        : {}),
-                    }}
+                    className="max-w-full truncate text-[9px] font-bold leading-none relative z-10"
+                    style={{ color: lbl.color, textShadow: lbl.shadow }}
                   >
                     {p.masterCode}
-                  </span>
+                  </span>}
                   {!compactPlan && <span
                     className="text-[7px] leading-none mt-0.5 relative z-10"
                     style={{ color: lbl.color, opacity: 0.8, textShadow: lbl.shadow }}
@@ -3596,6 +3609,25 @@ export function PlanCanvas({
                 </div>
               )}
               </div>
+              {compactPlan && compactCodeLayout && (
+                <span
+                  data-testid="floor-plan-cabinet-code"
+                  className="pointer-events-none absolute z-[25] flex items-center justify-center whitespace-nowrap font-bold leading-none"
+                  style={{
+                    left: (transitionBounds?.minX ?? bodyLeft) * ppi,
+                    top: (transitionBounds?.minY ?? bodyTop) * ppi,
+                    width: paintedBoxW,
+                    height: paintedBoxH,
+                    color: lbl.color,
+                    textShadow: lbl.shadow,
+                    fontSize: compactCodeLayout.fontSizePx,
+                    transform: compactCodeLayout.rotateDeg ? `rotate(${compactCodeLayout.rotateDeg}deg)` : undefined,
+                  }}
+                >
+                  {p.masterCode}
+                </span>
+              )}
+              </Fragment>
             );
           })}
 

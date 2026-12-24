@@ -3,6 +3,7 @@ import {
   floorPlanDimensionLabelMetrics,
   floorPlanDimensionPaddingPx,
   floorPlanDimensionRails,
+  floorPlanCompactCabinetCodeLayout,
   floorPlanDimensionDisplayLabel,
   floorPlanDimensionShortLabel,
   floorPlanStackedRailPx,
@@ -109,6 +110,38 @@ describe("layoutFloorPlanDimensionLabels", () => {
     ]);
     const lanes = placements.map((placement) => placement.extraLane);
     expect(new Set(lanes).size).toBe(2);
+  });
+});
+
+describe("floorPlanCompactCabinetCodeLayout", () => {
+  it("shrinks a phone wall-cabinet code until the whole code fits the box", () => {
+    const w2142 = floorPlanCompactCabinetCodeLayout({
+      code: "W2142",
+      boxWidthPx: 30,
+      boxHeightPx: 17,
+      borderPx: 3,
+    });
+    const u249624 = floorPlanCompactCabinetCodeLayout({
+      code: "U249624",
+      boxWidthPx: 34,
+      boxHeightPx: 17,
+      borderPx: 3,
+    });
+    expect(w2142.rotateDeg).toBe(0);
+    expect(w2142.fontSizePx * 5 * 0.72).toBeLessThanOrEqual(30 - 6 - 3);
+    expect(u249624.fontSizePx * 7 * 0.72).toBeLessThanOrEqual(34 - 6 - 3);
+  });
+
+  it("rotates a code on a narrow filler when the upright text cannot fit", () => {
+    const filler = floorPlanCompactCabinetCodeLayout({
+      code: "FILLER",
+      boxWidthPx: 6,
+      boxHeightPx: 34,
+      borderPx: 1.5,
+    });
+    expect(filler.rotateDeg).toBe(-90);
+    expect(filler.fontSizePx * 6 * 0.72).toBeLessThanOrEqual(34);
+    expect(filler.fontSizePx * 1.35).toBeLessThanOrEqual(6);
   });
 });
 

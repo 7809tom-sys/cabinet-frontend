@@ -29,5 +29,7 @@ describe("PlanCanvas floor-plan dimension label rails", () => {
     expect(source).toContain('data-testid="floor-plan-cabinet-code"');
     expect(source).toContain("compact: compactPlan");
     expect(source).toContain("priceMissing && !compactPlan");
+    expect(source).toContain("floorPlanCompactCabinetCodeLayout({");
+    expect(source).toContain("paintedBoxW");
   });
 });
