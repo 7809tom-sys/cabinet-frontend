@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { ImageIcon, RotateCw, RotateCcw, Upload, Search, X } from "lucide-react";
 import { canonicalMouldingLabel } from "@shared/catalogCategorySpelling";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 
 // ─── In-browser image editor ────────────────────────────────────────────────
 // Crop (drag a square within the image), rotate, zoom. Outputs a square JPEG
@@ -300,8 +301,10 @@ function EditDialog({
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) {
-                  setFile(f);
-                  setStage("edit");
+                  void prepareImageUploadFile(f).then((prepared) => {
+                    setFile(prepared);
+                    setStage("edit");
+                  }).catch((error) => toast.error(avifUploadErrorMessage(error)));
                 }
               }}
             />
@@ -406,16 +409,17 @@ function BatchUploader({ onDone }: { onDone: () => void }) {
     setProgress(0);
     let done = 0;
     for (const m of matched) {
-      const f = files.find((x) => x.name === m.filename);
-      if (!f) continue;
+      const picked = files.find((x) => x.name === m.filename);
+      if (!picked) continue;
       try {
+        const f = await prepareImageUploadFile(picked);
         const dataUrl: string = await new Promise((res) => {
           const reader = new FileReader();
           reader.onload = () => res(reader.result as string);
           reader.readAsDataURL(f);
         });
         const { url } = await upload.mutateAsync({
-          filename: m.filename,
+          filename: f.name,
           dataBase64: dataUrl,
           contentType: f.type || "image/jpeg",
         });
@@ -448,7 +452,10 @@ function BatchUploader({ onDone }: { onDone: () => void }) {
           type="file"
           accept="image/*"
           multiple
-          onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+          onChange={(e) => {
+            const picked = Array.from(e.target.files ?? []);
+            void Promise.all(picked.map((file) => prepareImageUploadFile(file))).then(setFiles).catch((error) => toast.error(avifUploadErrorMessage(error)));
+          }}
         />
         {files.length > 0 && (
           <div className="space-y-2 text-sm">
@@ -569,7 +576,12 @@ function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => voi
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                if (f) { setFile(f); setStage("edit"); }
+                if (f) {
+                  void prepareImageUploadFile(f).then((prepared) => {
+                    setFile(prepared);
+                    setStage("edit");
+                  }).catch((error) => toast.error(avifUploadErrorMessage(error)));
+                }
               }}
             />
             <div className="flex gap-2">

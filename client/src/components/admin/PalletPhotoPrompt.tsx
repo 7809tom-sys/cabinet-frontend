@@ -11,6 +11,7 @@ import {
   palletPhotoValidation,
   readPalletPhoto,
 } from "@/lib/orderPalletPhoto";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 
 export type PalletPhotoUploadInput = {
   base64: string;
@@ -42,10 +43,22 @@ export default function PalletPhotoPrompt({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [state, setState] = useState<UploadState>({ status: "idle" });
 
-  const choose = (next: File | null) => {
+  const choose = async (next: File | null) => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setFile(next);
-    setPreviewUrl(next ? URL.createObjectURL(next) : null);
+    if (!next) {
+      setFile(null);
+      setPreviewUrl(null);
+      return;
+    }
+    try {
+      const prepared = await prepareImageUploadFile(next);
+      setFile(prepared);
+      setPreviewUrl(URL.createObjectURL(prepared));
+    } catch (error) {
+      setFile(null);
+      setPreviewUrl(null);
+      toast.error(avifUploadErrorMessage(error));
+    }
   };
 
   const upload = async () => {
@@ -105,7 +118,7 @@ export default function PalletPhotoPrompt({
           className="sr-only"
           aria-label="Take a photo of the pallet"
           data-testid="pallet-photo-camera-input"
-          onChange={(event) => choose(event.target.files?.[0] ?? null)}
+          onChange={(event) => void choose(event.target.files?.[0] ?? null)}
         />
         <input
           ref={fileRef}
@@ -114,7 +127,7 @@ export default function PalletPhotoPrompt({
           className="sr-only"
           aria-label="Upload a pallet photo"
           data-testid="pallet-photo-file-input"
-          onChange={(event) => choose(event.target.files?.[0] ?? null)}
+          onChange={(event) => void choose(event.target.files?.[0] ?? null)}
         />
         <Button type="button" size="sm" className="gap-1.5" onClick={() => cameraRef.current?.click()}>
           <Camera className="h-4 w-4" />

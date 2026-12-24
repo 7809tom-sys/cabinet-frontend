@@ -3,6 +3,7 @@ import { Camera, CheckCircle2, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
 
 /**
  * Reads a File into a base64 data URL, downscaling very large photos so the
@@ -91,10 +92,16 @@ export default function DoorPhotoCorrectButton({ styleId, styleName, compact, im
   });
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     e.target.value = ""; // allow re-picking the same file
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
+    if (!isLikelyImageUpload(file)) {
       toast.error("Please choose an image file.");
       return;
     }

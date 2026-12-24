@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { ImageIcon, Upload, X, Check, Search, ChevronLeft, ChevronRight } from "lucide-react";
 
 const PAGE_SIZE = 60;
@@ -68,10 +69,11 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
     setUploading(true);
     try {
+      const file = await prepareImageUploadFile(picked);
       const reader = new FileReader();
       reader.onload = async () => {
         const dataBase64 = reader.result as string;
@@ -86,8 +88,8 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
         refetch();
       };
       reader.readAsDataURL(file);
-    } catch {
-      toast.error("Upload failed");
+    } catch (error) {
+      toast.error(error instanceof Error && error.name === "AvifConversionError" ? avifUploadErrorMessage(error) : "Upload failed");
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";

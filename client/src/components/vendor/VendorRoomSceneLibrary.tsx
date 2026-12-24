@@ -14,6 +14,7 @@ import {
   roomSceneImageError,
   type RoomScenePhoto,
 } from "@shared/vendorRoomScenes";
+import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 
 type StyleOption = { id: number; ourName: string };
 type CabinetOption = { cabinetId: number; masterCode: string };
@@ -86,9 +87,15 @@ export function VendorRoomSceneLibrary({
   const atLimit = photos.length >= MAX_ROOM_SCENE_PHOTOS_PER_STYLE;
 
   const handleFile = async (file: File) => {
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     const contentType = file.type;
     if (!ROOM_SCENE_IMAGE_TYPES.includes(contentType as typeof ROOM_SCENE_IMAGE_TYPES[number])) {
-      toast.error("Room scene photos must be JPEG, PNG, or WebP.");
+      toast.error("Room scene photos must be JPEG, PNG, WebP, or AVIF.");
       return;
     }
     if (file.size > ROOM_SCENE_MAX_BYTES) {
@@ -136,7 +143,7 @@ export function VendorRoomSceneLibrary({
         {sceneName === "custom" && <label className="space-y-1 text-xs">Custom name<Input value={customName} onChange={(event) => setCustomName(event.target.value)} placeholder="Mudroom" /></label>}
         <label className="space-y-1 text-xs sm:col-span-2">Description (optional)<Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="White shaker kitchen with island" /></label>
       </div>
-      <input ref={fileRef} type="file" accept={ROOM_SCENE_IMAGE_TYPES.join(",")} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleFile(file); event.target.value = ""; }} />
+      <input ref={fileRef} type="file" accept={JPEG_PNG_WEBP_AVIF_ACCEPT} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleFile(file); event.target.value = ""; }} />
       <Button type="button" size="sm" disabled={atLimit || upload.isPending || (sceneName === "custom" && !customName.trim())} onClick={() => fileRef.current?.click()}>
         <Upload className="mr-1 h-3.5 w-3.5" />{upload.isPending ? "Uploading…" : "Upload photo into this scene"}
       </Button>

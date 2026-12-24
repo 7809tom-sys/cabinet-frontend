@@ -42,7 +42,7 @@ describe("Pelican vendor catalog editor", () => {
     expect(catalogSource).toContain('data-testid="pelican-designer-photo-preview"');
     expect(catalogSource).toContain('alt="Current catalog photo"');
     expect(catalogSource).toContain('alt="Current Designer photo"');
-    expect(catalogSource).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(catalogSource).toContain("JPEG_PNG_WEBP_AVIF_ACCEPT");
     expect(catalogSource).toContain('uploadPelicanPhoto(file, "catalog")');
     expect(catalogSource).toContain('uploadPelicanPhoto(file, "designer")');
     expect(catalogSource).toContain('uploadPelicanPhoto(file, "roomScene")');

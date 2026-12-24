@@ -14,6 +14,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { canonicalMouldingLabel } from "@shared/catalogCategorySpelling";
 import { toast } from "sonner";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -325,9 +326,16 @@ function EditDialog({
     updateMut.mutate({ id: cabinet.id, [key]: value });
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     const toastId = toast.loading("Uploading image…");
     const reader = new FileReader();
     reader.onload = async () => {

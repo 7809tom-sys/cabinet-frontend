@@ -100,7 +100,7 @@ describe("the internal library manifest", () => {
     expect(admin).toContain("LITERATURE_FILE_ACCEPT");
     expect(accept).toContain(".pdf,.docx,.xlsx,.pptx,.txt,application/pdf");
     expect(accept).toContain(".mp4,video/mp4");
-    expect(accept).toContain(".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp");
+    expect(accept).toContain(".png,.jpg,.jpeg,.webp,.avif,image/png,image/jpeg,image/webp,image/avif");
     for (const document of INTERNAL_LIBRARY_DOCUMENTS) {
       expect(["application/pdf", "text/plain"]).toContain(document.mimeType);
       expect(document.mimeType).toBe(document.file.endsWith(".pdf") ? "application/pdf" : "text/plain");

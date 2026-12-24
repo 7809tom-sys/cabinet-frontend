@@ -1,4 +1,5 @@
 import { trpc } from "@/lib/trpc";
+import { prepareImageUploadFile } from "@/lib/avifUpload";
 
 export const PELICAN_PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -72,7 +73,7 @@ export function validatePelicanProductImageFile(file: PelicanProductImageFile): 
       ? fromName
       : null;
   if (!contentType) {
-    return { ok: false, message: "Use a JPEG, PNG, or WebP photo." };
+    return { ok: false, message: "Use a JPEG, PNG, WebP, or AVIF photo." };
   }
   if (!Number.isFinite(file.size) || file.size <= 0) {
     return { ok: false, message: "Choose a photo to upload." };
@@ -81,6 +82,25 @@ export function validatePelicanProductImageFile(file: PelicanProductImageFile): 
     return { ok: false, message: "Photos must be 10 MB or smaller." };
   }
   return { ok: true, contentType };
+}
+
+/**
+ * Convert an AVIF catalog photo to PNG, then apply the existing JPEG/PNG/WebP
+ * checks. Non-AVIF files are validated unchanged.
+ */
+export async function preparePelicanProductImageFile(file: File): Promise<
+  | { ok: true; file: File; contentType: PelicanProductImageContentType }
+  | { ok: false; message: string }
+> {
+  let prepared = file;
+  try {
+    prepared = await prepareImageUploadFile(file);
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "This browser could not convert that AVIF photo. Try a JPEG, PNG, or WebP file instead." };
+  }
+  const validation = validatePelicanProductImageFile(prepared);
+  if (!validation.ok) return validation;
+  return { ok: true, file: prepared, contentType: validation.contentType };
 }
 
 export function readPelicanProductImageBase64(file: Blob): Promise<string> {

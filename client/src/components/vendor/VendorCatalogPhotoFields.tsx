@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { ImageIcon, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { JPEG_PNG_WEBP_AVIF_ACCEPT } from "@/lib/avifUpload";
 
 /** Catalog, Designer, and room-scene uploads shared by the Pelican item editor. */
 export function VendorCatalogPhotoFields({
@@ -51,7 +52,7 @@ export function VendorCatalogPhotoFields({
           {catalogPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
           Upload regular photo
         </Button>
-        <input ref={catalogPhotoInputRef} data-testid="pelican-catalog-photo-input" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onCatalogFile(file); }} />
+        <input ref={catalogPhotoInputRef} data-testid="pelican-catalog-photo-input" type="file" accept={JPEG_PNG_WEBP_AVIF_ACCEPT} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onCatalogFile(file); }} />
       </div>
       <div className="grid gap-2">
         <Label>Current Designer photo</Label>
@@ -83,7 +84,7 @@ export function VendorCatalogPhotoFields({
           {designerPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
           Upload Designer photo
         </Button>
-        <input ref={designerPhotoInputRef} data-testid="pelican-designer-photo-input" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onDesignerFile(file); }} />
+        <input ref={designerPhotoInputRef} data-testid="pelican-designer-photo-input" type="file" accept={JPEG_PNG_WEBP_AVIF_ACCEPT} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onDesignerFile(file); }} />
       </div>
       <div className="grid gap-2">
         <Label>Current room scene photo</Label>
@@ -96,7 +97,7 @@ export function VendorCatalogPhotoFields({
           {roomScenePending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
           Upload room scene photo
         </Button>
-        <input ref={roomScenePhotoInputRef} data-testid="pelican-room-scene-photo-input" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onRoomSceneFile(file); }} />
+        <input ref={roomScenePhotoInputRef} data-testid="pelican-room-scene-photo-input" type="file" accept={JPEG_PNG_WEBP_AVIF_ACCEPT} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) onRoomSceneFile(file); }} />
       </div>
     </div>
   );

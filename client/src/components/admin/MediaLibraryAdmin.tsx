@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from "sonner";
 import { FolderOpen, Search, Copy, ExternalLink, Trash2, Upload, ImageIcon, Plus, RefreshCw } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -87,9 +88,16 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
   });
 
   // ── Handlers ──────────────────────────────────────────────────────────────────
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     setUploadMime(file.type || "image/png");
     if (!uploadLabel) setUploadLabel(file.name.replace(/\.[^.]+$/, "").replace(/[_-]/g, " "));
     const reader = new FileReader();
@@ -114,9 +122,16 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
     });
   }
 
-  function handleReplaceFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function handleReplaceFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     setReplaceMime(file.type || "image/png");
     const reader = new FileReader();
     reader.onload = (ev) => {

@@ -160,7 +160,7 @@ export function PelicanSinkMeasurementEditor({
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/avif,.avif"
               className="hidden"
               data-testid="pelican-sink-photo-input"
               onChange={(event) => {

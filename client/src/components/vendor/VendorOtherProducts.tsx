@@ -3,6 +3,7 @@ import { FileSpreadsheet, Image as ImageIcon, Loader2, PackagePlus, Pencil, Plus
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { GENERIC_SUPPLIER_PRODUCT_IMAGE } from "@/lib/genericSupplierProductImage";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { splitCsvLine, splitCsvRows } from "@shared/distributorImport";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -259,6 +260,7 @@ export function VendorOtherProducts({ distributorId }: { distributorId?: number 
   const uploadImage = async (file: File) => {
     if (!uploadTarget) return;
     try {
+      file = await prepareImageUploadFile(file);
       const base64 = (await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
@@ -266,8 +268,8 @@ export function VendorOtherProducts({ distributorId }: { distributorId?: number 
         reader.readAsDataURL(file);
       }));
       upload.mutate({ ...(distributorId ? { distributorId } : {}), id: uploadTarget, imageBase64: base64, contentType: file.type || "image/jpeg", fileName: file.name });
-    } catch {
-      toast.error("Could not read that image file.");
+    } catch (error) {
+      toast.error(error instanceof Error && error.name === "AvifConversionError" ? avifUploadErrorMessage(error) : "Could not read that image file.");
       setUploadTarget(null);
     }
   };

@@ -28,6 +28,7 @@ import { AffiliateAppointmentsPanel } from "@/components/affiliate/AffiliateAppo
 import { ReferVendorForm } from "@/components/affiliate/ReferVendorForm";
 import { AddContractorPanel } from "@/components/affiliate/AddContractorPanel";
 import { ContractorPreviewCard } from "@/components/affiliate/ContractorPreviewCard";
+import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 import { AffiliateEmailSettingsPanel } from "@/components/affiliate/AffiliateEmailSettingsPanel";
 import { InstallationEstimatesPanel } from "@/components/affiliate/InstallationEstimatesPanel";
 import { SampleOrderDesk } from "@/components/samples/SampleOrderDesk";
@@ -1028,8 +1029,16 @@ function CustomizeTab({
   });
 
   async function handleHeroFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      e.target.value = "";
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) { toast.error("Image must be under 10 MB"); return; }
     setUploading(true);
     try {
@@ -1061,10 +1070,16 @@ function CustomizeTab({
     onError: (e) => toast.error("Logo upload failed", { description: e.message }),
   });
 
-  function uploadBrandFile(file: File, kind: "logo" | "logoDark" | "favicon" | "hero" = "logo") {
+  async function uploadBrandFile(file: File, kind: "logo" | "logoDark" | "favicon" | "hero" = "logo") {
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error("Unsupported file type", { description: avifUploadErrorMessage(error) });
+      return;
+    }
     const allowed = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
     if (!allowed.includes(file.type)) {
-      toast.error("Unsupported file type", { description: "Use PNG, JPG, WebP, GIF, or SVG." });
+      toast.error("Unsupported file type", { description: "Use PNG, JPG, WebP, GIF, SVG, or AVIF." });
       return;
     }
     const maxBytes = kind === "favicon" ? 512 * 1024 : 5 * 1024 * 1024;
@@ -1103,7 +1118,7 @@ function CustomizeTab({
   function onLogoFile(e: React.ChangeEvent<HTMLInputElement>, kind: "logo" | "logoDark" | "favicon" | "hero" = "logo") {
     const file = e.target.files?.[0];
     if (!file) return;
-    uploadBrandFile(file, kind);
+    void uploadBrandFile(file, kind);
     e.target.value = "";
   }
 
@@ -1290,7 +1305,7 @@ function CustomizeTab({
         set={(key, value) => set(key, value as never)}
         primaryColor={form.primaryColor}
         uploading={logoUploading}
-        onUpload={(kind, file) => uploadBrandFile(file, kind)}
+        onUpload={(kind, file) => void uploadBrandFile(file, kind)}
         onReset={() => {
           const labels = WHITE_LABEL_RESET.sectionLabels;
           setForm((current) => ({
@@ -1439,7 +1454,7 @@ function CustomizeTab({
           <label className={`inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium hover:bg-muted ${logoUploading || uploadLogo.isPending ? "pointer-events-none opacity-60" : ""}`}>
             {logoUploading || uploadLogo.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {logoUploading || uploadLogo.isPending ? "Uploading…" : "Upload logo"}
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" className="sr-only" onChange={onLogoFile} disabled={logoUploading || uploadLogo.isPending} />
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif,.avif" className="sr-only" onChange={onLogoFile} disabled={logoUploading || uploadLogo.isPending} />
           </label>
         </div>
 
@@ -1577,13 +1592,13 @@ function CustomizeTab({
               )}
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept={JPEG_PNG_WEBP_AVIF_ACCEPT}
                 className="sr-only"
                 onChange={handleHeroFileChange}
                 disabled={uploading || uploadHeroImage.isPending}
               />
             </label>
-            <p className="text-xs text-muted-foreground mt-1.5">JPG, PNG, or WebP — max 10 MB. Appears only on your storefront.</p>
+            <p className="text-xs text-muted-foreground mt-1.5">JPG, PNG, WebP, or AVIF — max 10 MB. Appears only on your storefront.</p>
           </div>
         </div>
       </div>
@@ -1742,7 +1757,7 @@ function CustomizeTab({
                 {logoUploading ? "Uploading…" : "Upload logo"}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif,.avif"
                   className="hidden"
                   onChange={onLogoFile}
                 />
@@ -2445,8 +2460,15 @@ function W9Panel() {
   });
 
   async function handleIdUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     setIdFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -2682,7 +2704,7 @@ function W9Panel() {
             </div>
             {!isVerified && (
               <label className="cursor-pointer">
-                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleIdUpload} className="hidden" />
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,.avif,application/pdf" onChange={handleIdUpload} className="hidden" />
                 <Button variant="outline" size="sm" className="gap-2 pointer-events-none">
                   <Upload className="h-3.5 w-3.5" /> Replace ID Document
                 </Button>
@@ -2691,7 +2713,7 @@ function W9Panel() {
           </div>
         ) : (
           <label className="cursor-pointer block">
-            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleIdUpload} className="hidden" disabled={isVerified} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,.avif,application/pdf" onChange={handleIdUpload} className="hidden" disabled={isVerified} />
             <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/30 p-8 text-center hover:border-primary hover:bg-primary/5 transition-colors">
               <Upload className="h-8 w-8 text-muted-foreground mb-3" />
               <p className="text-sm font-medium">Click to upload your ID</p>

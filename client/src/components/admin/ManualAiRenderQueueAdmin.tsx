@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { CheckCircle2, ClipboardCopy, ClipboardList, ExternalLink, ImagePlus, Loader2, Upload } from "lucide-react";
+import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 
 async function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -39,8 +40,14 @@ export function ManualAiRenderQueueAdmin() {
 
   const uploadFinishedImage = async (requestId: number, designId: number, file: File | undefined) => {
     if (!file) return;
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      toast.error("Upload a JPEG, PNG, or WebP finished kitchen image.");
+      toast.error("Upload a JPEG, PNG, WebP, or AVIF finished kitchen image.");
       return;
     }
     if (file.size > 12 * 1024 * 1024) {
@@ -101,8 +108,8 @@ export function ManualAiRenderQueueAdmin() {
               </div>
               <pre className="max-h-44 overflow-auto rounded-md border bg-muted/40 p-3 text-xs leading-relaxed whitespace-pre-wrap">{handoff.manualHandoffPrompt}</pre>
               <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed p-3">
-                <div className="min-w-0 flex-1"><div className="font-medium text-sm">Attach the finished AI image</div><div className="text-xs text-muted-foreground">JPEG, PNG, or WebP up to 12 MB. The completed image is saved to this exact plan and the customer is notified.</div></div>
-                <input id={`manual-ai-finished-${handoff.id}`} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => void uploadFinishedImage(handoff.id, handoff.kitchenDesignId, event.target.files?.[0])} />
+                <div className="min-w-0 flex-1"><div className="font-medium text-sm">Attach the finished AI image</div><div className="text-xs text-muted-foreground">JPEG, PNG, WebP, or AVIF up to 12 MB. The completed image is saved to this exact plan and the customer is notified.</div></div>
+                <input id={`manual-ai-finished-${handoff.id}`} type="file" accept={JPEG_PNG_WEBP_AVIF_ACCEPT} className="sr-only" disabled={busy} onChange={(event) => void uploadFinishedImage(handoff.id, handoff.kitchenDesignId, event.target.files?.[0])} />
                 <Button size="sm" disabled={busy} onClick={() => document.getElementById(`manual-ai-finished-${handoff.id}`)?.click()}>{busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}{busy ? "Attaching…" : "Upload finished image"}</Button>
               </div>
             </CardContent>

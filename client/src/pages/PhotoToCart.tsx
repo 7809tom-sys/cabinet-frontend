@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
+import { isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
 import {
   Upload,
   Camera,
@@ -56,7 +57,8 @@ function readFileAsDataUrl(file: File): Promise<string> {
 }
 
 async function prepareScanImage(file: File): Promise<string> {
-  if (!file.type.startsWith("image/")) {
+  file = await prepareImageUploadFile(file);
+  if (!isLikelyImageUpload(file)) {
     throw new Error("Please choose an image file (photo or scan).");
   }
   if (file.size <= MAX_BYTES) return readFileAsDataUrl(file);
@@ -135,6 +137,7 @@ export default function PhotoToCart() {
   async function onPick(file: File | undefined) {
     if (!file) return;
     try {
+      file = await prepareImageUploadFile(file);
       const url = await prepareScanImage(file);
       setPreview(url);
       setDataUrl(url);

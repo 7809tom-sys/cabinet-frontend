@@ -94,5 +94,7 @@ describe("pallet photo helpers", () => {
     expect(palletPhotoValidation({ size: 1000, type: "application/pdf" })).toContain("Only photos");
     expect(palletPhotoValidation({ size: PALLET_PHOTO_MAX_BYTES + 1, type: "image/jpeg" })).toContain("MB");
     expect(palletPhotoValidation({ size: 1000, type: "image/jpeg" })).toBeNull();
+    expect(palletPhotoValidation({ size: 1000, type: "image/avif", name: "pallet.avif" })).toBeNull();
+    expect(palletPhotoValidation({ size: 1000, type: "", name: "pallet.avif" })).toBeNull();
   });
 });
