@@ -83,3 +83,17 @@ export function threeDLocalDoorSide(
 export function blindCornerHingeSide(doorSide: "left" | "right"): "left" | "right" {
   return doorSide === "right" ? "left" : "right";
 }
+
+/**
+ * Share of the elevation face used by the door and drawer.
+ * Base blinds use the full-overlay door width. Wall blinds keep the previous
+ * 60% face until a catalog door width is confirmed.
+ */
+export function blindCornerElevationDoorPct(
+  cabinet: Pick<PlacedCabinet, "masterCode" | "description" | "width" | "nominalWidth" | "placement" | "openingWidth">,
+): number {
+  const doorIn = blindCornerDrawnDoorWidthIn(cabinet);
+  const widthIn = Math.max(1, blindCornerNominalWidth(cabinet));
+  if (doorIn == null || !(widthIn > 0)) return 60;
+  return Math.max(18, Math.min(50, (doorIn / widthIn) * 100));
+}

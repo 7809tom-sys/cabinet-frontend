@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blindCornerDrawnDoorWidthIn,
+  blindCornerElevationDoorPct,
   blindCornerHingeSide,
   blindCornerPlanDoorSide,
   threeDLocalDoorSide,
@@ -34,9 +35,15 @@ function bbc(partial: Partial<PlacedCabinet>): PlacedCabinet {
 
 describe("blind corner drawn door width", () => {
   it("uses the full-overlay door, not the catalog opening, for the common base sizes", () => {
+    expect(blindCornerDrawnDoorWidthIn(bbc({ masterCode: "BBC33", width: 33, openingWidth: 6 }))).toBe(8.5);
     expect(blindCornerDrawnDoorWidthIn(bbc({ masterCode: "BBC36", width: 36, openingWidth: 11 }))).toBe(11.5);
     expect(blindCornerDrawnDoorWidthIn(bbc({ masterCode: "BBC39", width: 39, openingWidth: null }))).toBe(14.5);
     expect(blindCornerDrawnDoorWidthIn(bbc({ masterCode: "BBC42", width: 42, openingWidth: 11.5 }))).toBe(17.5);
+  });
+
+  it("draws the BBC36 elevation door at 11.5 inches of a 36 inch face", () => {
+    expect(blindCornerElevationDoorPct(bbc({ masterCode: "BBC36", width: 36 }))).toBeCloseTo((11.5 / 36) * 100, 5);
+    expect(blindCornerElevationDoorPct(bbc({ masterCode: "BBC42", width: 42 }))).toBeCloseTo((17.5 / 42) * 100, 5);
   });
 
   it("does not rewrite a wall blind door from the base-door table", () => {

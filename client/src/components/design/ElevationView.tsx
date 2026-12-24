@@ -8,7 +8,7 @@ import { isWallAngleEndCabinet } from "@/lib/wallAngleEndLayout";
 import {
   PlacedCabinet, RoomData, STD, elevationBox, WallOpening,
   FinishColors, DEFAULT_FINISH_COLORS, CROWN_HEIGHT_IN, TOE_KICK_HEIGHT_IN, BATTEN_WIDTH_IN, LIGHT_RAIL_HEIGHT_IN,
-  type DoorPanelKind, type WallSide, cabinetWall, blindCornerSwingForView,
+  type DoorPanelKind, type WallSide, cabinetWall,
   countertopMaterial, roomCeiling, bearsCountertop, isBaseHeightAppliance, isSinkBaseCabinet, isFarmerSinkBase, isFillerItem, fillerWidthRange, formatEighthInches,
   wallCeiling, wallCeilingIsSloped, wallLength, wallRunOffset, wallRunSpan, wallRunFrame, wallPlacementAt, wallAngleEndOpenSide,
   backsplashMaterial, isStacker, isBridgeOverRange, resolveSwing,
@@ -18,6 +18,7 @@ import {
 	  isWallOpenShelfCabinet, wallOpenShelfShelfCount,
 } from "@/lib/design";
 import { crownTopRuns, formatCrownTop } from "@/lib/crownTopRuns";
+import { blindCornerElevationDoorPct, blindCornerHingeSide, blindCornerPlanDoorSide } from "@/lib/blindCornerFace";
 import { threeDBacksplashCoverageIntervals } from "./InteractiveRoom3D";
 import { MosaicFloorField } from "./MosaicFloorField";
 import {
@@ -668,15 +669,16 @@ export function ElevationView({
     if (p.masterCode && (/^O\d/i.test(p.masterCode) || /^UOC\d/i.test(p.masterCode))) {
       console.log('[EV-OVEN]', p.masterCode, '| category:', p.category, '| subCategory:', p.subCategory, '| placement:', p.placement, '| cabType:', cabType, '| ovenType:', p.ovenType);
     }
-    // Blind corner door side. An explicit swing (the user's flip, or the side
-    // Auto-Design saved) wins for base and wall cabinets. Otherwise the layout
-    // rule faces the open run. A middle-of-wall cabinet with no side yet keeps
-    // the legacy near-start hatch.
+    // Blind corner door side. A swing the person flipped by hand wins. An
+    // automatic swing does not keep the door on the corner after the cabinet
+    // moves. Otherwise the layout rule faces the open run. A middle-of-wall
+    // cabinet with no side yet keeps the legacy near-start hatch.
     const isBlind = p.cornerType === "blind-corner" || isBlindCorner(p.masterCode, p.description);
-    const physicalDoorSide = isBlind && !seam ? blindCornerSwingForView(p, room, cabinets) : null;
+    const physicalDoorSide = isBlind && !seam ? blindCornerPlanDoorSide(p, room, cabinets) : null;
     const blindLeft = isBlind
       ? (physicalDoorSide ? physicalDoorSide === "right" : posAlong <= 2)
       : true;
+    const blindDoorPct = isBlind ? blindCornerElevationDoorPct(p) : 60;
     const canDrag = !seam && !moveLocked && !!onMove && !isAppliance;
 
     const installedFillerWidth = isFillerItem(p) ? Math.min(Math.abs(Number(p.width)), Math.abs(Number(p.depth))) : null;
@@ -827,16 +829,20 @@ export function ElevationView({
               && catalogPullIsBlocked(hardwarePullLengthIn, p);
             const doorPiece = pullBlocked && hw.doorPiece === "pull" ? "none" : hw.doorPiece;
             const drawerPiece = pullBlocked && (hw.drawerPiece === "pull" || hw.drawerPiece === "cup") ? "none" : hw.drawerPiece;
-            const overlay = (faceWidthIn: number, faceHeightIn: number = height) => (
+            const overlay = (
+              faceWidthIn: number,
+              faceHeightIn: number = height,
+              hardware?: { swing?: "left" | "right"; hardwarePosition?: "auto" },
+            ) => (
               <HardwareOverlay
                 doors={displayCounts.doors}
                 drawers={displayCounts.drawers}
                 doorPiece={doorPiece}
                 drawerPiece={drawerPiece}
                 accent={hardwareAccent}
-                hardwarePosition={resolveCabinetHardwarePosition(p)}
+                hardwarePosition={hardware?.hardwarePosition ?? resolveCabinetHardwarePosition(p)}
                 raisedDoorPullOnRail={usesRaisedFloorWallDoorPull(p)}
-                swing={resolveSwing(p)}
+                swing={hardware?.swing ?? resolveSwing(p)}
                 isWall={isWall}
                 faceWidthIn={faceWidthIn}
                 frameStileIn={cabFrameMetrics?.stileInches}
@@ -847,17 +853,21 @@ export function ElevationView({
                 pantryLayout={pantryDrawerFrontLayout({ ...p, placementType: p.placement, graphicType: customProfile, numberOfDoors: displayCounts.doors, numberOfDrawers: displayCounts.drawers }, faceHeightIn)}
               />
             );
-            // A blind corner has one operating door: the exposed 60% of its face. The other 40% is the
-            // hidden blind panel in the room corner. Hardware measured on the whole face landed on that
-            // panel, so the overlay is confined to the same visible-door box DoorFront draws.
+            // A blind corner has one operating door on the open side. The rest of
+            // the face is the finished blind panel. Hardware stays on that door,
+            // hinged from the blind panel, with the pull on the open edge.
             if (cabType === "blind-corner") {
+              const doorSide = physicalDoorSide ?? (blindLeft ? "right" : "left");
               return (
                 <div
                   data-blind-door-hardware={blindLeft ? "left" : "right"}
                   className="absolute top-0 bottom-0 pointer-events-none"
-                  style={blindLeft ? { right: 0, width: "60%" } : { left: 0, width: "60%" }}
+                  style={blindLeft ? { right: 0, width: `${blindDoorPct}%` } : { left: 0, width: `${blindDoorPct}%` }}
                 >
-                  {overlay(sizeAlong * 0.6)}
+                  {overlay(sizeAlong * (blindDoorPct / 100), height, {
+                    swing: blindCornerHingeSide(doorSide),
+                    hardwarePosition: "auto",
+                  })}
                 </div>
               );
             }
@@ -3095,7 +3105,9 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
   // is a row with a type (door/drawer/shelf), count-across, and height.
   // Sections are stored top-to-bottom in the array; we render them as
   // CSS flex-column so the first section is at the top of the cabinet face.
-  if (layoutSpec) {
+  // A blind corner's catalog layoutSpec is a single full-width door. That
+  // drawing hides the blind panel, so the corner face below owns this cabinet.
+  if (layoutSpec && cabinetType !== "blind-corner") {
     let spec: { baseType?: string; sections?: Array<{ type: string; count: number; height: number }>; vanity?: { drawerSide: 'left' | 'right'; drawerCount: number; drawerBankRatio: number } } | null = null;
     try { spec = JSON.parse(layoutSpec); } catch { /* ignore */ }
     if (spec?.vanity) {
@@ -3579,7 +3591,12 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
     // The open/exposed half carries the door and any drawer. The other half is
     // a blank panel buried against the wall / adjoining run — no door, no drawer
     // (Tom, Nov 14 2026, 2:08 PM CT). The visible face is typically ~60%.
-    const visiblePct = 60;
+    const visiblePct = blindCornerElevationDoorPct({
+      masterCode,
+      description: description ?? undefined,
+      width: faceWidth,
+      placement: isWall ? "wall" : (placementType ?? undefined),
+    });
     // blindOnLeft defaults to true (blind on left, door on right).
     // When false, the corner is on the right so we flip: door on left, blind on right.
     const bLeft = blindOnLeft !== false;
@@ -3590,7 +3607,7 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
     const drawerBandPct = openDrawerCount > 0 ? Math.min(32, 16 * openDrawerCount) : 0;
     return withFace(
       <>
-        {/* Blind half: blank / hatched panel, no door or drawer */}
+        {/* Blind panel: finished in the door color, no door or drawer. */}
         <div
           data-blind-blank-panel="true"
           data-blind-blank-side={bLeft ? "left" : "right"}
@@ -3600,8 +3617,8 @@ export function DoorFront({ kind, edge, face, doors, drawers, isWall, doorSample
           <div
             className="absolute inset-[2px] rounded-[1px]"
             style={{
-              background: `repeating-linear-gradient(135deg, ${face}22 0px, ${face}22 3px, ${edge}33 3px, ${edge}33 4px)`,
-              boxShadow: `inset 0 0 4px rgba(0,0,0,0.15)`,
+              background: face,
+              boxShadow: `inset 0 0 0 1px ${stroke}`,
             }}
           />
         </div>

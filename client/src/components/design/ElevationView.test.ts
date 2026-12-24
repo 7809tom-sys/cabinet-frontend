@@ -711,7 +711,7 @@ describe("configured corner elevation rendering", () => {
     const drawerSample = "https://example.com/real-corner-drawer.webp";
     const fixtures = [
       { label: "end return", cabinetType: "end-return" as const, doors: 2, drawers: 0, marker: 'data-bec-end-return-face="true"' },
-      { label: "blind", cabinetType: "blind-corner" as const, doors: 1, drawers: 0, marker: "repeating-linear-gradient(135deg" },
+      { label: "blind", cabinetType: "blind-corner" as const, doors: 1, drawers: 0, marker: 'data-blind-blank-panel="true"' },
       { label: "diagonal", cabinetType: "diagonal-corner" as const, doors: 2, drawers: 0, marker: "linear-gradient(225deg" },
       { label: "L corner", cabinetType: "l-corner" as const, doors: 1, drawers: 0, marker: "width:6%" },
       { label: "corner drawer", cabinetType: "corner-drawer-base" as const, doors: 0, drawers: 3, marker: "width:8%" },
@@ -795,7 +795,8 @@ describe("configured corner elevation rendering", () => {
       createElement(DoorFront, { ...common, cabinetType: "l-corner", doors: 1 }),
     );
 
-    expect(blind).toContain("repeating-linear-gradient(135deg");
+    expect(blind).toContain('data-blind-blank-panel="true"');
+    expect(blind).toContain("background:#d8d4c8");
     // 60% visible door on a 24in cabinet = 14.4in; 3in stile = 20.8333%.
     expect(blind).toMatch(/left:20\.8333/);
     expect(lazySusan).toContain("width:6%");
@@ -823,9 +824,11 @@ describe("configured corner elevation rendering", () => {
     expect(wbc.indexOf('data-wbc-integrated-filler="left-of-door"')).toBeLessThan(wbc.indexOf("left:40%;width:60%"));
 
     const bbc = renderToStaticMarkup(
-      createElement(DoorFront, { ...common, cabinetType: "blind-corner", doors: 1, blindOnLeft: true, masterCode: "BBC-36" }),
+      createElement(DoorFront, { ...common, cabinetType: "blind-corner", doors: 1, blindOnLeft: true, masterCode: "BBC-36", cabinetWidthIn: 36 }),
     );
     expect(bbc).not.toContain("data-wbc-integrated-filler");
+    expect(bbc).toMatch(/data-blind-open-face="true"[^>]*style="[^"]*width:\s*31\.94/);
+    expect(bbc).toContain('data-blind-blank-panel="true"');
   });
 });
 

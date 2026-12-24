@@ -10347,18 +10347,23 @@ export function addCabinet(
 			  } else if (specialty.kind === "blind-corner") {
 				    const wallBlind = isWallBlindCornerCabinet(sku);
 				    const planDoorSide = sku.swing === "left" || sku.swing === "right" ? sku.swing : "right";
+            const localDoorSide = threeDLocalDoorSide(planDoorSide, rotation);
 				    const layout = threeDBlindCornerFrontLayout(
 				      bodyWidth,
-				      threeDLocalDoorSide(planDoorSide, rotation),
+				      localDoorSide,
 				      wallBlind ? null : (sku.blindCornerDoorWidth ?? sku.openingWidth),
 			    );
-			    const faceHeight = Math.max(0.2, bodyHeight - 0.1);
+			    // Base faces meet the carcass bottom so the panel/door seam cannot open
+			    // into the recessed toe kick. A hairline overlap closes the dark slot
+			    // that the old 0.04 / 0.06 insets left between the two faces.
+			    // Wall blinds keep the previous face insets; they have no toe kick.
+			    const faceHeight = Math.max(0.2, wallBlind ? bodyHeight - 0.1 : bodyHeight);
 			    const integratedFillerWidth = wallBlind
 			      ? Math.min(BLIND_CORNER_FILLER_WIDTH_IN * INCH, Math.max(0, layout.blindWidth - 0.08))
 			      : 0;
 			    const visibleBlindWidth = Math.max(0.08, layout.blindWidth - integratedFillerWidth);
 		    const blindPanel = new THREE.Mesh(
-		      new THREE.BoxGeometry(Math.max(0.08, visibleBlindWidth - 0.04), faceHeight, 0.038),
+		      new THREE.BoxGeometry(Math.max(0.08, wallBlind ? visibleBlindWidth - 0.04 : visibleBlindWidth + 0.004), faceHeight, 0.038),
 		      faceMaterial,
 		    );
 		    blindPanel.position.set(layout.blindX - integratedFillerWidth / 2, 0, 0);
@@ -10387,8 +10392,10 @@ export function addCabinet(
 			    }
 		    const drawerFaceHeight = faceDrawerCount > 0 ? Math.min(faceHeight * 0.24, 6 * INCH) : 0;
 		    const doorFaceHeight = Math.max(0.2, faceHeight - drawerFaceHeight);
+		    const doorMeshWidth = Math.max(0.08, wallBlind ? layout.doorWidth - 0.06 : layout.doorWidth + 0.004);
+		    const doorMeshHeight = wallBlind ? doorFaceHeight - 0.025 : doorFaceHeight;
 		    const door = new THREE.Mesh(
-		      new THREE.BoxGeometry(Math.max(0.08, layout.doorWidth - 0.06), doorFaceHeight - 0.025, 0.052),
+		      new THREE.BoxGeometry(doorMeshWidth, doorMeshHeight, 0.052),
 		      faceMaterial,
 		    );
 		    door.position.set(layout.doorX, -drawerFaceHeight / 2, 0.008);
@@ -10400,12 +10407,18 @@ export function addCabinet(
 	      flushPhysicalFace: true,
 		    };
 		    frontGroup.add(door);
-		    addFaceShadow(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y);
+		    // Keep the reveal behind the door and inside its edges. A shadow on the
+		    // door plane showed through the toe-kick recess as a dark slot at the seam.
+		    if (wallBlind) {
+		      addFaceShadow(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y);
+		    } else {
+		      addFaceShadow(Math.max(0.06, layout.doorWidth - 0.02), Math.max(0.08, doorFaceHeight - 0.03), door.position.x, door.position.y, -0.028);
+		    }
 		    addShakerFrame(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y);
 		    addPull(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y, false, 0.086, placement === "wall" ? "upper" : "lower", blindCornerHingeSide(layout.doorSide));
 		    if (drawerFaceHeight > 0) {
 		      const drawer = new THREE.Mesh(
-		        new THREE.BoxGeometry(Math.max(0.08, layout.doorWidth - 0.06), drawerFaceHeight - 0.025, 0.052),
+		        new THREE.BoxGeometry(Math.max(0.08, wallBlind ? layout.doorWidth - 0.06 : layout.doorWidth + 0.004), wallBlind ? drawerFaceHeight - 0.025 : drawerFaceHeight, 0.052),
 		        faceMaterial,
 		      );
 		      drawer.position.set(layout.doorX, faceHeight / 2 - drawerFaceHeight / 2, 0.008);
@@ -10417,7 +10430,11 @@ export function addCabinet(
 		        cabinetDrawerFront: true,
 		      };
 		      frontGroup.add(drawer);
-		      addFaceShadow(layout.doorWidth - 0.06, drawerFaceHeight - 0.025, drawer.position.x, drawer.position.y);
+		      if (wallBlind) {
+		        addFaceShadow(layout.doorWidth - 0.06, drawerFaceHeight - 0.025, drawer.position.x, drawer.position.y);
+		      } else {
+		        addFaceShadow(Math.max(0.06, layout.doorWidth - 0.02), Math.max(0.06, drawerFaceHeight - 0.02), drawer.position.x, drawer.position.y, -0.028);
+		      }
 		      addShakerFrame(layout.doorWidth - 0.06, drawerFaceHeight - 0.025, drawer.position.x, drawer.position.y, 0.036, 0, false, "drawer");
 		      addPull(layout.doorWidth - 0.06, drawerFaceHeight - 0.025, drawer.position.x, drawer.position.y, true, 0.086, placement === "wall" ? "upper" : "lower");
 		    }
