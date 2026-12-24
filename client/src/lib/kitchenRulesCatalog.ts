@@ -545,6 +545,30 @@ const ownerSeeds: KitchenRuleSeed[] = [
     readsParameters: false,
     notesText: "Hard rule from the owner. Stated as DL_SHAKER_FIRM_RULE and enforced in matchStandardShakerToDl / standardShakerDlFacePlan (shared/shakerDoorBlueprint.ts). Pinned by shared/dlShakerFirmRule.test.ts. The admin Door Box Blueprint tab (Products & Catalog → Door styles) shows the DL shaker door box.",
   },
+  {
+    ruleCode: "owner-door-cabinet-wall-filler",
+    category: "Owner fillers and molding",
+    title: "Door-cabinet-to-wall filler (hinged side)",
+    ruleDescription: "Tier 1 (Rich). Place a filler on the hinged side between any cabinet with doors, a tall pantry or a base cabinet, and an adjacent wall. Use 3/4 in as the minimum, so the door clears the wall. Use 2 in if the handle must clear the wall. Use 3 in if the cabinet has roll-out trays, so the trays don't scrape on the door. Double-door cabinets get the filler on the wall side only.",
+    parameters: { door_cabinet_wall_filler: 1 },
+    enforcementKind: "auto",
+    sourceText: "Owner",
+    implementationStatus: "implemented",
+    readsParameters: true,
+    notesText: "Replaces the old 3/4 in pantry-to-wall wording. 3/4 in is not enough when roll-out trays are present. Enforced by seatWallClearanceFillers in lib/autoDesignWallClearanceFillers.ts. The refrigerator keeps its separate 3 in wall filler.",
+  },
+  {
+    ruleCode: "owner-wall-cabinet-filler-matches-base",
+    category: "Owner fillers and molding",
+    title: "Wall cabinet filler matches base",
+    ruleDescription: "Tier 2 (looks only). A wall cabinet above a base cabinet that has a wall filler gets a filler of the same width on the same side, so the lines run straight up the wall.",
+    parameters: { wall_cabinet_filler_matches_base: 1 },
+    enforcementKind: "auto",
+    sourceText: "Owner",
+    implementationStatus: "implemented",
+    readsParameters: true,
+    notesText: "Looks-only companion to the door-cabinet-to-wall filler. Enforced after the base wall filler is seated.",
+  },
 ];
 
 export const KITCHEN_RULE_SEED: readonly KitchenRuleSeed[] = [...researchSeeds, ...ownerSeeds, ...richQuestionSeeds];

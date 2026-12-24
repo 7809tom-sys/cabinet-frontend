@@ -593,7 +593,7 @@ export function planAutoDesignTallFit(input: AutoDesignTallFitInput): AutoDesign
       const frame = roomWallRunFrames(room).find((candidate) => candidate.id === seat.wallId);
       if (!frame) return true;
       const ends = tallUnitCornerEnds({ wallId: seat.wallId, room, runWallIds: input.runWallIds ?? input.wallIds, placed: input.placed, kind: "tall", tightTall: tight });
-      // A bare 90° wall keeps today's seating: the 3/4" wall-clearance filler pass moves the pantry off it.
+      // A bare 90° wall keeps today's seating: the wall-clearance filler pass moves the pantry off it.
       return ends.filter((rule) => rule.adjoiningRun).every((rule) => (rule.end === "start"
         ? seat.alongIn - frame.runStart
         : frame.runEnd - (seat.alongIn + product.widthIn)) >= rule.clearIn - 0.01);

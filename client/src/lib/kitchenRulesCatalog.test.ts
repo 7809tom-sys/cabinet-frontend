@@ -153,3 +153,16 @@ describe("corner after anchors rule", () => {
     expect(rule!.ruleDescription).toMatch(/fewest fillers/);
   });
 });
+
+describe("door-cabinet-to-wall filler rules", () => {
+  it("lists the corrected hinged-side filler and the matching wall-cabinet filler", () => {
+    const door = KITCHEN_RULE_SEED.find((rule) => rule.ruleCode === "owner-door-cabinet-wall-filler");
+    const match = KITCHEN_RULE_SEED.find((rule) => rule.ruleCode === "owner-wall-cabinet-filler-matches-base");
+    expect(door?.title).toBe("Door-cabinet-to-wall filler (hinged side)");
+    expect(door?.ruleDescription).toContain("Use 3 in if the cabinet has roll-out trays");
+    expect(door?.ruleDescription).not.toContain("pantry-to-wall");
+    expect(door?.ruleDescription).not.toContain("roll-out trays clear the wall");
+    expect(match?.title).toBe("Wall cabinet filler matches base");
+    expect(match?.ruleDescription).toContain("same width on the same side");
+  });
+});
