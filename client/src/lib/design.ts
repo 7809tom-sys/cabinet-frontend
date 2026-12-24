@@ -3841,10 +3841,11 @@ export function diagonalCornerSinkCountertopWorldPolygon(
     };
   };
   // Local frame at rotation 0: wall corner at the top-left, diagonal from
-  // (width, depth/2) to (width/2, depth). The outward normal of that edge
-  // points into the room.
-  const start = { x: bounds.w, y: bounds.d / 2 };
-  const end = { x: bounds.w / 2, y: bounds.d };
+  // (width, leg) to (leg, depth). The outward normal of that edge points
+  // into the room. The leg is the cabinet depth, not half the square box.
+  const leg = diagonalCornerLegDepthInches(cabinet);
+  const start = { x: bounds.w, y: leg };
+  const end = { x: leg, y: bounds.d };
   const edge = { x: end.x - start.x, y: end.y - start.y };
   const length = Math.hypot(edge.x, edge.y) || 1;
   const outward = { x: edge.y / length, y: -edge.x / length };
@@ -7028,25 +7029,57 @@ export function isDiagonalCorner(masterCode: string, description?: string): bool
   return false;
 }
 
+/**
+ * How far a diagonal corner cabinet comes out from each wall. A stored depth
+ * that is still the catalog run depth wins; a squared corner record (depth
+ * equal to the box side) falls back to 24" base/tall or 12" wall.
+ */
+export function diagonalCornerLegDepthInches(p: {
+  width: number;
+  depth?: number;
+  placement: Placement;
+}): number {
+  const box = lCornerBoxSide(p);
+  const standard = p.placement === "wall" ? STD.WALL_DEPTH : STD.BASE_DEPTH;
+  const stored = Number(p.depth);
+  const catalog = Number.isFinite(stored) && stored > 1 && stored < box - 0.25 ? stored : standard;
+  return Math.max(box * 0.3, Math.min(box * 0.95, catalog, box));
+}
+
+/** Leg depth as a fraction of the square diagonal-corner box. */
+export function diagonalCornerLegRatioForPlaced(p: {
+  width: number;
+  depth?: number;
+  placement: Placement;
+}): number {
+  const box = lCornerBoxSide(p);
+  return diagonalCornerLegDepthInches(p) / box;
+}
+
+function diagonalClipPercent(ratio: number): string {
+  const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 10000) / 100;
+  return `${pct}%`;
+}
+
 // Returns a CSS clip-path describing the plan footprint of a diagonal corner
-// cabinet. The cabinet comes out a fixed depth (~12") along EACH wall, then the
-// front cuts back at a 45-degree diagonal across the inside corner. Within a
-// square bounding box this is a pentagon: two short legs (the wall-facing backs)
-// plus the angled front face. `legRatio` is the leg depth as a fraction of the
-// box (12" of a 24" box = 0.5). Rotation selects which corner is the wall corner
-// (rot 0 = wall corner at top-left; the diagonal face points to bottom-right).
+// cabinet. Each leg comes out the cabinet depth (24" base, 12" wall) and the
+// front cuts back at a 45-degree diagonal. Within the square bounding box this
+// is a pentagon. `legRatio` is the leg depth as a fraction of the box
+// (24" of a 36" base = 2/3; 12" of a 24" wall cabinet = 0.5). Rotation selects
+// which corner is the wall corner (rot 0 = wall corner at top-left).
 export function diagonalCornerClipPath(rotation: number, legRatio = 0.5): string {
   const r = ((rotation % 360) + 360) % 360;
-  const k = Math.round(legRatio * 100); // leg depth as %
+  const k = diagonalClipPercent(legRatio);
+  const far = diagonalClipPercent(1 - legRatio);
   switch (r) {
     case 90: // wall corner top-right; face toward bottom-left
-      return `polygon(100% 0, 100% 100%, ${100 - k}% 100%, 0 ${k}%, 0 0)`;
+      return `polygon(100% 0, 100% 100%, ${far} 100%, 0 ${k}, 0 0)`;
     case 180: // wall corner bottom-right; face toward top-left
-      return `polygon(100% 100%, 0 100%, 0 ${100 - k}%, ${100 - k}% 0, 100% 0)`;
+      return `polygon(100% 100%, 0 100%, 0 ${far}, ${far} 0, 100% 0)`;
     case 270: // wall corner bottom-left; face toward top-right
-      return `polygon(0 100%, 0 0, ${k}% 0, 100% ${100 - k}%, 100% 100%)`;
+      return `polygon(0 100%, 0 0, ${k} 0, 100% ${far}, 100% 100%)`;
     default: // 0 — wall corner top-left; face toward bottom-right
-      return `polygon(0 0, 100% 0, 100% ${k}%, ${k}% 100%, 0 100%)`;
+      return `polygon(0 0, 100% 0, 100% ${k}, ${k} 100%, 0 100%)`;
   }
 }
 
@@ -16603,9 +16636,10 @@ function makeDiagonalCornerSinkForCabinet(
   const frontSetbackIn = Number.isFinite(requestedFrontSetbackIn)
     ? Number(requestedFrontSetbackIn)
     : NON_APRON_SINK_FRONT_SETBACK.defaultIn;
-  const frontWidth = Math.hypot(footprint.w / 2, footprint.d / 2);
+  const leg = diagonalCornerLegDepthInches(cabinet);
+  const frontWidth = Math.hypot(footprint.w - leg, footprint.d - leg);
   const width = Math.max(8, Math.min(dimensions.width, frontWidth - 1));
-  const depth = Math.max(8, Math.min(dimensions.depth, Math.min(footprint.w, footprint.d) * 0.5));
+  const depth = Math.max(8, Math.min(dimensions.depth, leg - 4, frontWidth - 1));
   // Rotation 0 faces the diagonal toward the bottom-right. Each quarter turn
   // walks that face around the room. The unrotated basin faces +Y, and a
   // clockwise plan turn of corner+315 degrees points that front at the door.
@@ -16618,8 +16652,8 @@ function makeDiagonalCornerSinkForCabinet(
     }
   })();
   const faceMid = {
-    x: cabinet.x + footprint.w / 2 + faceNormal.x * (Math.min(footprint.w, footprint.d) / (2 * Math.SQRT2)),
-    y: cabinet.y + footprint.d / 2 + faceNormal.y * (Math.min(footprint.w, footprint.d) / (2 * Math.SQRT2)),
+    x: cabinet.x + footprint.w / 2 + faceNormal.x * (leg / Math.SQRT2),
+    y: cabinet.y + footprint.d / 2 + faceNormal.y * (leg / Math.SQRT2),
   };
   const center = {
     x: faceMid.x - faceNormal.x * (frontSetbackIn + depth / 2),
