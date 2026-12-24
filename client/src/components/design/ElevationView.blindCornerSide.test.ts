@@ -12,7 +12,7 @@ import { ElevationView } from "./ElevationView";
  * door against the corner. The physical rule is shared with the saved door swing.
  */
 const ROOM = { width: 144, depth: 120, ceilingHeight: 96 };
-function render(wall: "back" | "right", cabinet: Record<string, unknown>) {
+function render(wall: "back" | "right" | "front" | "left", cabinet: Record<string, unknown>) {
   return renderToStaticMarkup(
     createElement(
       LanguageProvider,
@@ -76,25 +76,25 @@ describe("blind corner base elevation: the door pull sits on the visible door, a
     return start < 0 ? [] : (markup.slice(start).match(/<div[^>]*data-cabinet-hardware="door-pull"[^>]*>/g) ?? []);
   };
 
-  it("corner on the left (right wall, seated at 6 in): the pull overlay covers only the right 60%, pull on the door edge nearest the blind panel", () => {
+  it("corner on the left (right wall, seated at 6 in): the pull overlay covers the 11.5 in door, pull on the open edge", () => {
     const markup = render("right", { x: 120, y: 6, rotation: 90, wallId: "right", wallOffset: 6, swing: "right" });
     const wrapper = wrapperOf(markup);
     expect(wrapper?.corner).toBe("left");
     expect(wrapper?.style).toMatch(/right:\s*0/);
-    expect(wrapper?.style).toMatch(/width:\s*60%/);
+    expect(wrapper?.style).toMatch(/width:\s*31\.94/);
     const pulls = pullsIn(markup);
     expect(pulls).toHaveLength(1);
-    // Door hinges on the exposed (right) side, so the pull is on its left edge: the 3D addPull(hingeSide) rule.
-    expect(pulls[0]).toContain('data-hardware-position="left"');
+    // Door hinges from the blind panel, so the pull sits on the open edge.
+    expect(pulls[0]).toContain('data-hardware-position="right"');
   });
 
-  it("corner on the right (back wall, seated 6 in short of the corner): overlay covers the left 60%, pull on the edge nearest the blind panel", () => {
+  it("corner on the right (back wall, seated 6 in short of the corner): overlay covers the 11.5 in door, pull on the open edge", () => {
     const markup = render("back", { x: 102, y: 0, rotation: 0, wallId: "top", wallOffset: 102, swing: "left" });
     const wrapper = wrapperOf(markup);
     expect(wrapper?.corner).toBe("right");
     expect(wrapper?.style).toMatch(/left:\s*0/);
-    expect(wrapper?.style).toMatch(/width:\s*60%/);
-    expect(pullsIn(markup)[0]).toContain('data-hardware-position="right"');
+    expect(wrapper?.style).toMatch(/width:\s*31\.94/);
+    expect(pullsIn(markup)[0]).toContain('data-hardware-position="left"');
   });
 
   it("an ordinary base cabinet gets no blind-door wrapper", () => {
@@ -136,5 +136,67 @@ describe("blind corner elevation: door and drawer face only on the open half", (
     expect(markup).toContain('data-blind-blank-panel="true"');
     expect(markup).toContain('data-blind-open-door="true"');
     expect(markup).not.toContain('data-blind-open-drawer="true"');
+  });
+
+  it("a catalog layoutSpec cannot paint one full-width door over the blind panel", () => {
+    const markup = render("right", {
+      x: 120, y: 6, rotation: 90, wallId: "right", wallOffset: 6, swing: "right",
+      layoutSpec: '{"baseType":"toe-kick","sections":[{"type":"door","count":1,"height":31}]}',
+    });
+    expect(markup).toContain('data-blind-blank-panel="true"');
+    expect(markup).toContain('data-blind-open-door="true"');
+    expect(markup).toMatch(/data-blind-open-face="true"[^>]*style="[^"]*width:\s*31\.94/);
+  });
+
+  it("a stale automatic swing still puts the door on the open side after the cabinet moves", () => {
+    const markup = render("right", {
+      x: 120, y: 81, rotation: 90, wallId: "right", wallOffset: 81, swing: "right", numberOfDrawers: 1,
+    });
+    expect(markup).toMatch(/data-blind-blank-panel="true"[^>]*data-blind-blank-side="right"/);
+    expect(markup).toMatch(/data-blind-open-face="true"[^>]*data-blind-open-side="left"/);
+  });
+
+  it("front wall, seated at the start: blind panel on the left, door on the open right", () => {
+    const markup = render("front", { x: 6, y: 96, rotation: 180, wallId: "bottom", wallOffset: 6, swing: "left", numberOfDrawers: 1 });
+    expect(markup).toMatch(/data-blind-blank-panel="true"[^>]*data-blind-blank-side="left"/);
+    expect(markup).toMatch(/data-blind-open-face="true"[^>]*data-blind-open-side="right"/);
+  });
+
+  it("left wall, seated at the end: blind panel on the right, door on the open left", () => {
+    const markup = render("left", { x: 0, y: 78, rotation: 270, wallId: "left", wallOffset: 78, swing: "right", numberOfDrawers: 1 });
+    expect(markup).toMatch(/data-blind-blank-panel="true"[^>]*data-blind-blank-side="right"/);
+    expect(markup).toMatch(/data-blind-open-face="true"[^>]*data-blind-open-side="left"/);
+  });
+
+  it("a hand-flipped swing keeps the door on the chosen side", () => {
+    const markup = render("right", {
+      x: 120, y: 6, rotation: 90, wallId: "right", wallOffset: 6, swing: "left", swingManual: true, numberOfDrawers: 1,
+    });
+    expect(markup).toMatch(/data-blind-blank-panel="true"[^>]*data-blind-blank-side="right"/);
+    expect(markup).toMatch(/data-blind-open-face="true"[^>]*data-blind-open-side="left"/);
+  });
+
+  it("a wall blind corner keeps the previous 60% door face", () => {
+    const markup = renderToStaticMarkup(
+      createElement(
+        LanguageProvider,
+        null,
+        createElement(ElevationView, {
+          room: ROOM,
+          cabinets: [{
+            uid: "wbc", cabinetId: 2, category: "Wall", subCategory: "Blind Corner Wall", placement: "wall",
+            masterCode: "WBC2730", description: '27" Wall Blind Corner Cabinet', width: 27, height: 30, depth: 12,
+            x: 0, y: 6, rotation: 90, wallId: "left", wallOffset: 6, cornerType: "blind-corner",
+            numberOfDoors: 1, numberOfDrawers: 0, mountBottom: 54, swing: "right",
+          }] as never,
+          selectedUid: null,
+          onSelect: () => undefined,
+          wall: "left",
+          countertopMaterialId: "white-quartz",
+          hardwareStyleId: "bar-pull",
+        } as never),
+      ),
+    );
+    expect(markup).toMatch(/data-blind-open-face="true"[^>]*style="[^"]*width:\s*60%/);
   });
 });
