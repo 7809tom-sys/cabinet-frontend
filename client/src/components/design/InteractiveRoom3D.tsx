@@ -45,8 +45,9 @@ import { isMilestoneCrystalGlass } from "@shared/crystalGlass";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, isSinkBaseCabinet, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
+import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, isBlindCorner, isSinkBaseCabinet, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
 import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
+import { blindCornerDrawnDoorWidthIn, blindCornerHingeSide, blindCornerPlanDoorSide, threeDLocalDoorSide } from "@/lib/blindCornerFace";
 import { roomWallRunFrames } from "@/lib/design";
 import { removeIllegalFillers } from "@/lib/fillerPlacementRule";
 import {
@@ -1464,6 +1465,8 @@ type SceneSku = {
   hardwarePosition?: "auto" | "left" | "center" | "right" | "paired" | "top-center" | null;
   openingType?: string | null;
   openingWidth?: number | null;
+  /** Drawn full-overlay door width for a blind corner base, in inches. */
+  blindCornerDoorWidth?: number | null;
   openingHeight?: number | null;
   doorHeight?: number | null;
   drawerHeight?: number | null;
@@ -10343,10 +10346,11 @@ export function addCabinet(
     }
 			  } else if (specialty.kind === "blind-corner") {
 				    const wallBlind = isWallBlindCornerCabinet(sku);
+				    const planDoorSide = sku.swing === "left" || sku.swing === "right" ? sku.swing : "right";
 				    const layout = threeDBlindCornerFrontLayout(
 				      bodyWidth,
-				      sku.swing === "left" || sku.swing === "right" ? sku.swing : "right",
-				      sku.openingWidth,
+				      threeDLocalDoorSide(planDoorSide, rotation),
+				      wallBlind ? null : (sku.blindCornerDoorWidth ?? sku.openingWidth),
 			    );
 			    const faceHeight = Math.max(0.2, bodyHeight - 0.1);
 			    const integratedFillerWidth = wallBlind
@@ -10355,7 +10359,7 @@ export function addCabinet(
 			    const visibleBlindWidth = Math.max(0.08, layout.blindWidth - integratedFillerWidth);
 		    const blindPanel = new THREE.Mesh(
 		      new THREE.BoxGeometry(Math.max(0.08, visibleBlindWidth - 0.04), faceHeight, 0.038),
-		      trimMaterial,
+		      faceMaterial,
 		    );
 		    blindPanel.position.set(layout.blindX - integratedFillerWidth / 2, 0, 0);
 	    blindPanel.userData = {
@@ -10398,7 +10402,7 @@ export function addCabinet(
 		    frontGroup.add(door);
 		    addFaceShadow(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y);
 		    addShakerFrame(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y);
-		    addPull(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y, false, 0.086, placement === "wall" ? "upper" : "lower", layout.doorSide);
+		    addPull(layout.doorWidth - 0.06, doorFaceHeight - 0.025, door.position.x, door.position.y, false, 0.086, placement === "wall" ? "upper" : "lower", blindCornerHingeSide(layout.doorSide));
 		    if (drawerFaceHeight > 0) {
 		      const drawer = new THREE.Mesh(
 		        new THREE.BoxGeometry(Math.max(0.08, layout.doorWidth - 0.06), drawerFaceHeight - 0.025, 0.052),
@@ -11278,10 +11282,10 @@ export function threeDRoomFacingRotation(
   return fallbackRotation;
 }
 
-export function threeDBlindCornerFrontLayout(bodyWidth: number, doorSide: "left" | "right", openingWidthIn?: number | null) {
-	  const requestedOpening = Number(openingWidthIn) * INCH;
-	  const doorWidth = Number.isFinite(requestedOpening) && requestedOpening > 0
-	    ? Math.min(bodyWidth * 0.5, Math.max(bodyWidth * 0.2, requestedOpening))
+export function threeDBlindCornerFrontLayout(bodyWidth: number, doorSide: "left" | "right", doorWidthIn?: number | null) {
+	  const requestedDoor = Number(doorWidthIn) * INCH;
+	  const doorWidth = Number.isFinite(requestedDoor) && requestedDoor > 0
+	    ? Math.min(bodyWidth * 0.5, Math.max(bodyWidth * 0.2, requestedDoor))
 	    : bodyWidth / 3;
   const blindWidth = bodyWidth - doorWidth;
   const doorOnRight = doorSide === "right";
@@ -15895,7 +15899,9 @@ export function existingCabinetSku(cabinet: PlacedCabinet, room?: RoomData, peer
 	    adjustableShelfCount: glassDoorShelfCount(cabinet) || cabinet.adjustableShelfCount || null,
 	    glassDoor: isGlassDoorCabinet(cabinet),
     doorOrientation: cabinet.doorOrientation ?? null,
-	    swing: resolveSwing(cabinet),
+	    swing: isBlindCorner(cabinet.masterCode, cabinet.description ?? undefined, cabinet.cornerType ?? null)
+	      ? (blindCornerPlanDoorSide(cabinet, room, peers) ?? "left")
+	      : resolveSwing(cabinet),
 	    angleEndHand: cabinet.angleEndHand === "left" ? "left" : null,
     openShelfExposedHand: openShelfHand,
     handleSide: cabinet.handleSide === "left" || cabinet.handleSide === "right" ? cabinet.handleSide : null,
@@ -15903,6 +15909,7 @@ export function existingCabinetSku(cabinet: PlacedCabinet, room?: RoomData, peer
     hardwarePosition: resolveCabinetHardwarePosition(cabinet),
     openingType: resolvedMicrowaveBaseOpeningType(cabinet) ?? cabinet.openingType ?? null,
     openingWidth: cabinet.openingWidth ?? null,
+    blindCornerDoorWidth: blindCornerDrawnDoorWidthIn(cabinet),
     openingHeight: cabinet.openingHeight ?? null,
     doorHeight: cabinet.doorHeight ?? null,
     drawerHeight: cabinet.drawerHeight ?? null,

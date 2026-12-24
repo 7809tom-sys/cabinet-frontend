@@ -7,6 +7,7 @@ import { applyApronFrontCountertopNotches } from "@/lib/farmSinkCountertopNotch"
 import { flooringPlanPatternStyle, flooringPlanRotationLayerStyle, type FlooringRotationDegrees } from "@/lib/flooringLayout";
 import { MosaicFloorField, type MosaicFloorFieldInput } from "./MosaicFloorField";
 import { MosaicFloorPatternControl } from "./MosaicFloorPatternDialog";
+import { blindCornerDrawnDoorWidthIn, blindCornerPlanDoorSide } from "@/lib/blindCornerFace";
 import type { MosaicFloorPattern } from "@/lib/mosaicFloorTile";
 import { useRef, useState, useCallback, useEffect, useMemo } from "react";
 import { Fragment } from "react";
@@ -14,7 +15,7 @@ import {
   PlacedCabinet, RoomData, rotatedSize, placedFootprint, placedCornerGeometryKind, cabinetCornerPlacementInfo, blindCornerSnapInfo, cabinetPlacementCollisionDetail, nextAvailableRoomCornerPlacement, snapPosition, orientToWall,
   type FloorPlanDimensionAdjustment, type FloorPlanDimensionUnit,
 	  isCornerCabinet, isProtectedCornerCabinet, cornerClipPath, cornerLegRatioForPlaced, cornerRotationForPlaced, diagonalCornerClipPath, isDiagonalCorner, isAngledWallCabinet, wallAngleEndHandForPlacement, formatEighthInches, isBlindCorner, isTriangleCorner, triangleCornerClipPath, isRefrigeratorEndPanel,
-	  resolveSwing, resolveCabinetHardwarePosition,
+	  resolveSwing, resolveCabinetHardwarePosition, planBlindCornerDoorBox,
 	  WallOpening, clampOpening, FinishColors, DEFAULT_FINISH_COLORS, isWindowBelowCountertop,
   clampRoomInches, inchesToFeetInches, WallSide, type PeninsulaRun, peninsulaRunEndpoints, peninsulaRunMaxLength, peninsulaRunHitAtPoint, peninsulaRunStartOffsetAtPoint, peninsulaRunAssemblyLocked, peninsulaRootRunId,
 	  cabinetWall, wallRunFrame, wallRunDistanceToPoint, peninsulaRunById, continuousWallApplianceSnapInfo, configuredRefrigeratorAssemblyMembers, customWallCabinetSide,
@@ -3448,9 +3449,63 @@ export function PlanCanvas({
                     <span className="text-[8px] font-bold tracking-wide text-[#5b6472]">{t("dt_pc_open")}</span>
                   </div>
                 )}
+                {/* Blind corner: door and drawer sit on the open side, hinged
+                    from the finished blind panel on the corner side. */}
+                {isBlind && !p.noDoor && (() => {
+                  const doorSide = blindCornerPlanDoorSide(p, room, cabinets);
+                  if (doorSide !== "left" && doorSide !== "right") return null;
+                  const wall = cabinetWall(p, room);
+                  if (wall !== "top" && wall !== "bottom" && wall !== "left" && wall !== "right") return null;
+                  const box = planBlindCornerDoorBox(doorSide, wall);
+                  const runIn = Math.max(1, Number(p.width) || 36);
+                  const doorIn = blindCornerDrawnDoorWidthIn(p) ?? runIn / 3;
+                  const doorPct = Math.max(18, Math.min(50, (doorIn / runIn) * 100));
+                  const doorAtEnd = box.along === "right" || box.along === "bottom";
+                  const horizontalRun = box.along === "left" || box.along === "right";
+                  const doorStyle: React.CSSProperties = horizontalRun
+                    ? { [doorAtEnd ? "right" : "left"]: 0, width: `${doorPct}%`, [box.front]: 0, height: "28%" }
+                    : { [doorAtEnd ? "bottom" : "top"]: 0, height: `${doorPct}%`, [box.front]: 0, width: "28%" };
+                  const blindStyle: React.CSSProperties = horizontalRun
+                    ? { [doorAtEnd ? "left" : "right"]: 0, width: `${100 - doorPct}%`, [box.front]: 0, height: "28%" }
+                    : { [doorAtEnd ? "top" : "bottom"]: 0, height: `${100 - doorPct}%`, [box.front]: 0, width: "28%" };
+                  // Hinge on the door edge that meets the blind panel.
+                  const hingeStyle: React.CSSProperties = horizontalRun
+                    ? {
+                        left: `${doorAtEnd ? 100 - doorPct : doorPct}%`,
+                        [box.front]: 1,
+                        width: 2,
+                        height: "22%",
+                      }
+                    : {
+                        top: `${doorAtEnd ? 100 - doorPct : doorPct}%`,
+                        [box.front]: 1,
+                        height: 2,
+                        width: "22%",
+                      };
+                  return (
+                    <>
+                      <div
+                        data-blind-plan-panel="true"
+                        className="absolute z-10 pointer-events-none"
+                        style={{ ...blindStyle, background: faceFill, opacity: 0.92, border: `1px solid ${edgeColor}` }}
+                      />
+                      <div
+                        data-blind-plan-door="true"
+                        data-blind-plan-door-side={doorSide}
+                        className="absolute z-10 pointer-events-none"
+                        style={{ ...doorStyle, background: faceFill, border: `1.5px solid ${edgeColor}` }}
+                      />
+                      <div
+                        data-blind-plan-hinge="true"
+                        className="absolute z-10 pointer-events-none rounded bg-[#1a2744]"
+                        style={hingeStyle}
+                      />
+                    </>
+                  );
+                })()}
                 {/* Hinge-side marker: a short bar on the hinge edge of the door
                     face so the shop can see Left vs Right swing at a glance. */}
-	                {!p.noDoor && (() => {
+	                {!p.noDoor && !isBlind && (() => {
 	                  const sw = resolveSwing(p);
 	                  if (sw !== "left" && sw !== "right") return null;
 	                  // Resolve legacy center/top overrides exactly as 3D does,

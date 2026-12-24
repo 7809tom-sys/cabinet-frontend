@@ -4588,10 +4588,10 @@ describe("interactive 3D room scene helpers", () => {
 	    for (const { cabinet, rotation } of cases) {
 	      expect(threeDCornerBodyDimensions(cabinet as never)).toEqual({ width: 36, depth: 24 });
 	      expect(existingCabinetTransform(cabinet as never, room).rotation).toBeCloseTo(rotation, 12);
-	      const layout = threeDBlindCornerFrontLayout(36 / 12, cabinet.swing, cabinet.openingWidth);
+	      const layout = threeDBlindCornerFrontLayout(36 / 12, cabinet.swing, 11.5);
 	      expect(layout.doorSide).toBe(cabinet.swing);
 	      expect(layout.blindSide).toBe(cabinet.swing === "right" ? "left" : "right");
-	      expect(layout.doorWidth).toBeCloseTo(11 / 12, 12);
+	      expect(layout.doorWidth).toBeCloseTo(11.5 / 12, 12);
 	      expect(layout.doorWidth + layout.blindWidth).toBeCloseTo(36 / 12, 12);
 	    }
 	  });
@@ -4992,8 +4992,8 @@ describe("interactive 3D room scene helpers", () => {
 	    expect((blindBody.geometry as THREE.BoxGeometry).parameters).toMatchObject({ width: 3, height: 30 / 12, depth: 2 });
 	    expect(blindDoor).toBeDefined();
 	    expect(blindDrawer).toBeDefined();
-	    expect((blindDoor.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(11 / 12 - 0.06, 6);
-	    expect((blindDrawer.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(11 / 12 - 0.06, 6);
+	    expect((blindDoor.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(11.5 / 12 - 0.06, 6);
+	    expect((blindDrawer.geometry as THREE.BoxGeometry).parameters.width).toBeCloseTo(11.5 / 12 - 0.06, 6);
 	    expect(nodes.filter((node) => node.userData.blindCornerFixedPanel && node.userData.blindCornerBlindSide === "right")).toHaveLength(1);
 	    expect(nodes.filter((node) => node.userData.blindCornerCountertop)).toHaveLength(1);
 	    const blindGroup = root.children.find((node) => node.userData.masterCode === "BBC-36")!;
