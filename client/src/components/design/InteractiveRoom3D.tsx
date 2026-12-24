@@ -45,7 +45,7 @@ import { isMilestoneCrystalGlass } from "@shared/crystalGlass";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, isSinkBaseCabinet, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
+import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITURE_CATALOG, STD, applianceAppearanceImage, bearsCountertop, isBaseHeightAppliance, isSinkBaseCabinet, blindCornerRearCountertopExtensionIn, blindPullRange, alongRunSpan, cabinetWall, cabinetWallDragPreview, cornerLegRatioForPlaced, cornerRotationForPlaced, diagonalCornerLegRatioForPlaced, countertopRunFaceNormal, countertopSurfacePlanPolygon, countertopSurfaces, crownBlockingCabinets, crownEligibleCabinets, customWallCabinetSide, drywallPonyWallAppearance, DESK_TOP_HEIGHT_IN, elevationBox, formatEighthInches, formatInches, glassDoorShelfCount, isKneeDrawerItem, isAgainstWall, isBaseEndCornerCabinet, isCustomRoomWall, isFillerItem, fillerWidthRange, isGlassDoorCabinet, isMicrowaveOverRangePair, isRangeHoodPlacement, isRangeOrOven, isRefrigerator, isStacker, isWallRunDraggable, isWd18CountertopDrawerCabinet, kitchenCrestGenericOpenEndShelfCount, normalizeInstalledFillersToAdjacentCabinets, peninsulaCountertopPonyWallBackExtensionIn, peninsulaCountertopPonyWallBarOverhang, peninsulaCountertopSeatingOverhang, peninsulaCountertopWaterfallEnd, peninsulaLowerWorktopOppositeSideExtensionIn, peninsulaRunEndpoints, placedCornerGeometryKind, placedFootprint, ponyWallMiteredFootprint, ponyWallPlanFrame, potFillerMountedRange, rangeVisualAppearance, refrigeratorBayVerificationMetrics, resolveCabinetHardwarePosition, resolveSwing, roomWallAppearance, seatedWallRunFrame, wallRunFrame, wallAngleEndHandForPlacement, wallOpenShelfExposedHand, curvedOpenShelfExposedHand, normalizeWallOpenShelfMounts, selectedLowerCabinetWallPlacement, sinkPlanDimensions, usesRaisedFloorWallDoorPull, wallCabinetFitMeasure, wallGapFitPreview, wallGapFreehandPreview, wallGaps, wallPlacementAt, wallRunOffset, wallRunSpan, wallSpanMeasure, wallLength, wd18CountertopFaceLayout, type CabinetWallDragPreview, type CountertopSurface, type IslandZone, type PlacedCabinet, type PlacedCornerGeometryKind, type PlacedFurniture, type PonyWall, type PotFillerFixture, rotatedSize, type RoomData, type SinkFixture, type WallCabinetFitMeasure, type WallGapFitPreview, type WallOpening, type WallSide, type WallSpanMeasure, wallTopLimit, wallCabinetTopLine, } from "@/lib/design";
 import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
 import { roomWallRunFrames } from "@/lib/design";
 import { removeIllegalFillers } from "@/lib/fillerPlacementRule";
@@ -1477,6 +1477,8 @@ type SceneSku = {
   facePattern?: "slats" | "criss-cross" | "lattice" | "open" | null;
   cornerType?: string | null;
   cornerGeometryKind?: PlacedCornerGeometryKind;
+  /** Catalog run depth before a corner record is squared for the plan box. */
+  catalogDepthIn?: number | null;
   /** Original product visual selected in the 2D appliance palette. */
   catalogImageUrl?: string | null;
   /** Appliance package color; the 3D view recolors the stainless catalog photo and fridge body to match. */
@@ -5296,8 +5298,9 @@ export function threeDFittedFillerToeKickSuppressionUids(placed: PlacedCabinet[]
  * behind its 45-degree face rather than a full rectangular box.
  */
 export function diagonalCornerFootprintVertices(bodyWidth: number, bodyDepth: number, legRatio = 0.5) {
-  const cutX = -bodyWidth / 2 + bodyWidth * legRatio;
-  const cutZ = -bodyDepth / 2 + bodyDepth * legRatio;
+  const ratio = Math.max(0.3, Math.min(0.95, legRatio));
+  const cutX = -bodyWidth / 2 + bodyWidth * ratio;
+  const cutZ = -bodyDepth / 2 + bodyDepth * ratio;
   return [
     { x: -bodyWidth / 2, z: -bodyDepth / 2 },
     { x: bodyWidth / 2, z: -bodyDepth / 2 },
@@ -5317,14 +5320,16 @@ export function diagonalCornerToeKickVertices(
   bodyWidth: number,
   bodyDepth: number,
   recess: number,
+  legRatio = 0.5,
 ) {
-  const inset = Math.max(0, Math.min(recess, bodyWidth / 4, bodyDepth / 4));
+  const ratio = Math.max(0.3, Math.min(0.95, legRatio));
+  const inset = Math.max(0, Math.min(recess, bodyWidth * ratio / 2, bodyDepth * ratio / 2));
   const halfW = bodyWidth / 2;
   const halfD = bodyDepth / 2;
   const rightX = halfW - inset;
   const frontZ = halfD - inset;
-  const start = { x: halfW, z: -halfD + bodyDepth * 0.5 };
-  const end = { x: -halfW + bodyWidth * 0.5, z: halfD };
+  const start = { x: halfW, z: -halfD + bodyDepth * ratio };
+  const end = { x: -halfW + bodyWidth * ratio, z: halfD };
   const edge = { x: end.x - start.x, z: end.z - start.z };
   const length = Math.hypot(edge.x, edge.z) || 1;
   // Outward normal of the diagonal, then step the face back into the cabinet.
@@ -5364,8 +5369,9 @@ export function diagonalCornerCountertopFootprintVertices(
   bodyWidth: number,
   bodyDepth: number,
   frontOverhang = COUNTERTOP_FRONT_OVERHANG,
+  legRatio = 0.5,
 ) {
-  const vertices = diagonalCornerFootprintVertices(bodyWidth, bodyDepth);
+  const vertices = diagonalCornerFootprintVertices(bodyWidth, bodyDepth, legRatio);
   const frontStart = vertices[2]!;
   const frontEnd = vertices[3]!;
   const edgeX = frontEnd.x - frontStart.x;
@@ -5423,8 +5429,9 @@ export function lCornerCountertopFootprintVertices(
  * 24-by-24 footprint: √(12² + 12²) ≈ 17 inches. This is the total two-door
  * front, not the diagonal across the full enclosing square.
  */
-export function diagonalCornerFrontWidth(bodyWidth: number, bodyDepth: number) {
-  return Math.hypot(bodyWidth / 2, bodyDepth / 2);
+export function diagonalCornerFrontWidth(bodyWidth: number, bodyDepth: number, legRatio = 0.5) {
+  const ratio = Math.max(0.3, Math.min(0.95, legRatio));
+  return Math.hypot(bodyWidth * (1 - ratio), bodyDepth * (1 - ratio));
 }
 
 /** The full diagonal of a right-triangle corner is its actual angled front. */
@@ -5477,10 +5484,11 @@ function diagonalCornerWedgeGeometry(
   bodyDepth: number,
   height: number,
   frontOverhang = 0,
+  legRatio = 0.5,
 ) {
   const vertices = frontOverhang > 0
-    ? diagonalCornerCountertopFootprintVertices(bodyWidth, bodyDepth, frontOverhang)
-    : diagonalCornerFootprintVertices(bodyWidth, bodyDepth);
+    ? diagonalCornerCountertopFootprintVertices(bodyWidth, bodyDepth, frontOverhang, legRatio)
+    : diagonalCornerFootprintVertices(bodyWidth, bodyDepth, legRatio);
   const shape = new THREE.Shape();
   shape.moveTo(vertices[0]!.x, -vertices[0]!.z);
   for (const vertex of vertices.slice(1)) shape.lineTo(vertex.x, -vertex.z);
@@ -6860,6 +6868,14 @@ export function addCabinet(
   const lCornerLegRatio = isWall
     ? 0.5
     : cornerLegRatioForPlaced({ width: widthIn, placement: "base" });
+  // Diagonal bases come out the catalog depth (24" unless the row says
+  // otherwise) so the leg ends meet the neighboring base fronts. Wall
+  // diagonals stay 12" deep. The square plan box is the span on each wall.
+  const diagonalLegRatio = diagonalCornerLegRatioForPlaced({
+    width: widthIn,
+    depth: sku.catalogDepthIn ?? undefined,
+    placement: isWall ? "wall" : "base",
+  });
   const configuredHeightIn = isFloatingShelf ? 2.06 : numberValue(sku.height, isWall ? 30 : isTall ? 84 : 34.5);
   const resolvedHeightIn = isFreestandingRange
     ? Math.max(STD.RANGE_COOKING_SURFACE_HEIGHT, configuredHeightIn)
@@ -7232,7 +7248,7 @@ export function addCabinet(
       const toeKickRecess = THREE_D_TOE_KICK_RECESS_IN * INCH;
       const toeKick = new THREE.Mesh(
         quarterOctagonExtrusion(
-          diagonalCornerToeKickVertices(bodyWidth, bodyDepth, toeKickRecess),
+          diagonalCornerToeKickVertices(bodyWidth, bodyDepth, toeKickRecess, diagonalLegRatio),
           toeKickHeight,
         ),
         toeKickMaterial,
@@ -7411,7 +7427,7 @@ export function addCabinet(
     bodyMeshes.push(wedge);
   } else if (specialty.kind === "diagonal-corner") {
     const wedge = new THREE.Mesh(
-      diagonalCornerWedgeGeometry(bodyWidth, bodyDepth, bodyHeight),
+      diagonalCornerWedgeGeometry(bodyWidth, bodyDepth, bodyHeight, 0, diagonalLegRatio),
       bodyMaterial,
     );
     wedge.userData = { specialtyProfile: "diagonal-corner", diagonalCornerWedge: true, selectedStyleSideSkin: true };
@@ -7424,13 +7440,15 @@ export function addCabinet(
     const rightReturnMaterial = new THREE.MeshPhysicalMaterial({ color, ...cabinetPbr });
     const leftReturnMaterial = new THREE.MeshPhysicalMaterial({ color, ...cabinetPbr });
     flatExposedFinishMaterials.push(rightReturnMaterial, leftReturnMaterial);
-    const rightReturn = new THREE.Mesh(new THREE.PlaneGeometry(bodyDepth / 2, bodyHeight), rightReturnMaterial);
-    rightReturn.position.set(bodyWidth / 2 + 0.006, 0, -bodyDepth / 4);
+    const rightReturnDepth = bodyDepth * diagonalLegRatio;
+    const leftReturnDepth = bodyWidth * diagonalLegRatio;
+    const rightReturn = new THREE.Mesh(new THREE.PlaneGeometry(rightReturnDepth, bodyHeight), rightReturnMaterial);
+    rightReturn.position.set(bodyWidth / 2 + 0.006, 0, -bodyDepth / 2 + rightReturnDepth / 2);
     rightReturn.rotation.y = Math.PI / 2;
     rightReturn.userData = { diagonalCornerFinishedReturn: "right", selectedFinishSideSkin: true, selectedFinishStructuralSurface: true };
     cabinet.add(rightReturn);
-    const leftReturn = new THREE.Mesh(new THREE.PlaneGeometry(bodyWidth / 2, bodyHeight), leftReturnMaterial);
-    leftReturn.position.set(-bodyWidth / 4, 0, bodyDepth / 2 + 0.006);
+    const leftReturn = new THREE.Mesh(new THREE.PlaneGeometry(leftReturnDepth, bodyHeight), leftReturnMaterial);
+    leftReturn.position.set(-bodyWidth / 2 + leftReturnDepth / 2, 0, bodyDepth / 2 + 0.006);
     leftReturn.userData = { diagonalCornerFinishedReturn: "left", selectedFinishSideSkin: true, selectedFinishStructuralSurface: true };
     cabinet.add(leftReturn);
   } else if (specialty.kind === "triangle-corner") {
@@ -9922,7 +9940,7 @@ export function addCabinet(
     // ordinary rectangular base from the mobile orbit camera.
     const diagonalWidth = angledWallProfile
       ? triangleCornerFrontWidth(bodyWidth, bodyDepth)
-      : diagonalCornerFrontWidth(bodyWidth, bodyDepth);
+      : diagonalCornerFrontWidth(bodyWidth, bodyDepth, diagonalLegRatio);
     const diagonalDoorCount = angledWallProfile
       ? 1
       : sku.numberOfDoors != null && sku.numberOfDoors > 0
@@ -9931,8 +9949,8 @@ export function addCabinet(
     const diagonalDoorWidth = diagonalWidth / diagonalDoorCount;
     const diagonalDoorHeight = Math.max(0.2, bodyHeight - 0.1);
     const angledWallFace = angledWallProfile ? triangleCornerFrontPose(bodyWidth, bodyDepth, undefined, sku.angleEndHand === "left" ? "left" : "right") : null;
-    const diagonalFaceCenterX = angledWallFace?.x ?? bodyWidth / 4;
-    const diagonalFaceCenterZ = angledWallFace?.z ?? bodyDepth / 4;
+    const diagonalFaceCenterX = angledWallFace?.x ?? bodyWidth * diagonalLegRatio / 2;
+    const diagonalFaceCenterZ = angledWallFace?.z ?? bodyDepth * diagonalLegRatio / 2;
     const diagonalFaceNormal = angledWallProfile ? 0 : Math.SQRT1_2 * 0.045;
     const tangentOffset = diagonalDoorWidth / 2;
     const directions = diagonalDoorCount === 1 ? [0] : [-1, 1];
@@ -11022,6 +11040,7 @@ export function addCabinet(
           bodyDepth,
           1.5 * INCH,
           COUNTERTOP_FRONT_OVERHANG,
+          diagonalLegRatio,
         ),
         counterMaterial,
       );
@@ -11984,8 +12003,8 @@ export function crownMiterEndpointTrims(
 }
 
 /** The three exposed local edges of a WDC pentagon: two returns and its diagonal front. */
-export function diagonalCornerCrownSegments(bodyWidth: number, bodyDepth: number) {
-  const vertices = diagonalCornerFootprintVertices(bodyWidth, bodyDepth);
+export function diagonalCornerCrownSegments(bodyWidth: number, bodyDepth: number, legRatio = 0.5) {
+  const vertices = diagonalCornerFootprintVertices(bodyWidth, bodyDepth, legRatio);
   return [
     measuredCrownSegment("diagonal-corner", "right-return", vertices[1]!, vertices[2]!, 0, true),
     measuredCrownSegment("diagonal-corner", "diagonal-front", vertices[2]!, vertices[3]!, 0, true),
@@ -11999,7 +12018,7 @@ function worldCrownEdges(cabinet: PlacedCabinet, room: RoomData): ThreeDCrownPer
   // when its catalog row carries the normal 12-inch wall depth. Crown must use
   // the same normalized body envelope as the rendered cabinet or it will stop
   // at the shallow catalog rectangle instead of meeting both adjoining runs.
-  const cornerBody = cornerKind === "l-shape" ? threeDCornerBodyDimensions(cabinet) : null;
+  const cornerBody = cornerKind === "l-shape" || cornerKind === "diagonal" ? threeDCornerBodyDimensions(cabinet) : null;
   const width = Math.max(0.125, cornerBody?.width ?? numberValue(cabinet.width, 24));
   const depth = Math.max(0.125, cornerBody?.depth ?? numberValue(cabinet.depth, WALL_DEPTH));
   const transform = existingCabinetTransform(cabinet, room);
@@ -12012,7 +12031,7 @@ function worldCrownEdges(cabinet: PlacedCabinet, room: RoomData): ThreeDCrownPer
     ? lCornerCarcassParts(width, depth, cabinet.placement === "wall" ? 0.5 : cornerLegRatioForPlaced(cabinet))
     : null;
   const localEdges = diagonalCorner
-    ? diagonalCornerCrownSegments(width, depth).map(({ kind, start, end }) => ({ kind, start, end }))
+    ? diagonalCornerCrownSegments(width, depth, diagonalCornerLegRatioForPlaced(cabinet)).map(({ kind, start, end }) => ({ kind, start, end }))
     : lCornerParts
       ? [
           // Only the two room-facing legs and their short exposed end returns
@@ -12064,7 +12083,7 @@ type CrownFootprint = {
 
 function worldCrownFootprints(cabinet: PlacedCabinet, room: RoomData): CrownFootprint[] {
   const cornerKind = placedCornerGeometryKind(cabinet);
-  const cornerBody = cornerKind === "l-shape" ? threeDCornerBodyDimensions(cabinet) : null;
+  const cornerBody = cornerKind === "l-shape" || cornerKind === "diagonal" ? threeDCornerBodyDimensions(cabinet) : null;
   const width = Math.max(0.125, cornerBody?.width ?? numberValue(cabinet.width, 24));
   const depth = Math.max(0.125, cornerBody?.depth ?? numberValue(cabinet.depth, WALL_DEPTH));
   const transform = existingCabinetTransform(cabinet, room);
@@ -12084,7 +12103,7 @@ function worldCrownFootprints(cabinet: PlacedCabinet, room: RoomData): CrownFoot
         return [rectangle(parts.backLeg), rectangle(parts.sideLeg)];
       })()
     : [cornerKind === "diagonal"
-    ? diagonalCornerFootprintVertices(width, depth)
+    ? diagonalCornerFootprintVertices(width, depth, diagonalCornerLegRatioForPlaced(cabinet))
     : cornerKind === "triangle"
     ? triangleCornerFootprintVertices(width, depth)
     : [
@@ -15915,6 +15934,7 @@ export function existingCabinetSku(cabinet: PlacedCabinet, room?: RoomData, peer
     facePattern: cabinet.facePattern ?? null,
     cornerType: sharedCornerKind === "diagonal" ? "diagonal" : sharedCornerKind === "l-shape" || sharedCornerKind === "corner-drawer" ? "l-shape" : cabinet.cornerType ?? null,
     cornerGeometryKind: sharedCornerKind,
+    catalogDepthIn: sharedCornerKind === "diagonal" ? Number(cabinet.depth) || null : null,
     catalogImageUrl: cabinet.catalogImageUrl ?? appliance?.catalogImageUrl ?? null,
     applianceFinish: cabinet.applianceFinish ?? null,
     decorativeEnd: cabinet.decorativeEnd ?? "none",

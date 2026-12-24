@@ -13,7 +13,7 @@ import { Fragment } from "react";
 import {
   PlacedCabinet, RoomData, rotatedSize, placedFootprint, placedCornerGeometryKind, cabinetCornerPlacementInfo, blindCornerSnapInfo, cabinetPlacementCollisionDetail, nextAvailableRoomCornerPlacement, snapPosition, orientToWall,
   type FloorPlanDimensionAdjustment, type FloorPlanDimensionUnit,
-	  isCornerCabinet, isProtectedCornerCabinet, cornerClipPath, cornerLegRatioForPlaced, cornerRotationForPlaced, diagonalCornerClipPath, isDiagonalCorner, isAngledWallCabinet, wallAngleEndHandForPlacement, formatEighthInches, isBlindCorner, isTriangleCorner, triangleCornerClipPath, isRefrigeratorEndPanel,
+	  isCornerCabinet, isProtectedCornerCabinet, cornerClipPath, cornerLegRatioForPlaced, cornerRotationForPlaced, diagonalCornerClipPath, diagonalCornerLegRatioForPlaced, isDiagonalCorner, isAngledWallCabinet, wallAngleEndHandForPlacement, formatEighthInches, isBlindCorner, isTriangleCorner, triangleCornerClipPath, isRefrigeratorEndPanel,
 	  resolveSwing, resolveCabinetHardwarePosition,
 	  WallOpening, clampOpening, FinishColors, DEFAULT_FINISH_COLORS, isWindowBelowCountertop,
   clampRoomInches, inchesToFeetInches, WallSide, type PeninsulaRun, peninsulaRunEndpoints, peninsulaRunMaxLength, peninsulaRunHitAtPoint, peninsulaRunStartOffsetAtPoint, peninsulaRunAssemblyLocked, peninsulaRootRunId,
@@ -348,7 +348,7 @@ export function planCabinetClipPath(
   // corner turn here mirrors the L notch and produces a plan/3D disagreement.
   const rotation = lockedAngledCorner ? 0 : cornerRotationForPlaced(cabinet, room);
   if (isTriangle) return triangleCornerClipPath(rotation);
-  if (isDiagonal) return diagonalCornerClipPath(rotation);
+  if (isDiagonal) return diagonalCornerClipPath(rotation, diagonalCornerLegRatioForPlaced(cabinet));
   if ((isConfiguredL || isCorner) && !isBlind) {
     return cornerClipPath(rotation, cornerLegRatioForPlaced(cabinet));
   }
@@ -359,11 +359,13 @@ export function planCabinetClipPath(
 export function planDiagonalFrontPath(cabinet: PlacedCabinet, room: RoomData): string | undefined {
   if (!planCornerGeometry(cabinet).isDiagonal) return undefined;
   if (isAngledWallCabinet(cabinet.masterCode, cabinet.description)) return undefined;
+  const leg = Math.round(diagonalCornerLegRatioForPlaced(cabinet) * 10000) / 100;
+  const far = Math.round((100 - leg) * 100) / 100;
   switch (((cornerRotationForPlaced(cabinet, room) % 360) + 360) % 360) {
-    case 90: return "M50 100L0 50";
-    case 180: return "M0 50L50 0";
-    case 270: return "M50 0L100 50";
-    default: return "M100 50L50 100";
+    case 90: return `M${far} 100L0 ${leg}`;
+    case 180: return `M0 ${leg}L${far} 0`;
+    case 270: return `M${leg} 0L100 ${far}`;
+    default: return `M100 ${leg}L${leg} 100`;
   }
 }
 

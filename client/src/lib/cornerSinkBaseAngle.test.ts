@@ -3,6 +3,9 @@ import {
   DEFAULT_ROOM,
   countertopSurfacePlanPolygon,
   countertopSurfaces,
+  diagonalCornerClipPath,
+  diagonalCornerLegDepthInches,
+  diagonalCornerLegRatioForPlaced,
   isDiagonalCorner,
   isLCornerCabinet,
   makeSinkForCabinet,
@@ -10,6 +13,7 @@ import {
   placedCornerGeometryKind,
   type PlacedCabinet,
 } from "./design";
+import { planCabinetClipPath } from "@/components/design/PlanCanvas";
 import { resolveDeckFaucetPlacement } from "./faucetPlacement";
 
 const room = { ...DEFAULT_ROOM, width: 144, depth: 120 };
@@ -72,6 +76,31 @@ describe("diagonal corner sink base angle", () => {
     expect(faucet.renderFaucet).toBe(true);
   });
 
+  it.each(["CSB36", "DCSB36"] as const)("draws %s legs 24 inches deep on the floor plan in every corner", (masterCode) => {
+    const cabinet = cornerSink({ masterCode, description: masterCode === "DCSB36" ? "Diagonal Corner Sink Base" : "Corner Sink Base", depth: 24 });
+    expect(diagonalCornerLegDepthInches(cabinet)).toBe(24);
+    expect(diagonalCornerLegRatioForPlaced(cabinet)).toBeCloseTo(24 / 36, 6);
+    expect(diagonalCornerClipPath(0, diagonalCornerLegRatioForPlaced(cabinet))).toBe(
+      "polygon(0 0, 100% 0, 100% 66.67%, 66.67% 100%, 0 100%)",
+    );
+    for (const corner of [
+      { x: 0, y: 0, rotation: 0, wallId: "top" },
+      { x: 108, y: 0, rotation: 90, wallId: "top" },
+      { x: 108, y: 84, rotation: 180, wallId: "bottom" },
+      { x: 0, y: 84, rotation: 270, wallId: "left" },
+    ] as const) {
+      const placed = cornerSink({ ...cabinet, ...corner });
+      expect(planCabinetClipPath(placed, room)).toBe(
+        diagonalCornerClipPath(corner.rotation, 24 / 36),
+      );
+    }
+  });
+
+  it("keeps a 24 inch diagonal wall corner on its 12 inch legs", () => {
+    expect(diagonalCornerLegDepthInches({ width: 24, depth: 12, placement: "wall" })).toBe(12);
+    expect(diagonalCornerClipPath(0, 0.5)).toBe("polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 100%)");
+  });
+
   it("leaves a straight sink base square to its wall", () => {
     const straight = {
       uid: "sb36",
@@ -102,7 +131,9 @@ describe("diagonal corner sink base angle", () => {
     const polygon = countertopSurfacePlanPolygon(surface!);
     const roomCorner = polygon.some((point) => point.x > 34 && point.y > 34);
     expect(roomCorner).toBe(false);
-    expect(polygon.some((point) => point.x > 30 && point.y > 16 && point.y < 22)).toBe(true);
+    // The right-hand return now ends 24" out from the top wall, not 18".
+    expect(polygon.some((point) => point.x > 30 && point.y > 22 && point.y < 28)).toBe(true);
+    expect(polygon.some((point) => point.y > 30 && point.x > 22 && point.x < 28)).toBe(true);
   });
 
   it("re-seats a saved square sink onto the diagonal", () => {
