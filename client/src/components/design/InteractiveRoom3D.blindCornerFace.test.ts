@@ -108,6 +108,32 @@ describe("3D blind corner face: door stays on the open side in every room corner
     expect(doorWidthIn).toBeLessThan(18);
   });
 
+  it("moves the door to the open side when a stale automatic swing still says the other side", () => {
+    const placed = {
+      ...bbc("right"),
+      uid: "bbc-moved",
+      x: 120,
+      y: 81,
+      rotation: 90,
+      wallId: "right",
+      wallOffset: 81,
+      swing: "right",
+    } as PlacedCabinet;
+    const root = new THREE.Group();
+    addCabinet(root, existingCabinetSku(placed, ROOM), null, {}, ROOM.width, ROOM.depth, "#7e8d72", "#f8f8f6", undefined, existingCabinetTransform(placed, ROOM));
+    root.updateMatrixWorld(true);
+    const nodes: THREE.Object3D[] = [];
+    root.traverse((node) => nodes.push(node));
+    const door = nodes.find((node) => node.userData.blindCornerExposedDoor)!;
+    const blank = nodes.find((node) => node.userData.blindCornerFixedPanel)!;
+    const doorPos = new THREE.Vector3();
+    const blankPos = new THREE.Vector3();
+    door.getWorldPosition(doorPos);
+    blank.getWorldPosition(blankPos);
+    // Front-right corner is z = 10 ft. The door belongs toward the open run.
+    expect(Math.hypot(doorPos.x - 12, doorPos.z - 10)).toBeGreaterThan(Math.hypot(blankPos.x - 12, blankPos.z - 10));
+  });
+
   it("puts an unhanded wall blind door on the open side of a left-wall corner", () => {
     const raw = {
       uid: "wbc",

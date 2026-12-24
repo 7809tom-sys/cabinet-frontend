@@ -55,8 +55,20 @@ describe("blind corner plan door side", () => {
     expect(blindCornerPlanDoorSide(bbc({ swing: undefined }), ROOM)).toBe("right");
   });
 
-  it("keeps a saved swing", () => {
-    expect(blindCornerPlanDoorSide(bbc({ swing: "left" }), ROOM)).toBe("left");
+  it("ignores a stale automatic swing after the cabinet sits at the other corner", () => {
+    const moved = bbc({
+      x: 120,
+      y: 81,
+      rotation: 90,
+      wallId: "right",
+      wallOffset: 81,
+      swing: "right",
+    });
+    expect(blindCornerPlanDoorSide(moved, ROOM)).toBe("left");
+  });
+
+  it("keeps a swing the person flipped by hand", () => {
+    expect(blindCornerPlanDoorSide(bbc({ swing: "left", swingManual: true }), ROOM)).toBe("left");
   });
 });
 

@@ -1,6 +1,6 @@
 import {
+  blindCornerDoorSide,
   blindCornerNominalWidth,
-  blindCornerSwingForView,
   isBlindCorner,
   type PlacedCabinet,
   type RoomData,
@@ -42,8 +42,9 @@ export function blindCornerDrawnDoorWidthIn(
 
 /**
  * Door side in plan coordinates. "right" is toward the higher wall offset.
- * A saved left/right swing still wins, matching elevation. An unset swing
- * uses the open side of the corner instead of the ordinary left-hinge default.
+ * A swing the person flipped by hand wins. An automatic swing from the first
+ * placement does not: after the cabinet moves to the other end of the wall,
+ * the door still has to face the open run.
  */
 export function blindCornerPlanDoorSide(
   cabinet: PlacedCabinet,
@@ -51,7 +52,13 @@ export function blindCornerPlanDoorSide(
   placed?: readonly PlacedCabinet[],
 ): "left" | "right" | null {
   if (!isBlindCorner(cabinet.masterCode, cabinet.description ?? undefined, cabinet.cornerType ?? null)) return null;
-  return blindCornerSwingForView(cabinet, room, placed);
+  if (cabinet.swingManual && (cabinet.swing === "left" || cabinet.swing === "right")) return cabinet.swing;
+  if (room) {
+    const physical = blindCornerDoorSide(cabinet, room, placed);
+    if (physical) return physical;
+  }
+  if (cabinet.swing === "left" || cabinet.swing === "right") return cabinet.swing;
+  return null;
 }
 
 /**
