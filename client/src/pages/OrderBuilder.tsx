@@ -14,6 +14,7 @@ import { BarcodeScanTab } from "@/components/order/BarcodeScanTab";
 import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { applyCartCheckoutPrefill, type CartCheckoutPrefillItem } from "@/lib/cartCheckoutPrefill";
+import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
 import { affiliateSlugForStoreScope, resolveStoreScope } from "@/lib/affiliateContext";
 import {
   browserStorage,
@@ -264,7 +265,13 @@ function ScanTab({ onResult }: { onResult: (r: ResultPayload) => void }) {
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
+    if (!isLikelyImageUpload(file)) {
       toast.error(t("ob_choose_image_err"));
       return;
     }

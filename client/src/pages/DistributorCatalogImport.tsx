@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { DEMO_DISTRIBUTOR } from "@/lib/demoDistributor";
+import { prepareImageUploadFile } from "@/lib/avifUpload";
 import {
   IMPORT_COPY,
   SAMPLE_CSV_PATH,
@@ -256,7 +257,7 @@ export function DistributorCatalogImport() {
                         aria-label={`Add a picture for ${s.name}`}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
-                          if (file) setPictures((p) => ({ ...p, [key]: URL.createObjectURL(file) }));
+                          if (file) void prepareImageUploadFile(file).then((prepared) => setPictures((p) => ({ ...p, [key]: URL.createObjectURL(prepared) })));
                         }}
                       />
                     </label>

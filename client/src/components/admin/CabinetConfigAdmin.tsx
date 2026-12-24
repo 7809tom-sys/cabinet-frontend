@@ -18,6 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Search, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Settings2, CheckCircle2, Upload, ImageIcon, Sparkles, Pencil, Trash2, Plus, AlertTriangle, Globe, Building2, GripVertical, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { standardBaseDoorSaveError } from "@/lib/genericCabinetDrawerReference";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { DoorDrawerDiagram } from "@/components/design/DoorDrawerDiagram";
 import MediaLibraryAdmin from "@/components/admin/MediaLibraryAdmin";
 import { MediaPicker } from "@/components/admin/MediaPicker";
@@ -1049,9 +1050,17 @@ function EditModal({
     onError: (e: { message: string }) => toast.error(`Failed: ${e.message}`),
   });
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     setUploading(true);
     const reader = new FileReader();
     reader.onload = () => {
@@ -1062,7 +1071,6 @@ function EditModal({
       });
     };
     reader.readAsDataURL(file);
-    e.target.value = "";
   };
 
   // Helper: convert empty strings to null for decimal DB columns

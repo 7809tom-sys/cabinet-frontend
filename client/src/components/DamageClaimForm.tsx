@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 
 const STAGES = ["During unloading", "Opening the box", "During installation", "After installation"] as const;
 const MAX_PHOTOS = 8;
@@ -75,8 +76,15 @@ export default function DamageClaimForm(props: {
     const picked = Array.from(files).slice(0, room);
     if (picked.length < files.length) setError("You can attach up to 8 photos.");
     const accepted: Preview[] = [];
-    for (const file of picked) {
-      if (!TYPES.includes(file.type)) { setError("Photos must be JPEG, PNG or WebP."); continue; }
+    for (const pickedFile of picked) {
+      let file = pickedFile;
+      try {
+        file = await prepareImageUploadFile(pickedFile);
+      } catch (error) {
+        setError(avifUploadErrorMessage(error));
+        continue;
+      }
+      if (!TYPES.includes(file.type)) { setError("Photos must be JPEG, PNG, WebP, or AVIF."); continue; }
       if (file.size > MAX_BYTES) { setError("Each photo must be under 8 MB."); continue; }
       accepted.push(await readFile(file));
     }
@@ -180,7 +188,7 @@ export default function DamageClaimForm(props: {
         <input
           id="claim-photos"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={JPEG_PNG_WEBP_AVIF_ACCEPT}
           multiple
           onChange={(event) => void addFiles(event.target.files)}
           className="block w-full text-sm"

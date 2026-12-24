@@ -9,6 +9,7 @@
 //       importWithMapping (dryRun=true for preview, dryRun=false to commit)
 
 import { useState, useCallback, useRef } from "react";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -184,9 +185,16 @@ function Step2DoorStyle({
     onError: (e) => toast.error(e.message),
   });
 
-  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let f = picked;
+    try {
+      f = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
     reader.readAsDataURL(f);

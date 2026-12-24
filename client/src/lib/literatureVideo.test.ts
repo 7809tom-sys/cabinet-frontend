@@ -22,7 +22,7 @@ describe("literature video upload rules", () => {
   it("accepts the existing document types, MP4, and PNG, JPG, and WebP", () => {
     expect(LITERATURE_FILE_ACCEPT).toContain(".pdf,.docx,.xlsx,.pptx,.txt,application/pdf");
     expect(LITERATURE_FILE_ACCEPT).toContain(".mp4,video/mp4");
-    expect(LITERATURE_FILE_ACCEPT).toContain(".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp");
+    expect(LITERATURE_FILE_ACCEPT).toContain(".png,.jpg,.jpeg,.webp,.avif,image/png,image/jpeg,image/webp,image/avif");
     expect(LITERATURE_MAX_BYTES).toBe(24 * 1024 * 1024);
   });
 
@@ -120,9 +120,11 @@ describe("literature video upload rules", () => {
       .toBe("That file is empty. Choose a file between 1 byte and 24 MB.");
     const tooBig = literatureChoiceMessage({ name: "big.jpg", type: "image/jpeg", size: LITERATURE_MAX_BYTES + 1 });
     expect(tooBig).toMatch(/24 MB or smaller/);
-    expect(tooBig).toMatch(/PNG, JPG, and WebP images/);
+    expect(tooBig).toMatch(/PNG, JPG, WebP, and AVIF images/);
     expect(tooBig).toContain(formatLiteratureBytes(LITERATURE_MAX_BYTES + 1));
     expect(literatureChoiceMessage({ name: "big.webp", type: "", size: LITERATURE_MAX_BYTES + 1 })).toMatch(/24 MB or smaller/);
+    expect(literatureChoiceMessage({ name: "finish.avif", type: "image/avif", size: 100 })).toBeNull();
+    expect(literatureChoiceMessage({ name: "finish.AVIF", type: "", size: 100 })).toBeNull();
     expect(literatureChoiceMessage({ name: "logo.svg", type: "image/svg+xml", size: 100 })).toBe(LITERATURE_UNSUPPORTED_IMAGE_MESSAGE);
     expect(literatureChoiceMessage({ name: "photo.HEIC", type: "", size: 100 })).toBe(LITERATURE_UNSUPPORTED_IMAGE_MESSAGE);
     expect(literatureChoiceMessage({ name: "photo.heif", type: "image/heif", size: 100 })).toBe(LITERATURE_UNSUPPORTED_IMAGE_MESSAGE);

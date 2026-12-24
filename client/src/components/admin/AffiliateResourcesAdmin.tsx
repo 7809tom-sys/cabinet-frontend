@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { AFFILIATE_RESOURCE_TYPES, type AffiliateResourceType } from "@shared/affiliateResources";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 
 type Draft = {
   id?: number;
@@ -92,8 +93,17 @@ export default function AffiliateResourcesAdmin() {
       toast.error("Add a title.");
       return;
     }
-    const dataBase64 = file ? await readFile(file) : undefined;
-    const thumbnailBase64 = thumbnail ? await readFile(thumbnail) : undefined;
+    let uploadFile = file;
+    let uploadThumbnail = thumbnail;
+    try {
+      if (uploadFile) uploadFile = await prepareImageUploadFile(uploadFile);
+      if (uploadThumbnail) uploadThumbnail = await prepareImageUploadFile(uploadThumbnail);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
+    const dataBase64 = uploadFile ? await readFile(uploadFile) : undefined;
+    const thumbnailBase64 = uploadThumbnail ? await readFile(uploadThumbnail) : undefined;
     save.mutate({
       id: draft.id,
       type: draft.type,
@@ -107,10 +117,10 @@ export default function AffiliateResourcesAdmin() {
         hashtags: draft.hashtags.split(",").map((tag) => tag.trim()).filter(Boolean),
         chapters: parseChapters(draft.chapters),
         durationSeconds: draft.durationSeconds ? Number(draft.durationSeconds) : null,
-        placeholder: !draft.url.trim() && !file,
+        placeholder: !draft.url.trim() && !uploadFile,
       },
-      ...(dataBase64 ? { filename: file?.name, mimeType: file?.type || "application/octet-stream", dataBase64 } : {}),
-      ...(thumbnailBase64 ? { thumbnailFilename: thumbnail?.name, thumbnailMimeType: thumbnail?.type || "image/png", thumbnailBase64 } : {}),
+      ...(dataBase64 ? { filename: uploadFile?.name, mimeType: uploadFile?.type || "application/octet-stream", dataBase64 } : {}),
+      ...(thumbnailBase64 ? { thumbnailFilename: uploadThumbnail?.name, thumbnailMimeType: uploadThumbnail?.type || "image/png", thumbnailBase64 } : {}),
     });
   }
 
@@ -174,7 +184,7 @@ export default function AffiliateResourcesAdmin() {
         </label>
         <label className="space-y-1 text-sm">
           <span>File (MP4/WebM video, PDF, or image)</span>
-          <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt,application/pdf,video/mp4,video/webm" onChange={(event) => {
+          <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.avif,.gif,.mp4,.webm,.txt,application/pdf,image/avif,video/mp4,video/webm" onChange={(event) => {
             const nextFile = event.target.files?.[0] ?? null;
             setFile(nextFile);
             // A video upload is Video Training even if the Type select was left
@@ -187,7 +197,7 @@ export default function AffiliateResourcesAdmin() {
         </label>
         <label className="space-y-1 text-sm">
           <span>Thumbnail</span>
-          <Input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => setThumbnail(event.target.files?.[0] ?? null)} />
+          <Input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,.avif" onChange={(event) => setThumbnail(event.target.files?.[0] ?? null)} />
         </label>
         <div className="flex items-center gap-2">
           <Switch checked={draft.featured} onCheckedChange={(featured) => setDraft({ ...draft, featured })} id="featured" />

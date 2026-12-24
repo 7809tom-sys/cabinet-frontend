@@ -13,6 +13,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
+import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -179,7 +180,13 @@ export default function PlumbersChoice() {
 
   async function onFixturePick(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) { toast.error(z("Please choose an image file.")); return; }
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
+    if (!isLikelyImageUpload(file)) { toast.error(z("Please choose an image file.")); return; }
     if (file.size > 8 * 1024 * 1024) { toast.error(z("Image is too large (max 8MB)")); return; }
     const fr = new FileReader();
     fr.onload = () => {

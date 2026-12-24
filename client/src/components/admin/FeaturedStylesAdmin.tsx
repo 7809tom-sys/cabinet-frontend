@@ -11,6 +11,7 @@ import {
 import { trpc } from "@/lib/trpc";
 import { WarehouseOpenControls } from "./WarehouseOpenControls";
 import { readFileAsDataUrl, useMediaLibraryUpload } from "@/lib/walzcraftProfileUpload";
+import { prepareImageUploadFile } from "@/lib/avifUpload";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -721,6 +722,11 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
   const mediaUpload = useMediaLibraryUpload();
   /** Existing media library endpoint. The wizard uses it for the profile image; no new API. */
   const uploadWizardImage = async (file: File): Promise<string | null> => {
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch {
+      return null;
+    }
     const dataBase64 = await readFileAsDataUrl(file);
     if (!dataBase64) return null;
     try {

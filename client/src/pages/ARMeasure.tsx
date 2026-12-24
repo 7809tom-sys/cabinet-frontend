@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { trpc } from "@/lib/trpc";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -758,12 +759,17 @@ function PhotoMeasure({ sessionToken }: { sessionToken?: string | null } = {}) {
     setResult(null);
   }
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setImageUrl(url);
-    setStep("ref-point-1");
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    try {
+      const file = await prepareImageUploadFile(picked);
+      const url = URL.createObjectURL(file);
+      setImageUrl(url);
+      setStep("ref-point-1");
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+    }
   }
 
   // Draw overlay dots and lines on canvas

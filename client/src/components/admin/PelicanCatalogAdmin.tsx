@@ -29,7 +29,7 @@ import {
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Search, ShieldCheck, Waves } from "lucide-react";
 import { PelicanCatalogTableRow, type PelicanCatalogRowItem } from "@/components/admin/PelicanCatalogTableRow";
-import { readPelicanProductImageBase64, useUploadPelicanProductImage, validatePelicanProductImageFile } from "@/lib/pelicanProductImageUpload";
+import { preparePelicanProductImageFile, readPelicanProductImageBase64, useUploadPelicanProductImage } from "@/lib/pelicanProductImageUpload";
 import { catalogRowSaveBody } from "@/lib/pelicanCatalogRowSave";
 import { ALL_CATEGORIES, catalogCategoryOptions, selectedCatalogCategory } from "@/lib/vendorCatalogFilter";
 import {
@@ -127,11 +127,12 @@ export default function PelicanCatalogAdmin() {
     setSavingId(body.id);
     try {
       if (photoFile) {
-        const validation = validatePelicanProductImageFile(photoFile);
+        const validation = await preparePelicanProductImageFile(photoFile);
         if (!validation.ok) {
           toast.error(validation.message);
           return;
         }
+        photoFile = validation.file;
         const dataBase64 = await readPelicanProductImageBase64(photoFile);
         await uploadCatalogPhoto.mutateAsync({
           id: body.id,

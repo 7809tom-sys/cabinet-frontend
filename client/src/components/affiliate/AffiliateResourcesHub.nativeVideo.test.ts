@@ -28,7 +28,7 @@ describe("native video training", () => {
     const source = read("client/src/components/admin/AffiliateResourcesAdmin.tsx");
     expect(source).toContain("MP4/WebM up to 24 MB");
     expect(source).toContain("nextFile?.type.startsWith(\"video/\")");
-    expect(source).toContain('accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.txt');
+    expect(source).toContain('accept=".pdf,.png,.jpg,.jpeg,.webp,.avif,.gif,.mp4,.webm,.txt');
     expect(source).toContain('video/webm');
   });
 });

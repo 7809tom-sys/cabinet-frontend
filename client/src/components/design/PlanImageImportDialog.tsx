@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
+import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
 import { AlertTriangle, Camera, CheckCircle2, ImagePlus, Upload } from "lucide-react";
 import {
   buildReviewedPlanImage,
@@ -55,10 +56,16 @@ export function PlanImageImportDialog({
     setApprovedAppliances(new Set());
   };
 
-  const readImage = (file?: File) => {
+  const readImage = async (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Choose a plan image such as JPG, PNG, or WEBP.");
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
+    if (!isLikelyImageUpload(file)) {
+      toast.error("Choose a plan image such as JPG, PNG, WEBP, or AVIF.");
       return;
     }
     const reader = new FileReader();
@@ -112,7 +119,7 @@ export function PlanImageImportDialog({
           </button>
         )}
 
-        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => readImage(event.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" onChange={(event) => void readImage(event.target.files?.[0])} />
 
         {imageDataUrl && (
           <div className="space-y-4">

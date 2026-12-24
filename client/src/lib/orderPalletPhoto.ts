@@ -7,8 +7,9 @@
  * message instead of breaking the shipping action.
  */
 import type { AdminOrderRow } from "@/lib/adminOrderRow";
+import { isAvifUpload } from "@/lib/avifUpload";
 
-export const PALLET_PHOTO_ACCEPT = "image/*";
+export const PALLET_PHOTO_ACCEPT = "image/*,image/avif,.avif";
 
 /** Mobile browsers open the camera; desktop opens a file picker. */
 export const PALLET_PHOTO_CAPTURE = "environment" as const;
@@ -28,12 +29,13 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Client-side guard so an oversized photo fails fast with a readable message. */
-export function palletPhotoValidation(file: { size: number; type?: string | null } | null | undefined): string | null {
+export function palletPhotoValidation(file: { size: number; type?: string | null; name?: string | null } | null | undefined): string | null {
   if (!file) return "Choose a photo of the pallet first.";
   if (file.size <= 0) return "That photo is empty. Take the picture again.";
   if (file.size > PALLET_PHOTO_MAX_BYTES) {
     return `That photo is ${formatBytes(file.size)}. Use a photo under ${formatBytes(PALLET_PHOTO_MAX_BYTES)}.`;
   }
+  if (isAvifUpload(file)) return null;
   if (file.type && !file.type.startsWith("image/")) return "Only photos can be attached.";
   return null;
 }

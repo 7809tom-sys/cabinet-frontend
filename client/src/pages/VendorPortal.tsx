@@ -34,9 +34,11 @@ import {
   readPelicanProductImageBase64,
   trimmedPelicanPhotoUrl,
   useUploadPelicanProductImage,
+  preparePelicanProductImageFile,
   validatePelicanProductImageFile,
   type PelicanProductImageTarget,
 } from "@/lib/pelicanProductImageUpload";
+import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 import { isPelicanTileOrMosaicItem, prepareDesignerTileUpload } from "@/lib/mosaicCheckerboard";
 import { VendorRoomSceneLibrary } from "@/components/vendor/VendorRoomSceneLibrary";
 import { VendorAutoRoomSceneBadge } from "@/components/doorStyles/VendorAutoRoomSceneBadge";
@@ -413,11 +415,12 @@ function PelicanVendorCatalogPage({
   };
   const uploadPelicanPhoto = async (file: File, target: Exclude<PelicanProductImageTarget, "both">) => {
     if (!editingProduct) return;
-    const validation = validatePelicanProductImageFile(file);
+    const validation = await preparePelicanProductImageFile(file);
     if (!validation.ok) {
       toast.error(validation.message);
       return;
     }
+    file = validation.file;
     const mutation = target === "catalog" ? uploadCatalogPhoto : target === "designer" ? uploadDesignerPhoto : uploadRoomScenePhoto;
     try {
       let uploadBlob: Blob = file;
@@ -1674,6 +1677,12 @@ function CatalogPage() {
   const handleImageUpload = useCallback(async (skuId: number, file: File) => {
     setUploadingSkuId(skuId);
     try {
+      try {
+        file = await prepareImageUploadFile(file);
+      } catch (error) {
+        toast.error(avifUploadErrorMessage(error));
+        return;
+      }
       const reader = new FileReader();
       const base64 = await new Promise<string>((resolve, reject) => {
         reader.onload = () => {
@@ -2352,6 +2361,12 @@ function DoorStylesPage() {
 
 	  const handleUpload = useCallback(async (file: File) => {
     if (!uploadTarget) return;
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     const reader = new FileReader();
     const base64 = await new Promise<string>((resolve, reject) => {
       reader.onload = () => resolve((reader.result as string).split(",")[1]);
@@ -2710,8 +2725,14 @@ function VendorDoorMeasurementDialog({
 	  };
 	  const handleReferencePhotoUpload = async (file: File) => {
 	    if (!photoUploadType) return;
+	    try {
+	      file = await prepareImageUploadFile(file);
+	    } catch (error) {
+	      toast.error(avifUploadErrorMessage(error));
+	      return;
+	    }
 	    if (!(file.type === "image/jpeg" || file.type === "image/png" || file.type === "image/webp")) {
-	      toast.error("Use a JPG, PNG, or WebP reference image.");
+	      toast.error("Use a JPG, PNG, WebP, or AVIF reference image.");
 	      return;
 	    }
 	    if (file.size > 8 * 1024 * 1024) {
@@ -2856,7 +2877,7 @@ function VendorDoorMeasurementDialog({
               </div>;
             })}
           </div>
-          <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleReferencePhotoUpload(file); event.target.value = ""; }} />
+          <input ref={photoInputRef} type="file" accept={JPEG_PNG_WEBP_AVIF_ACCEPT} className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleReferencePhotoUpload(file); event.target.value = ""; }} />
 	        </section>
 	        <section className="space-y-2 rounded-lg border border-border p-3">
           <h3 className="font-semibold">Photos supplied with a ruler or tape in frame</h3>
@@ -3060,6 +3081,12 @@ function VendorFeaturedStyleEditor({
   const requestUpload = (target: typeof uploadTarget) => { setUploadTarget(target); requestAnimationFrame(() => fileInputRef.current?.click()); };
   const handleUpload = async (file: File) => {
     if (!uploadTarget) return;
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve((reader.result as string).split(",")[1]);
@@ -3945,8 +3972,16 @@ function GalleryPage() {
   }));
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !selectedSku) return;
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked || !selectedSku) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      alert(avifUploadErrorMessage(error));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async () => {
       const base64 = (reader.result as string).split(",")[1];
@@ -3964,7 +3999,6 @@ function GalleryPage() {
       }
     };
     reader.readAsDataURL(file);
-    e.target.value = "";
   };
 
   const handleDelete = async (id: number) => {

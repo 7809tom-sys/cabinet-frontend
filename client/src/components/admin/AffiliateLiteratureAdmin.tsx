@@ -22,6 +22,7 @@ import {
   type LibraryCategory,
 } from "@shared/libraryVisibility";
 import { toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { cleanFilenameTitle, titleFromChosenFile, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
 import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
 import {
@@ -68,19 +69,31 @@ export default function AffiliateLiteratureAdmin({
       setFileError(null);
       return;
     }
-    const problem = literatureChoiceMessage(file);
+    let prepared = file;
+    try {
+      prepared = await prepareImageUploadFile(file);
+    } catch (error) {
+      const message = avifUploadErrorMessage(error);
+      setSelectedFile(null);
+      setFileError(message);
+      toast.error(message);
+      return;
+    }
+    setSelectedFile(prepared);
+    suggestionForRef.current = prepared;
+    const problem = literatureChoiceMessage(prepared);
     setFileError(problem);
     if (problem) toast.error(problem);
     // Picking a file sets the Title from the file, replacing what is in the box
     // (even a typed title). An edit made after the pick, including one typed
     // while the PDF is still being read, is kept.
     const titleAtPick = titleRef.current;
-    const fromFile = await titleFromChosenFile(file, readPdfTitle);
-    if (suggestionForRef.current !== file) return;
+    const fromFile = await titleFromChosenFile(prepared, readPdfTitle);
+    if (suggestionForRef.current !== prepared) return;
     if (titleRef.current !== titleAtPick) return;
     // An unreadable PDF keeps the title in the box; a blank box still gets the
     // cleaned filename so the upload has a title.
-    const suggestion = fromFile ?? (titleAtPick.trim() === "" ? cleanFilenameTitle(file.name) : null);
+    const suggestion = fromFile ?? (titleAtPick.trim() === "" ? cleanFilenameTitle(prepared.name) : null);
     if (suggestion == null) return;
     lastSuggestionRef.current = suggestion;
     titleRef.current = suggestion;
@@ -213,7 +226,16 @@ export default function AffiliateLiteratureAdmin({
       toast.error("Add a title and choose a document first.");
       return;
     }
-    const problem = literatureChoiceMessage(selectedFile);
+    let prepared = selectedFile;
+    try {
+      prepared = await prepareImageUploadFile(selectedFile);
+    } catch (error) {
+      const message = avifUploadErrorMessage(error);
+      setFileError(message);
+      toast.error(message);
+      return;
+    }
+    const problem = literatureChoiceMessage(prepared);
     if (problem) {
       setFileError(problem);
       toast.error(problem);
@@ -222,13 +244,13 @@ export default function AffiliateLiteratureAdmin({
     setPreparing(true);
     setReadPercent(0);
     try {
-      const dataBase64 = await readLiteratureDataUrl(selectedFile, setReadPercent);
+      const dataBase64 = await readLiteratureDataUrl(prepared, setReadPercent);
       upload.mutate({
         title: title.trim(),
         description: description.trim() || null,
         category,
-        filename: selectedFile.name,
-        mimeType: literatureUploadMime(selectedFile),
+        filename: prepared.name,
+        mimeType: literatureUploadMime(prepared),
         dataBase64,
         inAffiliateLibrary,
         reference,
@@ -330,7 +352,7 @@ export default function AffiliateLiteratureAdmin({
             <div className="space-y-1.5">
               <Label htmlFor="affiliate-literature-file">Document</Label>
               <Input id="affiliate-literature-file" ref={fileRef} type="file" accept={LITERATURE_FILE_ACCEPT} className="max-w-full" aria-describedby="affiliate-literature-file-hint" onChange={(event) => void onFileChosen(event.target.files?.[0] ?? null)} />
-              <p id="affiliate-literature-file-hint" className="text-xs text-muted-foreground">PDF, DOCX, XLSX, PPTX, TXT, PNG, JPG, WebP, or MP4 up to 24 MB.</p>
+              <p id="affiliate-literature-file-hint" className="text-xs text-muted-foreground">PDF, DOCX, XLSX, PPTX, TXT, PNG, JPG, WebP, AVIF, or MP4 up to 24 MB.</p>
               {selectedFile ? (
                 <p className="break-all text-xs text-muted-foreground" data-testid="library-selected-file">
                   {literatureSelectionPrefix(selectedFile)}

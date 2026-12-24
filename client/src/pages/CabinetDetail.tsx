@@ -36,6 +36,7 @@ import {
 import { CabinetImage } from "@/components/CabinetImage";
 import { styleDisplayName } from "@/lib/styleDisplayName";
 import { MediaPicker } from "@/components/admin/MediaPicker";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { DrawerLayoutEditor, LayoutSpecBuilder, defaultLayoutSpec } from "@/components/admin/CabinetConfigAdmin";
 import { CUSTOM_CABINET_PROFILES } from "@/lib/customCabinetProfiles";
 import { cabinetTypeLabel, resolveDoorDrawerCounts, cabinetDrawingType } from "@/lib/cabinetGraphics";
@@ -862,10 +863,11 @@ export default function CabinetDetail({ masterCode }: Props) {
     onError: (err) => toast.error(`Save failed: ${err.message}`),
   });
   async function handleScopedImageFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !cabinet?.id) return;
+    const picked = e.target.files?.[0];
+    if (!picked || !cabinet?.id) return;
     setScopedImageUploading(true);
     try {
+      const file = await prepareImageUploadFile(picked);
       const reader = new FileReader();
       const dataUrl = await new Promise<string>((resolve, reject) => {
         reader.onerror = () => reject(new Error("Could not read file"));
@@ -886,7 +888,7 @@ export default function CabinetDetail({ masterCode }: Props) {
         scope: scopedImageScope,
       });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      toast.error(err instanceof Error ? avifUploadErrorMessage(err) : "Upload failed");
     } finally {
       setScopedImageUploading(false);
     }
@@ -913,10 +915,11 @@ export default function CabinetDetail({ masterCode }: Props) {
   }
 
   async function handleImageFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
     setImageUploading(true);
     try {
+      const file = await prepareImageUploadFile(picked);
       const reader = new FileReader();
       const dataUrl = await new Promise<string>((resolve, reject) => {
         reader.onerror = () => reject(new Error("Could not read file"));
@@ -931,7 +934,7 @@ export default function CabinetDetail({ masterCode }: Props) {
       setEditImageUrl(result.url);
       toast.success("Image uploaded — click Save to apply");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      toast.error(err instanceof Error ? avifUploadErrorMessage(err) : "Upload failed");
     } finally {
       setImageUploading(false);
     }

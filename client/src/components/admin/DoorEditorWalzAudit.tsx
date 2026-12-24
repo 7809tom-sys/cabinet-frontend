@@ -45,6 +45,7 @@ import {
   writeProfileImage,
   type WalzCraftProfileImage,
 } from "@shared/walzcraftProfileImage";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 
 /**
  * One comparison card on the door editor. Nothing is selected or applied until the
@@ -288,21 +289,28 @@ export function DoorEditorWalzAudit({
     else writeWizardDoorFinish(style.id ?? patch.renderHex, finishRecord);
   };
 
-  const takeFiles = (files: FileList | null) => {
+  const takeFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const selection = selectFromSelection(Array.from(files), modelNumber);
     if (!selection.file || !selection.picked) {
       setUploadNote(selection.note);
       return;
     }
-    const url = createPreviewUrl(selection.file);
+    let file = selection.file;
+    try {
+      file = await prepareImageUploadFile(selection.file);
+    } catch (error) {
+      setUploadNote(avifUploadErrorMessage(error));
+      return;
+    }
+    const url = createPreviewUrl(file);
     if (url) objectUrls.current.push(url);
     const image = profileImageFromFile(selection.picked, url, { modelNumber: selection.modelNumber, folder: selection.folder });
     setProfileImage(image);
     writeProfileImage(style.id ?? image.fileName, image);
     setLibrary(readProfileImageLibrary());
     onProfileImage?.(image);
-    void persist(selection.file, image);
+    void persist(file, image);
   };
 
   /** Hands the chosen file to the existing media library upload, then keeps the returned URL. */
@@ -545,10 +553,10 @@ export function DoorEditorWalzAudit({
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <input ref={folderRef} type="file" accept="image/*" multiple className="sr-only" data-testid="wizard-folder-input"
             {...{ webkitdirectory: "", directory: "" }}
-            onChange={(event) => { takeFiles(event.target.files); event.target.value = ""; }} />
+            onChange={(event) => { void takeFiles(event.target.files); event.target.value = ""; }} />
           <button type="button" data-testid="wizard-folder-button" onClick={() => folderRef.current?.click()} className="rounded border px-2 py-0.5">Choose folder</button>
           <input ref={filesRef} type="file" accept="image/*" multiple className="sr-only" data-testid="wizard-files-input"
-            onChange={(event) => { takeFiles(event.target.files); event.target.value = ""; }} />
+            onChange={(event) => { void takeFiles(event.target.files); event.target.value = ""; }} />
           <button type="button" data-testid="wizard-files-button" onClick={() => filesRef.current?.click()} className="rounded border px-2 py-0.5">Choose files</button>
           {profileImage && <span data-testid="wizard-profile-in-use">In use: {profileImage.fileName}</span>}
         </div>

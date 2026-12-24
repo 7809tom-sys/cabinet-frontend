@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import {
   applyHomography, homography, laplacianVariance, rectSizeForQuad, readTileSets, saveTileSet, tileQualityNote,
   type Pt, type WoodGrainTile, type WoodGrainTileSet,
@@ -97,7 +98,7 @@ export function WoodGrainTileTool({ styleId, colorName, sceneUrls }: { styleId: 
             {sceneUrls.map((u) => <option key={u} value={u}>{u.split("/").pop()}</option>)}
           </select>
         )}
-        <input type="file" accept="image/*" data-testid="tile-upload" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setImgUrl(URL.createObjectURL(f)); setQuads([]); setPending([]); } }} />
+        <input type="file" accept="image/*" data-testid="tile-upload" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; void prepareImageUploadFile(f).then((prepared) => { setImgUrl(URL.createObjectURL(prepared)); setQuads([]); setPending([]); }).catch((error) => setError(avifUploadErrorMessage(error))); }} />
         <span>Click 4 corners (top-left, top-right, bottom-right, bottom-left) per door/drawer panel · {quads.length}/10 panels{pending.length ? ` · ${pending.length}/4 corners` : ""}</span>
         <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => { setQuads([]); setPending([]); }}>Clear</Button>
         <Button type="button" size="sm" className="h-7 bg-[#244338] text-[#fffdf9]" data-testid="tile-extract" disabled={quads.length < 1} onClick={extract}>Extract tiles</Button>

@@ -5,6 +5,7 @@ import {
   pelicanItemSavePhotos,
   pelicanRoomSceneImageUrl,
   trimmedPelicanPhotoUrl,
+  preparePelicanProductImageFile,
   validatePelicanProductImageFile,
 } from "./pelicanProductImageUpload";
 
@@ -15,9 +16,21 @@ describe("Pelican product image upload", () => {
     expect(validatePelicanProductImageFile({ type: "image/png", size: PELICAN_PRODUCT_IMAGE_MAX_BYTES, name: "slab.png" })).toEqual({ ok: true, contentType: "image/png" });
     expect(validatePelicanProductImageFile({ type: "", size: 1200, name: "slab.webp" })).toEqual({ ok: true, contentType: "image/webp" });
     expect(validatePelicanProductImageFile({ type: "application/octet-stream", size: 1200, name: "slab.jpeg" })).toEqual({ ok: true, contentType: "image/jpeg" });
-    expect(validatePelicanProductImageFile({ type: "image/gif", size: 1200, name: "slab.gif" })).toMatchObject({ ok: false, message: "Use a JPEG, PNG, or WebP photo." });
+    expect(validatePelicanProductImageFile({ type: "image/gif", size: 1200, name: "slab.gif" })).toMatchObject({ ok: false, message: "Use a JPEG, PNG, WebP, or AVIF photo." });
+    expect(validatePelicanProductImageFile({ type: "image/avif", size: 1200, name: "slab.avif" })).toMatchObject({ ok: false, message: "Use a JPEG, PNG, WebP, or AVIF photo." });
+    expect(validatePelicanProductImageFile({ type: "", size: 1200, name: "slab.avif" })).toMatchObject({ ok: false, message: "Use a JPEG, PNG, WebP, or AVIF photo." });
     expect(validatePelicanProductImageFile({ type: "image/png", size: PELICAN_PRODUCT_IMAGE_MAX_BYTES + 1, name: "slab.png" })).toMatchObject({ ok: false, message: "Photos must be 10 MB or smaller." });
     expect(validatePelicanProductImageFile({ type: "image/png", size: 0, name: "slab.png" })).toMatchObject({ ok: false, message: "Choose a photo to upload." });
+  });
+
+  it("leaves a JPEG unchanged and fails AVIF conversion with a clear message when the browser cannot decode it", async () => {
+    const jpeg = new File(["jpeg-bytes"], "slab.jpg", { type: "image/jpeg" });
+    await expect(preparePelicanProductImageFile(jpeg)).resolves.toMatchObject({ ok: true, contentType: "image/jpeg" });
+    const avif = new File(["avif-bytes"], "slab.avif", { type: "" });
+    await expect(preparePelicanProductImageFile(avif)).resolves.toMatchObject({
+      ok: false,
+      message: "This browser could not convert that AVIF photo. Try a JPEG, PNG, or WebP file instead.",
+    });
   });
 
   it("does not send a stored catalog upload back through updateProduct.imageUrl", () => {

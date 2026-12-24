@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { fileToDataUrl } from "@/components/admin/DoorPhotoCorrectButton";
+import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
 
 interface RankedMatch {
   id: number;
@@ -47,10 +48,16 @@ export default function DoorPhotoMatchWidget() {
   });
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    try {
+      file = await prepareImageUploadFile(file);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
+    if (!isLikelyImageUpload(file)) {
       toast.error(t("dpm_choose_image_err"));
       return;
     }

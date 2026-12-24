@@ -3,10 +3,12 @@
  *
  * The admin upload stores an MP4 as `video/mp4`, and a PNG, JPG/JPEG, or WebP
  * as `image/png`, `image/jpeg`, or `image/webp`, even when the browser leaves
- * `file.type` empty or reports `image/jpg`. Affiliates and the admin Open,
- * View, and Play buttons use a short-lived signed URL, never the private
- * storage path.
+ * `file.type` empty or reports `image/jpg`. AVIF is accepted in the picker and
+ * converted to PNG before upload. Affiliates and the admin Open, View, and
+ * Play buttons use a short-lived signed URL, never the private storage path.
  */
+
+import { isAvifUpload } from "./avifUpload";
 
 export const LITERATURE_VIDEO_MIME = "video/mp4";
 export const LITERATURE_PNG_MIME = "image/png";
@@ -15,7 +17,7 @@ export const LITERATURE_WEBP_MIME = "image/webp";
 
 /** Shown when the chosen file is an image this library cannot store. */
 export const LITERATURE_UNSUPPORTED_IMAGE_MESSAGE =
-  "Choose a PNG, JPG, or WebP image. SVG, HEIC, and other image types cannot be added here.";
+  "Choose a PNG, JPG, WebP, or AVIF image. SVG, HEIC, and other image types cannot be added here.";
 
 /** Decoded file limit shared with affiliateLiterature.adminUpload. */
 export const LITERATURE_MAX_BYTES = 24 * 1024 * 1024;
@@ -24,7 +26,7 @@ export const LITERATURE_MAX_BYTES = 24 * 1024 * 1024;
  * Document types stay at the front and MP4 follows them, so existing document
  * and video acceptance is unchanged. PNG, JPG/JPEG, and WebP are added after.
  */
-export const LITERATURE_FILE_ACCEPT = ".pdf,.docx,.xlsx,.pptx,.txt,application/pdf,.mp4,video/mp4,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
+export const LITERATURE_FILE_ACCEPT = ".pdf,.docx,.xlsx,.pptx,.txt,application/pdf,.mp4,video/mp4,.png,.jpg,.jpeg,.webp,.avif,image/png,image/jpeg,image/webp,image/avif";
 
 export function formatLiteratureBytes(value: number): string {
   if (!Number.isFinite(value) || value < 1024) return `${Math.max(0, Math.round(value))} bytes`;
@@ -101,11 +103,12 @@ function literatureExtension(filename?: string | null): string {
 }
 
 const UNSUPPORTED_IMAGE_EXTENSIONS = new Set([
-  ".svg", ".svgz", ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".ico", ".jfif",
+  ".svg", ".svgz", ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff", ".ico", ".jfif",
 ]);
 
 function isUnsupportedLiteratureImage(file: { name: string; type: string }): boolean {
   if (isLiteratureVideo(file.type, file.name) || literatureImageMime(file.type, file.name)) return false;
+  if (isAvifUpload(file)) return false;
   const base = declaredLiteratureMime(file.type);
   if (base.startsWith("image/")) return true;
   return UNSUPPORTED_IMAGE_EXTENSIONS.has(literatureExtension(file.name));
@@ -117,7 +120,7 @@ export function literatureChoiceMessage(file: { name: string; type: string; size
     return "That file is empty. Choose a file between 1 byte and 24 MB.";
   }
   if (file.size > LITERATURE_MAX_BYTES) {
-    return `That file is ${formatLiteratureBytes(file.size)}. Literature files, including PNG, JPG, and WebP images and MP4 videos, must be 24 MB or smaller.`;
+    return `That file is ${formatLiteratureBytes(file.size)}. Literature files, including PNG, JPG, WebP, and AVIF images and MP4 videos, must be 24 MB or smaller.`;
   }
   const type = declaredLiteratureMime(file.type);
   const name = file.name.toLowerCase();

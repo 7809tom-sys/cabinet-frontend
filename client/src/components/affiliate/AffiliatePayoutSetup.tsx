@@ -6,6 +6,7 @@
 import { useState, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,11 +139,18 @@ function IdDocUpload({ docType, label, uploaded, onUploaded }: { docType: DocTyp
   });
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) { toast.error("File must be under 10 MB."); return; }
     if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(file.type)) {
-      toast.error("Please upload a JPG, PNG, WebP, or PDF file."); return;
+      toast.error("Please upload a JPG, PNG, WebP, AVIF, or PDF file."); return;
     }
     const objectUrl = URL.createObjectURL(file);
     setPreview(objectUrl);
@@ -168,7 +176,7 @@ function IdDocUpload({ docType, label, uploaded, onUploaded }: { docType: DocTyp
 
       {showUploadArea && (
         <div>
-          <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={handleFile} />
+          <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,.avif,application/pdf" className="hidden" onChange={handleFile} />
           {preview ? (
             <div className="relative rounded border overflow-hidden h-32">
               <img src={preview} alt="preview" className="w-full h-full object-cover" />

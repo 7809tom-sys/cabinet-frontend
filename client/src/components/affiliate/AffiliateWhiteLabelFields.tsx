@@ -75,11 +75,11 @@ export default function AffiliateWhiteLabelFields({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label>Dark logo</Label>
-          <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload("logoDark", file); }} />
+          <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif,.avif" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload("logoDark", file); }} />
         </div>
         <div>
           <Label>Favicon</Label>
-          <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload("favicon", file); }} />
+          <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif,.avif" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onUpload("favicon", file); }} />
           <p className="mt-1 text-xs text-muted-foreground">512KB maximum.</p>
         </div>
       </div>

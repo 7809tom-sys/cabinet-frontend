@@ -9,6 +9,7 @@ import { PelicanAdminMarkupNote } from "@/components/admin/PelicanAdminMarkupNot
 import { authorizedSurfacePriceBasis } from "@shared/surfacePricing";
 import { buildCatalogRowSave, catalogPriceText, catalogRowSaveBody } from "@/lib/pelicanCatalogRowSave";
 import { isPelicanSinkCatalogRow, measurementDraftForProduct, pelicanSinkSpecSheetUrl, sinkBowlSizeMissing } from "@/lib/pelicanSinkReference";
+import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 import type { PelicanSinkMeasurementDraft } from "@/lib/pelicanSinkMeasurements";
 
 const money = (n: number | null | undefined) => (n == null ? "—" : `$${Number(n).toFixed(2)}`);
@@ -127,12 +128,26 @@ export function PelicanCatalogTableRow({
     setPhotoPreview(null);
   };
 
-  const choosePhoto = (file: File | null) => {
-    setPhotoFile(file);
-    setPhotoPreview((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return file ? URL.createObjectURL(file) : null;
-    });
+  const choosePhoto = async (file: File | null) => {
+    if (!file) {
+      setPhotoFile(null);
+      setPhotoPreview((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return null;
+      });
+      return;
+    }
+    try {
+      const prepared = await prepareImageUploadFile(file);
+      setPhotoFile(prepared);
+      setPhotoPreview((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return URL.createObjectURL(prepared);
+      });
+    } catch (error) {
+      setPhotoFile(null);
+      window.alert(avifUploadErrorMessage(error));
+    }
   };
 
   return (
@@ -162,12 +177,12 @@ export function PelicanCatalogTableRow({
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={JPEG_PNG_WEBP_AVIF_ACCEPT}
               className="hidden"
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 event.target.value = "";
-                choosePhoto(file);
+                void choosePhoto(file);
               }}
             />
             {photoFile && <p className="text-[10px] text-amber-800">Photo selected. It uploads when you save this row.</p>}

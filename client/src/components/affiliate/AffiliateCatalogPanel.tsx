@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { Star, StarOff, Upload, X, Pencil, Check, Store, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
+import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 
 type StyleRow = {
   id: number;
@@ -287,17 +288,24 @@ function StyleCard({
     });
   }
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    let file = picked;
+    try {
+      file = await prepareImageUploadFile(picked);
+    } catch (error) {
+      toast.error(avifUploadErrorMessage(error));
+      return;
+    }
     if (file.size > 8 * 1024 * 1024) { toast.error("Image must be under 8 MB"); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const base64 = (reader.result as string).split(",")[1];
-      uploadScene.mutate({ styleId: style.id, fileBase64: base64, mimeType: file.type });
+      uploadScene.mutate({ styleId: style.id, fileBase64: base64, mimeType: file.type || "image/png" });
     };
     reader.readAsDataURL(file);
-    e.target.value = "";
   }
 
   const roomScene = style.override?.roomSceneUrl;

@@ -94,8 +94,8 @@ describe("admin literature image upload", () => {
     const input = screen.getByLabelText("Document") as HTMLInputElement;
     expect(input.accept).toContain(".pdf,.docx,.xlsx,.pptx,.txt,application/pdf");
     expect(input.accept).toContain(".mp4,video/mp4");
-    expect(input.accept).toContain(".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp");
-    expect(screen.getByText("PDF, DOCX, XLSX, PPTX, TXT, PNG, JPG, WebP, or MP4 up to 24 MB.")).toBeTruthy();
+    expect(input.accept).toContain(".png,.jpg,.jpeg,.webp,.avif,image/png,image/jpeg,image/webp,image/avif");
+    expect(screen.getByText("PDF, DOCX, XLSX, PPTX, TXT, PNG, JPG, WebP, AVIF, or MP4 up to 24 MB.")).toBeTruthy();
   });
 
   it.each([
@@ -135,7 +135,7 @@ describe("admin literature image upload", () => {
   it("rejects SVG and HEIC with a clear message and does not upload them", async () => {
     render(<AffiliateLiteratureAdmin />);
     await chooseFile(new File(["<svg></svg>"], "logo.svg", { type: "image/svg+xml" }));
-    expect(screen.getByTestId("library-file-error").textContent).toMatch(/PNG, JPG, or WebP/);
+    expect(screen.getByTestId("library-file-error").textContent).toMatch(/PNG, JPG, WebP, or AVIF/);
     expect(screen.getByTestId("library-file-error").textContent).toMatch(/SVG/);
     expect(screen.getByTestId("library-file-error").textContent).toMatch(/HEIC/);
     expect((screen.getByRole("button", { name: /add to library/i }) as HTMLButtonElement).disabled).toBe(true);
