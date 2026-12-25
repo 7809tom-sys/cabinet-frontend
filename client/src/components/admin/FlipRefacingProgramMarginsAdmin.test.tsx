@@ -55,13 +55,15 @@ afterEach(() => {
 });
 
 describe("Admin Pricing Margins Refacing Program", () => {
-  it("shows the default 20% Reface margin, Innovation (Eagle) supplier, and 55% New Kitchen RTA markup", () => {
+  it("shows the default 20% Reface margin and Innovation (Eagle) supplier without the New Kitchen RTA markup box", () => {
     render(<FlipRefacingProgramMarginsAdmin />);
     expect(screen.getByText("Refacing Program (Flip My Kitchen)")).toBeTruthy();
     expect(screen.getByTestId("admin-reface-margin-input")).toHaveProperty("value", "20");
     expect(screen.getByTestId("admin-reface-supplier-input")).toHaveProperty("value", "Innovation (Eagle)");
-    expect(screen.getByTestId("admin-new-kitchen-rta-markup").textContent).toContain("55%");
-    expect(screen.getByTestId("admin-new-kitchen-rta-markup").textContent).toMatch(/New Kitchen RTA only/i);
+    expect(screen.getByTestId("admin-reface-material-rates")).toBeTruthy();
+    expect(screen.getByTestId("admin-reface-program-save")).toBeTruthy();
+    expect(screen.queryByTestId("admin-new-kitchen-rta-markup")).toBeNull();
+    expect(screen.queryByText("New Kitchen RTA Homeowner Markup (%)")).toBeNull();
   });
 
   it("updates the Reface margin and supplier and flows them through to Reface quotes", async () => {
