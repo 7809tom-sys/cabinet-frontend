@@ -126,4 +126,38 @@ describe("FlipWallCard upload errors", () => {
     });
     expect(container.querySelector('[data-testid="flip-wall-uploading"]')).toBeNull();
   });
+
+  it("shows \"Detecting layout...\" while automatic detection is in flight", async () => {
+    await act(async () => {
+      root.render(
+        <FlipWallCard
+          wall={wall}
+          photo={{ id: 3, wallId: 7, kind: "wall", width: 10, height: 10 }}
+          onPatch={() => {}}
+          onUpload={async () => {}}
+          detecting
+        />,
+      );
+    });
+    const overlay = container.querySelector('[data-testid="flip-wall-detecting"]');
+    expect(overlay?.textContent).toContain("Detecting layout...");
+    expect(overlay?.getAttribute("role")).toBe("status");
+  });
+
+  it("shows a non-blocking detection warning on the wall card", async () => {
+    await act(async () => {
+      root.render(
+        <FlipWallCard
+          wall={wall}
+          photo={{ id: 3, wallId: 7, kind: "wall", width: 10, height: 10 }}
+          onPatch={() => {}}
+          onUpload={async () => {}}
+          detectWarning="Back wall: automatic detection failed. Network error. Use Detect on the Layout step to try again."
+        />,
+      );
+    });
+    const warning = container.querySelector('[data-testid="flip-wall-detect-warning"]');
+    expect(warning?.textContent).toContain("automatic detection failed");
+    expect(warning?.getAttribute("role")).toBe("status");
+  });
 });

@@ -35,6 +35,7 @@ import type { PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
 import {
   buildFlipDesignerHandoffPayload,
+  detectWallInputWithAda,
   readFlipPhase3Intake,
   writeFlipDesignerHandoff,
   writeFlipPhase3Intake,
@@ -249,6 +250,7 @@ function FlipProjectEditor({
   const deleteWallMutation = trpc.flipMyKitchen.projects.deleteWall.useMutation();
   const uploadPhotoMutation = trpc.flipMyKitchen.projects.uploadPhoto.useMutation();
   const deletePhotoMutation = trpc.flipMyKitchen.projects.deletePhoto.useMutation();
+  const detectWallMutation = trpc.flipMyKitchen.projects.detectWall.useMutation();
   const openDesignerMutation = trpc.flipMyKitchen.projects.openDesigner.useMutation();
 
   const [drafts, setDrafts] = useState<FlipWallDraft[]>([]);
@@ -260,12 +262,20 @@ function FlipProjectEditor({
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [clientAngleByWall, setClientAngleByWall] = useState<Record<number, boolean>>({});
+  const [detectingWallIds, setDetectingWallIds] = useState<Set<number>>(() => new Set());
+  const [detectWarnings, setDetectWarnings] = useState<Record<number, string>>({});
   const loadedProjectRef = useRef<number | null>(null);
   const draftsRef = useRef<FlipWallDraft[]>([]);
   draftsRef.current = drafts;
   const [pickedShape, setPickedShape] = useState<FlipKitchenShape | null>(null);
   const [wallJoints, setWallJoints] = useState<FlipWallJoint[]>([]);
   const [jointsCustomized, setJointsCustomized] = useState(false);
+  const intakeRef = useRef(intake);
+  intakeRef.current = intake;
+  const uploadGenerationRef = useRef(new Map<number, number>());
+  const autoDetectStartedRef = useRef(new Map<number, number>());
+  const autoDetectInFlightRef = useRef(new Set<number>());
+  const pendingAutoDetectRef = useRef(new Map<number, number>());
 
   const projectData = projectQuery.data as unknown as FlipProjectView | undefined;
 
@@ -651,7 +661,98 @@ function FlipProjectEditor({
     }
   }
 
+  function markWallDetecting(wallId: number, detecting: boolean) {
+    setDetectingWallIds((current) => {
+      const next = new Set(current);
+      if (detecting) next.add(wallId);
+      else next.delete(wallId);
+      return next;
+    });
+  }
+
+  function wallLabelFor(wallId: number): string {
+    return draftsRef.current.find((wall) => wall.id === wallId)?.label.trim() || "This wall";
+  }
+
+  function mergeDetectedLengths(result: FlipProjectView | undefined) {
+    if (!result?.walls) return;
+    setDrafts((current) => {
+      let changed = false;
+      const next = current.map((draft) => {
+        if (draft.lengthText.trim()) return draft;
+        const server = result.walls.find((wall) => wall.id === draft.id);
+        if (server?.lengthIn == null || server.lengthIn <= 0) return draft;
+        changed = true;
+        return { ...draft, lengthText: formatInches(server.lengthIn) };
+      });
+      return changed ? next : current;
+    });
+  }
+
+  async function runDetectWall(wallId: number): Promise<FlipProjectView> {
+    const detectInput = detectWallInputWithAda(
+      { projectId, wallId },
+      intakeRef.current,
+    );
+    try {
+      return (await detectWallMutation.mutateAsync(
+        detectInput as unknown as { projectId: number; wallId: number },
+      )) as unknown as FlipProjectView;
+    } catch (detectError) {
+      // Phase 2 detectWall still accepts only projectId + wallId. Retry
+      // without the Phase 3 fields so detection keeps working until the
+      // backend ADA calibration input is deployed.
+      const message = detectError instanceof Error ? detectError.message : "";
+      if (!/unrecognized|invalid|isAda|roomType/i.test(message)) throw detectError;
+      return (await detectWallMutation.mutateAsync({
+        projectId,
+        wallId,
+      })) as unknown as FlipProjectView;
+    }
+  }
+
+  async function autoDetectWall(wallId: number, uploadGeneration: number) {
+    if (autoDetectStartedRef.current.get(wallId) === uploadGeneration) return;
+    if (autoDetectInFlightRef.current.has(wallId)) {
+      pendingAutoDetectRef.current.set(wallId, uploadGeneration);
+      return;
+    }
+    autoDetectStartedRef.current.set(wallId, uploadGeneration);
+    autoDetectInFlightRef.current.add(wallId);
+    markWallDetecting(wallId, true);
+    setDetectWarnings((current) => {
+      if (!(wallId in current)) return current;
+      const next = { ...current };
+      delete next[wallId];
+      return next;
+    });
+    try {
+      const result = await runDetectWall(wallId);
+      mergeDetectedLengths(result);
+      await refreshProject();
+    } catch (detectError) {
+      const detail =
+        detectError instanceof Error ? detectError.message : "The AI could not read this wall.";
+      const warning = `${wallLabelFor(wallId)}: automatic detection failed. ${detail} Use Detect on the Layout step to try again.`;
+      setDetectWarnings((current) => ({ ...current, [wallId]: warning }));
+      toast.warning(warning);
+      await refreshProject().catch(() => undefined);
+    } finally {
+      autoDetectInFlightRef.current.delete(wallId);
+      const pendingGeneration = pendingAutoDetectRef.current.get(wallId);
+      if (pendingGeneration != null && pendingGeneration !== uploadGeneration) {
+        pendingAutoDetectRef.current.delete(wallId);
+        void autoDetectWall(wallId, pendingGeneration);
+      } else {
+        pendingAutoDetectRef.current.delete(wallId);
+        markWallDetecting(wallId, false);
+      }
+    }
+  }
+
   async function uploadPhoto(wallId: number, prepared: PreparedFlipPhoto) {
+    const uploadGeneration = (uploadGenerationRef.current.get(wallId) ?? 0) + 1;
+    uploadGenerationRef.current.set(wallId, uploadGeneration);
     await uploadPhotoMutation.mutateAsync({
       projectId,
       wallId,
@@ -659,6 +760,9 @@ function FlipProjectEditor({
       fileBase64: prepared.fileBase64,
     });
     await refreshProject();
+    // Stay on Capture while the customer is still uploading other walls.
+    // Detection runs in the background for this wall only.
+    void autoDetectWall(wallId, uploadGeneration);
   }
 
   async function deletePhoto(photoId: number) {
@@ -889,6 +993,8 @@ function FlipProjectEditor({
                   detection={serverWallById.get(wall.id)?.detection ?? null}
                   clientAngleShot={Boolean(clientAngleByWall[wall.id])}
                   onClientAngleShot={(angled) => setWallClientAngleShot(wall.id, angled)}
+                  detecting={detectingWallIds.has(wall.id)}
+                  detectWarning={detectWarnings[wall.id] ?? null}
                   onPatch={(patch) => {
                     patchWall(wall.id, patch);
                     if (patch.kind !== undefined) {
@@ -959,6 +1065,8 @@ function FlipProjectEditor({
                     detection={serverWallById.get(wall.id)?.detection ?? null}
                     clientAngleShot={Boolean(clientAngleByWall[wall.id])}
                     onClientAngleShot={(angled) => setWallClientAngleShot(wall.id, angled)}
+                    detecting={detectingWallIds.has(wall.id)}
+                    detectWarning={detectWarnings[wall.id] ?? null}
                     onPatch={(patch) => {
                       patchWall(wall.id, patch);
                       if (patch.kind !== undefined) {
