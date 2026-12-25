@@ -242,6 +242,7 @@ import {
   type SmallGapFillerOpportunity,
   type SmallGapFillerPlacementMode,
 } from "@/lib/smallGapFiller";
+import { addMissingFillersAutomatically, autoMissingFillersToast } from "@/lib/autoMissingFillers";
 import { buildRemoteDesignSessionUrl } from "@/lib/designShare";
 import { availableLs3612ShelfReplacementChoices, isUnpricedLs3612 } from "@/lib/ls3612Replacement";
 import { applyAutomaticSinkBaseSubstitutions, applyInventorySuggestion, sinkBaseNominalWidth, type InventorySuggestion } from "@/lib/inventoryAlternatives";
@@ -11383,24 +11384,31 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    justPlacedRef.current = true;
 	    toast.success(`${verifiedChoice.masterCode} is centered above WSC30 for the ${formatInches(placedHeight(spice) + dimensions.height)} spice stack.`);
 	  }, [openings, room, spiceStackPrompt]);
-  // Manual filler from the palette/toolbar: drop a real orderable filler/scribe
-  // of a chosen width as a normal movable item (NOT auto-placed). Uses the same
-  // makeFiller spec as the auto-fill engine so it carries a code + width and
-  // shows on the build sheet. Default 3" — the most common scribe width.
+  // "Add filler automatically" (Tom, Dec 24 2026): scan every wall of the current plan and seat
+  // every missing filler the standing Auto Design filler rules call for (corner-cabinet gaps,
+  // dead 90-degree corner 3" fillers, wall-side door / fridge fillers, filler-sized seams), never
+  // beside a range or microwave and never on an exposed open end. See lib/autoMissingFillers.
   const addManualFiller = useCallback(() => {
     if (layoutLocked) { toast.info(t("dt_t_unlock_filler")); return; }
-    const raw = window.prompt(t("dt_prompt_filler_width"), "3");
-    if (raw == null) return;
-    const w = Math.round(parseFloat(raw) * 10) / 10;
-    if (!Number.isFinite(w) || w <= 0) { toast.error(t("dt_t_filler_gt0")); return; }
-    if (w > 6) { toast.error(t("dt_toast_filler_wide")); return; }
-    const placement: DesignCabinet["placement"] = roomType === "closet" ? "base" : "base";
-    const fillerDef = makeFiller(w, placement);
-    addCabinet(fillerDef);
-    toast.success(t("dt_toast_added_filler", { w }));
-  }, [layoutLocked, roomType, addCabinet]);
+    setMoreSheetOpen(false);
+    const current = placedRef.current;
+    const result = addMissingFillersAutomatically({
+      placed: current,
+      room,
+      openings,
+      catalogFillers,
+      styleId: styleIdRef.current ?? null,
+      makeUid,
+      deletedFillers: room.deletedFillerSuppressions ?? [],
+    });
+    if (result.added.length === 0) { toast.info(autoMissingFillersToast(0)); return; }
+    placedRef.current = result.placed;
+    setPlaced(() => result.placed);
+    setFillerInsertionTransition({ uids: result.added.map((filler) => filler.uid), key: Date.now() });
+    toast.success(autoMissingFillersToast(result.added.length));
+  }, [layoutLocked, room, openings, catalogFillers, t]);
 
-	  const addFromInteractive3d = useCallback((item: InteractiveRoomCatalogItem, dropTarget?: ThreeDWallDropTarget, freehand = false) => {
+  const addFromInteractive3d = useCallback((item: InteractiveRoomCatalogItem, dropTarget?: ThreeDWallDropTarget, freehand = false) => {
 	    const addAtDropTarget = (cabinet: DesignCabinet, forceAccessory = false) => {
 	      // Island mode is an explicit placement target, not merely a view. Do not
 	      // allow a 3D catalog click or drag to fall through to an outer wall while
