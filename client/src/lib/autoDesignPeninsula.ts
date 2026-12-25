@@ -56,6 +56,13 @@ export type AutoDesignPeninsulaRequest = {
   wall?: AutoDesignPeninsulaWall | null;
   /** Inches from that wall's start corner (top corner of a side wall, left corner of top/bottom) to the peninsula. */
   fromCornerIn?: number | null;
+  /** AD-90 (Tom, Dec 24 2026): "Do you want your peninsula raised?" The raised bar top sits on the
+   * room-facing side opposite the doors/drawers, so the room does not see the sink or dishwasher. */
+  raised?: boolean | null;
+  /** Corner style picked in the intake; null lets the line's lazy Susan / easy reach go first. */
+  cornerPreference?: "blind" | "lazy-susan" | null;
+  /** Where the sink base starts on the peninsula, inches from the parent wall (past the corner cabinet). */
+  sinkStartIn?: number | null;
 };
 
 export type AutoDesignPeninsulaSummary = {
@@ -75,6 +82,10 @@ export type AutoDesignPeninsulaSummary = {
   attachStart?: number;
   attachEnd?: number;
   endClearIn?: number;
+  /** Corner base cabinet seated where the wall run turns into the peninsula. */
+  cornerSku?: string | null;
+  /** Raised breakfast-bar peninsula (bar top on the side opposite the doors/drawers). */
+  raisedBar?: boolean;
 };
 
 export function autoDesignPeninsulaAttachment(room: RoomData, side: AutoDesignPeninsulaSide): {
@@ -266,6 +277,30 @@ function placeOnRun(
   return { placed: accepted.placed, width };
 }
 
+/**
+ * AD-90: the corner base for the wall-to-peninsula junction. Lazy Susan / easy reach first (the
+ * usual corner), then diagonal, then blind; a blind-corner preference turns that order around.
+ */
+export function pickPeninsulaJunctionCorner(
+  catalog: readonly DesignCabinet[],
+  preference: "blind" | "lazy-susan" | null,
+): DesignCabinet | null {
+  const rows = catalog.filter((row) => (row.placement ?? "base") === "base"
+    && /^(?:ERB|BER|LSB|LS\d|BBC|BLB|BCB|DCB)/i.test(row.masterCode)
+    && dim(row.height, 34.5) >= 30);
+  const family = (row: DesignCabinet) => /^BBC|^BLB|^BCB/i.test(row.masterCode) ? "blind" : /^DCB/i.test(row.masterCode) ? "diagonal" : "lazy-susan";
+  // The peninsula band is 24" deep (the attachment span). A lazy Susan / diagonal corner is a 36" x 36"
+  // square in plan, so it would stick 12" out of that band into the parent wall run before the turn or
+  // into the seating side. The blind corner base is 36" x 24", turns the run, and stays in the band.
+  void preference;
+  const order = ["blind", "lazy-susan", "diagonal"];
+  for (const want of order) {
+    const hit = rows.filter((row) => family(row) === want).sort((a, b) => Math.abs(dim(a.width, 36) - 36) - Math.abs(dim(b.width, 36) - 36))[0];
+    if (hit) return hit;
+  }
+  return null;
+}
+
 export function buildAutoDesignPeninsula(input: {
   request: AutoDesignPeninsulaRequest;
   room: RoomData;
@@ -323,6 +358,7 @@ export function buildAutoDesignPeninsula(input: {
     height: 34.5,
     cabinetSide: attachment.cabinetSide,
     countertopSeatingOverhang: AUTO_DESIGN_PENINSULA_OVERHANG_IN,
+    ...(input.request.raised === true ? { countertopRaisedBar: true } : {}),
     label: wallPlan ? `Peninsula · ${wallPlan.parentWall} wall` : `Peninsula · ${side}`,
     // Auto Design stops the parent wall run at the turn, so the designer must not
     // re-cut that wall to whichever side happens to be longer.
@@ -357,6 +393,7 @@ export function buildAutoDesignPeninsula(input: {
   const applianceSpans: Array<[number, number]> = [];
   let applianceSku: string | null = null;
   let angleSku: string | null = null;
+  let cornerSku: string | null = null;
 
   const occupy = (start: number, width: number) => blocked.push([start, start + width]);
   const place = (along: number, source: DesignCabinet, placement: PlacedCabinet["placement"] = source.placement === "tall" ? "tall" : "base") => {
@@ -409,10 +446,14 @@ export function buildAutoDesignPeninsula(input: {
     if (wallSink) working = working.filter((item) => item.uid !== wallSink.uid);
     if (dishwasher) working = working.filter((item) => item.uid !== dishwasher.uid);
     if (sinkSource) {
-      const width = place(length / 2 - 18, sinkSource);
+      const askedSink = input.request.sinkStartIn;
+      const sinkAt = askedSink != null && Number.isFinite(Number(askedSink))
+        ? Math.max(0, Math.min(length - 36, Number(askedSink)))
+        : wallPlan ? 36 : length / 2 - 18;
+      const width = place(sinkAt, sinkSource);
       if (width != null) {
         applianceSku = sinkSource.masterCode;
-        applianceSpans.push([length / 2 - 18, length / 2 - 18 + width]);
+        applianceSpans.push([sinkAt, sinkAt + width]);
       }
       const sinkCabinet = working.find((item) => item.masterCode === sinkSource.masterCode && item.wallId === primary.id);
       if (sinkCabinet && width != null) {
@@ -421,7 +462,12 @@ export function buildAutoDesignPeninsula(input: {
       }
     }
     const dw = catalog.find((row) => /^DW-24$/i.test(row.masterCode));
-    if (dw) place(length / 2 + 18, { ...dw, placement: "appliance" }, "appliance");
+    if (dw) {
+      const sinkSpan = applianceSpans[applianceSpans.length - 1];
+      const dwAt = sinkSpan ? sinkSpan[1] : length / 2 + 18;
+      if (dwAt + 24 <= length + 0.01) place(dwAt, { ...dw, placement: "appliance" }, "appliance");
+      else if (sinkSpan && sinkSpan[0] - 24 >= -0.01) place(sinkSpan[0] - 24, { ...dw, placement: "appliance" }, "appliance");
+    }
   }
 
   if (appliance === "cooktop" || appliance === "grill") {
@@ -456,6 +502,26 @@ export function buildAutoDesignPeninsula(input: {
   }
 
   const covered = (at: number) => blocked.some(([start, end]) => at >= start - 0.1 && at < end - 0.1);
+  // AD-90 (Tom, Dec 24 2026): "it should be like a corner cabinet going into the peninsula."
+  // Seat a real corner base where the parent wall run turns into the peninsula, on the cabinet
+  // (door/drawer) side only, and start the straight peninsula bases past it.
+  if (wallPlan && appliance !== "oven" && appliance !== "double-oven") {
+    const corner = pickPeninsulaJunctionCorner(catalog, input.request.cornerPreference ?? null);
+    if (corner && !covered(0)) {
+      const cornerWidth = dim(corner.width, 36);
+      if (cornerWidth <= length - 9 + 0.01 && place(0, { ...corner, placement: "base" } as DesignCabinet, "base") != null) {
+        cornerSku = corner.masterCode;
+        const seatedCorner = working.find((item) => item.wallId === primary.id && item.masterCode === corner.masterCode);
+        if (seatedCorner && !seatedCorner.cornerType) {
+          const kind = /blind/i.test(`${corner.masterCode} ${corner.description ?? ""} ${corner.subCategory ?? ""}`) || /^BBC/i.test(corner.masterCode)
+            ? "blind-corner"
+            : /diagonal/i.test(`${corner.description ?? ""} ${corner.subCategory ?? ""}`) ? "diagonal" : "lazy-susan";
+          working = working.map((item) => (item.uid === seatedCorner.uid ? { ...item, cornerType: kind } as PlacedCabinet : item));
+        }
+        notes.push(`${corner.masterCode} corner base cabinet turns the ${wallPlan.parentWall} wall run into the peninsula; the peninsula bases start past it.`);
+      }
+    }
+  }
   let along = 0;
   while (along < length - 9) {
     if (covered(along)) { along += 3; continue; }
@@ -488,8 +554,12 @@ export function buildAutoDesignPeninsula(input: {
   const geometry = peninsulaRunEndpoints(primary, room);
   const tangent = { x: Math.cos(geometry.radians), y: Math.sin(geometry.radians) };
   const leftNormal = { x: -tangent.y, y: tangent.x };
-  const face = attachment.cabinetSide === "left" ? leftNormal : { x: -leftNormal.x, y: -leftNormal.y };
-  const stoolOut = CABINET_DEPTH_IN + AUTO_DESIGN_PENINSULA_OVERHANG_IN - STOOL_DIAMETER_IN / 2;
+  const cabinetFace = attachment.cabinetSide === "left" ? leftNormal : { x: -leftNormal.x, y: -leftNormal.y };
+  // AD-90 (Tom, Dec 24 2026): the cabinet backs sit on the run line and the doors/drawers face
+  // `cabinetFace`. The 12" seating overhang and the stools go on the OPPOSITE side, behind the backs.
+  const face = { x: -cabinetFace.x, y: -cabinetFace.y };
+  // Behind the run line: the stool edge sits about 2" into the 12" overhang.
+  const stoolOut = AUTO_DESIGN_PENINSULA_OVERHANG_IN - STOOL_DIAMETER_IN / 2 + 2;
   for (let center = 12; center <= stoolSpan - 6; center += AUTO_DESIGN_STOOL_SPACING_IN) {
     if (blockedStool(center)) continue;
     const x = geometry.start.x + tangent.x * center + face.x * stoolOut - STOOL_DIAMETER_IN / 2;
@@ -535,6 +605,8 @@ export function buildAutoDesignPeninsula(input: {
       stoolCount: furniture.length,
       overhangIn: AUTO_DESIGN_PENINSULA_OVERHANG_IN,
       panelCodes,
+      cornerSku,
+      raisedBar: input.request.raised === true,
       ...(wallPlan ? {
         parentWall: wallPlan.parentWall,
         fromCornerIn: wallPlan.fromCornerIn,

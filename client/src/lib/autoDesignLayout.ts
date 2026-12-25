@@ -1056,6 +1056,9 @@ function runAutoDesignLayoutOnce(rawArgs: {
         // Intake "Left wall" / "Right wall" (and top/bottom) mean that real wall.
         wall: intakePeninsulaWall,
         fromCornerIn: input.intake.peninsulaFromCornerIn ?? null,
+        raised: input.intake.peninsulaRaised === true,
+        cornerPreference: hasPreference(input.intake, "blind-corner") ? "blind" : hasPreference(input.intake, "lazy-susan") ? "lazy-susan" : null,
+        sinkStartIn: input.intake.peninsulaSinkCenterIn != null ? input.intake.peninsulaSinkCenterIn - 18 : null,
       }
       : null);
   // Only reserve the parent wall when even an empty opposite side leaves room for a
@@ -2597,7 +2600,8 @@ function runAutoDesignLayoutOnce(rawArgs: {
       room,
       placed: working,
       sinks,
-      catalog: [...args.baseCatalog, ...args.wallCatalog],
+      // AD-90: the dishwasher (DW-24) lives in the appliance palette, so a peninsula sink can get its dishwasher beside it.
+      catalog: [...args.baseCatalog, ...args.wallCatalog, ...args.appliancePalette.filter((item) => item.masterCode === "DW-24")],
       endPanels: args.refrigeratorEndPanels,
       styleId: args.styleId,
       makeUid,
@@ -3340,8 +3344,14 @@ function runAutoDesignLayoutOnce(rawArgs: {
   // square empty; each leg is pulled back to 27″ and gets the line's own 3″ base filler.
   let deadCornerChanged = false;
   {
+    // AD-90 (Tom, Dec 24 2026): the guard must know the Auto Design peninsula runs. Without them
+    // cabinetWall cannot resolve "auto-peninsula" and reads the wall-end peninsula cabinet as a
+    // bottom/right-wall cabinet, then shrinks and shoves it into that wall's corner.
+    const deadCornerRoom: RoomData = peninsulaRuns.length > 0
+      ? { ...room, peninsulaRuns: [...(room.peninsulaRuns ?? []).filter((entry) => !peninsulaRuns.some((run) => run.id === entry.id)), ...peninsulaRuns] }
+      : room;
     const deadCorner = enforceDeadCornerGuard({
-      placed: working, room, runWalls, baseCatalog: [...stage.straightBaseCatalog, ...stage.drawerBaseCatalog, ...args.baseCatalog] as never,
+      placed: working, room: deadCornerRoom, runWalls, baseCatalog: [...stage.straightBaseCatalog, ...stage.drawerBaseCatalog, ...args.baseCatalog] as never,
       catalogFillers, makeUid, styleId: args.styleId, wallLabelOf: (wallId) => wallNames[wallId] ?? null,
     });
     working = deadCorner.placed;
