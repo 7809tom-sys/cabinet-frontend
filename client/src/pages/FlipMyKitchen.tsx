@@ -261,9 +261,11 @@ function FlipProjectEditor({
     return map;
   }, [drafts]);
 
+  // Walls without a photo are skipped automatically; they never need attention.
   const needsAttention = (wall: FlipWallDraft) => {
+    if (!photoByWall.has(wall.id)) return false;
     const length = parsedById.get(wall.id);
-    return !photoByWall.has(wall.id) || length == null || length <= 0 || !wall.tapeConfirmed;
+    return length == null || length <= 0;
   };
 
   const checkDrafts = useMemo(
@@ -274,19 +276,30 @@ function FlipProjectEditor({
   const dimensionWalls = useMemo(() => flipRoomDimensionWalls(drafts), [drafts]);
   const width = dimensionWalls.widthWall ? parsedById.get(dimensionWalls.widthWall.id) ?? null : null;
   const depth = dimensionWalls.depthWall ? parsedById.get(dimensionWalls.depthWall.id) ?? null : null;
-  const missingPhotoWalls = drafts.filter((wall) => !photoByWall.has(wall.id));
-  const missingTapeWalls = drafts.filter((wall) => {
+  // Empty walls (no photo) are bypassed everywhere; only photographed walls count.
+  const wallsWithPhotos = drafts.filter((wall) => photoByWall.has(wall.id));
+  const emptyWalls = drafts.filter((wall) => !photoByWall.has(wall.id));
+  const hasPositiveLength = (wall: FlipWallDraft) => {
     const length = parsedById.get(wall.id);
-    return length == null || length <= 0 || !wall.tapeConfirmed;
-  });
-  const canOpen =
-    drafts.length >= 2 &&
-    missingPhotoWalls.length === 0 &&
-    missingTapeWalls.length === 0 &&
-    width != null &&
-    width > 0 &&
-    depth != null &&
-    depth > 0;
+    return length != null && length > 0;
+  };
+  // Tape confirmation is optional: a photographed wall is ready once it has a
+  // positive length (typed by the customer or auto-filled by the photo estimator).
+  const photographedWallsMissingLength = wallsWithPhotos.filter((wall) => !hasPositiveLength(wall));
+  const canOpen = wallsWithPhotos.length >= 1 && photographedWallsMissingLength.length === 0;
+  // Room outline: when only one axis has a known length, fall back to 120 in for the other.
+  const photographedLengths = wallsWithPhotos.filter(hasPositiveLength).map((wall) => parsedById.get(wall.id) as number);
+  const sketchWidth =
+    width != null && width > 0
+      ? width
+      : canOpen
+        ? photographedLengths[0] ?? 120
+        : null;
+  const sketchDepth = depth != null && depth > 0 ? depth : canOpen ? 120 : null;
+  const skippedWallsNote =
+    wallsWithPhotos.length > 0 && emptyWalls.length > 0
+      ? `${emptyWalls.length} wall(s) without photos will be skipped automatically — no need to delete them.`
+      : null;
 
   const mismatchWarnings = useMemo(() => {
     const warnings: string[] = [];
@@ -417,9 +430,9 @@ function FlipProjectEditor({
 
   async function openDesigner() {
     if (!canOpen) {
-      const message = !missingPhotoWalls.length && !missingTapeWalls.length
-        ? "Enter a back-wall length and a side-wall length before opening the designer."
-        : "Add every photo and tape-confirmed wall measurement before opening the designer.";
+      const message = wallsWithPhotos.length === 0
+        ? "Add a photo to at least one wall before opening the designer."
+        : "Run 3. Layout to auto-estimate wall lengths from your photos, or type a measurement.";
       setError(message);
       toast.error(message);
       return;
@@ -576,6 +589,11 @@ function FlipProjectEditor({
               Add wall
             </Button>
           </div>
+          {skippedWallsNote && (
+            <p className="mt-4 rounded-md border bg-muted/40 p-2 text-xs leading-5 text-muted-foreground" data-testid="flip-skipped-walls-note">
+              {skippedWallsNote}
+            </p>
+          )}
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {drafts.map((wall) => {
               const photo = photoByWall.get(wall.id);
@@ -654,7 +672,7 @@ function FlipProjectEditor({
                 <CardTitle className="font-serif text-xl">Room outline</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <FlipRoomSketch widthIn={width} depthIn={depth} />
+                <FlipRoomSketch widthIn={sketchWidth} depthIn={sketchDepth} />
                 <p className="text-xs leading-5 text-muted-foreground">
                   This test build opens a clean room using the back-wall width and side-wall depth.
                   Step 3 reads the photos into a layout you can correct; catalog cabinets and pricing come in the next phase.
@@ -667,24 +685,30 @@ function FlipProjectEditor({
                 <CardTitle className="font-serif text-xl">Before you open the designer</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {missingPhotoWalls.length > 0 && (
+                {wallsWithPhotos.length === 0 && (
                   <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950">
-                    Add a photo for: {missingPhotoWalls.map((wall) => wall.label || "Wall").join(", ")}.
+                    Add a photo to at least one wall.
                   </p>
                 )}
-                {missingTapeWalls.length > 0 && (
-                  <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950">
-                    Tape-measure and confirm: {missingTapeWalls.map((wall) => wall.label || "Wall").join(", ")}.
+                {skippedWallsNote && (
+                  <p className="rounded-md border bg-muted/40 p-2 text-xs leading-5 text-muted-foreground" data-testid="flip-skipped-walls-note">
+                    {skippedWallsNote}
+                  </p>
+                )}
+                {wallsWithPhotos.length > 0 && photographedWallsMissingLength.length > 0 && (
+                  <p className="rounded-md border border-sky-200 bg-sky-50 p-2 text-xs leading-5 text-sky-950" data-testid="flip-missing-length-note">
+                    Run 3. Layout to auto-estimate wall lengths from your photos, or type a measurement.
+                    {" "}Still missing a length: {photographedWallsMissingLength.map((wall) => wall.label || "Wall").join(", ")}.
                   </p>
                 )}
                 {canOpen ? (
                   <p className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-xs leading-5 text-emerald-900">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    Every wall has a photo and a tape-confirmed measurement.
+                    Every wall with a photo has a length. Tape confirmation is optional.
                   </p>
                 ) : (
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Finish the items above to unlock the designer.
+                    Walls without photos are skipped automatically.
                   </p>
                 )}
                 {projectData.project.designId != null && (
@@ -700,9 +724,22 @@ function FlipProjectEditor({
                   My Kitchen for the New Cabinets phase.
                 </p>
                 <div className="flex flex-col gap-2">
+                  {wallsWithPhotos.length > 0 && (
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={goToLayout}
+                      disabled={saveMutation.isPending}
+                      data-testid="flip-continue-layout"
+                    >
+                      Continue to 3. Layout
+                      <ChevronRight className="ml-1.5 h-4 w-4" />
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     size="lg"
+                    variant={wallsWithPhotos.length > 0 ? "outline" : "default"}
                     onClick={openDesigner}
                     disabled={!canOpen || opening || saveMutation.isPending}
                     data-testid="flip-open-designer"

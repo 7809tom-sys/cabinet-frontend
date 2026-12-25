@@ -75,13 +75,9 @@ const TYPICAL_WIDTH_RANGES: Partial<Record<FlipItemKind, { min: number; max: num
   sink: { min: 12, max: 48 },
 };
 
-function wallIsReady(wall: FlipServerWall): boolean {
-  return (
-    wall.photos.some((photo) => photo.kind === "wall") &&
-    wall.lengthIn != null &&
-    wall.lengthIn > 0 &&
-    wall.tapeConfirmed
-  );
+/** A wall can be detected as soon as it has a wall photo. Tape confirmation is optional and can come later. */
+function wallHasPhoto(wall: FlipServerWall): boolean {
+  return wall.photos.some((photo) => photo.kind === "wall");
 }
 
 function parseDraftNumber(text: string): number | null {
@@ -139,9 +135,9 @@ export function FlipLayoutStage({
 
   const busy = detecting || saving != null;
   const walls = projectData.walls;
-  const notReadyWalls = walls.filter((wall) => !wallIsReady(wall));
-  const allReady = walls.length > 0 && notReadyWalls.length === 0;
-  const missingDetectionWalls = walls.filter(
+  // Only walls that actually have a photo take part in detection; empty walls never block it.
+  const detectableWalls = walls.filter(wallHasPhoto);
+  const missingDetectionWalls = detectableWalls.filter(
     (wall) => wall.detection?.status !== "complete",
   );
 
@@ -472,12 +468,12 @@ export function FlipLayoutStage({
   }
 
   function detectMissingWalls() {
-    if (!allReady || busy) return;
+    if (busy || missingDetectionWalls.length === 0) return;
     void runDetection(missingDetectionWalls);
   }
 
   function redetectWall(wall: FlipServerWall) {
-    if (!allReady || busy) return;
+    if (busy || !wallHasPhoto(wall)) return;
     if (wall.detection?.status === "complete") {
       const confirmed = window.confirm(
         `Detect ${wall.label} again? This replaces the current detected items and any unsaved corrections on this wall.`,
@@ -489,6 +485,7 @@ export function FlipLayoutStage({
 
   const selectedWall =
     walls.find((wall) => wall.id === selectedWallId) ?? walls[0] ?? null;
+  const selectedWallHasPhoto = selectedWall != null && wallHasPhoto(selectedWall);
   const selectedDetection = selectedWall?.detection ?? null;
   const selectedItems = selectedWall ? wallDraftItems(selectedWall) : [];
   const selectedPreviewItems = useMemo(
@@ -621,7 +618,7 @@ export function FlipLayoutStage({
   }, [selectedItems, selectedWallLength, displayCeiling]);
 
   const totalDirty = dirtyWalls.size;
-  const allDetected = walls.length > 0 && missingDetectionWalls.length === 0;
+  const allDetected = detectableWalls.length > 0 && missingDetectionWalls.length === 0;
   const staleWalls = walls.filter((wall) => wall.detection?.stale).length;
   const ceilingSourceLabel =
     projectCeiling != null
@@ -680,7 +677,7 @@ export function FlipLayoutStage({
               <Button
                 type="button"
                 onClick={detectMissingWalls}
-                disabled={busy || !allReady || missingDetectionWalls.length === 0}
+                disabled={busy || missingDetectionWalls.length === 0}
                 data-testid="flip-detect-layout"
               >
                 {busy ? (
@@ -688,7 +685,7 @@ export function FlipLayoutStage({
                 ) : (
                   <Sparkles className="mr-2 h-4 w-4" />
                 )}
-                {missingDetectionWalls.length === walls.length
+                {missingDetectionWalls.length === detectableWalls.length
                   ? "Detect layout from photos"
                   : `Detect remaining walls (${missingDetectionWalls.length})`}
               </Button>
@@ -705,19 +702,16 @@ export function FlipLayoutStage({
               {detectProgress.total})…
             </div>
           )}
-          {!allReady && (
+          {detectableWalls.length === 0 && (
             <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950">
-              Finish one photo and one tape-confirmed length for every wall in step 1
-              before running detection.{" "}
-              {notReadyWalls.map((wall) => wall.label).join(", ")} still needs
-              attention.
+              Upload a photo for at least one wall on Step 1 before running detection.
             </p>
           )}
-          {allReady && allDetected && (
+          {allDetected && (
             <p className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-xs leading-5 text-emerald-900">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              All {walls.length} wall{walls.length === 1 ? "" : "s"} have a detected
-              layout. Select a wall to review it, or use “Detect again” on a wall to
+              All {detectableWalls.length} wall{detectableWalls.length === 1 ? "" : "s"} with a
+              photo {detectableWalls.length === 1 ? "has" : "have"} a detected layout. Select a wall to review it, or use “Detect again” on a wall to
               refresh it.
             </p>
           )}
@@ -802,7 +796,7 @@ export function FlipLayoutStage({
               variant="outline"
               size="sm"
               onClick={() => redetectWall(selectedWall)}
-              disabled={busy || !allReady}
+              disabled={busy || !selectedWallHasPhoto}
               data-testid="flip-redetect-wall"
             >
               <RefreshCw className="mr-1.5 h-4 w-4" />
@@ -1123,7 +1117,7 @@ export function FlipLayoutStage({
             <Button
               type="button"
               onClick={() => redetectWall(selectedWall)}
-              disabled={busy || !allReady}
+              disabled={busy || !selectedWallHasPhoto}
               data-testid="flip-detect-selected-wall"
             >
               <RefreshCw className="mr-1.5 h-4 w-4" />
@@ -1138,14 +1132,14 @@ export function FlipLayoutStage({
           <CardContent className="space-y-3 p-4">
             <p className="font-semibold">{selectedWall.label} has not been detected yet</p>
             <p className="text-sm text-muted-foreground">
-              {allReady
-                ? "Run detection for this wall, or use “Detect layout from photos” above to read every wall."
-                : "Finish the photo and tape-confirmed measurement for every wall before running detection."}
+              {selectedWallHasPhoto
+                ? "Run detection for this wall, or use “Detect layout from photos” above to read every wall with a photo. You can add or confirm tape measurements anytime after."
+                : "Upload a photo for this wall on Step 1 before running detection."}
             </p>
             <Button
               type="button"
               onClick={() => redetectWall(selectedWall)}
-              disabled={busy || !allReady}
+              disabled={busy || !selectedWallHasPhoto}
               data-testid="flip-detect-selected-wall"
             >
               <Sparkles className="mr-1.5 h-4 w-4" />
