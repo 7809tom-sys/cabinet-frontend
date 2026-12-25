@@ -138,6 +138,12 @@ export interface FeeStackInput {
   isAffiliateOrder?: boolean;
   /** The affiliate's actual cabinet cost in cents. Required to assess any fee. */
   affiliateCostCents?: number;
+  /**
+   * Internal cabinetry base cost in cents, before the affiliate markup.
+   * Optional for backward compatibility with callers that only know the
+   * marked-up affiliate cabinet cost.
+   */
+  baseCostCents?: number;
 }
 
 export interface FeeStack {
@@ -145,6 +151,10 @@ export interface FeeStack {
   freightCents: number;
   /** Customer merchandise + freight; does not include affiliate-only fees. */
   customerTotalCents: number;
+  /** Internal cabinetry base cost before the affiliate markup. */
+  baseCostCents: number;
+  /** Affiliate markup in cents (affiliate cost − base cost). */
+  affiliateMarkupCents: number;
   /** Actual affiliate cabinet cost supplied for the affiliate invoice. */
   affiliateCostCents: number;
   /** 1% of affiliate cost; zero for a customer/direct order. */
@@ -161,6 +171,56 @@ export interface FeeStack {
   affiliateTotalCostCents: number;
   /** Final customer checkout amount before tax: merchandise + freight only. */
   totalCents: number;
+}
+
+/**
+ * Split an affiliate cabinet cost into internal base + markup for invoice
+ * display. Fee math never uses these display fields.
+ */
+function resolveAffiliateInvoiceBase(args: {
+  isAffiliateCostInvoice: boolean;
+  affiliateCostCents: number;
+  suppliedBaseCostCents?: number;
+  affiliateMarkupBps: number;
+}): { baseCostCents: number; affiliateMarkupCents: number } {
+  if (!args.isAffiliateCostInvoice) {
+    return { baseCostCents: 0, affiliateMarkupCents: 0 };
+  }
+
+  if (args.suppliedBaseCostCents != null && Number.isFinite(args.suppliedBaseCostCents)) {
+    const baseCostCents = Math.max(0, roundCents(args.suppliedBaseCostCents));
+    return {
+      baseCostCents,
+      affiliateMarkupCents: Math.max(0, args.affiliateCostCents - baseCostCents),
+    };
+  }
+
+  if (args.affiliateMarkupBps > 0 && args.affiliateCostCents > 0) {
+    const baseCostCents = deriveBaseCostFromAffiliateCost(args.affiliateCostCents, args.affiliateMarkupBps);
+    return {
+      baseCostCents,
+      affiliateMarkupCents: Math.max(0, args.affiliateCostCents - baseCostCents),
+    };
+  }
+
+  return { baseCostCents: args.affiliateCostCents, affiliateMarkupCents: 0 };
+}
+
+/** Reverse `base + applyBps(base, markupBps)` so omitted base costs still display. */
+function deriveBaseCostFromAffiliateCost(affiliateCostCents: number, affiliateMarkupBps: number): number {
+  const guess = Math.max(
+    0,
+    roundCents((affiliateCostCents * BPS_DIVISOR) / (BPS_DIVISOR + affiliateMarkupBps)),
+  );
+  for (let delta = 0; delta <= 2; delta += 1) {
+    for (const candidate of [guess - delta, guess + delta]) {
+      if (candidate < 0) continue;
+      if (candidate + applyBps(candidate, affiliateMarkupBps) === affiliateCostCents) {
+        return candidate;
+      }
+    }
+  }
+  return guess;
 }
 
 /**
@@ -194,11 +254,19 @@ export function computeFeeStack(
   const achWaives = input.paymentMethod === "ach" && (input.achApproved ?? false);
   const cardFeeCents = !isAffiliateCostInvoice || achWaives ? 0 : applyBps(affiliateCostCents, settings.cardFeeBps);
   const affiliateTotalCostCents = affiliateCostCents + damageFeeCents + techFeeCents + cardFeeCents;
+  const { baseCostCents, affiliateMarkupCents } = resolveAffiliateInvoiceBase({
+    isAffiliateCostInvoice,
+    affiliateCostCents,
+    suppliedBaseCostCents: input.baseCostCents,
+    affiliateMarkupBps: settings.affiliateMarkupBps,
+  });
 
   return {
     cabinetSubtotalCents,
     freightCents,
     customerTotalCents,
+    baseCostCents,
+    affiliateMarkupCents,
     affiliateCostCents,
     damageFeeCents,
     techFeeCents,
