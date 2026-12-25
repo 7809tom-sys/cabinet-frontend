@@ -16011,10 +16011,35 @@ export function threeDSceneInputDiagnostics(
  * against a refrigerator end panel. That board rendered as a white horizontal
  * strip across the panel's outside face, so it is dropped from the RENDER only —
  * the saved plan is never rewritten here.
+ *
+ * An open-side base filler is different when the floor plan already runs the
+ * countertop over it. The plan draws `countertopSurfaces` from the saved
+ * placements, including that filler. Dropping the board here made the 3D slab
+ * stop at the neighboring cabinet even though the plan showed one continuous
+ * top. Keep those boards in the render so the 3D top matches the plan. Panel,
+ * refrigerator, tall, and wall fillers stay dropped, and a filler the plan
+ * does not countertop stays dropped too.
  */
 export function threeDRenderPlacements(placed: PlacedCabinet[], room: RoomData, openings: readonly WallOpening[] = []): PlacedCabinet[] {
   const normalized = normalizeInstalledFillersToAdjacentCabinets(placed, room);
-  return removeIllegalFillers({ placed: normalized, room, openings }).placed;
+  const repaired = removeIllegalFillers({ placed: normalized, room, openings });
+  if (!repaired.removed.length) return repaired.placed;
+  // Judge the saved record, not the normalized copy. Normalization can rewrite a
+  // tall filler into a base board; the floor plan still draws no countertop there.
+  const savedByUid = new Map(placed.map((item) => [item.uid, item]));
+  const planSurfaces = countertopSurfaces(placed, room);
+  const keep = new Set(
+    repaired.removed
+      .filter(({ filler, violation }) => {
+        const saved = savedByUid.get(filler.uid) ?? filler;
+        return violation.code === "on-open-side-face"
+          && saved.placement === "base"
+          && planSurfaces.some((surface) => countertopSurfaceCoversCabinet(surface, saved));
+      })
+      .map(({ filler }) => filler.uid),
+  );
+  if (!keep.size) return repaired.placed;
+  return normalized.filter((item) => keep.has(item.uid) || repaired.placed.some((kept) => kept.uid === item.uid));
 }
 
 export type ThreeDDesignParityInput = Pick<Props,
