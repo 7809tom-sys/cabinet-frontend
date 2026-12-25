@@ -5455,6 +5455,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       }
     } else {
       setFurniture((current) => current.filter((item) => !item.uid.startsWith(AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX)));
+      // AD-90 (Tom, Dec 24 2026): "you don't have an island and a peninsula in the same kitchen."
+      // Switching to a peninsula clears an island already on the plan: its zone (and island
+      // countertop), its cabinets and appliances, and its stools. Peninsula cabinets stay.
+      const islandZoneBeforePeninsula = island;
+      const isIslandPieceForPeninsula = (item: PlacedCabinet) =>
+        !(typeof item.wallId === "string" && item.wallId.startsWith("auto-peninsula"))
+        && (item.islandFace != null
+          || (islandZoneBeforePeninsula != null && (isIslandAssemblyMember(item, islandZoneBeforePeninsula, placedRef.current) || isOnIsland(item, islandZoneBeforePeninsula))));
+      placedRef.current = placedRef.current.filter((item) => !isIslandPieceForPeninsula(item));
+      setPlaced((current) => (current.some(isIslandPieceForPeninsula) ? current.filter((item) => !isIslandPieceForPeninsula(item)) : current));
+      if (islandZoneBeforePeninsula != null) setIsland(null);
     }
     // PENINSULA (Tom, Dec 24 2026): the build returns the peninsula runs and its
     // stools separately; put the runs on the room so the peninsula and its

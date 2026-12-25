@@ -192,8 +192,12 @@ export function enforceDeadCornerGuard(input: DeadCornerGuardInput): DeadCornerG
   const label = (wallId: string) => input.wallLabelOf?.(wallId) ?? wallId;
   const fillerRow = catalogFillerForGap(input.catalogFillers, DEAD_CORNER_FILLER_IN, "base");
 
+  // AD-90: an Auto Design peninsula cabinet never belongs to a perimeter leg, even when the
+  // caller's room does not carry the peninsula runs (then cabinetWall falls back to geometry).
+  const onPeninsulaRun = (p: PlacedCabinet) => typeof p.wallId === "string"
+    && (p.wallId.startsWith("auto-peninsula") || wallRunFrame(p.wallId, room)?.kind === "peninsula");
   const legPieces = (leg: Leg) => placed
-    .filter((p) => isFloorPiece(p) && cabinetWall(p, room) === leg.wallId)
+    .filter((p) => isFloorPiece(p) && !onPeninsulaRun(p) && cabinetWall(p, room) === leg.wallId)
     .map((p) => {
       const start = wallRunOffset(p, leg.wallId, room);
       return { item: p, start, end: start + wallRunSpan(p, leg.wallId, room) };

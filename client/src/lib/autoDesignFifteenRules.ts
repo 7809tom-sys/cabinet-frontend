@@ -178,6 +178,12 @@ export type AutoDesignIntake = {
   peninsulaWall?: "top" | "bottom" | "left" | "right" | null;
   /** "How many inches from that wall's corner?" Optional; the build picks a spot when not answered. */
   peninsulaFromCornerIn?: number | null;
+  /** AD-90 (Tom, Dec 24 2026): "Do you want your peninsula raised?" Yes puts a raised breakfast-bar
+   * top on the room-facing side opposite the doors/drawers, hiding the sink/dishwasher on the lower work side. */
+  peninsulaRaised?: boolean | null;
+  /** AD-90: sink base center on the peninsula, inches from the parent wall (on center). Null shows the
+   * recommended default (36" corner + half of the 36" sink base = 54" on center). */
+  peninsulaSinkCenterIn?: number | null;
   /**
    * Island options (Tom, Dec 16 2026): "How do you want your island? Do you want
    * a cooktop in the island?" null means not answered: an oven cabinet makes
@@ -920,4 +926,33 @@ export function fifteenRuleFindings(input: {
   }
 
   return findings;
+}
+
+/**
+ * AD-90 (Tom, Dec 24 2026): peninsula wall picks use the same numbered wall names as the rest of
+ * Auto Design. Default numbering (origin left, run right): Wall 1 = top, Wall 2 = right,
+ * Wall 3 = bottom, Wall 4 = left.
+ */
+export const AUTO_DESIGN_PENINSULA_WALL_CHOICES: ReadonlyArray<{ wall: "top" | "right" | "bottom" | "left"; label: string }> = [
+  { wall: "top", label: "Wall 1" },
+  { wall: "right", label: "Wall 2" },
+  { wall: "bottom", label: "Wall 3" },
+  { wall: "left", label: "Wall 4" },
+];
+
+export const AUTO_DESIGN_PENINSULA_RAISED_PROMPT = "Do you want your peninsula raised?";
+export const AUTO_DESIGN_PENINSULA_JUNCTION_CORNER_IN = 36;
+export const AUTO_DESIGN_PENINSULA_SINK_BASE_IN = 36;
+
+/** 36" corner cabinet + 18" (half of the 36" sink base) = 54" on center, measured from the parent wall. */
+export function recommendedPeninsulaSinkCenterIn(
+  cornerWidthIn = AUTO_DESIGN_PENINSULA_JUNCTION_CORNER_IN,
+  sinkBaseWidthIn = AUTO_DESIGN_PENINSULA_SINK_BASE_IN,
+): number {
+  return cornerWidthIn + sinkBaseWidthIn / 2;
+}
+
+export function peninsulaSinkDishwasherRecommendation(wallLabel: string): string {
+  const center = recommendedPeninsulaSinkCenterIn();
+  return `Recommended on the ${wallLabel} peninsula: ${AUTO_DESIGN_PENINSULA_JUNCTION_CORNER_IN}" corner cabinet at the turn, then the ${AUTO_DESIGN_PENINSULA_SINK_BASE_IN}" sink base at ${center}" on center (${AUTO_DESIGN_PENINSULA_JUNCTION_CORNER_IN}" corner + ${AUTO_DESIGN_PENINSULA_SINK_BASE_IN / 2}" half of the sink base), with the dishwasher beside it, past the corner cabinet on the lower standard-height work side. Leave ${center}" or type your own measurement.`;
 }

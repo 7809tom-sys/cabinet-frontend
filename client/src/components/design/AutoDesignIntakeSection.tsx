@@ -9,6 +9,10 @@ import {
   type PreferenceId,
   type IslandOrPeninsula,
   resolvedIslandCooktop,
+  AUTO_DESIGN_PENINSULA_WALL_CHOICES,
+  AUTO_DESIGN_PENINSULA_RAISED_PROMPT,
+  recommendedPeninsulaSinkCenterIn,
+  peninsulaSinkDishwasherRecommendation,
 } from "@/lib/autoDesignFifteenRules";
 import { Button } from "@/components/ui/button";
 import {
@@ -294,10 +298,9 @@ export function AutoDesignIntakeSection(props: {
                   <SelectValue placeholder="Peninsula wall" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="left">Left wall</SelectItem>
-                  <SelectItem value="right">Right wall</SelectItem>
-                  <SelectItem value="top">Top wall</SelectItem>
-                  <SelectItem value="bottom">Bottom wall</SelectItem>
+                  {AUTO_DESIGN_PENINSULA_WALL_CHOICES.map((choice) => (
+                    <SelectItem key={choice.wall} value={choice.wall}>{choice.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <label className="grid gap-1 text-xs font-semibold text-[#244338]">
@@ -325,6 +328,46 @@ export function AutoDesignIntakeSection(props: {
               <p className="text-xs text-neutral-500">
                 The peninsula turns off that wall there and runs as long as it can while keeping 42 in of walk space from its end to the cabinets opposite. The wall run stops at the peninsula.
               </p>
+              {(intake.peninsulaWall ?? intake.peninsulaSide) ? (
+                <>
+                  <label className="grid gap-1 text-xs font-semibold text-[#244338]">
+                    Sink base center on the peninsula (inches from the wall, on center)
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.125}
+                      inputMode="decimal"
+                      aria-label="Sink base center on the peninsula (inches from the wall, on center)"
+                      data-testid="intake-peninsula-sink-center"
+                      className="h-8 rounded-md border border-input bg-transparent px-2 text-sm font-normal"
+                      value={intake.peninsulaSinkCenterIn ?? recommendedPeninsulaSinkCenterIn()}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        const parsed = raw === "" ? null : Number(raw);
+                        onChange({
+                          ...intake,
+                          peninsulaSinkCenterIn: parsed != null && Number.isFinite(parsed) ? parsed : null,
+                        });
+                      }}
+                    />
+                  </label>
+                  <p className="text-xs text-neutral-500" data-testid="intake-peninsula-sink-recommendation">
+                    {peninsulaSinkDishwasherRecommendation(
+                      AUTO_DESIGN_PENINSULA_WALL_CHOICES.find((choice) => choice.wall === (intake.peninsulaWall ?? intake.peninsulaSide))?.label ?? "selected",
+                    )}
+                  </p>
+                  <div className="grid gap-1" data-testid="intake-peninsula-raised">
+                    <span className="text-xs font-semibold text-[#244338]">{AUTO_DESIGN_PENINSULA_RAISED_PROMPT}</span>
+                    <div className="flex gap-2">
+                      <Button type="button" size="sm" variant={intake.peninsulaRaised === true ? "default" : "outline"} aria-pressed={intake.peninsulaRaised === true} onClick={() => onChange({ ...intake, peninsulaRaised: true })}>Yes</Button>
+                      <Button type="button" size="sm" variant={intake.peninsulaRaised === false ? "default" : "outline"} aria-pressed={intake.peninsulaRaised === false} onClick={() => onChange({ ...intake, peninsulaRaised: false })}>No</Button>
+                    </div>
+                    {intake.peninsulaRaised === true ? (
+                      <p className="text-xs text-neutral-500">Raised bar top on the room-facing side, opposite the doors and drawers, so people in the room do not see the sink or dishwasher on the lower work side.</p>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
             </div>
           ) : null}
         </div>
