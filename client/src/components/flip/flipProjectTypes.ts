@@ -1,5 +1,6 @@
 import type { FlipWallDetection } from "@shared/flipLayout";
 import type { FlipWallKind } from "@shared/flipMyKitchen";
+import type { FlipDesignSuggestion } from "@/lib/flipDesignSuggestions";
 import type { FlipPhotoSummary } from "./FlipWallCard";
 
 export type FlipProjectSummary = {
@@ -20,10 +21,14 @@ export type FlipServerWall = {
   tapeConfirmed: boolean;
   photos: FlipPhotoSummary[];
   detection: FlipWallDetection | null;
+  /** Optional backend design-improvement suggestions for this wall. */
+  designSuggestions?: FlipDesignSuggestion[] | null;
 };
 
 export type FlipProjectView = {
   project: FlipProjectSummary;
   walls: FlipServerWall[];
   otherPhotos: FlipPhotoSummary[];
+  /** Optional project-level design-improvement suggestions from getProject. */
+  designSuggestions?: FlipDesignSuggestion[] | null;
 };
