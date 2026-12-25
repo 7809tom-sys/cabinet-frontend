@@ -540,12 +540,10 @@ export function FlipLayoutStage({
     writeFlipDesignerHandoff(payload);
     setOpeningDesigner(true);
     try {
-      let designId: number | null = projectData.project.designId;
       let flipTest = projectData.project.isTest;
       if (intake.roomType === "kitchen") {
         try {
           const opened = await openDesignerMutation.mutateAsync({ projectId });
-          designId = opened.designId;
           flipTest = opened.isTest;
           if (opened.isTest && viewer?.email) {
             handOffDesignerContact({ email: viewer.email, name: viewer.name ?? undefined });
@@ -557,7 +555,9 @@ export function FlipLayoutStage({
       }
       setLocation(
         flipDesignerHref(payload, {
-          designId: intake.roomType === "kitchen" ? designId : null,
+          // Session handoff carries the detected cabinets. A saved Flip design
+          // currently stores an empty placed list, so loading it would wipe the import.
+          designId: null,
           flipTest,
         }),
       );

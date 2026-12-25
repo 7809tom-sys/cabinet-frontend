@@ -435,6 +435,14 @@ import { AutoDesignAccessDialog } from "@/components/design/AutoDesignAccessDial
 import { useAutoDesignAccess } from "@/hooks/useAutoDesignAccess";
 import type { AutoDesignRunBlockReason } from "@shared/autoDesignAccess";
 import { applyGlassUpperPreference, autoDesignTrimFromIntake } from "@/lib/autoDesignFormOptions";
+import {
+  FLIP_PLACED_REASON,
+  applyFlipHandoffToAutoDesignInput,
+  consumeFlipDesignerHandoff,
+  mapFlipHandoffToDesigner,
+  type FlipDesignerConsumedHandoff,
+} from "@/lib/flipDesignerHandoff";
+import { FLIP_ADA_NOTICE } from "@/lib/flipPhase3Quote";
 import { AutoDesignReviewList } from "@/components/design/AutoDesignReviewList";
 import { AutoDesignFaucetDialog } from "@/components/design/AutoDesignFaucetDialog";
 import { AutoDesignCornerDialog } from "@/components/design/AutoDesignCornerDialog";
@@ -1475,6 +1483,25 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       window.sessionStorage.removeItem("cabinetdealz_room_layout_handoff_v1");
     }
   }, []);
+  const flipDesignerHandoffAppliedRef = useRef(false);
+  const [flipDesignerHandoff, setFlipDesignerHandoff] = useState<FlipDesignerConsumedHandoff | null>(null);
+  const flipDesignerHandoffRef = useRef<FlipDesignerConsumedHandoff | null>(null);
+  flipDesignerHandoffRef.current = flipDesignerHandoff;
+  useEffect(() => {
+    if (flipDesignerHandoffAppliedRef.current || typeof window === "undefined") return;
+    const payload = consumeFlipDesignerHandoff(window.sessionStorage);
+    if (!payload) return;
+    const mapped = mapFlipHandoffToDesigner(payload);
+    flipDesignerHandoffAppliedRef.current = true;
+    setFlipDesignerHandoff(mapped);
+    setRoom(mapped.room);
+    setRoomType(mapped.roomType);
+    setPlaced(mapped.placed, { exact: true });
+    setOpenings(mapped.openings);
+    setSinks(mapped.sinks);
+    setLayoutStarterOpen(false);
+    if (mapped.adaNotice) toast.info(mapped.adaNotice, { duration: 20000 });
+  }, [setPlaced, setRoom]);
 	  // ── Undo / Redo for cabinet and room-layout snapshots ─────────────────────
 	  const undoRedo = useUndoRedo<DesignerHistorySnapshot>();
 	  const undoRedoRef = useRef(undoRedo);
@@ -5286,10 +5313,21 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       toast.error(message);
       return { ok: false as const, message };
     };
+    const flipHandoff = flipDesignerHandoffRef.current;
+    const designInput = applyFlipHandoffToAutoDesignInput(input, flipHandoff);
+    if (flipHandoff?.mode === "new_construction") {
+      const kept = placedRef.current.filter((item) => item.autoPlacedReason !== FLIP_PLACED_REASON);
+      placedRef.current = kept;
+      setPlaced(kept);
+    }
     if (roomType !== "kitchen") {
       return fail("Auto-Design builds a measured kitchen. Choose the Kitchen room type to use it; bathroom vanities and fixtures are placed from the Vanity and Fixtures tabs.");
     }
-    if (!canRunAutoDesign(autoDesignAvailable, autoDesignBlockingPlacements.length > 0)) {
+    const blockingCount =
+      flipHandoff?.mode === "new_construction"
+        ? placedRef.current.filter(autoDesignBlocksEmptyPlan).length
+        : autoDesignBlockingPlacements.length;
+    if (!canRunAutoDesign(autoDesignAvailable, blockingCount > 0)) {
       return fail("The auto-design build only runs on a plan with no hand-placed cabinets. Remove them, or start a new design, then build the measured kitchen.");
     }
     if (autoFillCabinetsLoading || wallCabPoolLoading) {
@@ -5338,7 +5376,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     autoDesignRedrawGuardRef.current?.beginBuild();
     const runAttempt = runWithOneRetry("layout run", () => withFloorObstacles(fixtureFloorCabinets(bathroomFurnitureRef.current), () => runAutoDesignLayout({
       input: {
-        ...input,
+        ...designInput,
         // A refrigerator already on the plan is measured where it stands, so the
         // build reserves its exact floor space no matter what the dialog said.
         refrigerator: anchoredRefrigeratorMeasurement ?? input.refrigerator,
@@ -19371,6 +19409,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         data-canvas-only={canvasOnly ? "true" : undefined}
         className={canvasOnly ? "fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-background" : "flex flex-col h-full min-h-0"}
       >
+      {flipDesignerHandoff?.adaNotice && !canvasOnly && (
+        <div
+          role="status"
+          data-testid="flip-ada-notice"
+          className="border-b border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        >
+          {FLIP_ADA_NOTICE}
+        </div>
+      )}
       {multiUnitContext && !canvasOnly && (
         <MultiUnitDesignerBar
           projectId={multiUnitContext.projectId}

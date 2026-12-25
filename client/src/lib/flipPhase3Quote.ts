@@ -53,8 +53,10 @@ export type FlipLayoutFront = {
 export type FlipLayoutItem = {
   kind: FlipItemKind | string;
   label?: string | null;
+  leftIn?: number | null;
   widthIn?: number | null;
   heightIn?: number | null;
+  bottomIn?: number | null;
   needsInput?: boolean;
   fronts?: readonly FlipLayoutFront[];
 };
@@ -447,8 +449,10 @@ export function flipLayoutItemsFromDrafts(
   drafts: readonly {
     kind: string;
     label?: string;
+    leftText?: string;
     widthText?: string;
     heightText?: string;
+    bottomText?: string;
     needsInput?: boolean;
     fronts?: readonly { kind: string; needsInput?: boolean }[];
   }[],
@@ -456,8 +460,10 @@ export function flipLayoutItemsFromDrafts(
   return drafts.map((draft) => ({
     kind: draft.kind,
     label: draft.label ?? null,
+    leftIn: draft.leftText?.trim() ? parseInchInput(draft.leftText) : null,
     widthIn: draft.widthText?.trim() ? parseInchInput(draft.widthText) : null,
     heightIn: draft.heightText?.trim() ? parseInchInput(draft.heightText) : null,
+    bottomIn: draft.bottomText?.trim() ? parseInchInput(draft.bottomText) : null,
     needsInput: Boolean(draft.needsInput),
     fronts: (draft.fronts ?? []).map((front) => ({
       kind: front.kind,

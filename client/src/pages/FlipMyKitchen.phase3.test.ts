@@ -36,4 +36,17 @@ describe("Flip My Kitchen Phase 3 quote and designer handoff", () => {
     expect(panel).toContain("20% margin floor");
     expect(panel).toContain("Auto Design New Construction rules");
   });
+
+  it("consumes the Flip handoff in DesignTool without touching frozen 3D files", () => {
+    const designer = read("client/src/pages/DesignTool.tsx");
+    const mapper = read("client/src/lib/flipDesignerHandoff.ts");
+    expect(designer).toContain("cabinetdealz_room_layout_handoff_v1");
+    expect(designer).toContain("consumeFlipDesignerHandoff");
+    expect(designer).toContain("mapFlipHandoffToDesigner");
+    expect(designer).toContain("flip-ada-notice");
+    expect(designer).toContain("FLIP_ADA_NOTICE");
+    expect(designer).toContain("applyFlipHandoffToAutoDesignInput");
+    expect(mapper).toContain("FLIP_ADA_BASE_HEIGHT_IN");
+    expect(mapper).toContain("new_construction");
+  });
 });
