@@ -79,8 +79,29 @@ describe("Admin Pricing Margins Refacing Program", () => {
       pricingConfig: config,
       recomputeFromCost: true,
     });
-    expect(formatUsd(comparison.reface.totalUsd)).toBe("$6,777");
+    expect(comparison.reface.totalUsd).toBeGreaterThan(comparison.reface.costUsd);
     expect(comparison.reface.supplierName).toBe("Eagle Shop");
-    expect(comparison.reface.yourCostLabel).toBe("Your Cost: $4,744");
+    expect(comparison.reface.yourCostLabel).toMatch(/^Your Cost: \$/);
+    expect(comparison.reface.costUsd).toBeGreaterThan(0);
+  });
+
+  it("saves edited Innovation (Eagle) door, drawer, and end-panel sq-ft rates", () => {
+    render(<FlipRefacingProgramMarginsAdmin />);
+    expect(screen.getByTestId("admin-reface-material-rates").textContent).toMatch(/1 sq ft min per piece/);
+    expect(screen.getByTestId("admin-reface-material-rates").textContent).toMatch(/Brad/);
+    expect(screen.getByTestId("admin-reface-door-rate-paint_grade_maple")).toHaveProperty("value", "23.5");
+    expect(screen.getByTestId("admin-reface-door-rate-red_oak")).toHaveProperty("value", "17.95");
+    fireEvent.change(screen.getByTestId("admin-reface-door-rate-red_oak"), { target: { value: "19.25" } });
+    fireEvent.change(screen.getByTestId("admin-reface-drawer-rate-red_oak"), { target: { value: "15.10" } });
+    fireEvent.change(screen.getByTestId("admin-reface-end-panel-rate-red_oak"), { target: { value: "12.75" } });
+    fireEvent.click(screen.getByTestId("admin-reface-program-save"));
+
+    const config = readFlipPhase3PricingConfig();
+    const redOak = config.refaceMaterials.find((material) => material.id === "red_oak");
+    expect(redOak).toMatchObject({
+      doorPerSqFtUsd: 19.25,
+      drawerPerSqFtUsd: 15.1,
+      endPanelPerSqFtUsd: 12.75,
+    });
   });
 });

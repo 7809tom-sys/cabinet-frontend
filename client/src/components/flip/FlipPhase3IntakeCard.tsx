@@ -1,5 +1,8 @@
 import { FLIP_ADA_NOTICE, type FlipPhase3Intake, type FlipProjectGoal, type FlipRoomType } from "@/lib/flipPhase3Quote";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FlipRefaceMaterialSelect } from "@/components/flip/FlipRefaceMaterialSelect";
+import { useFlipRefaceMaterials } from "@/lib/flipRefaceMaterials";
+import { FLIP_DEFAULT_REFACE_SUPPLIER_NAME } from "@shared/flipPricingConfig";
 
 const ROOM_OPTIONS: Array<{ value: FlipRoomType; label: string }> = [
   { value: "kitchen", label: "Kitchen" },
@@ -19,6 +22,7 @@ export function FlipPhase3IntakeCard({
   intake: FlipPhase3Intake;
   onChange: (next: FlipPhase3Intake) => void;
 }) {
+  const { materials, supplierName } = useFlipRefaceMaterials();
   return (
     <Card className="mt-6 border-[#e4d3b0] bg-[#fffaf1]" data-testid="flip-phase3-intake">
       <CardHeader className="pb-2">
@@ -80,6 +84,13 @@ export function FlipPhase3IntakeCard({
             ))}
           </div>
         </fieldset>
+
+        <FlipRefaceMaterialSelect
+          value={intake.refaceMaterialId}
+          materials={materials}
+          supplierName={supplierName || FLIP_DEFAULT_REFACE_SUPPLIER_NAME}
+          onChange={(refaceMaterialId) => onChange({ ...intake, refaceMaterialId })}
+        />
 
         <fieldset>
           <legend className="text-sm font-semibold">Project goal</legend>

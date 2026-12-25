@@ -13,10 +13,11 @@ import {
   writeFlipPhase3PricingConfig,
   type FlipPhase3PricingConfig,
 } from "@/lib/flipPhase3Quote";
+import type { FlipRefaceMaterial } from "@shared/flipPricingConfig";
 
 const missingPricingMutation = {
   mutateAsync: async () => {
-    throw new Error("no procedure found: flipMyKitchen.admin.setPricingConfig");
+    throw new Error("no procedure found: flipMyKitchen.updatePricingConfig");
   },
   isPending: false,
 };
@@ -26,6 +27,14 @@ type RefaceForm = {
   refaceSupplierName: string;
 };
 
+type MaterialRateForm = {
+  id: string;
+  name: string;
+  doorPerSqFtUsd: string;
+  drawerPerSqFtUsd: string;
+  endPanelPerSqFtUsd: string;
+};
+
 function formFromConfig(config: FlipPhase3PricingConfig): RefaceForm {
   return {
     refaceMarginPercent: String(config.refaceMarginPercent),
@@ -33,13 +42,45 @@ function formFromConfig(config: FlipPhase3PricingConfig): RefaceForm {
   };
 }
 
+function materialFormsFromConfig(config: FlipPhase3PricingConfig): MaterialRateForm[] {
+  return config.refaceMaterials.map((material) => ({
+    id: material.id,
+    name: material.name,
+    doorPerSqFtUsd: String(material.doorPerSqFtUsd),
+    drawerPerSqFtUsd: String(material.drawerPerSqFtUsd),
+    endPanelPerSqFtUsd: String(material.endPanelPerSqFtUsd),
+  }));
+}
+
+function materialsFromForms(
+  forms: readonly MaterialRateForm[],
+  current: readonly FlipRefaceMaterial[],
+): FlipRefaceMaterial[] {
+  return current.map((material) => {
+    const form = forms.find((entry) => entry.id === material.id);
+    if (!form) return material;
+    const door = Number(form.doorPerSqFtUsd);
+    const drawer = Number(form.drawerPerSqFtUsd);
+    const endPanel = Number(form.endPanelPerSqFtUsd);
+    return {
+      ...material,
+      doorPerSqFtUsd: Number.isFinite(door) && door > 0 ? door : material.doorPerSqFtUsd,
+      drawerPerSqFtUsd: Number.isFinite(drawer) && drawer > 0 ? drawer : material.drawerPerSqFtUsd,
+      endPanelPerSqFtUsd: Number.isFinite(endPanel) && endPanel > 0 ? endPanel : material.endPanelPerSqFtUsd,
+    };
+  });
+}
+
 export default function FlipRefacingProgramMarginsAdmin() {
-  const [form, setForm] = useState<RefaceForm>(() => formFromConfig(readFlipPhase3PricingConfig()));
+  const initial = readFlipPhase3PricingConfig();
+  const [form, setForm] = useState<RefaceForm>(() => formFromConfig(initial));
+  const [materialForms, setMaterialForms] = useState<MaterialRateForm[]>(() => materialFormsFromConfig(initial));
   const newKitchenMarkupPercent = readFlipPhase3PricingConfig().newKitchenHomeownerMarkupPercent;
   const pricingApi = useFlipPhase3PricingApi();
-  const setPricingProcedure = pricingApi.admin?.setPricingConfig ?? {
-    useMutation: () => missingPricingMutation,
-  };
+  const setPricingProcedure =
+    pricingApi.updatePricingConfig ?? pricingApi.admin?.setPricingConfig ?? {
+      useMutation: () => missingPricingMutation,
+    };
   const savePricing = setPricingProcedure.useMutation();
 
   function persistLocal(patch: Partial<FlipPhase3PricingConfig>) {
@@ -47,16 +88,19 @@ export default function FlipRefacingProgramMarginsAdmin() {
   }
 
   async function save() {
+    const current = readFlipPhase3PricingConfig();
     const next = persistLocal({
       refaceMarginPercent: Number(form.refaceMarginPercent),
       refaceSupplierName: form.refaceSupplierName,
+      refaceMaterials: materialsFromForms(materialForms, current.refaceMaterials),
     });
     setForm(formFromConfig(next));
+    setMaterialForms(materialFormsFromConfig(next));
     try {
       await savePricing.mutateAsync(next);
-      toast.success("Refacing Program margin and supplier saved");
+      toast.success("Refacing Program margin, supplier, and Innovation (Eagle) rates saved");
     } catch {
-      toast.success("Refacing Program margin and supplier saved on this device");
+      toast.success("Refacing Program margin, supplier, and Innovation (Eagle) rates saved on this device");
     }
   }
 
@@ -114,6 +158,85 @@ export default function FlipRefacingProgramMarginsAdmin() {
             />
             <p className="mt-1 text-xs text-muted-foreground">Default {FLIP_DEFAULT_REFACE_SUPPLIER_NAME}. Admin can edit this name.</p>
           </div>
+        </div>
+
+        <div className="space-y-2" data-testid="admin-reface-material-rates">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Innovation (Eagle) door materials
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              Rates are editable planning benchmarks (1 sq ft min per piece) until Brad&apos;s official price sheet is entered.
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-md border">
+            <table className="w-full min-w-[36rem] text-left text-xs">
+              <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2 font-semibold">Species</th>
+                  <th className="px-2 py-2 font-semibold">Door $/sq ft</th>
+                  <th className="px-2 py-2 font-semibold">Drawer $/sq ft</th>
+                  <th className="px-2 py-2 font-semibold">End Panel $/sq ft</th>
+                </tr>
+              </thead>
+              <tbody>
+                {materialForms.map((row) => (
+                  <tr key={row.id} className="border-t">
+                    <td className="px-2 py-2 font-medium">{row.name}</td>
+                    <td className="px-2 py-2">
+                      <Input
+                        type="number"
+                        min={0.01}
+                        step={0.01}
+                        className="h-8"
+                        value={row.doorPerSqFtUsd}
+                        data-testid={`admin-reface-door-rate-${row.id}`}
+                        onChange={(event) => {
+                          const doorPerSqFtUsd = event.target.value;
+                          setMaterialForms((current) =>
+                            current.map((entry) => (entry.id === row.id ? { ...entry, doorPerSqFtUsd } : entry)),
+                          );
+                        }}
+                      />
+                    </td>
+                    <td className="px-2 py-2">
+                      <Input
+                        type="number"
+                        min={0.01}
+                        step={0.01}
+                        className="h-8"
+                        value={row.drawerPerSqFtUsd}
+                        data-testid={`admin-reface-drawer-rate-${row.id}`}
+                        onChange={(event) => {
+                          const drawerPerSqFtUsd = event.target.value;
+                          setMaterialForms((current) =>
+                            current.map((entry) => (entry.id === row.id ? { ...entry, drawerPerSqFtUsd } : entry)),
+                          );
+                        }}
+                      />
+                    </td>
+                    <td className="px-2 py-2">
+                      <Input
+                        type="number"
+                        min={0.01}
+                        step={0.01}
+                        className="h-8"
+                        value={row.endPanelPerSqFtUsd}
+                        data-testid={`admin-reface-end-panel-rate-${row.id}`}
+                        onChange={(event) => {
+                          const endPanelPerSqFtUsd = event.target.value;
+                          setMaterialForms((current) =>
+                            current.map((entry) => (entry.id === row.id ? { ...entry, endPanelPerSqFtUsd } : entry)),
+                          );
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-muted-foreground">{materialForms.length} Innovation (Eagle) species loaded.</p>
         </div>
 
         <div className="rounded-lg border border-border bg-muted/30 p-4" data-testid="admin-new-kitchen-rta-markup">

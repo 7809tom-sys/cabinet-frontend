@@ -123,6 +123,7 @@ export function FlipLayoutStage({
   projectId,
   projectData,
   intake,
+  onIntakeChange,
   viewer,
   clientAngleByWall,
   kitchenShape,
@@ -135,6 +136,7 @@ export function FlipLayoutStage({
   projectId: number;
   projectData: FlipProjectView;
   intake: FlipPhase3Intake;
+  onIntakeChange?: (next: FlipPhase3Intake) => void;
   viewer?: {
     email?: string | null;
     name?: string | null;
@@ -551,9 +553,10 @@ export function FlipLayoutStage({
         backendQuote: readFlipBackendQuoteFields(projectData),
         pricingTier: viewer?.pricingTier,
         pricingConfig: readFlipPhase3PricingConfig(),
+        refaceMaterialId: intake.refaceMaterialId,
         recomputeFromCost: true,
       }),
-    [allLayoutItems, intake.isAda, intake.roomType, projectData, viewer?.pricingTier],
+    [allLayoutItems, intake.isAda, intake.roomType, intake.refaceMaterialId, projectData, viewer?.pricingTier],
   );
 
   async function openEditableDesigner(mode: FlipDesignerMode) {
@@ -941,6 +944,10 @@ export function FlipLayoutStage({
             pricingTier={viewer?.pricingTier}
             layoutItems={allLayoutItems}
             isAda={intake.isAda}
+            refaceMaterialId={intake.refaceMaterialId}
+            onRefaceMaterialChange={(refaceMaterialId) =>
+              onIntakeChange?.({ ...intake, refaceMaterialId })
+            }
           />
 
           {selectedDetection.notes.length > 0 && (
