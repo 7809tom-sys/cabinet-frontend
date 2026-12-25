@@ -20,7 +20,12 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { FlipRoomSketch } from "@/components/flip/FlipRoomSketch";
 import { FlipTestBanner } from "@/components/flip/FlipTestBanner";
+import { FlipLayoutStage } from "@/components/flip/FlipLayoutStage";
 import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/components/flip/FlipWallCard";
+import type {
+  FlipProjectSummary,
+  FlipProjectView,
+} from "@/components/flip/flipProjectTypes";
 import { trpc } from "@/lib/trpc";
 import type { PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
@@ -30,31 +35,6 @@ import {
   parseInchInput,
   type FlipWallKind,
 } from "@shared/flipMyKitchen";
-
-type FlipProjectSummary = {
-  id: number;
-  name: string;
-  status: "draft" | "ready" | "design_created";
-  isTest: boolean;
-  designId: number | null;
-  ceilingHeightIn: number | null;
-  updatedAt: string | Date;
-};
-
-type FlipServerWall = {
-  id: number;
-  label: string;
-  kind: FlipWallKind;
-  lengthIn: number | null;
-  tapeConfirmed: boolean;
-  photos: FlipPhotoSummary[];
-};
-
-type FlipProjectView = {
-  project: FlipProjectSummary;
-  walls: FlipServerWall[];
-  otherPhotos: FlipPhotoSummary[];
-};
 
 function wallToDraft(wall: {
   id: number;
@@ -112,8 +92,9 @@ function FlipHeader() {
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">Flip My Kitchen</p>
         <h1 className="mt-2 font-serif text-3xl font-bold sm:text-4xl">Measure your kitchen from photos.</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Photograph each wall, type in the tape measurements, and open the room in the designer.
-          Your photos stay private and their location data is removed before saving.
+          Photograph each wall, type in the tape measurements, let the AI draft the layout,
+          then correct every number. Your photos stay private and their location data is
+          removed before saving.
         </p>
       </div>
       <Button asChild variant="outline">
@@ -235,7 +216,9 @@ function FlipProjectEditor({
   const [drafts, setDrafts] = useState<FlipWallDraft[]>([]);
   const [name, setName] = useState("");
   const [ceilingText, setCeilingText] = useState("");
-  const [stage, setStage] = useState<"capture" | "check">("capture");
+  const [stage, setStage] = useState<"capture" | "check" | "layout">("capture");
+  const [layoutBusy, setLayoutBusy] = useState(false);
+  const [layoutDirty, setLayoutDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const loadedProjectRef = useRef<number | null>(null);
@@ -361,7 +344,7 @@ function FlipProjectEditor({
       setName(saved.project.name);
       setCeilingText(saved.project.ceilingHeightIn != null ? formatInches(saved.project.ceilingHeightIn) : "");
       setError(null);
-      void refreshProject();
+      await refreshProject();
       return true;
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : "The measurements could not be saved.";
@@ -373,6 +356,10 @@ function FlipProjectEditor({
 
   async function goToCheck() {
     if (await saveDrafts()) setStage("check");
+  }
+
+  async function goToLayout() {
+    if (await saveDrafts()) setStage("layout");
   }
 
   async function addWall() {
@@ -487,6 +474,12 @@ function FlipProjectEditor({
             size="sm"
             variant={stage === "capture" ? "default" : "outline"}
             onClick={() => setStage("capture")}
+            disabled={layoutBusy || layoutDirty}
+            title={
+              layoutDirty
+                ? "Save or discard the layout changes before leaving step 3."
+                : undefined
+            }
           >
             1. Photos &amp; measurements
           </Button>
@@ -495,9 +488,34 @@ function FlipProjectEditor({
             size="sm"
             variant={stage === "check" ? "default" : "outline"}
             onClick={goToCheck}
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || layoutBusy || layoutDirty}
+            title={
+              layoutDirty
+                ? "Save or discard the layout changes before leaving step 3."
+                : undefined
+            }
           >
             2. Check
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={stage === "layout" ? "default" : "outline"}
+            onClick={goToLayout}
+            disabled={
+              saveMutation.isPending ||
+              layoutBusy ||
+              layoutDirty ||
+              stage === "layout"
+            }
+            title={
+              layoutDirty
+                ? "Save or discard the layout changes before leaving step 3."
+                : undefined
+            }
+            data-testid="flip-stage-layout"
+          >
+            3. Layout
           </Button>
         </div>
       </div>
@@ -524,6 +542,7 @@ function FlipProjectEditor({
         <Lock className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
           Your photos are private. We remove location data before saving and only you can open them. You can delete any photo at any time.
+          AI layout detection sends the photo to our AI provider only to read that wall&apos;s layout.
           Do not include a payment card number or personal documents in a photo.
         </span>
       </div>
@@ -577,7 +596,7 @@ function FlipProjectEditor({
             </Button>
           </div>
         </div>
-      ) : (
+      ) : stage === "check" ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(310px,0.65fr)]">
           <div>
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -629,7 +648,8 @@ function FlipProjectEditor({
               <CardContent className="space-y-3">
                 <FlipRoomSketch widthIn={width} depthIn={depth} />
                 <p className="text-xs leading-5 text-muted-foreground">
-                  This test build opens a clean room using the back-wall width and side-wall depth. The full photo layout comes next.
+                  This test build opens a clean room using the back-wall width and side-wall depth.
+                  Step 3 reads the photos into a layout you can correct; catalog cabinets and pricing come in the next phase.
                 </p>
               </CardContent>
             </Card>
@@ -664,6 +684,13 @@ function FlipProjectEditor({
                     This kitchen already has a designer layout. Opening it again uses that saved layout.
                   </p>
                 )}
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Next, use <strong>3. Layout</strong> to detect cabinets, doors, drawer fronts,
+                  appliances, sink and openings from the photos. The designer button below opens
+                  the room shell; when a detected wall matches the room side, its detected windows
+                  and door openings are copied into that room too. Detected cabinets stay in Flip
+                  My Kitchen for the New Cabinets phase.
+                </p>
                 <div className="flex flex-col gap-2">
                   <Button
                     type="button"
@@ -688,6 +715,14 @@ function FlipProjectEditor({
             </Card>
           </div>
         </div>
+      ) : (
+        <FlipLayoutStage
+          projectId={projectId}
+          projectData={projectData}
+          onRefresh={refreshProject}
+          onBusyChange={setLayoutBusy}
+          onDirtyChange={setLayoutDirty}
+        />
       )}
     </div>
   );
