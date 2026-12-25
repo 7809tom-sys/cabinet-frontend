@@ -16,7 +16,7 @@ import {
   type FlipFrontKind,
   type FlipItemKind,
 } from "@shared/flipLayout";
-import { flipRoomDimensionWalls, formatInches, parseInchInput } from "@shared/flipMyKitchen";
+import { flipRoomDimensionWalls, flipWallRoleBadge, formatInches, normalizeFlipWallKind, parseInchInput } from "@shared/flipMyKitchen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -34,6 +34,8 @@ import {
 } from "./flipLayoutDraft";
 import { FlipLayoutItemCard } from "./FlipLayoutItemCard";
 import type { FlipProjectView, FlipServerWall } from "./flipProjectTypes";
+import { FlipWallConnections } from "./FlipWallConnections";
+import type { FlipKitchenShape, FlipWallJoint } from "@shared/flipKitchenShape";
 import { FlipWallElevation } from "./FlipWallElevation";
 import { FlipPhase3ComparePanel } from "./FlipPhase3ComparePanel";
 import { useLocation } from "wouter";
@@ -122,6 +124,9 @@ export function FlipLayoutStage({
   intake,
   viewer,
   clientAngleByWall,
+  kitchenShape,
+  wallJoints,
+  onWallJointsChange,
   onRefresh,
   onBusyChange,
   onDirtyChange,
@@ -131,6 +136,9 @@ export function FlipLayoutStage({
   intake: FlipPhase3Intake;
   viewer?: { email?: string | null; name?: string | null } | null;
   clientAngleByWall?: Record<number, boolean>;
+  kitchenShape?: FlipKitchenShape;
+  wallJoints?: FlipWallJoint[];
+  onWallJointsChange?: (joints: FlipWallJoint[]) => void;
   onRefresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -677,6 +685,15 @@ export function FlipLayoutStage({
         </div>
       )}
 
+      {kitchenShape && wallJoints && onWallJointsChange && (
+        <FlipWallConnections
+          shape={kitchenShape}
+          walls={projectData.walls}
+          joints={wallJoints}
+          onChange={onWallJointsChange}
+        />
+      )}
+
       <Card>
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -776,6 +793,12 @@ export function FlipLayoutStage({
             >
               <span className="flex items-center gap-2 text-sm font-semibold">
                 {wall.label}
+                <span
+                  className="rounded-full border border-[#b88a3d] bg-[#fbf6ea] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#8b6427]"
+                  data-testid={`flip-layout-wall-role-${wall.id}`}
+                >
+                  {flipWallRoleBadge(normalizeFlipWallKind(wall.kind, wall.label), wall.label)}
+                </span>
                 {dirty && (
                   <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[9px] font-bold text-amber-950">
                     UNSAVED
@@ -798,6 +821,14 @@ export function FlipLayoutStage({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="font-serif text-xl font-bold">{selectedWall.label}</h3>
+              <p className="mt-1">
+                <span
+                  className="inline-flex rounded-full border border-[#b88a3d] bg-[#fbf6ea] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8b6427]"
+                  data-testid="flip-layout-selected-wall-role"
+                >
+                  {flipWallRoleBadge(normalizeFlipWallKind(selectedWall.kind, selectedWall.label), selectedWall.label)}
+                </span>
+              </p>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>Tape length: {selectedWallLength != null ? `${formatInches(selectedWallLength)} in` : "not set"}</span>
                 <span>·</span>

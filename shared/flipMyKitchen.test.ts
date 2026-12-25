@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  FLIP_WALL_KIND_LABELS,
+  FLIP_WALL_TYPE_OPTIONS,
   clampFlipRefaceForFeature,
   flipRoomDimensionWalls,
+  flipWallPersistFallback,
+  flipWallPersistPayload,
   formatInches,
+  nextUnusedFlipWallType,
+  normalizeFlipWallKind,
   parseInchInput,
   resolveFlipAccess,
 } from "./flipMyKitchen";
@@ -91,5 +97,58 @@ describe("Flip My Kitchen provisional room outline", () => {
     ]);
     expect(widthWall?.id).toBe(1);
     expect(depthWall?.id).toBe(2);
+  });
+});
+
+describe("Flip My Kitchen wall types", () => {
+  it("lists the photo-upload dropdown options in the requested order", () => {
+    expect(FLIP_WALL_TYPE_OPTIONS.map((option) => option.label)).toEqual([
+      "Back Wall",
+      "Front Sink Wall",
+      "Left Wall",
+      "Right Wall",
+      "Island",
+      "Peninsula",
+      "Other",
+    ]);
+    expect(FLIP_WALL_KIND_LABELS.island).toBe("Island");
+    expect(FLIP_WALL_KIND_LABELS.peninsula).toBe("Peninsula");
+  });
+
+  it("picks the next unused wall type in Back → Left → Right → Front Sink → Island order", () => {
+    expect(nextUnusedFlipWallType([])).toEqual({ kind: "back", label: "Back Wall" });
+    expect(nextUnusedFlipWallType([{ kind: "back", label: "Back Wall" }])).toEqual({
+      kind: "left",
+      label: "Left Wall",
+    });
+    expect(
+      nextUnusedFlipWallType([
+        { kind: "back", label: "Back wall" },
+        { kind: "left", label: "Left wall" },
+      ]),
+    ).toEqual({ kind: "right", label: "Right Wall" });
+    expect(
+      nextUnusedFlipWallType([
+        { kind: "back" },
+        { kind: "left" },
+        { kind: "right" },
+      ]),
+    ).toEqual({ kind: "front", label: "Front Sink Wall" });
+    expect(
+      nextUnusedFlipWallType([
+        { kind: "back" },
+        { kind: "left" },
+        { kind: "right" },
+        { kind: "front" },
+      ]),
+    ).toEqual({ kind: "island", label: "Island" });
+  });
+
+  it("recovers Island from an older backend that stored kind other with the Island label", () => {
+    expect(normalizeFlipWallKind("other", "Island")).toBe("island");
+    expect(normalizeFlipWallKind("other", "Peninsula")).toBe("peninsula");
+    expect(flipWallPersistPayload("island")).toEqual({ kind: "island", label: "Island" });
+    expect(flipWallPersistFallback("island")).toEqual({ kind: "other", label: "Island" });
+    expect(flipWallPersistFallback("back")).toBeNull();
   });
 });

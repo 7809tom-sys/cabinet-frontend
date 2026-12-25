@@ -23,6 +23,8 @@ import { FlipTestBanner } from "@/components/flip/FlipTestBanner";
 import { FlipLayoutStage } from "@/components/flip/FlipLayoutStage";
 import { FlipPhase3IntakeCard } from "@/components/flip/FlipPhase3IntakeCard";
 import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/components/flip/FlipWallCard";
+import { FlipKitchenShapePicker } from "@/components/flip/FlipKitchenShapePicker";
+import { FlipWallConnections } from "@/components/flip/FlipWallConnections";
 import type {
   FlipProjectSummary,
   FlipProjectView,
@@ -40,25 +42,49 @@ import {
 } from "@/lib/flipPhase3Quote";
 import {
   flipRoomDimensionWalls,
+  flipWallPersistFallback,
+  flipWallPersistPayload,
+  flipWallRoleBadge,
   formatInches,
+  normalizeFlipWallKind,
   parseInchInput,
   type FlipWallKind,
 } from "@shared/flipMyKitchen";
+import {
+  inferFlipKitchenShape,
+  inferFlipWallJoints,
+  mergeFlipWallJoints,
+  nextFlipWallForShape,
+  resolveFlipKitchenShape,
+  suggestedFlipWallsForShape,
+  type FlipKitchenShape,
+  type FlipWallJoint,
+} from "@shared/flipKitchenShape";
+import {
+  readFlipKitchenShapeState,
+  writeFlipKitchenShapeState,
+} from "@/lib/flipKitchenShapeStore";
 
 function wallToDraft(wall: {
   id: number;
   label: string;
-  kind: FlipWallKind;
+  kind: FlipWallKind | string;
   lengthIn: number | null;
   tapeConfirmed: boolean;
 }): FlipWallDraft {
+  const kind = normalizeFlipWallKind(wall.kind, wall.label);
   return {
     id: wall.id,
     label: wall.label,
-    kind: wall.kind,
+    kind,
     lengthText: wall.lengthIn != null ? formatInches(wall.lengthIn) : "",
     tapeConfirmed: wall.tapeConfirmed,
   };
+}
+
+function isUnsupportedWallKindError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /invalid|enum|kind|island|peninsula/i.test(message);
 }
 
 function statusLabel(status: FlipProjectSummary["status"]): string {
@@ -218,6 +244,7 @@ function FlipProjectEditor({
   const utils = trpc.useUtils();
   const projectQuery = trpc.flipMyKitchen.projects.get.useQuery({ id: projectId }, { retry: false });
   const saveMutation = trpc.flipMyKitchen.projects.save.useMutation();
+  const updateWallMutation = trpc.flipMyKitchen.projects.updateWall.useMutation();
   const addWallMutation = trpc.flipMyKitchen.projects.addWall.useMutation();
   const deleteWallMutation = trpc.flipMyKitchen.projects.deleteWall.useMutation();
   const uploadPhotoMutation = trpc.flipMyKitchen.projects.uploadPhoto.useMutation();
@@ -234,6 +261,11 @@ function FlipProjectEditor({
   const [opening, setOpening] = useState(false);
   const [clientAngleByWall, setClientAngleByWall] = useState<Record<number, boolean>>({});
   const loadedProjectRef = useRef<number | null>(null);
+  const draftsRef = useRef<FlipWallDraft[]>([]);
+  draftsRef.current = drafts;
+  const [pickedShape, setPickedShape] = useState<FlipKitchenShape | null>(null);
+  const [wallJoints, setWallJoints] = useState<FlipWallJoint[]>([]);
+  const [jointsCustomized, setJointsCustomized] = useState(false);
 
   const projectData = projectQuery.data as unknown as FlipProjectView | undefined;
 
@@ -244,9 +276,32 @@ function FlipProjectEditor({
     setDrafts(projectData.walls.map(wallToDraft));
     setName(projectData.project.name);
     setCeilingText(projectData.project.ceilingHeightIn != null ? formatInches(projectData.project.ceilingHeightIn) : "");
+    const storedShape = readFlipKitchenShapeState(projectId);
+    setPickedShape(storedShape.shape);
+    setWallJoints(storedShape.joints);
+    setJointsCustomized(storedShape.jointsCustomized);
     setStage("capture");
     setError(null);
   }, [projectData, projectId]);
+
+  const inferredShape = useMemo(() => inferFlipKitchenShape(drafts), [drafts]);
+  const resolvedShape = resolveFlipKitchenShape(pickedShape, drafts);
+  const resolvedJoints = useMemo(() => {
+    const inferred = inferFlipWallJoints(resolvedShape, drafts);
+    return mergeFlipWallJoints(drafts, inferred, wallJoints, jointsCustomized);
+  }, [drafts, resolvedShape, wallJoints, jointsCustomized]);
+
+  function persistShapeState(
+    nextShape: FlipKitchenShape | null,
+    nextJoints: FlipWallJoint[],
+    customized: boolean,
+  ) {
+    writeFlipKitchenShapeState(projectId, {
+      shape: nextShape,
+      joints: nextJoints,
+      jointsCustomized: customized,
+    });
+  }
 
   const photoByWall = useMemo(() => {
     const map = new Map<number, FlipPhotoSummary>();
@@ -329,8 +384,8 @@ function FlipProjectEditor({
         `${aLabel} is ${formatInches(aLength)}" and ${bLabel} is ${formatInches(bLength)}". Check both numbers if this is a rectangular room.`,
       );
     };
-    compare("back", "front", "Back wall", "Front wall");
-    compare("left", "right", "Left wall", "Right wall");
+    compare("back", "front", "Back Wall", "Front Sink Wall");
+    compare("left", "right", "Left Wall", "Right Wall");
     return warnings;
   }, [drafts, parsedById]);
 
@@ -341,13 +396,84 @@ function FlipProjectEditor({
 
   function patchWall(wallId: number, patch: Partial<FlipWallDraft>) {
     setError(null);
-    setDrafts((current) => current.map((wall) => (wall.id === wallId ? { ...wall, ...patch } : wall)));
+    setDrafts((current) => {
+      const next = current.map((wall) => (wall.id === wallId ? { ...wall, ...patch } : wall));
+      draftsRef.current = next;
+      return next;
+    });
+  }
+
+  function wallsForSave(source: FlipWallDraft[], identityOverride?: { wallId: number; kind: FlipWallKind; label: string }) {
+    return source.map((wall) => {
+      const identity =
+        identityOverride && identityOverride.wallId === wall.id
+          ? identityOverride
+          : flipWallPersistPayload(wall.kind, wall.label);
+      const text = wall.lengthText.trim();
+      const lengthIn = text ? parseInchInput(text) : null;
+      return {
+        id: wall.id,
+        label: identity.label,
+        kind: identity.kind,
+        lengthIn,
+        tapeConfirmed: wall.tapeConfirmed,
+      };
+    });
+  }
+
+  async function persistWallIdentity(wallId: number, patch?: Partial<FlipWallDraft>) {
+    const current = draftsRef.current.find((wall) => wall.id === wallId);
+    if (!current) return;
+    const nextWall = { ...current, ...patch };
+    const payload = flipWallPersistPayload(nextWall.kind, nextWall.label);
+    const fallback = flipWallPersistFallback(nextWall.kind, nextWall.label);
+
+    const tryUpdateWall = async (kind: FlipWallKind, label: string) => {
+      await updateWallMutation.mutateAsync({
+        projectId,
+        wallId,
+        kind,
+        label,
+      });
+    };
+
+    const trySaveWalls = async (kind: FlipWallKind, label: string) => {
+      const walls = wallsForSave(draftsRef.current, { wallId, kind, label });
+      await saveMutation.mutateAsync({
+        id: projectId,
+        walls,
+      });
+    };
+
+    const attempts: Array<{ kind: FlipWallKind; label: string }> = [payload];
+    if (fallback) attempts.push(fallback);
+
+    let lastError: unknown = null;
+    for (const attempt of attempts) {
+      try {
+        await tryUpdateWall(attempt.kind, attempt.label);
+        return;
+      } catch (updateError) {
+        lastError = updateError;
+      }
+      try {
+        await trySaveWalls(attempt.kind, attempt.label);
+        return;
+      } catch (saveError) {
+        lastError = saveError;
+      }
+    }
+    if (lastError) {
+      const message = lastError instanceof Error ? lastError.message : "The wall type could not be saved.";
+      toast.error(message);
+    }
   }
 
   async function saveDrafts(): Promise<boolean> {
     try {
       const walls = drafts.map((wall) => {
-        const label = wall.label.trim() || "Wall";
+        const identity = flipWallPersistPayload(wall.kind, wall.label);
+        const label = identity.label;
         const text = wall.lengthText.trim();
         const lengthIn = text ? parseInchInput(text) : null;
         if (text && (lengthIn == null || lengthIn <= 0)) {
@@ -359,7 +485,7 @@ function FlipProjectEditor({
         return {
           id: wall.id,
           label,
-          kind: wall.kind,
+          kind: identity.kind,
           lengthIn,
           tapeConfirmed: wall.tapeConfirmed,
         };
@@ -369,12 +495,28 @@ function FlipProjectEditor({
       if (ceilingTrim && (ceilingHeightIn == null || ceilingHeightIn <= 0)) {
         throw new Error("Enter the ceiling height in inches, or leave it blank.");
       }
-      const saved = (await saveMutation.mutateAsync({
-        id: projectId,
-        name: name.trim() || "My kitchen",
-        ceilingHeightIn,
-        walls,
-      })) as unknown as FlipProjectView;
+      let saved: FlipProjectView;
+      try {
+        saved = (await saveMutation.mutateAsync({
+          id: projectId,
+          name: name.trim() || "My kitchen",
+          ceilingHeightIn,
+          walls,
+        })) as unknown as FlipProjectView;
+      } catch (saveError) {
+        const needsFallback = walls.some((wall) => flipWallPersistFallback(wall.kind, wall.label));
+        if (!needsFallback || !isUnsupportedWallKindError(saveError)) throw saveError;
+        const fallbackWalls = walls.map((wall) => {
+          const fallback = flipWallPersistFallback(wall.kind, wall.label);
+          return fallback ? { ...wall, kind: fallback.kind, label: fallback.label } : wall;
+        });
+        saved = (await saveMutation.mutateAsync({
+          id: projectId,
+          name: name.trim() || "My kitchen",
+          ceilingHeightIn,
+          walls: fallbackWalls,
+        })) as unknown as FlipProjectView;
+      }
       setDrafts(saved.walls.map(wallToDraft));
       setName(saved.project.name);
       setCeilingText(saved.project.ceilingHeightIn != null ? formatInches(saved.project.ceilingHeightIn) : "");
@@ -397,13 +539,95 @@ function FlipProjectEditor({
     if (await saveDrafts()) setStage("layout");
   }
 
+  async function applyKitchenShape(shape: FlipKitchenShape) {
+    setPickedShape(shape);
+    const suggestions = suggestedFlipWallsForShape(shape, draftsRef.current.length);
+    const current = [...draftsRef.current];
+    const nextDrafts = current.map((wall, index) => {
+      const suggestion = suggestions[index];
+      if (!suggestion) return wall;
+      return { ...wall, kind: suggestion.kind, label: suggestion.label };
+    });
+    draftsRef.current = nextDrafts;
+    setDrafts(nextDrafts);
+    for (const wall of nextDrafts) {
+      const previous = current.find((item) => item.id === wall.id);
+      if (!previous || previous.kind !== wall.kind || previous.label !== wall.label) {
+        void persistWallIdentity(wall.id, { kind: wall.kind, label: wall.label });
+      }
+    }
+    while (draftsRef.current.length < suggestions.length && draftsRef.current.length < 12) {
+      const suggestion = suggestions[draftsRef.current.length]!;
+      try {
+        const created = await addWallMutation.mutateAsync({
+          projectId,
+          kind: suggestion.kind,
+          label: suggestion.label,
+        });
+        const draft = wallToDraft({
+          ...created,
+          kind: suggestion.kind,
+          label: suggestion.label,
+          lengthIn: created.lengthIn ?? null,
+          tapeConfirmed: created.tapeConfirmed ?? false,
+        });
+        const withNew = [...draftsRef.current, draft];
+        draftsRef.current = withNew;
+        setDrafts(withNew);
+      } catch {
+        break;
+      }
+    }
+    const inferred = inferFlipWallJoints(shape, draftsRef.current);
+    setWallJoints(inferred);
+    setJointsCustomized(false);
+    persistShapeState(shape, inferred, false);
+  }
+
+  function updateWallJoints(next: FlipWallJoint[]) {
+    setWallJoints(next);
+    setJointsCustomized(true);
+    persistShapeState(pickedShape, next, true);
+  }
+
   async function addWall() {
+    const nextType = nextFlipWallForShape(resolvedShape, draftsRef.current);
+    const payload = flipWallPersistPayload(nextType.kind, nextType.label);
+    const fallback = flipWallPersistFallback(nextType.kind, nextType.label);
     try {
-      const wall = await addWallMutation.mutateAsync({ projectId });
-      setDrafts((current) => [
-        ...current,
-        wallToDraft({ ...wall, lengthIn: wall.lengthIn ?? null, tapeConfirmed: wall.tapeConfirmed ?? false }),
-      ]);
+      let wall: {
+        id: number;
+        label: string;
+        kind: FlipWallKind | string;
+        lengthIn?: number | null;
+        tapeConfirmed?: boolean;
+      };
+      try {
+        wall = await addWallMutation.mutateAsync({
+          projectId,
+          kind: payload.kind,
+          label: payload.label,
+        });
+      } catch (addError) {
+        if (!fallback || !isUnsupportedWallKindError(addError)) throw addError;
+        wall = await addWallMutation.mutateAsync({
+          projectId,
+          kind: fallback.kind,
+          label: fallback.label,
+        });
+      }
+      const draft = wallToDraft({
+        ...wall,
+        kind: nextType.kind,
+        label: payload.label,
+        lengthIn: wall.lengthIn ?? null,
+        tapeConfirmed: wall.tapeConfirmed ?? false,
+      });
+      setDrafts((current) => {
+        const next = [...current, draft];
+        draftsRef.current = next;
+        return next;
+      });
       setError(null);
       void refreshProject();
     } catch (addError) {
@@ -599,6 +823,18 @@ function FlipProjectEditor({
         </CardContent>
       </Card>
 
+      <Card>
+        <CardContent className="space-y-4 p-4">
+          <FlipKitchenShapePicker
+            value={pickedShape}
+            inferred={inferredShape}
+            onChange={(shape) => {
+              void applyKitchenShape(shape);
+            }}
+          />
+        </CardContent>
+      </Card>
+
       <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-950">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" />
         <span>
@@ -626,7 +862,7 @@ function FlipProjectEditor({
             </div>
             <Button type="button" variant="outline" size="sm" onClick={addWall} disabled={drafts.length >= 12 || addWallMutation.isPending}>
               <Plus className="mr-1.5 h-4 w-4" />
-              Add wall
+              Add wall / elevation
             </Button>
           </div>
           {skippedWallsNote && (
@@ -634,6 +870,14 @@ function FlipProjectEditor({
               {skippedWallsNote}
             </p>
           )}
+          <div className="mt-4">
+            <FlipWallConnections
+              shape={resolvedShape}
+              walls={drafts}
+              joints={resolvedJoints}
+              onChange={updateWallJoints}
+            />
+          </div>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {drafts.map((wall) => {
               const photo = photoByWall.get(wall.id);
@@ -645,7 +889,15 @@ function FlipProjectEditor({
                   detection={serverWallById.get(wall.id)?.detection ?? null}
                   clientAngleShot={Boolean(clientAngleByWall[wall.id])}
                   onClientAngleShot={(angled) => setWallClientAngleShot(wall.id, angled)}
-                  onPatch={(patch) => patchWall(wall.id, patch)}
+                  onPatch={(patch) => {
+                    patchWall(wall.id, patch);
+                    if (patch.kind !== undefined) {
+                      void persistWallIdentity(wall.id, patch);
+                    }
+                  }}
+                  onCommitIdentity={() => {
+                    void persistWallIdentity(wall.id);
+                  }}
                   onUpload={(prepared) => uploadPhoto(wall.id, prepared)}
                   onDeletePhoto={photo ? () => deletePhoto(photo.id) : undefined}
                   onDeleteWall={() => deleteWall(wall)}
@@ -677,7 +929,7 @@ function FlipProjectEditor({
               </div>
               <Button type="button" variant="outline" size="sm" onClick={addWall} disabled={drafts.length >= 12 || addWallMutation.isPending}>
                 <Plus className="mr-1.5 h-4 w-4" />
-                Add wall
+                Add wall / elevation
               </Button>
             </div>
             {mismatchWarnings.length > 0 && (
@@ -687,6 +939,14 @@ function FlipProjectEditor({
                 ))}
               </div>
             )}
+            <div className="mt-4">
+              <FlipWallConnections
+                shape={resolvedShape}
+                walls={drafts}
+                joints={resolvedJoints}
+                onChange={updateWallJoints}
+              />
+            </div>
             <div className="mt-4 grid gap-4 xl:grid-cols-2">
               {checkDrafts.map((wall) => {
                 const photo = photoByWall.get(wall.id);
@@ -699,7 +959,15 @@ function FlipProjectEditor({
                     detection={serverWallById.get(wall.id)?.detection ?? null}
                     clientAngleShot={Boolean(clientAngleByWall[wall.id])}
                     onClientAngleShot={(angled) => setWallClientAngleShot(wall.id, angled)}
-                    onPatch={(patch) => patchWall(wall.id, patch)}
+                    onPatch={(patch) => {
+                      patchWall(wall.id, patch);
+                      if (patch.kind !== undefined) {
+                        void persistWallIdentity(wall.id, patch);
+                      }
+                    }}
+                    onCommitIdentity={() => {
+                      void persistWallIdentity(wall.id);
+                    }}
                     onUpload={(prepared) => uploadPhoto(wall.id, prepared)}
                     onDeletePhoto={photo ? () => deletePhoto(photo.id) : undefined}
                     onDeleteWall={() => deleteWall(wall)}
@@ -744,7 +1012,7 @@ function FlipProjectEditor({
                 {wallsWithPhotos.length > 0 && photographedWallsMissingLength.length > 0 && (
                   <p className="rounded-md border border-sky-200 bg-sky-50 p-2 text-xs leading-5 text-sky-950" data-testid="flip-missing-length-note">
                     Run 3. Layout to auto-estimate wall lengths from your photos, or type a measurement.
-                    {" "}Still missing a length: {photographedWallsMissingLength.map((wall) => wall.label || "Wall").join(", ")}.
+                    {" "}Still missing a length: {photographedWallsMissingLength.map((wall) => flipWallRoleBadge(wall.kind, wall.label) || wall.label || "Wall").join(", ")}.
                   </p>
                 )}
                 {canOpen ? (
@@ -813,6 +1081,9 @@ function FlipProjectEditor({
           intake={intake}
           viewer={viewer}
           clientAngleByWall={clientAngleByWall}
+          kitchenShape={resolvedShape}
+          wallJoints={resolvedJoints}
+          onWallJointsChange={updateWallJoints}
           onRefresh={refreshProject}
           onBusyChange={setLayoutBusy}
           onDirtyChange={setLayoutDirty}
