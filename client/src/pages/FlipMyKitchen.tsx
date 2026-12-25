@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FlipRoomSketch } from "@/components/flip/FlipRoomSketch";
 import { FlipTestBanner } from "@/components/flip/FlipTestBanner";
 import { FlipLayoutStage } from "@/components/flip/FlipLayoutStage";
+import { FlipPhase3IntakeCard } from "@/components/flip/FlipPhase3IntakeCard";
 import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/components/flip/FlipWallCard";
 import type {
   FlipProjectSummary,
@@ -29,6 +30,11 @@ import type {
 import { trpc } from "@/lib/trpc";
 import type { PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
+import {
+  readFlipPhase3Intake,
+  writeFlipPhase3Intake,
+  type FlipPhase3Intake,
+} from "@/lib/flipPhase3Quote";
 import {
   flipRoomDimensionWalls,
   formatInches,
@@ -198,10 +204,12 @@ function FlipProjectEditor({
   projectId,
   accessTestLabel,
   viewer,
+  intake,
 }: {
   projectId: number;
   accessTestLabel: boolean;
   viewer: { email?: string | null; name?: string | null } | null;
+  intake: FlipPhase3Intake;
 }) {
   const setLocation = useLocation()[1];
   const utils = trpc.useUtils();
@@ -719,6 +727,8 @@ function FlipProjectEditor({
         <FlipLayoutStage
           projectId={projectId}
           projectData={projectData}
+          intake={intake}
+          viewer={viewer}
           onRefresh={refreshProject}
           onBusyChange={setLayoutBusy}
           onDirtyChange={setLayoutDirty}
@@ -738,6 +748,12 @@ export default function FlipMyKitchen() {
   });
   const { user, loading: authLoading } = useAuth();
   const access = accessQuery.data;
+  const [intake, setIntake] = useState<FlipPhase3Intake>(() => readFlipPhase3Intake());
+
+  function updateIntake(next: FlipPhase3Intake) {
+    setIntake(next);
+    writeFlipPhase3Intake(next);
+  }
 
   useEffect(() => {
     if (!access || access.canUseFeature) return;
@@ -776,11 +792,13 @@ export default function FlipMyKitchen() {
       {access.testLabel && <FlipTestBanner />}
       <div className="container max-w-6xl py-8">
         <FlipHeader />
+        <FlipPhase3IntakeCard intake={intake} onChange={updateIntake} />
         {projectId ? (
           <FlipProjectEditor
             projectId={projectId}
             accessTestLabel={access.testLabel}
             viewer={user}
+            intake={intake}
           />
         ) : (
           <FlipProjectPicker onCreated={(id) => setLocation(`/flip-my-kitchen?project=${id}`)} />

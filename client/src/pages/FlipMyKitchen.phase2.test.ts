@@ -68,8 +68,7 @@ describe("Flip My Kitchen Phase 2 check screen", () => {
   it("keeps the Phase 2 boundary honest about catalog cabinets and prices", () => {
     const stage = read("client/src/components/flip/FlipLayoutStage.tsx");
     const page = read("client/src/pages/FlipMyKitchen.tsx");
-    expect(stage).toContain("No catalog cabinet sizes, prices or checkout");
-    expect(stage).toContain("No prices");
+    expect(stage).toContain("Catalog checkout is not applied in this step");
     expect(stage).toContain("stay in Flip My Kitchen");
     expect(page).toContain("Detected cabinets stay in Flip");
     expect(stage).not.toContain("checkout_URL");

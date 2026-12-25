@@ -16,7 +16,7 @@ import {
   type FlipFrontKind,
   type FlipItemKind,
 } from "@shared/flipLayout";
-import { formatInches, parseInchInput } from "@shared/flipMyKitchen";
+import { flipRoomDimensionWalls, formatInches, parseInchInput } from "@shared/flipMyKitchen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -34,6 +34,20 @@ import {
 import { FlipLayoutItemCard } from "./FlipLayoutItemCard";
 import type { FlipProjectView, FlipServerWall } from "./flipProjectTypes";
 import { FlipWallElevation } from "./FlipWallElevation";
+import { FlipPhase3ComparePanel } from "./FlipPhase3ComparePanel";
+import { useLocation } from "wouter";
+import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
+import {
+  buildFlipDesignerHandoffPayload,
+  buildFlipPhase3Comparison,
+  detectWallInputWithAda,
+  flipDesignerHref,
+  flipLayoutItemsFromDrafts,
+  readFlipBackendQuoteFields,
+  writeFlipDesignerHandoff,
+  type FlipDesignerMode,
+  type FlipPhase3Intake,
+} from "@/lib/flipPhase3Quote";
 
 type DetectionProgress = {
   index: number;
@@ -92,18 +106,24 @@ function attentionCounts(items: readonly FlipLayoutItemDraft[]): {
 export function FlipLayoutStage({
   projectId,
   projectData,
+  intake,
+  viewer,
   onRefresh,
   onBusyChange,
   onDirtyChange,
 }: {
   projectId: number;
   projectData: FlipProjectView;
+  intake: FlipPhase3Intake;
+  viewer?: { email?: string | null; name?: string | null } | null;
   onRefresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const setLocation = useLocation()[1];
   const detectWallMutation = trpc.flipMyKitchen.projects.detectWall.useMutation();
   const saveDetectionMutation = trpc.flipMyKitchen.projects.saveDetection.useMutation();
+  const openDesignerMutation = trpc.flipMyKitchen.projects.openDesigner.useMutation();
   const [selectedWallId, setSelectedWallId] = useState<number | null>(
     projectData.walls[0]?.id ?? null,
   );
@@ -114,6 +134,7 @@ export function FlipLayoutStage({
   const [saving, setSaving] = useState<SavingState>(null);
   const [error, setError] = useState<string | null>(null);
   const [newItemKind, setNewItemKind] = useState<FlipItemKind>("base_cabinet");
+  const [openingDesigner, setOpeningDesigner] = useState(false);
   const operationRef = useRef(false);
 
   const busy = detecting || saving != null;
@@ -386,10 +407,29 @@ export function FlipLayoutStage({
         const wall = targets[index]!;
         setDetectProgress({ index: index + 1, total: targets.length, label: wall.label });
         try {
-          const result = (await detectWallMutation.mutateAsync({
-            projectId,
-            wallId: wall.id,
-          })) as unknown as FlipProjectView;
+          const detectInput = detectWallInputWithAda(
+            {
+              projectId,
+              wallId: wall.id,
+            },
+            intake,
+          );
+          let result: FlipProjectView;
+          try {
+            result = (await detectWallMutation.mutateAsync(
+              detectInput as unknown as { projectId: number; wallId: number },
+            )) as unknown as FlipProjectView;
+          } catch (detectError) {
+            // Phase 2 detectWall still accepts only projectId + wallId. Retry
+            // without the Phase 3 fields so detection keeps working until the
+            // backend ADA calibration input is deployed.
+            const message = detectError instanceof Error ? detectError.message : "";
+            if (!/unrecognized|invalid|isAda|roomType/i.test(message)) throw detectError;
+            result = (await detectWallMutation.mutateAsync({
+              projectId,
+              wallId: wall.id,
+            })) as unknown as FlipProjectView;
+          }
           const detection = result.walls.find((entry) => entry.id === wall.id)?.detection;
           if (detection?.status === "complete") {
             setItemsByWall((current) => ({
@@ -465,6 +505,66 @@ export function FlipLayoutStage({
   const displayCeiling =
     projectCeiling ?? selectedDetection?.ceilingHeightIn ?? 96;
   const selectedDirty = selectedWall ? dirtyWalls.has(selectedWall.id) : false;
+  const allLayoutItems = useMemo(
+    () => walls.flatMap((wall) => flipLayoutItemsFromDrafts(wallDraftItems(wall))),
+    [walls, itemsByWall, projectData],
+  );
+  const phase3Comparison = useMemo(
+    () =>
+      buildFlipPhase3Comparison(allLayoutItems, {
+        isAda: intake.isAda,
+        roomType: intake.roomType,
+        backendQuote: readFlipBackendQuoteFields(projectData),
+      }),
+    [allLayoutItems, intake.isAda, intake.roomType, projectData],
+  );
+
+  async function openEditableDesigner(mode: FlipDesignerMode) {
+    const dimensionWalls = flipRoomDimensionWalls(walls);
+    const payload = buildFlipDesignerHandoffPayload({
+      projectId,
+      isAda: intake.isAda,
+      mode,
+      roomType: intake.roomType,
+      widthIn: dimensionWalls.widthWall?.lengthIn ?? null,
+      depthIn: dimensionWalls.depthWall?.lengthIn ?? null,
+      ceilingHeightIn: projectData.project.ceilingHeightIn,
+      walls: walls.map((wall) => ({
+        id: wall.id,
+        label: wall.label,
+        kind: wall.kind,
+        lengthIn: wall.lengthIn,
+        items: flipLayoutItemsFromDrafts(wallDraftItems(wall)),
+      })),
+    });
+    writeFlipDesignerHandoff(payload);
+    setOpeningDesigner(true);
+    try {
+      let flipTest = projectData.project.isTest;
+      if (intake.roomType === "kitchen") {
+        try {
+          const opened = await openDesignerMutation.mutateAsync({ projectId });
+          flipTest = opened.isTest;
+          if (opened.isTest && viewer?.email) {
+            handOffDesignerContact({ email: viewer.email, name: viewer.name ?? undefined });
+          }
+        } catch {
+          // Keep the client-side room handoff even if the saved-design route
+          // is not ready (missing photos, bathroom vanity, or backend Phase 3).
+        }
+      }
+      setLocation(
+        flipDesignerHref(payload, {
+          // Session handoff carries the detected cabinets. A saved Flip design
+          // currently stores an empty placed list, so loading it would wipe the import.
+          designId: null,
+          flipTest,
+        }),
+      );
+    } finally {
+      setOpeningDesigner(false);
+    }
+  }
 
   const selectedCounts = attentionCounts(selectedItems);
   const run = useMemo(() => {
@@ -547,8 +647,8 @@ export function FlipLayoutStage({
       <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-950">
         AI layout detection sends each private wall photo to our AI provider only to
         read that wall&apos;s layout. The photo is still private to your account and
-        is not used in marketing. No catalog cabinet sizes, prices or checkout are
-        applied in this step.
+        is not used in marketing. Catalog checkout is not applied in this step. Phase 3 shows
+        Reface vs. New Kitchen estimates from the detected layout.
       </div>
 
       {error && (
@@ -776,6 +876,13 @@ export function FlipLayoutStage({
             </CardContent>
           </Card>
 
+          <FlipPhase3ComparePanel
+            comparison={phase3Comparison}
+            projectGoal={intake.projectGoal}
+            opening={openingDesigner}
+            onOpenDesigner={(mode) => void openEditableDesigner(mode)}
+          />
+
           {selectedDetection.notes.length > 0 && (
             <details className="rounded-lg border bg-muted/20 p-3 text-xs">
               <summary className="cursor-pointer font-semibold">
@@ -996,10 +1103,9 @@ export function FlipLayoutStage({
           <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
             Detected windows and door openings on walls that match the room are copied
             into the designer room format when the room is first opened. Detected
-            cabinets stay in Flip My Kitchen for the next phase. Next phase: New
-            Cabinets will connect this corrected layout to catalog sizes, rendering,
-            pricing and checkout. Reface follows after that. No prices or catalog
-            cabinets are added in this step.
+            cabinets stay in Flip My Kitchen for catalog matching. The comparison
+            below is an estimate from the detected doors, drawer fronts, end panels
+            and boxes. Checkout is not part of this step.
           </div>
         </div>
       )}

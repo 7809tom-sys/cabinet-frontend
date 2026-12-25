@@ -1,0 +1,334 @@
+/**
+ * Consume a Flip My Kitchen session handoff and map detected walls into
+ * Designer room + placed-item objects. Pure helpers only — DesignTool applies
+ * the result to React state.
+ */
+
+import {
+  APPLIANCES,
+  STD,
+  makeSinkForCabinet,
+  makeUid,
+  wallPlacementAt,
+  type PlacedCabinet,
+  type RoomData,
+  type SinkFixture,
+  type WallOpening,
+  type WallSide,
+} from "@/lib/design";
+import type { AutoDesignInputs } from "@/lib/autoDesignAutoBuild";
+import { emptyAutoDesignIntake } from "@/lib/autoDesignFifteenRules";
+import {
+  FLIP_ADA_BASE_HEIGHT_IN,
+  FLIP_ADA_NOTICE,
+  FLIP_DESIGNER_HANDOFF_KEY,
+  FLIP_STANDARD_BASE_HEIGHT_IN,
+  type FlipDesignerHandoffPayload,
+  type FlipDesignerMode,
+  type FlipLayoutItem,
+  type FlipRoomType,
+} from "@/lib/flipPhase3Quote";
+
+export const FLIP_PLACED_REASON = "flip-my-kitchen";
+
+export type FlipDesignerConsumedHandoff = {
+  payload: FlipDesignerHandoffPayload;
+  room: RoomData;
+  roomType: FlipRoomType;
+  placed: PlacedCabinet[];
+  openings: WallOpening[];
+  sinks: SinkFixture[];
+  isAda: boolean;
+  mode: FlipDesignerMode;
+  adaNotice: string | null;
+};
+
+const WALL_KIND_TO_SIDE: Record<string, WallSide> = {
+  back: "top",
+  front: "bottom",
+  left: "left",
+  right: "right",
+};
+
+const PLACEABLE_KINDS = new Set([
+  "base_cabinet",
+  "wall_cabinet",
+  "tall_cabinet",
+  "base_filler",
+  "wall_filler",
+  "end_panel",
+  "refrigerator",
+  "range",
+  "microwave",
+  "hood",
+  "dishwasher",
+  "sink",
+]);
+
+function finitePositive(value: unknown): number | null {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function finiteNumber(value: unknown): number | null {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+export function parseFlipDesignerHandoff(raw: string | null | undefined): FlipDesignerHandoffPayload | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<FlipDesignerHandoffPayload>;
+    if (parsed.source !== "flip-my-kitchen") return null;
+    if (!parsed.room || !Number.isFinite(parsed.room.width) || !Number.isFinite(parsed.room.depth)) return null;
+    if (parsed.roomType !== "kitchen" && parsed.roomType !== "bathroom") return null;
+    if (parsed.mode !== "reface" && parsed.mode !== "new_construction") return null;
+    return {
+      version: 1,
+      source: "flip-my-kitchen",
+      projectId: typeof parsed.projectId === "number" ? parsed.projectId : null,
+      isAda: parsed.isAda === true,
+      mode: parsed.mode,
+      roomType: parsed.roomType,
+      adaNotice: parsed.isAda === true ? FLIP_ADA_NOTICE : null,
+      baseHeightIn: parsed.isAda === true ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN,
+      counterHeightIn: parsed.isAda === true ? 34 : 36,
+      walls: Array.isArray(parsed.walls) ? parsed.walls : [],
+      room: {
+        width: parsed.room.width,
+        depth: parsed.room.depth,
+        ceilingHeight: finitePositive(parsed.room.ceilingHeight) ?? 96,
+      },
+      layoutPresetId: typeof parsed.layoutPresetId === "string" ? parsed.layoutPresetId : "flip-my-kitchen",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function consumeFlipDesignerHandoff(
+  storage: Pick<Storage, "getItem" | "removeItem"> | null | undefined = typeof sessionStorage === "undefined" ? null : sessionStorage,
+): FlipDesignerHandoffPayload | null {
+  if (!storage) return null;
+  const raw = storage.getItem(FLIP_DESIGNER_HANDOFF_KEY);
+  storage.removeItem(FLIP_DESIGNER_HANDOFF_KEY);
+  return parseFlipDesignerHandoff(raw);
+}
+
+export function flipWallSide(kind: string | null | undefined): WallSide | null {
+  if (!kind) return null;
+  return WALL_KIND_TO_SIDE[kind] ?? null;
+}
+
+export function flipAlongOffset(input: {
+  side: WallSide;
+  wallLengthIn: number;
+  leftIn: number;
+  widthIn: number;
+}): number {
+  const wall = Math.max(0, input.wallLengthIn);
+  const width = Math.max(0, input.widthIn);
+  const left = Math.max(0, input.leftIn);
+  const mirrored = input.side === "bottom" || input.side === "left";
+  const along = mirrored ? wall - left - width : left;
+  return Math.max(0, Math.min(Math.max(0, wall - width), along));
+}
+
+function defaultWidth(kind: string): number {
+  if (kind === "wall_cabinet" || kind === "hood" || kind === "microwave" || kind === "range") return 30;
+  if (kind === "refrigerator" || kind === "sink") return kind === "sink" ? 33 : 36;
+  if (kind === "dishwasher") return 24;
+  if (kind === "end_panel") return 0.75;
+  if (kind === "base_filler" || kind === "wall_filler") return 3;
+  if (kind === "tall_cabinet") return 24;
+  return 24;
+}
+
+function defaultHeight(kind: string, isAda: boolean): number {
+  if (kind === "base_cabinet" || kind === "base_filler" || kind === "dishwasher") {
+    return isAda ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN;
+  }
+  if (kind === "wall_cabinet" || kind === "wall_filler") return STD.WALL_HEIGHT;
+  if (kind === "tall_cabinet" || kind === "end_panel") return STD.TALL_HEIGHT;
+  if (kind === "refrigerator") return 70;
+  if (kind === "range") return 36;
+  if (kind === "microwave") return 16;
+  if (kind === "hood") return 18;
+  if (kind === "sink") return 6;
+  return isAda ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN;
+}
+
+function defaultDepth(kind: string): number {
+  if (kind === "wall_cabinet" || kind === "wall_filler") return STD.WALL_DEPTH;
+  if (kind === "refrigerator") return 30;
+  if (kind === "range") return 25;
+  if (kind === "microwave") return 15;
+  if (kind === "hood") return 18;
+  if (kind === "sink") return 22;
+  if (kind === "dishwasher") return 24;
+  if (kind === "tall_cabinet" || kind === "end_panel") return STD.TALL_DEPTH;
+  return STD.BASE_DEPTH;
+}
+
+function applianceCode(kind: string, width: number): string | null {
+  if (kind === "refrigerator") return width >= 40 ? "FRIDGE-42" : width <= 31 ? "FRIDGE-30" : "FRIDGE-36";
+  if (kind === "range") return "RANGE-30";
+  if (kind === "dishwasher") return "DW-24";
+  if (kind === "microwave") return "MW-30";
+  if (kind === "hood") return width >= 34 ? "HOOD-36" : "HOOD-30";
+  if (kind === "sink") return "SINK-33";
+  return null;
+}
+
+function cabinetCode(kind: string, width: number): string {
+  const rounded = Math.max(9, Math.round(width));
+  if (kind === "wall_cabinet") return `W${rounded}`;
+  if (kind === "tall_cabinet") return `T${rounded}`;
+  if (kind === "base_filler") return `BF${rounded}`;
+  if (kind === "wall_filler") return `WF${rounded}`;
+  if (kind === "end_panel") return `EP${rounded}`;
+  return `B${rounded}`;
+}
+
+function placementFor(kind: string): PlacedCabinet["placement"] {
+  if (kind === "wall_cabinet" || kind === "wall_filler" || kind === "hood" || kind === "microwave") return kind === "hood" || kind === "microwave" ? "appliance" : "wall";
+  if (kind === "tall_cabinet" || kind === "end_panel") return kind === "end_panel" ? "tall" : "tall";
+  if (kind === "refrigerator" || kind === "range" || kind === "dishwasher" || kind === "sink") return "appliance";
+  return "base";
+}
+
+function mountBottomFor(kind: string, item: FlipLayoutItem, isAda: boolean): number | null {
+  const detected = finiteNumber(item.bottomIn);
+  if (detected != null && detected >= 0) return detected;
+  if (kind === "wall_cabinet" || kind === "wall_filler") return STD.WALL_MOUNT_BOTTOM;
+  if (kind === "microwave") return 54;
+  if (kind === "hood") return 66;
+  if (kind === "sink") return isAda ? 28 : 30;
+  return null;
+}
+
+function applianceRoleFor(kind: string): PlacedCabinet["applianceRole"] {
+  if (kind === "dishwasher") return "base-height";
+  if (kind === "sink") return "countertop-opening";
+  if (kind === "range" || kind === "refrigerator") return "freestanding";
+  return null;
+}
+
+export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): FlipDesignerConsumedHandoff {
+  const room: RoomData = {
+    width: payload.room.width,
+    depth: payload.room.depth,
+    ceilingHeight: payload.room.ceilingHeight,
+  };
+  const placed: PlacedCabinet[] = [];
+  const openings: WallOpening[] = [];
+  const sinks: SinkFixture[] = [];
+  const isAda = payload.isAda === true;
+
+  for (const wall of payload.walls) {
+    const side = flipWallSide(wall.kind);
+    if (!side) continue;
+    const wallLength = finitePositive(wall.lengthIn) ?? (side === "top" || side === "bottom" ? room.width : room.depth);
+    let cursor = 0;
+    for (const item of wall.items ?? []) {
+      const kind = String(item.kind ?? "");
+      const width = finitePositive(item.widthIn) ?? defaultWidth(kind);
+      const detectedLeft = finiteNumber(item.leftIn);
+      const left = detectedLeft ?? cursor;
+      cursor = left + width;
+      const along = flipAlongOffset({ side, wallLengthIn: wallLength, leftIn: left, widthIn: width });
+
+      if (kind === "door_opening" || kind === "window") {
+        const height = finitePositive(item.heightIn) ?? (kind === "window" ? 48 : 80);
+        const sill = kind === "window" ? Math.max(0, finiteNumber(item.bottomIn) ?? 36) : 0;
+        openings.push({
+          uid: makeUid(),
+          kind: kind === "window" ? "window" : "door",
+          label: (item.label ?? "").trim() || (kind === "window" ? "Window" : "Door"),
+          side,
+          offset: along,
+          width,
+          height,
+          sill,
+        });
+        continue;
+      }
+
+      if (!PLACEABLE_KINDS.has(kind)) continue;
+
+      const height =
+        kind === "base_cabinet" || kind === "base_filler" || kind === "dishwasher"
+          ? isAda
+            ? FLIP_ADA_BASE_HEIGHT_IN
+            : FLIP_STANDARD_BASE_HEIGHT_IN
+          : finitePositive(item.heightIn) ?? defaultHeight(kind, isAda);
+      const depth = defaultDepth(kind);
+      const spot = wallPlacementAt(along, width, depth, side, room);
+      const appliance = applianceCode(kind, width);
+      const applianceDef = appliance ? APPLIANCES.find((entry) => entry.masterCode === appliance) : null;
+      const placedItem: PlacedCabinet = {
+        uid: makeUid(),
+        cabinetId: 0,
+        masterCode: appliance ?? cabinetCode(kind, width),
+        description: (item.label ?? "").trim() || applianceDef?.description || `${kind.replace(/_/g, " ")} ${width}"`,
+        category: appliance ? "Appliance" : kind.includes("filler") ? "Filler" : kind === "end_panel" ? "Panel" : "Cabinet",
+        subCategory: null,
+        placement: placementFor(kind),
+        x: spot.x,
+        y: spot.y,
+        width,
+        depth,
+        height,
+        rotation: spot.rotation,
+        wallId: spot.wallId ?? side,
+        wallOffset: spot.wallOffset ?? along,
+        numberOfDoors: kind.includes("cabinet") ? (width >= 24 ? 2 : 1) : 0,
+        numberOfDrawers: 0,
+        autoPlacedReason: FLIP_PLACED_REASON,
+        catalogImageUrl: applianceDef?.catalogImageUrl ?? null,
+        ...(mountBottomFor(kind, item, isAda) != null ? { mountBottom: mountBottomFor(kind, item, isAda) } : {}),
+        ...(applianceRoleFor(kind) ? { applianceRole: applianceRoleFor(kind) } : {}),
+      };
+      placed.push(placedItem);
+      if (kind === "sink") {
+        sinks.push(makeSinkForCabinet("single", placedItem, room, { width, depth: Math.min(depth, 22) }));
+      }
+    }
+  }
+
+  return {
+    payload,
+    room,
+    roomType: payload.roomType,
+    placed,
+    openings,
+    sinks,
+    isAda,
+    mode: payload.mode,
+    adaNotice: isAda ? FLIP_ADA_NOTICE : null,
+  };
+}
+
+export function applyFlipHandoffToAutoDesignInput(
+  input: AutoDesignInputs,
+  handoff: Pick<FlipDesignerConsumedHandoff, "isAda" | "mode"> | null | undefined,
+): AutoDesignInputs & { isAda?: boolean; flipMode?: FlipDesignerMode } {
+  if (!handoff) return input;
+  const intake = {
+    ...(input.intake ?? emptyAutoDesignIntake()),
+    construction:
+      handoff.mode === "new_construction"
+        ? "new"
+        : input.intake?.construction ?? (handoff.mode === "reface" ? "old" : input.intake?.construction ?? null),
+  };
+  return {
+    ...input,
+    intake,
+    isAda: handoff.isAda === true,
+    flipMode: handoff.mode,
+  };
+}
+
+export function flipImportedPlacements(items: readonly PlacedCabinet[]): PlacedCabinet[] {
+  return items.filter((item) => item.autoPlacedReason === FLIP_PLACED_REASON);
+}
