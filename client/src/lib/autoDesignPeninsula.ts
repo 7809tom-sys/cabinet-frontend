@@ -32,6 +32,13 @@ const CABINET_DEPTH_IN = 24;
 const STOOL_DIAMETER_IN = 14;
 
 export type AutoDesignPeninsulaSide = "left" | "right";
+/** Room wall a peninsula attaches to (Tom, Dec 24 2026: pick the real wall, e.g. the right wall). */
+export type AutoDesignPeninsulaWall = "top" | "bottom" | "left" | "right";
+/** Clear walk space from the free end of a wall-attached peninsula to the cabinets (or wall) opposite it. */
+export const AUTO_DESIGN_PENINSULA_END_CLEAR_IN = 42;
+/** Shortest peninsula worth building. */
+export const AUTO_DESIGN_PENINSULA_MIN_LENGTH_IN = 36;
+export const AUTO_DESIGN_PENINSULA_RUN_ID = "auto-peninsula";
 export type AutoDesignPeninsulaFront = "straight" | "angled";
 export type AutoDesignPeninsulaAppliance = "none" | "sink" | "oven" | "grill" | "cooktop" | "double-oven";
 
@@ -41,6 +48,14 @@ export type AutoDesignPeninsulaRequest = {
   lengthIn?: number;
   front?: AutoDesignPeninsulaFront;
   appliance?: AutoDesignPeninsulaAppliance;
+  /**
+   * Wall the peninsula attaches to. When set (intake wall pick), the peninsula
+   * really attaches to that wall. When omitted, legacy callers that only pass
+   * `side` keep the older bottom-wall end attachment.
+   */
+  wall?: AutoDesignPeninsulaWall | null;
+  /** Inches from that wall's start corner (top corner of a side wall, left corner of top/bottom) to the peninsula. */
+  fromCornerIn?: number | null;
 };
 
 export type AutoDesignPeninsulaSummary = {
@@ -54,6 +69,12 @@ export type AutoDesignPeninsulaSummary = {
   stoolCount: number;
   overhangIn: number;
   panelCodes: string[];
+  /** Wall-attached peninsula: the parent wall, the attachment span on it, and the blocked remainder past the turn. */
+  parentWall?: AutoDesignPeninsulaWall;
+  fromCornerIn?: number;
+  attachStart?: number;
+  attachEnd?: number;
+  endClearIn?: number;
 };
 
 export function autoDesignPeninsulaAttachment(room: RoomData, side: AutoDesignPeninsulaSide): {
@@ -79,6 +100,78 @@ export function autoDesignPeninsulaAttachment(room: RoomData, side: AutoDesignPe
     reserveStart: CABINET_DEPTH_IN,
     reserveEnd: CABINET_DEPTH_IN * 2,
   };
+}
+
+export function autoDesignPeninsulaWallLength(room: RoomData, wall: AutoDesignPeninsulaWall): number {
+  return wall === "top" || wall === "bottom" ? room.width : room.depth;
+}
+
+/**
+ * Wall-attached peninsula (Tom, Dec 24 2026). The peninsula turns off `wall` at
+ * `fromCornerIn` inches from that wall's start corner. Its 24 inch attachment
+ * footprint sits on the far side of the turn: [fromCorner, fromCorner + 24].
+ * "Once the peninsula goes, you don't add more cabinets. You're turning and
+ * you're leaving it." So everything from the turn to the far end of the wall is
+ * blocked for base and upper cabinets.
+ */
+export function autoDesignWallPeninsulaPlan(room: RoomData, wall: AutoDesignPeninsulaWall, fromCornerIn?: number | null): {
+  parentWall: AutoDesignPeninsulaWall;
+  wallLength: number;
+  fromCornerIn: number;
+  startOffset: number;
+  cabinetSide: PeninsulaCabinetSide;
+  attachStart: number;
+  attachEnd: number;
+  reserveStart: number;
+  reserveEnd: number;
+} {
+  const wallLength = autoDesignPeninsulaWallLength(room, wall);
+  const fallback = Math.max(CABINET_DEPTH_IN, Math.min(wallLength - CABINET_DEPTH_IN * 2, Math.round(wallLength / 2)));
+  const asked = fromCornerIn != null && Number.isFinite(Number(fromCornerIn)) ? Number(fromCornerIn) : fallback;
+  const from = Math.max(0, Math.min(wallLength - CABINET_DEPTH_IN, asked));
+  return {
+    parentWall: wall,
+    wallLength,
+    fromCornerIn: from,
+    startOffset: from + CABINET_DEPTH_IN,
+    // Cabinets sit on the corner side of the attachment line, so the footprint is [from, from + 24].
+    // The "left" face is the corner side on the top and right walls, the far side on the bottom and left walls.
+    cabinetSide: wall === "top" || wall === "right" ? "left" : "right",
+    attachStart: from,
+    attachEnd: from + CABINET_DEPTH_IN,
+    reserveStart: from,
+    reserveEnd: wallLength,
+  };
+}
+
+function isFloorItem(item: PlacedCabinet): boolean {
+  return item.placement === "base" || item.placement === "appliance" || item.placement === "tall";
+}
+
+function isAutoPeninsulaItem(item: PlacedCabinet): boolean {
+  return typeof item.wallId === "string" && item.wallId.startsWith(AUTO_DESIGN_PENINSULA_RUN_ID);
+}
+
+/**
+ * Distance from the parent wall to the nearest obstruction opposite the peninsula
+ * end: the front face of the floor cabinets on the opposite wall, or that wall itself.
+ */
+export function autoDesignPeninsulaOppositeReachIn(room: RoomData, wall: AutoDesignPeninsulaWall, placed: readonly PlacedCabinet[]): number {
+  const opposite: Record<AutoDesignPeninsulaWall, AutoDesignPeninsulaWall> = { right: "left", left: "right", top: "bottom", bottom: "top" };
+  const across = opposite[wall];
+  const span = wall === "left" || wall === "right" ? room.width : room.depth;
+  const faces = placed
+    .filter((item) => isFloorItem(item) && !isAutoPeninsulaItem(item) && cabinetWall(item, room) === across)
+    .map((item) => {
+      const foot = placedFootprint(item);
+      // Distance from the parent wall to this opposite cabinet's front face.
+      if (wall === "right") return span - (item.x + foot.w);
+      if (wall === "left") return item.x;
+      if (wall === "bottom") return span - (item.y + foot.d);
+      return item.y;
+    })
+    .filter((value) => value > 0);
+  return faces.length ? Math.min(span, ...faces) : span;
 }
 
 /** Clear floor between the peninsula front and the cabinets on the opposite side of the room. */
@@ -188,13 +281,38 @@ export function buildAutoDesignPeninsula(input: {
   runs: PeninsulaRun[];
   furniture: PlacedFurniture[];
   notes: string[];
-  summary: AutoDesignPeninsulaSummary;
+  /** Null when a wall-attached peninsula could not keep the 42 inch end clearance. */
+  summary: AutoDesignPeninsulaSummary | null;
 } {
   const side = input.request.side;
   const front = input.request.front ?? "straight";
   const appliance = input.request.appliance ?? "none";
-  const attachment = autoDesignPeninsulaAttachment(input.room, side);
-  const length = Math.min(input.request.lengthIn ?? 60, autoDesignPeninsulaLengthLimit(input.room, front === "angled"));
+  const wallAttached = input.request.wall ?? null;
+  const wallPlan = wallAttached ? autoDesignWallPeninsulaPlan(input.room, wallAttached, input.request.fromCornerIn) : null;
+  const attachment = wallPlan ?? autoDesignPeninsulaAttachment(input.room, side);
+  let length: number;
+  let wallMaxLength = 0;
+  let wallReach = 0;
+  if (wallPlan) {
+    // As long as it possibly can while keeping 42 inches from the peninsula end to what is opposite.
+    wallReach = autoDesignPeninsulaOppositeReachIn(input.room, wallPlan.parentWall, input.placed);
+    const diagonal = front === "angled" ? 14 : 0;
+    wallMaxLength = Math.floor((wallReach - AUTO_DESIGN_PENINSULA_END_CLEAR_IN - diagonal) * 8) / 8;
+    length = input.request.lengthIn != null ? Math.min(input.request.lengthIn, wallMaxLength) : wallMaxLength;
+    if (length + 0.05 < AUTO_DESIGN_PENINSULA_MIN_LENGTH_IN) {
+      const note = `No peninsula was built on the ${wallPlan.parentWall} wall: only ${Math.max(0, wallMaxLength)}" is available ${wallPlan.fromCornerIn}" from the corner before the ${AUTO_DESIGN_PENINSULA_END_CLEAR_IN}" walk space to the opposite side (${wallReach}" from the ${wallPlan.parentWall} wall) would be lost, and a peninsula needs at least ${AUTO_DESIGN_PENINSULA_MIN_LENGTH_IN}".`;
+      return {
+        placed: [...input.placed],
+        sinks: [...input.sinks],
+        runs: [],
+        furniture: [],
+        notes: [note],
+        summary: null,
+      };
+    }
+  } else {
+    length = Math.min(input.request.lengthIn ?? 60, autoDesignPeninsulaLengthLimit(input.room, front === "angled"));
+  }
   const primary: PeninsulaRun = {
     id: "auto-peninsula",
     parentWall: attachment.parentWall,
@@ -205,7 +323,10 @@ export function buildAutoDesignPeninsula(input: {
     height: 34.5,
     cabinetSide: attachment.cabinetSide,
     countertopSeatingOverhang: AUTO_DESIGN_PENINSULA_OVERHANG_IN,
-    label: `Peninsula · ${side}`,
+    label: wallPlan ? `Peninsula · ${wallPlan.parentWall} wall` : `Peninsula · ${side}`,
+    // Auto Design stops the parent wall run at the turn, so the designer must not
+    // re-cut that wall to whichever side happens to be longer.
+    ...(wallPlan ? { terminatesParentWall: false } : {}),
   };
   const runs: PeninsulaRun[] = [primary];
   const angledDirection = side === "right" ? "left" : "right";
@@ -373,18 +494,28 @@ export function buildAutoDesignPeninsula(input: {
     if (blockedStool(center)) continue;
     const x = geometry.start.x + tangent.x * center + face.x * stoolOut - STOOL_DIAMETER_IN / 2;
     const y = geometry.start.y + tangent.y * center + face.y * stoolOut - STOOL_DIAMETER_IN / 2;
-    furniture.push({ uid: input.makeUid(), defId: "stool-bar", x, y, rotation: 0 });
+    furniture.push({ uid: `peninsula-stool:${primary.id}:${furniture.length}`, defId: "stool-bar", x, y, rotation: 0 });
   }
   if (!furniture.length) {
     const center = Math.min(stoolSpan - 8, (applianceSpans[0]?.[1] ?? 0) + 12);
     const x = geometry.start.x + tangent.x * center + face.x * stoolOut - STOOL_DIAMETER_IN / 2;
     const y = geometry.start.y + tangent.y * center + face.y * stoolOut - STOOL_DIAMETER_IN / 2;
-    furniture.push({ uid: input.makeUid(), defId: "stool-bar", x, y, rotation: 0 });
+    furniture.push({ uid: `peninsula-stool:${primary.id}:${furniture.length}`, defId: "stool-bar", x, y, rotation: 0 });
   }
 
-  const aisle = autoDesignPeninsulaAisleIn(room, side, working);
-  if (aisle + 0.05 < AUTO_DESIGN_PENINSULA_AISLE_IN) {
-    notes.push(`Peninsula aisle is ${aisle}" and must be at least ${AUTO_DESIGN_PENINSULA_AISLE_IN}".`);
+  let aisle: number;
+  if (wallPlan) {
+    const reach = autoDesignPeninsulaOppositeReachIn(input.room, wallPlan.parentWall, working);
+    aisle = Math.round((reach - primary.length) * 8) / 8;
+    notes.push(`Peninsula on the ${wallPlan.parentWall} wall, ${wallPlan.fromCornerIn}" from its corner, ${primary.length}" long: ${aisle}" clear from its end to the opposite side (minimum ${AUTO_DESIGN_PENINSULA_END_CLEAR_IN}"). The ${wallPlan.parentWall} wall run stops at the peninsula; nothing is placed past the turn.`);
+    if (aisle + 0.05 < AUTO_DESIGN_PENINSULA_END_CLEAR_IN) {
+      notes.push(`Peninsula end clearance is ${aisle}" and must be at least ${AUTO_DESIGN_PENINSULA_END_CLEAR_IN}".`);
+    }
+  } else {
+    aisle = autoDesignPeninsulaAisleIn(room, side, working);
+    if (aisle + 0.05 < AUTO_DESIGN_PENINSULA_AISLE_IN) {
+      notes.push(`Peninsula aisle is ${aisle}" and must be at least ${AUTO_DESIGN_PENINSULA_AISLE_IN}".`);
+    }
   }
 
   return {
@@ -404,6 +535,13 @@ export function buildAutoDesignPeninsula(input: {
       stoolCount: furniture.length,
       overhangIn: AUTO_DESIGN_PENINSULA_OVERHANG_IN,
       panelCodes,
+      ...(wallPlan ? {
+        parentWall: wallPlan.parentWall,
+        fromCornerIn: wallPlan.fromCornerIn,
+        attachStart: wallPlan.attachStart,
+        attachEnd: wallPlan.attachEnd,
+        endClearIn: aisle,
+      } : {}),
     },
   };
 }

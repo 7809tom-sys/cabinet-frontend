@@ -172,6 +172,13 @@ export type AutoDesignIntake = {
   islandOrPeninsula: IslandOrPeninsula;
   peninsulaSide: "left" | "right" | null;
   /**
+   * Peninsula wall pick (Tom, Dec 24 2026): the real room wall the peninsula attaches to.
+   * Optional; when absent the build uses peninsulaSide ("left" = left wall, "right" = right wall).
+   */
+  peninsulaWall?: "top" | "bottom" | "left" | "right" | null;
+  /** "How many inches from that wall's corner?" Optional; the build picks a spot when not answered. */
+  peninsulaFromCornerIn?: number | null;
+  /**
    * Island options (Tom, Dec 16 2026): "How do you want your island? Do you want
    * a cooktop in the island?" null means not answered: an oven cabinet makes
    * yes the default, otherwise no. The customer's answer always wins.
@@ -264,7 +271,7 @@ export function intakeMissing(intake: AutoDesignIntake | null | undefined): stri
   if (!intake || intake.construction == null) {
     missing.push("Pick new construction or old construction before the layout math starts.");
   }
-  if (intake && intake.islandOrPeninsula === "peninsula" && intake.peninsulaSide == null) {
+  if (intake && intake.islandOrPeninsula === "peninsula" && intake.peninsulaSide == null && intake.peninsulaWall == null) {
     missing.push("Pick which wall the peninsula goes on.");
   }
   return missing;

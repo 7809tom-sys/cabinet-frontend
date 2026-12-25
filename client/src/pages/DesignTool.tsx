@@ -1445,7 +1445,12 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // restored pantry along the wall until it sat against the toilet.
     if (roomType === "bathroom") return;
     const resolution = removeOverlappingPlacements(placed, room);
-    if (resolution.rejected.length > 0) setPlaced(resolution.placed);
+    // Auto Design peninsula cabinets belong to the "auto-peninsula" run. Keep them
+    // when that run is on the room and the only conflict is with a wall cabinet.
+    const autoPeninsulaRunIds = new Set((room.peninsulaRuns ?? []).map((entry) => entry.id));
+    const keptPeninsula = resolution.rejected.filter((item) =>
+      typeof item.wallId === "string" && item.wallId.startsWith("auto-peninsula") && autoPeninsulaRunIds.has(item.wallId));
+    if (resolution.rejected.length > 0) setPlaced(keptPeninsula.length > 0 ? [...resolution.placed, ...keptPeninsula] : resolution.placed);
   }, [placed, room, roomType]);
 
   // The public Room Planner stores a selected room shape and starter layout
@@ -5451,6 +5456,19 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     } else {
       setFurniture((current) => current.filter((item) => !item.uid.startsWith(AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX)));
     }
+    // PENINSULA (Tom, Dec 24 2026): the build returns the peninsula runs and its
+    // stools separately; put the runs on the room so the peninsula and its
+    // countertop exist, and seat the stools like the island stools.
+    const autoDesignPeninsulaRuns = run.peninsulaRuns ?? [];
+    setRoom((current) => {
+      const kept = (current.peninsulaRuns ?? []).filter((entry) => !entry.id.startsWith("auto-peninsula"));
+      if (kept.length === (current.peninsulaRuns ?? []).length && autoDesignPeninsulaRuns.length === 0) return current;
+      return { ...current, peninsulaRuns: [...kept, ...autoDesignPeninsulaRuns] };
+    });
+    setFurniture((current) => [
+      ...current.filter((item) => !item.uid.startsWith("peninsula-stool:auto-peninsula:")),
+      ...(autoDesignPeninsulaRuns.length > 0 ? run.furniture ?? [] : []),
+    ]);
     // ANCHORED REFRIGERATOR (Tom, Nov 29 2026): a refrigerator already on the plan
     // is measured where it stands and never moved, and the Designer's own bay rule
     // encloses it around that exact position — cap above, end panel(s), inside

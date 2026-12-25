@@ -135,6 +135,8 @@ import { dropFullHeightWhenNothingTallBeside, normalizeContinuousVerticalFillers
 import { blankRunGaps, enforceRangeFillerBanAndContinuousRuns, fillGapsBesidePerpendicularCornerCabinet, fillersTouchingRangeAssembly, MICROWAVE_GAP_NOTE_PREFIX } from "./autoDesignRangeRunGuard";
 import {
   autoDesignPeninsulaAttachment,
+  autoDesignWallPeninsulaPlan,
+  autoDesignPeninsulaOppositeReachIn,
   buildAutoDesignPeninsula,
   type AutoDesignPeninsulaRequest,
   type AutoDesignPeninsulaSummary,
@@ -1044,7 +1046,22 @@ function runAutoDesignLayoutOnce(rawArgs: {
   };
   const plan = planAutoDesignAutoBuild(input);
   if (!plan.ok) return fail(`Missing required measurement: ${plan.missing.join(", ")}.`);
-  const peninsulaRequest = args.peninsula ?? (input.intake?.islandOrPeninsula === "peninsula" && input.intake.peninsulaSide ? { side: input.intake.peninsulaSide } : null);
+  const intakePeninsulaWall = input.intake?.peninsulaWall ?? input.intake?.peninsulaSide ?? null;
+  const peninsulaRequest: AutoDesignPeninsulaRequest | null = args.peninsula
+    ?? (input.intake?.islandOrPeninsula === "peninsula" && intakePeninsulaWall
+      ? {
+        side: intakePeninsulaWall === "left" ? "left" : "right",
+        // Intake "Left wall" / "Right wall" (and top/bottom) mean that real wall.
+        wall: intakePeninsulaWall,
+        fromCornerIn: input.intake.peninsulaFromCornerIn ?? null,
+      }
+      : null);
+  // Only reserve the parent wall when even an empty opposite side leaves room for a
+  // minimum peninsula plus the 42 inch end clearance; otherwise nothing is built there.
+  const wallPeninsula = peninsulaRequest?.wall
+    && autoDesignPeninsulaOppositeReachIn(room, peninsulaRequest.wall, []) - 42 >= 36
+    ? autoDesignWallPeninsulaPlan(room, peninsulaRequest.wall, peninsulaRequest.fromCornerIn)
+    : null;
   const pool = args.baseCatalog;
   const straightBaseCatalog = autoBuildStraightBaseCatalog(pool);
   const drawerBaseCatalog = autoBuildDrawerBaseCatalog(pool);
@@ -1901,6 +1918,13 @@ function runAutoDesignLayoutOnce(rawArgs: {
   for (const claim of economyClaims) {
     const at24 = cornerReserved.findIndex((span) => span.wallId === claim.wallId && (Math.abs(span.start - claim.start) <= 0.01 || Math.abs(span.end - claim.end) <= 0.01));
     if (at24 >= 0) cornerReserved[at24] = claim;
+  }
+  // Wall-attached peninsula (Tom, Dec 24 2026): reserve the attachment footprint and the
+  // whole remainder of the parent wall past the turn, for bases and uppers, through every later pass.
+  if (wallPeninsula) {
+    const hold = { wallId: wallPeninsula.parentWall, start: wallPeninsula.reserveStart, end: wallPeninsula.reserveEnd };
+    cornerReserved.push(hold);
+    cornerReservedUpper.push(hold);
   }
   let basePieceCount = 0;
   for (const wallId of runWalls) {
@@ -3318,7 +3342,24 @@ function runAutoDesignLayoutOnce(rawArgs: {
   if (hoodClear.removed.length > 0) {
     notes.push(`Removed ${hoodClear.removed.map((item) => item.masterCode).join(", ")} so the wall above the range hood stays open.`);
   }
-  const returnedPlaced = hoodClear.placed;
+  let returnedPlaced = hoodClear.placed;
+  // "Once the peninsula goes, you don't add more cabinets. You're turning and you're leaving it."
+  // Last guard: drop anything a late pass seated on the parent wall from the peninsula turn to the far end.
+  if (wallPeninsula && peninsulaRuns.length > 0) {
+    const onParentPastTurn = (item: PlacedCabinet) => {
+      if (typeof item.wallId === "string" && item.wallId.startsWith("auto-peninsula")) return false;
+      if (anchoredRefrigerator && item.uid === anchoredRefrigerator.uid) return false;
+      if (cabinetWall(item, room) !== wallPeninsula.parentWall) return false;
+      const start = wallRunOffset(item, wallPeninsula.parentWall, room);
+      const end = start + wallRunSpan(item, wallPeninsula.parentWall, room);
+      return end > wallPeninsula.reserveStart + 0.05;
+    };
+    const past = returnedPlaced.filter(onParentPastTurn);
+    if (past.length > 0) {
+      returnedPlaced = returnedPlaced.filter((item) => !onParentPastTurn(item));
+      notes.push("Removed " + past.map((item) => item.masterCode).join(", ") + " past the peninsula turn on the " + wallPeninsula.parentWall + " wall.");
+    }
+  }
   reviewFindings.push(...reviewRangeHoodClearSpan({ placed: returnedPlaced, room }));
   const panelRequirements = exposedPanelRequirements({ placed: returnedPlaced, room, openings: workingOpenings });
   reviewFindings.push(...exposedPanelFindings(panelRequirements, new Set()));
