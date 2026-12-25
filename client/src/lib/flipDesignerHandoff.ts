@@ -27,6 +27,7 @@ import {
   type FlipDesignerMode,
   type FlipLayoutItem,
   type FlipRoomType,
+  dropStaleClampedEdgeDoorways,
 } from "@/lib/flipPhase3Quote";
 
 export const FLIP_PLACED_REASON = "flip-my-kitchen";
@@ -230,7 +231,24 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
     if (!side) continue;
     const wallLength = finitePositive(wall.lengthIn) ?? (side === "top" || side === "bottom" ? room.width : room.depth);
     let cursor = 0;
-    for (const item of wall.items ?? []) {
+    // Already-saved detections can still carry a partial edge doorway that was
+    // clamped inward over the cabinets, so drop it here too.
+    const wallItems = dropStaleClampedEdgeDoorways(wall.items ?? [], wallLength);
+    // Tier 1: a cabinet or appliance is never placed across a door opening.
+    const doorSpans: Array<{ start: number; width: number }> = [];
+    {
+      let doorCursor = 0;
+      for (const item of wallItems) {
+        const kind = String(item.kind ?? "");
+        const width = finitePositive(item.widthIn) ?? defaultWidth(kind);
+        const left = finiteNumber(item.leftIn) ?? doorCursor;
+        doorCursor = left + width;
+        if (kind === "door_opening") doorSpans.push({ start: left, width });
+      }
+    }
+    const overlapsDoor = (start: number, width: number) =>
+      doorSpans.some((door) => start < door.start + door.width - 0.01 && door.start < start + width - 0.01);
+    for (const item of wallItems) {
       const kind = String(item.kind ?? "");
       const width = finitePositive(item.widthIn) ?? defaultWidth(kind);
       const detectedLeft = finiteNumber(item.leftIn);
@@ -255,6 +273,7 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
       }
 
       if (!PLACEABLE_KINDS.has(kind)) continue;
+      if (overlapsDoor(left, width)) continue;
 
       const height =
         kind === "base_cabinet" || kind === "base_filler" || kind === "dishwasher"
