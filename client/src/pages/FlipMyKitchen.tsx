@@ -211,7 +211,12 @@ function FlipProjectEditor({
 }: {
   projectId: number;
   accessTestLabel: boolean;
-  viewer: { email?: string | null; name?: string | null } | null;
+  viewer: {
+    email?: string | null;
+    name?: string | null;
+    role?: string | null;
+    pricingTier?: string | null;
+  } | null;
   intake: FlipPhase3Intake;
 }) {
   const setLocation = useLocation()[1];

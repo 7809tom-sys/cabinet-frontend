@@ -1,13 +1,34 @@
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  isMissingFlipPricingProcedure,
+  useFlipPhase3PricingApi,
+} from "@/lib/flipPhase3PricingApi";
 import {
   FLIP_ADA_NOTICE,
+  buildFlipPhase3Comparison,
+  formatFlipMarginLabel,
   formatUsd,
+  normalizeFlipPhase3PricingConfig,
+  readFlipPhase3PricingConfig,
+  writeFlipPhase3PricingConfig,
   type FlipDesignerMode,
+  type FlipLayoutItem,
   type FlipPhase3Comparison,
+  type FlipPhase3PricingConfig,
   type FlipPhase3QuoteSide,
   type FlipProjectGoal,
 } from "@/lib/flipPhase3Quote";
+import { DEFAULT_PRICING_TIER, normalizeTier, type PricingTier } from "@shared/pricingTier";
+
+const missingPricingMutation = {
+  mutateAsync: async () => {
+    throw new Error("no procedure found: flipMyKitchen.admin.setPricingConfig");
+  },
+  isPending: false,
+};
 
 function CountRow({ label, value }: { label: string; value: number }) {
   return (
@@ -22,13 +43,27 @@ function QuoteCard({
   side,
   highlight,
   opening,
+  isAdmin,
+  pricingConfig,
+  onPricingChange,
   onOpenDesigner,
 }: {
   side: FlipPhase3QuoteSide;
   highlight: boolean;
   opening: boolean;
+  isAdmin: boolean;
+  pricingConfig: FlipPhase3PricingConfig;
+  onPricingChange: (patch: Partial<FlipPhase3PricingConfig>) => void;
   onOpenDesigner: (mode: FlipDesignerMode) => void;
 }) {
+  const isReface = side.mode === "reface";
+  const marginValue = isReface
+    ? pricingConfig.refaceMarginPercent
+    : side.pricingTier === "contractor"
+      ? pricingConfig.newKitchenContractorMarkupPercent
+      : pricingConfig.newKitchenHomeownerMarkupPercent;
+  const supplierValue = isReface ? pricingConfig.refaceSupplierName : pricingConfig.newKitchenSupplierName;
+
   return (
     <Card className={highlight ? "border-[#b88a3d] shadow-md" : ""} data-testid={`flip-quote-${side.mode}`}>
       <CardHeader className="pb-2">
@@ -36,7 +71,7 @@ function QuoteCard({
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{side.estimateLabel}</p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {side.mode === "reface" ? (
+        {isReface ? (
           <div className="space-y-1.5">
             <CountRow label="Detected doors" value={side.counts.doorCount} />
             <CountRow label="Drawer fronts" value={side.counts.drawerFrontCount} />
@@ -70,13 +105,59 @@ function QuoteCard({
               <span className="tabular-nums">~{formatUsd(side.freightUsd)}</span>
             </div>
           )}
-          <div className="flex items-center justify-between gap-3 border-t pt-2 text-sm font-semibold">
-            <span>Estimate total</span>
-            <span className="tabular-nums">{formatUsd(side.totalUsd)}</span>
+
+          <div className="space-y-1 border-t pt-2">
+            <p className="text-sm font-semibold" data-testid={`flip-customer-estimate-${side.mode}`}>
+              {side.estimateLineLabel}
+            </p>
+            <p className="text-sm font-semibold text-amber-800" data-testid={`flip-your-cost-${side.mode}`}>
+              {side.yourCostLabel}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 text-sm font-semibold" data-testid={`flip-margin-${side.mode}`}>
+              <span>{formatFlipMarginLabel(side)}</span>
+              {isAdmin && side.pricingTier !== "wholesale" && (
+                <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                  {isReface ? "Margin %" : "Markup %"}
+                  <Input
+                    type="number"
+                    min={0}
+                    max={isReface ? 80 : 90}
+                    step={0.5}
+                    className="h-8 w-20"
+                    value={marginValue}
+                    data-testid={`flip-margin-input-${side.mode}`}
+                    onChange={(event) => {
+                      const next = Number(event.target.value);
+                      if (!Number.isFinite(next)) return;
+                      if (isReface) onPricingChange({ refaceMarginPercent: next });
+                      else if (side.pricingTier === "contractor") onPricingChange({ newKitchenContractorMarkupPercent: next });
+                      else onPricingChange({ newKitchenHomeownerMarkupPercent: next });
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            <p className="text-[11px] leading-5 text-muted-foreground">{side.markupLabel}</p>
           </div>
           <p className="text-[11px] leading-5 text-muted-foreground">
-            20% margin floor built in. This is an estimate, not a checkout price.
+            This is an estimate, not a checkout price.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid={`flip-supplier-${side.mode}`}>
+          <span className="font-semibold">Supplier: {side.supplierName}</span>
+          {isAdmin && (
+            <Input
+              className="h-8 max-w-[14rem]"
+              value={supplierValue}
+              data-testid={`flip-supplier-input-${side.mode}`}
+              onChange={(event) => {
+                const next = event.target.value;
+                if (isReface) onPricingChange({ refaceSupplierName: next });
+                else onPricingChange({ newKitchenSupplierName: next });
+              }}
+            />
+          )}
         </div>
 
         {side.needsInput && (
@@ -110,12 +191,72 @@ export function FlipPhase3ComparePanel({
   projectGoal,
   opening,
   onOpenDesigner,
+  isAdmin = false,
+  pricingTier,
+  layoutItems,
+  isAda,
 }: {
   comparison: FlipPhase3Comparison;
   projectGoal: FlipProjectGoal;
   opening: boolean;
   onOpenDesigner: (mode: FlipDesignerMode) => void;
+  isAdmin?: boolean;
+  pricingTier?: PricingTier | string | null;
+  layoutItems?: readonly FlipLayoutItem[];
+  isAda?: boolean;
 }) {
+  const [pricingConfig, setPricingConfig] = useState<FlipPhase3PricingConfig>(() =>
+    normalizeFlipPhase3PricingConfig({
+      ...readFlipPhase3PricingConfig(),
+      ...comparison.pricingConfig,
+    }),
+  );
+  const pricingApi = useFlipPhase3PricingApi();
+  const setPricingProcedure = pricingApi.admin?.setPricingConfig ?? {
+    useMutation: () => missingPricingMutation,
+  };
+  const savePricing = setPricingProcedure.useMutation();
+  const tier = normalizeTier(pricingTier ?? comparison.pricingTier ?? DEFAULT_PRICING_TIER);
+
+  useEffect(() => {
+    setPricingConfig((current) =>
+      normalizeFlipPhase3PricingConfig({
+        ...current,
+        ...comparison.pricingConfig,
+      }),
+    );
+  }, [comparison.pricingConfig]);
+
+  const liveComparison = useMemo(() => {
+    if (!layoutItems) {
+      return {
+        ...comparison,
+        pricingConfig,
+        reface: { ...comparison.reface, supplierName: pricingConfig.refaceSupplierName },
+        newKitchen: { ...comparison.newKitchen, supplierName: pricingConfig.newKitchenSupplierName },
+      };
+    }
+    return buildFlipPhase3Comparison(layoutItems, {
+      isAda: isAda ?? comparison.isAda,
+      pricingTier: tier,
+      pricingConfig,
+      recomputeFromCost: true,
+    });
+  }, [comparison, isAda, layoutItems, pricingConfig, tier]);
+
+  async function persistPricing(patch: Partial<FlipPhase3PricingConfig>) {
+    const next = writeFlipPhase3PricingConfig({ ...pricingConfig, ...patch });
+    setPricingConfig(next);
+    try {
+      await savePricing.mutateAsync(next);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error ?? "");
+      if (!isMissingFlipPricingProcedure(message)) {
+        /* local fallback already saved */
+      }
+    }
+  }
+
   const showReface = projectGoal !== "new_kitchen";
   const showNewKitchen = projectGoal !== "reface";
   return (
@@ -125,26 +266,38 @@ export function FlipPhase3ComparePanel({
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
           Side-by-side estimates from the detected layout. Numbers stay labeled as estimates until a supplier quote is confirmed.
         </p>
-        {comparison.isAda && (
+        {liveComparison.isAda && (
           <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950">
-            {FLIP_ADA_NOTICE} Bases calibrate to {comparison.baseHeightIn}&quot; + 1.5&quot; countertop = {comparison.counterHeightIn}&quot; max.
+            {FLIP_ADA_NOTICE} Bases calibrate to {liveComparison.baseHeightIn}&quot; + 1.5&quot; countertop = {liveComparison.counterHeightIn}&quot; max.
           </p>
         )}
       </div>
+      {isAdmin && (
+        <div className="rounded-md border bg-muted/20 p-3 text-xs" data-testid="flip-admin-pricing-bar">
+          Admin pricing: edit margin or markup on each card. Changes recalculate the customer estimate immediately and
+          stay saved on this device if the backend pricing config is not deployed yet.
+        </div>
+      )}
       <div className={`grid gap-4 ${showReface && showNewKitchen ? "lg:grid-cols-2" : ""}`}>
         {showReface && (
           <QuoteCard
-            side={comparison.reface}
+            side={liveComparison.reface}
             highlight={projectGoal === "reface" || projectGoal === "compare"}
             opening={opening}
+            isAdmin={isAdmin}
+            pricingConfig={pricingConfig}
+            onPricingChange={(patch) => void persistPricing(patch)}
             onOpenDesigner={onOpenDesigner}
           />
         )}
         {showNewKitchen && (
           <QuoteCard
-            side={comparison.newKitchen}
+            side={liveComparison.newKitchen}
             highlight={projectGoal === "new_kitchen" || projectGoal === "compare"}
             opening={opening}
+            isAdmin={isAdmin}
+            pricingConfig={pricingConfig}
+            onPricingChange={(patch) => void persistPricing(patch)}
             onOpenDesigner={onOpenDesigner}
           />
         )}
