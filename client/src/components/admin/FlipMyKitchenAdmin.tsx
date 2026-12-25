@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Lock, ShieldCheck, UserPlus, X } from "lucide-react";
+import { ArrowRight, Lock, ShieldCheck, UserPlus, X } from "lucide-react";
+import { Link } from "wouter";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -136,12 +137,35 @@ export default function FlipMyKitchenAdmin() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">Private test controls</p>
-        <h2 className="mt-1 font-serif text-3xl font-bold">Flip My Kitchen</h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-          Two separate switches. Both start Off. Turning one off hides the feature immediately and never deletes saved designs or photos.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">Private test controls</p>
+          <h2 className="mt-1 font-serif text-3xl font-bold">Flip My Kitchen</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+            Two separate switches. Both start Off. Turning one off hides the feature immediately and never deletes saved designs or photos.
+          </p>
+        </div>
+        {data.featureState !== "off" ? (
+          <Button asChild size="lg" className="w-full shrink-0 sm:w-auto">
+            <Link href="/flip-my-kitchen" data-testid="flip-admin-open-btn">
+              Open Flip My Kitchen
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            disabled
+            className="w-full shrink-0 sm:w-auto"
+            data-testid="flip-admin-open-btn"
+            title="Flip My Kitchen must be in Test or On first."
+            aria-label="Open Flip My Kitchen. Flip My Kitchen must be in Test or On first."
+          >
+            Open Flip My Kitchen
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       {ownerOnly && (
