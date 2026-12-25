@@ -269,4 +269,63 @@ describe("3D countertop follows the floor plan over a base filler", () => {
     const rendered = threeDRenderPlacements([leftPanel, refrigerator, rightPanel, bridge, side], ROOM, []);
     expect(rendered.some((item) => item.uid === "legacy-side-filler")).toBe(false);
   });
+
+  it("runs the 3D top over a base wall filler that Add filler seats beside a door cabinet", () => {
+    const drawer = seat({
+      uid: "db",
+      masterCode: "3DB12",
+      description: '12" 3 Drawer Base Cabinet',
+      subCategory: "Drawer Base",
+      width: 12,
+      numberOfDoors: 0,
+      numberOfDrawers: 3,
+    }, 3);
+    const wide = seat({ uid: "b27", masterCode: "B27", width: 27, numberOfDoors: 2 }, 15);
+    const wallFiller = filler("wall-fill", 0, {
+      fillerPieceGroupId: "wall-clearance-filler-door-db-base",
+      fillerForCabinetUid: "db",
+      fillerTotalWidth: 3,
+      autoPlacedReason: 'Added by Add filler automatically: 3" between the wall and 3DB12.',
+    });
+    const placed = [wallFiller, drawer, wide];
+    const rendered = threeDRenderPlacements(placed, ROOM, []);
+    const renderedFiller = rendered.find((item) => item.uid === "wall-fill");
+
+    expect(planCovers(placed, wallFiller)).toBe(true);
+    expect(planCovers(placed, drawer)).toBe(true);
+    expect(renderedFiller?.placement).toBe("base");
+    expect(Number(renderedFiller?.height)).toBe(34.5);
+    expect(threeDCovers(placed, wallFiller)).toBe(true);
+    expect(meshCovers(placed, wallFiller)).toBe(true);
+    expect(surfaceSpan(threeDStandardCountertopSurfaces(ROOM, rendered))).toEqual(
+      surfaceSpan(countertopSurfaces(placed, ROOM)),
+    );
+  });
+
+  it("keeps a refrigerator wall filler full height and leaves that board without a countertop", () => {
+    const fridgeFiller = filler("fridge-wall", 0, {
+      placement: "tall",
+      height: 84,
+      fillerPieceGroupId: "wall-clearance-filler-fridge-fridge",
+      fillerContinuousVertical: true,
+      fillerForCabinetUid: "fridge",
+    });
+    const fridge = seat({
+      uid: "fridge",
+      masterCode: "FRIDGE-36",
+      description: "36 inch Refrigerator",
+      category: "Appliance",
+      placement: "appliance",
+      width: 36,
+      height: 70,
+    }, 3);
+    const placed = [fridgeFiller, fridge];
+    const rendered = threeDRenderPlacements(placed, ROOM, []);
+    const renderedFiller = rendered.find((item) => item.uid === "fridge-wall");
+
+    expect(planCovers(placed, fridgeFiller)).toBe(false);
+    expect(renderedFiller?.placement).toBe("tall");
+    expect(Number(renderedFiller?.height)).toBeGreaterThanOrEqual(84);
+    expect(threeDCovers(placed, fridgeFiller)).toBe(false);
+  });
 });

@@ -683,6 +683,17 @@ export function normalizeInstalledFillersToAdjacentCabinets(
       };
     }
     if (wallClearanceBoard) {
+      // Full height is only the refrigerator-to-wall board and a tall pantry
+      // board. A base door-cabinet wall filler stays 34.5" so the floor plan
+      // and the 3D view both run the countertop over it. The matching upper
+      // stays a wall filler. Stretching those boards to 84" made the 3D slab
+      // stop at the cabinet even though the plan already covered the filler.
+      const fullHeightWallClearance = item.placement === "tall"
+        || item.fillerContinuousVertical === true
+        || owner.placement === "tall"
+        || isRefrigerator(owner)
+        || isRefrigeratorEndPanel(owner);
+      if (!fullHeightWallClearance) return item;
       // One full-height board from the floor to the top of the refrigerator surround / pantry (84" or more).
       const ownerTop = elevationBox(owner, room);
       const tallTop = Math.max(84, Number(item.height) || 0, ownerTop.bottom + ownerTop.height);
