@@ -166,6 +166,11 @@ import {
   resolveDesignerMaterialUrl,
 } from "@/lib/backsplashProductMaterial";
 import {
+  isStoneLookFloorTile,
+  stoneLookFloorTileSizeIn,
+  threeDFloorTextureAlreadyLaid,
+} from "@/lib/flooringStoneLookTile";
+import {
   THREE_D_NEUTRAL_FLOOR_COLOR,
   threeDAverageMaterialHex,
   threeDCuratedIdentityMatches,
@@ -2606,13 +2611,16 @@ export function threeDFlooringPatternProfile(input: {
   category?: string | null;
   subCategory?: string | null;
   size?: string | null;
+  description?: string | null;
 }) {
   const identity = `${input.name ?? ""} ${input.category ?? ""} ${input.subCategory ?? ""}`.toLowerCase();
+  const stoneLookTile = isStoneLookFloorTile(input);
   const kind: ThreeDFlooringPatternKind = /\b(?:sheet|roll|linoleum|broadloom)\b/.test(identity)
     ? "sheet"
-    : /\b(?:tile|porcelain|ceramic|mosaic)\b/.test(identity)
+    : stoneLookTile || /\b(?:tile|porcelain|ceramic|mosaic)\b/.test(identity)
       ? "tile"
       : /\b(?:planks?|lvp|luxury vinyl|vinyl flooring|hardwood|engineered wood|laminate)\b/.test(identity)
+        || ((input.category ?? "").trim() === "Flooring" && /planks?\s*&\s*flooring/i.test(input.subCategory ?? ""))
         ? "plank"
         : "unknown";
   const sizeMatch = `${input.size ?? ""} ${input.name ?? ""}`.match(/(\d+(?:\.\d+)?)\s*(?:in(?:ch(?:es)?)?|["”])?\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:in(?:ch(?:es)?)?|["”])?/i);
@@ -2645,7 +2653,7 @@ export function threeDProductMaterialSource(
 	role: ThreeDProductSurfaceRole,
 	productName: string | null | undefined,
 	originalUrl: string | null | undefined,
-	surfaceMetadata?: { productId?: number | null; category?: string | null; subCategory?: string | null; size?: string | null; cardImageUrl?: string | null; materialImageUrl?: string | null; sampledColor?: string | null },
+	surfaceMetadata?: { productId?: number | null; category?: string | null; subCategory?: string | null; size?: string | null; description?: string | null; cardImageUrl?: string | null; materialImageUrl?: string | null; roomSceneImageUrl?: string | null; sampledColor?: string | null },
 ): ThreeDProductMaterialSource | null {
 	const normalizedName = (productName ?? "").trim().toLowerCase();
 	const productId = surfaceMetadata?.productId ?? null;
@@ -2659,12 +2667,26 @@ export function threeDProductMaterialSource(
 		? threeDFlooringPatternProfile({ name: productName, ...surfaceMetadata })
 		: null;
 	const tileSheet = role === "flooring" && flooringProfile?.kind === "tile"
-		? parseBacksplashSheetInches({ name: productName, size: surfaceMetadata?.size, category: surfaceMetadata?.category, subCategory: surfaceMetadata?.subCategory })
+		? (isStoneLookFloorTile({ name: productName, ...surfaceMetadata })
+			? stoneLookFloorTileSizeIn({ name: productName, ...surfaceMetadata })
+			: parseBacksplashSheetInches({ name: productName, size: surfaceMetadata?.size, category: surfaceMetadata?.category, subCategory: surfaceMetadata?.subCategory }))
 		: null;
+	const roomSceneUrl = surfaceMetadata?.roomSceneImageUrl?.trim() || "";
+	const materialFloorUrl = (() => {
+		const material = surfaceMetadata?.materialImageUrl?.trim() || "";
+		if (material && threeDTextureUrlIsColorMap(material) && material !== roomSceneUrl) return material;
+		return "";
+	})();
+	const catalogFloorUrl = (() => {
+		const catalog = (originalUrl ?? "").trim();
+		if (catalog && threeDTextureUrlIsColorMap(catalog) && catalog !== roomSceneUrl) return catalog;
+		return "";
+	})();
+	const preferredFloorUrl = materialFloorUrl || catalogFloorUrl;
 	const flooringMaterialColor = role === "flooring"
 		? threeDFlooringFallbackColor(surfaceMetadata?.sampledColor)
 		: null;
-	if (role === "flooring" && threeDCuratedIdentityMatches(productName, productId, "bahia 12mil vinyl flooring", 82)) {
+	if (role === "flooring" && !preferredFloorUrl && threeDCuratedIdentityMatches(productName, productId, "bahia 12mil vinyl flooring", 82)) {
     return {
       url: THREE_D_BAHIA_12MIL_FLOOR_URL,
       key: "bahia-12mil-7x48",
@@ -2679,7 +2701,7 @@ export function threeDProductMaterialSource(
       staggerOffsetsIn: THREE_D_PLANK_STAGGER_FRACTIONS.map((fraction) => Math.round(48 * fraction * 8) / 8),
     };
   }
-	if (role === "flooring" && threeDCuratedIdentityMatches(productName, productId, "acorn 20mil dryback planks", 40)) {
+	if (role === "flooring" && !preferredFloorUrl && threeDCuratedIdentityMatches(productName, productId, "acorn 20mil dryback planks", 40)) {
 	  return {
       url: THREE_D_ACORN_20MIL_FLOOR_URL,
       key: "acorn-20mil-7.5x48",
@@ -2694,7 +2716,7 @@ export function threeDProductMaterialSource(
 	    staggerOffsetsIn: THREE_D_PLANK_STAGGER_FRACTIONS.map((fraction) => Math.round(48 * fraction * 8) / 8),
 	  };
 	}
-	if (role === "flooring" && threeDCuratedIdentityMatches(productName, productId, "astoria 22mil vinyl flooring", 54)) {
+	if (role === "flooring" && !preferredFloorUrl && threeDCuratedIdentityMatches(productName, productId, "astoria 22mil vinyl flooring", 54)) {
 	  return {
 	    url: THREE_D_ASTORIA_22MIL_FLOOR_URL,
 	    key: "astoria-22mil-9x60",
@@ -2751,7 +2773,7 @@ export function threeDProductMaterialSource(
       };
     }
   }
-	if (role === "flooring" && threeDCuratedIdentityMatches(productName, productId, "aveline 20mil vinyl flooring", 73)) {
+	if (role === "flooring" && !preferredFloorUrl && threeDCuratedIdentityMatches(productName, productId, "aveline 20mil vinyl flooring", 73)) {
     return {
       url: THREE_D_AVELINE_20MIL_FLOOR_URL,
       key: "aveline-20mil-7x48",
@@ -2861,7 +2883,9 @@ export function threeDProductMaterialSource(
 			backsplashModuleHeightIn: sheet.heightIn,
 		};
 	}
-	const usableUrl = originalUrl && threeDTextureUrlIsColorMap(originalUrl) ? originalUrl.trim() : "";
+	const usableUrl = role === "flooring"
+		? preferredFloorUrl
+		: (originalUrl && threeDTextureUrlIsColorMap(originalUrl) ? originalUrl.trim() : "");
 	if (!usableUrl) {
 		if (!productName?.trim()) return null;
 		return {
@@ -17096,7 +17120,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	          backsplashImageFailed = false;
 	          setBacksplashTextureWarning(null);
 	        }
-	        if (!source.curated && role === "flooring" && source.flooringPatternKind === "plank" && source.plankWidthIn && source.plankLengthIn) {
+	        if (!source.curated && role === "flooring" && source.flooringPatternKind === "plank" && source.plankWidthIn && source.plankLengthIn && !threeDFloorTextureAlreadyLaid(source.url)) {
 	          (loadedTexture as THREE.Texture<HTMLImageElement | HTMLCanvasElement>).image = normalizedThreeDPlankImage(
 	            loadedTexture.image,
 	            source.plankWidthIn,

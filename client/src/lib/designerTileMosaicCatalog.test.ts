@@ -181,7 +181,25 @@ describe("Designer tile and mosaic catalog visibility", () => {
       designerRenderReady: false,
       materialImageUrl: "/not-a-swatch.webp",
       imageUrl: "/astoria-card.webp",
+    })).toBe("/not-a-swatch.webp");
+    expect(flooringSceneTextureUrl({
+      id: 82,
+      materialImageUrl: "/bahia-closeup.webp",
+      imageUrl: "/bahia-card.webp",
+      roomSceneImageUrl: "/bahia-room.webp",
+    }, curated)).toBe("/bahia-closeup.webp");
+    expect(flooringSceneTextureUrl({
+      id: 51,
+      materialImageUrl: "/room-should-not-tile.webp",
+      imageUrl: "/astoria-card.webp",
+      roomSceneImageUrl: "/room-should-not-tile.webp",
     })).toBe("/astoria-card.webp");
+    expect(flooringSceneTextureUrl({
+      id: 51,
+      materialImageUrl: null,
+      imageUrl: "/astoria-room.webp",
+      roomSceneImageUrl: "/astoria-room.webp",
+    })).toBeNull();
     expect(flooringSceneTextureUrl({
       id: 99,
       materialImageUrl: null,

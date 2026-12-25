@@ -28,6 +28,10 @@ import { FlooringCartonFacts } from "@/components/design/FlooringCartonFacts";
 import { pelicanSinkCatalogDescription, pelicanSinkCatalogFactLine, pelicanSinkCatalogName } from "@/lib/pelicanSinkCatalogDescriptions";
 import { PelicanCadDownloads } from "@/components/pelican/PelicanCadDownloads";
 import { MosaicApplicationBadge } from "@/components/pelican/MosaicApplicationBadge";
+import { PelicanProductGallery } from "@/components/pelican/PelicanProductGallery";
+import { FlooringTrimPicker } from "@/components/pelican/FlooringTrimPicker";
+import { isFlooringPlankOrTileProduct } from "@/lib/flooringTrimMatch";
+import { pelicanRoomSceneImageUrl } from "@/lib/pelicanProductImageUpload";
 
 // Page-local English -> Simplified Chinese copy. Keys are the exact English
 // strings this page renders. Keys with a trailing or leading space carry the
@@ -124,6 +128,24 @@ const PAGE_ZH: Record<string, string> = {
   "sink": "水槽",
   "faucet": "龙头",
   " for a coordinated finish.": "，打造协调统一的效果。",
+
+  // Flooring gallery and trim picker
+  "Product photos": "产品照片",
+  "Material photo": "材料照片",
+  "Installed room": "安装效果",
+  "Matching trim": "配套收边条",
+  "Choose the trim pieces that finish this floor. Prices come from the live catalog.": "选择用于收边的配套线条。价格来自实时目录。",
+  "Loading matching trim…": "正在加载配套收边条…",
+  "Floor trim": "地板收边",
+  "T-Molding": "T 型压条",
+  "Reducer": "高低扣",
+  "Quarter Round": "四分之一圆线",
+  "Stair Nose": "楼梯鼻",
+  "End Cap": "端盖",
+  "Multi-Functional Molding": "多功能压条",
+  "Baseboard": "踢脚线",
+  "Shoe Molding": "鞋线",
+  "Other trim": "其他收边",
 };
 
 export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string; affiliateSlug?: string }) {
@@ -135,6 +157,18 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
   const { user } = useAuth();
   const { isPreferred, togglePreferred } = usePreferredProducts();
   const [qty, setQty] = useState(1);
+  const showTrimPicker = Boolean(data && isFlooringPlankOrTileProduct(data));
+  const trimCatalog = trpc.pelican.byCategory.useQuery(
+    {
+      category: "Flooring" as any,
+      scope: "catalog" as const,
+      subCategory: "Moldings & Trim",
+      limit: 200,
+      offset: 0,
+      affiliateSlug,
+    },
+    { enabled: showTrimPicker, staleTime: 60_000 },
+  );
   const catalogDescription = data ? pelicanSinkCatalogDescription(data.pelicanCode) ?? data.description : null;
   const catalogFactLine = data ? pelicanSinkCatalogFactLine(data.pelicanCode) : null;
   const displayName = data ? pelicanSinkCatalogName(data.pelicanCode) ?? pelicanDisplayName(data) : "Product";
@@ -171,6 +205,32 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
     if (res.ok) {
       toast.success(`${z("Added ")}${qty}\u00d7 ${data.name}${z(" to cart")}`, {
         description: z(data.category),
+        action: { label: z("View Cart"), onClick: () => navigate(affiliateSlug ? `/store/${affiliateSlug}/cart` : "/cart") },
+      });
+    }
+  };
+
+  const handleAddTrim = (item: { id: number; pelicanCode?: string | null; name?: string | null; category?: string | null; sellPrice?: number | null; imageUrl?: string | null }, trimQty: number) => {
+    if (item.sellPrice == null || item.sellPrice <= 0) return;
+    if (affiliateSlug) setStorefrontSlug(affiliateSlug);
+    const res = addItem({
+      masterCode: item.pelicanCode ?? `PEL-${item.id}`,
+      name: item.name ?? "Flooring trim",
+      styleId: 0,
+      styleLabel: item.category ?? "Flooring",
+      distributorId: null,
+      tier: "homeowner",
+      unitPrice: item.sellPrice,
+      priceLocked: true,
+      productKind: "surface",
+      pelicanProductId: item.id,
+      qty: trimQty,
+      imageUrl: item.imageUrl ?? null,
+      category: item.category ?? "Flooring",
+    });
+    if (res.ok) {
+      toast.success(`${z("Added ")}${trimQty}\u00d7 ${item.name ?? "Flooring trim"}${z(" to cart")}`, {
+        description: z(item.category ?? "Flooring"),
         action: { label: z("View Cart"), onClick: () => navigate(affiliateSlug ? `/store/${affiliateSlug}/cart` : "/cart") },
       });
     }
@@ -244,27 +304,19 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
 
       <div className="grid gap-8 md:grid-cols-2">
         {/* Image */}
-        <Card className="overflow-hidden">
-          <div className="relative aspect-[4/3] w-full">
-            {data.imageUrl ? (
-              <img src={data.imageUrl} alt={z(displayName)} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
-            ) : (
-              <div
-                className="flex h-full w-full items-center justify-center"
-                style={{ background: gradient }}
-              >
-                <span className="text-sm font-medium uppercase tracking-wide text-black/40">
-                  {z(data.category)}
-                </span>
-              </div>
-            )}
-            {data.isPopular && (
-              <Badge className="absolute left-3 top-3 gap-1 bg-[var(--color-gold)] text-[var(--color-navy)] hover:bg-[var(--color-gold)]">
-                <Star className="h-3 w-3 fill-current" /> {z("Featured")}
-              </Badge>
-            )}
-          </div>
-        </Card>
+        <PelicanProductGallery
+          product={{
+            category: data.category,
+            imageUrl: data.imageUrl,
+            roomSceneImageUrl: pelicanRoomSceneImageUrl((data as { roomSceneImageUrl?: unknown }).roomSceneImageUrl),
+          }}
+          alt={z(displayName)}
+          fallbackLabel={z(data.category)}
+          gradient={gradient}
+          featured={Boolean(data.isPopular)}
+          featuredLabel={z("Featured")}
+          translate={z}
+        />
 
         {/* Details */}
         <div>
@@ -415,6 +467,33 @@ export default function SurfacesProduct({ slug, affiliateSlug }: { slug: string;
           <PelicanCadDownloads pelicanCode={data.pelicanCode} />
         </div>
       </div>
+
+      {showTrimPicker && (
+        <FlooringTrimPicker
+          floor={{
+            id: data.id,
+            name: data.name,
+            category: data.category,
+            subCategory: data.subCategory,
+          }}
+          catalog={(trimCatalog.data?.items ?? []) as Array<{
+            id: number;
+            name?: string | null;
+            pelicanCode?: string | null;
+            slug?: string | null;
+            category?: string | null;
+            subCategory?: string | null;
+            size?: string | null;
+            imageUrl?: string | null;
+            sellPrice?: number | null;
+            isActive?: boolean | null;
+          }>}
+          isLoading={trimCatalog.isLoading}
+          affiliateSlug={affiliateSlug}
+          translate={z}
+          onAddTrim={handleAddTrim}
+        />
+      )}
 
       {/* Complete this look: sink ↔ faucet pairing */}
       {(data.subCategory === "Faucets" || data.subCategory === "Sinks") && (

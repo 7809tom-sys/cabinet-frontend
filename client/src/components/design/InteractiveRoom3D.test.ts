@@ -1991,11 +1991,8 @@ describe("interactive 3D room scene helpers", () => {
 		  it("resolves the exact selected Aveline and Calacatta products to curated manufacturer-derived material fields", () => {
 		    const floor = threeDProductMaterialSource("flooring", "Aveline 20mil Vinyl Flooring", "/manus-storage/pelican/73_ca633206.png");
 		    expect(floor).toMatchObject({
-		      url: "/manus-storage/aveline_20mil_7x48_staggered_floor_2675d409.webp",
-		      key: "aveline-20mil-7x48",
-		      curated: true,
-		      physicalWidthIn: 192,
-		      physicalDepthIn: 84,
+		      url: "/manus-storage/pelican/73_ca633206.png",
+		      curated: false,
 		      sourceProductName: "Aveline 20mil Vinyl Flooring",
 		      flooringPatternKind: "plank",
 		      plankWidthIn: 7,
@@ -2053,11 +2050,14 @@ describe("interactive 3D room scene helpers", () => {
 				expect(threeDProductMaterialSource("flooring", "Greenline Square", null, { productId: 40 })?.url).not.toContain("acorn");
 				const astoria = threeDProductMaterialSource("flooring", "Astoria 22mil Vinyl Flooring", "/manus-storage/pelican/54_65e4c5a2.png", { productId: 54, category: "Flooring", subCategory: "Planks & Flooring", size: null });
 				expect(astoria).toMatchObject({
-					url: "/manus-storage/astoria_22mil_9x60_staggered_floor_cd0a1cf7.webp", key: "astoria-22mil-9x60",
-					curated: true, proceduralFallback: false, physicalWidthIn: 240, physicalDepthIn: 108,
-					flooringPatternKind: "plank", plankWidthIn: 9, plankLengthIn: 60,
+					url: "/manus-storage/pelican/54_65e4c5a2.png",
+					curated: false, proceduralFallback: false,
+					flooringPatternKind: "plank",
 				});
-					expect(astoria?.url).not.toContain("pelican/54_65e4c5a2.png");
+					expect(threeDProductMaterialSource("flooring", "Astoria 22mil Vinyl Flooring", null, { productId: 54, category: "Flooring", subCategory: "Planks & Flooring", size: null })).toMatchObject({
+						url: "/manus-storage/astoria_22mil_9x60_staggered_floor_cd0a1cf7.webp", key: "astoria-22mil-9x60",
+						curated: true,
+					});
 					expect(threeDProductMaterialSource("flooring", null, null, { productId: 73 })).toMatchObject({
 						url: "/manus-storage/aveline_20mil_7x48_staggered_floor_2675d409.webp",
 						key: "aveline-20mil-7x48",
@@ -2184,6 +2184,13 @@ describe("interactive 3D room scene helpers", () => {
 		    });
 		    expect(threeDFlooringPatternProfile({ name: "Sheet Vinyl", category: "Flooring", subCategory: "Sheet", size: null }).kind).toBe("sheet");
 		    expect(threeDFlooringPatternProfile({ name: "Natural Oak", category: "Flooring", subCategory: "Planks & Flooring", size: '8" x 48"' }).kind).toBe("plank");
+		    expect(threeDFlooringPatternProfile({ name: "Crest 20mil Vinyl Flooring", category: "Flooring", subCategory: "Planks & Flooring", size: '12" x 24"' })).toEqual({
+		      kind: "tile",
+		      plankWidthIn: null,
+		      plankLengthIn: null,
+		      staggerOffsetsIn: null,
+		    });
+		    expect(threeDFlooringPatternProfile({ name: "Aveline 20mil Vinyl Flooring", category: "Flooring", subCategory: "Planks & Flooring", size: '7" x 48"' }).kind).toBe("plank");
 		  });
 
 		  it("uses twelve visibly staggered plank rows with no aligned neighboring end joints", () => {
@@ -2212,6 +2219,14 @@ describe("interactive 3D room scene helpers", () => {
 		    expect(tile?.flooringPatternKind).toBe("tile");
 		    expect(tile).toMatchObject({ physicalWidthIn: 12, physicalDepthIn: 24, cropRetailBackground: true });
 		    expect(threeDProductSurfaceTextureTransform("flooring", tile!, 120, 96)).toEqual({ wrap: "repeat", repeatX: 10, repeatY: 4, offsetX: 0, offsetY: 0, rotation: 0 });
+		    const crest = threeDProductMaterialSource("flooring", "Crest 20mil Vinyl Flooring", "/crest-closeup.webp", { category: "Flooring", subCategory: "Planks & Flooring", size: '12" x 24"', materialImageUrl: "/crest-closeup.webp" });
+		    expect(crest).toMatchObject({ url: "/crest-closeup.webp", flooringPatternKind: "tile", physicalWidthIn: 12, physicalDepthIn: 24, plankWidthIn: null, staggerOffsetsIn: null });
+		    expect(threeDProductSurfaceTextureTransform("flooring", crest!, 120, 96)).toEqual({ wrap: "repeat", repeatX: 10, repeatY: 4, offsetX: 0, offsetY: 0, rotation: 0 });
+		    const closeupPlank = threeDProductMaterialSource("flooring", "Aviles 20mil Dryback Planks", "/aviles-card.webp", { category: "Flooring", subCategory: "Planks & Flooring", size: '7" x 48"', materialImageUrl: "/aviles-closeup.webp", cardImageUrl: "/aviles-card.webp" });
+		    expect(closeupPlank).toMatchObject({ url: "/aviles-closeup.webp", flooringPatternKind: "plank", curated: false });
+		    expect(closeupPlank?.staggerOffsetsIn?.length).toBe(12);
+		    const roomSceneRejected = threeDProductMaterialSource("flooring", "Calden 10mm Laminate Flooring", "/calden-room.webp", { category: "Flooring", subCategory: "Planks & Flooring", materialImageUrl: "/calden-closeup.webp", roomSceneImageUrl: "/calden-room.webp" });
+		    expect(roomSceneRejected?.url).toBe("/calden-closeup.webp");
 		    const mosaicFloor = threeDProductMaterialSource("flooring", "Moonstone Hex Mosaic", "/moonstone.png", { category: "Tile & Mosaic", subCategory: "Mosaic", size: "12.80 x 11.10 x 8" });
 		    expect(mosaicFloor).toMatchObject({ flooringPatternKind: "tile", physicalWidthIn: 12.8, physicalDepthIn: 11.1 });
 		    expect(threeDProductSurfaceTextureTransform("flooring", mosaicFloor!, 144, 120).repeatX).toBeCloseTo(144 / 12.8);
