@@ -104,6 +104,7 @@ import { exposedPanelFindings, exposedPanelRequirements } from "./exposedPanelRu
 import { repackFifteenRuleLayout } from "./autoDesignFifteenRepack";
 import { applyMinimumFiller } from "./autoDesignMinimumFiller";
 import { slideRunsTowardInsideCorners } from "./autoDesignSlideRunsToCorner";
+import { enforceDeadCornerGuard } from "./autoDesignDeadCornerGuard";
 import { isBannedAutoDesignFiller } from "./catalogFiller";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "./autoDesignBannedFillerGuard";
 import { trimRefrigeratorWallSide } from "./autoDesignRefrigeratorWallSide";
@@ -2154,6 +2155,9 @@ function runAutoDesignLayoutOnce(rawArgs: {
       : kitchenRuleNumber("jog_max_in")),
     wallHeightIn: wallDesignHeight,
     // Only the 45° filler seats: the 90° corner square keeps today's behavior here.
+    // AD-86 (Tom, Dec 24 2026): passing the 90° squares here too was tried and regressed 14 existing
+    // tests (upper/base seam matching, exposed-end and fridge-panel fillers), so the 90° corner square
+    // is enforced instead by the final dead-corner guard (enforceDeadCornerGuard) at the end of the build.
     reservedSpans: [...cornerReserved.filter((span) => fortyFiveSeatSpan(room, span, runWalls) && !economyClaims.some((claim) => claim.wallId === span.wallId && Math.abs(claim.start - span.start) <= 0.01 && Math.abs(claim.end - span.end) <= 0.01)), ...economyClaims], // economic corner footprint (Tom, Nov 19 2026, 11:59 AM CT)
   });
   working = realCabinets.placed;
@@ -3306,6 +3310,19 @@ function runAutoDesignLayoutOnce(rawArgs: {
   reviewFindings.push(...windowCrossingFindings(working, workingOpenings, room, (wallId) => wallNames[wallId] ?? wallId));
   // Rule 10, last: only an open run end needs 3/4" stock. Judge the finished plan, so a side
   // that ends against a wall or butts a cabinet is not listed after a later pass moves it.
+  // AD-86 (Tom, Dec 24 2026), Tier 1: no cabinet that does not belong in a corner is ever left in an
+  // inside 90° corner. After every fill and slide pass, a corner with no corner base keeps its 24″
+  // square empty; each leg is pulled back to 27″ and gets the line's own 3″ base filler.
+  {
+    const deadCorner = enforceDeadCornerGuard({
+      placed: working, room, runWalls, baseCatalog: [...stage.straightBaseCatalog, ...stage.drawerBaseCatalog, ...args.baseCatalog] as never,
+      catalogFillers, makeUid, styleId: args.styleId, wallLabelOf: (wallId) => wallNames[wallId] ?? null,
+    });
+    working = deadCorner.placed;
+    notes.push(...deadCorner.notes.filter((note) => !notes.includes(note)));
+    warnings.push(...deadCorner.warnings);
+    reviewFindings.push(...deadCorner.findings);
+  }
   const hingedPlaced = applySinkFlankingWallHinges({
     placed: working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid),
     room,
