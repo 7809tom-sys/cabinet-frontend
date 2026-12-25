@@ -63,11 +63,18 @@ export function AutoDesignIntakeSection(props: {
       ...intake,
       islandOrPeninsula: value,
       peninsulaSide: value === "peninsula" ? intake.peninsulaSide : null,
+      peninsulaWall: value === "peninsula" ? intake.peninsulaWall ?? null : null,
+      peninsulaFromCornerIn: value === "peninsula" ? intake.peninsulaFromCornerIn ?? null : null,
     });
   };
 
-  const setPeninsulaSide = (side: "left" | "right") => {
-    onChange({ ...intake, peninsulaSide: side });
+  const setPeninsulaSide = (wall: "top" | "bottom" | "left" | "right") => {
+    onChange({
+      ...intake,
+      peninsulaWall: wall,
+      // Older readers only know left/right; top/bottom leave peninsulaSide empty.
+      peninsulaSide: wall === "left" || wall === "right" ? wall : null,
+    });
   };
 
   return (
@@ -278,18 +285,47 @@ export function AutoDesignIntakeSection(props: {
           ) : null}
 
           {intake.islandOrPeninsula === "peninsula" ? (
-            <Select
-              value={intake.peninsulaSide ?? undefined}
-              onValueChange={(value) => setPeninsulaSide(value as "left" | "right")}
-            >
-              <SelectTrigger size="sm" aria-label="Peninsula wall">
-                <SelectValue placeholder="Peninsula wall" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="left">Left wall</SelectItem>
-                <SelectItem value="right">Right wall</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="grid gap-2" data-testid="intake-peninsula-options">
+              <Select
+                value={intake.peninsulaWall ?? intake.peninsulaSide ?? undefined}
+                onValueChange={(value) => setPeninsulaSide(value as "top" | "bottom" | "left" | "right")}
+              >
+                <SelectTrigger size="sm" aria-label="Peninsula wall">
+                  <SelectValue placeholder="Peninsula wall" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="left">Left wall</SelectItem>
+                  <SelectItem value="right">Right wall</SelectItem>
+                  <SelectItem value="top">Top wall</SelectItem>
+                  <SelectItem value="bottom">Bottom wall</SelectItem>
+                </SelectContent>
+              </Select>
+              <label className="grid gap-1 text-xs font-semibold text-[#244338]">
+                How many inches from that wall&apos;s corner?
+                <input
+                  type="number"
+                  min={0}
+                  step={0.125}
+                  inputMode="decimal"
+                  aria-label="How many inches from that wall's corner?"
+                  data-testid="intake-peninsula-from-corner"
+                  className="h-8 rounded-md border border-input bg-transparent px-2 text-sm font-normal"
+                  placeholder={'e.g. 96"'}
+                  value={intake.peninsulaFromCornerIn ?? ""}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    const parsed = raw === "" ? null : Number(raw);
+                    onChange({
+                      ...intake,
+                      peninsulaFromCornerIn: parsed != null && Number.isFinite(parsed) ? parsed : null,
+                    });
+                  }}
+                />
+              </label>
+              <p className="text-xs text-neutral-500">
+                The peninsula turns off that wall there and runs as long as it can while keeping 42 in of walk space from its end to the cabinets opposite. The wall run stops at the peninsula.
+              </p>
+            </div>
           ) : null}
         </div>
       </div>
