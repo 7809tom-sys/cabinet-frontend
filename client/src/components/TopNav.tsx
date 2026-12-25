@@ -333,7 +333,7 @@ export function TopNav() {
             </button>
             {moreOpen && (
               <div
-                className="absolute right-0 top-full mt-1 w-52 rounded-lg border border-border bg-popover shadow-lg py-1 fade-in"
+                className="absolute right-0 top-full mt-1 w-52 max-h-[calc(100vh-5rem)] overflow-y-auto rounded-lg border border-border bg-popover shadow-lg py-1 fade-in"
                 onMouseLeave={() => setMoreOpen(false)}
               >
                 {visibleMoreLinks.map((link) => (
