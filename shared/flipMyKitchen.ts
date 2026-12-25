@@ -10,25 +10,157 @@
 export const FLIP_FEATURE_STATES = ["off", "test", "on"] as const;
 export type FlipFeatureState = (typeof FLIP_FEATURE_STATES)[number];
 
-export const FLIP_WALL_KINDS = ["back", "right", "front", "left", "other"] as const;
+export const FLIP_WALL_KINDS = [
+  "back",
+  "front",
+  "left",
+  "right",
+  "island",
+  "peninsula",
+  "other",
+] as const;
 export type FlipWallKind = (typeof FLIP_WALL_KINDS)[number];
 
+/** Kinds the current Flip API and `flip_walls.kind` ENUM already accept. */
+export const FLIP_WALL_KINDS_DEPLOYED = ["back", "right", "front", "left", "other"] as const;
+export type FlipWallKindDeployed = (typeof FLIP_WALL_KINDS_DEPLOYED)[number];
+
 export const FLIP_WALL_KIND_LABELS: Record<FlipWallKind, string> = {
-  back: "Back wall",
-  right: "Right wall",
-  front: "Front wall",
-  left: "Left wall",
-  other: "Other wall",
+  back: "Back Wall",
+  front: "Front Sink Wall",
+  left: "Left Wall",
+  right: "Right Wall",
+  island: "Island",
+  peninsula: "Peninsula",
+  other: "Other",
 };
 
+/** Dropdown order on the photo-upload wall card. */
+export const FLIP_WALL_TYPE_OPTIONS: ReadonlyArray<{ kind: FlipWallKind; label: string }> =
+  FLIP_WALL_KINDS.map((kind) => ({ kind, label: FLIP_WALL_KIND_LABELS[kind] }));
+
+/**
+ * Sensible unused-type order when the customer taps "+ Add wall / elevation".
+ * Matches a typical photo walk: back, left, right, sink wall, then island.
+ */
+export const FLIP_WALL_TYPE_PROGRESSION: readonly FlipWallKind[] = [
+  "back",
+  "left",
+  "right",
+  "front",
+  "island",
+  "peninsula",
+  "other",
+];
+
 export const FLIP_DEFAULT_WALLS: ReadonlyArray<{ label: string; kind: FlipWallKind }> = [
-  { label: "Back wall", kind: "back" },
-  { label: "Right wall", kind: "right" },
-  { label: "Front wall", kind: "front" },
-  { label: "Left wall", kind: "left" },
+  { label: "Back Wall", kind: "back" },
+  { label: "Right Wall", kind: "right" },
+  { label: "Front Sink Wall", kind: "front" },
+  { label: "Left Wall", kind: "left" },
 ];
 
 export type FlipWallLike = { kind: FlipWallKind };
+
+export function isFlipWallKind(value: unknown): value is FlipWallKind {
+  return typeof value === "string" && (FLIP_WALL_KINDS as readonly string[]).includes(value);
+}
+
+export function isDeployedFlipWallKind(value: unknown): value is FlipWallKindDeployed {
+  return typeof value === "string" && (FLIP_WALL_KINDS_DEPLOYED as readonly string[]).includes(value);
+}
+
+function normalizeWallLabelKey(label: string): string {
+  return label.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+const LABEL_TO_KIND: Record<string, FlipWallKind> = {
+  "back wall": "back",
+  back: "back",
+  "front sink wall": "front",
+  "front wall": "front",
+  front: "front",
+  "left wall": "left",
+  left: "left",
+  "right wall": "right",
+  right: "right",
+  island: "island",
+  peninsula: "peninsula",
+  other: "other",
+  "other wall": "other",
+};
+
+/**
+ * Recover a wall type from a stored kind and/or label. Older backends may
+ * persist Island/Peninsula as `other` with the matching label.
+ */
+export function normalizeFlipWallKind(
+  kind: string | null | undefined,
+  label?: string | null,
+): FlipWallKind {
+  if (isFlipWallKind(kind) && kind !== "other") return kind;
+  const fromLabel = label ? LABEL_TO_KIND[normalizeWallLabelKey(label)] : undefined;
+  if (fromLabel && fromLabel !== "other") return fromLabel;
+  if (isFlipWallKind(kind)) return kind;
+  return "other";
+}
+
+export function defaultFlipWallLabel(kind: FlipWallKind, customLabel?: string | null): string {
+  if (kind === "other") {
+    const custom = customLabel?.trim();
+    return custom || FLIP_WALL_KIND_LABELS.other;
+  }
+  return FLIP_WALL_KIND_LABELS[kind];
+}
+
+export function flipWallRoleBadge(kind: FlipWallKind, label?: string | null): string {
+  if (kind === "other") {
+    const custom = label?.trim();
+    return custom || FLIP_WALL_KIND_LABELS.other;
+  }
+  return FLIP_WALL_KIND_LABELS[kind];
+}
+
+/** Next unused wall type for a newly added elevation. */
+export function nextUnusedFlipWallType(
+  existing: ReadonlyArray<{ kind: string; label?: string | null }>,
+): { kind: FlipWallKind; label: string } {
+  const used = new Set(
+    existing.map((wall) => normalizeFlipWallKind(wall.kind, wall.label)),
+  );
+  const kind =
+    FLIP_WALL_TYPE_PROGRESSION.find((candidate) => candidate !== "other" && !used.has(candidate)) ??
+    "other";
+  return { kind, label: defaultFlipWallLabel(kind) };
+}
+
+export type FlipWallPersistPayload = {
+  kind: FlipWallKind;
+  label: string;
+};
+
+/**
+ * Payload for a wall identity save. Prefer the real kind; if the backend has
+ * not deployed island/peninsula yet, callers retry with `kind: "other"` and
+ * the matching label.
+ */
+export function flipWallPersistPayload(
+  kind: FlipWallKind,
+  label?: string | null,
+): FlipWallPersistPayload {
+  return {
+    kind,
+    label: defaultFlipWallLabel(kind, label),
+  };
+}
+
+export function flipWallPersistFallback(
+  kind: FlipWallKind,
+  label?: string | null,
+): FlipWallPersistPayload | null {
+  if (isDeployedFlipWallKind(kind)) return null;
+  return { kind: "other", label: defaultFlipWallLabel(kind, label) };
+}
 
 export type FlipAccessDecision = {
   /** The feature screen itself is visible to this viewer. */
@@ -91,11 +223,13 @@ export function clampFlipRefaceForFeature(
 export function flipRoomDimensionWalls<T extends FlipWallLike>(
   walls: readonly T[],
 ): { widthWall: T | null; depthWall: T | null } {
-  const widthWall = walls.find((wall) => wall.kind === "back") ?? walls[0] ?? null;
+  const structural = walls.filter((wall) => wall.kind !== "island" && wall.kind !== "peninsula");
+  const pool = structural.length > 0 ? structural : walls;
+  const widthWall = pool.find((wall) => wall.kind === "back") ?? pool[0] ?? null;
   const depthWall =
-    walls.find((wall) => wall.kind === "left" && wall !== widthWall) ??
-    walls.find((wall) => wall.kind === "right" && wall !== widthWall) ??
-    walls.find((wall) => wall !== widthWall) ??
+    pool.find((wall) => wall.kind === "left" && wall !== widthWall) ??
+    pool.find((wall) => wall.kind === "right" && wall !== widthWall) ??
+    pool.find((wall) => wall !== widthWall) ??
     null;
   return { widthWall, depthWall };
 }

@@ -173,4 +173,13 @@ describe("Flip My Kitchen per-wall detection gate", () => {
     await render(onePhotoThreeEmpty());
     expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
   });
+
+  it("shows the selected wall role badge on each layout tab", async () => {
+    await render(project([
+      wall(1, "Back Wall", "back", true),
+      wall(2, "Island", "island", true),
+    ]));
+    expect(container.querySelector('[data-testid="flip-layout-wall-role-1"]')?.textContent).toBe("Back Wall");
+    expect(container.querySelector('[data-testid="flip-layout-wall-role-2"]')?.textContent).toBe("Island");
+  });
 });

@@ -143,6 +143,7 @@ vi.mock("@/lib/trpc", () => ({
         list: { useQuery: () => ({ isLoading: false, error: null, data: [] }) },
         create: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
         save: { useMutation: () => ({ mutateAsync: (input: unknown) => saveProject(input), isPending: false }) },
+        updateWall: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
         addWall: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
         deleteWall: { useMutation: () => ({ mutateAsync: vi.fn() }) },
         uploadPhoto: { useMutation: () => ({ mutateAsync: (input: unknown) => uploadPhoto(input) }) },

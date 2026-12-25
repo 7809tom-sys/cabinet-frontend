@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,9 +18,11 @@ import {
 } from "@/lib/flipAngleShot";
 import { prepareFlipPhotoUpload, type PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import {
-  FLIP_WALL_KIND_LABELS,
-  FLIP_WALL_KINDS,
+  FLIP_WALL_TYPE_OPTIONS,
+  defaultFlipWallLabel,
+  flipWallRoleBadge,
   formatInches,
+  isFlipWallKind,
   parseInchInput,
   type FlipWallKind,
 } from "@shared/flipMyKitchen";
@@ -44,6 +47,7 @@ export function FlipWallCard({
   wall,
   photo,
   onPatch,
+  onCommitIdentity,
   onUpload,
   onDeletePhoto,
   onDeleteWall,
@@ -59,6 +63,7 @@ export function FlipWallCard({
   wall: FlipWallDraft;
   photo?: FlipPhotoSummary;
   onPatch: (patch: Partial<FlipWallDraft>) => void;
+  onCommitIdentity?: () => void;
   onUpload: (photo: PreparedFlipPhoto) => Promise<void>;
   onDeletePhoto?: () => Promise<void>;
   onDeleteWall?: () => void;
@@ -151,6 +156,19 @@ export function FlipWallCard({
 
   const length = wall.lengthText.trim();
   const parsedLength = length ? parseInchInput(length) : null;
+  const roleBadge = flipWallRoleBadge(wall.kind, wall.label);
+
+  function handleWallTypeChange(nextKind: string) {
+    if (!isFlipWallKind(nextKind)) return;
+    if (nextKind === "other") {
+      onPatch({
+        kind: "other",
+        label: wall.kind === "other" ? wall.label : "",
+      });
+    } else {
+      onPatch({ kind: nextKind, label: defaultFlipWallLabel(nextKind) });
+    }
+  }
 
   return (
     <Card
@@ -159,16 +177,49 @@ export function FlipWallCard({
     >
       <CardContent className="space-y-4 p-4">
         <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" htmlFor={`flip-wall-label-${wall.id}`}>
-              Wall name
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className="border-[#b88a3d] bg-[#fbf6ea] text-[#8b6427]"
+                data-testid={`flip-wall-role-badge-${wall.id}`}
+              >
+                {roleBadge}
+              </Badge>
+            </div>
+            <label className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" htmlFor={`flip-wall-type-${wall.id}`}>
+              What is this photo?
             </label>
-            <Input
-              id={`flip-wall-label-${wall.id}`}
-              value={wall.label}
-              onChange={(event) => onPatch({ label: event.target.value })}
-              className="mt-1 h-9"
-            />
+            <select
+              id={`flip-wall-type-${wall.id}`}
+              aria-label="What is this photo?"
+              data-testid={`flip-wall-type-${wall.id}`}
+              value={wall.kind}
+              onChange={(event) => handleWallTypeChange(event.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm font-normal text-foreground"
+            >
+              {FLIP_WALL_TYPE_OPTIONS.map((option) => (
+                <option key={option.kind} value={option.kind}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {wall.kind === "other" && (
+              <div>
+                <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" htmlFor={`flip-wall-label-${wall.id}`}>
+                  Custom label
+                </label>
+                <Input
+                  id={`flip-wall-label-${wall.id}`}
+                  data-testid={`flip-wall-custom-label-${wall.id}`}
+                  value={wall.label}
+                  placeholder="Name this photo"
+                  onChange={(event) => onPatch({ label: event.target.value })}
+                  onBlur={() => onCommitIdentity?.()}
+                  className="mt-1 h-9"
+                />
+              </div>
+            )}
           </div>
           {onDeleteWall && (
             <Button
@@ -198,7 +249,7 @@ export function FlipWallCard({
 
           {photo && (
             <div className="pointer-events-none absolute left-2 top-2 rounded bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">
-              {wall.label || "Wall"}
+              {roleBadge}
             </div>
           )}
           {photo && (
@@ -307,22 +358,7 @@ export function FlipWallCard({
           </p>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Wall role
-            <select
-              aria-label={`${wall.label || "Wall"} role`}
-              value={wall.kind}
-              onChange={(event) => onPatch({ kind: event.target.value as FlipWallKind })}
-              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm font-normal text-foreground"
-            >
-              {FLIP_WALL_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {FLIP_WALL_KIND_LABELS[kind]}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div>
           <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Tape measurement (inches)
             <Input
