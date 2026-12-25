@@ -111,6 +111,16 @@ const PENALTY = {
   prep: 6,
   fridgeNotAtEnd: 6,
   emptyLayoutWall: 25,
+  /**
+   * Tom, Dec 24 2026: "Why would you put a refrigerator in the dead center? That'd
+   * either go on the right or left end at the beginning of the run." A wall with an
+   * inside corner at both ends (the middle wall of a U) has no open end, so a
+   * refrigerator there splits the run. This outweighs emptyLayoutWall, so the
+   * refrigerator takes an open end of a run (and the range can take the middle
+   * wall) instead of sitting between two inside corners to keep every wall busy.
+   * Only applied when some layout wall has an open end.
+   */
+  fridgeBetweenInsideCorners: 40,
   sinkAndRangeSameWall: 10,
 } as const;
 
@@ -384,6 +394,12 @@ export function autoDesignDefaultCenters(input: AutoDesignDefaultCentersInput): 
     let best: { score: number; assignment: number[] } | null = null;
     const assignment: number[] = [];
     const multiWall = spaces.length > 1;
+    const openEndAvailable = spaces.some((space) => space.lo.type === "wall" || space.hi.type === "wall");
+    const refrigeratorWallLabel = (): WallLabel | undefined => {
+      const index = free.findIndex((item) => item.kind === "refrigerator");
+      if (index >= 0) return spaces[assignment[index]!]!.label;
+      return fixed.refrigerator?.wallLabel;
+    };
     const evaluate = () => {
       let score = 0;
       for (let wallIndex = 0; wallIndex < spaces.length; wallIndex += 1) {
@@ -394,6 +410,10 @@ export function autoDesignDefaultCenters(input: AutoDesignDefaultCentersInput): 
         score += packed.score;
         const hasFixed = (fixedByWall.get(spaces[wallIndex]!.label) ?? []).length > 0;
         if (multiWall && mask === 0 && !hasFixed) score += PENALTY.emptyLayoutWall;
+        const space = spaces[wallIndex]!;
+        if (openEndAvailable && space.lo.type === "corner" && space.hi.type === "corner" && refrigeratorWallLabel() === space.label) {
+          score += PENALTY.fridgeBetweenInsideCorners;
+        }
       }
       if (multiWall) {
         const wallOf = (kind: FreeItem["kind"]) => {
