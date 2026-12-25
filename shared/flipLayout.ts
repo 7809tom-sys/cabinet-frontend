@@ -169,6 +169,22 @@ export type FlipWallDetection = {
   cameraAngle?: string | null;
   angleWarning?: string | boolean | null;
   warnings?: string[] | null;
+  /** Optional backend design-improvement suggestions from detectWall. */
+  designSuggestions?: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    summary: string;
+    currentItemLabel: string;
+    currentWidthIn: number;
+    suggestedWidthIn: number;
+    fillerLabel: string;
+    fillerWidthIn: number;
+    remainingFillerIn: number;
+    matchingBaseLabel: string;
+    matchingBaseWidthIn: number;
+    leftIn: number | null;
+  }> | null;
 };
 
 export type FlipRunItem = {

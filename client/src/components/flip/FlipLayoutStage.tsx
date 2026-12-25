@@ -38,6 +38,13 @@ import { FlipWallConnections } from "./FlipWallConnections";
 import type { FlipKitchenShape, FlipWallJoint } from "@shared/flipKitchenShape";
 import { FlipWallElevation } from "./FlipWallElevation";
 import { FlipPhase3ComparePanel } from "./FlipPhase3ComparePanel";
+import { FlipDesignSuggestionsCard } from "./FlipDesignSuggestionsCard";
+import {
+  applyFlipDesignSuggestion,
+  readFlipDesignSuggestions,
+  resolveFlipDesignSuggestions,
+  type FlipDesignSuggestion,
+} from "@/lib/flipDesignSuggestions";
 import { useLocation } from "wouter";
 import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
 import {
@@ -166,6 +173,10 @@ export function FlipLayoutStage({
   const [error, setError] = useState<string | null>(null);
   const [newItemKind, setNewItemKind] = useState<FlipItemKind>("base_cabinet");
   const [openingDesigner, setOpeningDesigner] = useState(false);
+  const [dismissedSuggestionIds, setDismissedSuggestionIds] = useState<Set<string>>(new Set());
+  const [detectSuggestionsByWall, setDetectSuggestionsByWall] = useState<
+    Record<number, FlipDesignSuggestion[]>
+  >({});
   const operationRef = useRef(false);
 
   const busy = detecting || saving != null;
@@ -462,6 +473,13 @@ export function FlipLayoutStage({
             })) as unknown as FlipProjectView;
           }
           const detection = result.walls.find((entry) => entry.id === wall.id)?.detection;
+          const detectedSuggestions = readFlipDesignSuggestions(result, wall.id);
+          if (detectedSuggestions.length > 0) {
+            setDetectSuggestionsByWall((current) => ({
+              ...current,
+              [wall.id]: detectedSuggestions,
+            }));
+          }
           if (detection?.status === "complete") {
             setItemsByWall((current) => ({
               ...current,
@@ -531,6 +549,26 @@ export function FlipLayoutStage({
     () => flipLayoutPreviewItems(selectedItems),
     [selectedItems],
   );
+  const selectedDesignSuggestions = useMemo(() => {
+    if (!selectedWall) return [];
+    return resolveFlipDesignSuggestions({
+      sources: [
+        projectData,
+        selectedWall,
+        selectedDetection,
+        detectSuggestionsByWall[selectedWall.id] ?? [],
+      ],
+      items: selectedPreviewItems,
+      wallId: selectedWall.id,
+    }).filter((suggestion) => !dismissedSuggestionIds.has(suggestion.id));
+  }, [
+    selectedWall,
+    projectData,
+    selectedDetection,
+    detectSuggestionsByWall,
+    selectedPreviewItems,
+    dismissedSuggestionIds,
+  ]);
   const sortedItems = useMemo(() => sortFlipLayoutItems(selectedItems), [selectedItems]);
   const selectedWallPhoto = selectedWall
     ? selectedWall.photos.find((photo) => photo.kind === "wall") ?? selectedWall.photos[0]
@@ -934,6 +972,24 @@ export function FlipLayoutStage({
               </div>
             </CardContent>
           </Card>
+
+          <FlipDesignSuggestionsCard
+            suggestions={selectedDesignSuggestions}
+            disabled={busy}
+            onApply={(suggestion) => {
+              if (!selectedWall) return;
+              updateWallItems(selectedWall.id, (items) =>
+                applyFlipDesignSuggestion(items, suggestion),
+              );
+            }}
+            onDismiss={(suggestion) => {
+              setDismissedSuggestionIds((current) => {
+                const next = new Set(current);
+                next.add(suggestion.id);
+                return next;
+              });
+            }}
+          />
 
           <FlipPhase3ComparePanel
             comparison={phase3Comparison}
