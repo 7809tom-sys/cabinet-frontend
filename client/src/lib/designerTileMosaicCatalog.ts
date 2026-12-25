@@ -37,6 +37,7 @@ export type DesignerPaletteRow = {
   pelicanCode?: string | null;
   materialImageUrl?: string | null;
   imageUrl?: string | null;
+  roomSceneImageUrl?: string | null;
   /** Backend swatch gate. When present it wins over inferring from materialImageUrl. */
   designerRenderReady?: boolean | null;
   /** Alternate name for the same backend swatch gate. */
@@ -97,26 +98,38 @@ export function readDesignerRenderFlags(record: object | null | undefined): {
   };
 }
 
+function flooringTextureCandidate(
+  id: number | null | undefined,
+  url: string | null | undefined,
+  roomSceneImageUrl: string | null | undefined,
+): string | null {
+  const candidate = flooringRepeatableImageUrl(id, url);
+  if (!candidate) return null;
+  const roomScene = roomSceneImageUrl?.trim() || "";
+  if (roomScene && candidate === roomScene) return null;
+  return candidate;
+}
+
 /**
  * URL passed into the 3D floor mesh.
- * An approved material swatch wins. A built-in curated map wins when the
- * product is not render-ready. Otherwise a repeatable catalog photo is tiled.
+ * `materialImageUrl` always wins when it is a repeatable color map. The catalog
+ * photo is the fallback. `roomSceneImageUrl` is never tiled on the 3D floor.
+ * A built-in curated map wins only when neither product photo can be used.
  * A reviewed Pelican flat-plank photo fills a short-name row that has no
  * catalog image, and replaces that row's room or chart photo so those are
  * never tiled. A product with none of those returns null.
  */
 export function flooringSceneTextureUrl(
-  item: (Pick<DesignerPaletteRow, "materialImageUrl" | "imageUrl" | "designerRenderReady" | "hasSwatch"> & { id?: number | null }) | null | undefined,
+  item: (Pick<DesignerPaletteRow, "materialImageUrl" | "imageUrl" | "roomSceneImageUrl" | "designerRenderReady" | "hasSwatch"> & { id?: number | null }) | null | undefined,
   curatedByProductId: Readonly<Record<number, string>> = {},
 ): string | null {
   if (!item) return null;
   const curated = item.id == null ? null : curatedByProductId[Number(item.id)] ?? null;
   const reviewedFloor = importedPelicanFloorTextureUrl(item.id);
-  if (designerMaterialRenderReady(item)) {
-    return flooringRepeatableImageUrl(item.id, item.materialImageUrl) || reviewedFloor || curated;
-  }
+  const material = flooringTextureCandidate(item.id, item.materialImageUrl, item.roomSceneImageUrl);
+  if (material) return material;
   if (curated) return curated;
-  const catalogPhoto = flooringRepeatableImageUrl(item.id, item.imageUrl);
+  const catalogPhoto = flooringTextureCandidate(item.id, item.imageUrl, item.roomSceneImageUrl);
   if (catalogPhoto) return catalogPhoto;
   return reviewedFloor;
 }

@@ -91,9 +91,11 @@ describe("Pelican vendor catalog editor", () => {
     expect(catalogSource).toContain('uploadPelicanPhoto(file, "roomScene")');
   });
 
-  it("does not show the Pelican room scene photo on the public product page", () => {
+  it("shows the Pelican room scene photo on flooring and mosaic product pages", () => {
     const productPage = readFileSync(resolve(process.cwd(), "client/src/pages/SurfacesProduct.tsx"), "utf8");
-    expect(productPage).not.toContain("roomSceneImageUrl");
+    expect(productPage).toContain("roomSceneImageUrl");
+    expect(productPage).toContain("PelicanProductGallery");
+    expect(productPage).toContain("FlooringTrimPicker");
   });
 
   it("routes Pelican vendors to the shipping profile editor", () => {
