@@ -28,6 +28,8 @@ import {
 export const SUB_ONE_AND_HALF_MAX_IN = 1.5;
 /** Narrower than this is tape-measure noise, not a board. */
 const SUB_ONE_AND_HALF_MIN_IN = 0.05;
+/** Seams narrower than this never get a filler (Tom, Dec 24 2026). */
+export const SLIVER_MIN_FILLER_IN = 0.5;
 
 export type SubOneAndHalfSkippedSeam = {
   wall: string;
@@ -165,6 +167,10 @@ export function fillGapsUnderOneAndAHalf(input: {
         const right = edges[index + 1]!;
         const gap = right.start - left.end;
         if (gap <= SUB_ONE_AND_HALF_MIN_IN || gap > SUB_ONE_AND_HALF_MAX_IN + 1e-6) continue;
+        // AD-89 (Tom, Dec 24 2026, "why 1/4 filler"): the smallest tight filler is 3/4"; a seam under 1/2"
+        // is not a board. Only the intentional 1/2" refrigerator boards (bridge sides, outside the end
+        // panel) may be that narrow, and those are seated by their own rules, never as a sliver here.
+        if (gap < SLIVER_MIN_FILLER_IN - 1e-6) continue;
         if (gap > 3 + 1e-6) continue;
         if (!qualifies(left.item, right.item)) continue;
         // Tom, Dec 16 2026 (9:23 PM CT): the 1/2" clearance between a refrigerator and its end panel stays open on the floor.
