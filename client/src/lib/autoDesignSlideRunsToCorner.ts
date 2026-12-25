@@ -204,6 +204,13 @@ function cornerStopIn(
       return span.start < reservation.end - 0.05 && span.end > reservation.start + 0.05;
     });
     if (!occupied) return at === "start" ? reservation.end : reservation.start;
+    // AD-86 (Tom, Dec 24 2026): an empty 90° corner square that a straight base slipped into is
+    // still the stop, so the run is never packed further into the corner. A 27″ economy-corner
+    // footprint keeps its old behavior (its 3″ filler legitimately occupies that end).
+    const reservationWidth = reservation.end - reservation.start;
+    if (layer === "base" && reservationWidth <= 24.01 && reservationWidth >= 23.5) {
+      return at === "start" ? reservation.end : reservation.start;
+    }
   }
   return stop;
 }
