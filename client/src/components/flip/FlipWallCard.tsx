@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { FlipPhoto } from "@/components/flip/FlipPhoto";
+import { FlipCameraModal, canUseInPageCamera } from "@/components/flip/FlipCameraModal";
 import { prepareFlipPhotoUpload, type PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import {
   FLIP_WALL_KIND_LABELS,
@@ -57,12 +58,11 @@ export function FlipWallCard({
   const libraryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
-  async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
+  /** Shared by the gallery / native-camera file inputs and the in-page camera capture. */
+  async function uploadSelectedFile(file: File) {
     setUploadError(null);
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (!file) return;
     setBusy(true);
     try {
       const prepared = await prepareFlipPhotoUpload(file);
@@ -73,8 +73,35 @@ export function FlipWallCard({
       toast.error(message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) {
+      input.value = "";
+      return;
+    }
+    try {
+      await uploadSelectedFile(file);
+    } finally {
       input.value = "";
     }
+  }
+
+  function handleTakePhoto() {
+    if (canUseInPageCamera()) {
+      setCameraOpen(true);
+    } else {
+      // Older browser without getUserMedia: use the native camera file input.
+      cameraRef.current?.click();
+    }
+  }
+
+  async function handleCameraCapture(file: File) {
+    setCameraOpen(false);
+    await uploadSelectedFile(file);
   }
 
   async function handleDeletePhoto() {
@@ -174,7 +201,7 @@ export function FlipWallCard({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => cameraRef.current?.click()}>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={handleTakePhoto}>
             <Camera className="mr-1.5 h-3.5 w-3.5" />
             {photo ? "Retake" : "Take photo"}
           </Button>
@@ -204,6 +231,18 @@ export function FlipWallCard({
             onChange={handleFile}
           />
         </div>
+
+        {cameraOpen && (
+          <FlipCameraModal
+            wallLabel={wall.label || "Wall"}
+            onCapture={handleCameraCapture}
+            onClose={() => setCameraOpen(false)}
+            onFallbackGallery={() => {
+              setCameraOpen(false);
+              libraryRef.current?.click();
+            }}
+          />
+        )}
 
         {uploadError && (
           <p role="alert" data-testid="flip-wall-upload-error" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">{uploadError}</p>
