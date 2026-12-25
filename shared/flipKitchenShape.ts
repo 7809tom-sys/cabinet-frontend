@@ -1,0 +1,310 @@
+/**
+ * Flip My Kitchen shape and wall-to-wall corner joints.
+ *
+ * The backend does not yet store kitchen shape or corner mapping, so the
+ * customer UI keeps these on the project locally and infers defaults from
+ * wall types.
+ */
+
+import {
+  defaultFlipWallLabel,
+  normalizeFlipWallKind,
+  type FlipWallKind,
+} from "./flipMyKitchen";
+
+export const FLIP_KITCHEN_SHAPES = ["l", "u", "galley", "one_wall", "continuous"] as const;
+export type FlipKitchenShape = (typeof FLIP_KITCHEN_SHAPES)[number];
+
+export const FLIP_KITCHEN_SHAPE_LABELS: Record<FlipKitchenShape, string> = {
+  l: "L-Shaped",
+  u: "U-Shaped",
+  galley: "Galley",
+  one_wall: "One-Wall",
+  continuous: "Continuous / Multi-Angle",
+};
+
+export const FLIP_JOINT_ANGLES = [90, 45, 135, "standalone"] as const;
+export type FlipJointAngle = (typeof FLIP_JOINT_ANGLES)[number];
+
+export const FLIP_JOINT_ANGLE_LABELS: Record<string, string> = {
+  "90": "90°",
+  "45": "45°",
+  "135": "135°",
+  standalone: "Standalone / Not connected",
+};
+
+export type FlipShapeWall = {
+  id: number;
+  label: string;
+  kind: FlipWallKind | string;
+};
+
+export type FlipWallJoint = {
+  fromWallId: number;
+  fromEnd: "left" | "right";
+  toWallId: number | null;
+  toEnd: "left" | "right" | null;
+  angle: FlipJointAngle;
+};
+
+export type FlipKitchenShapeState = {
+  shape: FlipKitchenShape | null;
+  joints: FlipWallJoint[];
+  jointsCustomized: boolean;
+};
+
+export function isFlipKitchenShape(value: unknown): value is FlipKitchenShape {
+  return typeof value === "string" && (FLIP_KITCHEN_SHAPES as readonly string[]).includes(value);
+}
+
+export function isFlipJointAngle(value: unknown): value is FlipJointAngle {
+  return value === 90 || value === 45 || value === 135 || value === "standalone";
+}
+
+function wallKind(wall: FlipShapeWall): FlipWallKind {
+  return normalizeFlipWallKind(wall.kind, wall.label);
+}
+
+export function isFlipIslandWall(wall: FlipShapeWall): boolean {
+  return wallKind(wall) === "island";
+}
+
+export function flipPerimeterWalls<T extends FlipShapeWall>(walls: readonly T[]): T[] {
+  return walls.filter((wall) => !isFlipIslandWall(wall));
+}
+
+export function suggestedFlipWallsForShape(
+  shape: FlipKitchenShape,
+  existingCount = 0,
+): Array<{ kind: FlipWallKind; label: string }> {
+  if (shape === "l") {
+    return [
+      { kind: "back", label: "Back Wall" },
+      { kind: "right", label: "Right Wall" },
+    ];
+  }
+  if (shape === "u") {
+    return [
+      { kind: "left", label: "Left Wall" },
+      { kind: "back", label: "Back Wall" },
+      { kind: "right", label: "Right Wall" },
+    ];
+  }
+  if (shape === "galley") {
+    return [
+      { kind: "back", label: "Back Wall" },
+      { kind: "front", label: "Front Sink Wall" },
+    ];
+  }
+  if (shape === "one_wall") {
+    return [{ kind: "back", label: "Back Wall" }];
+  }
+  const count = Math.max(3, existingCount || 3);
+  return Array.from({ length: count }, (_, index) => ({
+    kind: "other" as const,
+    label: `Wall ${index + 1}`,
+  }));
+}
+
+export function inferFlipKitchenShape(walls: readonly FlipShapeWall[]): FlipKitchenShape {
+  const perimeter = flipPerimeterWalls(walls);
+  const kinds = new Set(perimeter.map(wallKind));
+  if (perimeter.length <= 1) return "one_wall";
+  if (perimeter.length === 2 && kinds.has("back") && kinds.has("front")) return "galley";
+  if (
+    perimeter.length === 2 &&
+    kinds.has("back") &&
+    (kinds.has("left") || kinds.has("right"))
+  ) {
+    return "l";
+  }
+  if (kinds.has("left") && kinds.has("back") && kinds.has("right") && perimeter.length <= 4) {
+    return "u";
+  }
+  if (perimeter.length >= 5 || perimeter.every((wall) => wallKind(wall) === "other")) {
+    return "continuous";
+  }
+  if (perimeter.length === 2) return "l";
+  if (perimeter.length === 3) return "u";
+  return "continuous";
+}
+
+export function resolveFlipKitchenShape(
+  picked: FlipKitchenShape | null | undefined,
+  walls: readonly FlipShapeWall[],
+): FlipKitchenShape {
+  return picked && isFlipKitchenShape(picked) ? picked : inferFlipKitchenShape(walls);
+}
+
+function orderedPerimeterWalls(shape: FlipKitchenShape, walls: readonly FlipShapeWall[]): FlipShapeWall[] {
+  const perimeter = flipPerimeterWalls(walls);
+  if (shape === "u") {
+    const left = perimeter.find((wall) => wallKind(wall) === "left");
+    const back = perimeter.find((wall) => wallKind(wall) === "back");
+    const right = perimeter.find((wall) => wallKind(wall) === "right");
+    const ordered = [left, back, right].filter((wall): wall is FlipShapeWall => Boolean(wall));
+    const rest = perimeter.filter((wall) => !ordered.includes(wall));
+    return [...ordered, ...rest];
+  }
+  if (shape === "l") {
+    const back = perimeter.find((wall) => wallKind(wall) === "back");
+    const side =
+      perimeter.find((wall) => wallKind(wall) === "right") ??
+      perimeter.find((wall) => wallKind(wall) === "left");
+    const ordered = [back, side].filter((wall): wall is FlipShapeWall => Boolean(wall));
+    const rest = perimeter.filter((wall) => !ordered.includes(wall));
+    return [...ordered, ...rest];
+  }
+  if (shape === "galley") {
+    const back = perimeter.find((wall) => wallKind(wall) === "back");
+    const front = perimeter.find((wall) => wallKind(wall) === "front");
+    const ordered = [back, front].filter((wall): wall is FlipShapeWall => Boolean(wall));
+    const rest = perimeter.filter((wall) => !ordered.includes(wall));
+    return [...ordered, ...rest];
+  }
+  return perimeter;
+}
+
+function standaloneJoint(wallId: number): FlipWallJoint {
+  return {
+    fromWallId: wallId,
+    fromEnd: "right",
+    toWallId: null,
+    toEnd: null,
+    angle: "standalone",
+  };
+}
+
+function connectedJoint(fromWallId: number, toWallId: number, angle: FlipJointAngle = 90): FlipWallJoint {
+  return {
+    fromWallId,
+    fromEnd: "right",
+    toWallId,
+    toEnd: "left",
+    angle,
+  };
+}
+
+/** Default corner joints for the chosen shape. Island walls stay standalone. */
+export function inferFlipWallJoints(
+  shape: FlipKitchenShape,
+  walls: readonly FlipShapeWall[],
+): FlipWallJoint[] {
+  const joints: FlipWallJoint[] = [];
+  const ordered = orderedPerimeterWalls(shape, walls);
+
+  if (shape === "one_wall" || shape === "galley") {
+    for (const wall of ordered) joints.push(standaloneJoint(wall.id));
+  } else {
+    for (let index = 0; index < ordered.length; index += 1) {
+      const current = ordered[index]!;
+      const next = ordered[index + 1];
+      if (next) joints.push(connectedJoint(current.id, next.id, 90));
+      else if (shape === "continuous" && ordered.length > 2 && index === ordered.length - 1) {
+        joints.push(standaloneJoint(current.id));
+      } else {
+        joints.push(standaloneJoint(current.id));
+      }
+    }
+  }
+
+  for (const wall of walls) {
+    if (isFlipIslandWall(wall)) joints.push(standaloneJoint(wall.id));
+  }
+  return joints;
+}
+
+export function mergeFlipWallJoints(
+  walls: readonly FlipShapeWall[],
+  inferred: readonly FlipWallJoint[],
+  saved: readonly FlipWallJoint[] | null | undefined,
+  customized: boolean,
+): FlipWallJoint[] {
+  if (!customized || !saved || saved.length === 0) return [...inferred];
+  const ids = new Set(walls.map((wall) => wall.id));
+  const kept = saved.filter((joint) => ids.has(joint.fromWallId) && (joint.toWallId == null || ids.has(joint.toWallId)));
+  const covered = new Set(kept.map((joint) => joint.fromWallId));
+  for (const joint of inferred) {
+    if (!covered.has(joint.fromWallId)) kept.push(joint);
+  }
+  return kept.map((joint) => {
+    const wall = walls.find((item) => item.id === joint.fromWallId);
+    if (wall && isFlipIslandWall(wall)) return standaloneJoint(wall.id);
+    return joint;
+  });
+}
+
+export function flipWallIsConnected(wallId: number, joints: readonly FlipWallJoint[]): boolean {
+  return joints.some(
+    (joint) =>
+      joint.angle !== "standalone" &&
+      joint.toWallId != null &&
+      (joint.fromWallId === wallId || joint.toWallId === wallId),
+  );
+}
+
+export function disconnectedFlipPerimeterWalls(
+  shape: FlipKitchenShape,
+  walls: readonly FlipShapeWall[],
+  joints: readonly FlipWallJoint[],
+): FlipShapeWall[] {
+  if (shape === "one_wall" || shape === "galley") return [];
+  return flipPerimeterWalls(walls).filter((wall) => !flipWallIsConnected(wall.id, joints));
+}
+
+export function flipJointAngleLabel(angle: FlipJointAngle): string {
+  return FLIP_JOINT_ANGLE_LABELS[String(angle)] ?? String(angle);
+}
+
+export function describeFlipWallJoint(
+  joint: FlipWallJoint,
+  walls: readonly FlipShapeWall[],
+): string {
+  const from = walls.find((wall) => wall.id === joint.fromWallId);
+  const fromName = from ? defaultFlipWallLabel(wallKind(from), from.label) : "Wall";
+  if (joint.angle === "standalone" || joint.toWallId == null) {
+    return `${fromName} (${capitalize(joint.fromEnd)} end) → Standalone / Not connected`;
+  }
+  const to = walls.find((wall) => wall.id === joint.toWallId);
+  const toName = to ? defaultFlipWallLabel(wallKind(to), to.label) : "Wall";
+  const toEnd = joint.toEnd ?? "left";
+  return `${fromName} (${capitalize(joint.fromEnd)} end) → connects to → ${toName} (${capitalize(toEnd)} end)`;
+}
+
+function capitalize(value: string): string {
+  return value.slice(0, 1).toUpperCase() + value.slice(1);
+}
+
+export function updateFlipWallJoint(
+  joints: readonly FlipWallJoint[],
+  fromWallId: number,
+  patch: Partial<Pick<FlipWallJoint, "toWallId" | "toEnd" | "fromEnd" | "angle">>,
+): FlipWallJoint[] {
+  return joints.map((joint) => {
+    if (joint.fromWallId !== fromWallId) return joint;
+    const next = { ...joint, ...patch };
+    if (next.angle === "standalone" || next.toWallId == null || next.toWallId === fromWallId) {
+      return standaloneJoint(fromWallId);
+    }
+    return {
+      ...next,
+      toEnd: next.toEnd ?? "left",
+      angle: next.angle,
+    };
+  });
+}
+
+export function nextFlipWallForShape(
+  shape: FlipKitchenShape,
+  existing: readonly FlipShapeWall[],
+): { kind: FlipWallKind; label: string } {
+  if (shape === "continuous") {
+    return { kind: "other", label: `Wall ${existing.length + 1}` };
+  }
+  const suggested = suggestedFlipWallsForShape(shape, existing.length);
+  const used = new Set(existing.map((wall) => wallKind(wall)));
+  const unused = suggested.find((item) => item.kind !== "other" && !used.has(item.kind));
+  if (unused) return unused;
+  if (!used.has("island")) return { kind: "island", label: "Island" };
+  return { kind: "other", label: `Wall ${existing.length + 1}` };
+}
