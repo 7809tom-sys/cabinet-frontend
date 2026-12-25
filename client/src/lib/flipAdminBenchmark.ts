@@ -7,7 +7,7 @@
 
 import { formatUsd } from "@/lib/flipPhase3Quote";
 
-export const FLIP_BENCHMARK_PROMPT_VERSION = "flip-wall-detection-v5";
+export const FLIP_BENCHMARK_PROMPT_VERSION = "flip-wall-detection-v6";
 export const FLIP_BENCHMARK_PRICE_LIMIT = 25;
 
 export const FLIP_BENCHMARK_CATEGORIES = ["base", "upper", "pantry", "appliance", "filler"] as const;

@@ -6,8 +6,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { FlipAngleShotBanner } from "@/components/flip/FlipAngleShotBanner";
 import { FlipPhoto } from "@/components/flip/FlipPhoto";
 import { FlipCameraModal, canUseInPageCamera } from "@/components/flip/FlipCameraModal";
+import {
+  detectFlipPhotoAngleShot,
+  detectionIndicatesAngleShot,
+  FLIP_STRAIGHT_ON_SHOOTING_TIP,
+  type FlipAngleShotDetectionLike,
+} from "@/lib/flipAngleShot";
 import { prepareFlipPhotoUpload, type PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import {
   FLIP_WALL_KIND_LABELS,
@@ -43,6 +50,9 @@ export function FlipWallCard({
   canDeleteWall = false,
   attention = false,
   showMeasurementOverlay = false,
+  detection = null,
+  clientAngleShot = false,
+  onClientAngleShot,
 }: {
   wall: FlipWallDraft;
   photo?: FlipPhotoSummary;
@@ -53,20 +63,34 @@ export function FlipWallCard({
   canDeleteWall?: boolean;
   attention?: boolean;
   showMeasurementOverlay?: boolean;
+  detection?: FlipAngleShotDetectionLike;
+  clientAngleShot?: boolean;
+  onClientAngleShot?: (angled: boolean) => void;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [localAngleShot, setLocalAngleShot] = useState(false);
+  const showAngleShotWarning =
+    Boolean(photo) && (clientAngleShot || localAngleShot || detectionIndicatesAngleShot(detection));
 
   /** Shared by the gallery / native-camera file inputs and the in-page camera capture. */
   async function uploadSelectedFile(file: File) {
     setUploadError(null);
     setBusy(true);
     try {
+      let angled = false;
+      try {
+        angled = await detectFlipPhotoAngleShot(file);
+      } catch {
+        angled = false;
+      }
       const prepared = await prepareFlipPhotoUpload(file);
       await onUpload(prepared);
+      setLocalAngleShot(angled);
+      onClientAngleShot?.(angled);
     } catch (error) {
       const message = error instanceof Error ? error.message : "This photo could not be uploaded.";
       setUploadError(message);
@@ -110,6 +134,8 @@ export function FlipWallCard({
     setBusy(true);
     try {
       await onDeletePhoto();
+      setLocalAngleShot(false);
+      onClientAngleShot?.(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : "This photo could not be deleted.";
       setUploadError(message);
@@ -199,6 +225,14 @@ export function FlipWallCard({
             </div>
           )}
         </div>
+
+        {showAngleShotWarning && (
+          <FlipAngleShotBanner onReupload={() => libraryRef.current?.click()} />
+        )}
+
+        <p className="text-xs leading-5 text-muted-foreground" data-testid="flip-straight-on-tip">
+          {FLIP_STRAIGHT_ON_SHOOTING_TIP}
+        </p>
 
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={handleTakePhoto}>

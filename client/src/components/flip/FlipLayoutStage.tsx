@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { trpc } from "@/lib/trpc";
+import { FlipAngleShotBanner } from "./FlipAngleShotBanner";
 import { FlipConfidenceBadge } from "./FlipConfidenceBadge";
 import { FlipDetectionPhoto } from "./FlipDetectionPhoto";
 import {
@@ -48,6 +49,7 @@ import {
   type FlipDesignerMode,
   type FlipPhase3Intake,
 } from "@/lib/flipPhase3Quote";
+import { detectionIndicatesAngleShot } from "@/lib/flipAngleShot";
 
 type DetectionProgress = {
   index: number;
@@ -119,6 +121,7 @@ export function FlipLayoutStage({
   projectData,
   intake,
   viewer,
+  clientAngleByWall,
   onRefresh,
   onBusyChange,
   onDirtyChange,
@@ -127,6 +130,7 @@ export function FlipLayoutStage({
   projectData: FlipProjectView;
   intake: FlipPhase3Intake;
   viewer?: { email?: string | null; name?: string | null } | null;
+  clientAngleByWall?: Record<number, boolean>;
   onRefresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -502,6 +506,10 @@ export function FlipLayoutStage({
     walls.find((wall) => wall.id === selectedWallId) ?? walls[0] ?? null;
   const selectedWallHasPhoto = selectedWall != null && wallHasPhoto(selectedWall);
   const selectedDetection = selectedWall?.detection ?? null;
+  const selectedAngleShot =
+    Boolean(selectedWall) &&
+    (Boolean(selectedWall && clientAngleByWall?.[selectedWall.id]) ||
+      detectionIndicatesAngleShot(selectedDetection));
   const selectedItems = selectedWall ? wallDraftItems(selectedWall) : [];
   const selectedPreviewItems = useMemo(
     () => flipLayoutPreviewItems(selectedItems),
@@ -839,6 +847,8 @@ export function FlipLayoutStage({
             </div>
           )}
 
+          {selectedAngleShot && <FlipAngleShotBanner />}
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="font-serif text-lg">Photo and layout</CardTitle>
@@ -1119,6 +1129,7 @@ export function FlipLayoutStage({
       {selectedWall && selectedDetection?.status === "failed" && (
         <Card>
           <CardContent className="space-y-3 p-4">
+            {selectedAngleShot && <FlipAngleShotBanner />}
             <p className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 text-rose-600" />
               {selectedWall.label} could not be detected
@@ -1142,6 +1153,7 @@ export function FlipLayoutStage({
       {selectedWall && !selectedDetection && (
         <Card>
           <CardContent className="space-y-3 p-4">
+            {selectedAngleShot && <FlipAngleShotBanner />}
             <p className="font-semibold">{selectedWall.label} has not been detected yet</p>
             <p className="text-sm text-muted-foreground">
               {selectedWallHasPhoto

@@ -26,6 +26,7 @@ import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/compo
 import type {
   FlipProjectSummary,
   FlipProjectView,
+  FlipServerWall,
 } from "@/components/flip/flipProjectTypes";
 import { trpc } from "@/lib/trpc";
 import type { PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
@@ -231,6 +232,7 @@ function FlipProjectEditor({
   const [layoutDirty, setLayoutDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [clientAngleByWall, setClientAngleByWall] = useState<Record<number, boolean>>({});
   const loadedProjectRef = useRef<number | null>(null);
 
   const projectData = projectQuery.data as unknown as FlipProjectView | undefined;
@@ -253,6 +255,16 @@ function FlipProjectEditor({
     }
     return map;
   }, [projectData]);
+
+  const serverWallById = useMemo(() => {
+    const map = new Map<number, FlipServerWall>();
+    for (const wall of projectData?.walls ?? []) map.set(wall.id, wall);
+    return map;
+  }, [projectData]);
+
+  function setWallClientAngleShot(wallId: number, angled: boolean) {
+    setClientAngleByWall((current) => ({ ...current, [wallId]: angled }));
+  }
 
   const parsedById = useMemo(() => {
     const map = new Map<number, number | null>();
@@ -630,6 +642,9 @@ function FlipProjectEditor({
                   key={wall.id}
                   wall={wall}
                   photo={photo}
+                  detection={serverWallById.get(wall.id)?.detection ?? null}
+                  clientAngleShot={Boolean(clientAngleByWall[wall.id])}
+                  onClientAngleShot={(angled) => setWallClientAngleShot(wall.id, angled)}
                   onPatch={(patch) => patchWall(wall.id, patch)}
                   onUpload={(prepared) => uploadPhoto(wall.id, prepared)}
                   onDeletePhoto={photo ? () => deletePhoto(photo.id) : undefined}
@@ -681,6 +696,9 @@ function FlipProjectEditor({
                     key={wall.id}
                     wall={wall}
                     photo={photo}
+                    detection={serverWallById.get(wall.id)?.detection ?? null}
+                    clientAngleShot={Boolean(clientAngleByWall[wall.id])}
+                    onClientAngleShot={(angled) => setWallClientAngleShot(wall.id, angled)}
                     onPatch={(patch) => patchWall(wall.id, patch)}
                     onUpload={(prepared) => uploadPhoto(wall.id, prepared)}
                     onDeletePhoto={photo ? () => deletePhoto(photo.id) : undefined}
@@ -794,6 +812,7 @@ function FlipProjectEditor({
           projectData={projectData}
           intake={intake}
           viewer={viewer}
+          clientAngleByWall={clientAngleByWall}
           onRefresh={refreshProject}
           onBusyChange={setLayoutBusy}
           onDirtyChange={setLayoutDirty}

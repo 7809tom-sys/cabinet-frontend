@@ -164,6 +164,11 @@ export type FlipWallDetection = {
   stale: boolean;
   staleReasons: string[];
   items: FlipDetectedItem[];
+  /** Optional backend flags when the wall photo was taken at an angle. */
+  isAngleShot?: boolean | null;
+  cameraAngle?: string | null;
+  angleWarning?: string | boolean | null;
+  warnings?: string[] | null;
 };
 
 export type FlipRunItem = {

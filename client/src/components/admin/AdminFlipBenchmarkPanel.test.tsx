@@ -83,7 +83,7 @@ const score = {
 function report(): FlipBenchmarkReport {
   return {
     generatedAt: "2026-12-25T21:00:00.000Z",
-    promptVersion: "flip-wall-detection-v5",
+    promptVersion: "flip-wall-detection-v6",
     mode: "calibration_regression",
     overall: { ...score, strictAccuracy: 86 },
     tracks: {
@@ -201,7 +201,7 @@ describe("Admin Flip My Kitchen benchmark panel", () => {
             isTest: true,
             wallCount: 3,
             itemCount: 18,
-            promptVersion: "flip-wall-detection-v5",
+            promptVersion: "flip-wall-detection-v6",
             updatedAt: "2026-12-25T21:00:00.000Z",
             refaceLowUsd: 4200,
             refaceHighUsd: 5100,
@@ -220,7 +220,7 @@ describe("Admin Flip My Kitchen benchmark panel", () => {
     expect(screen.getByTestId("flip-benchmark-kpis").textContent).toContain("86%");
     expect(screen.getByTestId("flip-benchmark-kpis").textContent).toContain("90%");
     expect(screen.getByTestId("flip-benchmark-kpis").textContent).toContain("82%");
-    expect(screen.getByTestId("flip-prompt-version").textContent).toBe("flip-wall-detection-v5");
+    expect(screen.getByTestId("flip-prompt-version").textContent).toBe("flip-wall-detection-v6");
     expect(screen.getByTestId("flip-category-table").textContent).toContain("8 / 2 / 1");
     expect(screen.getByTestId("flip-rule-refacing-pantry_width").textContent).toContain('18"/24" pantry width');
     expect(screen.getByTestId("flip-rule-new-construction-doorway_hard_exclusion").textContent).toContain(
@@ -237,6 +237,24 @@ describe("Admin Flip My Kitchen benchmark panel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Galley wall/ }));
     expect(screen.getByAltText("Wall elevation for Galley wall")).toBeTruthy();
     expect(screen.getByText("Missed one filler.")).toBeTruthy();
+  });
+
+  it("shows the live backend prompt version and falls back to v6 when none is returned", () => {
+    summaryState.current = {
+      ...summaryState.current,
+      data: { ...report(), promptVersion: "flip-wall-detection-v7" },
+    };
+    priceState.current = { ...priceState.current, data: { projects: [] } };
+    const { unmount } = render(<AdminFlipBenchmarkPanel />);
+    expect(screen.getByTestId("flip-prompt-version").textContent).toBe("flip-wall-detection-v7");
+    unmount();
+
+    summaryState.current = {
+      ...summaryState.current,
+      data: { ...report(), promptVersion: "" },
+    };
+    render(<AdminFlipBenchmarkPanel />);
+    expect(screen.getByTestId("flip-prompt-version").textContent).toBe("flip-wall-detection-v6");
   });
 
   it("runs the regression suite and live vision test with the matching modes", () => {
