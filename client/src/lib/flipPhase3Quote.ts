@@ -59,6 +59,9 @@ export type FlipLayoutItem = {
   bottomIn?: number | null;
   needsInput?: boolean;
   fronts?: readonly FlipLayoutFront[];
+  /** Original photo-derived position, kept so a stale clamped edge doorway can be recognized. */
+  aiLeftIn?: number | null;
+  aiWidthIn?: number | null;
 };
 
 export type FlipQuoteLine = {
@@ -492,6 +495,72 @@ function positiveDimension(value: number | null | undefined, fallback: number): 
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
+function finiteOrNull(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function spansOverlap(aStart: number, aWidth: number, bStart: number, bWidth: number): boolean {
+  const epsilon = 0.01;
+  return aStart < bStart + bWidth - epsilon && bStart < aStart + aWidth - epsilon;
+}
+
+const FLIP_DOOR_GUARD_CABINET_KINDS = new Set([
+  "base_cabinet",
+  "wall_cabinet",
+  "tall_cabinet",
+  "base_filler",
+  "wall_filler",
+  "end_panel",
+  "refrigerator",
+  "range",
+  "microwave",
+  "hood",
+  "dishwasher",
+  "sink",
+]);
+
+/**
+ * A partial doorway photographed at the far edge of a wall (its AI position
+ * runs past the wall end) was clamped inward by its full width, which lands it
+ * on top of the cabinets at that end. Such a stale edge doorway is not a real
+ * in-wall door and must not be drawn over the cabinets.
+ *
+ * Stale when the AI saw it start within 12" of the wall end, or when it was
+ * pulled inward more than 6" from where the AI saw it and now overlaps a
+ * cabinet or appliance on the same wall.
+ */
+export function isStaleClampedEdgeDoorway(
+  item: FlipLayoutItem,
+  wallLengthIn: number | null | undefined,
+  wallItems: readonly FlipLayoutItem[],
+): boolean {
+  if (String(item.kind) !== "door_opening") return false;
+  const aiLeft = finiteOrNull(item.aiLeftIn);
+  if (aiLeft == null) return false;
+  const wall = finiteOrNull(wallLengthIn);
+  if (wall != null && wall > 0 && aiLeft >= wall - 12) return true;
+  const left = finiteOrNull(item.leftIn);
+  if (left == null || !(left < aiLeft - 6)) return false;
+  const width = finiteOrNull(item.widthIn) ?? 36;
+  return wallItems.some((other) => {
+    if (other === item || !FLIP_DOOR_GUARD_CABINET_KINDS.has(String(other.kind))) return false;
+    const otherLeft = finiteOrNull(other.leftIn);
+    const otherWidth = finiteOrNull(other.widthIn);
+    if (otherLeft == null || otherWidth == null || otherWidth <= 0) return false;
+    return spansOverlap(left, width, otherLeft, otherWidth);
+  });
+}
+
+/** Drop stale clamped edge doorways from a wall's items; everything else is kept as-is. */
+export function dropStaleClampedEdgeDoorways(
+  items: readonly FlipLayoutItem[],
+  wallLengthIn: number | null | undefined,
+): FlipLayoutItem[] {
+  return items.filter((item) => !isStaleClampedEdgeDoorway(item, wallLengthIn, items));
+}
+
 export function buildFlipDesignerHandoffPayload(input: FlipDesignerHandoffInput): FlipDesignerHandoffPayload {
   const width = positiveDimension(input.widthIn, 144);
   const depth = positiveDimension(input.depthIn, 120);
@@ -511,7 +580,7 @@ export function buildFlipDesignerHandoffPayload(input: FlipDesignerHandoffInput)
       label: wall.label,
       kind: wall.kind,
       lengthIn: wall.lengthIn,
-      items: wall.items,
+      items: dropStaleClampedEdgeDoorways(wall.items ?? [], wall.lengthIn),
     })),
     room: { width, depth, ceilingHeight },
     layoutPresetId: FLIP_DESIGNER_LAYOUT_PRESET_ID,

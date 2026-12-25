@@ -99,6 +99,21 @@ function attentionCounts(items: readonly FlipLayoutItemDraft[]): {
   return { needsInput, lowConfidence };
 }
 
+/**
+ * Handoff items come from the editable drafts, which do not carry the original
+ * AI position. Copy aiLeftIn/aiWidthIn back from the saved detection (matched by
+ * item id) so a stale clamped edge doorway can still be recognized downstream.
+ */
+function handoffItemsForWall(wall: FlipServerWall, drafts: readonly FlipLayoutItemDraft[]) {
+  const detectedById = new Map((wall.detection?.items ?? []).map((item) => [item.id, item]));
+  return flipLayoutItemsFromDrafts(drafts).map((item, index) => {
+    const id = drafts[index]?.id;
+    const detected = id != null ? detectedById.get(id) : undefined;
+    if (!detected) return item;
+    return { ...item, aiLeftIn: detected.aiLeftIn ?? null, aiWidthIn: detected.aiWidthIn ?? null };
+  });
+}
+
 export function FlipLayoutStage({
   projectId,
   projectData,
@@ -531,16 +546,17 @@ export function FlipLayoutStage({
         label: wall.label,
         kind: wall.kind,
         lengthIn: wall.lengthIn,
-        items: flipLayoutItemsFromDrafts(wallDraftItems(wall)),
+        items: handoffItemsForWall(wall, wallDraftItems(wall)),
       })),
     });
-    writeFlipDesignerHandoff(payload);
     setOpeningDesigner(true);
     try {
       let flipTest = projectData.project.isTest;
+      let designId: number | null = null;
       if (intake.roomType === "kitchen") {
         try {
           const opened = await openDesignerMutation.mutateAsync({ projectId });
+          designId = typeof opened.designId === "number" && opened.designId > 0 ? opened.designId : null;
           flipTest = opened.isTest;
           if (opened.isTest && viewer?.email) {
             handOffDesignerContact({ email: viewer.email, name: viewer.name ?? undefined });
@@ -550,14 +566,10 @@ export function FlipLayoutStage({
           // is not ready (missing photos, bathroom vanity, or backend Phase 3).
         }
       }
-      setLocation(
-        flipDesignerHref(payload, {
-          // Session handoff carries the detected cabinets. A saved Flip design
-          // currently stores an empty placed list, so loading it would wipe the import.
-          designId: null,
-          flipTest,
-        }),
-      );
+      // Written right before navigating so the first open applies the Flip layout,
+      // while ?load=<designId> lets a refresh reload this same saved design.
+      writeFlipDesignerHandoff(payload);
+      setLocation(flipDesignerHref(payload, { designId, flipTest }));
     } finally {
       setOpeningDesigner(false);
     }

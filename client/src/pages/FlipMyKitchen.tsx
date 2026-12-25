@@ -31,7 +31,9 @@ import { trpc } from "@/lib/trpc";
 import type { PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
 import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
 import {
+  buildFlipDesignerHandoffPayload,
   readFlipPhase3Intake,
+  writeFlipDesignerHandoff,
   writeFlipPhase3Intake,
   type FlipPhase3Intake,
 } from "@/lib/flipPhase3Quote";
@@ -446,6 +448,32 @@ function FlipProjectEditor({
         // handoff opens the existing Designer past the email form; the server
         // also skips CRM linking for a test design save.
         handOffDesignerContact({ email: viewer.email, name: viewer.name ?? undefined });
+      }
+      const detectedWalls = (projectData?.walls ?? []).filter(
+        (wall) => wall.detection?.status === "complete" && wall.detection.items.length > 0,
+      );
+      if (detectedWalls.length > 0) {
+        // Same session handoff Step 3 writes, so the detected cabinets load on
+        // the first open; ?load keeps this design on refresh.
+        const dimensionWalls = flipRoomDimensionWalls(projectData?.walls ?? []);
+        writeFlipDesignerHandoff(
+          buildFlipDesignerHandoffPayload({
+            projectId,
+            isAda: intake.isAda,
+            mode: intake.projectGoal === "new_kitchen" ? "new_construction" : "reface",
+            roomType: intake.roomType,
+            widthIn: dimensionWalls.widthWall?.lengthIn ?? null,
+            depthIn: dimensionWalls.depthWall?.lengthIn ?? null,
+            ceilingHeightIn: projectData?.project.ceilingHeightIn ?? null,
+            walls: (projectData?.walls ?? []).map((wall) => ({
+              id: wall.id,
+              label: wall.label,
+              kind: wall.kind,
+              lengthIn: wall.lengthIn,
+              items: wall.detection?.status === "complete" ? wall.detection.items : [],
+            })),
+          }),
+        );
       }
       setLocation(`/design?load=${result.designId}${result.isTest ? "&flipTest=1" : ""}`);
     } catch (openError) {
