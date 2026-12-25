@@ -109,6 +109,7 @@ import { isBannedAutoDesignFiller } from "./catalogFiller";
 import { bannedFillerFinding, enforceAutoDesignFillerBan } from "./autoDesignBannedFillerGuard";
 import { trimRefrigeratorWallSide } from "./autoDesignRefrigeratorWallSide";
 import { matchUpperFillersToBaseFillers } from "./autoDesignUpperFillerMatch";
+import { moveMidRunBaseFillersToRunEnd } from "./autoDesignMidRunFiller";
 import { enforceUpperFillerLimit } from "./autoDesignUpperFillerLimit";
 import { fillGapsUnderOneAndAHalf } from "./subOneAndHalfFiller";
 import { cornerFirstWasPulled, describeCornerFirst, pickCornerFirst } from "./cornerFirst";
@@ -3337,15 +3338,88 @@ function runAutoDesignLayoutOnce(rawArgs: {
   // AD-86 (Tom, Dec 24 2026), Tier 1: no cabinet that does not belong in a corner is ever left in an
   // inside 90° corner. After every fill and slide pass, a corner with no corner base keeps its 24″
   // square empty; each leg is pulled back to 27″ and gets the line's own 3″ base filler.
+  let deadCornerChanged = false;
   {
     const deadCorner = enforceDeadCornerGuard({
       placed: working, room, runWalls, baseCatalog: [...stage.straightBaseCatalog, ...stage.drawerBaseCatalog, ...args.baseCatalog] as never,
       catalogFillers, makeUid, styleId: args.styleId, wallLabelOf: (wallId) => wallNames[wallId] ?? null,
     });
     working = deadCorner.placed;
+    deadCornerChanged = deadCorner.changed;
     notes.push(...deadCorner.notes.filter((note) => !notes.includes(note)));
     warnings.push(...deadCorner.warnings);
     reviewFindings.push(...deadCorner.findings);
+  }
+  // AD-89 (Tom, Dec 24 2026): the dead-corner guard runs after the last upper match and can turn a B48
+  // into a B42 pulled back to 27″, so the uppers are matched to the finished bases once more.
+  if (deadCornerChanged && upperResult.heightUsedIn != null && !budgetFriendly) {
+    const beforeRematch = working;
+    const rematchAfterCorners = matchUppersToBases({
+      placed: working, room, openings: workingOpenings, wallCatalog: args.wallCatalog,
+      heightIn: upperResult.heightUsedIn, styleId: args.styleId, makeUid,
+      glass: hasPreference(input.intake, "glass-uppers"),
+      fillers: catalogFillers,
+    });
+    // Only adopt the rematch where it gives a B42 its two 21" uppers; every other upper stays as the
+    // late passes left it (a full rematch here re-opened a 2 1/4" gap beside the bridge board).
+    const spanOn = (item: PlacedCabinet, wall: string) => {
+      const start = wallRunOffset(item, wall, room);
+      return { start, end: start + wallRunSpan(item, wall, room) };
+    };
+    const isW21 = (item: PlacedCabinet) => item.placement === "wall" && /^W-?21\d*$/i.test(item.masterCode);
+    const beforeUids = new Set(beforeRematch.map((item) => item.uid));
+    const remove = new Set<string>();
+    const add: PlacedCabinet[] = [];
+    for (const base of beforeRematch) {
+      if (base.placement !== "base" || !/^B42/i.test(base.masterCode)) continue;
+      const wall = cabinetWall(base, room);
+      if (!wall) continue;
+      const b = spanOn(base, wall);
+      const pairIn = (list: PlacedCabinet[]) => list.filter((item) => isW21(item) && cabinetWall(item, room) === wall
+        && spanOn(item, wall).start >= b.start - 0.3 && spanOn(item, wall).end <= b.end + 0.3);
+      const pairAfter = pairIn(rematchAfterCorners.placed);
+      if (pairAfter.length !== 2 || pairIn(beforeRematch).length === 2) continue;
+      // Uppers and upper fillers that stood over the B42 before, widened by up to 6" on either side
+      // for a corner strip the rematch fills with a wall filler.
+      const overBefore = beforeRematch.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall
+        && spanOn(item, wall).end > b.start + 0.3 && spanOn(item, wall).start < b.end - 0.3);
+      if (!overBefore.length) continue;
+      const region = {
+        start: Math.min(b.start, ...overBefore.map((item) => spanOn(item, wall).start)),
+        end: Math.max(b.end, ...overBefore.map((item) => spanOn(item, wall).end)),
+      };
+      const newPieces = rematchAfterCorners.placed.filter((item) => !beforeUids.has(item.uid) && item.placement === "wall"
+        && cabinetWall(item, room) === wall
+        && spanOn(item, wall).start >= region.start - 6.3 && spanOn(item, wall).end <= region.end + 6.3);
+      if (!pairAfter.every((item) => newPieces.includes(item))) continue;
+      const full = {
+        start: Math.min(region.start, ...newPieces.map((item) => spanOn(item, wall).start)),
+        end: Math.max(region.end, ...newPieces.map((item) => spanOn(item, wall).end)),
+      };
+      const oldPieces = beforeRematch.filter((item) => item.placement === "wall" && cabinetWall(item, room) === wall
+        && spanOn(item, wall).start >= full.start - 0.3 && spanOn(item, wall).end <= full.end + 0.3
+        && !/^(DCW|WBC|AW|DP)/i.test(item.masterCode));
+      for (const item of oldPieces) remove.add(item.uid);
+      for (const item of newPieces) if (!add.includes(item)) add.push(item);
+    }
+    if (add.length) {
+      const kept = beforeRematch.filter((item) => !remove.has(item.uid));
+      const seated = appendCollisionFreePlacements(kept, add, room);
+      if (!seated.rejected.length) {
+        working = seated.placed;
+        notes.push(...rematchAfterCorners.notes.filter((note) => /B42/.test(note) && !notes.includes(note)));
+      }
+    }
+  }
+  // AD-89 (Tom, Dec 24 2026): a loose filler left between two standard bases moves to the end of its run.
+  if (!budgetFriendly) {
+    const midRun = moveMidRunBaseFillersToRunEnd({ placed: working, room, wallIds: runWalls });
+    if (midRun.changed) {
+      working = midRun.placed;
+      notes.push(...midRun.notes.filter((note) => !notes.includes(note)));
+      const upperAfterMidRun = matchUpperFillersToBaseFillers({ placed: working, room, fillers: catalogFillers, makeUid, styleId: args.styleId, wallIds: runWalls });
+      working = upperAfterMidRun.placed;
+    }
   }
   const hingedPlaced = applySinkFlankingWallHinges({
     placed: working.filter((item) => !preExisting.some((kept) => kept.uid === item.uid) || item.uid === anchoredRefrigerator?.uid),

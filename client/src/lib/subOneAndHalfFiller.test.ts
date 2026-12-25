@@ -106,13 +106,38 @@ describe("gaps under 1.5 inches", () => {
   it("uses the 24 inch run depth beside a 36 inch corner box", () => {
     const placed = [
       box({ uid: "a", masterCode: "ERB36", width: 36 }, 0, 36),
-      box({ uid: "b", masterCode: "3DB18", width: 18 }, 36.25),
+      box({ uid: "b", masterCode: "3DB18", width: 18 }, 36.75),
     ];
     const result = fillGapsUnderOneAndAHalf({ placed, room, fillers: fillerStock, makeUid: () => "fill-depth", styleId: 1 });
     const filler = result.placed.find((item) => item.uid === "fill-depth");
-    expect(filler?.width).toBeCloseTo(0.25, 2);
+    expect(filler?.width).toBeCloseTo(0.75, 2);
     expect(filler?.depth).toBe(24);
     expect(filler?.depth).toBeLessThanOrEqual(24);
+  });
+});
+
+describe("no sliver fillers under 1/2 inch (Tom, Dec 24 2026: why 1/4 filler)", () => {
+  it("does not drop a 1/4 inch filler into a tiny seam between two base cabinets", () => {
+    const placed = [
+      box({ uid: "a", masterCode: "B21", width: 21 }, 0),
+      box({ uid: "b", masterCode: "B24", width: 24 }, 21.25),
+    ];
+    const result = fillGapsUnderOneAndAHalf({ placed, room, fillers: fillerStock, makeUid: () => "sliver", styleId: 1 });
+    expect(result.placed.some((item) => isFillerItem(item))).toBe(false);
+    expect(result.placed).toHaveLength(2);
+  });
+
+  it("still fills a 1/2 inch seam and a 3/4 inch seam", () => {
+    for (const gap of [0.5, 0.75]) {
+      let n = 0;
+      const placed = [
+        box({ uid: "a", masterCode: "B21", width: 21 }, 0),
+        box({ uid: "b", masterCode: "B24", width: 24 }, 21 + gap),
+      ];
+      const result = fillGapsUnderOneAndAHalf({ placed, room, fillers: fillerStock, makeUid: () => `seam-${gap}-${++n}`, styleId: 1 });
+      const filler = result.placed.find((item) => isFillerItem(item));
+      expect(filler?.width).toBeCloseTo(gap, 2);
+    }
   });
 });
 

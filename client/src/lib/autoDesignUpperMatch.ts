@@ -10,6 +10,7 @@
  * a window's 3" clearance or another wall item sits in the way.
  */
 import { isBridgeAreaFiller } from "./bridgeHalfInchFillers";
+import { catalogFillerForGap, fittedCatalogFillerDescription, type CatalogFillerCandidate } from "./catalogFiller";
 import type { DesignerReviewFinding } from "./designerReviewFindings";
 import { autoDesignStandardUpperRows } from "./autoDesignWallCabinets";
 import { autoDesignFillerMaxIn } from "./autoDesignSeamFillers";
@@ -84,7 +85,15 @@ type CornerLeg = { start: number; end: number; corner: Span; upper: Span };
 function cornerLegsFor(chainStart: number, chainEnd: number, cornerBases: readonly Span[], cornerUppers: readonly Span[]): CornerLeg[] {
   const legs: CornerLeg[] = [];
   for (const corner of cornerBases) {
-    const upper = cornerUppers.find((entry) => entry.start >= corner.start - ADJACENT_IN && entry.end <= corner.end + ADJACENT_IN);
+    let upper = cornerUppers.find((entry) => entry.start >= corner.start - ADJACENT_IN && entry.end <= corner.end + ADJACENT_IN);
+    if (!upper) {
+      // AD-89: a blind wall corner (WBC2730) seated from the perpendicular wall starts before the blind base
+      // corner's span on this wall (WBC 0-27 over BBC36 6-42), so it is not "inside" the base corner. It still
+      // leaves the base corner's leg toward the run uncovered (27-42); count it when it overlaps the corner.
+      upper = cornerUppers.find((entry) => entry.start < corner.end - ADJACENT_IN && entry.end > corner.start + ADJACENT_IN
+        && ((Math.abs(corner.end - chainStart) <= ADJACENT_IN && entry.start < corner.start - ADJACENT_IN && entry.end < chainStart - ADJACENT_IN)
+          || (Math.abs(corner.start - chainEnd) <= ADJACENT_IN && entry.end > corner.end + ADJACENT_IN && entry.start > chainEnd + ADJACENT_IN)));
+    }
     if (!upper) continue;
     if (Math.abs(corner.start - chainEnd) <= ADJACENT_IN && upper.start > chainEnd + ADJACENT_IN) {
       legs.push({ start: chainEnd, end: upper.start, corner, upper });
@@ -112,6 +121,12 @@ export function matchUppersToBases(input: {
    * tighten passes that follow size the base fillers from where the bridge hangs.
    */
   snapBridgeBoard?: boolean;
+  /**
+   * AD-89: the line's fillers. When given, an upper that reaches up to 6" past the bases over open wall
+   * (the dead-corner pull-back leaves 24"-30" open beside the corner) no longer keeps the run unmatched:
+   * the bases are matched and that strip gets one cut filler.
+   */
+  fillers?: readonly CatalogFillerCandidate[];
 }): { placed: PlacedCabinet[]; notes: string[]; findings: DesignerReviewFinding[] } {
   const notes: string[] = [];
   const findings: DesignerReviewFinding[] = [];
@@ -144,12 +159,47 @@ export function matchUppersToBases(input: {
       const start = wallRunOffset(item, wall, room);
       return { item, start, end: start + wallRunSpan(item, wall, room) };
     };
-    const bases = working.filter((item) => isStraightBase(item) && cabinetWall(item, room) === wall).map(spanOf).sort((a, b) => a.start - b.start);
+    const basesAll = working.filter((item) => isStraightBase(item) && cabinetWall(item, room) === wall).map(spanOf).sort((a, b) => a.start - b.start);
+    // AD-89 (Tom, Dec 24 2026, "continue the pattern of matching the upper and the lower"): match base by
+    // base. A bridge, sink bridge, corner upper, AW flank or panel that owns the span over ONE base used to
+    // keep the whole run as it was (B42 + B12 under W4230 + AW1230 kept the single W4230). Such a base is
+    // left out and splits the run; every other base still gets its matching upper.
+    const ownsSpan = (entry: PlacedCabinet, spanIn: number) => entry.placement === "wall"
+      && (isBridgeAreaFiller(entry) || (!isThinSpacer(entry, spanIn) && !isPlainUpper(entry, height)));
+    const wallOwned = working.filter((item) => cabinetWall(item, room) === wall && ownsSpan(item, wallRunSpan(item, wall, room)));
+    const ownedByOther = (base: Span) => wallOwned.some((item) => {
+      const start = wallRunOffset(item, wall, room);
+      const end = start + wallRunSpan(item, wall, room);
+      return start < base.end - ADJACENT_IN && end > base.start + ADJACENT_IN;
+    });
+    const bases = basesAll.filter((base) => !ownedByOther(base));
+    // AD-89: a base left out because a hood, panel or other non-ordinary cabinet owns its span is still
+    // reported, the way the whole run used to be reported when it was skipped.
+    for (const base of basesAll) {
+      if (bases.includes(base)) continue;
+      const owner = wallOwned.find((item) => {
+        const start = wallRunOffset(item, wall, room);
+        const end = start + wallRunSpan(item, wall, room);
+        return start < base.end - ADJACENT_IN && end > base.start + ADJACENT_IN && !isBridgeAreaFiller(item);
+      });
+      if (!owner) continue;
+      findings.push({
+        ruleId: "uppers-match-bases",
+        code: "upper-width-not-matched",
+        severity: "info",
+        title: `Wall cabinets over ${base.item.masterCode} were kept`,
+        detail: `${owner.masterCode} (${formatInches(wallRunSpan(owner, wall, room))} wide, ${formatInches(Number(owner.height) || 0)} tall) is not an ordinary wall cabinet, so the wall cabinets above ${base.item.masterCode} were kept and may not line up with the bases.`,
+        cabinetUid: base.item.uid,
+        cabinetCode: base.item.masterCode,
+      });
+    }
     // Runs of straight bases that butt (within a hair) against each other.
     const chains: Span[][] = [];
     for (const base of bases) {
       const last = chains[chains.length - 1];
-      if (last && base.start - last[last.length - 1]!.end <= ADJACENT_IN) last.push(base);
+      const prevAll = basesAll[basesAll.indexOf(base) - 1];
+      const skippedBetween = prevAll != null && basesAll.indexOf(base) > 0 && !bases.includes(prevAll);
+      if (last && !skippedBetween && base.start - last[last.length - 1]!.end <= ADJACENT_IN) last.push(base);
       else chains.push([base]);
     }
     // A corner cabinet belongs to one wall but sits against both: its other leg runs along this
@@ -269,7 +319,22 @@ export function matchUppersToBases(input: {
       // A sliver up to seam_filler_max_in is left for the gap closer that
       // runs after this pass; anything wider keeps the existing uppers.
       const openOverhang = overhangs.find(([from, to]) => to - from > autoDesignFillerMaxIn() + COLLISION_EPSILON_IN && !isCovered(from, to, coverers));
+      const overhangFillers: Array<[number, number]> = [];
       if (openOverhang) {
+        const fillable = (input.fillers?.length ?? 0) > 0 && overhangs
+          .filter(([from, to]) => to - from > autoDesignFillerMaxIn() + COLLISION_EPSILON_IN && !isCovered(from, to, coverers))
+          .every(([from, to]) => to - from <= 6 + COLLISION_EPSILON_IN
+            && catalogFillerForGap(input.fillers!, to - from, "wall") != null
+            && !working.some((item) => item.placement !== "wall" && !isFillerItem(item) && cabinetWall(item, room) === wall
+              && wallRunOffset(item, wall, room) < to - COLLISION_EPSILON_IN
+              && wallRunOffset(item, wall, room) + wallRunSpan(item, wall, room) > from + COLLISION_EPSILON_IN));
+        if (fillable) {
+          for (const [from, to] of overhangs) {
+            if (to - from > autoDesignFillerMaxIn() + COLLISION_EPSILON_IN && !isCovered(from, to, coverers)) overhangFillers.push([from, to]);
+          }
+        }
+      }
+      if (openOverhang && !overhangFillers.length) {
         skip(`A wall cabinet above ${label} reaches ${formatInches(openOverhang[1] - openOverhang[0])} past the bases (from ${formatInches(openOverhang[0])} to ${formatInches(openOverhang[1])} along ${wall}) over something that is not a base, so the wall cabinets were kept and may not line up with the bases.`);
         continue;
       }
@@ -501,6 +566,37 @@ export function matchUppersToBases(input: {
         continue;
       }
       working = accepted.placed;
+      for (const [from, to] of overhangFillers) {
+        const gap = to - from;
+        const stock = catalogFillerForGap(input.fillers ?? [], gap, "wall");
+        if (!stock) continue;
+        const sample = replacements[0];
+        const depth = sample ? Number(sample.depth) || 12 : 12;
+        const spot = wallPlacementAt(from, gap, depth, wall as WallSide, room);
+        const board = {
+          uid: input.makeUid(),
+          cabinetId: stock.id,
+          masterCode: stock.masterCode,
+          description: fittedCatalogFillerDescription(stock, gap),
+          category: stock.category ?? "Filler",
+          subCategory: stock.subCategory ?? "Filler",
+          placement: "wall",
+          ...spot,
+          width: gap,
+          depth,
+          height: sample ? Number(sample.height) || height : height,
+          mountBottom: sample?.mountBottom ?? mountBottom,
+          numberOfDoors: 0,
+          numberOfDrawers: 0,
+          catalogImageUrl: stock.catalogImageUrl ?? null,
+          styleId: input.styleId,
+        } as PlacedCabinet;
+        const seated = appendCollisionFreePlacements(working, [board], room);
+        if (!seated.rejected.length) {
+          working = seated.placed;
+          notes.push(`${stock.masterCode} cut to ${formatInches(gap)} closes the wall strip from ${formatInches(from)} to ${formatInches(to)} beside ${label} on ${wall}, so the wall cabinets over the bases match them.`);
+        }
+      }
       notes.push(`Wall cabinets over ${label} now match the bases: ${replacements.map((item) => item.masterCode).join(" + ")} (was ${uppers.map((entry) => entry.item.masterCode).join(" + ")}${above.length > uppers.length ? " and filler" : ""}).`);
       for (const leg of legs) {
         if (!planned.some((entry) => Math.abs(entry.start - leg.start) <= ADJACENT_IN)) continue;
