@@ -43,7 +43,7 @@ describe("Flip My Kitchen admin benchmark helpers", () => {
   });
 
   it("recognizes the current prompt, modes, SVG previews, and a missing backend procedure", () => {
-    expect(FLIP_BENCHMARK_PROMPT_VERSION).toBe("flip-wall-detection-v5");
+    expect(FLIP_BENCHMARK_PROMPT_VERSION).toBe("flip-wall-detection-v6");
     expect(formatFlipBenchmarkMode("calibration_regression")).toBe("Calibration regression");
     expect(formatFlipBenchmarkMode("live_vision")).toBe("Live vision");
     expect(isFlipBenchmarkSvgDataUrl("data:image/svg+xml;utf8,<svg></svg>")).toBe(true);

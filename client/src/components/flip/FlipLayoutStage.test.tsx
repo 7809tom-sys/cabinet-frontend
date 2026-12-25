@@ -151,4 +151,26 @@ describe("Flip My Kitchen per-wall detection gate", () => {
     expect(button("flip-detect-layout").disabled).toBe(true);
     expect(button("flip-detect-selected-wall").disabled).toBe(true);
   });
+
+  it("shows the angle-shot warning on the layout step when the client check flagged the photo", async () => {
+    await act(async () => {
+      root.render(
+        <FlipLayoutStage
+          projectId={1}
+          projectData={onePhotoThreeEmpty()}
+          intake={DEFAULT_FLIP_PHASE3_INTAKE}
+          clientAngleByWall={{ 1: true }}
+          onRefresh={async () => {}}
+        />,
+      );
+    });
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')?.textContent).toContain(
+      "Angle shot cannot give accurate measurement — shoot straight-on for best results",
+    );
+  });
+
+  it("keeps the angle-shot warning hidden on the layout step for a straight-on wall", async () => {
+    await render(onePhotoThreeEmpty());
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
+  });
 });
