@@ -119,6 +119,7 @@ import PublishAdmin from "@/components/admin/PublishAdmin";
 import { SampleOrderDesk } from "@/components/samples/SampleOrderDesk";
 import KitchenRulesAdmin from "@/components/admin/KitchenRulesAdmin";
 import FlipMyKitchenAdmin from "@/components/admin/FlipMyKitchenAdmin";
+import AdminFlipBenchmarkPanel from "@/components/admin/AdminFlipBenchmarkPanel";
 import ContractorAccessAdmin from "@/components/admin/ContractorAccessAdmin";
 import { AdminHelperRequests } from "@/components/admin/AdminHelperRequests";
 import { AdminTabErrorBoundary } from "@/components/admin/AdminTabErrorBoundary";
@@ -220,6 +221,7 @@ const GROUPS = [
       { value: "analytics", label: "Analytics" },
       { value: "kitchen-rules", label: "Kitchen Rules" },
       { value: "flip-my-kitchen", label: "Flip My Kitchen" },
+      { value: "flip-benchmark", label: "Flip Benchmark" },
       { value: "export", label: "Full Export" },
       { value: "affiliate-literature", label: "Affiliate Literature" },
       { value: "affiliate-resources", label: "Affiliate Resources" },
@@ -877,6 +879,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="analytics" className="mt-6"><AdminTabErrorBoundary tabName="Analytics"><AnalyticsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="kitchen-rules" className="mt-6"><AdminTabErrorBoundary tabName="Kitchen Rules"><KitchenRulesAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="flip-my-kitchen" className="mt-6"><AdminTabErrorBoundary tabName="Flip My Kitchen"><FlipMyKitchenAdmin /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="flip-benchmark" className="mt-6"><AdminTabErrorBoundary tabName="Flip Benchmark"><AdminFlipBenchmarkPanel /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="export" className="mt-6"><AdminTabErrorBoundary tabName="Full Export"><FullDatabaseExport /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="affiliate-literature" className="mt-6"><AdminTabErrorBoundary tabName="Affiliate Literature"><AdminTabHelp tab="affiliate-literature" /><AffiliateLiteratureAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="affiliate-resources" className="mt-6"><AdminTabErrorBoundary tabName="Affiliate Resources"><AdminTabHelp tab="affiliate-resources" /><AffiliateResourcesAdmin /></AdminTabErrorBoundary></TabsContent>
