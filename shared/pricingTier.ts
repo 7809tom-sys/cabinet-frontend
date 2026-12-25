@@ -122,11 +122,17 @@ type PricingViewer = {
  * column, the same trade prices an affiliate sees once their tier is trade.
  * Customers and pending applicants stay on the homeowner column unless an
  * owner has already assigned them a trade tier.
+ *
+ * An admin keeps audience `admin` and `canSeeTradePricing` so cost/margin
+ * intelligence stays available, but the sell column follows the account's
+ * assigned `pricingTier` (default homeowner). That keeps Shopping Cart and
+ * Flip My Kitchen quotes aligned with the 3D Designer, which already reads
+ * `user.pricingTier`.
  */
 export function resolvePricingFor(user: PricingViewer): ResolvedPricing {
   const assigned = !user ? DEFAULT_PRICING_TIER : normalizeTier(user.pricingTier);
   if (user?.role === "admin") {
-    return { audience: "admin", tier: "wholesale", canSeeTradePricing: true };
+    return { audience: "admin", tier: assigned, canSeeTradePricing: true };
   }
   if (user?.role === "partner" || user?.role === "dealer") {
     return {
