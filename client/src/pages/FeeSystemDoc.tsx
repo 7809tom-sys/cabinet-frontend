@@ -61,11 +61,11 @@ export default function FeeSystemDoc() {
 
   const exampleAffiliateCost = ladder.affiliateCents;
   const card = computeFeeStack(
-    { cabinetSubtotalCents: 0, affiliateCostCents: exampleAffiliateCost, paymentMethod: "card", isAffiliateOrder: true },
+    { cabinetSubtotalCents: 0, baseCostCents: exampleBaseCents, affiliateCostCents: exampleAffiliateCost, paymentMethod: "card", isAffiliateOrder: true },
     s,
   );
   const ach = computeFeeStack(
-    { cabinetSubtotalCents: 0, affiliateCostCents: exampleAffiliateCost, paymentMethod: "ach", achApproved: true, isAffiliateOrder: true },
+    { cabinetSubtotalCents: 0, baseCostCents: exampleBaseCents, affiliateCostCents: exampleAffiliateCost, paymentMethod: "ach", achApproved: true, isAffiliateOrder: true },
     s,
   );
 
@@ -195,6 +195,16 @@ export default function FeeSystemDoc() {
                 </tr>
               </thead>
               <tbody>
+                <tr className="border-b border-[#1a2236]/10">
+                  <td className="py-1.5">Base cabinetry cost</td>
+                  <td className="py-1.5 text-right tabular-nums">{formatCents(card.baseCostCents)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{formatCents(ach.baseCostCents)}</td>
+                </tr>
+                <tr className="border-b border-[#1a2236]/10">
+                  <td className="py-1.5">Affiliate markup ({pct(s.affiliateMarkupBps)})</td>
+                  <td className="py-1.5 text-right tabular-nums">+{formatCents(card.affiliateMarkupCents)}</td>
+                  <td className="py-1.5 text-right tabular-nums">+{formatCents(ach.affiliateMarkupCents)}</td>
+                </tr>
                 <tr className="border-b border-[#1a2236]/10">
                   <td className="py-1.5">Affiliate cabinet cost</td>
                   <td className="py-1.5 text-right tabular-nums">{formatCents(card.affiliateCostCents)}</td>

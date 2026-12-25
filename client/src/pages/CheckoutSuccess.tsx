@@ -11,6 +11,24 @@ function formatCents(cents: number): string {
   })}`;
 }
 
+type CheckoutBreakdown = {
+  merchandiseCents: number;
+  discountCents?: number;
+  freightCents: number;
+  salesTaxCents: number;
+  damageFeeCents?: number;
+  techFeeCents?: number;
+  cardFeeCents?: number;
+  baseCostCents?: number;
+  affiliateMarkupCents?: number;
+  affiliateCostCents?: number;
+  affiliateMarkupBps?: number;
+};
+
+function finiteCents(value: number | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 export default function CheckoutSuccess() {
   const search = useSearch();
   const sessionId = new URLSearchParams(search).get("session_id")?.trim() ?? "";
@@ -48,9 +66,18 @@ export default function CheckoutSuccess() {
     );
   }
 
-  const affiliateOnlyFeeCents = checkout.data.breakdown.damageFeeCents
-    + checkout.data.breakdown.techFeeCents
-    + checkout.data.breakdown.cardFeeCents;
+  const breakdown = checkout.data.breakdown as CheckoutBreakdown;
+  const damageFeeCents = breakdown.damageFeeCents ?? 0;
+  const techFeeCents = breakdown.techFeeCents ?? 0;
+  const cardFeeCents = breakdown.cardFeeCents ?? 0;
+  const affiliateOnlyFeeCents = damageFeeCents + techFeeCents + cardFeeCents;
+  const isAffiliateCostInvoice = affiliateOnlyFeeCents > 0;
+  const baseCostCents = finiteCents(breakdown.baseCostCents);
+  const affiliateMarkupCents = finiteCents(breakdown.affiliateMarkupCents);
+  const affiliateCostCents = finiteCents(breakdown.affiliateCostCents);
+  const affiliateMarkupBps = finiteCents(breakdown.affiliateMarkupBps);
+  const showBaseCost = isAffiliateCostInvoice && baseCostCents != null && baseCostCents > 0;
+  const showAffiliateMarkup = isAffiliateCostInvoice && affiliateMarkupCents != null && affiliateMarkupCents > 0;
 
   return (
     <CheckoutPanel icon={<CheckCircle2 className="h-7 w-7 text-emerald-600" />} title="Payment confirmed">
@@ -58,16 +85,45 @@ export default function CheckoutSuccess() {
         Stripe confirmed order <strong>{checkout.data.requestNumber}</strong>. Your payment total was <strong>{formatCents(checkout.data.amountCents)}</strong>.
       </p>
       <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-2 rounded-lg border border-border bg-muted/30 p-4 text-left text-sm">
-        <dt className="text-muted-foreground">Merchandise</dt><dd className="text-right font-medium">{formatCents(checkout.data.breakdown.merchandiseCents)}</dd>
-        {(checkout.data.breakdown.discountCents ?? 0) > 0 && (
+        <dt className="text-muted-foreground">Merchandise</dt><dd className="text-right font-medium">{formatCents(breakdown.merchandiseCents)}</dd>
+        {(breakdown.discountCents ?? 0) > 0 && (
           <>
             <dt className="text-muted-foreground">Coupon discount</dt>
-            <dd className="text-right font-medium text-emerald-700">-{formatCents(checkout.data.breakdown.discountCents)}</dd>
+            <dd className="text-right font-medium text-emerald-700">-{formatCents(breakdown.discountCents ?? 0)}</dd>
           </>
         )}
-        <dt className="text-muted-foreground">Verified shipping</dt><dd className="text-right font-medium">{formatCents(checkout.data.breakdown.freightCents)}</dd>
-        <dt className="text-muted-foreground">Sales tax</dt><dd className="text-right font-medium">{formatCents(checkout.data.breakdown.salesTaxCents)}</dd>
-        {affiliateOnlyFeeCents > 0 && <><dt className="text-muted-foreground">Approved affiliate fees</dt><dd className="text-right font-medium">{formatCents(affiliateOnlyFeeCents)}</dd></>}
+        <dt className="text-muted-foreground">Verified shipping</dt><dd className="text-right font-medium">{formatCents(breakdown.freightCents)}</dd>
+        <dt className="text-muted-foreground">Sales tax</dt><dd className="text-right font-medium">{formatCents(breakdown.salesTaxCents)}</dd>
+        {showBaseCost && (
+          <>
+            <dt className="text-muted-foreground">Base cabinetry cost</dt>
+            <dd className="text-right font-medium">{formatCents(baseCostCents ?? 0)}</dd>
+          </>
+        )}
+        {showAffiliateMarkup && (
+          <>
+            <dt className="text-muted-foreground">
+              Affiliate markup{affiliateMarkupBps != null ? ` (${(affiliateMarkupBps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%)` : ""}
+            </dt>
+            <dd className="text-right font-medium">+{formatCents(affiliateMarkupCents ?? 0)}</dd>
+          </>
+        )}
+        {isAffiliateCostInvoice && affiliateCostCents != null && affiliateCostCents > 0 && (
+          <>
+            <dt className="text-muted-foreground">Affiliate cabinet cost</dt>
+            <dd className="text-right font-medium">{formatCents(affiliateCostCents)}</dd>
+          </>
+        )}
+        {isAffiliateCostInvoice && (
+          <>
+            <dt className="text-muted-foreground">Damage fee</dt>
+            <dd className="text-right font-medium">{formatCents(damageFeeCents)}</dd>
+            <dt className="text-muted-foreground">Tech fee</dt>
+            <dd className="text-right font-medium">{formatCents(techFeeCents)}</dd>
+            <dt className="text-muted-foreground">Card fee</dt>
+            <dd className="text-right font-medium">{formatCents(cardFeeCents)}</dd>
+          </>
+        )}
       </dl>
       <Button asChild className="mt-6">
         <Link href="/catalog"><ReceiptText className="mr-2 h-4 w-4" /> Continue shopping</Link>

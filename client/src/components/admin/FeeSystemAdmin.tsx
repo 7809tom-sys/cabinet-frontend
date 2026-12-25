@@ -21,6 +21,7 @@ const bpsToPct = (bps: number) => Math.round((bps / 100) * 100) / 100;
 const pctToBps = (pct: string) => Math.round((parseFloat(pct) || 0) * 100);
 const centsToDollars = (cents: number) => Math.round((cents / 100) * 100) / 100;
 const dollarsToCents = (d: string) => Math.round((parseFloat(d) || 0) * 100);
+const pct = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 
 interface FeeForm {
   wholesalePct: string;
@@ -34,7 +35,7 @@ interface FeeForm {
 
 // Sample figures used purely for the live preview.
 const SAMPLE_BASE_CENTS = 10000; // $100 base cabinet cost
-const SAMPLE_AFFILIATE_COST_CENTS = 500000; // $5,000 affiliate cabinet cost
+const SAMPLE_INVOICE_BASE_CENTS = 500000; // $5,000 base cabinetry cost
 
 function formToSettings(f: FeeForm): PlatformPricingSettings {
   return {
@@ -79,15 +80,29 @@ export default function FeeSystemAdmin() {
     if (!form) return null;
     const settings = formToSettings(form);
     const ladder = priceLadder(SAMPLE_BASE_CENTS, settings);
+    const invoiceLadder = priceLadder(SAMPLE_INVOICE_BASE_CENTS, settings);
     const card = computeFeeStack(
-      { cabinetSubtotalCents: 0, affiliateCostCents: SAMPLE_AFFILIATE_COST_CENTS, paymentMethod: "card", isAffiliateOrder: true },
+      {
+        cabinetSubtotalCents: 0,
+        baseCostCents: SAMPLE_INVOICE_BASE_CENTS,
+        affiliateCostCents: invoiceLadder.affiliateCents,
+        paymentMethod: "card",
+        isAffiliateOrder: true,
+      },
       settings,
     );
     const ach = computeFeeStack(
-      { cabinetSubtotalCents: 0, affiliateCostCents: SAMPLE_AFFILIATE_COST_CENTS, paymentMethod: "ach", achApproved: true, isAffiliateOrder: true },
+      {
+        cabinetSubtotalCents: 0,
+        baseCostCents: SAMPLE_INVOICE_BASE_CENTS,
+        affiliateCostCents: invoiceLadder.affiliateCents,
+        paymentMethod: "ach",
+        achApproved: true,
+        isAffiliateOrder: true,
+      },
       settings,
     );
-    return { ladder, card, ach };
+    return { ladder, card, ach, settings };
   }, [form]);
 
   if (isLoading) {
@@ -197,15 +212,18 @@ export default function FeeSystemAdmin() {
               </div>
               <div>
                 <div className="mb-1 text-xs text-muted-foreground">
-                  Affiliate cost invoice: {formatCents(SAMPLE_AFFILIATE_COST_CENTS)} cabinets
+                  Affiliate cost invoice: {formatCents(SAMPLE_INVOICE_BASE_CENTS)} base cabinetry cost
                 </div>
                 <ul className="space-y-0.5 text-sm">
-                  <li className="flex justify-between"><span className="text-muted-foreground">Damage fee</span><span className="font-medium">{formatCents(preview.card.damageFeeCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">Base cabinetry cost</span><span className="font-medium">{formatCents(preview.card.baseCostCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">Affiliate markup ({pct(preview.settings.affiliateMarkupBps)})</span><span className="font-medium">+{formatCents(preview.card.affiliateMarkupCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">Affiliate cabinet cost</span><span className="font-medium">{formatCents(preview.card.affiliateCostCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">Damage fee ({pct(preview.settings.damageFeeBps)})</span><span className="font-medium">{formatCents(preview.card.damageFeeCents)}</span></li>
                   <li className="flex justify-between">
-                    <span className="text-muted-foreground">Tech fee{preview.card.techFeeCapped ? " (capped)" : ""}</span>
+                    <span className="text-muted-foreground">Tech fee ({pct(preview.settings.techFeeBps)}){preview.card.techFeeCapped ? " (capped)" : ""}</span>
                     <span className="font-medium">{formatCents(preview.card.techFeeCents)}</span>
                   </li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Card fee</span><span className="font-medium">{formatCents(preview.card.cardFeeCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">Card fee ({pct(preview.settings.cardFeeBps)})</span><span className="font-medium">{formatCents(preview.card.cardFeeCents)}</span></li>
                   <li className="flex justify-between border-t border-border pt-1"><span>Affiliate cost total (card)</span><span className="font-bold">{formatCents(preview.card.affiliateTotalCostCents)}</span></li>
                   <li className="flex justify-between"><span className="text-muted-foreground">Affiliate cost total (ACH)</span><span className="font-semibold">{formatCents(preview.ach.affiliateTotalCostCents)}</span></li>
                 </ul>
