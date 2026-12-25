@@ -35,7 +35,10 @@ describe("Flip My Kitchen Phase 3 quote and designer handoff", () => {
     expect(panel).toContain("NEEDS INPUT");
     expect(panel).toContain("yourCostLabel");
     expect(panel).toContain("estimateLineLabel");
+    expect(panel).toContain("Customer Price:");
+    expect(panel).toContain("Wholesale Price:");
     expect(panel).toContain("Supplier:");
+    expect(quote).toContain("Innovation (Eagle)");
     expect(quote).toContain("Your Cost:");
     expect(quote).toContain("Reface Estimate:");
     expect(quote).toContain("New Kitchen Estimate:");

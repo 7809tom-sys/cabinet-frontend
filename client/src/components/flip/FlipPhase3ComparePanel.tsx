@@ -8,7 +8,10 @@ import {
 } from "@/lib/flipPhase3PricingApi";
 import {
   FLIP_ADA_NOTICE,
+  FLIP_PHASE3_PRICING_EVENT,
+  FLIP_PHASE3_PRICING_KEY,
   buildFlipPhase3Comparison,
+  computeFlipAdminPriceView,
   formatFlipMarginLabel,
   formatUsd,
   normalizeFlipPhase3PricingConfig,
@@ -63,6 +66,11 @@ function QuoteCard({
       ? pricingConfig.newKitchenContractorMarkupPercent
       : pricingConfig.newKitchenHomeownerMarkupPercent;
   const supplierValue = isReface ? pricingConfig.refaceSupplierName : pricingConfig.newKitchenSupplierName;
+  const adminPrices = computeFlipAdminPriceView(side, pricingConfig);
+  const adminMarginLabel = formatFlipMarginLabel({
+    marginUsd: adminPrices.customerMarginUsd,
+    marginPercent: adminPrices.customerMarginPercent,
+  });
 
   return (
     <Card className={highlight ? "border-[#b88a3d] shadow-md" : ""} data-testid={`flip-quote-${side.mode}`}>
@@ -107,15 +115,31 @@ function QuoteCard({
           )}
 
           <div className="space-y-1 border-t pt-2">
-            <p className="text-sm font-semibold" data-testid={`flip-customer-estimate-${side.mode}`}>
-              {side.estimateLineLabel}
-            </p>
-            <p className="text-sm font-semibold text-amber-800" data-testid={`flip-your-cost-${side.mode}`}>
-              {side.yourCostLabel}
-            </p>
+            {isAdmin ? (
+              <>
+                <p className="text-sm font-semibold" data-testid={`flip-customer-price-${side.mode}`}>
+                  Customer Price: {formatUsd(adminPrices.customerPriceUsd)}
+                </p>
+                <p className="text-sm font-semibold" data-testid={`flip-wholesale-price-${side.mode}`}>
+                  Wholesale Price: {formatUsd(adminPrices.wholesalePriceUsd)}
+                </p>
+                <p className="text-sm font-semibold text-amber-800" data-testid={`flip-your-cost-${side.mode}`}>
+                  {side.yourCostLabel}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold" data-testid={`flip-customer-estimate-${side.mode}`}>
+                  {side.estimateLineLabel}
+                </p>
+                <p className="text-sm font-semibold text-amber-800" data-testid={`flip-your-cost-${side.mode}`}>
+                  {side.yourCostLabel}
+                </p>
+              </>
+            )}
             <div className="flex flex-wrap items-center gap-2 text-sm font-semibold" data-testid={`flip-margin-${side.mode}`}>
-              <span>{formatFlipMarginLabel(side)}</span>
-              {isAdmin && side.pricingTier !== "wholesale" && (
+              <span>{isAdmin ? adminMarginLabel : formatFlipMarginLabel(side)}</span>
+              {isAdmin && (
                 <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
                   {isReface ? "Margin %" : "Markup %"}
                   <Input
@@ -124,13 +148,12 @@ function QuoteCard({
                     max={isReface ? 80 : 90}
                     step={0.5}
                     className="h-8 w-20"
-                    value={marginValue}
+                    value={isReface ? marginValue : pricingConfig.newKitchenHomeownerMarkupPercent}
                     data-testid={`flip-margin-input-${side.mode}`}
                     onChange={(event) => {
                       const next = Number(event.target.value);
                       if (!Number.isFinite(next)) return;
                       if (isReface) onPricingChange({ refaceMarginPercent: next });
-                      else if (side.pricingTier === "contractor") onPricingChange({ newKitchenContractorMarkupPercent: next });
                       else onPricingChange({ newKitchenHomeownerMarkupPercent: next });
                     }}
                   />
@@ -207,8 +230,8 @@ export function FlipPhase3ComparePanel({
 }) {
   const [pricingConfig, setPricingConfig] = useState<FlipPhase3PricingConfig>(() =>
     normalizeFlipPhase3PricingConfig({
-      ...readFlipPhase3PricingConfig(),
       ...comparison.pricingConfig,
+      ...readFlipPhase3PricingConfig(),
     }),
   );
   const pricingApi = useFlipPhase3PricingApi();
@@ -223,9 +246,24 @@ export function FlipPhase3ComparePanel({
       normalizeFlipPhase3PricingConfig({
         ...current,
         ...comparison.pricingConfig,
+        ...readFlipPhase3PricingConfig(),
       }),
     );
   }, [comparison.pricingConfig]);
+
+  useEffect(() => {
+    const syncFromStorage = () => setPricingConfig(readFlipPhase3PricingConfig());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key && event.key !== FLIP_PHASE3_PRICING_KEY) return;
+      syncFromStorage();
+    };
+    window.addEventListener(FLIP_PHASE3_PRICING_EVENT, syncFromStorage);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(FLIP_PHASE3_PRICING_EVENT, syncFromStorage);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
 
   const liveComparison = useMemo(() => {
     if (!layoutItems) {
@@ -274,8 +312,9 @@ export function FlipPhase3ComparePanel({
       </div>
       {isAdmin && (
         <div className="rounded-md border bg-muted/20 p-3 text-xs" data-testid="flip-admin-pricing-bar">
-          Admin pricing: edit margin or markup on each card. Changes recalculate the customer estimate immediately and
-          stay saved on this device if the backend pricing config is not deployed yet.
+          Admin pricing: Customer Price, Wholesale Price, and Your Cost stay visible together. Edit margin or supplier on
+          each card. Changes recalculate the customer estimate immediately and stay saved on this device if the backend
+          pricing config is not deployed yet.
         </div>
       )}
       <div className={`grid gap-4 ${showReface && showNewKitchen ? "lg:grid-cols-2" : ""}`}>

@@ -17,4 +17,8 @@ describe("MarginsAdmin pricing enforcement feedback", () => {
     expect(source).toContain("follow the saved tier margins");
     expect(source).not.toContain("approved source-list retail rows");
   });
+
+  it("includes the Refacing Program Flip My Kitchen margin card", () => {
+    expect(source).toContain("FlipRefacingProgramMarginsAdmin");
+  });
 });

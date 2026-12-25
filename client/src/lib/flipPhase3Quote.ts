@@ -23,8 +23,14 @@ export const FLIP_NEW_KITCHEN_LTL_FREIGHT_USD = 800;
 export const FLIP_NEW_KITCHEN_HOMEOWNER_MARKUP = 0.55;
 /** Contractor New Kitchen sell price is the documented trade floor: cost × 1.38. */
 export const FLIP_NEW_KITCHEN_CONTRACTOR_MARKUP = 0.38;
-export const FLIP_DEFAULT_SUPPLIER_NAME = "Brad's Factory";
+/** Previous default kept so saved configs that still use it pick up the new names. */
+export const FLIP_LEGACY_DEFAULT_SUPPLIER_NAME = "Brad's Factory";
+export const FLIP_DEFAULT_REFACE_SUPPLIER_NAME = "Innovation (Eagle)";
+export const FLIP_DEFAULT_NEW_KITCHEN_SUPPLIER_NAME = "RTA Catalog";
+/** @deprecated Use FLIP_DEFAULT_REFACE_SUPPLIER_NAME. */
+export const FLIP_DEFAULT_SUPPLIER_NAME = FLIP_DEFAULT_REFACE_SUPPLIER_NAME;
 export const FLIP_PHASE3_PRICING_KEY = "cabinetdealz.flipPhase3Pricing.v1";
+export const FLIP_PHASE3_PRICING_EVENT = "cabinetdealz.flipPhase3Pricing.changed";
 
 export const FLIP_ROOM_LAYOUT_HANDOFF_KEY = "cabinetdealz_room_layout_handoff_v1";
 export const FLIP_DESIGNER_HANDOFF_KEY = "cabinetdealz_flip_designer_handoff_v1";
@@ -54,8 +60,8 @@ export const DEFAULT_FLIP_PHASE3_PRICING: FlipPhase3PricingConfig = {
   refaceMarginPercent: 20,
   newKitchenHomeownerMarkupPercent: 55,
   newKitchenContractorMarkupPercent: 38,
-  refaceSupplierName: FLIP_DEFAULT_SUPPLIER_NAME,
-  newKitchenSupplierName: FLIP_DEFAULT_SUPPLIER_NAME,
+  refaceSupplierName: FLIP_DEFAULT_REFACE_SUPPLIER_NAME,
+  newKitchenSupplierName: FLIP_DEFAULT_NEW_KITCHEN_SUPPLIER_NAME,
 };
 
 export type FlipPhase3Intake = {
@@ -265,6 +271,8 @@ export function normalizeFlipPhase3PricingConfig(
     const text = typeof name === "string" ? name.trim() : "";
     return text || fallback;
   };
+  const remapLegacySupplier = (name: string, fallback: string) =>
+    name === FLIP_LEGACY_DEFAULT_SUPPLIER_NAME ? fallback : name;
   return {
     refaceMarginPercent: clampPercent(value?.refaceMarginPercent, DEFAULT_FLIP_PHASE3_PRICING.refaceMarginPercent, 80),
     newKitchenHomeownerMarkupPercent: clampPercent(
@@ -275,8 +283,14 @@ export function normalizeFlipPhase3PricingConfig(
       value?.newKitchenContractorMarkupPercent,
       DEFAULT_FLIP_PHASE3_PRICING.newKitchenContractorMarkupPercent,
     ),
-    refaceSupplierName: supplier(value?.refaceSupplierName, DEFAULT_FLIP_PHASE3_PRICING.refaceSupplierName),
-    newKitchenSupplierName: supplier(value?.newKitchenSupplierName, DEFAULT_FLIP_PHASE3_PRICING.newKitchenSupplierName),
+    refaceSupplierName: remapLegacySupplier(
+      supplier(value?.refaceSupplierName, DEFAULT_FLIP_PHASE3_PRICING.refaceSupplierName),
+      DEFAULT_FLIP_PHASE3_PRICING.refaceSupplierName,
+    ),
+    newKitchenSupplierName: remapLegacySupplier(
+      supplier(value?.newKitchenSupplierName, DEFAULT_FLIP_PHASE3_PRICING.newKitchenSupplierName),
+      DEFAULT_FLIP_PHASE3_PRICING.newKitchenSupplierName,
+    ),
   };
 }
 
@@ -301,6 +315,13 @@ export function writeFlipPhase3PricingConfig(
     storage?.setItem(FLIP_PHASE3_PRICING_KEY, JSON.stringify(next));
   } catch {
     /* storage unavailable */
+  }
+  try {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(FLIP_PHASE3_PRICING_EVENT, { detail: next }));
+    }
+  } catch {
+    /* event target unavailable */
   }
   return next;
 }
@@ -346,6 +367,37 @@ export function formatFlipYourCostLabel(side: Pick<FlipPhase3QuoteSide, "mode" |
 export function formatFlipMarginLabel(side: Pick<FlipPhase3QuoteSide, "marginUsd" | "marginPercent">): string {
   const pct = Number.isInteger(side.marginPercent) ? String(side.marginPercent) : side.marginPercent.toFixed(1);
   return `Margin: ${formatUsd(side.marginUsd)} (${pct}%)`;
+}
+
+export type FlipAdminPriceView = {
+  customerPriceUsd: number;
+  wholesalePriceUsd: number;
+  yourCostUsd: number;
+  customerMarginUsd: number;
+  customerMarginPercent: number;
+};
+
+/** Homeowner retail, wholesale, and cost shown together on Admin Flip estimate cards. */
+export function computeFlipAdminPriceView(
+  side: Pick<FlipPhase3QuoteSide, "mode" | "costUsd" | "cabinetCostUsd" | "freightUsd">,
+  config: FlipPhase3PricingConfig,
+): FlipAdminPriceView {
+  const yourCostUsd = roundUsd(side.costUsd);
+  const customerPriceUsd =
+    side.mode === "reface"
+      ? refaceSellFromCost(yourCostUsd, "homeowner", config)
+      : roundUsd(side.cabinetCostUsd * (1 + config.newKitchenHomeownerMarkupPercent / 100) + side.freightUsd);
+  const wholesalePriceUsd =
+    side.mode === "reface" ? yourCostUsd : roundUsd(side.cabinetCostUsd + side.freightUsd);
+  const customerMarginUsd = roundUsd(customerPriceUsd - yourCostUsd);
+  const customerMarginPercent = customerPriceUsd > 0 ? roundUsd((customerMarginUsd / customerPriceUsd) * 100) : 0;
+  return {
+    customerPriceUsd,
+    wholesalePriceUsd,
+    yourCostUsd,
+    customerMarginUsd,
+    customerMarginPercent,
+  };
 }
 
 function markupLabelFor(mode: FlipDesignerMode, tier: PricingTier, config: FlipPhase3PricingConfig): string {
