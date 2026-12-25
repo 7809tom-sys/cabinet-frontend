@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { Percent, Save } from "lucide-react";
 import { useFlipPhase3PricingApi } from "@/lib/flipPhase3PricingApi";
 import {
-  DEFAULT_FLIP_PHASE3_PRICING,
   FLIP_DEFAULT_REFACE_SUPPLIER_NAME,
   readFlipPhase3PricingConfig,
   writeFlipPhase3PricingConfig,
@@ -75,7 +74,6 @@ export default function FlipRefacingProgramMarginsAdmin() {
   const initial = readFlipPhase3PricingConfig();
   const [form, setForm] = useState<RefaceForm>(() => formFromConfig(initial));
   const [materialForms, setMaterialForms] = useState<MaterialRateForm[]>(() => materialFormsFromConfig(initial));
-  const newKitchenMarkupPercent = readFlipPhase3PricingConfig().newKitchenHomeownerMarkupPercent;
   const pricingApi = useFlipPhase3PricingApi();
   const setPricingProcedure =
     pricingApi.updatePricingConfig ?? pricingApi.admin?.setPricingConfig ?? {
@@ -109,8 +107,7 @@ export default function FlipRefacingProgramMarginsAdmin() {
       <CardHeader>
         <CardTitle>Refacing Program (Flip My Kitchen)</CardTitle>
         <CardDescription>
-          Reface estimates use this gross margin and supplier. The {DEFAULT_FLIP_PHASE3_PRICING.newKitchenHomeownerMarkupPercent}%
-          Homeowner markup applies only to New Kitchen RTA cabinets.
+          Reface estimates use this gross margin and supplier.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -237,16 +234,6 @@ export default function FlipRefacingProgramMarginsAdmin() {
             </table>
           </div>
           <p className="text-[11px] text-muted-foreground">{materialForms.length} Innovation (Eagle) species loaded.</p>
-        </div>
-
-        <div className="rounded-lg border border-border bg-muted/30 p-4" data-testid="admin-new-kitchen-rta-markup">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            New Kitchen RTA Homeowner Markup (%)
-          </div>
-          <div className="mt-1 text-lg font-bold">{newKitchenMarkupPercent}%</div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            New Kitchen RTA only. This 55% markup is not applied to Reface estimates.
-          </p>
         </div>
 
         <Button
