@@ -129,7 +129,12 @@ export function FlipLayoutStage({
   projectId: number;
   projectData: FlipProjectView;
   intake: FlipPhase3Intake;
-  viewer?: { email?: string | null; name?: string | null } | null;
+  viewer?: {
+    email?: string | null;
+    name?: string | null;
+    role?: string | null;
+    pricingTier?: string | null;
+  } | null;
   clientAngleByWall?: Record<number, boolean>;
   onRefresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
@@ -535,8 +540,10 @@ export function FlipLayoutStage({
         isAda: intake.isAda,
         roomType: intake.roomType,
         backendQuote: readFlipBackendQuoteFields(projectData),
+        pricingTier: viewer?.pricingTier,
+        recomputeFromCost: true,
       }),
-    [allLayoutItems, intake.isAda, intake.roomType, projectData],
+    [allLayoutItems, intake.isAda, intake.roomType, projectData, viewer?.pricingTier],
   );
 
   async function openEditableDesigner(mode: FlipDesignerMode) {
@@ -897,6 +904,10 @@ export function FlipLayoutStage({
             projectGoal={intake.projectGoal}
             opening={openingDesigner}
             onOpenDesigner={(mode) => void openEditableDesigner(mode)}
+            isAdmin={viewer?.role === "admin"}
+            pricingTier={viewer?.pricingTier}
+            layoutItems={allLayoutItems}
+            isAda={intake.isAda}
           />
 
           {selectedDetection.notes.length > 0 && (

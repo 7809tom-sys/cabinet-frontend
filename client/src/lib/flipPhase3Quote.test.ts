@@ -116,7 +116,9 @@ describe("Flip Phase 3 Reface vs New Kitchen math", () => {
     expect(comparison.newKitchen.lines.some((entry) => entry.key === "bases")).toBe(true);
     expect(comparison.newKitchen.notes.join(" ")).toContain("$800");
     expect(comparison.newKitchen.notes.join(" ")).toMatch(/Auto Design New Construction/i);
+    expect(comparison.newKitchen.notes.join(" ")).toMatch(/55%/);
     expect(comparison.newKitchen.totalUsd).toBe(comparison.newKitchen.productUsd + 800);
+    expect(comparison.newKitchen.costUsd).toBe(comparison.newKitchen.cabinetCostUsd + 800);
     expect(comparison.newKitchen.totalUsd).toBeGreaterThan(comparison.reface.totalUsd);
   });
 

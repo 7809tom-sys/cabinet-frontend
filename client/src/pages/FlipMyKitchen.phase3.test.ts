@@ -33,8 +33,15 @@ describe("Flip My Kitchen Phase 3 quote and designer handoff", () => {
     expect(panel).toContain("Open in Editable 3D Designer");
     expect(panel).toContain("RTA LTL freight");
     expect(panel).toContain("NEEDS INPUT");
-    expect(panel).toContain("20% margin floor");
+    expect(panel).toContain("yourCostLabel");
+    expect(panel).toContain("estimateLineLabel");
+    expect(panel).toContain("Supplier:");
+    expect(quote).toContain("Your Cost:");
+    expect(quote).toContain("Reface Estimate:");
+    expect(quote).toContain("New Kitchen Estimate:");
     expect(panel).toContain("Auto Design New Construction rules");
+    expect(quote).toContain("FLIP_NEW_KITCHEN_HOMEOWNER_MARKUP");
+    expect(quote).toContain("55% Homeowner markup applies only to New Kitchen RTA cabinets");
   });
 
   it("consumes the Flip handoff in DesignTool without touching frozen 3D files", () => {
