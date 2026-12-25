@@ -19,6 +19,10 @@ describe("Flip My Kitchen Phase 3 quote and designer handoff", () => {
     expect(intake).toContain("Compare Reface vs. New Kitchen");
     expect(intake).toContain("Cabinet Refacing Only");
     expect(intake).toContain("Full New Kitchen");
+    expect(intake).toContain("FlipRefaceMaterialSelect");
+    expect(intake).toContain("refaceMaterialId");
+    expect(page).toContain("refaceMaterialId");
+    expect(page).toContain("flip-project-reface-material");
   });
 
   it("adds the side-by-side comparison under the detected layout and a 3D designer CTA", () => {

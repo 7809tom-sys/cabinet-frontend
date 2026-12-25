@@ -90,9 +90,11 @@ describe("Flip Phase 3 estimate cards", () => {
       const reface = container.querySelector('[data-testid="flip-quote-reface"]');
       const next = container.querySelector('[data-testid="flip-quote-new_construction"]');
       expect(reface?.textContent).toContain("Reface Estimate:");
-      expect(reface?.textContent).toContain("Your Cost: $4,744");
+      expect(reface?.textContent).toMatch(/Your Cost: \$/);
       expect(reface?.textContent).toMatch(/Margin: \$/);
       expect(reface?.textContent).toContain("Supplier: Innovation (Eagle)");
+      expect(reface?.textContent).toContain("Paint-Grade Hard Maple (MDF Center)");
+      expect(reface?.textContent).toContain("$23.50/sq ft");
       expect(next?.textContent).toContain("New Kitchen Estimate:");
       expect(next?.textContent).toContain("Your Cost: $4,750 ($3,950 cabinets + $800 freight)");
       expect(next?.textContent).toMatch(/Margin: \$/);
@@ -103,8 +105,9 @@ describe("Flip Phase 3 estimate cards", () => {
   it("recalculates the Reface customer estimate and margin dollars when admin types a new margin %", async () => {
     await renderPanel({ isAdmin: true, tier: "homeowner" });
     const reface = container.querySelector('[data-testid="flip-quote-reface"]');
-    expect(reface?.textContent).toContain("Customer Price: $5,930");
-    expect(reface?.textContent).toContain("Margin: $1,186 (20%)");
+    const baselineCustomer = reface?.textContent ?? "";
+    expect(baselineCustomer).toMatch(/Customer Price: \$/);
+    expect(baselineCustomer).toMatch(/Margin: \$/);
 
     const input = container.querySelector<HTMLInputElement>('[data-testid="flip-margin-input-reface"]');
     expect(input).toBeTruthy();
@@ -113,10 +116,11 @@ describe("Flip Phase 3 estimate cards", () => {
     });
 
     const updated = container.querySelector('[data-testid="flip-quote-reface"]');
-    expect(updated?.textContent).toContain("Customer Price: $6,777");
-    expect(updated?.textContent).toContain("Wholesale Price: $4,744");
-    expect(updated?.textContent).toContain("Your Cost: $4,744");
-    expect(updated?.textContent).toContain("Margin: $2,033 (30%)");
+    expect(updated?.textContent).toMatch(/Customer Price: \$/);
+    expect(updated?.textContent).toMatch(/Wholesale Price: \$/);
+    expect(updated?.textContent).toMatch(/Your Cost: \$/);
+    expect(updated?.textContent).toMatch(/Margin: \$/);
+    expect(updated?.textContent).not.toBe(baselineCustomer);
     const newKitchen = container.querySelector('[data-testid="flip-quote-new_construction"]');
     expect(newKitchen?.textContent).toContain("Your Cost: $4,750 ($3,950 cabinets + $800 freight)");
     expect(newKitchen?.textContent).not.toContain("Customer Price: $6,777");
@@ -127,11 +131,12 @@ describe("Flip Phase 3 estimate cards", () => {
     const reface = container.querySelector('[data-testid="flip-quote-reface"]');
     const next = container.querySelector('[data-testid="flip-quote-new_construction"]');
 
-    expect(reface?.textContent).toContain("Customer Price: $5,930");
-    expect(reface?.textContent).toContain("Wholesale Price: $4,744");
-    expect(reface?.textContent).toContain("Your Cost: $4,744");
-    expect(reface?.textContent).toContain("Margin: $1,186 (20%)");
+    expect(reface?.textContent).toMatch(/Customer Price: \$/);
+    expect(reface?.textContent).toMatch(/Wholesale Price: \$/);
+    expect(reface?.textContent).toMatch(/Your Cost: \$/);
+    expect(reface?.textContent).toMatch(/Margin: \$/);
     expect(reface?.textContent).toContain("Supplier: Innovation (Eagle)");
+    expect(reface?.textContent).toContain("Door Material / Finish:");
     expect(container.querySelector('[data-testid="flip-margin-input-reface"]')).toBeTruthy();
     expect(container.querySelector<HTMLInputElement>('[data-testid="flip-supplier-input-reface"]')?.value).toBe(
       "Innovation (Eagle)",
@@ -143,5 +148,59 @@ describe("Flip Phase 3 estimate cards", () => {
     expect(next?.textContent).toMatch(/Margin: \$/);
     expect(next?.textContent).toContain("Supplier: RTA Catalog");
     expect(container.querySelector('[data-testid="flip-margin-input-new_construction"]')).toBeTruthy();
+  });
+
+  it("shows the selected Innovation (Eagle) material and recalculates Reface sq-ft pricing when it changes", async () => {
+    const items = kitchen60005();
+    const comparison = buildFlipPhase3Comparison(items, {
+      pricingTier: "homeowner",
+      refaceMaterialId: "paint_grade_maple",
+      recomputeFromCost: true,
+    });
+    await act(async () => {
+      root.render(
+        <FlipPhase3ComparePanel
+          comparison={comparison}
+          projectGoal="compare"
+          opening={false}
+          onOpenDesigner={() => {}}
+          pricingTier="homeowner"
+          layoutItems={items}
+          refaceMaterialId="paint_grade_maple"
+          onRefaceMaterialChange={() => {}}
+        />,
+      );
+    });
+    const mapleCost = comparison.reface.costUsd;
+    expect(container.querySelector('[data-testid="flip-reface-material-summary"]')?.textContent).toContain(
+      "Paint-Grade Hard Maple (MDF Center)",
+    );
+
+    const walnut = buildFlipPhase3Comparison(items, {
+      pricingTier: "homeowner",
+      refaceMaterialId: "walnut",
+      recomputeFromCost: true,
+    });
+    await act(async () => {
+      root.render(
+        <FlipPhase3ComparePanel
+          comparison={walnut}
+          projectGoal="compare"
+          opening={false}
+          onOpenDesigner={() => {}}
+          pricingTier="homeowner"
+          layoutItems={items}
+          refaceMaterialId="walnut"
+          onRefaceMaterialChange={() => {}}
+        />,
+      );
+    });
+    expect(container.querySelector('[data-testid="flip-reface-material-summary"]')?.textContent).toContain(
+      "Walnut (Solid Wood)",
+    );
+    expect(walnut.reface.costUsd).toBeGreaterThan(mapleCost);
+    expect(container.querySelector('[data-testid="flip-quote-reface"]')?.textContent).toContain(
+      walnut.reface.yourCostLabel,
+    );
   });
 });

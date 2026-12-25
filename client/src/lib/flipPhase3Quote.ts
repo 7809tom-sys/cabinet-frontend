@@ -10,6 +10,16 @@
 import { parseInchInput } from "@shared/flipMyKitchen";
 import type { FlipItemKind } from "@shared/flipLayout";
 import { DEFAULT_PRICING_TIER, normalizeTier, type PricingTier } from "@shared/pricingTier";
+import {
+  FLIP_DEFAULT_REFACE_MATERIAL_ID,
+  FLIP_DEFAULT_REFACE_MATERIALS,
+  FLIP_REFACE_MIN_SQ_FT_PER_PIECE,
+  findFlipRefaceMaterial,
+  formatFlipRefaceMaterialRate,
+  normalizeFlipRefaceMaterialId,
+  resolveFlipRefaceMaterials,
+  type FlipRefaceMaterial,
+} from "@shared/flipPricingConfig";
 
 export const FLIP_ADA_NOTICE = "Designed to ADA guidelines. Verify with local code.";
 export const FLIP_ADA_BASE_HEIGHT_IN = 32.5;
@@ -54,6 +64,8 @@ export type FlipPhase3PricingConfig = {
   newKitchenContractorMarkupPercent: number;
   refaceSupplierName: string;
   newKitchenSupplierName: string;
+  refaceMaterials: FlipRefaceMaterial[];
+  defaultRefaceMaterialId: string;
 };
 
 export const DEFAULT_FLIP_PHASE3_PRICING: FlipPhase3PricingConfig = {
@@ -62,23 +74,29 @@ export const DEFAULT_FLIP_PHASE3_PRICING: FlipPhase3PricingConfig = {
   newKitchenContractorMarkupPercent: 38,
   refaceSupplierName: FLIP_DEFAULT_REFACE_SUPPLIER_NAME,
   newKitchenSupplierName: FLIP_DEFAULT_NEW_KITCHEN_SUPPLIER_NAME,
+  refaceMaterials: FLIP_DEFAULT_REFACE_MATERIALS.map((material) => ({ ...material })),
+  defaultRefaceMaterialId: FLIP_DEFAULT_REFACE_MATERIAL_ID,
 };
 
 export type FlipPhase3Intake = {
   isAda: boolean;
   roomType: FlipRoomType;
   projectGoal: FlipProjectGoal;
+  refaceMaterialId: string;
 };
 
 export const DEFAULT_FLIP_PHASE3_INTAKE: FlipPhase3Intake = {
   isAda: false,
   roomType: "kitchen",
   projectGoal: "compare",
+  refaceMaterialId: FLIP_DEFAULT_REFACE_MATERIAL_ID,
 };
 
 export type FlipLayoutFront = {
   kind: string;
   needsInput?: boolean;
+  widthIn?: number | null;
+  heightIn?: number | null;
 };
 
 export type FlipLayoutItem = {
@@ -138,6 +156,10 @@ export type FlipPhase3QuoteSide = {
   pricingTier: PricingTier;
   estimateLineLabel: string;
   yourCostLabel: string;
+  refaceMaterialId?: string;
+  refaceMaterialName?: string;
+  refaceMaterialRateLabel?: string;
+  refaceDoorRateUsd?: number;
 };
 
 export type FlipPhase3Comparison = {
@@ -291,6 +313,11 @@ export function normalizeFlipPhase3PricingConfig(
       supplier(value?.newKitchenSupplierName, DEFAULT_FLIP_PHASE3_PRICING.newKitchenSupplierName),
       DEFAULT_FLIP_PHASE3_PRICING.newKitchenSupplierName,
     ),
+    refaceMaterials: resolveFlipRefaceMaterials(value),
+    defaultRefaceMaterialId: normalizeFlipRefaceMaterialId(
+      value?.defaultRefaceMaterialId ?? DEFAULT_FLIP_PHASE3_PRICING.defaultRefaceMaterialId,
+      resolveFlipRefaceMaterials(value),
+    ),
   };
 }
 
@@ -332,6 +359,99 @@ export function computeFlipRefaceCostUsd(counts: Pick<FlipPhase3Counts, "doorCou
       counts.drawerFrontCount * REFACE_UNIT_COST_USD.drawerFront +
       counts.exposedEndPanelCount * REFACE_UNIT_COST_USD.endPanel +
       counts.hardwareCount * REFACE_UNIT_COST_USD.hardware,
+  );
+}
+
+function finitePositive(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function inchesToSqFt(widthIn: number, heightIn: number): number {
+  return (widthIn * heightIn) / 144;
+}
+
+function billedSqFt(areaSqFt: number): number {
+  const area = Number.isFinite(areaSqFt) && areaSqFt > 0 ? areaSqFt : 0;
+  return Math.max(area, FLIP_REFACE_MIN_SQ_FT_PER_PIECE);
+}
+
+function defaultFrontHeightIn(kind: string, itemHeightIn: number | null, isAda: boolean): number {
+  if (itemHeightIn != null && itemHeightIn > 0) return itemHeightIn;
+  if (kind === "wall_cabinet") return 30;
+  if (kind === "tall_cabinet") return 84;
+  return isAda ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN;
+}
+
+export type FlipRefaceSqFtTotals = {
+  doorSqFt: number;
+  drawerSqFt: number;
+  endPanelSqFt: number;
+};
+
+export function measureFlipRefaceSqFt(
+  items: readonly FlipLayoutItem[],
+  isAda = false,
+): FlipRefaceSqFtTotals {
+  let doorSqFt = 0;
+  let drawerSqFt = 0;
+  let endPanelSqFt = 0;
+  for (const item of items) {
+    const widthIn = finitePositive(item.widthIn);
+    const heightIn = finitePositive(item.heightIn);
+    if (item.kind === "end_panel") {
+      const panelHeight = heightIn ?? (isAda ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN);
+      const area = widthIn != null ? inchesToSqFt(widthIn, panelHeight) : 0;
+      endPanelSqFt += billedSqFt(area);
+      continue;
+    }
+    if (item.kind !== "base_cabinet" && item.kind !== "wall_cabinet" && item.kind !== "tall_cabinet") continue;
+    const fronts = item.fronts ?? [];
+    if (fronts.length === 0 && widthIn != null) {
+      const inferredDoors = widthIn >= 24 ? 2 : 1;
+      const doorWidth = widthIn / inferredDoors;
+      const doorHeight = defaultFrontHeightIn(String(item.kind), heightIn, isAda);
+      for (let i = 0; i < inferredDoors; i += 1) {
+        doorSqFt += billedSqFt(inchesToSqFt(doorWidth, doorHeight));
+      }
+      continue;
+    }
+    for (const front of fronts) {
+      const frontWidth =
+        finitePositive(front.widthIn) ?? (widthIn != null && fronts.length > 0 ? widthIn / fronts.length : null);
+      const frontHeight =
+        finitePositive(front.heightIn) ??
+        (front.kind === "drawer_front"
+          ? Math.min(defaultFrontHeightIn(String(item.kind), heightIn, isAda), 8)
+          : defaultFrontHeightIn(String(item.kind), heightIn, isAda));
+      const area = frontWidth != null ? inchesToSqFt(frontWidth, frontHeight) : 0;
+      if (front.kind === "drawer_front") drawerSqFt += billedSqFt(area);
+      else doorSqFt += billedSqFt(area);
+    }
+  }
+  return {
+    doorSqFt: Math.round(doorSqFt * 1000) / 1000,
+    drawerSqFt: Math.round(drawerSqFt * 1000) / 1000,
+    endPanelSqFt: Math.round(endPanelSqFt * 1000) / 1000,
+  };
+}
+
+export function computeFlipRefaceSqFtCostUsd(
+  items: readonly FlipLayoutItem[],
+  options?: {
+    isAda?: boolean;
+    refaceMaterialId?: string | null;
+    materials?: readonly FlipRefaceMaterial[] | null;
+    hardwareCount?: number;
+  },
+): number {
+  const material = findFlipRefaceMaterial(options?.materials ?? FLIP_DEFAULT_REFACE_MATERIALS, options?.refaceMaterialId);
+  const areas = measureFlipRefaceSqFt(items, options?.isAda === true);
+  const hardwareCount = options?.hardwareCount ?? countFlipPhase3Items(items).hardwareCount;
+  return roundUsd(
+    areas.doorSqFt * material.doorPerSqFtUsd +
+      areas.drawerSqFt * material.drawerPerSqFtUsd +
+      areas.endPanelSqFt * material.endPanelPerSqFtUsd +
+      hardwareCount * REFACE_UNIT_COST_USD.hardware,
   );
 }
 
@@ -523,8 +643,9 @@ function quoteSide(input: {
   needsInputItems: string[];
   notes: string[];
   pricingTier: PricingTier;
-  pricingConfig: FlipPhase3PricingConfig;
+    pricingConfig: FlipPhase3PricingConfig;
   source?: "client" | "backend";
+  refaceMaterial?: FlipRefaceMaterial | null;
 }): FlipPhase3QuoteSide {
   const productUsd = sumLines(input.lines);
   const freightUsd = roundUsd(input.freightUsd);
@@ -566,9 +687,32 @@ function quoteSide(input: {
     estimateLineLabel:
       input.mode === "reface" ? `Reface Estimate: ${formatUsd(totalUsd)}` : `New Kitchen Estimate: ${formatUsd(totalUsd)}`,
     yourCostLabel: "",
+    refaceMaterialId: input.mode === "reface" ? input.refaceMaterial?.id : undefined,
+    refaceMaterialName: input.mode === "reface" ? input.refaceMaterial?.name : undefined,
+    refaceMaterialRateLabel:
+      input.mode === "reface" && input.refaceMaterial ? formatFlipRefaceMaterialRate(input.refaceMaterial) : undefined,
+    refaceDoorRateUsd: input.mode === "reface" ? input.refaceMaterial?.doorPerSqFtUsd : undefined,
   };
   side.yourCostLabel = formatFlipYourCostLabel(side);
   return side;
+}
+
+function withRefaceSellFromCost(
+  side: FlipPhase3QuoteSide,
+  pricingTier: PricingTier,
+  pricingConfig: FlipPhase3PricingConfig,
+): FlipPhase3QuoteSide {
+  const totalUsd = refaceSellFromCost(side.costUsd, pricingTier, pricingConfig);
+  const next: FlipPhase3QuoteSide = {
+    ...side,
+    productUsd: totalUsd,
+    totalUsd,
+    marginUsd: roundUsd(totalUsd - side.costUsd),
+    marginPercent: totalUsd > 0 ? roundUsd(((totalUsd - side.costUsd) / totalUsd) * 100) : 0,
+    estimateLineLabel: `Reface Estimate: ${formatUsd(totalUsd)}`,
+  };
+  next.yourCostLabel = formatFlipYourCostLabel(next);
+  return next;
 }
 
 export function buildFlipPhase3Comparison(
@@ -579,6 +723,7 @@ export function buildFlipPhase3Comparison(
     backendQuote?: FlipBackendQuoteFields | null;
     pricingTier?: PricingTier | string | null;
     pricingConfig?: Partial<FlipPhase3PricingConfig> | null;
+    refaceMaterialId?: string | null;
     /** When true, customer prices always follow the current tier/margin config. */
     recomputeFromCost?: boolean;
   },
@@ -603,12 +748,25 @@ export function buildFlipPhase3Comparison(
       ]
     : [];
 
-  const refaceCostUsd = computeFlipRefaceCostUsd(counts);
+  const refaceMaterial = findFlipRefaceMaterial(
+    pricingConfig.refaceMaterials,
+    options?.refaceMaterialId ?? pricingConfig.defaultRefaceMaterialId,
+  );
+  const refaceAreas = measureFlipRefaceSqFt(items, isAda);
+  const refaceCostUsd = computeFlipRefaceSqFtCostUsd(items, {
+    isAda,
+    refaceMaterialId: refaceMaterial.id,
+    materials: pricingConfig.refaceMaterials,
+    hardwareCount: counts.hardwareCount,
+  });
   const newKitchenCabinetCostUsd = computeFlipNewKitchenCabinetCostUsd(counts);
+  const doorSellPerSqFt = refaceSellUnit(refaceMaterial.doorPerSqFtUsd, pricingTier, pricingConfig);
+  const drawerSellPerSqFt = refaceSellUnit(refaceMaterial.drawerPerSqFtUsd, pricingTier, pricingConfig);
+  const endPanelSellPerSqFt = refaceSellUnit(refaceMaterial.endPanelPerSqFtUsd, pricingTier, pricingConfig);
   const refaceLines = [
-    line("doors", "Door fronts", counts.doorCount, refaceSellUnit(REFACE_UNIT_COST_USD.door, pricingTier, pricingConfig)),
-    line("drawers", "Drawer fronts", counts.drawerFrontCount, refaceSellUnit(REFACE_UNIT_COST_USD.drawerFront, pricingTier, pricingConfig)),
-    line("end-panels", "Exposed end panels", counts.exposedEndPanelCount, refaceSellUnit(REFACE_UNIT_COST_USD.endPanel, pricingTier, pricingConfig)),
+    line("doors", `Door fronts (${refaceAreas.doorSqFt} sq ft)`, refaceAreas.doorSqFt, doorSellPerSqFt),
+    line("drawers", `Drawer fronts (${refaceAreas.drawerSqFt} sq ft)`, refaceAreas.drawerSqFt, drawerSellPerSqFt),
+    line("end-panels", `Exposed end panels (${refaceAreas.endPanelSqFt} sq ft)`, refaceAreas.endPanelSqFt, endPanelSellPerSqFt),
     line("hardware", "Hardware", counts.hardwareCount, refaceSellUnit(REFACE_UNIT_COST_USD.hardware, pricingTier, pricingConfig)),
   ];
   const newKitchenLines = [
@@ -640,13 +798,17 @@ export function buildFlipPhase3Comparison(
     needsInputItems: needsItems,
     pricingTier,
     pricingConfig,
+    refaceMaterial,
     notes: [
       "Keeps the existing cabinet boxes and replaces doors, drawer fronts, exposed ends and hardware.",
+      `Door Material / Finish: ${formatFlipRefaceMaterialRate(refaceMaterial)}.`,
+      "Planning sq-ft rates use a 1 sq ft minimum per piece until the official supplier price sheet is entered.",
       refaceMarkupNote,
       `Supplier: ${pricingConfig.refaceSupplierName}.`,
       ...adaNotes,
     ],
   });
+  reface = withRefaceSellFromCost(reface, pricingTier, pricingConfig);
   let newKitchen = quoteSide({
     mode: "new_construction",
     title: "New Kitchen (Auto Design New Construction Rules)",
@@ -679,9 +841,10 @@ export function buildFlipPhase3Comparison(
         exposedEndPanelCount: backend.exposedEndPanelCount,
         hardwareCount: backend.hardwareCount,
       },
-      { recomputeFromCost, pricingTier, pricingConfig },
+      { recomputeFromCost, pricingTier, pricingConfig, refaceCostUsd, refaceMaterial },
     );
     newKitchen = mergeBackendQuote(newKitchen, backend.newKitchen, {}, { recomputeFromCost, pricingTier, pricingConfig });
+    if (recomputeFromCost) reface = withRefaceSellFromCost(reface, pricingTier, pricingConfig);
   }
 
   return {
@@ -710,6 +873,8 @@ function mergeBackendQuote(
     recomputeFromCost: boolean;
     pricingTier: PricingTier;
     pricingConfig: FlipPhase3PricingConfig;
+    refaceCostUsd?: number;
+    refaceMaterial?: FlipRefaceMaterial | null;
   },
 ): FlipPhase3QuoteSide {
   if (!backend && Object.values(fallbackCounts).every((value) => value == null)) return client;
@@ -735,15 +900,19 @@ function mergeBackendQuote(
     positiveUsd(backend && "freight" in backend ? backend.freight : undefined) ??
     client.freightUsd;
   const formulaCabinetCost =
-    client.mode === "reface" ? computeFlipRefaceCostUsd(counts) : computeFlipNewKitchenCabinetCostUsd(counts);
+    client.mode === "reface"
+      ? options.refaceCostUsd ?? client.cabinetCostUsd
+      : computeFlipNewKitchenCabinetCostUsd(counts);
   const cabinetCostUsd =
-    positiveUsd(backend && "cabinetCostUsd" in backend ? backend.cabinetCostUsd : undefined) ??
-    positiveUsd(backend && "materialCostUsd" in backend ? backend.materialCostUsd : undefined) ??
-    (client.mode === "reface"
-      ? positiveUsd(backend && "totalCostUsd" in backend ? backend.totalCostUsd : undefined) ??
-        positiveUsd(backend && "costUsd" in backend ? backend.costUsd : undefined)
-      : null) ??
-    formulaCabinetCost;
+    options.recomputeFromCost && client.mode === "reface"
+      ? formulaCabinetCost
+      : positiveUsd(backend && "cabinetCostUsd" in backend ? backend.cabinetCostUsd : undefined) ??
+        positiveUsd(backend && "materialCostUsd" in backend ? backend.materialCostUsd : undefined) ??
+        (client.mode === "reface"
+          ? positiveUsd(backend && "totalCostUsd" in backend ? backend.totalCostUsd : undefined) ??
+            positiveUsd(backend && "costUsd" in backend ? backend.costUsd : undefined)
+          : null) ??
+        formulaCabinetCost;
   const costUsd =
     client.mode === "new_construction"
       ? positiveUsd(backend && "totalCostUsd" in backend ? backend.totalCostUsd : undefined) ??
@@ -776,6 +945,7 @@ function mergeBackendQuote(
     pricingTier: options.pricingTier,
     pricingConfig: options.pricingConfig,
     source: backend ? "backend" : client.source,
+    refaceMaterial: options.refaceMaterial ?? null,
   });
   return {
     ...merged,
@@ -807,7 +977,7 @@ export function flipLayoutItemsFromDrafts(
     heightText?: string;
     bottomText?: string;
     needsInput?: boolean;
-    fronts?: readonly { kind: string; needsInput?: boolean }[];
+    fronts?: readonly { kind: string; needsInput?: boolean; widthText?: string; heightText?: string; widthIn?: number | null; heightIn?: number | null }[];
   }[],
 ): FlipLayoutItem[] {
   return drafts.map((draft) => ({
@@ -821,6 +991,8 @@ export function flipLayoutItemsFromDrafts(
     fronts: (draft.fronts ?? []).map((front) => ({
       kind: front.kind,
       needsInput: Boolean(front.needsInput),
+      widthIn: front.widthIn ?? (front.widthText?.trim() ? parseInchInput(front.widthText) : null),
+      heightIn: front.heightIn ?? (front.heightText?.trim() ? parseInchInput(front.heightText) : null),
     })),
   }));
 }
@@ -975,6 +1147,7 @@ export function readFlipPhase3Intake(
       roomType: parsed.roomType === "bathroom" ? "bathroom" : "kitchen",
       projectGoal:
         parsed.projectGoal === "reface" || parsed.projectGoal === "new_kitchen" ? parsed.projectGoal : "compare",
+      refaceMaterialId: normalizeFlipRefaceMaterialId(parsed.refaceMaterialId),
     };
   } catch {
     return { ...DEFAULT_FLIP_PHASE3_INTAKE };

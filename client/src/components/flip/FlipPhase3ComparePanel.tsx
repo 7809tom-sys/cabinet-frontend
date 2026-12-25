@@ -25,6 +25,9 @@ import {
   type FlipProjectGoal,
 } from "@/lib/flipPhase3Quote";
 import { DEFAULT_PRICING_TIER, normalizeTier, type PricingTier } from "@shared/pricingTier";
+import { findFlipRefaceMaterial, formatFlipRefaceMaterialRate } from "@shared/flipPricingConfig";
+import { FlipRefaceMaterialSelect } from "@/components/flip/FlipRefaceMaterialSelect";
+import { useFlipRefaceMaterials } from "@/lib/flipRefaceMaterials";
 
 const missingPricingMutation = {
   mutateAsync: async () => {
@@ -50,6 +53,8 @@ function QuoteCard({
   pricingConfig,
   onPricingChange,
   onOpenDesigner,
+  refaceMaterialId,
+  onRefaceMaterialChange,
 }: {
   side: FlipPhase3QuoteSide;
   highlight: boolean;
@@ -58,7 +63,14 @@ function QuoteCard({
   pricingConfig: FlipPhase3PricingConfig;
   onPricingChange: (patch: Partial<FlipPhase3PricingConfig>) => void;
   onOpenDesigner: (mode: FlipDesignerMode) => void;
+  refaceMaterialId?: string;
+  onRefaceMaterialChange?: (materialId: string) => void;
 }) {
+  const { materials, supplierName } = useFlipRefaceMaterials();
+  const selectedMaterial = findFlipRefaceMaterial(
+    pricingConfig.refaceMaterials.length > 0 ? pricingConfig.refaceMaterials : materials,
+    refaceMaterialId ?? side.refaceMaterialId,
+  );
   const isReface = side.mode === "reface";
   const marginValue = isReface
     ? pricingConfig.refaceMarginPercent
@@ -85,6 +97,19 @@ function QuoteCard({
             <CountRow label="Drawer fronts" value={side.counts.drawerFrontCount} />
             <CountRow label="Exposed end panels" value={side.counts.exposedEndPanelCount} />
             <CountRow label="Hardware" value={side.counts.hardwareCount} />
+            <p className="rounded-md border border-[#e4d3b0] bg-[#fffaf1] p-2 text-xs leading-5" data-testid="flip-reface-material-summary">
+              Door Material / Finish: {side.refaceMaterialRateLabel ?? formatFlipRefaceMaterialRate(selectedMaterial)}
+            </p>
+            {onRefaceMaterialChange && (
+              <FlipRefaceMaterialSelect
+                id="flip-estimate-reface-material"
+                testId="flip-estimate-reface-material"
+                value={selectedMaterial.id}
+                materials={materials}
+                supplierName={supplierName}
+                onChange={onRefaceMaterialChange}
+              />
+            )}
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -218,6 +243,8 @@ export function FlipPhase3ComparePanel({
   pricingTier,
   layoutItems,
   isAda,
+  refaceMaterialId,
+  onRefaceMaterialChange,
 }: {
   comparison: FlipPhase3Comparison;
   projectGoal: FlipProjectGoal;
@@ -227,7 +254,10 @@ export function FlipPhase3ComparePanel({
   pricingTier?: PricingTier | string | null;
   layoutItems?: readonly FlipLayoutItem[];
   isAda?: boolean;
+  refaceMaterialId?: string;
+  onRefaceMaterialChange?: (materialId: string) => void;
 }) {
+  const { materials } = useFlipRefaceMaterials();
   const [pricingConfig, setPricingConfig] = useState<FlipPhase3PricingConfig>(() =>
     normalizeFlipPhase3PricingConfig({
       ...comparison.pricingConfig,
@@ -235,7 +265,7 @@ export function FlipPhase3ComparePanel({
     }),
   );
   const pricingApi = useFlipPhase3PricingApi();
-  const setPricingProcedure = pricingApi.admin?.setPricingConfig ?? {
+  const setPricingProcedure = pricingApi.updatePricingConfig ?? pricingApi.admin?.setPricingConfig ?? {
     useMutation: () => missingPricingMutation,
   };
   const savePricing = setPricingProcedure.useMutation();
@@ -277,10 +307,11 @@ export function FlipPhase3ComparePanel({
     return buildFlipPhase3Comparison(layoutItems, {
       isAda: isAda ?? comparison.isAda,
       pricingTier: tier,
-      pricingConfig,
+      pricingConfig: { ...pricingConfig, refaceMaterials: materials },
+      refaceMaterialId: refaceMaterialId ?? comparison.reface.refaceMaterialId,
       recomputeFromCost: true,
     });
-  }, [comparison, isAda, layoutItems, pricingConfig, tier]);
+  }, [comparison, isAda, layoutItems, materials, pricingConfig, refaceMaterialId, tier]);
 
   async function persistPricing(patch: Partial<FlipPhase3PricingConfig>) {
     const next = writeFlipPhase3PricingConfig({ ...pricingConfig, ...patch });
@@ -327,6 +358,8 @@ export function FlipPhase3ComparePanel({
             pricingConfig={pricingConfig}
             onPricingChange={(patch) => void persistPricing(patch)}
             onOpenDesigner={onOpenDesigner}
+            refaceMaterialId={refaceMaterialId ?? liveComparison.reface.refaceMaterialId}
+            onRefaceMaterialChange={onRefaceMaterialChange}
           />
         )}
         {showNewKitchen && (

@@ -100,13 +100,12 @@ describe("Flip Phase 3 Reface vs New Kitchen math", () => {
     expect(comparison.reface.needsInputItems).toContain("Mystery opening");
     expect(comparison.reface.freightUsd).toBe(0);
 
-    const doorSell = applyFlipMarginFloor(120);
-    const drawerSell = applyFlipMarginFloor(70);
-    const endSell = applyFlipMarginFloor(90);
     const hardwareSell = applyFlipMarginFloor(18);
-    expect(doorSell).toBe(150);
-    expect(comparison.reface.productUsd).toBe(5 * doorSell + 1 * drawerSell + 2 * endSell + 6 * hardwareSell);
-    expect(comparison.reface.totalUsd).toBe(comparison.reface.productUsd);
+    expect(hardwareSell).toBe(22.5);
+    expect(comparison.reface.refaceMaterialId).toBe("paint_grade_maple");
+    expect(comparison.reface.lines.find((entry) => entry.key === "hardware")?.amountUsd).toBe(6 * hardwareSell);
+    expect(comparison.reface.productUsd).toBeGreaterThan(6 * hardwareSell);
+    expect(comparison.reface.totalUsd).toBe(applyFlipMarginFloor(comparison.reface.costUsd));
   });
 
   it("itemizes $800 RTA LTL freight on the New Kitchen estimate", () => {

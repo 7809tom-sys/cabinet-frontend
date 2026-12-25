@@ -10,22 +10,28 @@ import type { FlipPhase3PricingConfig } from "@/lib/flipPhase3Quote";
 
 type ProcedureError = { message?: string; data?: { code?: string } | null };
 
+type PricingMutation = {
+  useMutation: (options?: {
+    onError?: (error: ProcedureError) => void;
+  }) => {
+    mutateAsync: (input: Partial<FlipPhase3PricingConfig> | FlipPhase3PricingConfig) => Promise<unknown>;
+    isPending: boolean;
+  };
+};
+
+type PricingQuery = {
+  useQuery: (
+    input?: undefined,
+    options?: { retry?: boolean; enabled?: boolean },
+  ) => { data?: Partial<FlipPhase3PricingConfig> | Record<string, unknown>; error: ProcedureError | null };
+};
+
 export type FlipPhase3PricingApi = {
+  getPricingConfig?: PricingQuery;
+  updatePricingConfig?: PricingMutation;
   admin?: {
-    setPricingConfig?: {
-      useMutation: (options?: {
-        onError?: (error: ProcedureError) => void;
-      }) => {
-        mutateAsync: (input: FlipPhase3PricingConfig) => Promise<unknown>;
-        isPending: boolean;
-      };
-    };
-    pricingConfig?: {
-      useQuery: (
-        input?: undefined,
-        options?: { retry?: boolean; enabled?: boolean },
-      ) => { data?: Partial<FlipPhase3PricingConfig>; error: ProcedureError | null };
-    };
+    setPricingConfig?: PricingMutation;
+    pricingConfig?: PricingQuery;
   };
 };
 

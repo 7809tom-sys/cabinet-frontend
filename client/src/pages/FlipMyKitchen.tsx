@@ -22,6 +22,8 @@ import { FlipRoomSketch } from "@/components/flip/FlipRoomSketch";
 import { FlipTestBanner } from "@/components/flip/FlipTestBanner";
 import { FlipLayoutStage } from "@/components/flip/FlipLayoutStage";
 import { FlipPhase3IntakeCard } from "@/components/flip/FlipPhase3IntakeCard";
+import { FlipRefaceMaterialSelect } from "@/components/flip/FlipRefaceMaterialSelect";
+import { useFlipRefaceMaterials } from "@/lib/flipRefaceMaterials";
 import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/components/flip/FlipWallCard";
 import { FlipKitchenShapePicker } from "@/components/flip/FlipKitchenShapePicker";
 import { FlipWallConnections } from "@/components/flip/FlipWallConnections";
@@ -140,16 +142,74 @@ function FlipHeader() {
   );
 }
 
-function FlipProjectPicker({ onCreated }: { onCreated: (id: number) => void }) {
+function flipCreateProjectInput(intake: FlipPhase3Intake) {
+  return {
+    isAda: intake.isAda,
+    goal: intake.projectGoal,
+    roomType: intake.roomType === "bathroom" ? "bathroom_vanity" : "kitchen",
+    refaceMaterialId: intake.refaceMaterialId,
+  };
+}
+
+function FlipProjectMaterialSettings({
+  intake,
+  onChange,
+}: {
+  intake: FlipPhase3Intake;
+  onChange: (next: FlipPhase3Intake) => void;
+}) {
+  const { materials, supplierName } = useFlipRefaceMaterials();
+  return (
+    <FlipRefaceMaterialSelect
+      id="flip-project-reface-material"
+      testId="flip-project-reface-material"
+      value={intake.refaceMaterialId}
+      materials={materials}
+      supplierName={supplierName}
+      onChange={(refaceMaterialId) => onChange({ ...intake, refaceMaterialId })}
+    />
+  );
+}
+
+function FlipProjectPicker({
+  intake,
+  onCreated,
+}: {
+  intake: FlipPhase3Intake;
+  onCreated: (id: number) => void;
+}) {
   const utils = trpc.useUtils();
   const projects = trpc.flipMyKitchen.projects.list.useQuery(undefined, { retry: false });
   const createProject = trpc.flipMyKitchen.projects.create.useMutation({
-    onSuccess: (result) => {
-      void utils.flipMyKitchen.projects.list.invalidate();
-      onCreated(result.id);
-    },
     onError: (error) => toast.error(error.message || "Could not start a new Flip My Kitchen project."),
   });
+
+  async function startProject() {
+    try {
+      const created = (await createProject.mutateAsync(
+        flipCreateProjectInput(intake) as unknown as Record<string, never>,
+      )) as { id: number };
+      void utils.flipMyKitchen.projects.list.invalidate();
+      onCreated(created.id);
+    } catch (createError) {
+      const message = createError instanceof Error ? createError.message : "";
+      if (!/unrecognized|invalid|refaceMaterialId|isAda|goal|roomType/i.test(message)) {
+        toast.error(message || "Could not start a new Flip My Kitchen project.");
+        return;
+      }
+      try {
+        const created = (await createProject.mutateAsync({} as unknown as Record<string, never>)) as { id: number };
+        void utils.flipMyKitchen.projects.list.invalidate();
+        onCreated(created.id);
+      } catch (fallbackError) {
+        toast.error(
+          fallbackError instanceof Error
+            ? fallbackError.message
+            : "Could not start a new Flip My Kitchen project.",
+        );
+      }
+    }
+  }
 
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
@@ -178,7 +238,7 @@ function FlipProjectPicker({ onCreated }: { onCreated: (id: number) => void }) {
           </div>
           <Button
             size="lg"
-            onClick={() => createProject.mutate({})}
+            onClick={() => void startProject()}
             disabled={createProject.isPending}
             data-testid="flip-start-project"
           >
@@ -186,7 +246,7 @@ function FlipProjectPicker({ onCreated }: { onCreated: (id: number) => void }) {
             Start a new kitchen
           </Button>
           <p className="text-xs leading-5 text-muted-foreground">
-            Private test build: this step covers photos, tape measurements and the check screen. Door choices and pricing are not in this step.
+            Choose the Innovation (Eagle) door material before photos. Reface estimates use that species&apos; planning sq-ft rate.
           </p>
         </CardContent>
       </Card>
@@ -235,6 +295,7 @@ function FlipProjectEditor({
   accessTestLabel,
   viewer,
   intake,
+  onIntakeChange,
 }: {
   projectId: number;
   accessTestLabel: boolean;
@@ -245,11 +306,13 @@ function FlipProjectEditor({
     pricingTier?: string | null;
   } | null;
   intake: FlipPhase3Intake;
+  onIntakeChange: (next: FlipPhase3Intake) => void;
 }) {
   const setLocation = useLocation()[1];
   const utils = trpc.useUtils();
   const projectQuery = trpc.flipMyKitchen.projects.get.useQuery({ id: projectId }, { retry: false });
   const saveMutation = trpc.flipMyKitchen.projects.save.useMutation();
+  const updateProjectMutation = trpc.flipMyKitchen.projects.update.useMutation();
   const updateWallMutation = trpc.flipMyKitchen.projects.updateWall.useMutation();
   const addWallMutation = trpc.flipMyKitchen.projects.addWall.useMutation();
   const deleteWallMutation = trpc.flipMyKitchen.projects.deleteWall.useMutation();
@@ -283,6 +346,31 @@ function FlipProjectEditor({
   const pendingAutoDetectRef = useRef(new Map<number, number>());
 
   const projectData = projectQuery.data as unknown as FlipProjectView | undefined;
+
+  async function persistRefaceMaterial(refaceMaterialId: string) {
+    try {
+      await updateProjectMutation.mutateAsync({
+        id: projectId,
+        refaceMaterialId,
+      } as unknown as { id: number });
+    } catch {
+      try {
+        await saveMutation.mutateAsync({
+          id: projectId,
+          refaceMaterialId,
+          walls: draftsRef.current.map((wall) => ({
+            id: wall.id,
+            label: wall.label,
+            kind: wall.kind,
+            lengthIn: wall.lengthText.trim() ? parseInchInput(wall.lengthText) : null,
+            tapeConfirmed: wall.tapeConfirmed,
+          })),
+        } as unknown as { id: number; walls: never[] });
+      } catch {
+        /* local intake already saved */
+      }
+    }
+  }
 
   useEffect(() => {
     if (!projectData || projectData.project.id !== projectId) return;
@@ -516,8 +604,9 @@ function FlipProjectEditor({
           id: projectId,
           name: name.trim() || "My kitchen",
           ceilingHeightIn,
+          refaceMaterialId: intakeRef.current.refaceMaterialId,
           walls,
-        })) as unknown as FlipProjectView;
+        } as unknown as { id: number; name: string; ceilingHeightIn: number | null; walls: typeof walls })) as unknown as FlipProjectView;
       } catch (saveError) {
         const needsFallback = walls.some((wall) => flipWallPersistFallback(wall.kind, wall.label));
         if (!needsFallback || !isUnsupportedWallKindError(saveError)) throw saveError;
@@ -941,6 +1030,13 @@ function FlipProjectEditor({
               void applyKitchenShape(shape);
             }}
           />
+          <FlipProjectMaterialSettings
+            intake={intake}
+            onChange={(next) => {
+              onIntakeChange(next);
+              void persistRefaceMaterial(next.refaceMaterialId);
+            }}
+          />
         </CardContent>
       </Card>
 
@@ -1192,6 +1288,12 @@ function FlipProjectEditor({
           projectId={projectId}
           projectData={projectData}
           intake={intake}
+          onIntakeChange={(next) => {
+            onIntakeChange(next);
+            if (next.refaceMaterialId !== intake.refaceMaterialId) {
+              void persistRefaceMaterial(next.refaceMaterialId);
+            }
+          }}
           viewer={viewer}
           clientAngleByWall={clientAngleByWall}
           kitchenShape={resolvedShape}
@@ -1267,9 +1369,13 @@ export default function FlipMyKitchen() {
             accessTestLabel={access.testLabel}
             viewer={user}
             intake={intake}
+            onIntakeChange={updateIntake}
           />
         ) : (
-          <FlipProjectPicker onCreated={(id) => setLocation(`/flip-my-kitchen?project=${id}`)} />
+          <FlipProjectPicker
+            intake={intake}
+            onCreated={(id) => setLocation(`/flip-my-kitchen?project=${id}`)}
+          />
         )}
       </div>
     </div>
