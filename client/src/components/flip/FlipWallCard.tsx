@@ -53,6 +53,8 @@ export function FlipWallCard({
   detection = null,
   clientAngleShot = false,
   onClientAngleShot,
+  detecting = false,
+  detectWarning = null,
 }: {
   wall: FlipWallDraft;
   photo?: FlipPhotoSummary;
@@ -66,6 +68,8 @@ export function FlipWallCard({
   detection?: FlipAngleShotDetectionLike;
   clientAngleShot?: boolean;
   onClientAngleShot?: (angled: boolean) => void;
+  detecting?: boolean;
+  detectWarning?: string | null;
 }) {
   const cameraRef = useRef<HTMLInputElement>(null);
   const libraryRef = useRef<HTMLInputElement>(null);
@@ -224,6 +228,17 @@ export function FlipWallCard({
               <span className="text-xs font-semibold text-white">Uploading photo…</span>
             </div>
           )}
+          {!busy && detecting && (
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35"
+              data-testid="flip-wall-detecting"
+              role="status"
+              aria-live="polite"
+            >
+              <Spinner className="h-6 w-6 text-white" />
+              <span className="text-xs font-semibold text-white">Detecting layout...</span>
+            </div>
+          )}
         </div>
 
         {showAngleShotWarning && (
@@ -280,6 +295,16 @@ export function FlipWallCard({
 
         {uploadError && (
           <p role="alert" data-testid="flip-wall-upload-error" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">{uploadError}</p>
+        )}
+
+        {detectWarning && (
+          <p
+            role="status"
+            data-testid="flip-wall-detect-warning"
+            className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950"
+          >
+            {detectWarning}
+          </p>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
