@@ -1493,6 +1493,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!payload) return;
     const mapped = mapFlipHandoffToDesigner(payload);
     flipDesignerHandoffAppliedRef.current = true;
+    draftRestoredRef.current = true;
     setFlipDesignerHandoff(mapped);
     setRoom(mapped.room);
     setRoomType(mapped.roomType);
@@ -17498,7 +17499,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   // Restore once, after verification, unless we're loading a saved design.
   useEffect(() => {
     if (!verified || draftRestoredRef.current) return;
-    if (loadDesignId != null || bundleIdParam != null) {
+    if (loadDesignId != null || bundleIdParam != null || flipDesignerHandoffAppliedRef.current) {
       // An explicit saved-design/package load owns the canvas; skip draft restore but
       // allow future saves.
       draftRestoredRef.current = true;
