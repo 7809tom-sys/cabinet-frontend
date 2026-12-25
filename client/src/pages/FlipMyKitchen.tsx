@@ -1,0 +1,756 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  ChevronRight,
+  Lock,
+  Plus,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { getLoginUrl } from "@/const";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { FlipRoomSketch } from "@/components/flip/FlipRoomSketch";
+import { FlipTestBanner } from "@/components/flip/FlipTestBanner";
+import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/components/flip/FlipWallCard";
+import { trpc } from "@/lib/trpc";
+import type { PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
+import { handOffDesignerContact } from "@/lib/designerReloadHandoff";
+import {
+  flipRoomDimensionWalls,
+  formatInches,
+  parseInchInput,
+  type FlipWallKind,
+} from "@shared/flipMyKitchen";
+
+type FlipProjectSummary = {
+  id: number;
+  name: string;
+  status: "draft" | "ready" | "design_created";
+  isTest: boolean;
+  designId: number | null;
+  ceilingHeightIn: number | null;
+  updatedAt: string | Date;
+};
+
+type FlipServerWall = {
+  id: number;
+  label: string;
+  kind: FlipWallKind;
+  lengthIn: number | null;
+  tapeConfirmed: boolean;
+  photos: FlipPhotoSummary[];
+};
+
+type FlipProjectView = {
+  project: FlipProjectSummary;
+  walls: FlipServerWall[];
+  otherPhotos: FlipPhotoSummary[];
+};
+
+function wallToDraft(wall: {
+  id: number;
+  label: string;
+  kind: FlipWallKind;
+  lengthIn: number | null;
+  tapeConfirmed: boolean;
+}): FlipWallDraft {
+  return {
+    id: wall.id,
+    label: wall.label,
+    kind: wall.kind,
+    lengthText: wall.lengthIn != null ? formatInches(wall.lengthIn) : "",
+    tapeConfirmed: wall.tapeConfirmed,
+  };
+}
+
+function statusLabel(status: FlipProjectSummary["status"]): string {
+  if (status === "design_created") return "Opened in designer";
+  if (status === "ready") return "Ready";
+  return "In progress";
+}
+
+function friendlyDate(value: string | Date): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function LoadingPanel() {
+  return (
+    <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+      <Spinner className="h-6 w-6" />
+      Loading…
+    </div>
+  );
+}
+
+function UnavailablePanel() {
+  return (
+    <div className="container max-w-2xl py-20 text-center">
+      <h1 className="font-serif text-3xl font-bold">This page is not available</h1>
+      <p className="mt-3 text-sm text-muted-foreground">Flip My Kitchen is not open to this account right now.</p>
+      <Button asChild className="mt-6" variant="outline">
+        <Link href="/">Back to home</Link>
+      </Button>
+    </div>
+  );
+}
+
+function FlipHeader() {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">Flip My Kitchen</p>
+        <h1 className="mt-2 font-serif text-3xl font-bold sm:text-4xl">Measure your kitchen from photos.</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+          Photograph each wall, type in the tape measurements, and open the room in the designer.
+          Your photos stay private and their location data is removed before saving.
+        </p>
+      </div>
+      <Button asChild variant="outline">
+        <Link href="/">Back to home</Link>
+      </Button>
+    </div>
+  );
+}
+
+function FlipProjectPicker({ onCreated }: { onCreated: (id: number) => void }) {
+  const utils = trpc.useUtils();
+  const projects = trpc.flipMyKitchen.projects.list.useQuery(undefined, { retry: false });
+  const createProject = trpc.flipMyKitchen.projects.create.useMutation({
+    onSuccess: (result) => {
+      void utils.flipMyKitchen.projects.list.invalidate();
+      onCreated(result.id);
+    },
+    onError: (error) => toast.error(error.message || "Could not start a new Flip My Kitchen project."),
+  });
+
+  return (
+    <div className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-serif text-2xl">Start with the room you already have</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="space-y-3 text-sm leading-6 text-muted-foreground">
+            <p className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f4ead8] text-xs font-bold text-[#8b6427]">1</span>
+              Take one straight-on photo of each wall. Choose from your gallery or use the camera.
+            </p>
+            <p className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f4ead8] text-xs font-bold text-[#8b6427]">2</span>
+              Measure each wall with a tape measure and type the inches, including fractions such as 14 1/2.
+            </p>
+            <p className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f4ead8] text-xs font-bold text-[#8b6427]">3</span>
+              Check every number against its photo, then open the room in the existing designer.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-5 text-emerald-950">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <span>Photos are stored privately. GPS and other location metadata are removed before saving, and you can delete any photo.</span>
+          </div>
+          <Button
+            size="lg"
+            onClick={() => createProject.mutate({})}
+            disabled={createProject.isPending}
+            data-testid="flip-start-project"
+          >
+            {createProject.isPending ? <Spinner className="mr-2 h-4 w-4" /> : <Camera className="mr-2 h-4 w-4" />}
+            Start a new kitchen
+          </Button>
+          <p className="text-xs leading-5 text-muted-foreground">
+            Private test build: this step covers photos, tape measurements and the check screen. Door choices and pricing are not in this step.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-serif text-2xl">Your kitchens</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {projects.isLoading ? (
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <Spinner className="h-4 w-4" /> Loading…
+            </div>
+          ) : projects.error ? (
+            <p className="text-sm text-destructive">Could not load your kitchens: {projects.error.message}</p>
+          ) : !projects.data || projects.data.length === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground">No Flip My Kitchen projects yet.</p>
+          ) : (
+            projects.data.map((project) => (
+              <div key={project.id} className="rounded-lg border border-border p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{project.name}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {statusLabel(project.status)} · {friendlyDate(project.updatedAt)}
+                    </p>
+                  </div>
+                  {project.isTest && <Badge variant="outline" className="border-amber-400 text-amber-800">TEST</Badge>}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/flip-my-kitchen?project=${project.id}`}>Continue</Link>
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function FlipProjectEditor({
+  projectId,
+  accessTestLabel,
+  viewer,
+}: {
+  projectId: number;
+  accessTestLabel: boolean;
+  viewer: { email?: string | null; name?: string | null } | null;
+}) {
+  const setLocation = useLocation()[1];
+  const utils = trpc.useUtils();
+  const projectQuery = trpc.flipMyKitchen.projects.get.useQuery({ id: projectId }, { retry: false });
+  const saveMutation = trpc.flipMyKitchen.projects.save.useMutation();
+  const addWallMutation = trpc.flipMyKitchen.projects.addWall.useMutation();
+  const deleteWallMutation = trpc.flipMyKitchen.projects.deleteWall.useMutation();
+  const uploadPhotoMutation = trpc.flipMyKitchen.projects.uploadPhoto.useMutation();
+  const deletePhotoMutation = trpc.flipMyKitchen.projects.deletePhoto.useMutation();
+  const openDesignerMutation = trpc.flipMyKitchen.projects.openDesigner.useMutation();
+
+  const [drafts, setDrafts] = useState<FlipWallDraft[]>([]);
+  const [name, setName] = useState("");
+  const [ceilingText, setCeilingText] = useState("");
+  const [stage, setStage] = useState<"capture" | "check">("capture");
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const loadedProjectRef = useRef<number | null>(null);
+
+  const projectData = projectQuery.data as unknown as FlipProjectView | undefined;
+
+  useEffect(() => {
+    if (!projectData || projectData.project.id !== projectId) return;
+    if (loadedProjectRef.current === projectId) return;
+    loadedProjectRef.current = projectId;
+    setDrafts(projectData.walls.map(wallToDraft));
+    setName(projectData.project.name);
+    setCeilingText(projectData.project.ceilingHeightIn != null ? formatInches(projectData.project.ceilingHeightIn) : "");
+    setStage("capture");
+    setError(null);
+  }, [projectData, projectId]);
+
+  const photoByWall = useMemo(() => {
+    const map = new Map<number, FlipPhotoSummary>();
+    for (const wall of projectData?.walls ?? []) {
+      if (wall.photos[0]) map.set(wall.id, wall.photos[0]);
+    }
+    return map;
+  }, [projectData]);
+
+  const parsedById = useMemo(() => {
+    const map = new Map<number, number | null>();
+    for (const wall of drafts) {
+      const text = wall.lengthText.trim();
+      map.set(wall.id, text ? parseInchInput(text) : null);
+    }
+    return map;
+  }, [drafts]);
+
+  const needsAttention = (wall: FlipWallDraft) => {
+    const length = parsedById.get(wall.id);
+    return !photoByWall.has(wall.id) || length == null || length <= 0 || !wall.tapeConfirmed;
+  };
+
+  const checkDrafts = useMemo(
+    () => [...drafts].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a))),
+    [drafts, photoByWall, parsedById],
+  );
+
+  const dimensionWalls = useMemo(() => flipRoomDimensionWalls(drafts), [drafts]);
+  const width = dimensionWalls.widthWall ? parsedById.get(dimensionWalls.widthWall.id) ?? null : null;
+  const depth = dimensionWalls.depthWall ? parsedById.get(dimensionWalls.depthWall.id) ?? null : null;
+  const missingPhotoWalls = drafts.filter((wall) => !photoByWall.has(wall.id));
+  const missingTapeWalls = drafts.filter((wall) => {
+    const length = parsedById.get(wall.id);
+    return length == null || length <= 0 || !wall.tapeConfirmed;
+  });
+  const canOpen =
+    drafts.length >= 2 &&
+    missingPhotoWalls.length === 0 &&
+    missingTapeWalls.length === 0 &&
+    width != null &&
+    width > 0 &&
+    depth != null &&
+    depth > 0;
+
+  const mismatchWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    const compare = (aKind: FlipWallKind, bKind: FlipWallKind, aLabel: string, bLabel: string) => {
+      const a = drafts.find((wall) => wall.kind === aKind);
+      const b = drafts.find((wall) => wall.kind === bKind);
+      const aLength = a ? parsedById.get(a.id) ?? null : null;
+      const bLength = b ? parsedById.get(b.id) ?? null : null;
+      if (aLength == null || bLength == null || aLength <= 0 || bLength <= 0) return;
+      const diff = Math.abs(aLength - bLength);
+      if (diff <= Math.max(1, Math.max(aLength, bLength) * 0.03)) return;
+      warnings.push(
+        `${aLabel} is ${formatInches(aLength)}" and ${bLabel} is ${formatInches(bLength)}". Check both numbers if this is a rectangular room.`,
+      );
+    };
+    compare("back", "front", "Back wall", "Front wall");
+    compare("left", "right", "Left wall", "Right wall");
+    return warnings;
+  }, [drafts, parsedById]);
+
+  async function refreshProject() {
+    await utils.flipMyKitchen.projects.get.invalidate({ id: projectId });
+    await utils.flipMyKitchen.projects.list.invalidate();
+  }
+
+  function patchWall(wallId: number, patch: Partial<FlipWallDraft>) {
+    setError(null);
+    setDrafts((current) => current.map((wall) => (wall.id === wallId ? { ...wall, ...patch } : wall)));
+  }
+
+  async function saveDrafts(): Promise<boolean> {
+    try {
+      const walls = drafts.map((wall) => {
+        const label = wall.label.trim() || "Wall";
+        const text = wall.lengthText.trim();
+        const lengthIn = text ? parseInchInput(text) : null;
+        if (text && (lengthIn == null || lengthIn <= 0)) {
+          throw new Error(`${label}: enter inches, for example 70 1/4.`);
+        }
+        if (wall.tapeConfirmed && lengthIn == null) {
+          throw new Error(`${label}: enter a tape measurement before checking it.`);
+        }
+        return {
+          id: wall.id,
+          label,
+          kind: wall.kind,
+          lengthIn,
+          tapeConfirmed: wall.tapeConfirmed,
+        };
+      });
+      const ceilingTrim = ceilingText.trim();
+      const ceilingHeightIn = ceilingTrim ? parseInchInput(ceilingTrim) : null;
+      if (ceilingTrim && (ceilingHeightIn == null || ceilingHeightIn <= 0)) {
+        throw new Error("Enter the ceiling height in inches, or leave it blank.");
+      }
+      const saved = (await saveMutation.mutateAsync({
+        id: projectId,
+        name: name.trim() || "My kitchen",
+        ceilingHeightIn,
+        walls,
+      })) as unknown as FlipProjectView;
+      setDrafts(saved.walls.map(wallToDraft));
+      setName(saved.project.name);
+      setCeilingText(saved.project.ceilingHeightIn != null ? formatInches(saved.project.ceilingHeightIn) : "");
+      setError(null);
+      void refreshProject();
+      return true;
+    } catch (saveError) {
+      const message = saveError instanceof Error ? saveError.message : "The measurements could not be saved.";
+      setError(message);
+      toast.error(message);
+      return false;
+    }
+  }
+
+  async function goToCheck() {
+    if (await saveDrafts()) setStage("check");
+  }
+
+  async function addWall() {
+    try {
+      const wall = await addWallMutation.mutateAsync({ projectId });
+      setDrafts((current) => [
+        ...current,
+        wallToDraft({ ...wall, lengthIn: wall.lengthIn ?? null, tapeConfirmed: wall.tapeConfirmed ?? false }),
+      ]);
+      setError(null);
+      void refreshProject();
+    } catch (addError) {
+      toast.error(addError instanceof Error ? addError.message : "The wall could not be added.");
+    }
+  }
+
+  async function deleteWall(wall: FlipWallDraft) {
+    if (drafts.length <= 1) {
+      toast.error("Keep at least one wall.");
+      return;
+    }
+    if (!window.confirm(`Delete ${wall.label || "this wall"} and its photo?`)) return;
+    try {
+      await deleteWallMutation.mutateAsync({ projectId, wallId: wall.id });
+      setDrafts((current) => current.filter((item) => item.id !== wall.id));
+      setError(null);
+      void refreshProject();
+    } catch (deleteError) {
+      toast.error(deleteError instanceof Error ? deleteError.message : "The wall could not be deleted.");
+    }
+  }
+
+  async function uploadPhoto(wallId: number, prepared: PreparedFlipPhoto) {
+    await uploadPhotoMutation.mutateAsync({
+      projectId,
+      wallId,
+      mimeType: prepared.mimeType,
+      fileBase64: prepared.fileBase64,
+    });
+    await refreshProject();
+  }
+
+  async function deletePhoto(photoId: number) {
+    await deletePhotoMutation.mutateAsync({ photoId });
+    await refreshProject();
+  }
+
+  async function openDesigner() {
+    if (!canOpen) {
+      const message = !missingPhotoWalls.length && !missingTapeWalls.length
+        ? "Enter a back-wall length and a side-wall length before opening the designer."
+        : "Add every photo and tape-confirmed wall measurement before opening the designer.";
+      setError(message);
+      toast.error(message);
+      return;
+    }
+    setOpening(true);
+    try {
+      if (!(await saveDrafts())) return;
+      const result = await openDesignerMutation.mutateAsync({ projectId });
+      if (result.isTest && viewer?.email) {
+        // A test design must not create a live designer lead. The one-shot
+        // handoff opens the existing Designer past the email form; the server
+        // also skips CRM linking for a test design save.
+        handOffDesignerContact({ email: viewer.email, name: viewer.name ?? undefined });
+      }
+      setLocation(`/design?load=${result.designId}${result.isTest ? "&flipTest=1" : ""}`);
+    } catch (openError) {
+      toast.error(openError instanceof Error ? openError.message : "The designer could not be opened.");
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  if (projectQuery.isLoading && !projectData) return <LoadingPanel />;
+  if (projectQuery.error || !projectData) {
+    return (
+      <Card className="mt-8">
+        <CardContent className="space-y-4 p-6">
+          <p className="font-semibold">This Flip My Kitchen project could not be opened.</p>
+          <p className="text-sm text-muted-foreground">
+            {projectQuery.error?.message ?? "It may not exist, or it may belong to another account."}
+          </p>
+          <Button asChild variant="outline">
+            <Link href="/flip-my-kitchen">Back to your kitchens</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const showTestBanner = accessTestLabel || projectData.project.isTest;
+  const status = projectData.project.status;
+
+  return (
+    <div className="mt-6 space-y-4">
+      {projectData.project.isTest && !accessTestLabel && <FlipTestBanner className="rounded-lg border" />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/flip-my-kitchen">
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              All flips
+            </Link>
+          </Button>
+          <Badge variant="outline">{statusLabel(status)}</Badge>
+          {showTestBanner && <Badge variant="outline" className="border-amber-400 text-amber-800">TEST</Badge>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={stage === "capture" ? "default" : "outline"}
+            onClick={() => setStage("capture")}
+          >
+            1. Photos &amp; measurements
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={stage === "check" ? "default" : "outline"}
+            onClick={goToCheck}
+            disabled={saveMutation.isPending}
+          >
+            2. Check
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="grid gap-4 p-4 md:grid-cols-2">
+          <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Kitchen name
+            <Input value={name} onChange={(event) => setName(event.target.value)} className="mt-1" maxLength={160} />
+          </label>
+          <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Ceiling height (optional, inches)
+            <Input
+              value={ceilingText}
+              onChange={(event) => setCeilingText(event.target.value)}
+              className="mt-1"
+              placeholder="e.g. 96"
+            />
+          </label>
+        </CardContent>
+      </Card>
+
+      <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-5 text-sky-950">
+        <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>
+          Your photos are private. We remove location data before saving and only you can open them. You can delete any photo at any time.
+          Do not include a payment card number or personal documents in a photo.
+        </span>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
+      {stage === "capture" ? (
+        <div>
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl font-bold">1. Photograph and measure each wall</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                Take one straight-on photo per wall. Measure the same wall with a tape measure and type the inches.
+                Check the box only after you have measured it.
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={addWall} disabled={drafts.length >= 12 || addWallMutation.isPending}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              Add wall
+            </Button>
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {drafts.map((wall) => {
+              const photo = photoByWall.get(wall.id);
+              return (
+                <FlipWallCard
+                  key={wall.id}
+                  wall={wall}
+                  photo={photo}
+                  onPatch={(patch) => patchWall(wall.id, patch)}
+                  onUpload={(prepared) => uploadPhoto(wall.id, prepared)}
+                  onDeletePhoto={photo ? () => deletePhoto(photo.id) : undefined}
+                  onDeleteWall={() => deleteWall(wall)}
+                  canDeleteWall={drafts.length > 1}
+                />
+              );
+            })}
+          </div>
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={saveDrafts} disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? <Spinner className="mr-2 h-4 w-4" /> : null}
+              Save draft
+            </Button>
+            <Button type="button" onClick={goToCheck} disabled={saveMutation.isPending}>
+              Check measurements
+              <ChevronRight className="ml-1.5 h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(310px,0.65fr)]">
+          <div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-2xl font-bold">2. Check every measurement</h2>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                  Compare each number with its photo. Unconfirmed walls are shown first. You can change any number or add or delete a wall.
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={addWall} disabled={drafts.length >= 12 || addWallMutation.isPending}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                Add wall
+              </Button>
+            </div>
+            {mismatchWarnings.length > 0 && (
+              <div className="mt-4 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                {mismatchWarnings.map((warning) => (
+                  <p key={warning}>{warning}</p>
+                ))}
+              </div>
+            )}
+            <div className="mt-4 grid gap-4 xl:grid-cols-2">
+              {checkDrafts.map((wall) => {
+                const photo = photoByWall.get(wall.id);
+                const attention = needsAttention(wall);
+                return (
+                  <FlipWallCard
+                    key={wall.id}
+                    wall={wall}
+                    photo={photo}
+                    onPatch={(patch) => patchWall(wall.id, patch)}
+                    onUpload={(prepared) => uploadPhoto(wall.id, prepared)}
+                    onDeletePhoto={photo ? () => deletePhoto(photo.id) : undefined}
+                    onDeleteWall={() => deleteWall(wall)}
+                    canDeleteWall={drafts.length > 1}
+                    attention={attention}
+                    showMeasurementOverlay
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-serif text-xl">Room outline</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <FlipRoomSketch widthIn={width} depthIn={depth} />
+                <p className="text-xs leading-5 text-muted-foreground">
+                  This test build opens a clean room using the back-wall width and side-wall depth. The full photo layout comes next.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-serif text-xl">Before you open the designer</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {missingPhotoWalls.length > 0 && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950">
+                    Add a photo for: {missingPhotoWalls.map((wall) => wall.label || "Wall").join(", ")}.
+                  </p>
+                )}
+                {missingTapeWalls.length > 0 && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950">
+                    Tape-measure and confirm: {missingTapeWalls.map((wall) => wall.label || "Wall").join(", ")}.
+                  </p>
+                )}
+                {canOpen ? (
+                  <p className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-2 text-xs leading-5 text-emerald-900">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    Every wall has a photo and a tape-confirmed measurement.
+                  </p>
+                ) : (
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    Finish the items above to unlock the designer.
+                  </p>
+                )}
+                {projectData.project.designId != null && (
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    This kitchen already has a designer layout. Opening it again uses that saved layout.
+                  </p>
+                )}
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={openDesigner}
+                    disabled={!canOpen || opening || saveMutation.isPending}
+                    data-testid="flip-open-designer"
+                  >
+                    {opening ? <Spinner className="mr-2 h-4 w-4" /> : <Camera className="mr-2 h-4 w-4" />}
+                    Open in designer
+                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Button>
+                  <Button type="button" variant="outline" onClick={saveDrafts} disabled={saveMutation.isPending}>
+                    {saveMutation.isPending ? <Spinner className="mr-2 h-4 w-4" /> : null}
+                    Save changes
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setStage("capture")}>
+                    Back to photos
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function FlipMyKitchen() {
+  const search = useSearch();
+  const setLocation = useLocation()[1];
+  const accessQuery = trpc.flipMyKitchen.access.useQuery(undefined, {
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+    retry: false,
+  });
+  const { user, loading: authLoading } = useAuth();
+  const access = accessQuery.data;
+
+  useEffect(() => {
+    if (!access || access.canUseFeature) return;
+    if (access.featureState === "off" || access.featureState === "test") {
+      setLocation("/");
+    }
+  }, [access, setLocation]);
+
+  const projectId = useMemo(() => {
+    const raw = new URLSearchParams(search).get("project");
+    const value = raw ? Number(raw) : NaN;
+    return Number.isInteger(value) && value > 0 ? value : null;
+  }, [search]);
+
+  if (accessQuery.isLoading || authLoading) return <LoadingPanel />;
+  if (accessQuery.error || !access) return <UnavailablePanel />;
+  if (!access.canUseFeature) return <LoadingPanel />;
+
+  if (!user) {
+    return (
+      <div className="container max-w-2xl py-20 text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">Flip My Kitchen</p>
+        <h1 className="mt-2 font-serif text-3xl font-bold">Sign in to start your kitchen</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Sign in so your photos and measurements stay private to your account.
+        </p>
+        <Button asChild className="mt-6" size="lg">
+          <a href={getLoginUrl()}>Sign in</a>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {access.testLabel && <FlipTestBanner />}
+      <div className="container max-w-6xl py-8">
+        <FlipHeader />
+        {projectId ? (
+          <FlipProjectEditor
+            projectId={projectId}
+            accessTestLabel={access.testLabel}
+            viewer={user}
+          />
+        ) : (
+          <FlipProjectPicker onCreated={(id) => setLocation(`/flip-my-kitchen?project=${id}`)} />
+        )}
+      </div>
+    </div>
+  );
+}

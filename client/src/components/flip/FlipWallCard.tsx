@@ -1,0 +1,255 @@
+import { useRef, useState } from "react";
+import { Camera, ImagePlus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { FlipPhoto } from "@/components/flip/FlipPhoto";
+import { prepareFlipPhotoUpload, type PreparedFlipPhoto } from "@/lib/flipPhotoUpload";
+import {
+  FLIP_WALL_KIND_LABELS,
+  FLIP_WALL_KINDS,
+  formatInches,
+  parseInchInput,
+  type FlipWallKind,
+} from "@shared/flipMyKitchen";
+
+export type FlipPhotoSummary = {
+  id: number;
+  wallId: number | null;
+  kind: "wall" | "wide" | "corner";
+  width: number;
+  height: number;
+};
+
+export type FlipWallDraft = {
+  id: number;
+  label: string;
+  kind: FlipWallKind;
+  lengthText: string;
+  tapeConfirmed: boolean;
+};
+
+export function FlipWallCard({
+  wall,
+  photo,
+  onPatch,
+  onUpload,
+  onDeletePhoto,
+  onDeleteWall,
+  canDeleteWall = false,
+  attention = false,
+  showMeasurementOverlay = false,
+}: {
+  wall: FlipWallDraft;
+  photo?: FlipPhotoSummary;
+  onPatch: (patch: Partial<FlipWallDraft>) => void;
+  onUpload: (photo: PreparedFlipPhoto) => Promise<void>;
+  onDeletePhoto?: () => Promise<void>;
+  onDeleteWall?: () => void;
+  canDeleteWall?: boolean;
+  attention?: boolean;
+  showMeasurementOverlay?: boolean;
+}) {
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const libraryRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const prepared = await prepareFlipPhotoUpload(file);
+      await onUpload(prepared);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "This photo could not be uploaded.");
+    } finally {
+      setBusy(false);
+      input.value = "";
+    }
+  }
+
+  async function handleDeletePhoto() {
+    if (!onDeletePhoto) return;
+    setBusy(true);
+    try {
+      await onDeletePhoto();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "This photo could not be deleted.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const length = wall.lengthText.trim();
+  const parsedLength = length ? parseInchInput(length) : null;
+
+  return (
+    <Card
+      className={`overflow-hidden ${attention ? "border-amber-400 ring-2 ring-amber-200" : ""}`}
+      data-testid={`flip-wall-${wall.id}`}
+    >
+      <CardContent className="space-y-4 p-4">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground" htmlFor={`flip-wall-label-${wall.id}`}>
+              Wall name
+            </label>
+            <Input
+              id={`flip-wall-label-${wall.id}`}
+              value={wall.label}
+              onChange={(event) => onPatch({ label: event.target.value })}
+              className="mt-1 h-9"
+            />
+          </div>
+          {onDeleteWall && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Delete ${wall.label || "wall"}`}
+              title={canDeleteWall ? "Delete this wall" : "Keep at least one wall"}
+              disabled={!canDeleteWall || busy}
+              onClick={onDeleteWall}
+              className="mt-5 text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+
+        <div className="relative overflow-hidden rounded-lg border bg-muted/40">
+          {photo ? (
+            <FlipPhoto photoId={photo.id} alt={`${wall.label} photo`} className="h-48 w-full object-cover" />
+          ) : (
+            <div className="flex h-48 flex-col items-center justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
+              <ImagePlus className="h-7 w-7" />
+              <span>No photo for this wall yet. Stand back and face it straight on.</span>
+            </div>
+          )}
+
+          {photo && (
+            <div className="pointer-events-none absolute left-2 top-2 rounded bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">
+              {wall.label || "Wall"}
+            </div>
+          )}
+          {photo && (
+            <div
+              className={`pointer-events-none absolute right-2 top-2 rounded px-2 py-1 text-[10px] font-bold tracking-wide ${
+                wall.tapeConfirmed ? "bg-emerald-600 text-white" : "bg-amber-500 text-amber-950"
+              }`}
+            >
+              {wall.tapeConfirmed ? "TAPE-CONFIRMED" : "ESTIMATE"}
+            </div>
+          )}
+
+          {photo && length && (showMeasurementOverlay || wall.tapeConfirmed) && (
+            <div className="pointer-events-none absolute inset-x-3 bottom-3">
+              <div className="flex items-center gap-2 text-white">
+                <span className="h-px flex-1 bg-white/85" />
+                <span className="rounded bg-black/70 px-2 py-0.5 text-xs font-semibold tabular-nums">
+                  {parsedLength != null ? formatInches(parsedLength) : length} in
+                </span>
+                <span className="h-px flex-1 bg-white/85" />
+              </div>
+            </div>
+          )}
+          {busy && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/35">
+              <Spinner className="h-6 w-6 text-white" />
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => cameraRef.current?.click()}>
+            <Camera className="mr-1.5 h-3.5 w-3.5" />
+            {photo ? "Retake" : "Take photo"}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => libraryRef.current?.click()}>
+            <ImagePlus className="mr-1.5 h-3.5 w-3.5" />
+            {photo ? "Replace from gallery" : "Choose photo"}
+          </Button>
+          {photo && onDeletePhoto && (
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={handleDeletePhoto} className="text-destructive">
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+              Delete photo
+            </Button>
+          )}
+          <input
+            ref={cameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handleFile}
+          />
+          <input
+            ref={libraryRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleFile}
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Wall role
+            <select
+              aria-label={`${wall.label || "Wall"} role`}
+              value={wall.kind}
+              onChange={(event) => onPatch({ kind: event.target.value as FlipWallKind })}
+              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm font-normal text-foreground"
+            >
+              {FLIP_WALL_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {FLIP_WALL_KIND_LABELS[kind]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Tape measurement (inches)
+            <Input
+              aria-label={`${wall.label || "Wall"} length in inches`}
+              value={wall.lengthText}
+              autoComplete="off"
+              placeholder="e.g. 70 1/4"
+              onChange={(event) => {
+                const value = event.target.value;
+                onPatch({
+                  lengthText: value,
+                  ...(value !== wall.lengthText ? { tapeConfirmed: false } : {}),
+                });
+              }}
+              className="mt-1 h-9"
+            />
+          </label>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-2 text-xs leading-5 text-muted-foreground">
+          <Checkbox
+            checked={wall.tapeConfirmed}
+            disabled={!wall.lengthText.trim()}
+            onCheckedChange={(checked) => onPatch({ tapeConfirmed: checked === true })}
+            className="mt-0.5"
+          />
+          <span>I measured this wall with a tape measure and checked this number.</span>
+        </label>
+
+        <div className="text-[11px] font-medium">
+          {wall.tapeConfirmed ? (
+            <span className="text-emerald-700">Tape-confirmed</span>
+          ) : (
+            <span className="text-amber-700">Estimate only — not tape-confirmed</span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

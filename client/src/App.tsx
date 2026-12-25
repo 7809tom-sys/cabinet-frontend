@@ -10,6 +10,7 @@ import { StorefrontSocialIcons } from "@/components/storefront/StorefrontSocialI
 import { StoreCornerMenu } from "@/components/storefront/StoreCornerMenu";
 import { GoogleAnalyticsTracker } from "@/components/GoogleAnalyticsTracker";
 import { DesignerErrorBoundary } from "@/components/design/DesignerErrorBoundary";
+import { FlipTestBanner } from "@/components/flip/FlipTestBanner";
 import { MultiUnitAccessGate } from "@/components/multiUnit/MultiUnitAccessGate";
 import { AffiliatePublishedFeature } from "@/components/affiliate/AffiliatePublishedFeature";
 import Home from "@/pages/Home";
@@ -82,6 +83,7 @@ const CatalogDensityPreview = lazy(() => import("@/pages/CatalogDensityPreview")
 const VendorClosetStudio = lazy(() => import("@/pages/VendorClosetStudio"));
 const PhotoToCart = lazy(() => import("@/pages/PhotoToCart"));
 const FixturePhotoToCart = lazy(() => import("@/pages/FixturePhotoToCart"));
+const FlipMyKitchen = lazy(() => import("@/pages/FlipMyKitchen"));
 const SignIn = lazy(() => import("@/pages/SignIn"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const AffiliateSetup = lazy(() => import("@/pages/AffiliateSetup"));
@@ -256,6 +258,7 @@ function DesignerRoute() {
   }, [designerAuthLoading, designerAuthUser]);
   const affiliateSlug = new URLSearchParams(search).get("affiliate")?.trim() || null;
   const multiUnitBuilderDesigner = Boolean(new URLSearchParams(search).get("multiUnitProject"));
+  const flipTestDesigner = new URLSearchParams(search).get("flipTest") === "1";
   if (!designerAdminChecked) return <PageLoader />;
   const designer = (
     <ErrorBoundary>
@@ -268,6 +271,7 @@ function DesignerRoute() {
   );
   const designerWorkspace = (
     <div className="flex h-full min-h-0 flex-1 flex-col">
+      {flipTestDesigner && <FlipTestBanner />}
       <div className="min-h-0 flex-1 overflow-hidden">{designer}</div>
     </div>
   );
@@ -817,6 +821,14 @@ export default function App() {
 
         <Route path="/design">
           <DesignerRoute />
+        </Route>
+
+        <Route path="/flip-my-kitchen">
+          <AppLayout>
+            <Suspense fallback={<PageLoader />}>
+              <FlipMyKitchen />
+            </Suspense>
+          </AppLayout>
         </Route>
 
         {/* The public Closet program is separate from the kitchen Designer.
