@@ -15,6 +15,16 @@ export function flipBlindSummary(rows: readonly Row[]) {
   return { right, total, percent: total ? (right / total) * 100 : 0, perfect: graded.filter((row) => row.perfect).length, graded: graded.length, failed: rows.filter((row) => row.error).length };
 }
 
+/** One picture from each of five kitchens, each from a different angle. */
+export function pickFlipBlindSample(pictures: readonly FlipBlindPictureInfo[], count = 5): FlipBlindPictureInfo[] {
+  const kitchens = Array.from(new Set(pictures.map((picture) => picture.kitchen)));
+  const step = Math.max(1, Math.floor(kitchens.length / count));
+  return Array.from({ length: Math.min(count, kitchens.length) }, (_, turn) => {
+    const shots = pictures.filter((picture) => picture.kitchen === kitchens[turn * step]);
+    return shots[turn % shots.length]!;
+  });
+}
+
 /** Runs the 50 unlabelled designer pictures through the site's own Gemini key, one at a time. */
 export function FlipBlindTestCard() {
   const api = useFlipAdminBenchmarkApi();
@@ -27,8 +37,7 @@ export function FlipBlindTestCard() {
   const stop = useRef(false);
   useEffect(() => () => { stop.current = true; }, []);
 
-  async function run(count: number) {
-    const list = (pictures.data ?? []).slice(0, count);
+  async function run(list: FlipBlindPictureInfo[]) {
     if (list.length === 0) return;
     stop.current = false;
     setRunning(true);
@@ -73,8 +82,8 @@ export function FlipBlindTestCard() {
           Give it the real back wall measurement
         </label>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={running || !pictures.data} onClick={() => void run(5)}>Try the first 5</Button>
-          <Button type="button" disabled={running || !pictures.data} onClick={() => void run(total)}>Run all {total}</Button>
+          <Button type="button" variant="outline" disabled={running || !pictures.data} onClick={() => void run(pickFlipBlindSample(pictures.data ?? []))}>Try 5 different kitchens</Button>
+          <Button type="button" disabled={running || !pictures.data} onClick={() => void run(pictures.data ?? [])}>Run all {total}</Button>
           {running ? <Button type="button" variant="outline" onClick={() => { stop.current = true; }}>Stop</Button> : null}
           {!running && rows.length > 0 ? (
             <Button type="button" variant="outline" onClick={() => void navigator.clipboard.writeText(report()).then(() => toast.success("Results copied."), () => toast.error("The results could not be copied."))}>Copy results</Button>
@@ -95,6 +104,12 @@ export function FlipBlindTestCard() {
                   <span className="font-medium">{row.index + 1}. {row.kitchen}, {row.shot}:</span>{" "}
                   {row.error ?? `${row.result!.right} of ${row.result!.total}${row.result!.extra ? `, ${row.result!.extra} invented` : ""}`}
                   {row.result && row.result.misses.length > 0 ? <span className="block text-xs">Missed: {row.result.misses.join("; ")}</span> : null}
+                  {row.result?.detail ? (
+                    <details className="mt-1 text-xs">
+                      <summary className="cursor-pointer">Show everything Gemini read</summary>
+                      <pre data-blind-detail={row.index} className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-all bg-white p-2 text-slate-900">{JSON.stringify(row.result.detail)}</pre>
+                    </details>
+                  ) : null}
                 </li>
               ))}
             </ul>
