@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { checkFlipDesign } from "@/lib/flipDesignCheck";
+import { placedCornerGeometryKind } from "@/lib/design";
 import { mapFlipHandoffToDesigner } from "@/lib/flipDesignerHandoff";
 import type { FlipDesignerHandoffPayload } from "@/lib/flipPhase3Quote";
 
@@ -33,6 +34,21 @@ export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayl
             const width = turned ? item.depth : item.width;
             const height = turned ? item.width : item.depth;
             const upper = item.placement === "wall";
+            if (!upper && placedCornerGeometryKind(item) === "l-shape" && item.depth === item.width) {
+              const size = item.width;
+              const leg = Math.min(24, size);
+              const turn = ((item.rotation % 360) + 360) % 360;
+              const points = [[0, 0], [size, 0], [size, leg], [leg, leg], [leg, size], [0, size]]
+                .map(([px, py]) => `${item.x + (turn === 90 || turn === 180 ? size - px! : px!)},${item.y + (turn === 180 || turn === 270 ? size - py! : py!)}`)
+                .join(" ");
+              return (
+                <g key={item.uid} data-corner={item.masterCode}>
+                  <title>{`${item.description} ${size} in on each wall`}</title>
+                  <polygon points={points} fill={FILL.base} stroke="#475569" strokeWidth={0.8} />
+                  <text x={item.x + (turn === 90 || turn === 180 ? size - 13 : 13)} y={item.y + (turn === 180 || turn === 270 ? size - 11 : 13)} textAnchor="middle" fontSize={6} fill="#0f172a">{item.masterCode}</text>
+                </g>
+              );
+            }
             return (
               <g key={item.uid}>
                 <title>{`${item.description} ${item.width} in`}</title>
