@@ -8,6 +8,7 @@ import {
 import {
   FLIP_PLACED_REASON,
   applyFlipHandoffToAutoDesignInput,
+  assignFlipHandoffWallSides,
   consumeFlipDesignerHandoff,
   flipAlongOffset,
   mapFlipHandoffToDesigner,
@@ -126,6 +127,91 @@ describe("flipDesignerHandoff placement mapping", () => {
     expect(flipAlongOffset({ side: "top", wallLengthIn: 144, leftIn: 12, widthIn: 24 })).toBe(12);
     expect(flipAlongOffset({ side: "bottom", wallLengthIn: 144, leftIn: 12, widthIn: 24 })).toBe(108);
     expect(flipAlongOffset({ side: "left", wallLengthIn: 120, leftIn: 10, widthIn: 30 })).toBe(80);
+  });
+
+  it("places cabinets from neutral kind other walls onto unused Designer sides", () => {
+    const otherWalls = [
+      {
+        id: 1,
+        label: "Wall 1",
+        kind: "other",
+        lengthIn: 144,
+        items: [{ kind: "base_cabinet", label: "Base 36", leftIn: 0, widthIn: 36, heightIn: 34.5, bottomIn: 0 }],
+      },
+      {
+        id: 2,
+        label: "Wall 2",
+        kind: "other",
+        lengthIn: 120,
+        items: [{ kind: "range", label: "Range", leftIn: 12, widthIn: 30, heightIn: 36, bottomIn: 0 }],
+      },
+      {
+        id: 3,
+        label: "Wall 3",
+        kind: "other",
+        lengthIn: 144,
+        items: [{ kind: "wall_cabinet", label: "Upper 30", leftIn: 0, widthIn: 30, heightIn: 30, bottomIn: 54 }],
+      },
+      {
+        id: 4,
+        label: "Wall 4",
+        kind: "other",
+        lengthIn: 120,
+        items: [{ kind: "refrigerator", label: "Fridge", leftIn: 0, widthIn: 36, heightIn: 70, bottomIn: 0 }],
+      },
+    ];
+    const payload = buildFlipDesignerHandoffPayload({
+      isAda: false,
+      mode: "reface",
+      roomType: "kitchen",
+      widthIn: 144,
+      depthIn: 120,
+      ceilingHeightIn: 96,
+      walls: otherWalls,
+    });
+    const sides = assignFlipHandoffWallSides(payload.walls);
+    expect([...sides.entries()]).toEqual([
+      [1, "top"],
+      [2, "right"],
+      [3, "bottom"],
+      [4, "left"],
+    ]);
+    const mapped = mapFlipHandoffToDesigner(payload);
+    expect(mapped.placed).toHaveLength(4);
+    expect(mapped.placed.find((item) => item.masterCode === "B36")).toMatchObject({ wallId: "top" });
+    expect(mapped.placed.find((item) => item.masterCode === "RANGE-30")).toMatchObject({ wallId: "right" });
+    expect(mapped.placed.find((item) => item.masterCode === "W30")).toMatchObject({ wallId: "bottom" });
+    expect(mapped.placed.find((item) => item.masterCode.startsWith("FRIDGE-"))).toMatchObject({ wallId: "left" });
+  });
+
+  it("keeps explicit back/right/front/left walls on their original Designer sides", () => {
+    const payload = buildFlipDesignerHandoffPayload({
+      isAda: false,
+      mode: "reface",
+      roomType: "kitchen",
+      widthIn: 144,
+      depthIn: 120,
+      ceilingHeightIn: 96,
+      walls: [
+        {
+          id: 1,
+          label: "Back wall",
+          kind: "back",
+          lengthIn: 144,
+          items: [{ kind: "base_cabinet", label: "Base 36", leftIn: 0, widthIn: 36, heightIn: 34.5, bottomIn: 0 }],
+        },
+        {
+          id: 2,
+          label: "Right wall",
+          kind: "right",
+          lengthIn: 120,
+          items: [{ kind: "range", label: "Range", leftIn: 0, widthIn: 30, heightIn: 36, bottomIn: 0 }],
+        },
+      ],
+    });
+    const mapped = mapFlipHandoffToDesigner(payload);
+    expect(mapped.placed.find((item) => item.masterCode === "B36")).toMatchObject({ wallId: "top" });
+    expect(mapped.placed.find((item) => item.masterCode === "RANGE-30")).toMatchObject({ wallId: "right" });
   });
 });
 

@@ -25,10 +25,12 @@ import {
   FLIP_STANDARD_BASE_HEIGHT_IN,
   type FlipDesignerHandoffPayload,
   type FlipDesignerMode,
+  type FlipDesignerWallPayload,
   type FlipLayoutItem,
   type FlipRoomType,
   dropStaleClampedEdgeDoorways,
 } from "@/lib/flipPhase3Quote";
+import { normalizeFlipWallKind } from "@shared/flipMyKitchen";
 
 export const FLIP_PLACED_REASON = "flip-my-kitchen";
 
@@ -50,6 +52,12 @@ const WALL_KIND_TO_SIDE: Record<string, WallSide> = {
   left: "left",
   right: "right",
 };
+
+/** Designer sides in the same walk order as a rectangular Flip kitchen. */
+const FLIP_DESIGNER_KIND_ORDER = ["back", "right", "front", "left"] as const;
+const FLIP_DESIGNER_SIDE_ORDER: WallSide[] = FLIP_DESIGNER_KIND_ORDER.map(
+  (kind) => WALL_KIND_TO_SIDE[kind]!,
+);
 
 const PLACEABLE_KINDS = new Set([
   "base_cabinet",
@@ -119,6 +127,54 @@ export function consumeFlipDesignerHandoff(
 export function flipWallSide(kind: string | null | undefined): WallSide | null {
   if (!kind) return null;
   return WALL_KIND_TO_SIDE[kind] ?? null;
+}
+
+function resolvedHandoffWallKind(wall: Pick<FlipDesignerWallPayload, "kind" | "label">): string {
+  return normalizeFlipWallKind(wall.kind, wall.label);
+}
+
+function wallIsActiveForHandoff(wall: FlipDesignerWallPayload): boolean {
+  if ((wall.items?.length ?? 0) > 0) return true;
+  return finitePositive(wall.lengthIn) != null;
+}
+
+/**
+ * Map Flip walls onto Designer sides. Explicit back/right/front/left kinds keep
+ * their current sides. Neutral `kind: "other"` walls take unused sides in
+ * back → right → front → left order, starting with the first active wall.
+ */
+export function assignFlipHandoffWallSides(
+  walls: readonly FlipDesignerWallPayload[],
+): Map<number, WallSide> {
+  const assigned = new Map<number, WallSide>();
+  const usedSides = new Set<WallSide>();
+
+  for (const wall of walls) {
+    const kind = resolvedHandoffWallKind(wall);
+    const side = flipWallSide(kind);
+    if (!side || usedSides.has(side)) continue;
+    assigned.set(wall.id, side);
+    usedSides.add(side);
+  }
+
+  const unusedSides = FLIP_DESIGNER_SIDE_ORDER.filter((side) => !usedSides.has(side));
+  const otherWalls = walls.filter((wall) => {
+    if (assigned.has(wall.id)) return false;
+    const kind = resolvedHandoffWallKind(wall);
+    return kind !== "island" && kind !== "peninsula" && flipWallSide(kind) == null;
+  });
+  const orderedOtherWalls = [
+    ...otherWalls.filter(wallIsActiveForHandoff),
+    ...otherWalls.filter((wall) => !wallIsActiveForHandoff(wall)),
+  ];
+
+  for (const wall of orderedOtherWalls) {
+    const side = unusedSides.shift();
+    if (!side) break;
+    assigned.set(wall.id, side);
+  }
+
+  return assigned;
 }
 
 export function flipAlongOffset(input: {
@@ -225,9 +281,10 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
   const openings: WallOpening[] = [];
   const sinks: SinkFixture[] = [];
   const isAda = payload.isAda === true;
+  const wallSides = assignFlipHandoffWallSides(payload.walls);
 
   for (const wall of payload.walls) {
-    const side = flipWallSide(wall.kind);
+    const side = wallSides.get(wall.id) ?? flipWallSide(wall.kind);
     if (!side) continue;
     const wallLength = finitePositive(wall.lengthIn) ?? (side === "top" || side === "bottom" ? room.width : room.depth);
     let cursor = 0;

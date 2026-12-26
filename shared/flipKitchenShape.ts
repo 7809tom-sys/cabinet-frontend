@@ -203,10 +203,17 @@ function connectedJoint(
   };
 }
 
+function parseFlipVisionCornerAngle(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const angle = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(angle) || angle <= 0) return null;
+  return angle;
+}
+
 /** Snap a vision-reported corner to the Flip joint angles the UI can store. */
 export function snapFlipVisionCornerAngle(value: unknown): 45 | 90 | 135 | null {
-  const angle = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(angle)) return null;
+  const angle = parseFlipVisionCornerAngle(value);
+  if (angle == null) return null;
   const candidates: Array<45 | 90 | 135> = [45, 90, 135];
   let best: 45 | 90 | 135 = 90;
   let bestDelta = Number.POSITIVE_INFINITY;
@@ -220,22 +227,35 @@ export function snapFlipVisionCornerAngle(value: unknown): 45 | 90 | 135 | null 
   return best;
 }
 
+function wallLabelKey(label: string | null | undefined): string {
+  return (label ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function wallNumberFromLabel(label: string): string | null {
+  const match = label.match(/\bwall\s+(\d+)\b/);
+  return match?.[1] ?? null;
+}
+
 function matchAdjacentWall(
   from: FlipShapeWall,
   adjacent: FlipVisionAdjacentWallHint,
   walls: readonly FlipShapeWall[],
   ordered: readonly FlipShapeWall[],
 ): FlipShapeWall | null {
-  const label = adjacent.label?.trim().toLowerCase();
+  const others = walls.filter((wall) => wall.id !== from.id && !isFlipIslandWall(wall));
+  const label = wallLabelKey(adjacent.label);
   if (label) {
-    const byLabel = walls.find(
-      (wall) => wall.id !== from.id && wall.label.trim().toLowerCase() === label,
-    );
+    const byLabel = others.find((wall) => wallLabelKey(wall.label) === label);
     if (byLabel) return byLabel;
+    const hintedNumber = wallNumberFromLabel(label);
+    if (hintedNumber) {
+      const byNumber = others.find((wall) => wallNumberFromLabel(wallLabelKey(wall.label)) === hintedNumber);
+      if (byNumber) return byNumber;
+    }
   }
   const side = adjacent.side?.trim().toLowerCase();
   if (side === "left" || side === "right") {
-    const byKind = walls.find((wall) => wall.id !== from.id && wallKind(wall) === side);
+    const byKind = others.find((wall) => wallKind(wall) === side);
     if (byKind) return byKind;
     const index = ordered.findIndex((wall) => wall.id === from.id);
     if (index >= 0) {
@@ -243,6 +263,9 @@ function matchAdjacentWall(
       if (neighbor) return neighbor;
     }
   }
+  // Descriptive vision labels such as "Wall with range" do not equal "Wall 1".
+  // An L-shaped kitchen still has a single adjacent perimeter wall.
+  if (others.length === 1) return others[0] ?? null;
   return null;
 }
 
@@ -262,15 +285,19 @@ function applyVisionCornerHints(
     let appliedAdjacent = false;
 
     for (const adjacent of adjacentWalls) {
-      const angle = snapFlipVisionCornerAngle(adjacent.cornerAngleDeg) ?? snapFlipVisionCornerAngle(hint.cornerAngleDeg);
+      const angle =
+        snapFlipVisionCornerAngle(adjacent.cornerAngleDeg) ?? snapFlipVisionCornerAngle(hint.cornerAngleDeg);
       const target = matchAdjacentWall(from, adjacent, walls, ordered);
-      if (!target || angle == null) continue;
+      if (!target) continue;
       appliedAdjacent = true;
       const side = adjacent.side?.trim().toLowerCase();
       const fromEnd: "left" | "right" = side === "left" ? "left" : "right";
       const toEnd: "left" | "right" = fromEnd === "right" ? "left" : "right";
       const existing = next.find((joint) => joint.fromWallId === from.id);
-      const patched = connectedJoint(from.id, target.id, angle, fromEnd, toEnd);
+      // Missing/unmatched angles keep the inferred 90° default instead of
+      // snapping a null reading onto 45°.
+      const nextAngle = angle ?? (existing && existing.angle !== "standalone" ? existing.angle : 90);
+      const patched = connectedJoint(from.id, target.id, nextAngle, fromEnd, toEnd);
       if (existing) {
         existing.fromEnd = patched.fromEnd;
         existing.toWallId = patched.toWallId;
