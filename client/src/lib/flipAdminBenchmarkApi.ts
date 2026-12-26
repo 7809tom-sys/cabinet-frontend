@@ -41,6 +41,8 @@ export type FlipBlindPictureResult = FlipBlindPictureInfo & {
   misses: string[];
   perfect: boolean;
   promptVersion: string;
+  /** What Gemini answered before clean-up, and what Flip made of it. */
+  detail?: unknown;
 };
 
 export type FlipAdminBenchmarkApi = {
