@@ -1,7 +1,7 @@
 /**
  * Flip My Kitchen pricing config shared with cabinet-backend.
  *
- * Live `flipMyKitchen.getPricingConfig` values win when the Innovation (Eagle)
+ * Live `flipMyKitchen.projects.getPricingConfig` values win when the Innovation (Eagle)
  * supplier record includes door materials. Until that backend catalog is
  * deployed, the frontend falls back to FLIP_DEFAULT_REFACE_MATERIALS so the
  * intake dropdown and Reface sq-ft quote never go blank.

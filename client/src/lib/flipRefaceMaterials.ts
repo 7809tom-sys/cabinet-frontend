@@ -1,7 +1,7 @@
 /**
  * Live Innovation (Eagle) door materials for Flip My Kitchen.
  *
- * Pulls `flipMyKitchen.getPricingConfig` when that procedure exists, then
+ * Pulls `flipMyKitchen.projects.getPricingConfig` when that procedure exists, then
  * falls back to the shared default catalog so intake never breaks while the
  * backend catalog is still deploying.
  */
@@ -46,7 +46,11 @@ export function useFlipRefaceMaterials(): {
   supplierName: string;
 } {
   const pricingApi = useFlipPhase3PricingApi();
-  const liveProcedure = pricingApi.getPricingConfig ?? pricingApi.admin?.pricingConfig ?? missingPricingQuery;
+  const liveProcedure =
+    pricingApi.projects?.getPricingConfig ??
+    pricingApi.getPricingConfig ??
+    pricingApi.admin?.pricingConfig ??
+    missingPricingQuery;
   const live = liveProcedure.useQuery(undefined, { retry: false });
   const [localConfig, setLocalConfig] = useState(() => readFlipPhase3PricingConfig());
 

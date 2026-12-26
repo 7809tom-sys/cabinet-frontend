@@ -138,6 +138,44 @@ describe("Flip wall-to-wall corner joints", () => {
     expect(snapFlipVisionCornerAngle(47)).toBe(45);
     expect(snapFlipVisionCornerAngle(88)).toBe(90);
     expect(snapFlipVisionCornerAngle(140)).toBe(135);
+    expect(snapFlipVisionCornerAngle(null)).toBeNull();
+    expect(snapFlipVisionCornerAngle(undefined)).toBeNull();
+    expect(snapFlipVisionCornerAngle(Number.NaN)).toBeNull();
+    expect(snapFlipVisionCornerAngle(0)).toBeNull();
+    expect(snapFlipVisionCornerAngle(-12)).toBeNull();
+  });
+
+  it("keeps a 90° L corner when vision labels the adjacent wall descriptively", () => {
+    const walls = [wall(1, "other", "Wall 1"), wall(2, "other", "Wall 2")];
+    const joints = inferFlipWallJoints("l", walls, [
+      {
+        wallId: 2,
+        cornerAngleDeg: null,
+        adjacentWalls: [{ side: "left", cornerAngleDeg: 90, label: "Wall with range" }],
+      },
+    ]);
+    expect(joints.find((joint) => joint.fromWallId === 1)?.angle).toBe(90);
+    expect(joints.find((joint) => joint.fromWallId === 2)).toMatchObject({
+      toWallId: 1,
+      angle: 90,
+    });
+  });
+
+  it("does not overwrite a default 90° corner when a vision hint is missing or unmatched", () => {
+    const walls = [wall(1, "other", "Wall 1"), wall(2, "other", "Wall 2"), wall(3, "other", "Wall 3")];
+    expect(
+      inferFlipWallJoints("u", walls, [{ wallId: 1, cornerAngleDeg: null, adjacentWalls: [] }]).find(
+        (joint) => joint.fromWallId === 1,
+      )?.angle,
+    ).toBe(90);
+    expect(
+      inferFlipWallJoints("u", walls, [
+        {
+          wallId: 2,
+          adjacentWalls: [{ side: "up", cornerAngleDeg: null, label: "Wall with range" }],
+        },
+      ]).find((joint) => joint.fromWallId === 2)?.angle,
+    ).toBe(90);
   });
 
   it("reads adjacentWalls from a detectWall payload", () => {

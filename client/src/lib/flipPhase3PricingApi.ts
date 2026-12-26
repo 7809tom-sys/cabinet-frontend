@@ -1,8 +1,8 @@
 /**
  * Optional backend save for Flip Phase 3 admin margin / supplier settings.
  *
- * cabinet-backend may add `flipMyKitchen.admin.setPricingConfig` later. Until
- * that procedure exists, callers keep the localStorage fallback.
+ * Live pricing lives at `flipMyKitchen.projects.getPricingConfig`. Until that
+ * procedure is reachable, callers keep the localStorage fallback.
  */
 
 import { trpc } from "@/lib/trpc";
@@ -26,9 +26,15 @@ type PricingQuery = {
   ) => { data?: Partial<FlipPhase3PricingConfig> | Record<string, unknown>; error: ProcedureError | null };
 };
 
+export type FlipPhase3PricingProjectsApi = {
+  getPricingConfig?: PricingQuery;
+  updatePricingConfig?: PricingMutation;
+};
+
 export type FlipPhase3PricingApi = {
   getPricingConfig?: PricingQuery;
   updatePricingConfig?: PricingMutation;
+  projects?: FlipPhase3PricingProjectsApi;
   admin?: {
     setPricingConfig?: PricingMutation;
     pricingConfig?: PricingQuery;
@@ -45,6 +51,20 @@ export function isMissingFlipPricingProcedure(message: string | null | undefined
   );
 }
 
+/** Prefer the live nested projects procedure, then older top-level aliases. */
+export function resolveFlipPhase3PricingApi(
+  flipMyKitchen: FlipPhase3PricingApi | null | undefined,
+): FlipPhase3PricingApi {
+  const projects = flipMyKitchen?.projects;
+  return {
+    getPricingConfig: projects?.getPricingConfig ?? flipMyKitchen?.getPricingConfig,
+    updatePricingConfig: projects?.updatePricingConfig ?? flipMyKitchen?.updatePricingConfig,
+    projects,
+    admin: flipMyKitchen?.admin,
+  };
+}
+
 export function useFlipPhase3PricingApi(): FlipPhase3PricingApi {
-  return (trpc as unknown as { flipMyKitchen: FlipPhase3PricingApi }).flipMyKitchen;
+  const flipMyKitchen = (trpc as unknown as { flipMyKitchen?: FlipPhase3PricingApi }).flipMyKitchen;
+  return resolveFlipPhase3PricingApi(flipMyKitchen);
 }
