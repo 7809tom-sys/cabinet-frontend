@@ -7,12 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { FlipAngleShotBanner } from "@/components/flip/FlipAngleShotBanner";
 import { FlipPhoto } from "@/components/flip/FlipPhoto";
 import { FlipCameraModal, canUseInPageCamera } from "@/components/flip/FlipCameraModal";
 import {
-  detectFlipPhotoAngleShot,
-  detectionIndicatesAngleShot,
   FLIP_STRAIGHT_ON_SHOOTING_TIP,
   type FlipAngleShotDetectionLike,
 } from "@/lib/flipAngleShot";
@@ -54,8 +51,8 @@ export function FlipWallCard({
   canDeleteWall = false,
   attention = false,
   showMeasurementOverlay = false,
-  detection = null,
-  clientAngleShot = false,
+  detection: _detection = null,
+  clientAngleShot: _clientAngleShot = false,
   onClientAngleShot,
   detecting = false,
   detectWarning = null,
@@ -81,25 +78,17 @@ export function FlipWallCard({
   const [busy, setBusy] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [localAngleShot, setLocalAngleShot] = useState(false);
-  const showAngleShotWarning =
-    Boolean(photo) && (clientAngleShot || localAngleShot || detectionIndicatesAngleShot(detection));
+  const [, setLocalAngleShot] = useState(false);
 
   /** Shared by the gallery / native-camera file inputs and the in-page camera capture. */
   async function uploadSelectedFile(file: File) {
     setUploadError(null);
     setBusy(true);
     try {
-      let angled = false;
-      try {
-        angled = await detectFlipPhotoAngleShot(file);
-      } catch {
-        angled = false;
-      }
       const prepared = await prepareFlipPhotoUpload(file);
       await onUpload(prepared);
-      setLocalAngleShot(angled);
-      onClientAngleShot?.(angled);
+      setLocalAngleShot(false);
+      onClientAngleShot?.(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : "This photo could not be uploaded.";
       setUploadError(message);
@@ -243,7 +232,7 @@ export function FlipWallCard({
           ) : (
             <div className="flex h-48 flex-col items-center justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
               <ImagePlus className="h-7 w-7" />
-              <span>No photo for this wall yet. Stand back and face it straight on.</span>
+              <span>No photo for this wall yet. A wide or corner photo is fine.</span>
             </div>
           )}
 
@@ -291,10 +280,6 @@ export function FlipWallCard({
             </div>
           )}
         </div>
-
-        {showAngleShotWarning && (
-          <FlipAngleShotBanner onReupload={() => libraryRef.current?.click()} />
-        )}
 
         <p className="text-xs leading-5 text-muted-foreground" data-testid="flip-straight-on-tip">
           {FLIP_STRAIGHT_ON_SHOOTING_TIP}

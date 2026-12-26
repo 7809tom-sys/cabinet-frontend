@@ -6,14 +6,22 @@
  * path blocks upload, detection, or layout review.
  */
 
+/** Soft note only. Wide and corner photos are auto-sliced; this never blocks upload or detection. */
 export const FLIP_ANGLE_SHOT_WARNING =
-  "Angle shot cannot give accurate measurement — shoot straight-on for best results";
+  "This photo includes more than one wall or a corner. Flip can still read it.";
 
 export const FLIP_STRAIGHT_ON_SHOOTING_TIP =
-  "Shoot straight-on, centered on one wall, for the most accurate measurements.";
+  "A wide or corner photo is fine. Flip slices multi-wall shots automatically.";
 
 export const FLIP_ANGLE_SHOT_REUPLOAD_HINT =
-  "Re-upload a straight-on photo of this wall for accurate dimensions. You can still continue and inspect the detected layout.";
+  "You can keep this photo. Detection still runs, and you can replace it later if you want a closer shot of one wall.";
+
+/** Show the backend detection error as-is. Never replace a timeout with a straight-on hint. */
+export function flipDetectionFailureMessage(error: unknown, fallback = "The AI could not read this wall."): string {
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+  if (typeof error === "string" && error.trim()) return error.trim();
+  return fallback;
+}
 
 export type FlipAngleShotDetectionLike = {
   isAngleShot?: boolean | null;

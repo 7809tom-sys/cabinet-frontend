@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FLIP_ANGLE_SHOT_WARNING, FLIP_STRAIGHT_ON_SHOOTING_TIP } from "@/lib/flipAngleShot";
+import { FLIP_STRAIGHT_ON_SHOOTING_TIP } from "@/lib/flipAngleShot";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/trpc", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/lib/flipAngleShot", async () => {
   const actual = await vi.importActual<typeof import("@/lib/flipAngleShot")>("@/lib/flipAngleShot");
   return {
     ...actual,
-    detectFlipPhotoAngleShot: async () => false,
+    detectFlipPhotoAngleShot: async () => true,
   };
 });
 
@@ -23,7 +23,7 @@ import { FlipWallCard, type FlipWallDraft } from "./FlipWallCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const wall: FlipWallDraft = { id: 7, label: "Back wall", kind: "back", lengthText: "", tapeConfirmed: false };
+const wall: FlipWallDraft = { id: 7, label: "Wall 1", kind: "other", lengthText: "", tapeConfirmed: false };
 const photo = { id: 3, wallId: 7, kind: "wall" as const, width: 10, height: 10 };
 
 let container: HTMLDivElement;
@@ -55,42 +55,32 @@ async function renderCard(props: Partial<React.ComponentProps<typeof FlipWallCar
 }
 
 describe("FlipWallCard angle-shot warning", () => {
-  it("shows the shooting tip next to the photo uploader", async () => {
+  it("shows the wide-photo tip next to the photo uploader", async () => {
     await renderCard({ photo: undefined });
     expect(container.querySelector('[data-testid="flip-straight-on-tip"]')?.textContent).toBe(
       FLIP_STRAIGHT_ON_SHOOTING_TIP,
     );
   });
 
-  it("renders the exact warning copy when isAngleShot is true", async () => {
+  it("does not block a wide or angled detection with a straight-on penalty", async () => {
     await renderCard({ detection: { isAngleShot: true } });
-    const banner = container.querySelector('[data-testid="flip-angle-shot-warning"]');
-    expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain(FLIP_ANGLE_SHOT_WARNING);
-    expect(container.querySelector('[data-testid="flip-angle-shot-reupload"]')?.textContent).toContain(
-      "Re-upload a straight-on photo",
-    );
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
+    expect(container.textContent).not.toContain("shoot straight-on");
   });
 
-  it("renders the exact warning copy when angleWarning is present", async () => {
+  it("does not show a straight-on penalty when angleWarning is present", async () => {
     await renderCard({ detection: { angleWarning: "Angle shot" } });
-    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')?.textContent).toContain(
-      FLIP_ANGLE_SHOT_WARNING,
-    );
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
   });
 
-  it("renders the exact warning copy when warnings[] mentions Angle shot", async () => {
+  it("does not show a straight-on penalty when warnings[] mentions Angle shot", async () => {
     await renderCard({ detection: { warnings: ["Angle shot: camera is oblique"] } });
-    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')?.textContent).toContain(
-      FLIP_ANGLE_SHOT_WARNING,
-    );
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
   });
 
-  it("renders the warning when cameraAngle is angled", async () => {
+  it("does not show a straight-on penalty when cameraAngle is angled", async () => {
     await renderCard({ detection: { cameraAngle: "angled" } });
-    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')?.textContent).toContain(
-      FLIP_ANGLE_SHOT_WARNING,
-    );
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
   });
 
   it("stays hidden on straight-on detections", async () => {
@@ -98,5 +88,15 @@ describe("FlipWallCard angle-shot warning", () => {
       detection: { isAngleShot: false, cameraAngle: "straight", warnings: ["Low confidence on one filler"] },
     });
     expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
+  });
+
+  it("shows the backend timeout message on the wall card", async () => {
+    await renderCard({
+      detectWarning: "Wall 1: automatic detection failed. Vision request timed out after 25000ms. Use Detect on the Layout step to try again.",
+    });
+    expect(container.querySelector('[data-testid="flip-wall-detect-warning"]')?.textContent).toContain(
+      "Vision request timed out after 25000ms",
+    );
+    expect(container.textContent).not.toContain("shoot straight-on");
   });
 });

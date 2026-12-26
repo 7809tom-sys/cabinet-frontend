@@ -49,24 +49,30 @@ import {
   flipWallPersistPayload,
   flipWallRoleBadge,
   formatInches,
+  neutralizeFactoryFlipWalls,
+  nextUnusedFlipWallType,
   normalizeFlipWallKind,
   parseInchInput,
+  shouldNeutralizeFactoryFlipWalls,
   type FlipWallKind,
 } from "@shared/flipMyKitchen";
 import {
+  collectFlipVisionCornerHints,
   inferFlipKitchenShape,
   inferFlipWallJoints,
   mergeFlipWallJoints,
-  nextFlipWallForShape,
   resolveFlipKitchenShape,
   suggestedFlipWallsForShape,
   type FlipKitchenShape,
+  type FlipVisionCornerHint,
   type FlipWallJoint,
 } from "@shared/flipKitchenShape";
 import {
   readFlipKitchenShapeState,
+  rememberFlipVisionCornerHints,
   writeFlipKitchenShapeState,
 } from "@/lib/flipKitchenShapeStore";
+import { flipDetectionFailureMessage } from "@/lib/flipAngleShot";
 
 function wallToDraft(wall: {
   id: number;
@@ -221,7 +227,7 @@ function FlipProjectPicker({
           <div className="space-y-3 text-sm leading-6 text-muted-foreground">
             <p className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f4ead8] text-xs font-bold text-[#8b6427]">1</span>
-              Take one straight-on photo of each wall. Choose from your gallery or use the camera.
+              Photograph each wall. Wide or corner photos are fine — Flip slices multi-wall shots automatically.
             </p>
             <p className="flex gap-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f4ead8] text-xs font-bold text-[#8b6427]">2</span>
@@ -338,6 +344,7 @@ function FlipProjectEditor({
   const [pickedShape, setPickedShape] = useState<FlipKitchenShape | null>(null);
   const [wallJoints, setWallJoints] = useState<FlipWallJoint[]>([]);
   const [jointsCustomized, setJointsCustomized] = useState(false);
+  const [visionHints, setVisionHints] = useState<FlipVisionCornerHint[]>([]);
   const intakeRef = useRef(intake);
   intakeRef.current = intake;
   const uploadGenerationRef = useRef(new Map<number, number>());
@@ -376,13 +383,26 @@ function FlipProjectEditor({
     if (!projectData || projectData.project.id !== projectId) return;
     if (loadedProjectRef.current === projectId) return;
     loadedProjectRef.current = projectId;
-    setDrafts(projectData.walls.map(wallToDraft));
+    const loadedWalls = shouldNeutralizeFactoryFlipWalls(projectData.walls)
+      ? neutralizeFactoryFlipWalls(projectData.walls)
+      : projectData.walls;
+    const nextDrafts = loadedWalls.map(wallToDraft);
+    draftsRef.current = nextDrafts;
+    setDrafts(nextDrafts);
+    if (loadedWalls !== projectData.walls) {
+      for (const wall of loadedWalls) {
+        void persistWallIdentity(wall.id, { kind: "other", label: wall.label });
+      }
+    }
     setName(projectData.project.name);
     setCeilingText(projectData.project.ceilingHeightIn != null ? formatInches(projectData.project.ceilingHeightIn) : "");
     const storedShape = readFlipKitchenShapeState(projectId);
     setPickedShape(storedShape.shape);
     setWallJoints(storedShape.joints);
     setJointsCustomized(storedShape.jointsCustomized);
+    setVisionHints(
+      mergeLoadedVisionHints(projectId, projectData),
+    );
     setStage("capture");
     setError(null);
   }, [projectData, projectId]);
@@ -390,9 +410,24 @@ function FlipProjectEditor({
   const inferredShape = useMemo(() => inferFlipKitchenShape(drafts), [drafts]);
   const resolvedShape = resolveFlipKitchenShape(pickedShape, drafts);
   const resolvedJoints = useMemo(() => {
-    const inferred = inferFlipWallJoints(resolvedShape, drafts);
+    const inferred = inferFlipWallJoints(resolvedShape, drafts, visionHints);
     return mergeFlipWallJoints(drafts, inferred, wallJoints, jointsCustomized);
-  }, [drafts, resolvedShape, wallJoints, jointsCustomized]);
+  }, [drafts, resolvedShape, wallJoints, jointsCustomized, visionHints]);
+
+  function mergeLoadedVisionHints(id: number, data: FlipProjectView): FlipVisionCornerHint[] {
+    const fromProject = collectFlipVisionCornerHints({ walls: data.walls });
+    return rememberFlipVisionCornerHints(id, fromProject);
+  }
+
+  function rememberDetectionVision(wallId: number, result: FlipProjectView) {
+    const incoming = collectFlipVisionCornerHints({
+      walls: result.walls,
+      detectedWallId: wallId,
+      adjacentWalls: result.adjacentWalls,
+      cornerAngleDeg: result.cornerAngleDeg,
+    });
+    setVisionHints(rememberFlipVisionCornerHints(projectId, incoming));
+  }
 
   function persistShapeState(
     nextShape: FlipKitchenShape | null,
@@ -682,7 +717,7 @@ function FlipProjectEditor({
         break;
       }
     }
-    const inferred = inferFlipWallJoints(shape, draftsRef.current);
+    const inferred = inferFlipWallJoints(shape, draftsRef.current, visionHints);
     setWallJoints(inferred);
     setJointsCustomized(false);
     persistShapeState(shape, inferred, false);
@@ -695,7 +730,7 @@ function FlipProjectEditor({
   }
 
   async function addWall() {
-    const nextType = nextFlipWallForShape(resolvedShape, draftsRef.current);
+    const nextType = nextUnusedFlipWallType(draftsRef.current);
     const payload = flipWallPersistPayload(nextType.kind, nextType.label);
     const fallback = flipWallPersistFallback(nextType.kind, nextType.label);
     try {
@@ -823,10 +858,10 @@ function FlipProjectEditor({
     try {
       const result = await runDetectWall(wallId);
       mergeDetectedLengths(result);
+      rememberDetectionVision(wallId, result);
       await refreshProject();
     } catch (detectError) {
-      const detail =
-        detectError instanceof Error ? detectError.message : "The AI could not read this wall.";
+      const detail = flipDetectionFailureMessage(detectError);
       const warning = `${wallLabelFor(wallId)}: automatic detection failed. ${detail} Use Detect on the Layout step to try again.`;
       setDetectWarnings((current) => ({ ...current, [wallId]: warning }));
       toast.warning(warning);
@@ -1061,7 +1096,7 @@ function FlipProjectEditor({
             <div>
               <h2 className="font-serif text-2xl font-bold">1. Photograph and measure each wall</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                Take one straight-on photo per wall. Measure the same wall with a tape measure and type the inches.
+                Photograph each wall. Wide or corner photos are fine. Measure the same wall with a tape measure and type the inches.
                 Check the box only after you have measured it.
               </p>
             </div>
@@ -1302,6 +1337,9 @@ function FlipProjectEditor({
           onRefresh={refreshProject}
           onBusyChange={setLayoutBusy}
           onDirtyChange={setLayoutDirty}
+          onDetectionResult={(result, wallId) => {
+            rememberDetectionVision(wallId, result);
+          }}
         />
       )}
     </div>

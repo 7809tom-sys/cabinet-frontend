@@ -225,7 +225,7 @@ export function FlipCameraModal({
             />
             <div className="pointer-events-none absolute inset-6 rounded-lg border-2 border-dashed border-white/40" />
             <p className="pointer-events-none absolute inset-x-4 top-4 text-center text-sm font-medium text-white drop-shadow">
-              Stand back and face the wall straight on.
+              A wide or corner photo is fine. Include the wall you want measured.
             </p>
             {!ready && (
               <p className="pointer-events-none absolute inset-x-4 bottom-4 text-center text-xs text-white/70">Starting camera…</p>

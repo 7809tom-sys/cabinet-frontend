@@ -3,14 +3,18 @@ import {
   FLIP_WALL_KIND_LABELS,
   FLIP_WALL_TYPE_OPTIONS,
   clampFlipRefaceForFeature,
+  FLIP_DEFAULT_WALLS,
+  flipNeutralWallLabel,
   flipRoomDimensionWalls,
   flipWallPersistFallback,
   flipWallPersistPayload,
   formatInches,
+  neutralizeFactoryFlipWalls,
   nextUnusedFlipWallType,
   normalizeFlipWallKind,
   parseInchInput,
   resolveFlipAccess,
+  shouldNeutralizeFactoryFlipWalls,
 } from "./flipMyKitchen";
 
 describe("Flip My Kitchen switch access", () => {
@@ -115,33 +119,53 @@ describe("Flip My Kitchen wall types", () => {
     expect(FLIP_WALL_KIND_LABELS.peninsula).toBe("Peninsula");
   });
 
-  it("picks the next unused wall type in Back → Left → Right → Front Sink → Island order", () => {
-    expect(nextUnusedFlipWallType([])).toEqual({ kind: "back", label: "Back Wall" });
-    expect(nextUnusedFlipWallType([{ kind: "back", label: "Back Wall" }])).toEqual({
-      kind: "left",
-      label: "Left Wall",
+  it("starts new wall slots with neutral Wall N labels", () => {
+    expect(FLIP_DEFAULT_WALLS.map((wall) => wall.label)).toEqual(["Wall 1", "Wall 2", "Wall 3", "Wall 4"]);
+    expect(FLIP_DEFAULT_WALLS.every((wall) => wall.kind === "other")).toBe(true);
+    expect(flipNeutralWallLabel(1)).toBe("Wall 1");
+    expect(nextUnusedFlipWallType([])).toEqual({ kind: "other", label: "Wall 1" });
+    expect(nextUnusedFlipWallType([{ kind: "other", label: "Wall 1" }])).toEqual({
+      kind: "other",
+      label: "Wall 2",
     });
     expect(
       nextUnusedFlipWallType([
-        { kind: "back", label: "Back wall" },
-        { kind: "left", label: "Left wall" },
+        { kind: "other", label: "Wall 1" },
+        { kind: "other", label: "Wall 2" },
       ]),
-    ).toEqual({ kind: "right", label: "Right Wall" });
+    ).toEqual({ kind: "other", label: "Wall 3" });
+  });
+
+  it("neutralizes unused factory Back/Right/Front/Left slots and leaves saved projects alone", () => {
+    const factory = [
+      { kind: "back", label: "Back Wall", photos: [] },
+      { kind: "right", label: "Right Wall", photos: [] },
+      { kind: "front", label: "Front Sink Wall", photos: [] },
+      { kind: "left", label: "Left Wall", photos: [] },
+    ];
+    expect(shouldNeutralizeFactoryFlipWalls(factory)).toBe(true);
+    expect(neutralizeFactoryFlipWalls(factory).map((wall) => wall.label)).toEqual([
+      "Wall 1",
+      "Wall 2",
+      "Wall 3",
+      "Wall 4",
+    ]);
     expect(
-      nextUnusedFlipWallType([
-        { kind: "back" },
-        { kind: "left" },
-        { kind: "right" },
+      shouldNeutralizeFactoryFlipWalls([
+        { kind: "back", label: "Back Wall", photos: [{ id: 1 }] },
+        { kind: "right", label: "Right Wall", photos: [] },
+        { kind: "front", label: "Front Sink Wall", photos: [] },
+        { kind: "left", label: "Left Wall", photos: [] },
       ]),
-    ).toEqual({ kind: "front", label: "Front Sink Wall" });
+    ).toBe(false);
     expect(
-      nextUnusedFlipWallType([
-        { kind: "back" },
-        { kind: "left" },
-        { kind: "right" },
-        { kind: "front" },
+      shouldNeutralizeFactoryFlipWalls([
+        { kind: "other", label: "Wall 1", photos: [] },
+        { kind: "other", label: "Wall 2", photos: [] },
+        { kind: "other", label: "Wall 3", photos: [] },
+        { kind: "other", label: "Wall 4", photos: [] },
       ]),
-    ).toEqual({ kind: "island", label: "Island" });
+    ).toBe(false);
   });
 
   it("recovers Island from an older backend that stored kind other with the Island label", () => {

@@ -4,6 +4,7 @@ import {
   analyzeFlipPhotoAngleFromRgba,
   detectionIndicatesAngleShot,
   detectFlipPhotoAngleShot,
+  flipDetectionFailureMessage,
 } from "./flipAngleShot";
 
 function blankRgba(width: number, height: number, value = 255): Uint8ClampedArray {
@@ -53,10 +54,11 @@ function drawDiagonalLines(width: number, height: number, slope: number): Uint8C
 }
 
 describe("Flip angle-shot detection helpers", () => {
-  it("uses Tom's exact warning copy", () => {
+  it("uses a non-blocking wide-photo note instead of a straight-on penalty", () => {
     expect(FLIP_ANGLE_SHOT_WARNING).toBe(
-      "Angle shot cannot give accurate measurement — shoot straight-on for best results",
+      "This photo includes more than one wall or a corner. Flip can still read it.",
     );
+    expect(FLIP_ANGLE_SHOT_WARNING).not.toContain("shoot straight-on");
   });
 
   it("flags backend angle-shot signals and ignores straight-on detections", () => {
@@ -73,6 +75,15 @@ describe("Flip angle-shot detection helpers", () => {
     const height = 72;
     expect(analyzeFlipPhotoAngleFromRgba(drawHorizontalLines(width, height), width, height)).toBe(false);
     expect(analyzeFlipPhotoAngleFromRgba(drawDiagonalLines(width, height, 0.55), width, height)).toBe(true);
+  });
+
+  it("keeps backend timeout and error text instead of a straight-on hint", () => {
+    expect(flipDetectionFailureMessage(new Error("Vision request timed out after 25000ms"))).toBe(
+      "Vision request timed out after 25000ms",
+    );
+    expect(flipDetectionFailureMessage("The AI could not read this wall.")).toBe(
+      "The AI could not read this wall.",
+    );
   });
 
   it("never throws from the file-level perspective check", async () => {

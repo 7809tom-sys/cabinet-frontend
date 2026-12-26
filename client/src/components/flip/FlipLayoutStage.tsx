@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { trpc } from "@/lib/trpc";
-import { FlipAngleShotBanner } from "./FlipAngleShotBanner";
 import { FlipConfidenceBadge } from "./FlipConfidenceBadge";
 import { FlipDetectionPhoto } from "./FlipDetectionPhoto";
 import {
@@ -59,7 +58,7 @@ import {
   type FlipDesignerMode,
   type FlipPhase3Intake,
 } from "@/lib/flipPhase3Quote";
-import { detectionIndicatesAngleShot } from "@/lib/flipAngleShot";
+import { flipDetectionFailureMessage } from "@/lib/flipAngleShot";
 
 type DetectionProgress = {
   index: number;
@@ -139,6 +138,7 @@ export function FlipLayoutStage({
   onRefresh,
   onBusyChange,
   onDirtyChange,
+  onDetectionResult,
 }: {
   projectId: number;
   projectData: FlipProjectView;
@@ -157,6 +157,7 @@ export function FlipLayoutStage({
   onRefresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onDetectionResult?: (result: FlipProjectView, wallId: number) => void;
 }) {
   const setLocation = useLocation()[1];
   const detectWallMutation = trpc.flipMyKitchen.projects.detectWall.useMutation();
@@ -480,6 +481,7 @@ export function FlipLayoutStage({
               [wall.id]: detectedSuggestions,
             }));
           }
+          onDetectionResult?.(result, wall.id);
           if (detection?.status === "complete") {
             setItemsByWall((current) => ({
               ...current,
@@ -494,10 +496,7 @@ export function FlipLayoutStage({
           }
           await onRefresh();
         } catch (detectionError) {
-          const message =
-            detectionError instanceof Error
-              ? detectionError.message
-              : "The AI could not read this wall.";
+          const message = flipDetectionFailureMessage(detectionError);
           failures.push(`${wall.label}: ${message}`);
           await onRefresh().catch(() => undefined);
         }
@@ -540,10 +539,6 @@ export function FlipLayoutStage({
     walls.find((wall) => wall.id === selectedWallId) ?? walls[0] ?? null;
   const selectedWallHasPhoto = selectedWall != null && wallHasPhoto(selectedWall);
   const selectedDetection = selectedWall?.detection ?? null;
-  const selectedAngleShot =
-    Boolean(selectedWall) &&
-    (Boolean(selectedWall && clientAngleByWall?.[selectedWall.id]) ||
-      detectionIndicatesAngleShot(selectedDetection));
   const selectedItems = selectedWall ? wallDraftItems(selectedWall) : [];
   const selectedPreviewItems = useMemo(
     () => flipLayoutPreviewItems(selectedItems),
@@ -753,11 +748,11 @@ export function FlipLayoutStage({
                 AI layout detection
               </p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                One straight-on photo per wall gives the AI the best chance. It returns
-                wall corners and boxes; the server corrects the camera angle using your
-                tape-measured wall length before producing inches. If you know the
-                ceiling height, enter it in step 1; otherwise the AI estimate is shown
-                and used as the vertical scale.
+                Wide, corner, and multi-wall photos are fine. Flip slices those shots
+                into wall segments and stitches the layout. It returns wall corners
+                and boxes; the server uses your tape-measured wall length before
+                producing inches. If you know the ceiling height, enter it in step 1;
+                otherwise the AI estimate is shown and used as the vertical scale.
               </p>
             </div>
             {!allDetected && (
@@ -922,13 +917,11 @@ export function FlipLayoutStage({
               <p className="font-semibold">The last detection attempt failed.</p>
               <p>{selectedDetection.error}</p>
               <p className="mt-1">
-                The previous detected items are still below. Try a clearer, straight-on
-                photo if it keeps failing.
+                The previous detected items are still below. The message above is the
+                detection error from the server.
               </p>
             </div>
           )}
-
-          {selectedAngleShot && <FlipAngleShotBanner />}
 
           <Card>
             <CardHeader className="pb-2">
@@ -1236,12 +1229,11 @@ export function FlipLayoutStage({
       {selectedWall && selectedDetection?.status === "failed" && (
         <Card>
           <CardContent className="space-y-3 p-4">
-            {selectedAngleShot && <FlipAngleShotBanner />}
             <p className="flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4 text-rose-600" />
               {selectedWall.label} could not be detected
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground" data-testid="flip-detection-error">
               {selectedDetection.error ?? "The AI could not read this wall."}
             </p>
             <Button
@@ -1260,7 +1252,6 @@ export function FlipLayoutStage({
       {selectedWall && !selectedDetection && (
         <Card>
           <CardContent className="space-y-3 p-4">
-            {selectedAngleShot && <FlipAngleShotBanner />}
             <p className="font-semibold">{selectedWall.label} has not been detected yet</p>
             <p className="text-sm text-muted-foreground">
               {selectedWallHasPhoto

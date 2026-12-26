@@ -53,7 +53,16 @@ export const FLIP_WALL_TYPE_PROGRESSION: readonly FlipWallKind[] = [
   "other",
 ];
 
+/** Neutral labels for a new Flip project. Roles stay unassigned until the user or vision sets them. */
 export const FLIP_DEFAULT_WALLS: ReadonlyArray<{ label: string; kind: FlipWallKind }> = [
+  { label: "Wall 1", kind: "other" },
+  { label: "Wall 2", kind: "other" },
+  { label: "Wall 3", kind: "other" },
+  { label: "Wall 4", kind: "other" },
+];
+
+/** Older projects were created with Back / Right / Front / Left in slot order. */
+export const FLIP_LEGACY_FACTORY_WALLS: ReadonlyArray<{ label: string; kind: FlipWallKind }> = [
   { label: "Back Wall", kind: "back" },
   { label: "Right Wall", kind: "right" },
   { label: "Front Sink Wall", kind: "front" },
@@ -121,17 +130,66 @@ export function flipWallRoleBadge(kind: FlipWallKind, label?: string | null): st
   return FLIP_WALL_KIND_LABELS[kind];
 }
 
-/** Next unused wall type for a newly added elevation. */
+export function flipNeutralWallLabel(index: number): string {
+  const slot = Number.isFinite(index) && index > 0 ? Math.floor(index) : 1;
+  return `Wall ${slot}`;
+}
+
+function factoryLabelKey(label: string | null | undefined): string {
+  return (label ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function matchesFactoryWall(
+  wall: { kind: string; label?: string | null },
+  expected: { label: string; kind: FlipWallKind },
+): boolean {
+  const kind = normalizeFlipWallKind(wall.kind, wall.label);
+  const label = factoryLabelKey(wall.label);
+  if (expected.kind === "other") {
+    return kind === "other" && (label === factoryLabelKey(expected.label) || label === "");
+  }
+  if (kind !== expected.kind) return false;
+  if (expected.kind === "front") {
+    return label === "front wall" || label === "front sink wall" || label === "front";
+  }
+  if (expected.kind === "back") return label === "back wall" || label === "back";
+  if (expected.kind === "right") return label === "right wall" || label === "right";
+  if (expected.kind === "left") return label === "left wall" || label === "left";
+  return label === factoryLabelKey(expected.label);
+}
+
+/**
+ * True when a brand-new project still has unused factory slot labels and no
+ * photos. Saved projects that already photographed or renamed walls stay as-is.
+ */
+export function shouldNeutralizeFactoryFlipWalls(
+  walls: ReadonlyArray<{ kind: string; label?: string | null; photos?: readonly unknown[] | null }>,
+): boolean {
+  if (walls.length === 0) return false;
+  if (walls.some((wall) => (wall.photos?.length ?? 0) > 0)) return false;
+  const alreadyNeutral = walls.every((wall, index) =>
+    matchesFactoryWall(wall, { kind: "other", label: flipNeutralWallLabel(index + 1) }),
+  );
+  if (alreadyNeutral) return false;
+  if (walls.length !== FLIP_LEGACY_FACTORY_WALLS.length) return false;
+  return walls.every((wall, index) => matchesFactoryWall(wall, FLIP_LEGACY_FACTORY_WALLS[index]!));
+}
+
+export function neutralizeFactoryFlipWalls<T extends { kind: string; label: string }>(
+  walls: readonly T[],
+): T[] {
+  return walls.map((wall, index) => ({
+    ...wall,
+    kind: "other",
+    label: flipNeutralWallLabel(index + 1),
+  }));
+}
+
+/** Next unused wall type for a newly added elevation. Neutral until the user assigns a role. */
 export function nextUnusedFlipWallType(
   existing: ReadonlyArray<{ kind: string; label?: string | null }>,
 ): { kind: FlipWallKind; label: string } {
-  const used = new Set(
-    existing.map((wall) => normalizeFlipWallKind(wall.kind, wall.label)),
-  );
-  const kind =
-    FLIP_WALL_TYPE_PROGRESSION.find((candidate) => candidate !== "other" && !used.has(candidate)) ??
-    "other";
-  return { kind, label: defaultFlipWallLabel(kind) };
+  return { kind: "other", label: flipNeutralWallLabel(existing.length + 1) };
 }
 
 export type FlipWallPersistPayload = {
