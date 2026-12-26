@@ -38,6 +38,7 @@ import type { FlipKitchenShape, FlipWallJoint } from "@shared/flipKitchenShape";
 import { FlipWallElevation } from "./FlipWallElevation";
 import { FlipPhase3ComparePanel } from "./FlipPhase3ComparePanel";
 import { FlipBirdsEyeView } from "./FlipBirdsEyeView";
+import { FlipDoubleCheckList } from "./FlipDoubleCheckList";
 import { FlipDesignSuggestionsCard } from "./FlipDesignSuggestionsCard";
 import {
   applyFlipDesignSuggestion,
@@ -972,6 +973,13 @@ export function FlipLayoutStage({
           </Card>
 
           <FlipBirdsEyeView payload={designerPayload("reface")} />
+
+          <FlipDoubleCheckList
+            walls={walls.map((wall) => ({ id: wall.id, label: wall.label, items: wallDraftItems(wall) }))}
+            ceilingIn={displayCeiling}
+            disabled={busy}
+            onPatch={patchItem}
+          />
 
           <FlipDesignSuggestionsCard
             suggestions={selectedDesignSuggestions}

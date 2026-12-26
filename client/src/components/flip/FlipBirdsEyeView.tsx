@@ -3,9 +3,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { checkFlipDesign } from "@/lib/flipDesignCheck";
 import { placedCornerGeometryKind } from "@/lib/design";
 import { mapFlipHandoffToDesigner } from "@/lib/flipDesignerHandoff";
+import type { PlacedCabinet } from "@/lib/design";
 import type { FlipDesignerHandoffPayload } from "@/lib/flipPhase3Quote";
 
 const FILL: Record<string, string> = { base: "#e7c98f", tall: "#b98a4a", appliance: "#cbd5e1", wall: "none" };
+
+/** Uppers, hoods and wall microwaves hang above the counter, so they are drawn as outlines. */
+const hangsAbove = (item: PlacedCabinet) => item.placement === "wall" || /^(?:HOOD|MW)/.test(item.masterCode);
 
 /** Top-down plan of every wall, drawn from the same data the 3D designer receives. */
 export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayload }) {
@@ -14,7 +18,7 @@ export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayl
   const flags = checkFlipDesign(payload.walls);
   const pad = 16;
   const sideways = (side: unknown) => side === "left" || side === "right";
-  const ordered = [...placed].sort((a, b) => Number(a.placement === "wall") - Number(b.placement === "wall"));
+  const ordered = [...placed].sort((a, b) => Number(hangsAbove(a)) - Number(hangsAbove(b)));
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -33,7 +37,7 @@ export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayl
             const turned = sideways(item.wallId);
             const width = turned ? item.depth : item.width;
             const height = turned ? item.width : item.depth;
-            const upper = item.placement === "wall";
+            const upper = hangsAbove(item);
             if (!upper && placedCornerGeometryKind(item) === "l-shape" && item.depth === item.width) {
               const size = item.width;
               const leg = Math.min(24, size);
@@ -52,9 +56,9 @@ export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayl
             return (
               <g key={item.uid}>
                 <title>{`${item.description} ${item.width} in`}</title>
-                <rect x={item.x} y={item.y} width={width} height={height} fill={FILL[item.placement] ?? FILL.base} stroke={upper ? "#2563eb" : "#475569"} strokeWidth={0.8} strokeDasharray={upper ? "3 2" : undefined} />
+                <rect x={item.x} y={item.y} width={width} height={height} fill={upper ? "none" : FILL[item.placement] ?? FILL.base} stroke={upper ? "#2563eb" : "#475569"} strokeWidth={0.8} strokeDasharray={upper ? "3 2" : undefined} />
                 {!upper && item.width >= 9 && (
-                  <text x={item.x + width / 2} y={item.y + height / 2 + 2} textAnchor="middle" fontSize={item.width >= 18 ? 6 : 4} fill="#0f172a">
+                  <text x={item.x + width / 2 + (item.wallId === "right" ? -5 : item.wallId === "left" ? 5 : 0)} y={item.y + height / 2 + (turned ? 2 : item.wallId === "bottom" ? -3 : 7)} textAnchor="middle" fontSize={item.width >= 18 ? 5 : 4} fill="#0f172a">
                     {item.masterCode.split("-")[0]}
                   </text>
                 )}

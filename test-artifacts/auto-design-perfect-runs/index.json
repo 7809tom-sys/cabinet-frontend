@@ -70,20 +70,6 @@
     "file": "l-shape-540007.json"
   },
   {
-    "id": "l-shape-330014",
-    "section": "standard",
-    "seed": "standard-l-shape-330014",
-    "layout": "l-shape",
-    "styleId": 330014,
-    "styleName": "Shaker White",
-    "room": {
-      "width": 144,
-      "depth": 120
-    },
-    "corners": "lazy-susan:BER36",
-    "file": "l-shape-330014.json"
-  },
-  {
     "id": "u-shape-540005",
     "section": "standard",
     "seed": "standard-u-shape-540005",
@@ -94,7 +80,7 @@
       "width": 144,
       "depth": 120
     },
-    "corners": "none",
+    "corners": "lazy-susan:BER36",
     "file": "u-shape-540005.json"
   },
   {
@@ -108,22 +94,8 @@
       "width": 144,
       "depth": 120
     },
-    "corners": "none",
+    "corners": "lazy-susan:BER36",
     "file": "u-shape-540007.json"
-  },
-  {
-    "id": "u-shape-330014",
-    "section": "standard",
-    "seed": "standard-u-shape-330014",
-    "layout": "u-shape",
-    "styleId": 330014,
-    "styleName": "Shaker White",
-    "room": {
-      "width": 144,
-      "depth": 120
-    },
-    "corners": "none",
-    "file": "u-shape-330014.json"
   },
   {
     "id": "single-wall-540005",
@@ -154,20 +126,6 @@
     "file": "single-wall-540007.json"
   },
   {
-    "id": "single-wall-330014",
-    "section": "standard",
-    "seed": "standard-single-wall-330014",
-    "layout": "single-wall",
-    "styleId": 330014,
-    "styleName": "Shaker White",
-    "room": {
-      "width": 144,
-      "depth": 120
-    },
-    "corners": "none",
-    "file": "single-wall-330014.json"
-  },
-  {
     "id": "varied-0-galley-540029",
     "section": "varied",
     "seed": "81100",
@@ -180,20 +138,6 @@
     },
     "corners": "none",
     "file": "varied-0-galley-540029.json"
-  },
-  {
-    "id": "varied-1-l-shape-330020",
-    "section": "varied",
-    "seed": "81101",
-    "layout": "l-shape",
-    "styleId": 330020,
-    "styleName": "Shaker Black",
-    "room": {
-      "width": 120,
-      "depth": 144
-    },
-    "corners": "lazy-susan:BER36",
-    "file": "varied-1-l-shape-330020.json"
   },
   {
     "id": "varied-2-u-shape-510004",
@@ -224,20 +168,6 @@
     "file": "varied-3-single-wall-330002.json"
   },
   {
-    "id": "varied-4-galley-540005",
-    "section": "varied",
-    "seed": "81104",
-    "layout": "galley",
-    "styleId": 540005,
-    "styleName": "Luxe Classic LSA",
-    "room": {
-      "width": 144,
-      "depth": 120
-    },
-    "corners": "none",
-    "file": "varied-4-galley-540005.json"
-  },
-  {
     "id": "varied-6-u-shape-540007",
     "section": "varied",
     "seed": "81106",
@@ -248,7 +178,7 @@
       "width": 144,
       "depth": 120
     },
-    "corners": "none",
+    "corners": "lazy-susan:BER36",
     "file": "varied-6-u-shape-540007.json"
   },
   {
@@ -360,22 +290,8 @@
       "width": 144,
       "depth": 120
     },
-    "corners": "none",
-    "file": "pen-double-left-540007.json"
-  },
-  {
-    "id": "pen-double-right-330014",
-    "section": "peninsula",
-    "seed": "pen-double-shaker",
-    "layout": "l-shape",
-    "styleId": 330014,
-    "styleName": "Shaker White",
-    "room": {
-      "width": 144,
-      "depth": 120
-    },
     "corners": "lazy-susan:BER36",
-    "file": "pen-double-right-330014.json"
+    "file": "pen-double-left-540007.json"
   },
   {
     "id": "pen-varied-81120",
@@ -388,7 +304,7 @@
       "width": 168,
       "depth": 132
     },
-    "corners": "lazy-susan:BER36",
+    "corners": "lazy-susan:BER36, lazy-susan:BER36",
     "file": "pen-varied-81120.json"
   },
   {
@@ -402,7 +318,7 @@
       "width": 144,
       "depth": 120
     },
-    "corners": "none",
+    "corners": "lazy-susan:BER36",
     "file": "pen-varied-81121.json"
   },
   {
@@ -416,7 +332,7 @@
       "width": 192,
       "depth": 120
     },
-    "corners": "lazy-susan:BER36",
+    "corners": "none",
     "file": "pen-varied-81122.json"
   }
 ]
