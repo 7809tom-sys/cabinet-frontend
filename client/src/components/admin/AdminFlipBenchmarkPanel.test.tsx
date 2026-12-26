@@ -55,7 +55,9 @@ vi.mock("@/lib/flipAdminBenchmarkApi", () => ({
   FLIP_ADMIN_PRICE_COMPARE_INPUT: { limit: 25 },
   useFlipAdminBenchmarkApi: () => ({
     adminBenchmarkSummary: { useQuery: () => summaryState.current },
-    adminProjectPriceCompare: { useQuery: () => priceState.current },
+    adminBlindPictures: { useQuery: () => ({ data: [], error: null }) },
+      runAdminBlindPicture: { useMutation: () => ({ mutateAsync: vi.fn() }) },
+      adminProjectPriceCompare: { useQuery: () => priceState.current },
     runAdminBenchmark: {
       useMutation: (options: typeof mutationOptions.current) => {
         mutationOptions.current = options ?? null;

@@ -178,7 +178,8 @@ describe("flipDesignerHandoff placement mapping", () => {
     ]);
     const mapped = mapFlipHandoffToDesigner(payload);
     expect(mapped.placed).toHaveLength(4);
-    expect(mapped.placed.find((item) => item.masterCode === "B36")).toMatchObject({ wallId: "top" });
+    // A 36 in base in a clear corner is the corner cabinet.
+    expect(mapped.placed.find((item) => item.masterCode === "ERB36")).toMatchObject({ wallId: "top" });
     expect(mapped.placed.find((item) => item.masterCode === "RANGE-30")).toMatchObject({ wallId: "right" });
     expect(mapped.placed.find((item) => item.masterCode === "W30")).toMatchObject({ wallId: "bottom" });
     expect(mapped.placed.find((item) => item.masterCode.startsWith("FRIDGE-"))).toMatchObject({ wallId: "left" });

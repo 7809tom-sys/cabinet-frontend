@@ -10,12 +10,15 @@ import {
   makeSinkForCabinet,
   makeUid,
   wallPlacementAt,
+  wallRunCornerPlacement,
+  wallRunFrame,
   type PlacedCabinet,
   type RoomData,
   type SinkFixture,
   type WallOpening,
   type WallSide,
 } from "@/lib/design";
+import { applyFlipCornerRule, flipCornerClass, flipCornerCode } from "@/lib/flipCornerBase";
 import type { AutoDesignInputs } from "@/lib/autoDesignAutoBuild";
 import { emptyAutoDesignIntake } from "@/lib/autoDesignFifteenRules";
 import {
@@ -314,6 +317,17 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
   const isAda = payload.isAda === true;
   const wallSides = assignFlipHandoffWallSides(payload.walls);
 
+  const corneredItems = new Map(
+    applyFlipCornerRule(
+      payload.walls.flatMap((wall) => {
+        const side = wallSides.get(wall.id) ?? flipWallSide(wall.kind);
+        if (!side) return [];
+        const lengthIn = finitePositive(wall.lengthIn) ?? (side === "top" || side === "bottom" ? room.width : room.depth);
+        return [{ id: wall.id, side, lengthIn, items: dropStaleClampedEdgeDoorways(wall.items ?? [], lengthIn) }];
+      }),
+    ).map((wall) => [wall.id, wall.items]),
+  );
+
   for (const wall of payload.walls) {
     const side = wallSides.get(wall.id) ?? flipWallSide(wall.kind);
     if (!side) continue;
@@ -321,7 +335,7 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
     let cursor = 0;
     // Already-saved detections can still carry a partial edge doorway that was
     // clamped inward over the cabinets, so drop it here too.
-    const wallItems = healHairlineOverlaps(dropStaleClampedEdgeDoorways(wall.items ?? [], wallLength));
+    const wallItems = healHairlineOverlaps(corneredItems.get(wall.id) ?? []);
     // Tier 1: a cabinet or appliance is never placed across a door opening.
     const doorSpans: Array<{ start: number; width: number }> = [];
     {
@@ -373,10 +387,11 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
       const spot = wallPlacementAt(along, width, depth, side, room);
       const appliance = applianceCode(kind, width);
       const applianceDef = appliance ? APPLIANCES.find((entry) => entry.masterCode === appliance) : null;
+      const cornerKind = flipCornerClass(item);
       const placedItem: PlacedCabinet = {
         uid: makeUid(),
         cabinetId: 0,
-        masterCode: appliance ?? cabinetCode(kind, width),
+        masterCode: appliance ?? (cornerKind ? flipCornerCode(cornerKind, width) : cabinetCode(kind, width)),
         description: (item.label ?? "").trim() || applianceDef?.description || `${kind.replace(/_/g, " ")} ${width}"`,
         category: appliance ? "Appliance" : kind.includes("filler") ? "Filler" : kind === "end_panel" ? "Panel" : "Cabinet",
         subCategory: null,
@@ -404,6 +419,15 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
           : {}),
         ...(applianceRoleFor(kind) ? { applianceRole: applianceRoleFor(kind) } : {}),
       };
+      if (cornerKind && cornerKind !== "blind-corner") {
+        // An easy reach or lazy Susan is a square L body seated in the room corner.
+        const runLength = side === "top" || side === "bottom" ? room.width : room.depth;
+        const at = along <= 3 ? "start" : along + width >= runLength - 3 ? "end" : null;
+        const frame = at ? wallRunFrame(side, room) : null;
+        const body = { ...placedItem, depth: width };
+        const seat = at && frame ? wallRunCornerPlacement(body, frame, at, room) : null;
+        if (seat) Object.assign(placedItem, seat, { depth: width, cornerType: cornerKind });
+      }
       placed.push(placedItem);
       if (kind === "sink") {
         sinks.push(makeSinkForCabinet("single", placedItem, room, { width, depth: Math.min(depth, 22) }));

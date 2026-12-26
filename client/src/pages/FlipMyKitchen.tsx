@@ -44,6 +44,7 @@ import {
   type FlipPhase3Intake,
 } from "@/lib/flipPhase3Quote";
 import {
+  flipDesignerRoomSize,
   flipRoomDimensionWalls,
   flipWallPersistFallback,
   flipWallPersistPayload,
@@ -924,15 +925,15 @@ function FlipProjectEditor({
       if (detectedWalls.length > 0) {
         // Same session handoff Step 3 writes, so the detected cabinets load on
         // the first open; ?load keeps this design on refresh.
-        const dimensionWalls = flipRoomDimensionWalls(projectData?.walls ?? []);
+        const roomSize = flipDesignerRoomSize(projectData?.walls ?? []);
         writeFlipDesignerHandoff(
           buildFlipDesignerHandoffPayload({
             projectId,
             isAda: intake.isAda,
             mode: intake.projectGoal === "new_kitchen" ? "new_construction" : "reface",
             roomType: intake.roomType,
-            widthIn: dimensionWalls.widthWall?.lengthIn ?? null,
-            depthIn: dimensionWalls.depthWall?.lengthIn ?? null,
+            widthIn: roomSize.width,
+            depthIn: roomSize.depth,
             ceilingHeightIn: projectData?.project.ceilingHeightIn ?? null,
             walls: (projectData?.walls ?? []).map((wall) => ({
               id: wall.id,
