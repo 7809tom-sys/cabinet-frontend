@@ -1,0 +1,71 @@
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { checkFlipDesign } from "@/lib/flipDesignCheck";
+import { mapFlipHandoffToDesigner } from "@/lib/flipDesignerHandoff";
+import type { FlipDesignerHandoffPayload } from "@/lib/flipPhase3Quote";
+
+const FILL: Record<string, string> = { base: "#e7c98f", tall: "#b98a4a", appliance: "#cbd5e1", wall: "none" };
+
+/** Top-down plan of every wall, drawn from the same data the 3D designer receives. */
+export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayload }) {
+  const { room, placed, openings } = mapFlipHandoffToDesigner(payload);
+  if (placed.length === 0) return null;
+  const flags = checkFlipDesign(payload.walls);
+  const pad = 16;
+  const sideways = (side: unknown) => side === "left" || side === "right";
+  const ordered = [...placed].sort((a, b) => Number(a.placement === "wall") - Number(b.placement === "wall"));
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="font-serif text-lg">Bird&apos;s-eye view</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4 lg:grid-cols-2">
+        <svg
+          viewBox={`${-pad} ${-pad} ${room.width + pad * 2} ${room.depth + pad * 2}`}
+          role="img"
+          aria-label="Top-down view of the kitchen with its cabinets"
+          className="max-h-[420px] w-full"
+          data-testid="flip-birds-eye"
+        >
+          <rect x={0} y={0} width={room.width} height={room.depth} fill="#fffaf0" stroke="#1e293b" strokeWidth={2} />
+          {ordered.map((item) => {
+            const turned = sideways(item.wallId);
+            const width = turned ? item.depth : item.width;
+            const height = turned ? item.width : item.depth;
+            const upper = item.placement === "wall";
+            return (
+              <g key={item.uid}>
+                <title>{`${item.description} ${item.width} in`}</title>
+                <rect x={item.x} y={item.y} width={width} height={height} fill={FILL[item.placement] ?? FILL.base} stroke={upper ? "#2563eb" : "#475569"} strokeWidth={0.8} strokeDasharray={upper ? "3 2" : undefined} />
+                {!upper && item.width >= 9 && (
+                  <text x={item.x + width / 2} y={item.y + height / 2 + 2} textAnchor="middle" fontSize={item.width >= 18 ? 6 : 4} fill="#0f172a">
+                    {item.masterCode.split("-")[0]}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {openings.map((opening) => {
+            const turned = sideways(opening.side);
+            const x = opening.side === "right" ? room.width - 1.5 : opening.side === "left" ? -1.5 : opening.offset;
+            const y = opening.side === "bottom" ? room.depth - 1.5 : opening.side === "top" ? -1.5 : opening.offset;
+            return <rect key={opening.uid} x={x} y={y} width={turned ? 3 : opening.width} height={turned ? opening.width : 3} fill={opening.kind === "door" ? "#ffffff" : "#7dd3fc"} stroke="#1e293b" strokeWidth={0.6} />;
+          })}
+        </svg>
+        <div className="space-y-2 text-sm" data-testid="flip-design-check">
+          <p className="font-semibold">Design check</p>
+          {flags.length === 0 ? (
+            <p className="flex gap-2 text-muted-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />No problems found.</p>
+          ) : (
+            <ul className="space-y-2">
+              {flags.map((flag) => (
+                <li key={flag.id} className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" /><span><strong>{flag.wall}:</strong> {flag.message}</span></li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">Solid boxes sit on the floor. Dashed blue boxes are upper cabinets.</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

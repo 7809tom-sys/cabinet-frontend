@@ -16,7 +16,7 @@ import {
   type FlipFrontKind,
   type FlipItemKind,
 } from "@shared/flipLayout";
-import { flipRoomDimensionWalls, flipWallRoleBadge, formatInches, normalizeFlipWallKind, parseInchInput } from "@shared/flipMyKitchen";
+import { flipDesignerRoomSize, flipWallRoleBadge, formatInches, normalizeFlipWallKind, parseInchInput } from "@shared/flipMyKitchen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -37,6 +37,7 @@ import { FlipWallConnections } from "./FlipWallConnections";
 import type { FlipKitchenShape, FlipWallJoint } from "@shared/flipKitchenShape";
 import { FlipWallElevation } from "./FlipWallElevation";
 import { FlipPhase3ComparePanel } from "./FlipPhase3ComparePanel";
+import { FlipBirdsEyeView } from "./FlipBirdsEyeView";
 import { FlipDesignSuggestionsCard } from "./FlipDesignSuggestionsCard";
 import {
   applyFlipDesignSuggestion,
@@ -592,15 +593,15 @@ export function FlipLayoutStage({
     [allLayoutItems, intake.isAda, intake.roomType, intake.refaceMaterialId, projectData, viewer?.pricingTier],
   );
 
-  async function openEditableDesigner(mode: FlipDesignerMode) {
-    const dimensionWalls = flipRoomDimensionWalls(walls);
-    const payload = buildFlipDesignerHandoffPayload({
+  function designerPayload(mode: FlipDesignerMode) {
+    const roomSize = flipDesignerRoomSize(walls);
+    return buildFlipDesignerHandoffPayload({
       projectId,
       isAda: intake.isAda,
       mode,
       roomType: intake.roomType,
-      widthIn: dimensionWalls.widthWall?.lengthIn ?? null,
-      depthIn: dimensionWalls.depthWall?.lengthIn ?? null,
+      widthIn: roomSize.width,
+      depthIn: roomSize.depth,
       ceilingHeightIn: projectData.project.ceilingHeightIn,
       walls: walls.map((wall) => ({
         id: wall.id,
@@ -610,6 +611,10 @@ export function FlipLayoutStage({
         items: handoffItemsForWall(wall, wallDraftItems(wall)),
       })),
     });
+  }
+
+  async function openEditableDesigner(mode: FlipDesignerMode) {
+    const payload = designerPayload(mode);
     setOpeningDesigner(true);
     try {
       let flipTest = projectData.project.isTest;
@@ -965,6 +970,8 @@ export function FlipLayoutStage({
               </div>
             </CardContent>
           </Card>
+
+          <FlipBirdsEyeView payload={designerPayload("reface")} />
 
           <FlipDesignSuggestionsCard
             suggestions={selectedDesignSuggestions}
