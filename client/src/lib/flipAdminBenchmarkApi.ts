@@ -33,6 +33,16 @@ type MutationResult<TInput, TOutput> = {
   error: ProcedureError | null;
 };
 
+export type FlipBlindPictureInfo = { index: number; kitchen: string; shot: string };
+export type FlipBlindPictureResult = FlipBlindPictureInfo & {
+  right: number;
+  total: number;
+  extra: number;
+  misses: string[];
+  perfect: boolean;
+  promptVersion: string;
+};
+
 export type FlipAdminBenchmarkApi = {
   adminBenchmarkSummary: {
     useQuery: (
@@ -45,6 +55,15 @@ export type FlipAdminBenchmarkApi = {
       onSuccess?: (result: FlipBenchmarkReport) => void;
       onError?: (error: ProcedureError) => void;
     }) => MutationResult<{ mode?: FlipBenchmarkMode }, FlipBenchmarkReport>;
+  };
+  adminBlindPictures: {
+    useQuery: (
+      input?: undefined,
+      options?: { retry?: boolean; enabled?: boolean },
+    ) => QueryResult<FlipBlindPictureInfo[]>;
+  };
+  runAdminBlindPicture: {
+    useMutation: () => { mutateAsync: (input: { index: number; measured: boolean }) => Promise<FlipBlindPictureResult> };
   };
   adminProjectPriceCompare: {
     useQuery: (

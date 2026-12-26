@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { FlipBlindTestCard } from "./FlipBlindTestCard";
 import {
   Table,
   TableBody,
@@ -321,6 +322,8 @@ export default function AdminFlipBenchmarkPanel() {
           </Link>
         </Button>
       </div>
+
+      <FlipBlindTestCard />
 
       <Card>
         <CardHeader>
