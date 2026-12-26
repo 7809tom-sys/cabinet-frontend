@@ -371,6 +371,7 @@ import { AUTO_DESIGN_ISLAND_STOOL_UID_PREFIX, planAutoDesignIsland, seatAutoDesi
 import { buildMandatoryAutoDesignRefrigeratorBay } from "@/lib/autoDesignRefrigeratorBay";
 import { designerFillerDeletionSet, isDesignerPlacedFiller, moveDesignerFiller } from "@/lib/designerFillerActions";
 import { autoDesignRunNotice, overRangeDefaultedFinding, type DesignerReviewFinding } from "@/lib/designerReviewFindings";
+import { buildElectricalPlan, electricalPlanSummary } from "@/lib/electricalPlan";
 import { ensureDrawerBase } from "@/lib/autoDesignDrawerRule";
 import { dropWallCabinetsWithoutWall, noWallCabinetFinding } from "@/lib/designerBounds";
 import { autoBuildCornerCatalog, autoDesignAngledNeighborWallIds, autoDesignCornerSlotPoint, autoDesignCornerSlots, autoDesignExcludedEngineWallIds, autoDesignLayoutUsesWall, autoDesignRunWallIds, type AutoBuildCornerCandidate, type AutoDesignCornerChoice, type AutoDesignCornerSlot } from "@/lib/autoDesignCornerStage";
@@ -5339,6 +5340,9 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // A sink pushed before the build keeps its exact position. The build works
     // around it and never drags it onto a run of its own choosing.
     const preExistingPlacements = placedRef.current;
+    // The electrical layer is derived from the finished plan after every
+    // Auto-Design stage (including the island it adds) has landed.
+    let electricalIsland: IslandZone | null = island;
     // A refrigerator already on the plan is the build's FIXED ANCHOR. It is
     // never moved, re-sized, or re-measured: the measured refrigerator rows in
     // the setup dialog are ignored for it, and the bay, base runs, corners,
@@ -5480,6 +5484,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       });
       if (islandPlan.ok) {
         const islandSeat = seatAutoDesignIslandRun({ plan: islandPlan, pool, makeUid });
+        electricalIsland = islandSeat.zone;
         setIsland(islandSeat.zone);
         placedRef.current = [...placedRef.current, ...islandSeat.cabinets];
         setPlaced((current) => [...current, ...islandSeat.cabinets]);
@@ -5641,6 +5646,21 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
         code: "sink-window",
       }));
     }
+    const electricalPlan = buildElectricalPlan({
+      room,
+      placed: placedRef.current,
+      openings: run.openings,
+      sinks: run.sinks,
+      island: electricalIsland,
+    });
+    const electricalSummary = electricalPlanSummary(electricalPlan);
+    if (electricalSummary) {
+      reviewFindings.push(autoDesignRunNotice({
+        text: electricalSummary,
+        kind: "info",
+        code: "electrical-plan",
+      }));
+    }
     publishAutoDesignReport(reviewFindings);
     // Do not open the post-build "What goes above the range?" pop-up. A missing
     // answer already used the default above, and the add-only over-range pass
@@ -5672,7 +5692,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     }
     setKitchenDrawnWithAutoDesign(true);
     return { ok: true as const };
-    }, [appliancePalette, autoDesignTallPicks, autoFillCabinets, autoFillCabinetsLoading, autoDesignAvailable, autoDesignBlockingPlacements.length, autoPanelCatalog, catalogFillers, dishwasherSidePreference, liveMasterCabinets, openings, placedRef, promptAutoDesignSinkAfterBuild, publishAutoDesignReport, refrigeratorSurroundCatalog, room, roomType, setCountertop, setOpenings, setPlaced, setRoom, startAutoDesignReportRun, tallCabPool, wallCabPool, wallCabPoolLoading]);
+    }, [appliancePalette, autoDesignTallPicks, autoFillCabinets, autoFillCabinetsLoading, autoDesignAvailable, autoDesignBlockingPlacements.length, autoPanelCatalog, catalogFillers, dishwasherSidePreference, island, liveMasterCabinets, openings, placedRef, promptAutoDesignSinkAfterBuild, publishAutoDesignReport, refrigeratorSurroundCatalog, room, roomType, setCountertop, setOpenings, setPlaced, setRoom, startAutoDesignReportRun, tallCabPool, wallCabPool, wallCabPoolLoading]);
 
   /**
    * The second half of an Auto-Design build. Measured appliances are already
@@ -12309,6 +12329,15 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  const countertopGeometry = useMemo(() => ({ room, placed, threeDPlaced, island, sinks, ponyWalls }),
 	    [room, placed, threeDPlaced, island, sinks, ponyWalls]);
 	  const deferredCountertopGeometry = useDeferredValue(countertopGeometry);
+	  // The same NEC layer is shown in the floor plan and the 3D room. Only a
+	  // kitchen gets countertop receptacle geometry; bathroom and closet base
+	  // runs follow different code sections.
+	  const electricalPlan = useMemo(
+	    () => roomType === "kitchen"
+	      ? buildElectricalPlan({ room, placed, openings, sinks, island, ponyWalls })
+	      : null,
+	    [room, placed, openings, sinks, island, ponyWalls, roomType],
+	  );
 	  const [paintedCountertopGeometry, setPaintedCountertopGeometry] = useState<typeof countertopGeometry | null>(null);
 	  const countertopGeometryUpdating = deferredCountertopGeometry !== countertopGeometry
 	    || ((viewMode === "threeD" || viewMode === "hybrid") && !interactive3dLoading && !!resolvedInteractive3dScene
@@ -19165,6 +19194,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      floatingQuickActions={threeDFloatingQuickActions}
 	      floatingAutoDesignAction={canvasOnly ? threeDFloatingAutoDesignAction : undefined}
 	      scene={resolvedInteractive3dScene}
+	      showElectricalPlan={roomType === "kitchen"}
 	      placed={deferredCountertopGeometry.threeDPlaced}
 	      onGeometryRendered={() => setPaintedCountertopGeometry(deferredCountertopGeometry)}
 	      onGraphicsPausedChange={setThreeDGraphicsPaused}
@@ -23187,6 +23217,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	              smartGapCandidates={smartGapCatalogCandidates}
 	              smartGapCandidatePrices={smartGapCandidatePrices}
 	              cabinets={placed}
+                  electricalPlan={electricalPlan}
                   countertopGeometry={{ room: deferredCountertopGeometry.room, cabinets: deferredCountertopGeometry.placed, island: deferredCountertopGeometry.island }}
 	              selectedUid={selectedUid}
 	              attributesTargetUid={attributesTargetUid}
@@ -23529,6 +23560,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                  smartGapCandidates={smartGapCatalogCandidates}
 	                  smartGapCandidatePrices={smartGapCandidatePrices}
 	                  cabinets={placed}
+                  electricalPlan={electricalPlan}
                   countertopGeometry={{ room: deferredCountertopGeometry.room, cabinets: deferredCountertopGeometry.placed, island: deferredCountertopGeometry.island }}
 	                  selectedUid={selectedUid}
 	                  attributesTargetUid={attributesTargetUid}
@@ -28290,6 +28322,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 			      onGraphicsPausedChange={setThreeDGraphicsPaused}
 			      onWebglBlocked={markThreeDBlocked}
                 scene={resolvedInteractive3dScene}
+                showElectricalPlan={roomType === "kitchen"}
                 placed={threeDPlaced}
                 crown={crown}
                 toeKick={toeKick}

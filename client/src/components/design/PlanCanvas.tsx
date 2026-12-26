@@ -59,6 +59,7 @@ import { verifiedPelicanBathroomFixtureProfile } from "@/lib/pelicanBathroomFixt
 import type { AutoDesignWallGuide } from "@/lib/autoDesignAutoBuild";
 import { clampSinkDragForFaucet, resolveDeckFaucetPlacement } from "@/lib/faucetPlacement";
 import { useDesignerPricesHidden } from "@/lib/designerPriceVisibility";
+import type { ElectricalPlan } from "@/lib/electricalPlan";
 export type PlanCabinetRenderFrame = {
   lockedAngledRun: boolean;
   bodyW: number;
@@ -425,6 +426,8 @@ interface Props {
 	  onSelectIslandFace?: (face: IslandFace) => void;
 	  onOpenIslandAttributes?: () => void;
   openings?: WallOpening[];
+  /** NEC 210.52(C) receptacle plan derived from the finished countertop layout. */
+  electricalPlan?: ElectricalPlan | null;
   selectedOpeningUid?: string | null;
   /** Exact wall endpoint highlighted while a Window Attributes distance field is focused. */
   openingMeasurementReference?: { openingUid: string; reference: "start" | "end" } | null;
@@ -652,7 +655,7 @@ export function PlanCanvas({
   showWallLayer, showCrownTopBadges = false, onToggleWallLayer, measureMode = false, autoDimensions = false, onDimensionAdjustmentChange, showPeninsulaCornerSnapFeedback = true, island = null, onIslandChange, onIslandMove,
   islandDepthTransition = null,
   activeIslandFace = "front", onSelectIslandFace, onOpenIslandAttributes,
-  openings = [], selectedOpeningUid = null, openingMeasurementReference = null, sinkWindowSnap = null, onSelectOpening, onOpenWindowAttributes, onOpenDoorAttributes, onOpeningChange, onDeleteOpening,
+  openings = [], electricalPlan = null, selectedOpeningUid = null, openingMeasurementReference = null, sinkWindowSnap = null, onSelectOpening, onOpenWindowAttributes, onOpenDoorAttributes, onOpeningChange, onDeleteOpening,
 	  finish = DEFAULT_FINISH_COLORS,
 	  drawMode = false, onDrawRoom,
 	  activeWall, onSelectWall, wallCompassStartIn = null, wallCompassVisible = false, onWallCompassDrop, onRotateDrawing, drawingRotationDisabled = false, peninsulaDraft = null, onPeninsulaDraftLengthChange, onPeninsulaAttachmentChange, onOpenWallSettings, onAddWall, onDeleteWall, onSlideHostedWall, onSlideHostedWallEnd, conflictUids, missingPriceUids,
@@ -4211,6 +4214,55 @@ export function PlanCanvas({
             </div>
           );
         })}
+
+        {/* NEC 210.52(C) countertop electrical plan. Wall plates are symbols
+            because an outlet sits above the counter; the gold ring is a
+            reserved future island/peninsula provision, not an installed box. */}
+        {electricalPlan && (electricalPlan.outlets.length > 0 || electricalPlan.provisions.length > 0) && (
+          <div
+            data-testid="floor-plan-electrical-layer"
+            aria-label="Countertop electrical plan"
+            className="pointer-events-none absolute inset-0 z-[17]"
+          >
+            {electricalPlan.outlets.map((outlet) => {
+              const frame = wallRunFrame(outlet.wallId, room);
+              if (!frame) return null;
+              const px = (frame.start.x + frame.tangent.x * outlet.alongIn) * ppi + frame.inward.x * 10;
+              const py = (frame.start.y + frame.tangent.y * outlet.alongIn) * ppi + frame.inward.y * 10;
+              const angleDeg = (frame.angle * 180) / Math.PI;
+              return (
+                <div
+                  key={outlet.id}
+                  data-testid="plan-countertop-receptacle"
+                  data-wall-id={outlet.wallId}
+                  data-along-in={Math.round(outlet.alongIn * 100) / 100}
+                  role="img"
+                  aria-label={`Countertop receptacle, ${Math.round(outlet.centerHeightIn)} inches above the floor`}
+                  title={`Countertop receptacle · ${Math.round(outlet.centerHeightIn)}″ above floor · NEC 210.52(C)`}
+                  className="absolute flex h-[9px] w-[14px] items-center justify-center gap-[2px] rounded-[2px] border border-[#6a6255] bg-[#f4f1e8] shadow-[0_1px_2px_rgba(15,23,42,0.25)]"
+                  style={{ left: px, top: py, transform: `translate(-50%, -50%) rotate(${angleDeg}deg)` }}
+                >
+                  <span className="h-[5px] w-[1.5px] rounded-full bg-[#2b2a27]" />
+                  <span className="h-[5px] w-[1.5px] rounded-full bg-[#2b2a27]" />
+                </div>
+              );
+            })}
+            {electricalPlan.provisions.map((provision) => (
+              <div
+                key={provision.id}
+                data-testid="plan-future-outlet-provision"
+                data-owner-kind={provision.ownerKind}
+                role="img"
+                aria-label={`Future receptacle provision for the ${provision.ownerKind} countertop`}
+                title={`Future receptacle provision · ${provision.ownerKind} countertop · NEC 210.52(C)(2)`}
+                className="absolute grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-dashed border-[#ad8538] bg-[#f4f1e8] text-[10px] leading-none text-[#765416] shadow-[0_1px_3px_rgba(15,23,42,0.25)]"
+                style={{ left: provision.x * ppi, top: provision.y * ppi }}
+              >
+                <span aria-hidden="true">⚡</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* ── Annotations (text notes) ───────────────────────────── */}
         {annotations.map((a) => {

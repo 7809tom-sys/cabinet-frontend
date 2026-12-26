@@ -49,6 +49,7 @@ import { APPLIANCES, BLIND_CORNER_FILLER_WIDTH_IN, COUNTERTOP_DEPTH_IN, FURNITUR
 import { refrigeratorEndPanelCutDownNote } from "@/lib/refrigeratorEndPanelCut";
 import { blindCornerDrawnDoorWidthIn, blindCornerHingeSide, blindCornerPlanDoorSide, threeDLocalDoorSide } from "@/lib/blindCornerFace";
 import { roomWallRunFrames } from "@/lib/design";
+import { NEC_210_52_C, buildElectricalPlan, type ElectricalOutlet, type ElectricalPlan } from "@/lib/electricalPlan";
 import { removeIllegalFillers } from "@/lib/fillerPlacementRule";
 import {
   baseboardSpans, mosaicFinishedEdges, mosaicInterlockSpecForKey, mosaicSheetSpecFor, mosaicInterlockUnitPlan, mosaicPhaseAnchorEdge, mosaicPitchIn,
@@ -2125,6 +2126,11 @@ interface Props {
   roomOverride?: RoomData;
   /** Doors, cased openings, and windows from the current 2D plan. */
   openings?: WallOpening[];
+  /**
+   * Draw the NEC 210.52(C) receptacle plan derived from the finished layout:
+   * wall countertop plates plus reserved future island/peninsula provisions.
+   */
+  showElectricalPlan?: boolean;
   /** Countertop sink fixtures from the current 2D plan. */
   sinks?: SinkFixture[];
   /**
@@ -4270,7 +4276,10 @@ function threeDDollhouseObjectCenter(node: THREE.Object3D, box: THREE.Box3, targ
  * everything else on that wall stay visible (owner request, 2026-10-28).
  */
 export function threeDDollhouseHidesWithWall(node: THREE.Object3D): boolean {
-  return node.userData.openingUid != null || node.userData.measuredBacksplash === true || node.userData.baseboard === true;
+  return node.userData.openingUid != null
+    || node.userData.electricalOutlet === true
+    || node.userData.measuredBacksplash === true
+    || node.userData.baseboard === true;
 }
 
 function setThreeDDollhouseHidden(node: THREE.Object3D, hide: boolean) {
@@ -15693,6 +15702,176 @@ export function windowMullionGrid(kind: WindowSceneKind, style: WindowGridStyle 
   return { columns: 1, rows: 1 };
 }
 
+const ELECTRICAL_PLATE_BACKING_COLOR = "#c8c1b3";
+const ELECTRICAL_PLATE_COLOR = "#f4f1e8";
+const ELECTRICAL_FACE_COLOR = "#e4dfd4";
+const ELECTRICAL_SLOT_COLOR = "#2b2a27";
+const ELECTRICAL_PROVISION_RING_COLOR = "#ad8538";
+
+function disableElectricalMarkerPicking(group: THREE.Group) {
+  // Planning markers are never a drag/selection target. Let the pointer reach
+  // the wall, countertop, or cabinet behind them.
+  group.traverse((node) => {
+    if (node instanceof THREE.Mesh) node.raycast = () => {};
+  });
+}
+
+function createElectricalOutletPlate(outlet: ElectricalOutlet): THREE.Group {
+  const group = new THREE.Group();
+  const plateWidth = NEC_210_52_C.plateWidthIn * INCH;
+  const plateHeight = NEC_210_52_C.plateHeightIn * INCH;
+
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(plateWidth + 0.16 * INCH, plateHeight + 0.16 * INCH, 0.035 * INCH),
+    new THREE.MeshStandardMaterial({ color: ELECTRICAL_PLATE_BACKING_COLOR, roughness: 0.72, metalness: 0.02 }),
+  );
+  backing.position.z = 0.018 * INCH;
+  group.add(backing);
+
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(plateWidth, plateHeight, 0.13 * INCH),
+    new THREE.MeshStandardMaterial({ color: ELECTRICAL_PLATE_COLOR, roughness: 0.4, metalness: 0.02 }),
+  );
+  plate.position.z = 0.1 * INCH;
+  group.add(plate);
+
+  const faceMaterial = new THREE.MeshStandardMaterial({ color: ELECTRICAL_FACE_COLOR, roughness: 0.5, metalness: 0.02 });
+  const slotMaterial = new THREE.MeshStandardMaterial({ color: ELECTRICAL_SLOT_COLOR, roughness: 0.9, metalness: 0 });
+  const screwMaterial = new THREE.MeshStandardMaterial({ color: "#b9b4a8", roughness: 0.32, metalness: 0.55 });
+  const faceFront = 0.167 * INCH;
+
+  for (const outletY of [-0.88, 0.88]) {
+    const face = new THREE.Mesh(new THREE.BoxGeometry(1.16 * INCH, 1.26 * INCH, 0.018 * INCH), faceMaterial);
+    face.position.set(0, outletY * INCH, faceFront);
+    group.add(face);
+
+    for (const slotX of [-0.18, 0.18]) {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.055 * INCH, 0.31 * INCH, 0.012 * INCH), slotMaterial);
+      slot.position.set(slotX * INCH, (outletY + 0.07) * INCH, faceFront + 0.014 * INCH);
+      group.add(slot);
+    }
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(0.065 * INCH, 0.085 * INCH, 0.012 * INCH), slotMaterial);
+    ground.position.set(0, (outletY - 0.28) * INCH, faceFront + 0.014 * INCH);
+    group.add(ground);
+  }
+
+  for (const screwY of [-2.02, 2.02]) {
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * INCH, 0.06 * INCH, 0.018 * INCH, 12), screwMaterial);
+    screw.rotation.x = Math.PI / 2;
+    screw.position.set(0, screwY * INCH, faceFront + 0.014 * INCH);
+    group.add(screw);
+  }
+
+  group.userData = {
+    electricalOutlet: true,
+    electricalOutletId: outlet.id,
+    electricalWallId: outlet.wallId,
+    planningOnly: true,
+    code: "NEC 210.52(C)(3)",
+  };
+  disableElectricalMarkerPicking(group);
+  return group;
+}
+
+function createElectricalProvisionMarker(provisionId: string): THREE.Group {
+  const group = new THREE.Group();
+  const cover = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.2 * INCH, 1.2 * INCH, 0.065 * INCH, 32),
+    new THREE.MeshStandardMaterial({ color: ELECTRICAL_PLATE_COLOR, roughness: 0.4, metalness: 0.02 }),
+  );
+  cover.position.y = 0.032 * INCH;
+  group.add(cover);
+
+  const ringMaterial = new THREE.MeshStandardMaterial({
+    color: ELECTRICAL_PROVISION_RING_COLOR,
+    roughness: 0.36,
+    metalness: 0.48,
+  });
+  const ringSegments = 10;
+  for (let index = 0; index < ringSegments; index += 1) {
+    const arc = new THREE.TorusGeometry(
+      1.31 * INCH,
+      0.075 * INCH,
+      8,
+      8,
+      ((Math.PI * 2) / ringSegments) * 0.62,
+    );
+    arc.rotateZ((index * Math.PI * 2) / ringSegments);
+    const ring = new THREE.Mesh(arc, ringMaterial);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.072 * INCH;
+    group.add(ring);
+  }
+
+  // A tiny lightning-bolt symbol says "electrical" without pretending a
+  // receptacle is already installed. It lies flat on the cover plate.
+  const bolt = new THREE.Shape();
+  bolt.moveTo(-0.12, 0.46);
+  bolt.lineTo(0.2, 0.46);
+  bolt.lineTo(0.02, 0.08);
+  bolt.lineTo(0.31, 0.08);
+  bolt.lineTo(-0.18, -0.5);
+  bolt.lineTo(-0.02, -0.08);
+  bolt.lineTo(-0.34, -0.08);
+  bolt.closePath();
+  const boltGeometry = new THREE.ExtrudeGeometry(bolt, { depth: 0.025, bevelEnabled: false });
+  boltGeometry.scale(INCH, INCH, INCH);
+  const boltMesh = new THREE.Mesh(
+    boltGeometry,
+    new THREE.MeshStandardMaterial({ color: ELECTRICAL_PROVISION_RING_COLOR, roughness: 0.4, metalness: 0.35 }),
+  );
+  boltMesh.rotation.x = -Math.PI / 2;
+  boltMesh.position.y = 0.083 * INCH;
+  group.add(boltMesh);
+
+  group.userData = {
+    electricalProvision: true,
+    electricalProvisionId: provisionId,
+    planningOnly: true,
+    code: "NEC 210.52(C)(2)",
+  };
+  disableElectricalMarkerPicking(group);
+  return group;
+}
+
+/**
+ * Draw the electrical planning layer that belongs to the finished kitchen.
+ * Wall plates are individual children so the dollhouse cutaway can hide each
+ * one with its own wall. Future island/peninsula provisions stay on the
+ * countertop and are visually distinct from installed receptacles.
+ */
+export function addThreeDElectricalPlan(
+  root: THREE.Group,
+  plan: ElectricalPlan,
+  room: RoomData,
+  options: { includeWallOutlets?: boolean } = {},
+) {
+  if (options.includeWallOutlets !== false) {
+    for (const outlet of plan.outlets) {
+      if (!wallRunFrame(outlet.wallId, room)) continue;
+      const transform = openingTransform({
+        uid: outlet.id,
+        kind: "opening",
+        label: "Countertop receptacle",
+        side: outlet.wallId as WallSide,
+        offset: outlet.alongIn - 0.5,
+        width: 1,
+        height: 1,
+        sill: 0,
+      }, room);
+      const group = createElectricalOutletPlate(outlet);
+      group.position.set(transform.x * INCH, outlet.centerHeightIn * INCH, transform.z * INCH);
+      group.rotation.y = transform.rotation;
+      root.add(group);
+    }
+  }
+  for (const provision of plan.provisions) {
+    const group = createElectricalProvisionMarker(provision.id);
+    group.position.set(provision.x * INCH, provision.countertopHeightIn * INCH + 0.015 * INCH, provision.y * INCH);
+    root.add(group);
+  }
+}
+
 export function addWallOpening(root: THREE.Group, opening: WallOpening, roomOrWidth: RoomData | number, legacyRoomDepth?: number, windowSceneKind: WindowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle: WindowFrameStyle = "white") {
   const { x, z, rotation } = openingTransform(opening, roomOrWidth, legacyRoomDepth);
   const group = new THREE.Group();
@@ -16468,7 +16647,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, selectedCabinetDockHost = null, showSelectedCabinetTelemetry = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, showElectricalPlan = false, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, selectedCabinetDockHost = null, showSelectedCabinetTelemetry = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -16987,6 +17166,16 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 	      ? { ...roomOverride, ceilingHeight: wallHeightIn }
 	      : { ...dimensions(scene.roomShape?.defaultDimensions), ceilingHeight: wallHeightIn };
 	    const renderedPlaced = renderExistingDesign ? threeDRenderPlacements(placed, room, openings) : placed;
+	    const electricalPlan = showElectricalPlan && renderExistingDesign && roomOverride
+	      ? buildElectricalPlan({
+	          room,
+	          placed: renderedPlaced,
+	          openings,
+	          sinks,
+	          island,
+	          ponyWalls,
+	        })
+	      : null;
 
     const roomFrameKey = threeDCameraRoomFrameKey(room);
 	    const canvasWidth = Math.max(280, mount.clientWidth);
@@ -17654,6 +17843,9 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
 		    );
 	    for (const ponyWall of ponyWalls) addPonyWall(catalogRoot, ponyWall, room, ponyWalls);
     for (const furnitureItem of furniture) addFurniture(catalogRoot, furnitureItem, furnitureItem.uid === selectedFurnitureUid, furniture);
+	    if (electricalPlan) {
+	      addThreeDElectricalPlan(catalogRoot, electricalPlan, room, { includeWallOutlets: showRoomContext });
+	    }
 	    threeScene.add(catalogRoot);
 	    threeScene.traverse((node) => {
 	      node.castShadow = false;
@@ -17737,7 +17929,7 @@ export function InteractiveRoom3D({ scene, placed = NO_ITEMS, crown = false, toe
       if (controlsRef.current === controls) controlsRef.current = null;
       if (catalogRootRef.current === catalogRoot) catalogRootRef.current = null;
     };
-  }, [webglUnavailable, webglContextGeneration, scene, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize, catalogIslandCountertopSize, catalogCountertopReferenceUrl, catalogIslandCountertopReferenceUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
+  }, [webglUnavailable, webglContextGeneration, scene, showElectricalPlan, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize, catalogIslandCountertopSize, catalogCountertopReferenceUrl, catalogIslandCountertopReferenceUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
 
   // A catalog filler has already passed geometry/collision validation before this
 	  // cue runs. Animate only its visual group, so the final coordinates and the
