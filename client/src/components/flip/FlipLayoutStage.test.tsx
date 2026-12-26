@@ -152,7 +152,7 @@ describe("Flip My Kitchen per-wall detection gate", () => {
     expect(button("flip-detect-selected-wall").disabled).toBe(true);
   });
 
-  it("shows the angle-shot warning on the layout step when the client check flagged the photo", async () => {
+  it("does not show a straight-on angle-shot penalty when the client check flagged the photo", async () => {
     await act(async () => {
       root.render(
         <FlipLayoutStage
@@ -164,14 +164,42 @@ describe("Flip My Kitchen per-wall detection gate", () => {
         />,
       );
     });
-    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')?.textContent).toContain(
-      "Angle shot cannot give accurate measurement — shoot straight-on for best results",
-    );
+    expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
+    expect(container.textContent).not.toContain("shoot straight-on");
+    expect(container.textContent).toContain("Wide, corner, and multi-wall photos are fine");
   });
 
   it("keeps the angle-shot warning hidden on the layout step for a straight-on wall", async () => {
     await render(onePhotoThreeEmpty());
     expect(container.querySelector('[data-testid="flip-angle-shot-warning"]')).toBeNull();
+  });
+
+  it("shows the backend timeout message instead of a straight-on hint", async () => {
+    const failed = onePhotoThreeEmpty();
+    failed.walls[0] = {
+      ...failed.walls[0]!,
+      detection: {
+        id: 1,
+        status: "failed",
+        photoId: 10,
+        wallQuad: null,
+        tapeLengthIn: null,
+        ceilingHeightIn: null,
+        ceilingConfidence: null,
+        ceilingSource: "default",
+        wallConfidence: null,
+        notes: [],
+        error: "Vision request timed out after 25000ms",
+        stale: false,
+        staleReasons: [],
+        items: [],
+      },
+    };
+    await render(failed);
+    expect(container.querySelector('[data-testid="flip-detection-error"]')?.textContent).toBe(
+      "Vision request timed out after 25000ms",
+    );
+    expect(container.textContent).not.toContain("shoot straight-on");
   });
 
   it("shows the selected wall role badge on each layout tab", async () => {

@@ -169,6 +169,13 @@ export type FlipWallDetection = {
   cameraAngle?: string | null;
   angleWarning?: string | boolean | null;
   warnings?: string[] | null;
+  /** Vision-detected return walls from a wide / corner photo. */
+  adjacentWalls?: Array<{
+    side?: "left" | "right" | string | null;
+    cornerAngleDeg?: number | null;
+    label?: string | null;
+  }> | null;
+  cornerAngleDeg?: number | null;
   /** Optional backend design-improvement suggestions from detectWall. */
   designSuggestions?: Array<{
     id: string;

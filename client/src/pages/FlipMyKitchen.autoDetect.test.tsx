@@ -363,4 +363,70 @@ describe("Flip My Kitchen automatic detection on photo upload", () => {
     expect(detectWall.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(detectWall.mock.calls.at(-1)![0]).toMatchObject({ projectId: 1, wallId: 1 });
   });
+
+  it("shows the backend timeout message when automatic detection times out", async () => {
+    detectWall.mockRejectedValue(new Error("Vision request timed out after 25000ms"));
+
+    await renderPage();
+    await uploadOnWall(1);
+    await flush();
+
+    const warning = container.querySelector('[data-testid="flip-wall-1"] [data-testid="flip-wall-detect-warning"]');
+    expect(warning?.textContent).toContain("Vision request timed out after 25000ms");
+    expect(warning?.textContent).not.toContain("shoot straight-on");
+  });
+
+  it("relabels unused factory Back/Right/Front/Left slots to Wall 1–4 on a new project", async () => {
+    projectState.current = {
+      ...emptyProject(),
+      walls: [
+        wall(1, "Back Wall", "back"),
+        wall(2, "Right Wall", "right"),
+        wall(3, "Front Sink Wall", "front"),
+        wall(4, "Left Wall", "left"),
+      ],
+    };
+
+    await renderPage();
+    await flush();
+
+    expect(container.querySelector('[data-testid="flip-wall-role-badge-1"]')?.textContent).toBe("Wall 1");
+    expect(container.querySelector('[data-testid="flip-wall-role-badge-2"]')?.textContent).toBe("Wall 2");
+    expect(container.querySelector('[data-testid="flip-wall-role-badge-3"]')?.textContent).toBe("Wall 3");
+    expect(container.querySelector('[data-testid="flip-wall-role-badge-4"]')?.textContent).toBe("Wall 4");
+  });
+
+  it("applies a vision-detected 45° corner after detectWall returns adjacentWalls", async () => {
+    projectState.current = {
+      ...emptyProject(),
+      walls: [
+        wall(1, "Wall 1", "other"),
+        wall(2, "Wall 2", "other"),
+      ],
+    };
+    detectWall.mockImplementation(async (input: { wallId: number }) => {
+      const next = {
+        ...projectState.current,
+        walls: projectState.current.walls.map((entry) =>
+          entry.id === input.wallId
+            ? detectedWall({
+                ...entry,
+                photos: entry.photos.length
+                  ? entry.photos
+                  : [{ id: entry.id * 10, wallId: entry.id, kind: "wall", width: 1200, height: 1600 }],
+              })
+            : entry,
+        ),
+        adjacentWalls: [{ side: "right" as const, cornerAngleDeg: 45, label: "Wall 2" }],
+      };
+      projectState.current = next;
+      return next;
+    });
+
+    await renderPage();
+    await uploadOnWall(1);
+    await flush();
+
+    expect(container.querySelector<HTMLSelectElement>('[data-testid="flip-wall-joint-angle-1"]')?.value).toBe("45");
+  });
 });

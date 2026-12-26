@@ -39,6 +39,18 @@ export type FlipShapeWall = {
   kind: FlipWallKind | string;
 };
 
+export type FlipVisionAdjacentWallHint = {
+  side?: string | null;
+  cornerAngleDeg?: number | null;
+  label?: string | null;
+};
+
+export type FlipVisionCornerHint = {
+  wallId: number;
+  cornerAngleDeg?: number | null;
+  adjacentWalls?: readonly FlipVisionAdjacentWallHint[] | null;
+};
+
 export type FlipWallJoint = {
   fromWallId: number;
   fromEnd: "left" | "right";
@@ -175,20 +187,118 @@ function standaloneJoint(wallId: number): FlipWallJoint {
   };
 }
 
-function connectedJoint(fromWallId: number, toWallId: number, angle: FlipJointAngle = 90): FlipWallJoint {
+function connectedJoint(
+  fromWallId: number,
+  toWallId: number,
+  angle: FlipJointAngle = 90,
+  fromEnd: "left" | "right" = "right",
+  toEnd: "left" | "right" = "left",
+): FlipWallJoint {
   return {
     fromWallId,
-    fromEnd: "right",
+    fromEnd,
     toWallId,
-    toEnd: "left",
+    toEnd,
     angle,
   };
+}
+
+/** Snap a vision-reported corner to the Flip joint angles the UI can store. */
+export function snapFlipVisionCornerAngle(value: unknown): 45 | 90 | 135 | null {
+  const angle = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(angle)) return null;
+  const candidates: Array<45 | 90 | 135> = [45, 90, 135];
+  let best: 45 | 90 | 135 = 90;
+  let bestDelta = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    const delta = Math.abs(angle - candidate);
+    if (delta < bestDelta) {
+      best = candidate;
+      bestDelta = delta;
+    }
+  }
+  return best;
+}
+
+function matchAdjacentWall(
+  from: FlipShapeWall,
+  adjacent: FlipVisionAdjacentWallHint,
+  walls: readonly FlipShapeWall[],
+  ordered: readonly FlipShapeWall[],
+): FlipShapeWall | null {
+  const label = adjacent.label?.trim().toLowerCase();
+  if (label) {
+    const byLabel = walls.find(
+      (wall) => wall.id !== from.id && wall.label.trim().toLowerCase() === label,
+    );
+    if (byLabel) return byLabel;
+  }
+  const side = adjacent.side?.trim().toLowerCase();
+  if (side === "left" || side === "right") {
+    const byKind = walls.find((wall) => wall.id !== from.id && wallKind(wall) === side);
+    if (byKind) return byKind;
+    const index = ordered.findIndex((wall) => wall.id === from.id);
+    if (index >= 0) {
+      const neighbor = side === "right" ? ordered[index + 1] : ordered[index - 1];
+      if (neighbor) return neighbor;
+    }
+  }
+  return null;
+}
+
+function applyVisionCornerHints(
+  joints: FlipWallJoint[],
+  walls: readonly FlipShapeWall[],
+  ordered: readonly FlipShapeWall[],
+  vision: readonly FlipVisionCornerHint[] | null | undefined,
+): FlipWallJoint[] {
+  if (!vision || vision.length === 0) return joints;
+  const next = joints.map((joint) => ({ ...joint }));
+
+  for (const hint of vision) {
+    const from = walls.find((wall) => wall.id === hint.wallId);
+    if (!from || isFlipIslandWall(from)) continue;
+    const adjacentWalls = hint.adjacentWalls ?? [];
+    let appliedAdjacent = false;
+
+    for (const adjacent of adjacentWalls) {
+      const angle = snapFlipVisionCornerAngle(adjacent.cornerAngleDeg) ?? snapFlipVisionCornerAngle(hint.cornerAngleDeg);
+      const target = matchAdjacentWall(from, adjacent, walls, ordered);
+      if (!target || angle == null) continue;
+      appliedAdjacent = true;
+      const side = adjacent.side?.trim().toLowerCase();
+      const fromEnd: "left" | "right" = side === "left" ? "left" : "right";
+      const toEnd: "left" | "right" = fromEnd === "right" ? "left" : "right";
+      const existing = next.find((joint) => joint.fromWallId === from.id);
+      const patched = connectedJoint(from.id, target.id, angle, fromEnd, toEnd);
+      if (existing) {
+        existing.fromEnd = patched.fromEnd;
+        existing.toWallId = patched.toWallId;
+        existing.toEnd = patched.toEnd;
+        existing.angle = patched.angle;
+      } else {
+        next.push(patched);
+      }
+    }
+
+    if (!appliedAdjacent) {
+      const angle = snapFlipVisionCornerAngle(hint.cornerAngleDeg);
+      if (angle == null) continue;
+      const existing = next.find((joint) => joint.fromWallId === from.id);
+      if (existing && existing.angle !== "standalone" && existing.toWallId != null) {
+        existing.angle = angle;
+      }
+    }
+  }
+
+  return next;
 }
 
 /** Default corner joints for the chosen shape. Island walls stay standalone. */
 export function inferFlipWallJoints(
   shape: FlipKitchenShape,
   walls: readonly FlipShapeWall[],
+  vision?: readonly FlipVisionCornerHint[] | null,
 ): FlipWallJoint[] {
   const joints: FlipWallJoint[] = [];
   const ordered = orderedPerimeterWalls(shape, walls);
@@ -211,7 +321,51 @@ export function inferFlipWallJoints(
   for (const wall of walls) {
     if (isFlipIslandWall(wall)) joints.push(standaloneJoint(wall.id));
   }
-  return joints;
+  return applyVisionCornerHints(joints, walls, ordered, vision);
+}
+
+export function collectFlipVisionCornerHints(input: {
+  walls: ReadonlyArray<{
+    id: number;
+    detection?: {
+      cornerAngleDeg?: number | null;
+      adjacentWalls?: readonly FlipVisionAdjacentWallHint[] | null;
+    } | null;
+  }>;
+  detectedWallId?: number | null;
+  adjacentWalls?: readonly FlipVisionAdjacentWallHint[] | null;
+  cornerAngleDeg?: number | null;
+}): FlipVisionCornerHint[] {
+  const byId = new Map<number, FlipVisionCornerHint>();
+  for (const wall of input.walls) {
+    const adjacentWalls = wall.detection?.adjacentWalls;
+    const cornerAngleDeg = wall.detection?.cornerAngleDeg;
+    if ((adjacentWalls && adjacentWalls.length > 0) || cornerAngleDeg != null) {
+      byId.set(wall.id, {
+        wallId: wall.id,
+        cornerAngleDeg: cornerAngleDeg ?? null,
+        adjacentWalls: adjacentWalls ?? null,
+      });
+    }
+  }
+  if (input.detectedWallId != null && ((input.adjacentWalls && input.adjacentWalls.length > 0) || input.cornerAngleDeg != null)) {
+    byId.set(input.detectedWallId, {
+      wallId: input.detectedWallId,
+      cornerAngleDeg: input.cornerAngleDeg ?? byId.get(input.detectedWallId)?.cornerAngleDeg ?? null,
+      adjacentWalls: input.adjacentWalls ?? byId.get(input.detectedWallId)?.adjacentWalls ?? null,
+    });
+  }
+  return Array.from(byId.values());
+}
+
+export function mergeFlipVisionCornerHints(
+  saved: readonly FlipVisionCornerHint[] | null | undefined,
+  incoming: readonly FlipVisionCornerHint[] | null | undefined,
+): FlipVisionCornerHint[] {
+  const byId = new Map<number, FlipVisionCornerHint>();
+  for (const hint of saved ?? []) byId.set(hint.wallId, hint);
+  for (const hint of incoming ?? []) byId.set(hint.wallId, hint);
+  return Array.from(byId.values());
 }
 
 export function mergeFlipWallJoints(

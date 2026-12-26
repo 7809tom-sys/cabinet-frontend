@@ -7,7 +7,7 @@ import {
 
 export function FlipAngleShotBanner({
   onReupload,
-  reuploadLabel = "Re-upload a straight-on photo",
+  reuploadLabel = "Replace photo",
 }: {
   onReupload?: () => void;
   reuploadLabel?: string;

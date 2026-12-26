@@ -84,6 +84,20 @@ describe("FlipWallConnections", () => {
     expect(container.querySelector('[data-testid="flip-wall-disconnected-badge-1"]')?.textContent).toBe("Not connected");
   });
 
+  it("shows a vision-detected 45° corner on an L-shaped kitchen", async () => {
+    const walls = [
+      { id: 1, kind: "other", label: "Wall 1" },
+      { id: 2, kind: "other", label: "Wall 2" },
+    ];
+    const joints = inferFlipWallJoints("l", walls, [
+      { wallId: 1, adjacentWalls: [{ side: "right", cornerAngleDeg: 45, label: "Wall 2" }] },
+    ]);
+    await act(async () => {
+      root.render(<FlipWallConnections shape="l" walls={walls} joints={joints} onChange={() => {}} />);
+    });
+    expect(container.querySelector<HTMLSelectElement>('[data-testid="flip-wall-joint-angle-1"]')?.value).toBe("45");
+  });
+
   it("keeps Island standalone and does not warn on Galley", async () => {
     await renderConnections("galley", [
       { id: 1, kind: "back", label: "Back Wall" },

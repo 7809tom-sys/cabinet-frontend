@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectFlipVisionCornerHints,
   describeFlipWallJoint,
   disconnectedFlipPerimeterWalls,
   inferFlipKitchenShape,
   inferFlipWallJoints,
   nextFlipWallForShape,
+  snapFlipVisionCornerAngle,
   suggestedFlipWallsForShape,
   updateFlipWallJoint,
 } from "./flipKitchenShape";
@@ -103,5 +105,54 @@ describe("Flip wall-to-wall corner joints", () => {
     expect(disconnectedFlipPerimeterWalls("one_wall", [walls[0]!], inferFlipWallJoints("one_wall", [walls[0]!]))).toEqual(
       [],
     );
+  });
+
+  it("uses vision-detected 45° and 135° corner angles when adjacentWalls are present", () => {
+    const walls = [wall(1, "other", "Wall 1"), wall(2, "other", "Wall 2")];
+    const angled = inferFlipWallJoints("l", walls, [
+      {
+        wallId: 1,
+        adjacentWalls: [{ side: "right", cornerAngleDeg: 45, label: "Wall 2" }],
+      },
+    ]);
+    expect(angled.find((joint) => joint.fromWallId === 1)).toMatchObject({
+      toWallId: 2,
+      angle: 45,
+    });
+
+    const openCorner = inferFlipWallJoints("continuous", walls, [
+      {
+        wallId: 1,
+        adjacentWalls: [{ side: "right", cornerAngleDeg: 135, label: "Wall 2" }],
+      },
+    ]);
+    expect(openCorner.find((joint) => joint.fromWallId === 1)?.angle).toBe(135);
+  });
+
+  it("falls back to the room-shape 90° default when vision did not report a corner angle", () => {
+    const walls = [wall(1, "back", "Back Wall"), wall(2, "right", "Right Wall")];
+    expect(inferFlipWallJoints("l", walls).find((joint) => joint.fromWallId === 1)?.angle).toBe(90);
+    expect(
+      inferFlipWallJoints("l", walls, [{ wallId: 1, adjacentWalls: [] }]).find((joint) => joint.fromWallId === 1)?.angle,
+    ).toBe(90);
+    expect(snapFlipVisionCornerAngle(47)).toBe(45);
+    expect(snapFlipVisionCornerAngle(88)).toBe(90);
+    expect(snapFlipVisionCornerAngle(140)).toBe(135);
+  });
+
+  it("reads adjacentWalls from a detectWall payload", () => {
+    expect(
+      collectFlipVisionCornerHints({
+        walls: [{ id: 1, detection: null }],
+        detectedWallId: 1,
+        adjacentWalls: [{ side: "left", cornerAngleDeg: 90, label: "Left return wall" }],
+      }),
+    ).toEqual([
+      {
+        wallId: 1,
+        cornerAngleDeg: null,
+        adjacentWalls: [{ side: "left", cornerAngleDeg: 90, label: "Left return wall" }],
+      },
+    ]);
   });
 });

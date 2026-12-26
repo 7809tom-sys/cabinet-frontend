@@ -31,4 +31,11 @@ export type FlipProjectView = {
   otherPhotos: FlipPhotoSummary[];
   /** Optional project-level design-improvement suggestions from getProject. */
   designSuggestions?: FlipDesignSuggestion[] | null;
+  /** Present on detectWall responses when vision saw a return wall. */
+  adjacentWalls?: Array<{
+    side?: "left" | "right" | string | null;
+    cornerAngleDeg?: number | null;
+    label?: string | null;
+  }> | null;
+  cornerAngleDeg?: number | null;
 };
