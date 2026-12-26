@@ -8,9 +8,12 @@ import { formatInches } from "@shared/flipMyKitchen";
 export function FlipRoomSketch({
   widthIn,
   depthIn,
+  depthIsDefault = false,
 }: {
   widthIn: number | null;
   depthIn: number | null;
+  /** True when no side wall was measured and the designer's starting depth is shown. */
+  depthIsDefault?: boolean;
 }) {
   if (!widthIn || !depthIn || widthIn <= 0 || depthIn <= 0) {
     return (
@@ -50,7 +53,7 @@ export function FlipRoomSketch({
         fill="#334155"
         fontWeight={600}
       >
-        Side {formatInches(depthIn)}&quot;
+        {depthIsDefault ? "Side (not measured)" : "Side"} {formatInches(depthIn)}&quot;
       </text>
       <text x={x + rectWidth / 2} y={y + rectHeight / 2} textAnchor="middle" fontSize={12} fill="#64748b">
         {formatInches(widthIn)}&quot; × {formatInches(depthIn)}&quot;

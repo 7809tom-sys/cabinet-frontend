@@ -1230,7 +1230,17 @@ function FlipProjectEditor({
                 <CardTitle className="font-serif text-xl">Room outline</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <FlipRoomSketch widthIn={sketchWidth} depthIn={sketchDepth} />
+                <FlipRoomSketch
+                  widthIn={sketchWidth}
+                  depthIn={sketchDepth}
+                  depthIsDefault={!(depth != null && depth > 0)}
+                />
+                {sketchDepth != null && !(depth != null && depth > 0) && (
+                  <p className="text-xs font-medium leading-5 text-amber-700">
+                    No side wall was measured, so the room uses a starting depth of {sketchDepth}&quot;. You can change
+                    it in the designer.
+                  </p>
+                )}
                 <p className="text-xs leading-5 text-muted-foreground">
                   This test build opens a clean room using the back-wall width and side-wall depth.
                   Step 3 reads the photos into a layout you can correct; catalog cabinets and pricing come in the next phase.

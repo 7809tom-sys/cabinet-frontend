@@ -271,6 +271,37 @@ function applianceRoleFor(kind: string): PlacedCabinet["applianceRole"] {
   return null;
 }
 
+const HAIRLINE_OVERLAP_MAX_IN = 0.5;
+const FLIP_BASE_ROW_KINDS = new Set([
+  "base_cabinet",
+  "tall_cabinet",
+  "base_filler",
+  "end_panel",
+  "refrigerator",
+  "range",
+  "dishwasher",
+]);
+
+/**
+ * The designer refuses an item that overlaps its neighbour by even 1/16 in.
+ * Slide items past hairline overlaps so rounding never deletes a cabinet.
+ */
+function healHairlineOverlaps(items: readonly FlipLayoutItem[]): FlipLayoutItem[] {
+  const healed = items.map((item) => ({ ...item }));
+  const heal = (row: FlipLayoutItem[]) => {
+    row.sort((a, b) => Number(a.leftIn) - Number(b.leftIn));
+    for (let index = 1; index < row.length; index += 1) {
+      const end = Number(row[index - 1]!.leftIn) + Number(row[index - 1]!.widthIn);
+      const overlap = end - Number(row[index]!.leftIn);
+      if (overlap > 0.0005 && overlap <= HAIRLINE_OVERLAP_MAX_IN) row[index]!.leftIn = Math.round(end * 1000) / 1000;
+    }
+  };
+  const sized = healed.filter((item) => typeof item.leftIn === "number" && finitePositive(item.widthIn) != null);
+  heal(sized.filter((item) => FLIP_BASE_ROW_KINDS.has(String(item.kind))));
+  heal(sized.filter((item) => item.kind === "wall_cabinet" || item.kind === "wall_filler"));
+  return healed;
+}
+
 export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): FlipDesignerConsumedHandoff {
   const room: RoomData = {
     width: payload.room.width,
@@ -290,7 +321,7 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
     let cursor = 0;
     // Already-saved detections can still carry a partial edge doorway that was
     // clamped inward over the cabinets, so drop it here too.
-    const wallItems = dropStaleClampedEdgeDoorways(wall.items ?? [], wallLength);
+    const wallItems = healHairlineOverlaps(dropStaleClampedEdgeDoorways(wall.items ?? [], wallLength));
     // Tier 1: a cabinet or appliance is never placed across a door opening.
     const doorSpans: Array<{ start: number; width: number }> = [];
     {
@@ -363,6 +394,14 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
         autoPlacedReason: FLIP_PLACED_REASON,
         catalogImageUrl: applianceDef?.catalogImageUrl ?? null,
         ...(mountBottomFor(kind, item, isAda) != null ? { mountBottom: mountBottomFor(kind, item, isAda) } : {}),
+        // A measured upper height is real. Without this flag the designer re-hangs
+        // the cabinet at the standard line and lifts a hutch off its counter.
+        ...(kind === "wall_cabinet" &&
+        finiteNumber(item.bottomIn) != null &&
+        item.bottomIn != null &&
+        Math.abs(Number(item.bottomIn) - STD.WALL_MOUNT_BOTTOM) > 0.5
+          ? { mountBottomAdjusted: true }
+          : {}),
         ...(applianceRoleFor(kind) ? { applianceRole: applianceRoleFor(kind) } : {}),
       };
       placed.push(placedItem);
