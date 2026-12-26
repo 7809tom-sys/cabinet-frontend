@@ -130,10 +130,37 @@ export function emptyFlipBenchmarkScore(): FlipBenchmarkCategoryScore {
   return { ...EMPTY_SCORE };
 }
 
+/**
+ * Backend Flip Benchmark scores are 0..1 ratios (`1` = 100%). Older fixtures
+ * and some cached payloads still send 0..100 percentages. Values in 0..1 are
+ * treated as ratios so `0.8` renders as `80%` and `1` renders as `100%`.
+ */
+export function flipScoreToPercent(value: number): number {
+  if (value >= 0 && value <= 1) return value * 100;
+  return value;
+}
+
 export function formatFlipScorePercent(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "—";
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = Math.round(flipScoreToPercent(value) * 10) / 10;
   return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
+}
+
+export const FLIP_BENCHMARK_RUN_TIMEOUT_MS: Record<FlipBenchmarkMode, number> = {
+  calibration_regression: 60_000,
+  live_vision: 300_000,
+};
+
+export function flipBenchmarkRunButtonLabel(mode: FlipBenchmarkMode, running: boolean): string {
+  if (mode === "live_vision") return running ? "Running Live Vision Test..." : "Run Live Vision Test";
+  return running ? "Running Regression Suite..." : "Run Regression Suite";
+}
+
+export function flipBenchmarkTimeoutMessage(mode: FlipBenchmarkMode): string {
+  if (mode === "live_vision") {
+    return "The live vision test timed out before the backend finished. Try again.";
+  }
+  return "The regression suite timed out before the backend finished. Try again.";
 }
 
 export function formatFlipTpFnFp(score: Pick<FlipBenchmarkCategoryScore, "tp" | "fn" | "fp"> | null | undefined): string {
