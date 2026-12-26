@@ -152,6 +152,7 @@ function CheckLine({ number, item, lit, disabled, onPoint, onPatch }: {
       </div>
       {!item.tapeConfirmed && (
         <p className="mt-1 text-xs text-red-800">
+          {item.needsInput && item.needsInputReason ? `${item.needsInputReason} ` : ""}
           {ready ? `Is ${show(item.widthText)} in wide by ${show(item.heightText)} in high correct?` : "Type a width and a height, like 24 or 24 1/2."}
         </p>
       )}
