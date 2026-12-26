@@ -1,3 +1,4 @@
+import { parseInchInput } from "@shared/flipMyKitchen";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import {
@@ -34,6 +35,18 @@ function FieldLabel({
   );
 }
 
+/** Problem with a typed size, or null when it is blank or usable. */
+export function flipInchFieldError(label: string, text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const inches = parseInchInput(trimmed);
+  const canBeZero = label === "Left" || label === "Bottom";
+  if (inches == null) return "Use inches, like 24 or 24 1/2.";
+  if (inches < 0) return "Cannot be negative.";
+  if (inches === 0 && !canBeZero) return "Must be more than 0.";
+  return null;
+}
+
 function NumberField({
   label,
   value,
@@ -49,6 +62,7 @@ function NumberField({
   placeholder?: string;
   testId?: string;
 }) {
+  const error = flipInchFieldError(label, value);
   return (
     <label className="block">
       <FieldLabel>{label} (in)</FieldLabel>
@@ -62,7 +76,13 @@ function NumberField({
         autoComplete="off"
         aria-label={`${label} in inches`}
         data-testid={testId}
+        aria-invalid={error != null}
       />
+      {error && (
+        <span role="alert" className="mt-1 block text-[11px] font-medium text-red-600">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

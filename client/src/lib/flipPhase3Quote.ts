@@ -466,6 +466,57 @@ export function computeFlipNewKitchenCabinetCostUsd(
   );
 }
 
+/**
+ * Size shape for the New Kitchen planning costs. The flat unit costs above are
+ * the price of a 30 in base, a 30 x 30 wall cabinet and a 24 x 84 tall cabinet;
+ * other sizes scale from there. The slopes follow the live Blanc Core price
+ * list (B12 $201 to B42 $458, W1230 $118 to W3930 $298, W3012 $135, W3018 $169).
+ * An unmeasured size keeps the reference cost.
+ */
+function sizeShape(sizeIn: number | null, referenceIn: number, fixedShare: number): number {
+  if (sizeIn == null) return 1;
+  return fixedShare + (1 - fixedShare) * (sizeIn / referenceIn);
+}
+
+export function flipNewCabinetSizeFactor(item: Pick<FlipLayoutItem, "kind" | "widthIn" | "heightIn">): number {
+  const widthIn = finitePositive(item.widthIn);
+  const heightIn = finitePositive(item.heightIn);
+  if (item.kind === "base_cabinet") return sizeShape(widthIn, 30, 0.28);
+  if (item.kind === "wall_cabinet") return sizeShape(widthIn, 30, 0.16) * sizeShape(heightIn, 30, 0.28);
+  if (item.kind === "tall_cabinet") return sizeShape(widthIn, 24, 0.28) * sizeShape(heightIn, 84, 0.28);
+  return 1;
+}
+
+export type FlipNewKitchenCostByKind = {
+  baseUsd: number;
+  wallUsd: number;
+  tallUsd: number;
+  endPanelUsd: number;
+  totalUsd: number;
+};
+
+/** New Kitchen planning cost from each cabinet's own size, not just the count. */
+export function computeFlipNewKitchenCostByKind(items: readonly FlipLayoutItem[]): FlipNewKitchenCostByKind {
+  let baseUsd = 0;
+  let wallUsd = 0;
+  let tallUsd = 0;
+  let endPanelUsd = 0;
+  for (const item of items) {
+    const factor = flipNewCabinetSizeFactor(item);
+    if (item.kind === "base_cabinet") baseUsd += NEW_KITCHEN_UNIT_COST_USD.baseCabinet * factor;
+    if (item.kind === "wall_cabinet") wallUsd += NEW_KITCHEN_UNIT_COST_USD.wallCabinet * factor;
+    if (item.kind === "tall_cabinet") tallUsd += NEW_KITCHEN_UNIT_COST_USD.tallCabinet * factor;
+    if (item.kind === "end_panel") endPanelUsd += NEW_KITCHEN_UNIT_COST_USD.endPanel;
+  }
+  const cost = {
+    baseUsd: roundUsd(baseUsd),
+    wallUsd: roundUsd(wallUsd),
+    tallUsd: roundUsd(tallUsd),
+    endPanelUsd: roundUsd(endPanelUsd),
+  };
+  return { ...cost, totalUsd: roundUsd(cost.baseUsd + cost.wallUsd + cost.tallUsd + cost.endPanelUsd) };
+}
+
 export function flipNewKitchenMarkupRate(tier: PricingTier, config: FlipPhase3PricingConfig): number {
   if (tier === "wholesale") return 0;
   if (tier === "contractor") return config.newKitchenContractorMarkupPercent / 100;
@@ -759,7 +810,12 @@ export function buildFlipPhase3Comparison(
     materials: pricingConfig.refaceMaterials,
     hardwareCount: counts.hardwareCount,
   });
-  const newKitchenCabinetCostUsd = computeFlipNewKitchenCabinetCostUsd(counts);
+  const newKitchenCost = computeFlipNewKitchenCostByKind(items);
+  const newKitchenCabinetCostUsd = newKitchenCost.totalUsd;
+  const newKitchenLine = (key: string, label: string, quantity: number, costUsd: number): FlipQuoteLine => {
+    const amountUsd = newKitchenSellUnit(costUsd, pricingTier, pricingConfig);
+    return { key, label, quantity, unitUsd: quantity > 0 ? roundUsd(amountUsd / quantity) : 0, amountUsd };
+  };
   const doorSellPerSqFt = refaceSellUnit(refaceMaterial.doorPerSqFtUsd, pricingTier, pricingConfig);
   const drawerSellPerSqFt = refaceSellUnit(refaceMaterial.drawerPerSqFtUsd, pricingTier, pricingConfig);
   const endPanelSellPerSqFt = refaceSellUnit(refaceMaterial.endPanelPerSqFtUsd, pricingTier, pricingConfig);
@@ -770,10 +826,10 @@ export function buildFlipPhase3Comparison(
     line("hardware", "Hardware", counts.hardwareCount, refaceSellUnit(REFACE_UNIT_COST_USD.hardware, pricingTier, pricingConfig)),
   ];
   const newKitchenLines = [
-    line("bases", "Base cabinets (box + door)", counts.baseCabinetCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.baseCabinet, pricingTier, pricingConfig)),
-    line("walls", "Wall cabinets (box + door)", counts.wallCabinetCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.wallCabinet, pricingTier, pricingConfig)),
-    line("talls", "Tall cabinets (box + door)", counts.tallCabinetCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.tallCabinet, pricingTier, pricingConfig)),
-    line("end-panels", "Exposed end panels", counts.exposedEndPanelCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.endPanel, pricingTier, pricingConfig)),
+    newKitchenLine("bases", "Base cabinets (box + door)", counts.baseCabinetCount, newKitchenCost.baseUsd),
+    newKitchenLine("walls", "Wall cabinets (box + door)", counts.wallCabinetCount, newKitchenCost.wallUsd),
+    newKitchenLine("talls", "Tall cabinets (box + door)", counts.tallCabinetCount, newKitchenCost.tallUsd),
+    newKitchenLine("end-panels", "Exposed end panels", counts.exposedEndPanelCount, newKitchenCost.endPanelUsd),
   ];
 
   const refaceMarkupNote =
@@ -823,6 +879,7 @@ export function buildFlipPhase3Comparison(
     notes: [
       "Full replacement boxes and doors, laid out with Auto Design New Construction rules.",
       `RTA LTL freight is itemized at ${formatUsd(FLIP_NEW_KITCHEN_LTL_FREIGHT_USD)}.`,
+      "Cabinet prices scale with each cabinet's width and height. They are planning figures, not catalog prices.",
       newKitchenMarkupNote,
       `Supplier: ${pricingConfig.newKitchenSupplierName}.`,
       ...adaNotes,
@@ -843,7 +900,12 @@ export function buildFlipPhase3Comparison(
       },
       { recomputeFromCost, pricingTier, pricingConfig, refaceCostUsd, refaceMaterial },
     );
-    newKitchen = mergeBackendQuote(newKitchen, backend.newKitchen, {}, { recomputeFromCost, pricingTier, pricingConfig });
+    newKitchen = mergeBackendQuote(newKitchen, backend.newKitchen, {}, {
+      recomputeFromCost,
+      pricingTier,
+      pricingConfig,
+      newKitchenCabinetCostUsd,
+    });
     if (recomputeFromCost) reface = withRefaceSellFromCost(reface, pricingTier, pricingConfig);
   }
 
@@ -874,6 +936,7 @@ function mergeBackendQuote(
     pricingTier: PricingTier;
     pricingConfig: FlipPhase3PricingConfig;
     refaceCostUsd?: number;
+    newKitchenCabinetCostUsd?: number;
     refaceMaterial?: FlipRefaceMaterial | null;
   },
 ): FlipPhase3QuoteSide {
@@ -902,7 +965,7 @@ function mergeBackendQuote(
   const formulaCabinetCost =
     client.mode === "reface"
       ? options.refaceCostUsd ?? client.cabinetCostUsd
-      : computeFlipNewKitchenCabinetCostUsd(counts);
+      : options.newKitchenCabinetCostUsd ?? computeFlipNewKitchenCabinetCostUsd(counts);
   const cabinetCostUsd =
     options.recomputeFromCost && client.mode === "reface"
       ? formulaCabinetCost
