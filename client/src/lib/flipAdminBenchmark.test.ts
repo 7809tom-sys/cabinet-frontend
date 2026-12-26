@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   FLIP_BENCHMARK_PROMPT_VERSION,
   FLIP_BENCHMARK_RULES,
+  FLIP_BENCHMARK_RUN_TIMEOUT_MS,
+  flipBenchmarkRunButtonLabel,
+  flipBenchmarkTimeoutMessage,
+  flipScoreToPercent,
   formatFlipBenchmarkMode,
   formatFlipScorePercent,
   formatFlipTpFnFp,
@@ -19,6 +23,33 @@ describe("Flip My Kitchen admin benchmark helpers", () => {
     expect(formatFlipScorePercent(undefined)).toBe("—");
     expect(formatFlipTpFnFp({ tp: 8, fn: 1, fp: 2 })).toBe("8 / 1 / 2");
     expect(formatFlipTpFnFp(null)).toBe("—");
+  });
+
+  it("renders 0..1 backend ratios and 0..100 percentages as the same percents", () => {
+    expect(flipScoreToPercent(0.8)).toBe(80);
+    expect(flipScoreToPercent(1)).toBe(100);
+    expect(flipScoreToPercent(0.85)).toBe(85);
+    expect(flipScoreToPercent(80)).toBe(80);
+    expect(formatFlipScorePercent(0.8)).toBe("80%");
+    expect(formatFlipScorePercent(0.9)).toBe("90%");
+    expect(formatFlipScorePercent(1)).toBe("100%");
+    expect(formatFlipScorePercent(1.0)).toBe("100%");
+    expect(formatFlipScorePercent(0.85)).toBe("85%");
+    expect(formatFlipScorePercent(0.833)).toBe("83.3%");
+    expect(formatFlipScorePercent(0)).toBe("0%");
+    expect(formatFlipScorePercent(0.007)).toBe("0.7%");
+    expect(formatFlipScorePercent(80)).toBe("80%");
+    expect(formatFlipScorePercent(86)).toBe("86%");
+  });
+
+  it("uses distinct running labels and timeout copy for each benchmark mode", () => {
+    expect(flipBenchmarkRunButtonLabel("calibration_regression", false)).toBe("Run Regression Suite");
+    expect(flipBenchmarkRunButtonLabel("calibration_regression", true)).toBe("Running Regression Suite...");
+    expect(flipBenchmarkRunButtonLabel("live_vision", false)).toBe("Run Live Vision Test");
+    expect(flipBenchmarkRunButtonLabel("live_vision", true)).toBe("Running Live Vision Test...");
+    expect(flipBenchmarkTimeoutMessage("live_vision")).toContain("live vision test timed out");
+    expect(flipBenchmarkTimeoutMessage("calibration_regression")).toContain("regression suite timed out");
+    expect(FLIP_BENCHMARK_RUN_TIMEOUT_MS.live_vision).toBeGreaterThan(FLIP_BENCHMARK_RUN_TIMEOUT_MS.calibration_regression);
   });
 
   it("formats backend price ranges and leaves missing amounts blank", () => {

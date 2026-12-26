@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleHelp, XCircle } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -23,7 +23,10 @@ import {
   FLIP_BENCHMARK_CATEGORIES,
   FLIP_BENCHMARK_CATEGORY_LABELS,
   FLIP_BENCHMARK_PROMPT_VERSION,
+  FLIP_BENCHMARK_RUN_TIMEOUT_MS,
   categoryScore,
+  flipBenchmarkRunButtonLabel,
+  flipBenchmarkTimeoutMessage,
   formatFlipBenchmarkMode,
   formatFlipScorePercent,
   formatFlipTpFnFp,
@@ -229,11 +232,31 @@ export default function AdminFlipBenchmarkPanel() {
   const api = useFlipAdminBenchmarkApi();
   const utils = useFlipAdminBenchmarkUtils();
   const [liveReport, setLiveReport] = useState<FlipBenchmarkReport | null>(null);
+  const [runningMode, setRunningMode] = useState<FlipBenchmarkMode | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const runTimeoutRef = useRef<number | null>(null);
+  const runGenerationRef = useRef(0);
+
+  const clearRunTimeout = () => {
+    if (runTimeoutRef.current != null) {
+      window.clearTimeout(runTimeoutRef.current);
+      runTimeoutRef.current = null;
+    }
+  };
+
+  const finishRun = () => {
+    clearRunTimeout();
+    setRunningMode(null);
+  };
+
+  useEffect(() => () => clearRunTimeout(), []);
 
   const summary = api.adminBenchmarkSummary.useQuery(undefined, { retry: false });
   const prices = api.adminProjectPriceCompare.useQuery(FLIP_ADMIN_PRICE_COMPARE_INPUT, { retry: false });
   const runBenchmark = api.runAdminBenchmark.useMutation({
     onSuccess: (result) => {
+      finishRun();
+      setRunError(null);
       setLiveReport(result);
       void utils.flip.adminBenchmarkSummary.invalidate();
       toast.success(
@@ -241,15 +264,31 @@ export default function AdminFlipBenchmarkPanel() {
       );
     },
     onError: (error) => {
-      toast.error(error.message || "The Flip My Kitchen benchmark could not run.");
+      finishRun();
+      const message = error.message || "The Flip My Kitchen benchmark could not run.";
+      setRunError(message);
+      toast.error(message);
     },
   });
 
   const report = liveReport ?? summary.data ?? null;
   const promptVersion = report?.promptVersion || FLIP_BENCHMARK_PROMPT_VERSION;
   const priceRows = prices.data?.projects ?? [];
+  const isRunning = runningMode != null;
 
   const run = (mode: FlipBenchmarkMode) => {
+    const generation = ++runGenerationRef.current;
+    clearRunTimeout();
+    setRunError(null);
+    setRunningMode(mode);
+    runTimeoutRef.current = window.setTimeout(() => {
+      if (runGenerationRef.current !== generation) return;
+      runTimeoutRef.current = null;
+      setRunningMode(null);
+      const message = flipBenchmarkTimeoutMessage(mode);
+      setRunError(message);
+      toast.error(message);
+    }, FLIP_BENCHMARK_RUN_TIMEOUT_MS[mode]);
     runBenchmark.mutate({ mode });
   };
 
@@ -298,25 +337,42 @@ export default function AdminFlipBenchmarkPanel() {
               <Button
                 type="button"
                 data-testid="flip-run-regression"
-                disabled={runBenchmark.isPending}
+                disabled={isRunning}
                 onClick={() => run("calibration_regression")}
               >
-                {runBenchmark.isPending ? <Spinner className="h-4 w-4" /> : null}
-                Run Regression Suite
+                {runningMode === "calibration_regression" ? (
+                  <Spinner className="h-4 w-4" aria-hidden="true" />
+                ) : null}
+                {flipBenchmarkRunButtonLabel("calibration_regression", runningMode === "calibration_regression")}
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 data-testid="flip-run-live-vision"
-                disabled={runBenchmark.isPending}
+                disabled={isRunning}
                 onClick={() => run("live_vision")}
               >
-                Run Live Vision Test
+                {runningMode === "live_vision" ? <Spinner className="h-4 w-4" aria-hidden="true" /> : null}
+                {flipBenchmarkRunButtonLabel("live_vision", runningMode === "live_vision")}
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
+          {runningMode ? (
+            <p className="text-sm text-muted-foreground" data-testid="flip-benchmark-run-status" role="status">
+              {flipBenchmarkRunButtonLabel(runningMode, true)}
+            </p>
+          ) : null}
+          {runError ? (
+            <div
+              className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+              role="alert"
+              data-testid="flip-benchmark-run-error"
+            >
+              <p>{runError}</p>
+            </div>
+          ) : null}
           <QueryState
             loading={summary.isLoading && !report}
             error={!report ? summary.error : null}

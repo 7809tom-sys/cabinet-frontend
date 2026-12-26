@@ -2,9 +2,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FlipAdminProjectPriceCompare, FlipBenchmarkReport } from "@/lib/flipAdminBenchmark";
+import {
+  FLIP_BENCHMARK_RUN_TIMEOUT_MS,
+  type FlipAdminProjectPriceCompare,
+  type FlipBenchmarkReport,
+} from "@/lib/flipAdminBenchmark";
 
 const { summaryState, priceState, runMutate, mutationOptions, invalidateSummary } = vi.hoisted(() => ({
   summaryState: {
@@ -154,6 +158,7 @@ function report(): FlipBenchmarkReport {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   runMutate.mockReset();
   invalidateSummary.mockReset();
   mutationOptions.current = null;
@@ -239,6 +244,74 @@ describe("Admin Flip My Kitchen benchmark panel", () => {
     expect(screen.getByText("Missed one filler.")).toBeTruthy();
   });
 
+  it("renders live backend 0..1 ratios as whole-number percents", () => {
+    const ratioScore = {
+      expected: 23,
+      detected: 22,
+      tp: 22,
+      fn: 1,
+      fp: 0,
+      precision: 1,
+      recall: 0.957,
+      strictAccuracy: 0.957,
+    };
+    summaryState.current = {
+      ...summaryState.current,
+      data: {
+        ...report(),
+        overall: { ...ratioScore, strictAccuracy: 0.8 },
+        tracks: {
+          refacing: {
+            ...report().tracks.refacing,
+            overall: { ...ratioScore, strictAccuracy: 0.8 },
+            byCategory: {
+              base: ratioScore,
+              upper: { ...ratioScore, tp: 17, fn: 9, fp: 7, precision: 0.7, recall: 0.7, strictAccuracy: 0.5 },
+              pantry: { ...ratioScore, precision: 1, recall: 1, strictAccuracy: 1 },
+              appliance: ratioScore,
+              filler: { ...ratioScore, expected: 0, detected: 0, tp: 0, fn: 0, fp: 0, precision: 1, recall: 1, strictAccuracy: 1 },
+            },
+            cases: [
+              {
+                ...report().tracks.refacing.cases[0],
+                tp: 17,
+                fn: 9,
+                fp: 7,
+                strictAccuracy: 0.7,
+              },
+            ],
+          },
+          newConstruction: {
+            ...report().tracks.newConstruction,
+            overall: { ...ratioScore, strictAccuracy: 0.9 },
+            byCategory: {
+              base: { ...ratioScore, precision: 0.9, recall: 0.9, strictAccuracy: 0.8 },
+              upper: ratioScore,
+              pantry: { ...ratioScore, precision: 1, recall: 1, strictAccuracy: 1 },
+              appliance: ratioScore,
+              filler: { ...ratioScore, precision: 1, recall: 1, strictAccuracy: 1 },
+            },
+          },
+        },
+      },
+    };
+    priceState.current = { ...priceState.current, data: { projects: [] } };
+    render(<AdminFlipBenchmarkPanel />);
+
+    const kpis = screen.getByTestId("flip-benchmark-kpis").textContent ?? "";
+    expect(kpis).toContain("80%");
+    expect(kpis).toContain("90%");
+    expect(kpis).not.toContain("0.8%");
+    expect(kpis).not.toContain("0.9%");
+    const table = screen.getByTestId("flip-category-table").textContent ?? "";
+    expect(table).toContain("100%");
+    expect(table).toContain("70%");
+    expect(table).toContain("50%");
+    expect(table).not.toContain("1%");
+    expect(screen.getByTestId("flip-case-reface-1").textContent).toContain("70%");
+    expect(screen.getByTestId("flip-case-reface-1").textContent).not.toContain("0.7%");
+  });
+
   it("shows the live backend prompt version and falls back to v6 when none is returned", () => {
     summaryState.current = {
       ...summaryState.current,
@@ -264,8 +337,70 @@ describe("Admin Flip My Kitchen benchmark panel", () => {
 
     fireEvent.click(screen.getByTestId("flip-run-regression"));
     expect(runMutate).toHaveBeenCalledWith({ mode: "calibration_regression" });
+    act(() => {
+      mutationOptions.current?.onSuccess?.(report());
+    });
     fireEvent.click(screen.getByTestId("flip-run-live-vision"));
     expect(runMutate).toHaveBeenCalledWith({ mode: "live_vision" });
+  });
+
+  it("shows a distinct loading label for the regression suite and live vision test", () => {
+    summaryState.current = { ...summaryState.current, data: report() };
+    priceState.current = { ...priceState.current, data: { projects: [] } };
+    const { unmount } = render(<AdminFlipBenchmarkPanel />);
+
+    fireEvent.click(screen.getByTestId("flip-run-regression"));
+    expect(screen.getByTestId("flip-run-regression").textContent).toContain("Running Regression Suite...");
+    expect(screen.getByTestId("flip-run-live-vision").textContent).toContain("Run Live Vision Test");
+    expect(screen.getByTestId("flip-run-live-vision").textContent).not.toContain("Running Live Vision Test...");
+    expect(screen.getByTestId("flip-benchmark-run-status").textContent).toBe("Running Regression Suite...");
+    expect(screen.queryByText("Loading Run Regression Suite")).toBeNull();
+    unmount();
+
+    render(<AdminFlipBenchmarkPanel />);
+    fireEvent.click(screen.getByTestId("flip-run-live-vision"));
+    expect(screen.getByTestId("flip-run-live-vision").textContent).toContain("Running Live Vision Test...");
+    expect(screen.getByTestId("flip-run-regression").textContent).toContain("Run Regression Suite");
+    expect(screen.getByTestId("flip-run-regression").textContent).not.toContain("Running Regression Suite...");
+    expect(screen.getByTestId("flip-benchmark-run-status").textContent).toBe("Running Live Vision Test...");
+    expect((screen.getByTestId("flip-run-live-vision") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("flip-run-regression") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("surfaces live vision errors and timeouts instead of spinning forever", () => {
+    summaryState.current = { ...summaryState.current, data: report() };
+    priceState.current = { ...priceState.current, data: { projects: [] } };
+    const { unmount } = render(<AdminFlipBenchmarkPanel />);
+
+    fireEvent.click(screen.getByTestId("flip-run-live-vision"));
+    act(() => {
+      mutationOptions.current?.onError?.({ message: "live_vision requires GEMINI_API_KEY." });
+    });
+    expect(screen.getByTestId("flip-benchmark-run-error").textContent).toContain(
+      "live_vision requires GEMINI_API_KEY.",
+    );
+    expect(screen.queryByTestId("flip-benchmark-run-status")).toBeNull();
+    expect(screen.getByTestId("flip-run-live-vision").textContent).toContain("Run Live Vision Test");
+    expect((screen.getByTestId("flip-run-live-vision") as HTMLButtonElement).disabled).toBe(false);
+    unmount();
+
+    vi.useFakeTimers();
+    render(<AdminFlipBenchmarkPanel />);
+    fireEvent.click(screen.getByTestId("flip-run-live-vision"));
+    expect(screen.getByTestId("flip-benchmark-run-status").textContent).toBe("Running Live Vision Test...");
+    act(() => {
+      vi.advanceTimersByTime(FLIP_BENCHMARK_RUN_TIMEOUT_MS.live_vision - 1);
+    });
+    expect(screen.queryByTestId("flip-benchmark-run-error")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByTestId("flip-benchmark-run-error").textContent).toContain(
+      "live vision test timed out",
+    );
+    expect(screen.queryByTestId("flip-benchmark-run-status")).toBeNull();
+    expect(screen.getByTestId("flip-run-live-vision").textContent).toContain("Run Live Vision Test");
+    expect((screen.getByTestId("flip-run-live-vision") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("shows loading, empty, and missing-backend states without inventing prices", () => {
