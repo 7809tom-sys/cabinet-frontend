@@ -8,7 +8,6 @@
  */
 
 import { parseInchInput } from "@shared/flipMyKitchen";
-import { addFlipWallFillers } from "@/lib/flipDesignCheck";
 import type { FlipItemKind } from "@shared/flipLayout";
 import { DEFAULT_PRICING_TIER, normalizeTier, type PricingTier } from "@shared/pricingTier";
 import {
@@ -1161,15 +1160,13 @@ export function buildFlipDesignerHandoffPayload(input: FlipDesignerHandoffInput)
     adaNotice: flipAdaNotice(input.isAda === true),
     baseHeightIn: flipBaseHeightIn(input.isAda === true),
     counterHeightIn: flipCounterHeightIn(input.isAda === true),
+    // The design rules run when the layout enters the designer: see mapFlipHandoffToDesigner.
     walls: input.walls.map((wall) => ({
       id: wall.id,
       label: wall.label,
       kind: wall.kind,
       lengthIn: wall.lengthIn,
-      items:
-        input.mode === "new_construction" && !["island", "peninsula"].includes(wall.kind)
-          ? addFlipWallFillers(dropStaleClampedEdgeDoorways(wall.items ?? [], wall.lengthIn), wall.lengthIn).items
-          : dropStaleClampedEdgeDoorways(wall.items ?? [], wall.lengthIn),
+      items: dropStaleClampedEdgeDoorways(wall.items ?? [], wall.lengthIn),
     })),
     room: { width, depth, ceilingHeight },
     layoutPresetId: FLIP_DESIGNER_LAYOUT_PRESET_ID,

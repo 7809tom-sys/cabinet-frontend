@@ -4,6 +4,7 @@
  * the result to React state.
  */
 
+import { applyFlipDesignerRules } from "@/lib/flipDesignerRules";
 import {
   APPLIANCES,
   STD,
@@ -37,7 +38,13 @@ import { normalizeFlipWallKind } from "@shared/flipMyKitchen";
 
 export const FLIP_PLACED_REASON = "flip-my-kitchen";
 
+export type FlipDesignCorrection = { wall: string; message: string };
+
 export type FlipDesignerConsumedHandoff = {
+  /** What the design rules changed, in plain words. */
+  corrections: FlipDesignCorrection[];
+  /** The walls as the designer receives them, after the design rules. */
+  walls: FlipDesignerHandoffPayload["walls"];
   payload: FlipDesignerHandoffPayload;
   room: RoomData;
   roomType: FlipRoomType;
@@ -317,15 +324,26 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
   const isAda = payload.isAda === true;
   const wallSides = assignFlipHandoffWallSides(payload.walls);
 
+  const corrections: FlipDesignCorrection[] = [];
+  const cornerWalls = payload.walls.flatMap((wall) => {
+    const side = wallSides.get(wall.id) ?? flipWallSide(wall.kind);
+    if (!side) return [];
+    const lengthIn = finitePositive(wall.lengthIn) ?? (side === "top" || side === "bottom" ? room.width : room.depth);
+    return [{ id: wall.id, side, lengthIn, items: dropStaleClampedEdgeDoorways(wall.items ?? [], lengthIn) }];
+  });
+  // Corners first, then the other design rules, which fit the run around them.
   const corneredItems = new Map(
-    applyFlipCornerRule(
-      payload.walls.flatMap((wall) => {
-        const side = wallSides.get(wall.id) ?? flipWallSide(wall.kind);
-        if (!side) return [];
-        const lengthIn = finitePositive(wall.lengthIn) ?? (side === "top" || side === "bottom" ? room.width : room.depth);
-        return [{ id: wall.id, side, lengthIn, items: dropStaleClampedEdgeDoorways(wall.items ?? [], lengthIn) }];
-      }),
-    ).map((wall) => [wall.id, wall.items]),
+    applyFlipCornerRule(cornerWalls).map((wall) => {
+      const source = payload.walls.find((entry) => entry.id === wall.id)!;
+      const note = (message: string) => corrections.push({ wall: source.label, message });
+      const before = cornerWalls.find((entry) => entry.id === wall.id)!.items.map((item) => flipCornerClass(item)).filter(Boolean);
+      const after = wall.items.map((item) => flipCornerClass(item)).filter(Boolean);
+      if (after.length > before.length) note("Put the right corner cabinet in the corner.");
+      if (["island", "peninsula"].includes(source.kind)) return [wall.id, wall.items] as const;
+      const ruled = applyFlipDesignerRules(wall.items, wall.lengthIn, payload.mode);
+      ruled.corrections.forEach(note);
+      return [wall.id, ruled.items] as const;
+    }),
   );
 
   for (const wall of payload.walls) {
@@ -437,6 +455,8 @@ export function mapFlipHandoffToDesigner(payload: FlipDesignerHandoffPayload): F
 
   return {
     payload,
+    corrections,
+    walls: payload.walls.map((wall) => ({ ...wall, items: corneredItems.get(wall.id) ?? wall.items })),
     room,
     roomType: payload.roomType,
     placed,

@@ -13,9 +13,9 @@ const hangsAbove = (item: PlacedCabinet) => item.placement === "wall" || /^(?:HO
 
 /** Top-down plan of every wall, drawn from the same data the 3D designer receives. */
 export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayload }) {
-  const { room, placed, openings } = mapFlipHandoffToDesigner(payload);
+  const { room, placed, openings, walls, corrections } = mapFlipHandoffToDesigner(payload);
   if (placed.length === 0) return null;
-  const flags = checkFlipDesign(payload.walls);
+  const flags = checkFlipDesign(walls);
   const pad = 16;
   const sideways = (side: unknown) => side === "left" || side === "right";
   const ordered = [...placed].sort((a, b) => Number(hangsAbove(a)) - Number(hangsAbove(b)));
@@ -73,6 +73,16 @@ export function FlipBirdsEyeView({ payload }: { payload: FlipDesignerHandoffPayl
           })}
         </svg>
         <div className="space-y-2 text-sm" data-testid="flip-design-check">
+          {corrections.length > 0 && (
+            <div data-testid="flip-design-corrections">
+              <p className="font-semibold">Corrected for you</p>
+              <ul className="mb-3 mt-1 space-y-1">
+                {corrections.map((entry) => (
+                  <li key={`${entry.wall}-${entry.message}`} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{entry.wall}:</strong> {entry.message}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="font-semibold">Design check</p>
           {flags.length === 0 ? (
             <p className="flex gap-2 text-muted-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />No problems found.</p>
