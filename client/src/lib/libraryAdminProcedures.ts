@@ -40,6 +40,8 @@ export type LibraryDocument = {
   documentRole: string | null;
   affiliateToggledAt: string | Date | null;
   affiliateToggledByName: string | null;
+  /** When the document was added. Null when the list row has no timestamp. */
+  createdAt: string | Date | null;
 };
 
 export type LibraryUploadInput = {
@@ -76,7 +78,25 @@ export type RawLibraryDocument = Partial<Omit<LibraryDocument, "visibility">> & 
   documentRole?: string | null;
   affiliateToggledAt?: string | Date | null;
   affiliateToggledByName?: string | null;
+  createdAt?: string | Date | null;
 };
+
+/**
+ * "Dec 24, 2026" in Central time, matching other Old Guys Cabinetry admin dates.
+ * Returns null when the value is missing or not a real timestamp, so a row
+ * without a date does not invent one.
+ */
+export function formatLibraryAddedDate(value: string | Date | null | undefined): string | null {
+  if (value == null || value === "") return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
 /** A short-lived link to one private document, from `affiliateResources.adminSignedFile`. */
 export type LibrarySignedFile = { url: string; filename: string | null; mimeType: string | null };
@@ -98,6 +118,7 @@ export function toLibraryDocument(row: RawLibraryDocument): LibraryDocument {
     documentRole: typeof row.documentRole === "string" && row.documentRole.trim() ? row.documentRole : null,
     affiliateToggledAt: row.affiliateToggledAt ?? null,
     affiliateToggledByName: row.affiliateToggledByName ?? null,
+    createdAt: row.createdAt ?? null,
   };
 }
 

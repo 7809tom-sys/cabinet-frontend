@@ -120,6 +120,7 @@ beforeEach(() => {
       visibility: "internal",
       affiliateToggledAt: null,
       affiliateToggledByName: null,
+      createdAt: "2026-12-24T18:00:00.000Z",
     },
     {
       id: 8,
@@ -135,6 +136,7 @@ beforeEach(() => {
       visibility: "affiliate",
       affiliateToggledAt: "2026-11-05T10:00:00.000Z",
       affiliateToggledByName: "Tom",
+      createdAt: "2026-11-05T10:00:00.000Z",
     },
     {
       id: 9,
@@ -151,6 +153,7 @@ beforeEach(() => {
       documentRole: null,
       affiliateToggledAt: null,
       affiliateToggledByName: null,
+      createdAt: "2026-10-02T15:00:00.000Z",
     },
     {
       id: 10,
@@ -182,6 +185,18 @@ describe("admin literature page: Affiliate library checkbox", () => {
     expect(screen.getByLabelText("Affiliate library for Affiliate sales brochure")).toBeTruthy();
     expect(screen.getByTestId("library-visibility-7").textContent).toContain("Internal");
     expect(screen.getByTestId("library-visibility-8").textContent).toContain("Affiliate library");
+  });
+
+  it("shows the added date at the start of the description line", () => {
+    render(<AffiliateLiteratureAdmin />);
+    expect(screen.getByTestId("library-document-7").textContent).toContain("website-improvement-proposal.pdf · 91 KB · Internal");
+    expect(screen.getByTestId("library-added-7").textContent).toBe("Added Dec 24, 2026 · Internal strategy proposal.");
+    // No description: the date still occupies the grey details line.
+    expect(screen.getByTestId("library-added-8").textContent).toBe("Added Nov 5, 2026");
+    expect(screen.getByTestId("library-added-9").textContent).toBe("Added Oct 2, 2026 · Kitchen material and labor estimating reference.");
+    // A row the API sent without createdAt keeps its description and invents no date.
+    expect(screen.getByTestId("library-added-10").textContent).toBe("SolidTrac product literature.");
+    expect(screen.getByTestId("library-added-10").textContent).not.toContain("Added");
   });
 
   it("adds an internal PDF to the affiliate library as soon as the box is checked", () => {
