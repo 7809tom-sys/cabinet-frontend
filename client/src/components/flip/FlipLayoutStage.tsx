@@ -978,6 +978,7 @@ export function FlipLayoutStage({
             walls={walls.map((wall) => ({ id: wall.id, label: wall.label, items: wallDraftItems(wall) }))}
             ceilingIn={displayCeiling}
             disabled={busy}
+            showFronts={intake.projectGoal !== "new_kitchen"}
             onPatch={patchItem}
           />
 

@@ -125,6 +125,8 @@ import { BATHROOM_STARTER_TEMPLATE, bathroomFixtureChecklist, bathroomFixtureFre
 import { bathroomFixtureCatalogVendorLabel } from "@/lib/pelicanSinkCatalogDescriptions";
 import { fixtureFloorCabinets, resolveFurnitureMove } from "@/lib/floorOccupancy";
 import { withFloorObstacles } from "@/lib/floorOccupancyState";
+import { DesignerRefaceDialog } from "@/components/design/DesignerRefaceDialog";
+import { storeRefaceFronts, withRefaceFronts } from "@/lib/designerReface";
 import { VanitySinkFacts } from "@/components/design/VanityFixtureFacts";
 import {
   bathroomVanityFaucetMatchNote,
@@ -1484,6 +1486,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       window.sessionStorage.removeItem("cabinetdealz_room_layout_handoff_v1");
     }
   }, []);
+  const [refaceOpen, setRefaceOpen] = useState(false);
+  const openReface = () => {
+    setPlaced((current) => withRefaceFronts(current), { exact: true });
+    setRefaceOpen(true);
+  };
   const flipDesignerHandoffAppliedRef = useRef(false);
   const [flipDesignerHandoff, setFlipDesignerHandoff] = useState<FlipDesignerConsumedHandoff | null>(null);
   const flipDesignerHandoffRef = useRef<FlipDesignerConsumedHandoff | null>(null);
@@ -19864,6 +19871,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             <FileText className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Materials & Parts" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Materials" /></span>
           </Button>
           <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} />
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="designer-reface-trigger"
+            disabled={placed.length === 0}
+            onClick={openReface}
+            title="Size every door and drawer front to reface this kitchen"
+            aria-label="Reface"
+          >
+            <Ruler className="mr-1.5 h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="Reface" />
+          </Button>
         </div>
         <Button
           variant={isCompactWorkspace ? "default" : "outline"}
@@ -19911,6 +19929,17 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 <FileText className="mr-1.5 h-3.5 w-3.5" /> <span className="designer-toolbar-full-label"><DesignerToolbarStackedLabel text="Materials & Parts" /></span><span aria-hidden="true" className="designer-toolbar-short-label"><DesignerToolbarStackedLabel text="Materials" /></span>
               </Button>
               <MaterialsConflictShortcut count={materialsConflictCount} disabled={materialsListRows.length === 0} onOpenConflicts={() => openMaterialsList(true)} />
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="compact-workspace-reface-trigger"
+            disabled={placed.length === 0}
+            onClick={openReface}
+            title="Size every door and drawer front to reface this kitchen"
+            aria-label="Reface"
+          >
+            <Ruler className="mr-1.5 h-3.5 w-3.5" /> <DesignerToolbarStackedLabel text="Reface" />
+          </Button>
             </div>
             <Button
               variant="outline"
@@ -20389,6 +20418,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                       />
                     </div>
                     <div className="flex items-center gap-1 rounded-lg hover:bg-muted transition-colors">
+                      <button data-testid="more-reface-trigger" disabled={placed.length === 0} onClick={() => { setMoreSheetOpen(false); openReface(); }} title="Size every door and drawer front to reface this kitchen" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm disabled:opacity-50">
+                        <Ruler className="h-4 w-4" /> Reface
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-lg hover:bg-muted transition-colors">
                       <button data-testid="tablet-more-materials-trigger" disabled={materialsListRows.length === 0} onClick={() => { setMoreSheetOpen(false); openMaterialsList(); }} title="View every cabinet, material, fixture, and part in this design" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm disabled:opacity-50">
                         <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
                         <span className="flex-1 text-left">Materials &amp; Parts</span>
@@ -20508,6 +20542,10 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                    <Ruler className="h-4 w-4 text-muted-foreground shrink-0" />
 	                    <span className="flex-1 text-left">{t("dt_sh_auto_dim")}</span>
 	                    {autoDimensions && <Check className="h-3.5 w-3.5 text-[#1a2744]" />}
+	                  </button>
+	                  <button data-testid="mobile-reface-trigger" disabled={placed.length === 0} onClick={() => { setMoreSheetOpen(false); openReface(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm hover:bg-muted transition-colors disabled:opacity-50">
+	                    <Ruler className="h-4 w-4 text-muted-foreground shrink-0" />
+	                    <span className="flex-1 text-left">Reface: size every door and drawer</span>
 	                  </button>
 	                  <button
 	                    data-testid="mobile-floor-plan-dimension-units-toggle"
@@ -23770,6 +23808,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	          {/* Wall settings stay direct on the selected drawing wall (context menu).
 	              The wall-cabinet visibility toggle is deliberately rendered by
 	              PlanCanvas in its single upper-right action rail. */}
+          <DesignerRefaceDialog
+            open={refaceOpen}
+            onOpenChange={setRefaceOpen}
+            placed={placed}
+            room={room}
+            onFrontsChange={(uid, fronts) => setPlaced((current) => current.map((item) => (item.uid === uid ? storeRefaceFronts(item, fronts) : item)), { exact: true })}
+          />
 	          <Dialog open={wallSettingsOpen} onOpenChange={setWallSettingsOpen}>
 	          <DialogContent data-testid="peninsula-settings-dialog" className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
 	            <DialogHeader className="shrink-0 border-b px-4 py-3">
