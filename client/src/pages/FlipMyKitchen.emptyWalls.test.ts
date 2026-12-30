@@ -7,8 +7,8 @@ const stage = readFileSync(resolve(process.cwd(), "client/src/components/flip/Fl
 
 describe("Flip My Kitchen skips empty walls and treats tape confirmation as optional", () => {
   it("partitions drafts into photographed walls and empty walls", () => {
-    expect(page).toContain("const wallsWithPhotos = drafts.filter((wall) => photoByWall.has(wall.id));");
-    expect(page).toContain("const emptyWalls = drafts.filter((wall) => !photoByWall.has(wall.id));");
+    expect(page).toContain("const wallsWithPhotos = shapeDrafts.filter((wall) => photoByWall.has(wall.id));");
+    expect(page).toContain("const emptyWalls = shapeDrafts.filter((wall) => !photoByWall.has(wall.id));");
   });
 
   it("never marks a wall without a photo as needing attention", () => {

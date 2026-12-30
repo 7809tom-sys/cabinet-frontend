@@ -118,6 +118,29 @@ export function suggestedFlipWallsForShape(
   }));
 }
 
+/** How many walls can have cabinets. An L has two, never three. Islands are extra. */
+const SHAPE_WALL_LIMIT: Partial<Record<FlipKitchenShape, number>> = { one_wall: 1, l: 2, galley: 2, u: 3 };
+
+export function flipShapeWallLimit(shape: FlipKitchenShape | null | undefined): number {
+  return (shape && SHAPE_WALL_LIMIT[shape]) || Number.POSITIVE_INFINITY;
+}
+
+/** The walls this shape really has, plus islands. A wall with its own photo is kept before an empty one. */
+export function flipWallsForShape<T extends FlipShapeWall>(
+  shape: FlipKitchenShape | null | undefined,
+  walls: readonly T[],
+  hasPhoto: (wall: T) => boolean,
+): T[] {
+  const limit = flipShapeWallLimit(shape);
+  const perimeter = flipPerimeterWalls(walls);
+  if (perimeter.length <= limit) return [...walls];
+  const rank = (wall: T) => (hasPhoto(wall) ? 2 : 0) + (wallKind(wall) !== "other" ? 1 : 0);
+  const kept = new Set([...perimeter].sort((a, b) => rank(b) - rank(a)).slice(0, limit));
+  return walls.filter((wall) => isFlipIslandWall(wall) || kept.has(wall));
+}
+
+const SERVER_SHAPE_NAMES: Partial<Record<FlipKitchenShape, string>> = { l: "l_shape", u: "u_shape" };
+
 export function inferFlipKitchenShape(walls: readonly FlipShapeWall[]): FlipKitchenShape {
   const perimeter = flipPerimeterWalls(walls);
   const kinds = new Set(perimeter.map(wallKind));
@@ -148,6 +171,20 @@ export function resolveFlipKitchenShape(
   return picked && isFlipKitchenShape(picked) ? picked : inferFlipKitchenShape(walls);
 }
 
+/**
+ * The shape as the photo reader knows it. A picked shape always counts. Without a
+ * pick, the guess shown as chosen counts, unless it would cut off a wall that is there.
+ */
+export function flipShapeForDetection(
+  picked: FlipKitchenShape | null | undefined,
+  walls: readonly FlipShapeWall[],
+): { kitchenShape?: string } {
+  const guess = inferFlipKitchenShape(walls);
+  const fits = flipPerimeterWalls(walls).length <= flipShapeWallLimit(guess);
+  const shape = picked ?? (guess === "one_wall" ? null : fits ? guess : "continuous");
+  return shape ? { kitchenShape: SERVER_SHAPE_NAMES[shape] ?? shape } : {};
+}
+
 function orderedPerimeterWalls(shape: FlipKitchenShape, walls: readonly FlipShapeWall[]): FlipShapeWall[] {
   const perimeter = flipPerimeterWalls(walls);
   if (shape === "u") {
@@ -163,7 +200,9 @@ function orderedPerimeterWalls(shape: FlipKitchenShape, walls: readonly FlipShap
     const side =
       perimeter.find((wall) => wallKind(wall) === "right") ??
       perimeter.find((wall) => wallKind(wall) === "left");
-    const ordered = [back, side].filter((wall): wall is FlipShapeWall => Boolean(wall));
+    // Walls read left to right, so a left-hand L starts with its left wall.
+    const pair = side && wallKind(side) === "left" ? [side, back] : [back, side];
+    const ordered = pair.filter((wall): wall is FlipShapeWall => Boolean(wall));
     const rest = perimeter.filter((wall) => !ordered.includes(wall));
     return [...ordered, ...rest];
   }

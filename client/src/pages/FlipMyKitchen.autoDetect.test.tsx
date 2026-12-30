@@ -47,6 +47,7 @@ vi.mock("@/lib/flipAngleShot", async () => {
 const detectWall = vi.fn();
 const uploadPhoto = vi.fn();
 const saveProject = vi.fn();
+const updateProject = vi.fn();
 const invalidateGet = vi.fn(async (_input?: unknown) => undefined);
 const invalidateList = vi.fn(async (_input?: unknown) => undefined);
 
@@ -143,7 +144,7 @@ vi.mock("@/lib/trpc", () => ({
         list: { useQuery: () => ({ isLoading: false, error: null, data: [] }) },
         create: { useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }) },
         save: { useMutation: () => ({ mutateAsync: (input: unknown) => saveProject(input), isPending: false }) },
-        update: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
+        update: { useMutation: () => ({ mutateAsync: (input: unknown) => updateProject(input), isPending: false }) },
         updateWall: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
         addWall: { useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }) },
         deleteWall: { useMutation: () => ({ mutateAsync: vi.fn() }) },
@@ -171,6 +172,8 @@ beforeEach(() => {
   detectWall.mockReset();
   uploadPhoto.mockReset();
   saveProject.mockReset();
+  updateProject.mockReset();
+  localStorage.clear();
   invalidateGet.mockReset();
   invalidateList.mockReset();
   projectState.current = emptyProject();
@@ -428,5 +431,40 @@ describe("Flip My Kitchen automatic detection on photo upload", () => {
     await flush();
 
     expect(container.querySelector<HTMLSelectElement>('[data-testid="flip-wall-joint-angle-1"]')?.value).toBe("45");
+  });
+});
+
+describe("an L-shaped pick", () => {
+  it("shows two walls and two length boxes, and tells the photo reader it is an L", async () => {
+    await renderPage();
+    expect(container.querySelector('[data-testid="flip-wall-3"]')).not.toBeNull();
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="flip-kitchen-shape-l"]')!.click();
+    });
+    await flush();
+    expect(container.querySelector('[data-testid="flip-wall-1"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="flip-wall-2"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="flip-wall-3"]')).toBeNull();
+    expect(updateProject).toHaveBeenCalledWith(expect.objectContaining({ id: 1, kitchenShape: "l_shape" }));
+
+    const boxes = Array.from(container.querySelectorAll<HTMLInputElement>('[data-testid="flip-shape-wall-lengths"] input'));
+    expect(boxes).toHaveLength(2);
+    for (const [index, value] of ["144", "120"].entries()) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(boxes[index]!, value);
+        boxes[index]!.dispatchEvent(new Event("input", { bubbles: true }));
+        boxes[index]!.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+    }
+    await flush();
+    const saved = saveProject.mock.calls.at(-1)![0] as { walls: Array<{ id: number; lengthIn: number; tapeConfirmed: boolean }> };
+    expect(saved.walls.slice(0, 2)).toMatchObject([
+      { id: 1, lengthIn: 144, tapeConfirmed: true },
+      { id: 2, lengthIn: 120, tapeConfirmed: true },
+    ]);
+
+    await uploadOnWall(1);
+    await flush();
+    expect(detectWall).toHaveBeenCalledWith(expect.objectContaining({ wallId: 1, kitchenShape: "l_shape" }));
   });
 });

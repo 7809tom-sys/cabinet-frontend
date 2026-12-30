@@ -34,7 +34,7 @@ import {
 import { FlipLayoutItemCard } from "./FlipLayoutItemCard";
 import type { FlipProjectView, FlipServerWall } from "./flipProjectTypes";
 import { FlipWallConnections } from "./FlipWallConnections";
-import type { FlipKitchenShape, FlipWallJoint } from "@shared/flipKitchenShape";
+import { flipWallsForShape, type FlipKitchenShape, type FlipWallJoint } from "@shared/flipKitchenShape";
 import { FlipWallElevation } from "./FlipWallElevation";
 import { FlipPhase3ComparePanel } from "./FlipPhase3ComparePanel";
 import { FlipBirdsEyeView } from "./FlipBirdsEyeView";
@@ -135,6 +135,8 @@ export function FlipLayoutStage({
   viewer,
   clientAngleByWall,
   kitchenShape,
+  pickedShape,
+  shapeDetectInput,
   wallJoints,
   onWallJointsChange,
   onRefresh,
@@ -154,6 +156,10 @@ export function FlipLayoutStage({
   } | null;
   clientAngleByWall?: Record<number, boolean>;
   kitchenShape?: FlipKitchenShape;
+  /** Only a shape the customer picked limits the walls. */
+  pickedShape?: FlipKitchenShape | null;
+  /** The kitchen shape sent along with every photo. */
+  shapeDetectInput?: { kitchenShape?: string };
   wallJoints?: FlipWallJoint[];
   onWallJointsChange?: (joints: FlipWallJoint[]) => void;
   onRefresh: () => Promise<void>;
@@ -183,7 +189,7 @@ export function FlipLayoutStage({
   const operationRef = useRef(false);
 
   const busy = detecting || saving != null;
-  const walls = projectData.walls;
+  const walls = flipWallsForShape(pickedShape, projectData.walls, wallHasPhoto);
   // Only walls that actually have a photo take part in detection; empty walls never block it.
   const detectableWalls = walls.filter(wallHasPhoto);
   const missingDetectionWalls = detectableWalls.filter(
@@ -456,6 +462,7 @@ export function FlipLayoutStage({
             {
               projectId,
               wallId: wall.id,
+              ...shapeDetectInput,
             },
             intake,
           );
