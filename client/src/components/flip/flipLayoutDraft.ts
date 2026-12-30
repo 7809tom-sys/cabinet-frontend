@@ -26,6 +26,8 @@ export type FlipLayoutFrontDraft = {
   needsInput: boolean;
   needsInputReason: string;
   tapeConfirmed: boolean;
+  /** Where the photo shows this front, 0 to 1. */
+  bbox?: readonly number[] | null;
 };
 
 export type FlipLayoutItemDraft = {
@@ -116,6 +118,7 @@ export function flipLayoutItemDraftFromDetected(item: FlipDetectedItem): FlipLay
       needsInput: front.needsInput,
       needsInputReason: front.needsInputReason ?? "",
       tapeConfirmed: front.tapeConfirmed,
+      bbox: front.bbox ?? null,
     })),
   };
 }

@@ -1055,6 +1055,10 @@ export type IslandFace = "front" | "back" | "left" | "right";
 export type IslandWallCabinetBaseTreatment = "toe-kick" | "base-molding";
 
 export interface PlacedCabinet {
+  /** Refacing: every door and drawer front with the size the customer measured. */
+  refaceFronts?: import("@/components/flip/flipLayoutDraft").FlipLayoutFrontDraft[] | null;
+  /** The exact cabinet those sizes belong to; a swapped, resized or copied cabinet starts blank again. */
+  refaceFrontsFor?: string | null;
   uid: string;
   cabinetId: number;
   masterCode: string;
