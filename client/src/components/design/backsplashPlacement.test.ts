@@ -26,24 +26,34 @@ function catalog(rows: DesignCabinet[], code: string) {
   return row;
 }
 
+function baseAt(code: string, along: number, width: number, wall: string, room: RoomData, extra: Partial<PlacedCabinet> = {}) {
+  const source = catalog(BASES, code);
+  return {
+    uid: uid(), cabinetId: source.id, masterCode: source.masterCode, description: source.description,
+    placement: "base" as const, ...wallPlacementAt(along, width, 24, wall, room),
+    width, depth: 24, height: 34.5, numberOfDoors: 1, numberOfDrawers: 0, ...extra,
+  } as PlacedCabinet;
+}
+
 function spansOn(placed: PlacedCabinet[], room: RoomData, side: string) {
   return threeDBacksplashSegments(placed, [], room).filter((segment) => segment.side === side);
 }
 
 describe("backsplash placement", () => {
-  it("includes a wall cabinet on a regular wall", () => {
+  it("tiles the counter run under a wall cabinet on a regular wall, and nothing under an upper alone", () => {
     const source = catalog(WALLS, "W3030");
     const upper = {
       uid: "upper-top", cabinetId: source.id, masterCode: "W3030", description: source.description,
       placement: "wall" as const, ...wallPlacementAt(24, 30, 12, "top", ROOM),
       width: 30, depth: 12, height: 30, mountBottom: 54, numberOfDoors: 2, numberOfDrawers: 0,
     } as PlacedCabinet;
-    expect(spansOn([upper], ROOM, "top")).toEqual([
+    expect(spansOn([upper], ROOM, "top")).toEqual([]);
+    expect(spansOn([baseAt("B30", 24, 30, "top", ROOM), upper], ROOM, "top")).toEqual([
       { side: "top", start: 24, end: 54, bottom: 36, top: 54 },
     ]);
   });
 
-  it("includes the same wall cabinet when it belongs to a custom wall", () => {
+  it("tiles the same counter run under a wall cabinet that belongs to a custom wall", () => {
     const customRoom = {
       ...ROOM,
       vertices: [
@@ -62,10 +72,11 @@ describe("backsplash placement", () => {
       wallId: "cw-1", wallOffset: 30, width: 30, depth: 12, height: 30, mountBottom: 54,
       numberOfDoors: 2, numberOfDrawers: 0,
     } as PlacedCabinet;
-    expect(spansOn([upper], customRoom, "cw-1")).toEqual([
+    const base = baseAt("B30", 30, 30, "top", ROOM, { wallId: "cw-1", wallOffset: 30 } as Partial<PlacedCabinet>);
+    expect(spansOn([base, upper], customRoom, "cw-1")).toEqual([
       { side: "cw-1", start: 30, end: 60, bottom: 36, top: 54 },
     ]);
-    expect(threeDBacksplashSegments([upper], [], customRoom).some((segment) => segment.side === "top")).toBe(false);
+    expect(threeDBacksplashSegments([base, upper], [], customRoom).some((segment) => segment.side === "top")).toBe(false);
   });
 
   it("does not let a diagonal corner shrink the neighboring straight upper", () => {
@@ -81,8 +92,10 @@ describe("backsplash placement", () => {
       cornerType: "diagonal" as const, ...wallPlacementAt(0, 24, 12, "top", ROOM),
       width: 24, depth: 12, height: 30, mountBottom: 54, numberOfDoors: 1, numberOfDrawers: 0,
     } as PlacedCabinet;
-    const alone = spansOn([straight], ROOM, "top");
-    const together = spansOn([straight, diagonal], ROOM, "top");
+    // The counter runs 0-54; the tile stops at the outer end of the uppers.
+    const bases = [baseAt("B24", 0, 24, "top", ROOM), baseAt("B30", 24, 30, "top", ROOM)];
+    const alone = spansOn([...bases, straight], ROOM, "top");
+    const together = spansOn([...bases, straight, diagonal], ROOM, "top");
     expect(alone).toEqual([{ side: "top", start: 24, end: 54, bottom: 36, top: 54 }]);
     expect(together).toEqual([{ side: "top", start: 0, end: 54, bottom: 36, top: 54 }]);
   });

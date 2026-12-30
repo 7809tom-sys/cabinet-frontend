@@ -80,10 +80,10 @@ function touches(segments: ThreeDBacksplashSegment[], side: string, start: numbe
 }
 
 describe("backsplash covers every wall segment, 45-degree returns, under windows and behind the hood", () => {
-  it("tiles a short 45-degree return end to end, counter up to the uppers, on both sides of the range wall", () => {
+  it("tiles a short 45-degree return only under its base and upper, never out to the bare wall end", () => {
     const room = uRoom(20);
     expect(wallLength("wall-nw", room)).toBeCloseTo(28.28, 1);
-    // An 18-inch base and upper hang on each short return; 10 inches of bare wall would otherwise remain.
+    // An 18-inch base and upper hang on each short return; the 10 inches of bare wall beside them stay bare.
     const placed = [
       place("b-nw", "B18", "18 inch Base", "base", 18, 24, "wall-nw", 0, room),
       place("w-nw", "W1830", "18 inch Wall", "wall", 18, 12, "wall-nw", 0, room),
@@ -92,18 +92,21 @@ describe("backsplash covers every wall segment, 45-degree returns, under windows
       place("range", "RANGE-30", '30" Freestanding Range', "appliance", 30, 25, "wall-back", 60, room),
     ];
     const segments = threeDRenderedBacksplashSegments(placed, [], room);
-    for (const side of ["wall-nw", "wall-ne"]) {
-      const length = wallLength(side, room);
-      expect(covers(segments, side, 0, length, 36, 54), `${side} counter-to-uppers tile spans the whole short wall`).toBe(true);
-    }
+    expect(covers(segments, "wall-nw", 0, 18, 36, 54)).toBe(true);
+    expect(touches(segments, "wall-nw", 18, wallLength("wall-nw", room), 36, 54)).toBe(false);
+    expect(covers(segments, "wall-ne", 10, 28, 36, 54)).toBe(true);
+    expect(touches(segments, "wall-ne", 0, 10, 36, 54)).toBe(false);
   });
 
-  it("bridges a bare strip of 12 inches or less on a long 45-degree wall, but not a large open stretch", () => {
+  it("never stretches tile onto a bare strip at a 45-degree wall end, but joins two runs across a short gap", () => {
     const room = uRoom(60); // 84.9 inch angled walls
     const placed = [place("b-nw", "B18", "18 inch Base", "base", 18, 24, "wall-nw", 10, room)];
     const segments = threeDRenderedBacksplashSegments(placed, [], room);
-    expect(covers(segments, "wall-nw", 0, 28, 36, 54)).toBe(true); // 10 inch strip to the corner is tiled
+    expect(covers(segments, "wall-nw", 10, 28, 36, 54)).toBe(true);
+    expect(touches(segments, "wall-nw", 0, 10, 36, 54)).toBe(false); // the 10 inch strip to the corner stays bare
     expect(touches(segments, "wall-nw", 40, 80, 36, 54)).toBe(false); // the open wall beyond stays open
+    const twoRuns = [...placed, place("b-nw-2", "B18", "18 inch Base", "base", 18, 24, "wall-nw", 36, room)];
+    expect(covers(threeDRenderedBacksplashSegments(twoRuns, [], room), "wall-nw", 10, 54, 36, 54)).toBe(true);
   });
 
   it("wraps tile onto the return wall behind a corner cabinet seated on the neighbouring drawn wall", () => {
@@ -115,7 +118,7 @@ describe("backsplash covers every wall segment, 45-degree returns, under windows
     expect(covers(segments, "wall-left", leftLength - 36, leftLength, 36, 54)).toBe(true);
   });
 
-  it("keeps the strip of tile between counter and sill across a whole window on a drawn wall, and leaves the glass open", () => {
+  it("keeps the strip of tile between counter and sill under a window on a drawn wall, only over the counter, and leaves the glass open", () => {
     const room = uRoom(20);
     // A 36 inch sink base, but a 48 inch window that overhangs the base run.
     const placed = [
@@ -124,7 +127,9 @@ describe("backsplash covers every wall segment, 45-degree returns, under windows
     ];
     const openings = [{ id: "win", side: "wall-right", offset: 52, width: 48, sill: 46, height: 36, type: "window" }] as unknown as WallOpening[];
     const segments = threeDRenderedBacksplashSegments(placed, openings, room);
-    expect(covers(segments, "wall-right", 52, 100, 36, 46)).toBe(true);
+    expect(covers(segments, "wall-right", 52, 90, 36, 46)).toBe(true);
+    // The window overhangs the counter run; the 10 inches past the sink base is bare wall and stays bare.
+    expect(touches(segments, "wall-right", 90, 100, 0, 96)).toBe(false);
     expect(touches(segments, "wall-right", 52, 100, 46, 82)).toBe(false);
     // Tile still reaches the wall beside the window up to the standard height.
     expect(covers(segments, "wall-right", 30, 52, 36, 54)).toBe(true);

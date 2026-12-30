@@ -14254,10 +14254,8 @@ export type ThreeDBacksplashSegment = {
 
 export type BacksplashHeightMode = "standard" | "full-height";
 export const THREE_D_BACKSPLASH_TILE_SIZE_IN = 12;
-/** A bare wall strip no wider than this beside a tiled run, a tall unit or an inside corner is tiled so the field reads as one. */
+/** A gap no wider than this between two tiled counter runs is tiled so the field reads as one (never out to a wall end or a tall unit). */
 export const THREE_D_BACKSPLASH_BRIDGE_GAP_IN = 12;
-/** A drawn wall no longer than this that has any counter or upper against it is tiled end to end (short 45-degree returns). */
-export const THREE_D_BACKSPLASH_SHORT_WALL_IN = 36;
 /** Planes sit this far off the wall face. A shared corner insets each run by the same amount so the two tiles meet without overlap. */
 export const THREE_D_BACKSPLASH_FACE_INSET_IN = 0.07;
 /**
@@ -14521,8 +14519,15 @@ export function threeDBacksplashWallIds(room: RoomData): string[] {
 }
 
 /**
- * Along-wall tile coverage: counter-level bases, fillers, panels, and
- * under-counter appliances, plus every wall cabinet on that same wall.
+ * Along-wall tile coverage (Tom's approved spec, Dec 29 2026):
+ * - Tile sits only over the counter run: counter-level bases, fillers, base
+ *   panels, dishwashers and ranges (plus inside-corner wraps). Never bare wall.
+ * - On a wall with uppers, the run stops at the outer ends of the uppers (wall
+ *   cabinets) and of any window over the counter, even where the bases
+ *   continue past them.
+ * - A wall with bases but no uppers follows the base run.
+ * - Inside-corner wraps stay continuous, and only a short gap between two tiled
+ *   runs is bridged: never out to a wall end, a refrigerator or a tall unit.
  */
 export function threeDBacksplashCoverageIntervals(
   placed: readonly PlacedCabinet[],
@@ -14534,44 +14539,52 @@ export function threeDBacksplashCoverageIntervals(
   const supportIntervals = mergeThreeDIntervals(placed.flatMap((cabinet) =>
     cabinet.islandFace ? [] : threeDBacksplashSupportSpans(cabinet, side, room),
   ));
-  const wallCabinetIntervals = mergeThreeDIntervals(wallItems
-    .filter((cabinet) => cabinet.placement === "wall")
-    .map((cabinet) => threeDWallRunSpan(cabinet, side, room)));
-  const counterRuns = mergeThreeDIntervals([...supportIntervals, ...wallCabinetIntervals]);
-  if (counterRuns.length === 0) return counterRuns;
+  if (supportIntervals.length === 0) return supportIntervals;
   const bridgeIn = THREE_D_BACKSPLASH_BRIDGE_GAP_IN;
-  // A window over or beside the counter run keeps its strip of tile between counter and sill, across the
-  // whole opening: the window cut later removes only the glass area, never the span below the sill.
-  const windowSpans = openings
-    .filter((opening) => opening.side === side && opening.sill > 0.5)
-    .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }))
-    .filter((span) => counterRuns.some((run) => span.start <= run.end + bridgeIn && span.end >= run.start - bridgeIn));
-  const merged = mergeThreeDIntervals([...counterRuns, ...windowSpans]);
-  // Real tile is one continuous field: a short bare strip beside a refrigerator, tall unit or inside corner,
-  // or between two tiled runs, is tiled too, on drawn and 45-degree walls the same as on the four sides.
-  // Larger openings stay open.
-  const wallLen = wallLength(side, room);
-  if (!threeDBacksplashSideIsCardinal(side) && wallLen > 0 && wallLen <= THREE_D_BACKSPLASH_SHORT_WALL_IN) {
-    // A short drawn return (typically a 45-degree wall beside the range wall) with any counter or upper on it
-    // is tiled end to end; fridges, tall units and openings still cut their own area afterwards.
-    return [{ start: 0, end: wallLen }];
+  // Upper end points: the wall cabinets (uppers) on this wall.
+  const upperSpans = wallItems
+    .filter((cabinet) => cabinet.placement === "wall")
+    .map((cabinet) => threeDWallRunSpan(cabinet, side, room));
+  let covered = supportIntervals;
+  if (upperSpans.length > 0) {
+    // A window over the counter run is an end point just like an upper.
+    const windowSpans = openings
+      .filter((opening) => opening.side === side && opening.sill > 0.5)
+      .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }))
+      .filter((span) => supportIntervals.some((run) => span.start < run.end - 0.001 && span.end > run.start + 0.001));
+    // An inside-corner wrap (a corner cabinet, or a neighbour's corner leg) keeps the field continuous
+    // around the corner even when no upper hangs right above it.
+    const cornerSpans = placed.flatMap((cabinet) => {
+      if (cabinet.islandFace || !threeDSupportsBacksplash(cabinet, room)) return [];
+      const kind = placedCornerGeometryKind(cabinet);
+      const isCorner = kind === "l-shape" || kind === "diagonal" || kind === "corner-drawer" || kind === "blind-corner";
+      if (!isCorner && cabinetWall(cabinet, room) === side) return [];
+      return threeDBacksplashSupportSpans(cabinet, side, room);
+    });
+    const anchors = [...upperSpans, ...windowSpans, ...cornerSpans];
+    const limitStart = Math.min(...anchors.map((span) => span.start));
+    const limitEnd = Math.max(...anchors.map((span) => span.end));
+    covered = mergeThreeDIntervals(supportIntervals.map((run) => ({
+      start: Math.max(run.start, limitStart),
+      end: Math.min(run.end, limitEnd),
+    })));
   }
+  // One continuous field: a short gap between two tiled runs is bridged, unless a refrigerator or tall unit
+  // stands in it. Nothing is ever extended out to a wall end or onto bare wall beside a tall unit.
   const tallStops = wallItems
     .filter((cabinet) => cabinet.placement === "tall" || isRefrigerator(cabinet))
     .map((cabinet) => threeDWallRunSpan(cabinet, side, room));
-  const bridged = merged.map((interval) => ({ ...interval }));
-  for (let index = 0; index < bridged.length; index += 1) {
-    const current = bridged[index]!;
-    const previousEnd = index > 0 ? bridged[index - 1]!.end : 0;
-    const nextStart = index < bridged.length - 1 ? bridged[index + 1]!.start : wallLen;
-    const before = tallStops.filter((stop) => stop.end <= current.start + 0.01).map((stop) => stop.end);
-    const after = tallStops.filter((stop) => stop.start >= current.end - 0.01).map((stop) => stop.start);
-    const leftStop = Math.max(previousEnd, ...before, 0);
-    const rightStop = Math.min(nextStart, ...after, wallLen > 0 ? wallLen : nextStart);
-    if (current.start - leftStop > 0.001 && current.start - leftStop <= bridgeIn) current.start = leftStop;
-    if (rightStop - current.end > 0.001 && rightStop - current.end <= bridgeIn) current.end = rightStop;
+  const bridged: Array<{ start: number; end: number }> = [];
+  for (const interval of covered) {
+    const previous = bridged[bridged.length - 1];
+    const gap = previous ? interval.start - previous.end : Infinity;
+    const blocked = previous
+      ? tallStops.some((stop) => stop.end > previous.end + 0.001 && stop.start < interval.start - 0.001)
+      : true;
+    if (previous && gap <= bridgeIn && !blocked) previous.end = Math.max(previous.end, interval.end);
+    else bridged.push({ ...interval });
   }
-  return mergeThreeDIntervals(bridged);
+  return bridged;
 }
 
 export function threeDBacksplashSegments(
@@ -14653,6 +14666,20 @@ export function threeDBacksplashSegments(
           const overhangTop = Math.min(columnTop, hood.bottom);
           if (overhangTop <= standardTop + 0.001) continue;
           sourceSegments.push(...subtractThreeDBacksplashRect({ ...range, bottom: standardTop, top: overhangTop }, column));
+        }
+      }
+      // Behind an over-the-range microwave the tile runs up to the microwave's bottom edge, so no bare strip
+      // shows between the standard tile line and the microwave. Only over the tiled counter run.
+      for (const cabinet of wallItems) {
+        if (cabinet.placement !== "appliance" || !/^MW-/i.test(cabinet.masterCode ?? "")) continue;
+        const microwaveBottom = Math.min(ceilingTop, elevationBox(cabinet, room).bottom);
+        if (microwaveBottom <= standardTop + 0.001) continue;
+        const span = threeDWallRunSpan(cabinet, side, room);
+        for (const run of supportIntervals) {
+          const start = Math.max(run.start, span.start);
+          const end = Math.min(run.end, span.end);
+          if (end - start <= 0.001) continue;
+          sourceSegments.push({ start, end, bottom: standardTop, top: microwaveBottom });
         }
       }
     }
