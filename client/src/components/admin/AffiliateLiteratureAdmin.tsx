@@ -21,7 +21,7 @@ import {
   libraryVisibilityDescription,
   type LibraryCategory,
 } from "@shared/libraryVisibility";
-import { toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
+import { formatLibraryAddedDate, toLibraryDocument, useAffiliateLiteratureAdmin, type LibraryDocument } from "@/lib/libraryAdminProcedures";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { cleanFilenameTitle, titleFromChosenFile, type PdfTitleReader } from "@/lib/libraryTitleSuggestion";
 import { readPdfTitleInBrowser } from "@/lib/pdfTitleReader";
@@ -269,13 +269,18 @@ export default function AffiliateLiteratureAdmin({
     const toggleNote = affiliateLibraryToggleNote(item);
     const video = isLiteratureVideo(item.mimeType, item.filename);
     const image = !video && (isLiteratureImage(item.mimeType, item.filename) || imagePreview?.id === item.id);
+    const added = formatLibraryAddedDate(item.createdAt);
     return (
       <div key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid={`library-document-${item.id}`}>
         {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" data-testid={`library-video-icon-${item.id}`} /> : image ? <ImageIcon className="h-5 w-5 shrink-0 text-primary" data-testid={`library-image-icon-${item.id}`} /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
         <div className="min-w-[240px] flex-1">
           <div className="font-medium">{item.title}</div>
           <div className="text-xs text-muted-foreground">{item.filename} · {formatBytes(item.sizeBytes)} · {item.category}</div>
-          {item.description && <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</div>}
+          {(added || item.description) && (
+            <div className="mt-1 line-clamp-2 text-xs text-muted-foreground" data-testid={`library-added-${item.id}`}>
+              {added && item.description ? `Added ${added} · ${item.description}` : added ? `Added ${added}` : item.description}
+            </div>
+          )}
           {isReference && (
             <div className="mt-1 text-xs text-muted-foreground" data-testid={`library-reference-reason-${item.id}`}>
               {inferred
