@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatEighthInches } from "@/lib/design";
-import type { BacksplashHeightMode, ThreeDBacksplashHit } from "./InteractiveRoom3D";
+import type { BacksplashExtentMode, BacksplashHeightMode, ThreeDBacksplashHit } from "./InteractiveRoom3D";
 
 export type BacksplashAttributesDialogProps = {
   hit: ThreeDBacksplashHit | null;
@@ -11,6 +11,9 @@ export type BacksplashAttributesDialogProps = {
   tileSize: string | null;
   heightMode: BacksplashHeightMode;
   onHeightModeChange: (mode: BacksplashHeightMode) => void;
+  /** How far the tile runs along each wall. Missing means "uppers". */
+  extentMode?: BacksplashExtentMode;
+  onExtentChange?: (mode: BacksplashExtentMode) => void;
   onChangeTile: () => void;
   onDelete: () => void;
 };
@@ -31,6 +34,8 @@ export function BacksplashAttributesDialog({
   tileSize,
   heightMode,
   onHeightModeChange,
+  extentMode = "uppers",
+  onExtentChange,
   onChangeTile,
   onDelete,
 }: BacksplashAttributesDialogProps) {
@@ -92,6 +97,16 @@ export function BacksplashAttributesDialog({
             </div>
             <p className="mt-1.5 text-xs text-muted-foreground">Height applies to every backsplash run in this plan. Standard stops at the wall cabinets. Full height continues to the ceiling on the same supported runs.</p>
           </div>
+          {onExtentChange ? (
+            <div data-testid="backsplash-attributes-extent">
+              <div className="mb-1.5 text-sm font-medium">Backsplash runs to:</div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Backsplash runs to">
+                <Button type="button" size="sm" variant={extentMode === "uppers" ? "default" : "outline"} aria-pressed={extentMode === "uppers"} data-testid="backsplash-attributes-extent-uppers" onClick={() => onExtentChange?.("uppers")}>Upper cabinets</Button>
+                <Button type="button" size="sm" variant={extentMode === "bases" ? "default" : "outline"} aria-pressed={extentMode === "bases"} data-testid="backsplash-attributes-extent-bases" onClick={() => onExtentChange?.("bases")}>End of base cabinets</Button>
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">Applies to every wall in this plan. Upper cabinets stops the tile at the ends of the uppers and at window edges. End of base cabinets runs it over the whole counter to the last base cabinet.</p>
+            </div>
+          ) : null}
           <div>
             <Button type="button" variant="outline" data-testid="backsplash-attributes-change-tile" onClick={onChangeTile}>
               Change tile

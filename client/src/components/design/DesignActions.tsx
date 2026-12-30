@@ -171,6 +171,7 @@ interface Props {
       countertopFinish?: string;
       backsplashEnabled?: boolean;
       backsplashHeightMode?: "standard" | "full-height";
+      backsplashExtentMode?: "uppers" | "bases";
       countertopBacksplashHeightIn?: 0 | 2.5 | 3;
     } | null;
     trimSettings?: {
@@ -1076,6 +1077,7 @@ export function DesignActions({
                                 countertopFinish?: string;
                                 backsplashEnabled?: boolean;
                                 backsplashHeightMode?: "standard" | "full-height";
+                                backsplashExtentMode?: "uppers" | "bases";
                                 countertopBacksplashHeightIn?: 0 | 2.5 | 3;
                               } | null }).threeDPresentation ?? null,
                               });
