@@ -110,6 +110,7 @@ import StripePaymentSettingsAdmin from "@/components/admin/StripePaymentSettings
 import StripeInvoicesAdmin from "@/components/admin/StripeInvoicesAdmin";
 import CouponsAdmin from "@/components/admin/CouponsAdmin";
 import AffiliateLiteratureAdmin from "@/components/admin/AffiliateLiteratureAdmin";
+import SocialMediaAdmin from "@/components/admin/SocialMediaAdmin";
 import AffiliateResourcesAdmin from "@/components/admin/AffiliateResourcesAdmin";
 import SalesForecastAdmin from "@/components/admin/SalesForecastAdmin";
 import VendorUpdatesAdmin from "@/components/admin/VendorUpdatesAdmin";
@@ -211,6 +212,7 @@ const GROUPS = [
     label: "Settings",
     icon: Settings,
     tabs: [
+      { value: "social-media", label: "Social Media" },
       { value: "stripe-payment", label: "Stripe Payment" },
       { value: "email-settings", label: "Email Settings" },
       { value: "banners", label: "Banner Management" },
@@ -882,6 +884,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="flip-benchmark" className="mt-6"><AdminTabErrorBoundary tabName="Flip Benchmark"><AdminFlipBenchmarkPanel /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="export" className="mt-6"><AdminTabErrorBoundary tabName="Full Export"><FullDatabaseExport /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="affiliate-literature" className="mt-6"><AdminTabErrorBoundary tabName="Affiliate Literature"><AdminTabHelp tab="affiliate-literature" /><AffiliateLiteratureAdmin /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="social-media" className="mt-6"><AdminTabErrorBoundary tabName="Social Media"><SocialMediaAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="affiliate-resources" className="mt-6"><AdminTabErrorBoundary tabName="Affiliate Resources"><AdminTabHelp tab="affiliate-resources" /><AffiliateResourcesAdmin /></AdminTabErrorBoundary></TabsContent>
         </div>
       </Tabs>
