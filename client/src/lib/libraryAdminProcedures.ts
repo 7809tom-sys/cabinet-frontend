@@ -135,8 +135,11 @@ type LibraryProcedures = {
   };
   adminUpdate: {
     useMutation: (
-      options?: MutationOptions<{ id: number }, { id: number; inAffiliateLibrary?: boolean; reference?: boolean }>,
-    ) => Mutation<{ id: number; inAffiliateLibrary?: boolean; reference?: boolean }>;
+      options?: MutationOptions<
+        { id: number },
+        { id: number; inAffiliateLibrary?: boolean; reference?: boolean; title?: string; category?: string }
+      >,
+    ) => Mutation<{ id: number; inAffiliateLibrary?: boolean; reference?: boolean; title?: string; category?: string }>;
   };
   adminDelete: {
     useMutation: (options?: MutationOptions<{ id: number }, { id: number }>) => Mutation<{ id: number }>;

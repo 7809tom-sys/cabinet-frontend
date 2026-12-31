@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { BookOpen, Download, FileText, ImageIcon, Lock, LockOpen, PlayCircle, Trash2, Upload } from "lucide-react";
+import { BookOpen, Download, FileText, ImageIcon, Lock, LockOpen, Pencil, PlayCircle, Trash2, Upload } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,11 +38,77 @@ import {
 } from "@/lib/literatureVideo";
 import { LiteratureVideo } from "@/components/library/LiteratureVideo";
 import { Progress } from "@/components/ui/progress";
+import {
+  LIBRARY_FILTER_TABS,
+  LIBRARY_SORTS,
+  filterAndSortLibraryDocuments,
+  libraryTabCounts,
+  readLibraryFilterTabFromSearch,
+  writeLibraryFilterTabToUrl,
+  type LibraryFilterTabId,
+  type LibrarySortId,
+} from "@/lib/libraryAdminFilters";
+import type { LibrarySignedFile } from "@/lib/libraryAdminProcedures";
 
 function formatBytes(value: number | null) {
   if (!value) return "—";
   if (value < 1024 * 1024) return `${Math.ceil(value / 1024)} KB`;
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function LibraryVideoThumb({
+  id,
+  title,
+  loadSignedFile,
+  onPlay,
+}: {
+  id: number;
+  title: string;
+  loadSignedFile: (id: number) => Promise<LibrarySignedFile>;
+  onPlay: () => void;
+}) {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadSignedFile(id)
+      .then((file) => {
+        if (!cancelled) setSrc(file.url);
+      })
+      .catch(() => {
+        if (!cancelled) setSrc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, loadSignedFile]);
+
+  return (
+    <button
+      type="button"
+      className="relative h-14 w-24 shrink-0 overflow-hidden rounded-md bg-black"
+      onClick={onPlay}
+      aria-label={`Preview ${title}`}
+      data-testid={`library-video-thumb-${id}`}
+    >
+      {src ? (
+        <video
+          className="h-full w-full object-cover"
+          src={src}
+          muted
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          data-testid={`library-video-poster-${id}`}
+        />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center bg-muted">
+          <PlayCircle className="h-5 w-5 text-primary" data-testid={`library-video-icon-${id}`} />
+        </span>
+      )}
+      {src ? <PlayCircle className="absolute inset-0 m-auto h-5 w-5 text-white drop-shadow" data-testid={`library-video-icon-${id}`} /> : null}
+    </button>
+  );
 }
 
 export default function AffiliateLiteratureAdmin({
@@ -115,10 +181,30 @@ export default function AffiliateLiteratureAdmin({
   const [openingId, setOpeningId] = useState<number | null>(null);
   const [player, setPlayer] = useState<{ id: number; title: string; url: string } | null>(null);
   const [imagePreview, setImagePreview] = useState<{ id: number; title: string; url: string } | null>(null);
+  const [filterTab, setFilterTab] = useState<LibraryFilterTabId>(() =>
+    typeof window === "undefined" ? "all" : readLibraryFilterTabFromSearch(window.location.search),
+  );
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<LibrarySortId>("newest");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCategory, setEditCategory] = useState<string>("Internal");
+  const signedCacheRef = useRef(new Map<number, LibrarySignedFile>());
+  const signedInflightRef = useRef(new Map<number, Promise<LibrarySignedFile>>());
+  const signedFetchRef = useRef(utils.affiliateResources.adminSignedFile.fetch);
+  signedFetchRef.current = utils.affiliateResources.adminSignedFile.fetch;
 
   const items = (list.data ?? []).map(toLibraryDocument);
-  const literature = items.filter((item) => !isReferenceLibraryDocument(item));
-  const references = items.filter((item) => isReferenceLibraryDocument(item));
+  const tabCounts = libraryTabCounts(items, search);
+  const literature = filterAndSortLibraryDocuments(
+    items.filter((item) => !isReferenceLibraryDocument(item)),
+    { tab: filterTab, query: search, sort },
+  );
+  const references = filterAndSortLibraryDocuments(
+    items.filter((item) => isReferenceLibraryDocument(item)),
+    { tab: filterTab, query: search, sort },
+  );
+  const listFiltered = filterTab !== "all" || search.trim() !== "";
 
   const upload = uploadProcedure.useMutation({
     onSuccess: (_result, input) => {
@@ -149,7 +235,10 @@ export default function AffiliateLiteratureAdmin({
 
   const update = updateProcedure.useMutation({
     onSuccess: (_result, input) => {
-      if (input.reference !== undefined && input.inAffiliateLibrary === undefined) {
+      if (input.title !== undefined || input.category !== undefined) {
+        toast.success("Document updated");
+        setEditingId(null);
+      } else if (input.reference !== undefined && input.inAffiliateLibrary === undefined) {
         toast.success(input.reference ? "Marked as Reference — not published unless Affiliate library is ticked" : "Moved back to affiliate literature");
       } else {
         toast.success(
@@ -188,6 +277,65 @@ export default function AffiliateLiteratureAdmin({
     setCategory(next);
   }
 
+  function selectFilterTab(next: LibraryFilterTabId) {
+    setFilterTab(next);
+    if (typeof window === "undefined") return;
+    const nextUrl = writeLibraryFilterTabToUrl(next);
+    window.history.replaceState({}, "", nextUrl);
+  }
+
+  function startEdit(item: LibraryDocument) {
+    setEditingId(item.id);
+    setEditTitle(item.title);
+    setEditCategory(item.category);
+  }
+
+  function saveEdit(item: LibraryDocument) {
+    const title = editTitle.trim();
+    if (!title) {
+      toast.error("Add a title first.");
+      return;
+    }
+    const category = editCategory.trim();
+    if (!category) {
+      toast.error("Choose a category first.");
+      return;
+    }
+    if (title === item.title && category === item.category) {
+      setEditingId(null);
+      return;
+    }
+    setPendingId(item.id);
+    update.mutate({
+      id: item.id,
+      ...(title !== item.title ? { title } : {}),
+      ...(category !== item.category ? { category } : {}),
+    });
+  }
+
+  const loadSignedFile = useCallback(async (id: number): Promise<LibrarySignedFile> => {
+    const cached = signedCacheRef.current.get(id);
+    if (cached) return cached;
+    const inflight = signedInflightRef.current.get(id);
+    if (inflight) return inflight;
+    const request = signedFetchRef.current({ id }).then((file) => {
+      signedCacheRef.current.set(id, file);
+      signedInflightRef.current.delete(id);
+      return file;
+    }).catch((error) => {
+      signedInflightRef.current.delete(id);
+      throw error;
+    });
+    signedInflightRef.current.set(id, request);
+    return request;
+  }, []);
+
+  async function refreshSignedFile(id: number): Promise<LibrarySignedFile> {
+    const file = await signedFetchRef.current({ id });
+    signedCacheRef.current.set(id, file);
+    return file;
+  }
+
   /**
    * Open asks the utils proxy for a signed link. Calling `.fetch` on the
    * procedure itself is not a tRPC hook, and the client throws
@@ -196,7 +344,10 @@ export default function AffiliateLiteratureAdmin({
   async function openDocument(item: { id: number; title: string; mimeType?: string | null; filename?: string | null }) {
     setOpeningId(item.id);
     try {
-      const file = await utils.affiliateResources.adminSignedFile.fetch({ id: item.id });
+      const cached = signedCacheRef.current.get(item.id);
+      const inflight = signedInflightRef.current.get(item.id);
+      const file = cached ?? (inflight ? await inflight : await utils.affiliateResources.adminSignedFile.fetch({ id: item.id }));
+      signedCacheRef.current.set(item.id, file);
       const mimeType = file.mimeType ?? item.mimeType;
       const filename = file.filename ?? item.filename;
       if (isLiteratureVideo(mimeType, filename)) {
@@ -270,11 +421,41 @@ export default function AffiliateLiteratureAdmin({
     const video = isLiteratureVideo(item.mimeType, item.filename);
     const image = !video && (isLiteratureImage(item.mimeType, item.filename) || imagePreview?.id === item.id);
     const added = formatLibraryAddedDate(item.createdAt);
+    const editing = editingId === item.id;
+    const categoryOptions = LIBRARY_CATEGORIES.includes(item.category as LibraryCategory)
+      ? LIBRARY_CATEGORIES
+      : ([item.category, ...LIBRARY_CATEGORIES] as string[]);
     return (
       <div key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid={`library-document-${item.id}`}>
-        {video ? <PlayCircle className="h-5 w-5 shrink-0 text-primary" data-testid={`library-video-icon-${item.id}`} /> : image ? <ImageIcon className="h-5 w-5 shrink-0 text-primary" data-testid={`library-image-icon-${item.id}`} /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
+        {video ? (
+          <LibraryVideoThumb id={item.id} title={item.title} loadSignedFile={loadSignedFile} onPlay={() => void openDocument(item)} />
+        ) : image ? <ImageIcon className="h-5 w-5 shrink-0 text-primary" data-testid={`library-image-icon-${item.id}`} /> : <FileText className="h-5 w-5 shrink-0 text-primary" />}
         <div className="min-w-[240px] flex-1">
-          <div className="font-medium">{item.title}</div>
+          {editing ? (
+            <div className="space-y-2" data-testid={`library-edit-${item.id}`}>
+              <Input
+                value={editTitle}
+                onChange={(event) => setEditTitle(event.target.value)}
+                aria-label={`Title for ${item.title}`}
+                data-testid={`library-edit-title-${item.id}`}
+              />
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={editCategory}
+                onChange={(event) => setEditCategory(event.target.value)}
+                aria-label={`Category for ${item.title}`}
+                data-testid={`library-edit-category-${item.id}`}
+              >
+                {categoryOptions.map((option) => <option key={option}>{option}</option>)}
+              </select>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" onClick={() => saveEdit(item)} disabled={pendingId === item.id}>Save</Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setEditingId(null)}>Cancel</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="font-medium">{item.title}</div>
+          )}
           <div className="text-xs text-muted-foreground">{item.filename} · {formatBytes(item.sizeBytes)} · {item.category}</div>
           {(added || item.description) && (
             <div className="mt-1 line-clamp-2 text-xs text-muted-foreground" data-testid={`library-added-${item.id}`}>
@@ -331,6 +512,10 @@ export default function AffiliateLiteratureAdmin({
             {openingId === item.id ? "Opening…" : video ? "Play" : image ? "View" : "Open"}
           </Button>
         ) : null}
+        <Button type="button" size="sm" variant="outline" className="h-11 w-full gap-1.5 sm:h-8 sm:w-auto" onClick={() => startEdit(item)} aria-label={`Edit ${item.title}`}>
+          <Pencil className="h-3.5 w-3.5" />
+          Edit
+        </Button>
         <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate({ id: item.id })} aria-label={`Delete ${item.title}`}><Trash2 className="h-4 w-4" /></Button>
       </div>
     );
@@ -401,7 +586,7 @@ export default function AffiliateLiteratureAdmin({
               src={player.url}
               title={player.title}
               onRefresh={async () => {
-                const file = await utils.affiliateResources.adminSignedFile.fetch({ id: player.id });
+                const file = await refreshSignedFile(player.id);
                 return file.url;
               }}
             />
@@ -423,11 +608,59 @@ export default function AffiliateLiteratureAdmin({
         </Card>
       ) : null}
 
+      <div className="space-y-3" data-testid="library-admin-filters">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Library categories" data-testid="library-category-tabs">
+          {LIBRARY_FILTER_TABS.map((tab) => {
+            const selected = filterTab === tab.id;
+            return (
+              <Button
+                key={tab.id}
+                type="button"
+                size="sm"
+                variant={selected ? "default" : "outline"}
+                role="tab"
+                aria-selected={selected}
+                data-testid={`library-tab-${tab.id}`}
+                onClick={() => selectFilterTab(tab.id)}
+              >
+                {tab.label} ({tabCounts[tab.id]})
+              </Button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="min-w-[220px] flex-1 space-y-1.5">
+            <Label htmlFor="affiliate-literature-search">Search</Label>
+            <Input
+              id="affiliate-literature-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search title or description"
+              data-testid="library-search"
+            />
+          </div>
+          <div className="space-y-1.5 sm:w-44">
+            <Label htmlFor="affiliate-literature-sort">Sort</Label>
+            <select
+              id="affiliate-literature-sort"
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as LibrarySortId)}
+              data-testid="library-sort"
+            >
+              {LIBRARY_SORTS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select>
+          </div>
+        </div>
+      </div>
+
       <Card>
         <CardHeader className="pb-3"><CardTitle className="text-base">Affiliate literature</CardTitle></CardHeader>
         <CardContent>
           {list.isLoading ? <div className="flex justify-center py-8"><Spinner /></div> : !literature.length ? (
-            <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">No affiliate literature has been added yet.</div>
+            <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+              {listFiltered ? "No documents match this view." : "No affiliate literature has been added yet."}
+            </div>
           ) : (
             <div className="divide-y divide-border rounded-md border" data-testid="library-section-literature">
               {literature.map(renderItem)}
@@ -443,7 +676,9 @@ export default function AffiliateLiteratureAdmin({
         </CardHeader>
         <CardContent>
           {list.isLoading ? null : !references.length ? (
-            <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground" data-testid="library-section-reference-empty">No reference documents.</div>
+            <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground" data-testid="library-section-reference-empty">
+              {listFiltered ? "No documents match this view." : "No reference documents."}
+            </div>
           ) : (
             <div className="divide-y divide-border rounded-md border" data-testid="library-section-reference">
               {references.map(renderItem)}
