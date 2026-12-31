@@ -10,7 +10,7 @@ describe("Pelican catalog administration price base", () => {
   it("shows the same verified positive source base used by public price resolvers", () => {
     expect(source).toContain('from "@shared/surfacePricing"');
     expect(source).toContain("authorizedSurfacePriceBasis({");
-    expect(source).toContain(">Verified Source Price<");
+    expect(source).toContain('{tx("Verified Source Price")}');
     expect(source).toContain('"Verified cost"');
     expect(source).toContain('"Supplier list"');
     expect(source).not.toContain("money(it.yourCost ?? it.listPrice)");
@@ -19,7 +19,7 @@ describe("Pelican catalog administration price base", () => {
   it("exposes a dedicated source-price audit instead of making unpriced records public", () => {
     expect(source).toContain("const [unpricedOnly, setUnpricedOnly] = useState(false)");
     expect(source).toContain("unpricedOnly,");
-    expect(source).toContain('aria-label="Show only items missing a verified source price"');
+    expect(source).toContain('aria-label={tx("Show only items missing a verified source price")}');
     expect(source).toContain("Needs source price");
     expect(source).toContain("No unpriced surface items remain in this audit scope.");
   });
@@ -36,8 +36,8 @@ describe("Pelican catalog administration price base", () => {
     expect(source).toContain("beforeunload");
     expect(source).toContain("designerReadinessAudit.invalidate");
     expect(source).toContain("Verified Source Price");
-    expect(source).toContain("Verified cost for ${item.name}");
-    expect(source).toContain("Supplier list price for ${item.name}");
+    expect(source).toContain('tx("Verified cost for {0}", { "0": item.name })');
+    expect(source).toContain('tx("Supplier list price for {0}", { "0": item.name })');
     expect(source).toContain("No positive verified source price remains. This item is now unavailable and unpublished.");
     expect(source).toContain("Blank keeps the existing source value. Saving both fields as 0 makes the item unavailable.");
     expect(source).not.toContain("setPricing.mutate({ id: it.id, sellPrice");

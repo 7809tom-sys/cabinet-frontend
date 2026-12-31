@@ -23,12 +23,15 @@ import {
   type ContactColumnMapping,
   type ContactImportField,
 } from "@shared/crmContactImport";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const NONE = "__none__";
 
 type Totals = { imported: number; duplicates: number; skipped: number; done: number; total: number };
 
 export function CustomerListImportAdminDialog() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState("");
@@ -110,13 +113,13 @@ export function CustomerListImportAdminDialog() {
       }
       await finishImport.mutateAsync({ importId, clientSkipped: rejectedCounts.invalid_email + rejectedCounts.missing_email });
       setFinished(true);
-      toast.success(`${progress.imported.toLocaleString()} customers imported.`);
+      toast.success(tx("{0} customers imported.", { "0": progress.imported.toLocaleString() }));
       utils.crm.board.invalidate();
       utils.crmOutreach.status.invalidate();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Import stopped.";
       setErrorLog((log) => [...log, message]);
-      toast.error(`${message} Rows already imported stay in the CRM; running the same file again skips them as duplicates.`);
+      toast.error(tx("{0} Rows already imported stay in the CRM; running the same file again skips them as duplicates.", { "0": message }));
     } finally {
       setRunning(false);
     }
@@ -129,38 +132,38 @@ export function CustomerListImportAdminDialog() {
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!running) setOpen(next); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="bg-card"><Upload className="h-4 w-4 mr-1" />Import customer list</Button>
+        <Button variant="outline" className="bg-card"><Upload className="h-4 w-4 mr-1" />{tx("Import customer list")}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Import past customers (admin)</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{tx("Import past customers (admin)")}</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
-          Upload a CSV or Excel file. Map the columns, check the preview, then import. Every row needs a valid email. Anyone already in the CRM (matched by email) is skipped as a duplicate. Importing sends no email.
+          {tx("Upload a CSV or Excel file. Map the columns, check the preview, then import. Every row needs a valid email. Anyone already in the CRM (matched by email) is skipped as a duplicate. Importing sends no email.")}
         </p>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-1">
-            <Label htmlFor="crm-import-file">File (.csv, .xlsx, .xls)</Label>
+            <Label htmlFor="crm-import-file">{tx("File (.csv, .xlsx, .xls)")}</Label>
             <Input id="crm-import-file" type="file" accept=".csv,.txt,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" disabled={running} onChange={(event) => void readFile(event.target.files?.[0])} />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="crm-import-tag">Source tag (saved on every contact)</Label>
+            <Label htmlFor="crm-import-tag">{tx("Source tag (saved on every contact)")}</Label>
             <Input id="crm-import-tag" value={sourceTag} maxLength={128} disabled={running} onChange={(event) => setSourceTag(event.target.value)} />
           </div>
         </div>
-        {reading && <p className="text-sm text-muted-foreground" aria-live="polite">Reading the file…</p>}
+        {reading && <p className="text-sm text-muted-foreground" aria-live="polite">{tx("Reading the file…")}</p>}
 
         {table && (
           <>
             <div>
-              <p className="text-sm font-semibold mb-2">Map columns · {fileName} · {table.rows.length.toLocaleString()} data rows</p>
+              <p className="text-sm font-semibold mb-2">{tx("Map columns ·")} {fileName} · {table.rows.length.toLocaleString()} {tx("data rows")}</p>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {CONTACT_IMPORT_FIELDS.map((field) => (
                   <div key={field} className="flex items-center gap-2">
                     <Label className="w-32 shrink-0 text-xs">{CONTACT_IMPORT_FIELD_LABELS[field]}{field === "email" ? " *" : ""}</Label>
                     <Select value={mapping[field] != null ? String(mapping[field]) : NONE} onValueChange={(value) => setField(field, value)} disabled={running}>
-                      <SelectTrigger className="h-8 bg-white" aria-label={`Column for ${CONTACT_IMPORT_FIELD_LABELS[field]}`}><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-8 bg-white" aria-label={tx("Column for {0}", { "0": CONTACT_IMPORT_FIELD_LABELS[field] })}><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NONE}>— not in file —</SelectItem>
-                        {table.headers.map((header, index) => <SelectItem key={`${header}-${index}`} value={String(index)}>{header || `Column ${index + 1}`}</SelectItem>)}
+                        <SelectItem value={NONE}>{tx("— not in file —")}</SelectItem>
+                        {table.headers.map((header, index) => <SelectItem key={`${header}-${index}`} value={String(index)}>{header || tx("Column {0}", { "0": index + 1 })}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -170,11 +173,11 @@ export function CustomerListImportAdminDialog() {
 
             {plan && (
               <div className="rounded border border-border bg-muted/30 p-3 text-sm" role="status">
-                <strong>{plan.valid.length.toLocaleString()}</strong> ready to import ·{" "}
-                <strong>{fileDuplicates.toLocaleString()}</strong> duplicate emails in the file ·{" "}
-                <strong>{rejectedCounts.invalid_email.toLocaleString()}</strong> invalid emails ·{" "}
-                <strong>{rejectedCounts.missing_email.toLocaleString()}</strong> with no email.
-                {mapping.email == null && <p className="mt-1 text-destructive">Pick the Email column to continue.</p>}
+                <strong>{plan.valid.length.toLocaleString()}</strong> {tx("ready to import ·")}{" "}
+                <strong>{fileDuplicates.toLocaleString()}</strong> {tx("duplicate emails in the file ·")}{" "}
+                <strong>{rejectedCounts.invalid_email.toLocaleString()}</strong> {tx("invalid emails ·")}{" "}
+                <strong>{rejectedCounts.missing_email.toLocaleString()}</strong> {tx("with no email.")}
+                {mapping.email == null && <p className="mt-1 text-destructive">{tx("Pick the Email column to continue.")}</p>}
               </div>
             )}
 
@@ -182,7 +185,7 @@ export function CustomerListImportAdminDialog() {
               <div className="max-h-64 overflow-auto rounded border border-border">
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-muted text-left">
-                    <tr><th className="p-2">Row</th><th className="p-2">Name</th><th className="p-2">Email</th><th className="p-2">Phone</th><th className="p-2">City / State / ZIP</th><th className="p-2">Last purchase</th></tr>
+                    <tr><th className="p-2">{tx("Row")}</th><th className="p-2">{tx("Name")}</th><th className="p-2">{tx("Email")}</th><th className="p-2">{tx("Phone")}</th><th className="p-2">{tx("City / State / ZIP")}</th><th className="p-2">{tx("Last purchase")}</th></tr>
                   </thead>
                   <tbody>
                     {preview.map((row) => (
@@ -197,15 +200,15 @@ export function CustomerListImportAdminDialog() {
                     ))}
                   </tbody>
                 </table>
-                {plan && plan.valid.length > preview.length && <p className="p-2 text-xs text-muted-foreground">First {preview.length} of {plan.valid.length.toLocaleString()} shown.</p>}
+                {plan && plan.valid.length > preview.length && <p className="p-2 text-xs text-muted-foreground">{tx("First")} {preview.length} {tx("of")} {plan.valid.length.toLocaleString()} shown.</p>}
               </div>
             )}
 
             {plan && plan.rejected.length > 0 && (
               <details className="text-xs">
-                <summary className="cursor-pointer">Rows that will be skipped ({plan.rejected.length.toLocaleString()})</summary>
+                <summary className="cursor-pointer">{tx("Rows that will be skipped (")}{plan.rejected.length.toLocaleString()})</summary>
                 <ul className="mt-1 max-h-32 overflow-auto space-y-0.5 text-muted-foreground">
-                  {plan.rejected.slice(0, 500).map((row) => <li key={`${row.rowNumber}-${row.reason}`}>Row {row.rowNumber}: {row.email || "(blank)"} — {row.reason === "invalid_email" ? "invalid email" : row.reason === "missing_email" ? "no email" : "duplicate in this file"}</li>)}
+                  {plan.rejected.slice(0, 500).map((row) => <li key={`${row.rowNumber}-${row.reason}`}>{tx("Row")} {row.rowNumber}: {row.email || tx("(blank)")} — {row.reason === "invalid_email" ? tx("invalid email") : row.reason === "missing_email" ? tx("no email") : tx("duplicate in this file")}</li>)}
                 </ul>
               </details>
             )}
@@ -215,16 +218,16 @@ export function CustomerListImportAdminDialog() {
         {totals && (
           <div className="space-y-1.5" aria-live="polite">
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{finished ? "Import finished" : running ? "Importing…" : "Stopped"}</span>
+              <span>{finished ? tx("Import finished") : running ? tx("Importing…") : tx("Stopped")}</span>
               <span>{totals.done.toLocaleString()} / {totals.total.toLocaleString()}</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Import progress" aria-valuemin={0} aria-valuemax={totals.total} aria-valuenow={totals.done}>
+            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={tx("Import progress")} aria-valuemin={0} aria-valuemax={totals.total} aria-valuenow={totals.done}>
               <div className="h-full bg-[var(--color-gold,#d4a64a)] transition-[width]" style={{ width: `${totals.total ? Math.round((totals.done / totals.total) * 100) : 0}%` }} />
             </div>
             <p className="text-sm">
-              <strong>{totals.imported.toLocaleString()}</strong> imported ·{" "}
-              <strong>{(totals.duplicates + fileDuplicates).toLocaleString()}</strong> duplicates ({totals.duplicates.toLocaleString()} already in the CRM, {fileDuplicates.toLocaleString()} repeated in the file) ·{" "}
-              <strong>{(totals.skipped + fileSkipped).toLocaleString()}</strong> skipped (no valid email)
+              <strong>{totals.imported.toLocaleString()}</strong> {tx("imported ·")}{" "}
+              <strong>{(totals.duplicates + fileDuplicates).toLocaleString()}</strong> {tx("duplicates (")}{totals.duplicates.toLocaleString()} {tx("already in the CRM,")} {fileDuplicates.toLocaleString()} {tx("repeated in the file) ·")}{" "}
+              <strong>{(totals.skipped + fileSkipped).toLocaleString()}</strong> {tx("skipped (no valid email)")}
             </p>
             {errorLog.map((line, i) => <p key={i} className="text-xs text-destructive">{line}</p>)}
           </div>
@@ -232,14 +235,14 @@ export function CustomerListImportAdminDialog() {
 
         <DialogFooter>
           {finished ? (
-            <Button onClick={() => { setOpen(false); reset(); }}>Close</Button>
+            <Button onClick={() => { setOpen(false); reset(); }}>{tx("Close")}</Button>
           ) : (
             <Button
               disabled={running || !plan?.valid.length || mapping.email == null || !sourceTag.trim()}
               onClick={() => void run()}
               className="bg-[var(--color-navy,#1a2b4a)] text-white"
             >
-              {running ? "Importing…" : `Import ${plan?.valid.length ? plan.valid.length.toLocaleString() : ""} customers`}
+              {running ? tx("Importing…") : tx("Import {0} customers", { "0": plan?.valid.length ? plan.valid.length.toLocaleString() : "" })}
             </Button>
           )}
         </DialogFooter>

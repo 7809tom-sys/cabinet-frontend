@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { KeyRound, CheckCircle2, XCircle } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Env = "sandbox" | "production";
 type CarrierForm = { id: string; secret: string; account: string; env: Env };
@@ -30,13 +32,14 @@ type BlockOptions = {
 };
 
 function CarrierBlock(o: BlockOptions) {
+  const { tx } = useAdminCopy();
   const { carrier, form, setForm, has, status } = o;
   return (
     <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3" data-testid={`carrier-keys-${carrier}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">{o.title}</p>
         <span className={`text-xs ${has ? "text-green-700" : "text-muted-foreground"}`}>
-          {has ? "Secret saved" : "No secret saved"}
+          {has ? tx("Secret saved") : tx("No secret saved")}
         </span>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -52,7 +55,7 @@ function CarrierBlock(o: BlockOptions) {
             onChange={(e) => setForm({ ...form, secret: e.target.value })}
             autoComplete="new-password"
             name={`${carrier}-key-secret`}
-            placeholder={has ? "Saved. Type only to replace." : ""}
+            placeholder={has ? tx("Saved. Type only to replace.") : ""}
           />
         </div>
         <div className="space-y-1">
@@ -65,22 +68,22 @@ function CarrierBlock(o: BlockOptions) {
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Environment</Label>
+          <Label className="text-xs">{tx("Environment")}</Label>
           <Select value={form.env} onValueChange={(v) => setForm({ ...form, env: v as Env })}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="sandbox">Sandbox (test)</SelectItem>
-              <SelectItem value="production">Production (live rates)</SelectItem>
+              <SelectItem value="sandbox">{tx("Sandbox (test)")}</SelectItem>
+              <SelectItem value="production">{tx("Production (live rates)")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={o.onSave} disabled={o.saving}>
-          {o.saving ? "Saving…" : `Save ${carrier === "ups" ? "UPS" : "FedEx"} keys`}
+          {o.saving ? tx("Saving…") : tx("Save {0} keys", { "0": carrier === "ups" ? "UPS" : "FedEx" })}
         </Button>
         <Button size="sm" variant="outline" onClick={o.onTest} disabled={o.testing || !has}>
-          Test connection
+          {tx("Test connection")}
         </Button>
         {status && (
           <span className={`inline-flex items-center gap-1 text-xs ${status.ok ? "text-green-700" : "text-red-700"}`}>
@@ -90,11 +93,11 @@ function CarrierBlock(o: BlockOptions) {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Get keys at{" "}
+        {tx("Get keys at")}{" "}
         <a className="underline" href={o.portal} target="_blank" rel="noopener noreferrer">
           {o.portal.replace("https://", "")}
         </a>
-        . Secrets are never shown again after saving.
+        {tx(". Secrets are never shown again after saving.")}
       </p>
     </div>
   );
@@ -102,6 +105,7 @@ function CarrierBlock(o: BlockOptions) {
 
 /** Always-visible area for typing UPS and FedEx API keys. Secrets are write-only. */
 export default function CarrierKeysPanel() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data } = trpc.freight.adminGet.useQuery();
   const [ups, setUps] = useState<CarrierForm>(empty);
@@ -136,7 +140,7 @@ export default function CarrierKeysPanel() {
       setHasUps(true);
       setUps((c) => ({ ...c, secret: "" }));
       utils.freight.adminGet.invalidate();
-      toast.success("UPS keys saved.");
+      toast.success(tx("UPS keys saved."));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -145,7 +149,7 @@ export default function CarrierKeysPanel() {
       setHasFedex(true);
       setFedex((c) => ({ ...c, secret: "" }));
       utils.freight.adminGet.invalidate();
-      toast.success("FedEx keys saved.");
+      toast.success(tx("FedEx keys saved."));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -171,16 +175,16 @@ export default function CarrierKeysPanel() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <KeyRound className="h-4 w-4" />
-          Carrier keys: UPS and FedEx
+          {tx("Carrier keys: UPS and FedEx")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
-          Paste your own keys here, save, then press Test connection. Small packages quote through UPS or FedEx parcel rating; pallets stay on freight.
+          {tx("Paste your own keys here, save, then press Test connection. Small packages quote through UPS or FedEx parcel rating; pallets stay on freight.")}
         </p>
         <CarrierBlock
           carrier="ups"
-          title="UPS"
+          title={tx("UPS")}
           idLabel="Client ID"
           secretLabel="Client Secret"
           accountLabel="UPS account number"
@@ -193,7 +197,7 @@ export default function CarrierKeysPanel() {
           testing={test.isPending}
           onTest={() => runTest("ups")}
           onSave={() => {
-            if (!ups.id.trim() || !ups.account.trim()) return void toast.error("Enter the UPS Client ID and account number.");
+            if (!ups.id.trim() || !ups.account.trim()) return void toast.error(tx("Enter the UPS Client ID and account number."));
             saveUps.mutate({
               upsClientId: ups.id.trim(),
               upsClientSecret: ups.secret.trim() || undefined,
@@ -204,7 +208,7 @@ export default function CarrierKeysPanel() {
         />
         <CarrierBlock
           carrier="fedex"
-          title="FedEx"
+          title={tx("FedEx")}
           idLabel="API Key"
           secretLabel="Secret Key"
           accountLabel="FedEx account number"
@@ -217,7 +221,7 @@ export default function CarrierKeysPanel() {
           testing={test.isPending}
           onTest={() => runTest("fedex")}
           onSave={() => {
-            if (!fedex.id.trim() || !fedex.account.trim()) return void toast.error("Enter the FedEx API Key and account number.");
+            if (!fedex.id.trim() || !fedex.account.trim()) return void toast.error(tx("Enter the FedEx API Key and account number."));
             saveFedex.mutate({
               fedexClientId: fedex.id.trim(),
               fedexClientSecret: fedex.secret.trim() || undefined,

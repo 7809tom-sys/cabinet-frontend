@@ -46,6 +46,8 @@ import {
   type WalzCraftProfileImage,
 } from "@shared/walzcraftProfileImage";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * One comparison card on the door editor. Nothing is selected or applied until the
@@ -108,6 +110,7 @@ export function DoorEditorWalzAudit({
    */
   awaitingConfirm?: boolean;
 }) {
+  const { tx } = useAdminCopy();
   const suggestion = suggestWizardMatch(style);
   // Always four suggested profiles: the sheet's ranked matches first, then real
   // WalzCraft catalog defaults for any slot the sheet could not fill.
@@ -343,9 +346,9 @@ export function DoorEditorWalzAudit({
   return (
     <section data-testid="door-editor-walzcraft-audit" className="space-y-3 rounded-lg border border-[#d7a46c] bg-[#fffdf9] px-3 py-3 text-[#244338]">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide">WalzCraft color and profile</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide">{tx("WalzCraft color and profile")}</h3>
         <p className="text-xs text-muted-foreground">
-          Slide a Sherwin-Williams stain or paint beside the sample door. Nothing is chosen until you pick, and the pick is what gets saved.
+          {tx("Slide a Sherwin-Williams stain or paint beside the sample door. Nothing is chosen until you pick, and the pick is what gets saved.")}
         </p>
       </div>
 
@@ -353,12 +356,12 @@ export function DoorEditorWalzAudit({
         {/* The sample door is the untouched reference: a S-W pick never tints or replaces it,
             so the canvas door beside it can be compared against the real sample. */}
         <figure className="space-y-1">
-          <figcaption className="text-[11px] font-semibold uppercase tracking-wide">Sample door</figcaption>
+          <figcaption className="text-[11px] font-semibold uppercase tracking-wide">{tx("Sample door")}</figcaption>
           {photo ? (
             <div className="relative h-40 w-28 overflow-hidden rounded border bg-white">
               <img
                 src={photo}
-                alt="Sample door"
+                alt={tx("Sample door")}
                 data-testid="wizard-real-door"
                 className="h-40 w-28 object-contain"
                 onClick={sampleHex}
@@ -366,11 +369,11 @@ export function DoorEditorWalzAudit({
               />
             </div>
           ) : (
-            <div className="flex h-40 w-28 items-center justify-center rounded border border-dashed text-xs">No photo</div>
+            <div className="flex h-40 w-28 items-center justify-center rounded border border-dashed text-xs">{tx("No photo")}</div>
           )}
         </figure>
         <figure className="space-y-1">
-          <figcaption className="text-[11px] font-semibold uppercase tracking-wide">Canvas door</figcaption>
+          <figcaption className="text-[11px] font-semibold uppercase tracking-wide">{tx("Canvas door")}</figcaption>
           <div
             data-testid="wizard-working-door"
             data-finish={active?.finish ?? "none"}
@@ -391,22 +394,22 @@ export function DoorEditorWalzAudit({
               transform: rotation ? `rotate(${rotation}deg)` : undefined,
             }}
           >
-            <span className="sr-only">{photo ? "Same profile image as the sample door" : "Profile image missing"}</span>
+            <span className="sr-only">{photo ? tx("Same profile image as the sample door") : tx("Profile image missing")}</span>
           </div>
         </figure>
         <div className="min-w-[12rem] flex-1 space-y-2">
-          <p data-testid="wizard-suggestion" className="text-xs italic">{suggestion.note}{suggestion.needsColorReview ? " Flagged for review." : ""}</p>
+          <p data-testid="wizard-suggestion" className="text-xs italic">{suggestion.note}{suggestion.needsColorReview ? tx(" Flagged for review.") : ""}</p>
           <p data-testid="wizard-selection" className="text-xs">
-            {active ? `${active.label} · ${active.hex} · ${active.finish === STAIN_FINISH ? "stain keeps the grain" : "opaque paint"}` : "No Sherwin-Williams color picked yet."}
+            {active ? tx("{0} · {1} · {2}", { "0": active.label, "1": active.hex, "2": active.finish === STAIN_FINISH ? "stain keeps the grain" : "opaque paint" }) : tx("No Sherwin-Williams color picked yet.")}
           </p>
-          {ends && <p data-testid="wizard-grain-ends" className="text-[11px]">light {ends.light} dark {ends.dark}</p>}
+          {ends && <p data-testid="wizard-grain-ends" className="text-[11px]">{tx("light")} {ends.light} {tx("dark")} {ends.dark}</p>}
         </div>
       </div>
 
       {/* Sherwin-Williams STAIN wheel */}
       <div data-testid="wizard-stain-wheel" className="space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wide">Sherwin-Williams stain · keeps the wood grain</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide">{tx("Sherwin-Williams stain · keeps the wood grain")}</span>
           <span className="text-[11px] text-muted-foreground">{STAIN_WHEEL_ENDS.light} → {STAIN_WHEEL_ENDS.dark}</span>
         </div>
         <input
@@ -414,7 +417,7 @@ export function DoorEditorWalzAudit({
           min={0}
           max={1000}
           step={1}
-          aria-label="Sherwin-Williams stain wheel"
+          aria-label={tx("Sherwin-Williams stain wheel")}
           data-testid="wizard-stain-slider"
           value={Math.round(wizardColorPosition(stain) * 1000)}
           onChange={(event) => pickStain(stainAt(Number(event.target.value) / 1000))}
@@ -427,17 +430,17 @@ export function DoorEditorWalzAudit({
             value={stainInput}
             onChange={(event) => setStainInput(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter") applyStainCode(); }}
-            placeholder="MW230"
+            placeholder={tx("MW230")}
             className="w-24 rounded border px-1 py-0.5"
           />
-          <button type="button" data-testid="wizard-stain-code-apply" onClick={applyStainCode} className="rounded border px-2 py-0.5">Use stain code</button>
+          <button type="button" data-testid="wizard-stain-code-apply" onClick={applyStainCode} className="rounded border px-2 py-0.5">{tx("Use stain code")}</button>
           {stain && <span data-testid="wizard-stain-picked">{stain.label} · {stain.hex}</span>}
         </div>
         {stainNote && <p data-testid="wizard-stain-note" role="status" className="text-[11px]">{stainNote}</p>}
         {/* A stain keeps a grain. The grain is one choice in a compact picker, not a swatch wall. */}
         <div data-testid="wizard-grain-picker" className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1">
-            <span className="text-[11px] font-semibold">Grain</span>
+            <span className="text-[11px] font-semibold">{tx("Grain")}</span>
             <select
               data-testid="wizard-grain-select"
               value={grainCode ?? ""}
@@ -448,28 +451,28 @@ export function DoorEditorWalzAudit({
               }}
               className="rounded border px-1 py-0.5"
             >
-              <option value="">— none yet —</option>
+              <option value="">{tx("— none yet —")}</option>
               {grains.map((item) => (
                 <option key={item.code} value={item.code}>
-                  {item.code} {item.name}{item.hasGrain ? ` · ${item.orientation}` : " · no grain"}
+                  {item.code} {item.name}{item.hasGrain ? tx(" · {0}", { "0": item.orientation }) : tx(" · no grain")}
                 </option>
               ))}
             </select>
           </label>
-          <button type="button" data-testid="wizard-orientation-horizontal" onClick={() => setOrientation("horizontal")} className={`rounded border px-2 py-0.5 ${orientation === "horizontal" ? "border-[#d7a46c]" : ""}`}>Horizontal</button>
-          <button type="button" data-testid="wizard-orientation-vertical" onClick={() => setOrientation("vertical")} className={`rounded border px-2 py-0.5 ${orientation === "vertical" ? "border-[#d7a46c]" : ""}`}>Vertical</button>
+          <button type="button" data-testid="wizard-orientation-horizontal" onClick={() => setOrientation("horizontal")} className={`rounded border px-2 py-0.5 ${orientation === "horizontal" ? "border-[#d7a46c]" : ""}`}>{tx("Horizontal")}</button>
+          <button type="button" data-testid="wizard-orientation-vertical" onClick={() => setOrientation("vertical")} className={`rounded border px-2 py-0.5 ${orientation === "vertical" ? "border-[#d7a46c]" : ""}`}>{tx("Vertical")}</button>
         </div>
       </div>
 
       {/* Sherwin-Williams PAINT wheel + chip code box */}
       <div data-testid="wizard-paint-wheel" className="space-y-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide">Sherwin-Williams paint · opaque solid</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide">{tx("Sherwin-Williams paint · opaque solid")}</span>
         <input
           type="range"
           min={0}
           max={1000}
           step={1}
-          aria-label="Sherwin-Williams paint wheel"
+          aria-label={tx("Sherwin-Williams paint wheel")}
           data-testid="wizard-paint-slider"
           value={Math.round(wizardColorPosition(paint) * 1000)}
           onChange={(event) => pickPaint(paintAt(Number(event.target.value) / 1000))}
@@ -482,10 +485,10 @@ export function DoorEditorWalzAudit({
             value={paintInput}
             onChange={(event) => setPaintInput(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter") applyPaintCode(); }}
-            placeholder="SW 7005"
+            placeholder={tx("SW 7005")}
             className="w-24 rounded border px-1 py-0.5"
           />
-          <button type="button" data-testid="wizard-paint-code-apply" onClick={applyPaintCode} className="rounded border px-2 py-0.5">Use chip code</button>
+          <button type="button" data-testid="wizard-paint-code-apply" onClick={applyPaintCode} className="rounded border px-2 py-0.5">{tx("Use chip code")}</button>
           {paint && <span data-testid="wizard-paint-picked">{paint.label} · {paint.hex}</span>}
         </div>
         {paintNote && <p data-testid="wizard-paint-note" role="status" className="text-[11px]">{paintNote}</p>}
@@ -493,9 +496,9 @@ export function DoorEditorWalzAudit({
 
       {/* Door profile image from a local folder, plus the WalzCraft model number */}
       <div data-testid="wizard-profile-image" className="space-y-1 rounded border border-[#244338]/20 p-2">
-        <p className="text-xs font-semibold">Door profile image</p>
+        <p className="text-xs font-semibold">{tx("Door profile image")}</p>
         <p className="text-[11px] text-muted-foreground">
-          Choose a folder of door photos (for example a Skyline color folder) or several files, then type the WalzCraft model number. The file whose name carries that number is picked for you.
+          {tx("Choose a folder of door photos (for example a Skyline color folder) or several files, then type the WalzCraft model number. The file whose name carries that number is picked for you.")}
         </p>
 
         {/* Ranked WalzCraft profile matches. Pick one of the top four, or upload a
@@ -504,9 +507,9 @@ export function DoorEditorWalzAudit({
             WalzCraft catalog defaults, then empty slots. This section never
             disappears: it is not tied to a match report or a wizard step. */}
         <div data-testid="walz-audit-profiles" className="space-y-1 pt-1">
-          <p className="text-[11px] font-semibold">Suggested door profiles</p>
+          <p className="text-[11px] font-semibold">{tx("Suggested door profiles")}</p>
           {profileSlots.length === 0 && (
-            <p className="text-[11px] text-muted-foreground">No WalzCraft profiles are available.</p>
+            <p className="text-[11px] text-muted-foreground">{tx("No WalzCraft profiles are available.")}</p>
           )}
           {profileSlots.map((slot) => (
             <button
@@ -520,17 +523,17 @@ export function DoorEditorWalzAudit({
             >
               <span className="min-w-0 truncate">
                 {slot.name}
-                {slot.code ? ` · ${slot.code}` : ""}
+                {slot.code ? tx(" · {0}", { "0": slot.code }) : ""}
               </span>
               {slot.kind === "match" ? (
-                <span className="shrink-0" data-testid={`walz-audit-profile-pct-${slot.rank}`}>{slot.pct}% profile match</span>
+                <span className="shrink-0" data-testid={`walz-audit-profile-pct-${slot.rank}`}>{slot.pct}{tx("% profile match")}</span>
               ) : (
-                <span className="shrink-0 text-[#244338]/70" data-testid={`walz-audit-profile-default-${slot.rank}`}>Library default</span>
+                <span className="shrink-0 text-[#244338]/70" data-testid={`walz-audit-profile-default-${slot.rank}`}>{tx("Library default")}</span>
               )}
             </button>
           ))}
           {audit.door && !audit.exact && (
-            <p className="text-[10px] italic text-[#244338]/70">Closest sheet row. It stays a candidate until you approve it.</p>
+            <p className="text-[10px] italic text-[#244338]/70">{tx("Closest sheet row. It stays a candidate until you approve it.")}</p>
           )}
         </div>
 
@@ -539,14 +542,14 @@ export function DoorEditorWalzAudit({
             data-testid="wizard-model-number"
             value={modelNumber}
             onChange={(event) => setModelNumber(event.target.value)}
-            placeholder="S592"
+            placeholder={tx("S592")}
             className="w-24 rounded border px-1 py-0.5"
           />
           <span data-testid="wizard-model-status" role="status" className="text-[11px]">
             {!modelLookup
-              ? "No model number entered."
+              ? tx("No model number entered.")
               : modelLookup.found
-                ? `${modelLookup.modelNumber} · ${modelLookup.style}`
+                ? tx("{0} · {1}", { "0": modelLookup.modelNumber, "1": modelLookup.style })
                 : modelLookup.message}
           </span>
         </div>
@@ -554,17 +557,17 @@ export function DoorEditorWalzAudit({
           <input ref={folderRef} type="file" accept="image/*" multiple className="sr-only" data-testid="wizard-folder-input"
             {...{ webkitdirectory: "", directory: "" }}
             onChange={(event) => { void takeFiles(event.target.files); event.target.value = ""; }} />
-          <button type="button" data-testid="wizard-folder-button" onClick={() => folderRef.current?.click()} className="rounded border px-2 py-0.5">Choose folder</button>
+          <button type="button" data-testid="wizard-folder-button" onClick={() => folderRef.current?.click()} className="rounded border px-2 py-0.5">{tx("Choose folder")}</button>
           <input ref={filesRef} type="file" accept="image/*" multiple className="sr-only" data-testid="wizard-files-input"
             onChange={(event) => { void takeFiles(event.target.files); event.target.value = ""; }} />
-          <button type="button" data-testid="wizard-files-button" onClick={() => filesRef.current?.click()} className="rounded border px-2 py-0.5">Choose files</button>
-          {profileImage && <span data-testid="wizard-profile-in-use">In use: {profileImage.fileName}</span>}
+          <button type="button" data-testid="wizard-files-button" onClick={() => filesRef.current?.click()} className="rounded border px-2 py-0.5">{tx("Choose files")}</button>
+          {profileImage && <span data-testid="wizard-profile-in-use">{tx("In use:")} {profileImage.fileName}</span>}
         </div>
         {uploadNote && <p data-testid="wizard-upload-note" role="status" className="text-[11px]">{uploadNote}</p>}
-        <p className="text-[10px] text-[#244338]/70">Catalog codes: {walzCraftCatalogCodes().join(", ")}</p>
+        <p className="text-[10px] text-[#244338]/70">{tx("Catalog codes:")} {walzCraftCatalogCodes().join(", ")}</p>
         {libraryImages.length > 0 && (
           <div data-testid="wizard-profile-library" className="space-y-1">
-            <p className="text-[11px] font-semibold">Offered again</p>
+            <p className="text-[11px] font-semibold">{tx("Offered again")}</p>
             <div className="flex flex-wrap gap-1">
               {libraryImages.map((image) => (
                 <button
@@ -583,25 +586,25 @@ export function DoorEditorWalzAudit({
         )}
       </div>
 
-      <button type="button" data-testid="wizard-apply" className="rounded bg-[#244338] px-2 py-1 text-xs font-semibold text-[#fffdf9]" onClick={apply}>Apply</button>
+      <button type="button" data-testid="wizard-apply" className="rounded bg-[#244338] px-2 py-1 text-xs font-semibold text-[#fffdf9]" onClick={apply}>{tx("Apply")}</button>
       {applyNote && <p data-testid="wizard-apply-note" role="status" className="text-xs">{applyNote}</p>}
       {saved && (
         <p data-testid="wizard-applied" className="text-xs">
-          {awaitingConfirm ? "Picked, press Confirm to save:" : "Saved"} {saved.renderHex} · {saved.woodSpecies ?? "no grain"} · {saved.grainDirection}
-          {savedColor ? ` · ${savedColor.label}` : ""}
-          {selectedProfile ? ` · ${selectedProfile.name}${selectedProfile.kind === "match" ? ` (${selectedProfile.pct}% profile match)` : " (library default)"}` : ""}
+          {awaitingConfirm ? tx("Picked, press Confirm to save:") : tx("Saved")} {saved.renderHex} · {saved.woodSpecies ?? tx("no grain")} · {saved.grainDirection}
+          {savedColor ? tx(" · {0}", { "0": savedColor.label }) : ""}
+          {selectedProfile ? tx(" · {0}{1}", { "0": selectedProfile.name, "1": selectedProfile.kind === "match" ? ` (${selectedProfile.pct}% profile match)` : " (library default)" }) : ""}
         </p>
       )}
       {selectedProfile && (
         <p data-testid="wizard-profile-picked" className="text-xs">
-          Profile: {selectedProfile.name}
-          {selectedProfile.code ? ` · ${selectedProfile.code}` : ""}
-          {selectedProfile.kind === "match" ? ` · ${selectedProfile.pct}% profile match` : " · library default"}
+          {tx("Profile:")} {selectedProfile.name}
+          {selectedProfile.code ? tx(" · {0}", { "0": selectedProfile.code }) : ""}
+          {selectedProfile.kind === "match" ? tx(" · {0}% profile match", { "0": selectedProfile.pct }) : tx(" · library default")}
         </p>
       )}
       <div data-testid="wizard-replicate" className="space-y-1">
-        <p className="text-xs font-semibold">Apply to other doors</p>
-        <input data-testid="wizard-replicate-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search doors" className="w-full rounded border px-1 py-0.5 text-xs" />
+        <p className="text-xs font-semibold">{tx("Apply to other doors")}</p>
+        <input data-testid="wizard-replicate-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tx("Search doors")} className="w-full rounded border px-1 py-0.5 text-xs" />
         <ul className="max-h-40 space-y-1 overflow-y-auto">
           {doors.map((door) => (
             <li key={door.id}>
@@ -623,7 +626,7 @@ export function DoorEditorWalzAudit({
           className="rounded border px-2 py-1 text-xs font-semibold"
           onClick={() => { if (saved) onReplicate?.(pickedIds, saved); }}
         >
-          Apply to other doors
+          {tx("Apply to other doors")}
         </button>
       </div>
       <p className="text-[10px] leading-snug text-[#244338]/70">{SHERWIN_WILLIAMS_ATTRIBUTION}</p>

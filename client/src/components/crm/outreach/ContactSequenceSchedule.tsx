@@ -21,6 +21,8 @@ import {
   type SequenceProcedureError,
   type SequenceSlotView,
 } from "@/lib/crmSequenceProcedures";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const STATUS_LABELS: Record<string, string> = {
   unscheduled: "Not scheduled",
@@ -70,6 +72,7 @@ function procedureMissing(error: SequenceProcedureError): boolean {
 }
 
 function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false, fixture }: Props) {
+  const { tx } = useAdminCopy();
   const api = useCrmSequenceApi();
   const [open, setOpen] = useState(defaultOpen || Boolean(fixture));
   const previewQuery = api.sequencePreview.useQuery({ dealId }, { retry: false, enabled: open && !fixture });
@@ -94,7 +97,7 @@ function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false
       setPreview(next);
       setDirty(false);
       setNotice("Email 1 is scheduled. Nothing was sent.");
-      toast.success("Email 1 is scheduled. Nothing was sent.");
+      toast.success(tx("Email 1 is scheduled. Nothing was sent."));
     },
     onError: (error) => setNotice(procedureMissing(error) ? SCHEDULE_UNAVAILABLE : error.message),
   });
@@ -103,7 +106,7 @@ function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false
       setPreview(next);
       setDirty(false);
       setNotice("Email 1 date updated. Nothing was sent.");
-      toast.success("Email 1 date updated. Nothing was sent.");
+      toast.success(tx("Email 1 date updated. Nothing was sent."));
     },
     onError: (error) => setNotice(procedureMissing(error) ? SCHEDULE_UNAVAILABLE : error.message),
   });
@@ -111,7 +114,7 @@ function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false
   if (!open) {
     return (
       <Button type="button" size="sm" variant="ghost" data-testid={`email-dates-${dealId}`} onClick={() => setOpen(true)}>
-        Email 1 date
+        {tx("Email 1 date")}
       </Button>
     );
   }
@@ -155,16 +158,16 @@ function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false
   return (
     <div className="space-y-2 rounded border border-border bg-white p-3" data-testid={`sequence-schedule-${dealId}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-medium text-foreground">Email dates · {contactLabel}</p>
+        <p className="text-sm font-medium text-foreground">{tx("Email dates ·")} {contactLabel}</p>
         {livePreview ? <p className="text-xs text-muted-foreground">{livePreview.segmentLabel}</p> : null}
       </div>
       {unavailable ? <p className="text-sm text-muted-foreground">{SCHEDULE_UNAVAILABLE}</p> : null}
-      {!unavailable && previewQuery.isLoading && !livePreview ? <p className="text-xs text-muted-foreground">Loading email dates…</p> : null}
+      {!unavailable && previewQuery.isLoading && !livePreview ? <p className="text-xs text-muted-foreground">{tx("Loading email dates…")}</p> : null}
       {!unavailable && (
         <>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <Label htmlFor={`email-1-${dealId}`}>Email 1 date</Label>
+              <Label htmlFor={`email-1-${dealId}`}>{tx("Email 1 date")}</Label>
               <Input
                 id={`email-1-${dealId}`}
                 type="date"
@@ -187,23 +190,23 @@ function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false
               data-testid={`schedule-email-1-${dealId}`}
               onClick={apply}
             >
-              {saved1 ? "Update Email 1 date" : "Schedule Email 1"}
+              {saved1 ? tx("Update Email 1 date") : tx("Schedule Email 1")}
             </Button>
           </div>
           {email1 && isIsoDate(email1) && !isWeekday(email1) ? (
-            <p className="text-xs text-muted-foreground">The send cadence runs Monday to Friday, so a weekend Email 1 waits until the next weekday.</p>
+            <p className="text-xs text-muted-foreground">{tx("The send cadence runs Monday to Friday, so a weekend Email 1 waits until the next weekday.")}</p>
           ) : null}
           {locked ? (
             <p className="text-xs text-muted-foreground">
-              {email1Status === "sent" ? "Email 1 was already sent." : "A reply stopped this sequence."}
+              {email1Status === "sent" ? tx("Email 1 was already sent.") : tx("A reply stopped this sequence.")}
             </p>
           ) : null}
           <dl className="grid gap-1 text-sm sm:grid-cols-3">
-            <DateLine label="Email 1" iso={email1 && isIsoDate(email1) ? email1 : null} status={email1Status} testId={`email-1-shown-${dealId}`} />
-            <DateLine label="Email 2" iso={email2 ?? null} status={slotOn(livePreview, 2)?.status} testId={`email-2-shown-${dealId}`} />
-            <DateLine label="Email 3" iso={email3 ?? null} status={slotOn(livePreview, 3)?.status} testId={`email-3-shown-${dealId}`} />
+            <DateLine label={tx("Email 1")} iso={email1 && isIsoDate(email1) ? email1 : null} status={email1Status} testId={`email-1-shown-${dealId}`} />
+            <DateLine label={tx("Email 2")} iso={email2 ?? null} status={slotOn(livePreview, 2)?.status} testId={`email-2-shown-${dealId}`} />
+            <DateLine label={tx("Email 3")} iso={email3 ?? null} status={slotOn(livePreview, 3)?.status} testId={`email-3-shown-${dealId}`} />
           </dl>
-          <p className="text-xs text-muted-foreground">Emails 2 and 3 are {spacing === 5 ? "five" : spacing} business days apart. Scheduling does not send them.</p>
+          <p className="text-xs text-muted-foreground">{tx("Emails 2 and 3 are")} {spacing === 5 ? tx("five") : spacing} {tx("business days apart. Scheduling does not send them.")}</p>
         </>
       )}
       {notice ? <p className="text-sm text-muted-foreground" role="status">{notice}</p> : null}
@@ -215,10 +218,11 @@ function ContactSequenceScheduleBody({ dealId, contactLabel, defaultOpen = false
 }
 
 function DateLine({ label, iso, status, testId }: { label: string; iso: string | null; status?: string; testId: string }) {
+  const { tx } = useAdminCopy();
   return (
     <div data-testid={testId} data-date={iso ?? ""}>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd>{iso ? formatSequenceDate(iso) : "Not scheduled"}{status && status !== "unscheduled" ? ` · ${STATUS_LABELS[status] ?? status}` : ""}</dd>
+      <dd>{iso ? formatSequenceDate(iso) : tx("Not scheduled")}{status && status !== "unscheduled" ? tx(" · {0}", { "0": STATUS_LABELS[status] ?? status }) : ""}</dd>
     </div>
   );
 }

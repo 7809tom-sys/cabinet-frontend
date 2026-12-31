@@ -12,6 +12,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Save, Calculator } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const num = (v: unknown): number | null => {
   if (v == null || v === "") return null;
@@ -43,6 +45,7 @@ function toStr(v: string | null): string {
 }
 
 export default function DistributorMultipliersAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error } =
     trpc.pricing.adminListDistributorMultipliers.useQuery();
@@ -70,9 +73,7 @@ export default function DistributorMultipliersAdmin() {
   const setMultiplier = trpc.pricing.adminSetDistributorMultiplier.useMutation({
     onSuccess: (res) => {
       toast.success(
-        `Saved — effective ${res.multiplier.toFixed(4)} · ${res.skusRecomputed.toLocaleString()} cabinet${
-          res.skusRecomputed === 1 ? "" : "s"
-        } re-costed`
+        tx("Saved — effective {0} · {1} cabinet{2} re-costed", { "0": res.multiplier.toFixed(4), "1": res.skusRecomputed.toLocaleString(), "2": res.skusRecomputed === 1 ? "" : "s" })
       );
       utils.pricing.adminListDistributorMultipliers.invalidate();
       utils.pricing.adminGetMargins.invalidate();
@@ -90,7 +91,7 @@ export default function DistributorMultipliersAdmin() {
   if (error) {
     return (
       <div className="py-10 text-center text-sm text-destructive">
-        {error.message || "Could not load supply lines."}
+        {error.message || tx("Could not load supply lines.")}
       </div>
     );
   }
@@ -102,21 +103,18 @@ export default function DistributorMultipliersAdmin() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Calculator className="h-5 w-5" /> Distributor Multipliers
+            <Calculator className="h-5 w-5" /> {tx("Distributor Multipliers")}
           </CardTitle>
           <CardDescription className="text-sm leading-relaxed">
-            One multiplier per supply line. <strong>Base</strong> = core cost
-            fraction of the distributor's list.{" "}
-            <strong>Tariff / freight rate</strong> = the percentage added over
-            that core cost (changes when tariff rates change). Our cost ={" "}
-            <strong>(list × Base) × (1 + Tariff)</strong>. Saving re-costs every
-            SKU automatically.
+            {tx("One multiplier per supply line.")} <strong>{tx("Base")}</strong> {tx("= core cost\n            fraction of the distributor's list.")}{" "}
+            <strong>{tx("Tariff / freight rate")}</strong> {tx("= the percentage added over\n            that core cost (changes when tariff rates change). Our cost =")}{" "}
+            <strong>{tx("(list × Base) × (1 + Tariff)")}</strong>{tx(". Saving re-costs every\n            SKU automatically.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {rows.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              No active supply lines yet.
+              {tx("No active supply lines yet.")}
             </p>
           ) : (
             rows.map((r) => {
@@ -148,7 +146,7 @@ export default function DistributorMultipliersAdmin() {
                   <div className="flex items-center justify-between px-4 py-3 bg-muted/40 border-b border-border">
                     <div>
                       <p className="font-semibold text-base">
-                        {r.name || r.code || `Line ${r.id}`}
+                        {r.name || r.code || tx("Line {0}", { "0": r.id })}
                       </p>
                       {r.brandName && (
                         <p className="text-xs text-muted-foreground">
@@ -158,10 +156,10 @@ export default function DistributorMultipliersAdmin() {
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-medium tabular-nums">
-                        {r.skuCount.toLocaleString()} SKUs
+                        {r.skuCount.toLocaleString()} {tx("SKUs")}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        avg {avgList != null ? `$${avgList.toFixed(0)}` : "—"}
+                        {tx("avg")} {avgList != null ? tx("${0}", { "0": avgList.toFixed(0) }) : "—"}
                       </p>
                     </div>
                   </div>
@@ -171,7 +169,7 @@ export default function DistributorMultipliersAdmin() {
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <label className="block text-sm font-semibold text-foreground">
-                          Base
+                          {tx("Base")}
                         </label>
                         <Input
                           type="number"
@@ -192,7 +190,7 @@ export default function DistributorMultipliersAdmin() {
                       </div>
                       <div className="space-y-1.5">
                         <label className="block text-sm font-semibold text-foreground">
-                          Tariff / freight rate
+                          {tx("Tariff / freight rate")}
                         </label>
                         <Input
                           type="number"
@@ -214,22 +212,22 @@ export default function DistributorMultipliersAdmin() {
                     </div>
 
                     <p className="rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                      Every customer and trade price is recalculated from this line&apos;s landed cost and the saved platform markup rules. The supplier list is a cost source, never a retail-price override.
+                      {tx("Every customer and trade price is recalculated from this line's landed cost and the saved platform markup rules. The supplier list is a cost source, never a retail-price override.")}
                     </p>
 
                     {/* The factor is also what fills a Catalog row's Cost when that
                         SKU has no stored vendor cost. Stated in words so nobody has
                         to infer it. */}
                     <p className="rounded-md border bg-muted/40 px-3 py-2 text-xs leading-relaxed" data-testid={`multiplier-cost-factor-${r.id}`}>
-                      <span className="font-medium">Cost factor used for missing costs: </span>
+                      <span className="font-medium">{tx("Cost factor used for missing costs:")} </span>
                       {eff != null ? (
                         <>
-                          <span className="font-mono">{eff.toFixed(4)}</span> of list (
+                          <span className="font-mono">{eff.toFixed(4)}</span> {tx("of list (")}
                           {((eff) * 100).toFixed(2)}%)
-                          {avgList != null && <> — a ${avgList.toFixed(2)} list item shows ${(avgList * eff).toFixed(2)}</>}
+                          {avgList != null && <> {tx("— a $")}{avgList.toFixed(2)} {tx("list item shows $")}{(avgList * eff).toFixed(2)}</>}
                         </>
                       ) : (
-                        <>not set — Catalog rows with no stored cost show &ldquo;—&rdquo;</>
+                        <>{tx("not set — Catalog rows with no stored cost show &ldquo;—&rdquo;")}</>
                       )}
                     </p>
 
@@ -237,7 +235,7 @@ export default function DistributorMultipliersAdmin() {
                     <div className="grid grid-cols-3 divide-x divide-border rounded-lg bg-muted/50 border border-border overflow-hidden">
                       <div className="py-3 px-2 text-center">
                         <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium mb-1">
-                          Effective
+                          {tx("Effective")}
                         </p>
                         <p className="text-base font-bold tabular-nums">
                           {eff != null ? eff.toFixed(3) : "—"}
@@ -245,18 +243,18 @@ export default function DistributorMultipliersAdmin() {
                       </div>
                       <div className="py-3 px-2 text-center">
                         <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium mb-1">
-                          Est. cost
+                          {tx("Est. cost")}
                         </p>
                         <p className="text-base font-semibold tabular-nums">
-                          {estCost != null ? `$${estCost.toFixed(0)}` : "—"}
+                          {estCost != null ? tx("${0}", { "0": estCost.toFixed(0) }) : "—"}
                         </p>
                       </div>
                       <div className="py-3 px-2 text-center">
                         <p className="text-[10px] uppercase tracking-widest text-muted-foreground font-medium mb-1">
-                          HO sell
+                          {tx("HO sell")}
                         </p>
                         <p className="text-base font-bold tabular-nums text-primary">
-                          {estSell != null ? `$${estSell.toFixed(0)}` : "—"}
+                          {estSell != null ? tx("${0}", { "0": estSell.toFixed(0) }) : "—"}
                         </p>
                       </div>
                     </div>
@@ -270,7 +268,7 @@ export default function DistributorMultipliersAdmin() {
                       onClick={() => {
                         if (!effValid) {
                           toast.error(
-                            "Landed cost factor (Base × (1 + Tariff)) must be between 0.01 and 1.00"
+                            tx("Landed cost factor (Base × (1 + Tariff)) must be between 0.01 and 1.00")
                           );
                           return;
                         }
@@ -282,7 +280,7 @@ export default function DistributorMultipliersAdmin() {
                       }}
                     >
                       <Save className="h-4 w-4" />
-                      {dirty ? "Save changes" : "Saved"}
+                      {dirty ? tx("Save changes") : tx("Saved")}
                     </Button>
                   </div>
                 </div>
@@ -291,11 +289,7 @@ export default function DistributorMultipliersAdmin() {
           )}
 
           <p className="text-xs text-muted-foreground leading-relaxed">
-            "Est. cost" and "HO sell" use the line's average list price for a
-            quick sanity check. Actual per-cabinet prices are computed from each
-            SKU's own list price. The homeowner preview uses the current
-            homeowner markup ({((homeownerMult - 1) * 100).toFixed(0)}%) from
-            the Pricing &amp; Margins tab.
+            {tx("\"Est. cost\" and \"HO sell\" use the line's average list price for a\n            quick sanity check. Actual per-cabinet prices are computed from each\n            SKU's own list price. The homeowner preview uses the current\n            homeowner markup (")}{((homeownerMult - 1) * 100).toFixed(0)}{tx("%) from\n            the Pricing & Margins tab.")}
           </p>
         </CardContent>
       </Card>

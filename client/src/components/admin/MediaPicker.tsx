@@ -25,6 +25,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { ImageIcon, Upload, X, Check, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const PAGE_SIZE = 60;
 
@@ -37,6 +39,7 @@ interface MediaPickerProps {
 }
 
 export function MediaPicker({ value, onChange, label, placeholder, className }: MediaPickerProps) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [searchInput, setSearchInput] = useState("");
@@ -82,7 +85,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
           dataBase64,
           contentType: file.type || "image/jpeg",
         });
-        toast.success("Image uploaded to library");
+        toast.success(tx("Image uploaded to library"));
         onChange(url);
         setOpen(false);
         refetch();
@@ -108,7 +111,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
             <div className="w-20 h-20 rounded-lg border border-border overflow-hidden bg-muted/30">
               <img
                 src={value}
-                alt="Selected"
+                alt={tx("Selected")}
                 className="h-full w-full object-cover"
                 onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
               />
@@ -116,14 +119,14 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
           ) : (
             <div className="w-20 h-20 rounded-lg border border-dashed border-border bg-muted/20 flex flex-col items-center justify-center gap-1">
               <ImageIcon className="w-5 h-5 text-muted-foreground" />
-              <span className="text-[9px] text-muted-foreground">No image</span>
+              <span className="text-[9px] text-muted-foreground">{tx("No image")}</span>
             </div>
           )}
           {value && (
             <button
               onClick={() => onChange("")}
               className="absolute -top-1.5 -right-1.5 rounded-full bg-background border border-border p-0.5 text-muted-foreground hover:text-destructive transition-colors shadow-sm"
-              title="Clear image"
+              title={tx("Clear image")}
             >
               <X className="w-3 h-3" />
             </button>
@@ -134,7 +137,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
           <Input
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder ?? "/manus-storage/... or https://..."}
+            placeholder={placeholder ?? tx("/manus-storage/... or https://...")}
             className="text-xs font-mono h-8"
           />
           <div className="flex gap-1.5">
@@ -146,7 +149,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
               onClick={() => setOpen(true)}
             >
               <ImageIcon className="w-3 h-3" />
-              Browse Library
+              {tx("Browse Library")}
             </Button>
             {/* Hidden file input for "Upload New" (outside dialog) */}
             <input
@@ -166,7 +169,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
               onClick={() => fileRef.current?.click()}
             >
               {uploading ? <Spinner className="w-3 h-3" /> : <Upload className="w-3 h-3" />}
-              Upload New
+              {tx("Upload New")}
             </Button>
           </div>
         </div>
@@ -178,8 +181,8 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
           <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-muted-foreground" />
-              Media Library
-              <Badge variant="secondary" className="text-xs font-normal ml-1">{total} images</Badge>
+              {tx("Media Library")}
+              <Badge variant="secondary" className="text-xs font-normal ml-1">{total} {tx("images")}</Badge>
             </DialogTitle>
           </DialogHeader>
 
@@ -187,7 +190,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
 	          <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
 	            <div className="flex min-w-0 flex-1 gap-1.5">
               <Input
-                placeholder="Search by filename…"
+                placeholder={tx("Search by filename…")}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
@@ -195,7 +198,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
               />
 	              <Button size="sm" variant="outline" className="h-9 shrink-0 gap-1.5" onClick={handleSearch}>
                 <Search className="w-3.5 h-3.5" />
-                Search
+                {tx("Search")}
               </Button>
             </div>
             {/* Hidden file input for "Upload & Select" (inside dialog) */}
@@ -216,7 +219,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
               onClick={() => fileRef2.current?.click()}
             >
               {uploading ? <Spinner className="w-3.5 h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
-              {uploading ? "Uploading…" : "Upload & Select"}
+              {uploading ? tx("Uploading…") : tx("Upload & Select")}
             </Button>
           </div>
 
@@ -230,7 +233,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
               <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
                 <ImageIcon className="w-10 h-10 opacity-30" />
                 <p className="text-sm">
-                  {search ? "No images match your search" : "No images in library yet — upload one above"}
+                  {search ? tx("No images match your search") : tx("No images in library yet — upload one above")}
                 </p>
               </div>
             ) : (
@@ -276,7 +279,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
           {totalPages > 1 && (
             <div className="flex items-center justify-between text-sm shrink-0 border-t border-border pt-3">
               <span className="text-muted-foreground text-xs">
-                Page {page + 1} of {totalPages} ({total} total)
+                {tx("Page")} {page + 1} {tx("of")} {totalPages} ({total} {tx("total)")}
               </span>
               <div className="flex gap-1.5">
                 <Button
@@ -303,7 +306,7 @@ export function MediaPicker({ value, onChange, label, placeholder, className }: 
 
 	          <DialogFooter className="shrink-0 border-t border-border pt-2">
 	            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
+              {tx("Cancel")}
             </Button>
           </DialogFooter>
         </DialogContent>

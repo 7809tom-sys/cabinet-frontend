@@ -10,12 +10,12 @@ describe("FeeSystemAdmin affiliate invoice preview", () => {
     const admin = source("client/src/components/admin/FeeSystemAdmin.tsx");
     expect(admin).toContain("baseCostCents: SAMPLE_INVOICE_BASE_CENTS");
     expect(admin).toContain("Base cabinetry cost");
-    expect(admin).toContain("Affiliate markup ({pct(preview.settings.affiliateMarkupBps)})");
+    expect(admin).toContain('{tx("Affiliate markup (")}{pct(preview.settings.affiliateMarkupBps)})');
     expect(admin).toContain("Affiliate cabinet cost");
-    expect(admin).toContain("Damage fee ({pct(preview.settings.damageFeeBps)})");
-    expect(admin).toContain("Tech fee ({pct(preview.settings.techFeeBps)})");
-    expect(admin).toContain('(capped)');
-    expect(admin).toContain("Card fee ({pct(preview.settings.cardFeeBps)})");
+    expect(admin).toContain('{tx("Damage fee (")}{pct(preview.settings.damageFeeBps)})');
+    expect(admin).toContain('{tx("Tech fee (")}{pct(preview.settings.techFeeBps)})');
+    expect(admin).toContain('tx(" (capped)")');
+    expect(admin).toContain('{tx("Card fee (")}{pct(preview.settings.cardFeeBps)})');
     expect(admin).toContain("Affiliate cost total (card)");
     expect(admin).toContain("Affiliate cost total (ACH)");
   });

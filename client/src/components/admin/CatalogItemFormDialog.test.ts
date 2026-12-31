@@ -9,8 +9,8 @@ describe("Catalog Add Item and Edit Item form", () => {
   );
 
   it("uses one complete form for draft creation and editing", () => {
-    expect(source).toContain('isEdit ? `Edit Item');
-    expect(source).toContain('"Add Item"');
+    expect(source).toContain('isEdit ? tx("Edit Item{0}"');
+    expect(source).toContain('tx("Add Item")');
     expect(source).toContain('Save Draft');
     expect(source).toContain('Publish');
     expect(source).toContain('trpc.genericCabinets.saveCatalogItem.useMutation');

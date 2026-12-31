@@ -9,8 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Download, Package, ChevronDown, ChevronRight } from "lucide-react";
 import { canonicalMouldingLabel } from "@shared/catalogCategorySpelling";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function CabinetLineDownload() {
+  const { tx } = useAdminCopy();
   const [styleId, setStyleId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [downloading, setDownloading] = useState(false);
@@ -86,7 +89,7 @@ export default function CabinetLineDownload() {
         a.download = filename;
         a.click();
         URL.revokeObjectURL(url);
-        toast.success(`Downloaded ${count} cabinets → ${filename}`);
+        toast.success(tx("Downloaded {0} cabinets → {1}", { "0": count, "1": filename }));
       })
       .catch((e) => toast.error(e?.message ?? "Export failed"))
       .finally(() => setDownloading(false));
@@ -99,13 +102,12 @@ export default function CabinetLineDownload() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Package className="h-5 w-5" />
-          Download cabinet line by style
+          {tx("Download cabinet line by style")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground max-w-xl">
-          Pick a door style, check off the cabinets you want, and download an Excel file with
-          descriptions, dimensions, pricing, and catalog image URLs for every selected cabinet.
+          {tx("Pick a door style, check off the cabinets you want, and download an Excel file with\n          descriptions, dimensions, pricing, and catalog image URLs for every selected cabinet.")}
         </p>
 
         {/* Style picker */}
@@ -119,7 +121,7 @@ export default function CabinetLineDownload() {
             }}
           >
             <SelectTrigger className="w-64">
-              <SelectValue placeholder="Select a door style…" />
+              <SelectValue placeholder={tx("Select a door style…")} />
             </SelectTrigger>
             <SelectContent>
               {styles.map((s) => (
@@ -137,7 +139,7 @@ export default function CabinetLineDownload() {
               className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
             >
               {downloading ? <Spinner className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-              Download{selectedIds.size > 0 ? ` ${selectedIds.size} selected` : " all"}
+              {tx("Download")}{selectedIds.size > 0 ? tx(" {0} selected", { "0": selectedIds.size }) : tx(" all")}
             </Button>
           )}
         </div>
@@ -147,29 +149,29 @@ export default function CabinetLineDownload() {
           <div className="space-y-2">
             {loadingCabs ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-                <Spinner className="h-4 w-4" /> Loading cabinets for {selectedStyle?.ourName}…
+                <Spinner className="h-4 w-4" /> {tx("Loading cabinets for")} {selectedStyle?.ourName}…
               </div>
             ) : cabinets.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4">
-                No cabinets available for this style.
+                {tx("No cabinets available for this style.")}
               </p>
             ) : (
               <>
                 <div className="flex items-center gap-3 pb-1">
                   <span className="text-sm text-muted-foreground">
-                    {selectedIds.size} of {cabinets.length} selected
+                    {selectedIds.size} {tx("of")} {cabinets.length} {tx("selected")}
                   </span>
                   <button
                     className="text-xs text-primary underline underline-offset-2"
                     onClick={selectAll}
                   >
-                    Select all
+                    {tx("Select all")}
                   </button>
                   <button
                     className="text-xs text-muted-foreground underline underline-offset-2"
                     onClick={selectNone}
                   >
-                    Clear
+                    {tx("Clear")}
                   </button>
                 </div>
 
@@ -226,7 +228,7 @@ export default function CabinetLineDownload() {
                                   {c.description}
                                 </span>
                                 <span className="text-xs text-muted-foreground/60 shrink-0 ml-auto">
-                                  {c.width}&quot;W
+                                  {c.width}{tx(""W")}
                                 </span>
                               </label>
                             ))}

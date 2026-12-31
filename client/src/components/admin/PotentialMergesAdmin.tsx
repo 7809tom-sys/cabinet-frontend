@@ -34,6 +34,8 @@ import {
   AlertTriangle,
   ImageIcon,
 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type CabinetInfo = {
   id: number;
@@ -73,6 +75,7 @@ function CabinetCard({
   cab: CabinetInfo;
   role: "keep" | "remove";
 }) {
+  const { tx } = useAdminCopy();
   const isKeep = role === "keep";
   return (
     <div
@@ -112,14 +115,14 @@ function CabinetCard({
             </Badge>
           )}
           <span className="text-xs text-muted-foreground">
-            {isKeep ? "← KEEP" : "→ DEACTIVATE"}
+            {isKeep ? tx("← KEEP") : tx("→ DEACTIVATE")}
           </span>
         </div>
         <p className="text-xs text-muted-foreground mt-1 truncate">
-          {cab.description ?? "No description"}
+          {cab.description ?? tx("No description")}
         </p>
         <p className="text-xs text-muted-foreground/70 mt-0.5">
-          {cab.width ?? "?"}"W × {cab.height ?? "?"}"H × {cab.depth ?? "?"}"D
+          {cab.width ?? "?"}{tx("\"W ×")} {cab.height ?? "?"}{tx("\"H ×")} {cab.depth ?? "?"}{tx("\"D")}
         </p>
       </div>
     </div>
@@ -141,6 +144,7 @@ function MergeCard({
   onAccept: () => void;
   onDismiss: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const canonical = isSwapped ? candidate.cabinetB : candidate.cabinetA;
   const duplicate = isSwapped ? candidate.cabinetA : candidate.cabinetB;
   const showBlindWarning = isBlindCorner(canonical) || isBlindCorner(duplicate);
@@ -156,7 +160,7 @@ function MergeCard({
 
         {/* Reason */}
         <p className="text-xs text-amber-700 dark:text-amber-400">
-          Reason: {candidate.reason}
+          {tx("Reason:")} {candidate.reason}
         </p>
 
         {/* Blind corner warning */}
@@ -164,9 +168,7 @@ function MergeCard({
           <div className="flex items-start gap-2 p-2 rounded bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700">
             <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />
             <p className="text-xs text-yellow-800 dark:text-yellow-200">
-              <strong>Blind corner cabinet:</strong> Physical dimensions may vary
-              by distributor. After merging, check distributor overrides if
-              dimensions differ.
+              <strong>{tx("Blind corner cabinet:")}</strong> {tx("Physical dimensions may vary\n              by distributor. After merging, check distributor overrides if\n              dimensions differ.")}
             </p>
           </div>
         )}
@@ -178,10 +180,9 @@ function MergeCard({
           <div className="flex items-start gap-2 p-2 rounded bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
             <AlertTriangle className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
             <p className="text-xs text-blue-700 dark:text-blue-300">
-              <strong>Dimensions differ:</strong> Keeper is {canonical.width}"×
-              {canonical.height}"×{canonical.depth}" vs {duplicate.width}"×
-              {duplicate.height}"×{duplicate.depth}". The keeper's dimensions
-              will be used as master.
+              <strong>{tx("Dimensions differ:")}</strong> {tx("Keeper is")} {canonical.width}"×
+              {canonical.height}"×{canonical.depth}{tx("\" vs")} {duplicate.width}"×
+              {duplicate.height}"×{duplicate.depth}{tx("\". The keeper's dimensions\n              will be used as master.")}
             </p>
           </div>
         ) : null}
@@ -192,12 +193,12 @@ function MergeCard({
             size="sm"
             variant="outline"
             className="h-8 px-2 text-xs gap-1"
-            title="Swap which cabinet is the canonical one"
+            title={tx("Swap which cabinet is the canonical one")}
             disabled={isPending}
             onClick={onSwap}
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
-            Swap
+            {tx("Swap")}
           </Button>
           <Button
             size="sm"
@@ -210,7 +211,7 @@ function MergeCard({
             ) : (
               <Check className="h-3.5 w-3.5" />
             )}
-            Merge
+            {tx("Merge")}
           </Button>
           <Button
             size="sm"
@@ -220,7 +221,7 @@ function MergeCard({
             onClick={onDismiss}
           >
             <X className="h-3.5 w-3.5" />
-            Dismiss
+            {tx("Dismiss")}
           </Button>
         </div>
       </CardContent>
@@ -243,6 +244,7 @@ type SearchResult = {
 };
 
 function ManualMerge() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [searchA, setSearchA] = useState("");
   const [searchB, setSearchB] = useState("");
@@ -263,7 +265,7 @@ function ManualMerge() {
   const acceptMerge = trpc.genericCabinets.acceptMerge.useMutation({
     onSuccess: () => {
       utils.genericCabinets.potentialMerges.invalidate();
-      toast.success("Merged successfully! SKUs moved and duplicate deactivated.");
+      toast.success(tx("Merged successfully! SKUs moved and duplicate deactivated."));
       setSelectedA(null);
       setSelectedB(null);
       setSearchA("");
@@ -289,10 +291,9 @@ function ManualMerge() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-sm font-semibold mb-1">Manual Merge</h3>
+        <h3 className="text-sm font-semibold mb-1">{tx("Manual Merge")}</h3>
         <p className="text-xs text-muted-foreground">
-          Search for two cabinets you want to merge. Select one from each column,
-          then choose which to keep.
+          {tx("Search for two cabinets you want to merge. Select one from each column,\n          then choose which to keep.")}
         </p>
       </div>
 
@@ -302,7 +303,7 @@ function ManualMerge() {
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search cabinet A..."
+              placeholder={tx("Search cabinet A...")}
               value={searchA}
               onChange={(e) => {
                 setSearchA(e.target.value);
@@ -332,15 +333,15 @@ function ManualMerge() {
                         {selectedA.masterCode}
                       </Badge>
                       <Badge variant="outline" className="text-xs">
-                        {selectedA.skuCount} SKUs
+                        {selectedA.skuCount} {tx("SKUs")}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 truncate">
                       {selectedA.description}
                     </p>
                     <p className="text-xs text-muted-foreground/70">
-                      {selectedA.width}"W × {selectedA.height}"H ×{" "}
-                      {selectedA.depth}"D
+                      {selectedA.width}{tx("\"W ×")} {selectedA.height}{tx("\"H ×")}{" "}
+                      {selectedA.depth}{tx("\"D")}
                     </p>
                   </div>
                   <Button
@@ -387,7 +388,7 @@ function ManualMerge() {
               ))}
               {resultsA.data.length === 0 && (
                 <p className="text-xs text-muted-foreground text-center py-3">
-                  No results
+                  {tx("No results")}
                 </p>
               )}
             </div>
@@ -399,7 +400,7 @@ function ManualMerge() {
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search cabinet B..."
+              placeholder={tx("Search cabinet B...")}
               value={searchB}
               onChange={(e) => {
                 setSearchB(e.target.value);
@@ -429,15 +430,15 @@ function ManualMerge() {
                         {selectedB.masterCode}
                       </Badge>
                       <Badge variant="outline" className="text-xs">
-                        {selectedB.skuCount} SKUs
+                        {selectedB.skuCount} {tx("SKUs")}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 truncate">
                       {selectedB.description}
                     </p>
                     <p className="text-xs text-muted-foreground/70">
-                      {selectedB.width}"W × {selectedB.height}"H ×{" "}
-                      {selectedB.depth}"D
+                      {selectedB.width}{tx("\"W ×")} {selectedB.height}{tx("\"H ×")}{" "}
+                      {selectedB.depth}{tx("\"D")}
                     </p>
                   </div>
                   <Button
@@ -484,7 +485,7 @@ function ManualMerge() {
               ))}
               {resultsB.data.length === 0 && (
                 <p className="text-xs text-muted-foreground text-center py-3">
-                  No results
+                  {tx("No results")}
                 </p>
               )}
             </div>
@@ -499,14 +500,13 @@ function ManualMerge() {
             <div className="flex items-start gap-2 p-2 rounded bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700">
               <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />
               <p className="text-xs text-yellow-800 dark:text-yellow-200">
-                <strong>Blind corner cabinet:</strong> Physical dimensions may
-                vary by distributor. After merging, check distributor overrides.
+                <strong>{tx("Blind corner cabinet:")}</strong> {tx("Physical dimensions may\n                vary by distributor. After merging, check distributor overrides.")}
               </p>
             </div>
           )}
 
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium">Keep:</span>
+            <span className="text-sm font-medium">{tx("Keep:")}</span>
             <Button
               size="sm"
               variant={keepId === "A" ? "default" : "outline"}
@@ -525,8 +525,7 @@ function ManualMerge() {
             </Button>
             <ArrowRight className="h-4 w-4 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
-              {keepId === "A" ? selectedB.masterCode : selectedA.masterCode} will
-              be deactivated, its {keepId === "A" ? selectedB.skuCount : selectedA.skuCount} SKUs moved to{" "}
+              {keepId === "A" ? selectedB.masterCode : selectedA.masterCode} {tx("will\n              be deactivated, its")} {keepId === "A" ? selectedB.skuCount : selectedA.skuCount} {tx("SKUs moved to")}{" "}
               {keepId === "A" ? selectedA.masterCode : selectedB.masterCode}
             </span>
           </div>
@@ -541,12 +540,12 @@ function ManualMerge() {
             ) : (
               <GitMerge className="h-4 w-4" />
             )}
-            Merge Cabinets
+            {tx("Merge Cabinets")}
           </Button>
 
           {selectedA.id === selectedB.id && (
             <p className="text-xs text-destructive">
-              Cannot merge a cabinet with itself.
+              {tx("Cannot merge a cabinet with itself.")}
             </p>
           )}
         </div>
@@ -556,26 +555,26 @@ function ManualMerge() {
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Merge</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Confirm Merge")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will move all SKUs and overrides from{" "}
+              {tx("This will move all SKUs and overrides from")}{" "}
               <strong>
                 {keepId === "A" ? selectedB?.masterCode : selectedA?.masterCode}
               </strong>{" "}
-              to{" "}
+              {tx("to")}{" "}
               <strong>
                 {keepId === "A" ? selectedA?.masterCode : selectedB?.masterCode}
               </strong>
-              , then deactivate the duplicate. This cannot be easily undone.
+              {tx(", then deactivate the duplicate. This cannot be easily undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-emerald-600 hover:bg-emerald-700"
               onClick={handleMerge}
             >
-              Merge
+              {tx("Merge")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -586,6 +585,7 @@ function ManualMerge() {
 
 /* ─── Main Component ─── */
 export default function PotentialMergesAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error, refetch } =
     trpc.genericCabinets.potentialMerges.useQuery();
@@ -597,7 +597,7 @@ export default function PotentialMergesAdmin() {
     onSuccess: () => {
       utils.genericCabinets.potentialMerges.invalidate();
       toast.success(
-        "Merged — SKUs moved, duplicate deactivated and aliased to the canonical cabinet."
+        tx("Merged — SKUs moved, duplicate deactivated and aliased to the canonical cabinet.")
       );
     },
     onError: (e) => toast.error(e.message),
@@ -606,7 +606,7 @@ export default function PotentialMergesAdmin() {
   const dismissMerge = trpc.genericCabinets.dismissMerge.useMutation({
     onSuccess: () => {
       utils.genericCabinets.potentialMerges.invalidate();
-      toast.success("Dismissed — this pair won't appear again.");
+      toast.success(tx("Dismissed — this pair won't appear again."));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -638,7 +638,7 @@ export default function PotentialMergesAdmin() {
         <TabsList>
           <TabsTrigger value="suggestions" className="gap-1.5">
             <GitMerge className="h-3.5 w-3.5" />
-            Auto Suggestions
+            {tx("Auto Suggestions")}
             {data && data.length > 0 && (
               <Badge variant="secondary" className="ml-1 text-xs">
                 {data.length}
@@ -647,7 +647,7 @@ export default function PotentialMergesAdmin() {
           </TabsTrigger>
           <TabsTrigger value="manual" className="gap-1.5">
             <Search className="h-3.5 w-3.5" />
-            Manual Merge
+            {tx("Manual Merge")}
           </TabsTrigger>
         </TabsList>
 
@@ -659,20 +659,20 @@ export default function PotentialMergesAdmin() {
           ) : error ? (
             <div className="text-center py-12 space-y-3">
               <p className="text-destructive">
-                Failed to load suggestions: {error.message}
+                {tx("Failed to load suggestions:")} {error.message}
               </p>
               <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Retry
+                {tx("Retry")}
               </Button>
             </div>
           ) : !data || data.length === 0 ? (
             <div className="text-center py-16 space-y-2">
               <GitMerge className="h-10 w-10 mx-auto text-muted-foreground/40" />
               <p className="text-muted-foreground font-medium">
-                No potential duplicates found.
+                {tx("No potential duplicates found.")}
               </p>
               <p className="text-sm text-muted-foreground">
-                All cabinet codes are unique or already aliased correctly.
+                {tx("All cabinet codes are unique or already aliased correctly.")}
               </p>
             </div>
           ) : (
@@ -681,16 +681,15 @@ export default function PotentialMergesAdmin() {
                 <div>
                   <h2 className="text-lg font-semibold flex items-center gap-2">
                     <GitMerge className="h-5 w-5 text-amber-500" />
-                    Potential Duplicate Cabinets
+                    {tx("Potential Duplicate Cabinets")}
                     <Badge variant="secondary">{data.length}</Badge>
                   </h2>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    Review each pair. Merge moves all SKUs to the keeper and
-                    deactivates the duplicate.
+                    {tx("Review each pair. Merge moves all SKUs to the keeper and\n                    deactivates the duplicate.")}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => refetch()}>
-                  Refresh
+                  {tx("Refresh")}
                 </Button>
               </div>
 

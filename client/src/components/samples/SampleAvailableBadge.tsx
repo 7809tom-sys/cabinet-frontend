@@ -1,6 +1,9 @@
 import { Badge } from "@/components/ui/badge";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /** Back-office only. Sample prices stay off this badge. */
 export function SampleAvailableBadge() {
-  return <Badge variant="secondary">Sample available</Badge>;
+  const { tx } = useAdminCopy();
+  return <Badge variant="secondary">{tx("Sample available")}</Badge>;
 }

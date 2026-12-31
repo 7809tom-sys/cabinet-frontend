@@ -40,10 +40,13 @@ import {
   type PelicanAdminCatalogTabId,
 } from "@/lib/pelicanCatalogTabs";
 import { usePelicanAdminCatalogPages } from "@/lib/usePelicanAdminCatalogPages";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const ADMIN_PAGE_SIZE = 100;
 
 export default function PelicanCatalogAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [category, setCategory] = useState<string>(ALL_CATEGORIES);
   const [catalogPage, setCatalogPage] = useState(0);
@@ -121,7 +124,7 @@ export default function PelicanCatalogAdmin() {
   }, []);
   const confirmLeave = () => {
     if (dirtyIds.current.size === 0) return true;
-    return window.confirm("This page has unsaved Pelican catalog edits. Leave without saving?");
+    return window.confirm(tx("This page has unsaved Pelican catalog edits. Leave without saving?"));
   };
   const saveRow = async (body: ReturnType<typeof catalogRowSaveBody>, photoFile: File | null) => {
     setSavingId(body.id);
@@ -147,12 +150,12 @@ export default function PelicanCatalogAdmin() {
       if (priceOrMeasurements) {
         const result = await saveCatalogRow.mutateAsync(body);
         if (result?.unpublished) {
-          toast.warning("No positive verified source price remains. This item is now unavailable and unpublished.");
+          toast.warning(tx("No positive verified source price remains. This item is now unavailable and unpublished."));
         } else {
-          toast.success("Pelican row saved.");
+          toast.success(tx("Pelican row saved."));
         }
       } else if (photoFile) {
-        toast.success("Catalog photo saved.");
+        toast.success(tx("Catalog photo saved."));
       }
       void utils.pelican.adminList.invalidate();
       void utils.pelican.categories.invalidate();
@@ -180,7 +183,7 @@ export default function PelicanCatalogAdmin() {
       void utils.pelican.adminList.invalidate();
       void utils.pelican.categories.invalidate();
       void utils.pelican.designerReadinessAudit.invalidate();
-      toast.success("Verified structural overhang limit saved.");
+      toast.success(tx("Verified structural overhang limit saved."));
     },
     onError: (e) => toast.error(e.message || "The structural overhang limit could not be saved."),
   });
@@ -189,7 +192,7 @@ export default function PelicanCatalogAdmin() {
       void utils.pelican.adminList.invalidate();
       void utils.pelican.categories.invalidate();
       void utils.pelican.designerReadinessAudit.invalidate();
-      toast.success("3D material swatch updated.");
+      toast.success(tx("3D material swatch updated."));
     },
     onError: (e) => toast.error(e.message || "The material swatch could not be updated."),
   });
@@ -201,12 +204,10 @@ export default function PelicanCatalogAdmin() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Waves className="h-5 w-5" /> Pelican Catalog
+          <Waves className="h-5 w-5" /> {tx("Pelican Catalog")}
         </CardTitle>
         <CardDescription>
-          Manage which Pelican items are active, shown in the catalog and
-          designer, and flagged as featured. Sell prices come from the per-category
-          markups on the Pricing &amp; Margins tab.
+          {tx("Manage which Pelican items are active, shown in the catalog and\n          designer, and flagged as featured. Sell prices come from the per-category\n          markups on the Pricing & Margins tab.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -217,33 +218,33 @@ export default function PelicanCatalogAdmin() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5 text-sm font-semibold text-sky-950 dark:text-sky-100">
-                  <ShieldCheck className="h-4 w-4" /> Designer evidence audit
+                  <ShieldCheck className="h-4 w-4" /> {tx("Designer evidence audit")}
                 </div>
                 <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                  Every row marked for Designer is checked against its source price, category role, approved material or measured fixture profile, and the required order/placement evidence. This report does not invent missing dimensions, coverage, or overhang limits.
+                  {tx("Every row marked for Designer is checked against its source price, category role, approved material or measured fixture profile, and the required order/placement evidence. This report does not invent missing dimensions, coverage, or overhang limits.")}
                 </p>
               </div>
               <Badge variant={scopedAudit.totals.evidenceComplete === scopedAudit.totals.configured ? "default" : "outline"} className="whitespace-nowrap">
-                {scopedAudit.totals.evidenceComplete}/{scopedAudit.totals.configured} evidence-complete
+                {scopedAudit.totals.evidenceComplete}/{scopedAudit.totals.configured} {tx("evidence-complete")}
               </Badge>
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <div className="rounded-md border bg-background/70 p-2.5">
-                <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Configured rows</div>
+                <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{tx("Configured rows")}</div>
                 <div className="mt-0.5 text-xl font-semibold">{scopedAudit.totals.configured}</div>
               </div>
               <div className="rounded-md border border-emerald-200 bg-emerald-50/80 p-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
-                <div className="text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:text-emerald-300">Exact palette role ready</div>
+                <div className="text-[10px] font-medium uppercase tracking-wide text-emerald-800 dark:text-emerald-300">{tx("Exact palette role ready")}</div>
                 <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{scopedAudit.totals.paletteReady}</div>
               </div>
               <div className="rounded-md border border-amber-200 bg-amber-50/80 p-2.5 dark:border-amber-900 dark:bg-amber-950/30">
-                <div className="text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:text-amber-300">Evidence needs review</div>
+                <div className="text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:text-amber-300">{tx("Evidence needs review")}</div>
                 <div className="mt-0.5 flex items-center gap-1 text-xl font-semibold text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4" />{scopedAudit.totals.configured - scopedAudit.totals.evidenceComplete}</div>
               </div>
             </div>
             <div className="mt-3 grid gap-3 lg:grid-cols-[1.2fr_1fr]">
               <div>
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Role coverage</div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{tx("Role coverage")}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {scopedAudit.roles.map((role) => (
                     <Badge key={role.role} variant="secondary" className="gap-1 text-[10px]">
@@ -253,16 +254,16 @@ export default function PelicanCatalogAdmin() {
                 </div>
               </div>
               <div>
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Top evidence blockers</div>
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{tx("Top evidence blockers")}</div>
                 <div className="space-y-0.5 text-xs text-muted-foreground">
                   {scopedAudit.blockers.slice(0, 3).map((blocker) => <div key={blocker.reason}>{blocker.count} · {blocker.reason}</div>)}
-                  {scopedAudit.blockers.length === 0 && <div>All configured rows have their required evidence.</div>}
+                  {scopedAudit.blockers.length === 0 && <div>{tx("All configured rows have their required evidence.")}</div>}
                 </div>
               </div>
             </div>
           </section>
         )}
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Pelican catalog groups">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={tx("Pelican catalog groups")}>
           {PELICAN_ADMIN_CATALOG_TABS.map((tab) => (
             <Button
               key={tab.id}
@@ -281,18 +282,18 @@ export default function PelicanCatalogAdmin() {
           ))}
         </div>
         {truncated && (
-          <p className="text-xs text-amber-700">Tab counts cover the first 4,000 matching rows.</p>
+          <p className="text-xs text-amber-700">{tx("Tab counts cover the first 4,000 matching rows.")}</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {dirtyCount > 0 && (
-            <p data-testid="pelican-catalog-unsaved" className="text-sm font-medium text-amber-800">Unsaved edits on {dirtyCount} row{dirtyCount === 1 ? "" : "s"}. Save each row before leaving.</p>
+            <p data-testid="pelican-catalog-unsaved" className="text-sm font-medium text-amber-800">{tx("Unsaved edits on")} {dirtyCount} {tx("row")}{dirtyCount === 1 ? "" : tx("s")}{tx(". Save each row before leaving.")}</p>
           )}
           <Select value={categoryFilter ?? ALL_CATEGORIES} onValueChange={(value) => { if (confirmLeave()) setCategory(value); }}>
-            <SelectTrigger className="w-[240px]" aria-label="Pelican category">
-              <SelectValue placeholder="All categories" />
+            <SelectTrigger className="w-[240px]" aria-label={tx("Pelican category")}>
+              <SelectValue placeholder={tx("All categories")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_CATEGORIES}>All categories</SelectItem>
+              <SelectItem value={ALL_CATEGORIES}>{tx("All categories")}</SelectItem>
               {categories.map((c) => (
                 <SelectItem key={c.category} value={c.category}>
                   {c.category} ({c.count})
@@ -305,7 +306,7 @@ export default function PelicanCatalogAdmin() {
             <Input
               value={search}
               onChange={(e) => { if (e.target.value === search || confirmLeave()) setSearch(e.target.value); }}
-              placeholder="Search name, code, description…"
+              placeholder={tx("Search name, code, description…")}
               className="pl-9"
             />
           </div>
@@ -313,13 +314,13 @@ export default function PelicanCatalogAdmin() {
             <Switch
               checked={unpricedOnly}
               onCheckedChange={setUnpricedOnly}
-              aria-label="Show only items missing a verified source price"
+              aria-label={tx("Show only items missing a verified source price")}
             />
-            Needs source price
+            {tx("Needs source price")}
           </label>
           {!isLoading && !error && (
             <span className="text-sm text-muted-foreground">
-              {visibleTotal} item{visibleTotal === 1 ? "" : "s"}
+              {visibleTotal} {tx("item")}{visibleTotal === 1 ? "" : tx("s")}
             </span>
           )}
         </div>
@@ -330,32 +331,32 @@ export default function PelicanCatalogAdmin() {
           </div>
         ) : error ? (
           <p className="py-6 text-center text-sm text-destructive">
-            {error.message || "Could not load Pelican items."}
+            {error.message || tx("Could not load Pelican items.")}
           </p>
         ) : items.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
             {unpricedOnly
-              ? "No unpriced surface items remain in this audit scope."
-              : "No Pelican items match your filters."}
+              ? tx("No unpriced surface items remain in this audit scope.")
+              : tx("No Pelican items match your filters.")}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="min-w-[190px] text-right">Verified Source Price</TableHead>
-                  <TableHead className="text-right">Sell</TableHead>
-                  <TableHead className="text-center">Active</TableHead>
-                  <TableHead className="text-center">Catalog</TableHead>
-                  <TableHead className="text-center">Designer</TableHead>
-                  <TableHead className="min-w-[160px]">Readiness</TableHead>
-                  <TableHead className="text-center">Featured</TableHead>
-                  <TableHead className="text-right">Sq ft/Box</TableHead>
-                  <TableHead className="min-w-[160px] text-right">Unsupported overhang (in.)</TableHead>
-                  <TableHead className="min-w-[220px]">3D Material Swatch</TableHead>
-                  <TableHead className="min-w-[280px]">Measurements and save</TableHead>
+                  <TableHead>{tx("Item")}</TableHead>
+                  <TableHead>{tx("Category")}</TableHead>
+                  <TableHead className="min-w-[190px] text-right">{tx("Verified Source Price")}</TableHead>
+                  <TableHead className="text-right">{tx("Sell")}</TableHead>
+                  <TableHead className="text-center">{tx("Active")}</TableHead>
+                  <TableHead className="text-center">{tx("Catalog")}</TableHead>
+                  <TableHead className="text-center">{tx("Designer")}</TableHead>
+                  <TableHead className="min-w-[160px]">{tx("Readiness")}</TableHead>
+                  <TableHead className="text-center">{tx("Featured")}</TableHead>
+                  <TableHead className="text-right">{tx("Sq ft/Box")}</TableHead>
+                  <TableHead className="min-w-[160px] text-right">{tx("Unsupported overhang (in.)")}</TableHead>
+                  <TableHead className="min-w-[220px]">{tx("3D Material Swatch")}</TableHead>
+                  <TableHead className="min-w-[280px]">{tx("Measurements and save")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -380,10 +381,10 @@ export default function PelicanCatalogAdmin() {
         )}
         {visibleTotal > ADMIN_PAGE_SIZE && (
           <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">Page {catalogPage + 1} of {Math.max(1, Math.ceil(visibleTotal / ADMIN_PAGE_SIZE))}</span>
+            <span className="text-muted-foreground">{tx("Page")} {catalogPage + 1} {tx("of")} {Math.max(1, Math.ceil(visibleTotal / ADMIN_PAGE_SIZE))}</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" aria-label="Previous page" disabled={catalogPage === 0 || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => Math.max(0, current - 1)); }}>Previous page</Button>
-              <Button variant="outline" size="sm" aria-label="Next page" disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= visibleTotal || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => current + 1); }}>Next page</Button>
+              <Button variant="outline" size="sm" aria-label={tx("Previous page")} disabled={catalogPage === 0 || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => Math.max(0, current - 1)); }}>{tx("Previous page")}</Button>
+              <Button variant="outline" size="sm" aria-label={tx("Next page")} disabled={(catalogPage + 1) * ADMIN_PAGE_SIZE >= visibleTotal || isLoading} onClick={() => { if (confirmLeave()) setCatalogPage((current) => current + 1); }}>{tx("Next page")}</Button>
             </div>
           </div>
         )}

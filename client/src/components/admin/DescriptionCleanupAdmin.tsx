@@ -18,6 +18,8 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { catalogItemMatchesCode } from "@shared/catalogCodeSearch";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type FlaggedRow = {
   id: number;
@@ -56,6 +58,7 @@ function HighlightedText({ text, brands }: { text: string; brands: string[] }) {
 }
 
 export default function DescriptionCleanupAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: flagged, isLoading, refetch } = trpc.cabinets.adminListFlaggedDescriptions.useQuery(
     undefined,
@@ -68,7 +71,7 @@ export default function DescriptionCleanupAdmin() {
 
   const saveMut = trpc.cabinets.adminSaveCleanedDescriptions.useMutation({
     onSuccess: (r) => {
-      toast.success(`${r.updated} description${r.updated !== 1 ? "s" : ""} updated`);
+      toast.success(tx("{0} description{1} updated", { "0": r.updated, "1": r.updated !== 1 ? "s" : "" }));
       setChecked({});
       setEdited({});
       refetch();
@@ -101,7 +104,7 @@ export default function DescriptionCleanupAdmin() {
       return { id, description: (edited[id] ?? row.suggested).trim() };
     });
     if (!payload.length) {
-      toast.error("Check at least one item to save");
+      toast.error(tx("Check at least one item to save"));
       return;
     }
     saveMut.mutate(payload);
@@ -128,7 +131,7 @@ export default function DescriptionCleanupAdmin() {
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 py-8 text-muted-foreground text-sm">
-        <Spinner className="h-4 w-4" /> Scanning descriptions for brand names…
+        <Spinner className="h-4 w-4" /> {tx("Scanning descriptions for brand names…")}
       </div>
     );
   }
@@ -138,11 +141,11 @@ export default function DescriptionCleanupAdmin() {
       <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20 p-4 flex items-center gap-3">
         <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
         <div>
-          <p className="font-semibold text-emerald-800 dark:text-emerald-300 text-sm">All descriptions are clean</p>
-          <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">No brand names found in any cabinet description.</p>
+          <p className="font-semibold text-emerald-800 dark:text-emerald-300 text-sm">{tx("All descriptions are clean")}</p>
+          <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">{tx("No brand names found in any cabinet description.")}</p>
         </div>
         <Button variant="ghost" size="sm" className="ml-auto" onClick={() => refetch()}>
-          <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-scan
+          <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> {tx("Re-scan")}
         </Button>
       </div>
     );
@@ -156,21 +159,21 @@ export default function DescriptionCleanupAdmin() {
           <ShieldAlert className="h-5 w-5 text-red-500 shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-sm text-red-800 dark:text-red-200">
-              {rows.length} cabinet description{rows.length !== 1 ? "s" : ""} contain brand names
+              {rows.length} {tx("cabinet description")}{rows.length !== 1 ? tx("s") : ""} {tx("contain brand names")}
             </p>
             <p className="text-xs text-red-700 dark:text-red-300 mt-0.5">
-              Generic cabinet descriptions should never include supplier or model names.
+              {tx("Generic cabinet descriptions should never include supplier or model names.")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             {highCount > 0 && (
               <span className="inline-flex items-center gap-1 text-xs font-medium bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full border border-red-200">
-                <AlertTriangle className="h-3 w-3" /> {highCount} critical
+                <AlertTriangle className="h-3 w-3" /> {highCount} {tx("critical")}
               </span>
             )}
             {medCount > 0 && (
               <span className="inline-flex items-center gap-1 text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full border border-amber-200">
-                <Tag className="h-3 w-3" /> {medCount} flagged
+                <Tag className="h-3 w-3" /> {medCount} {tx("flagged")}
               </span>
             )}
           </div>
@@ -184,10 +187,10 @@ export default function DescriptionCleanupAdmin() {
             onClick={fixAll}
           >
             {saveMut.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Wand2 className="h-3.5 w-3.5" />}
-            Fix all {rows.length} automatically
+            {tx("Fix all")} {rows.length} {tx("automatically")}
           </Button>
           <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" /> Re-scan
+            <RefreshCw className="h-3.5 w-3.5" /> {tx("Re-scan")}
           </Button>
         </div>
       </div>
@@ -198,7 +201,7 @@ export default function DescriptionCleanupAdmin() {
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
           <Input
             className="pl-8 h-8 text-sm"
-            placeholder="Filter by code, description, or brand…"
+            placeholder={tx("Filter by code, description, or brand…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -211,8 +214,8 @@ export default function DescriptionCleanupAdmin() {
             </button>
           )}
         </div>
-        <Button variant="outline" size="sm" onClick={checkAll}>Check all</Button>
-        <Button variant="outline" size="sm" onClick={uncheckAll}>Uncheck all</Button>
+        <Button variant="outline" size="sm" onClick={checkAll}>{tx("Check all")}</Button>
+        <Button variant="outline" size="sm" onClick={uncheckAll}>{tx("Uncheck all")}</Button>
         <Button
           size="sm"
           disabled={!checkedIds.length || saveMut.isPending}
@@ -220,13 +223,13 @@ export default function DescriptionCleanupAdmin() {
           className="gap-1.5"
         >
           {saveMut.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
-          Save {checkedIds.length > 0 ? `(${checkedIds.length})` : "selected"}
+          {tx("Save")} {checkedIds.length > 0 ? tx("({0})", { "0": checkedIds.length }) : tx("selected")}
         </Button>
       </div>
 
       {search && (
         <p className="text-xs text-muted-foreground">
-          Showing {filtered.length} of {rows.length} flagged descriptions
+          {tx("Showing")} {filtered.length} {tx("of")} {rows.length} {tx("flagged descriptions")}
         </p>
       )}
 
@@ -262,7 +265,7 @@ export default function DescriptionCleanupAdmin() {
                     </code>
                     {isHighSeverity && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 px-1.5 py-0.5 rounded-full border border-red-200">
-                        <AlertTriangle className="h-2.5 w-2.5" /> Critical — multiple brands
+                        <AlertTriangle className="h-2.5 w-2.5" /> {tx("Critical — multiple brands")}
                       </span>
                     )}
                     {row.matchedBrands.map((b) => (
@@ -282,14 +285,14 @@ export default function DescriptionCleanupAdmin() {
 
                   {/* Original with highlights */}
                   <div className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">Original: </span>
+                    <span className="font-medium text-foreground">{tx("Original:")} </span>
                     <HighlightedText text={row.original} brands={row.matchedBrands} />
                   </div>
 
                   {/* Editable cleaned description */}
                   <div className="flex items-start gap-2">
                     <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 shrink-0 mt-1.5">
-                      Clean:
+                      {tx("Clean:")}
                     </span>
                     <textarea
                       className="flex-1 text-xs border border-border rounded px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-primary min-h-[2.5rem]"
@@ -311,7 +314,7 @@ export default function DescriptionCleanupAdmin() {
         <div className="flex justify-end">
           <Button disabled={saveMut.isPending} onClick={handleSave} className="gap-1.5">
             {saveMut.isPending ? <Spinner className="h-4 w-4" /> : <Save className="h-4 w-4" />}
-            Save {checkedIds.length} description{checkedIds.length !== 1 ? "s" : ""}
+            {tx("Save")} {checkedIds.length} {tx("description")}{checkedIds.length !== 1 ? tx("s") : ""}
           </Button>
         </div>
       )}

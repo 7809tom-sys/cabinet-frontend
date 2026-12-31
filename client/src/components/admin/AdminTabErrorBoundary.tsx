@@ -1,6 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";
 import { Component, Fragment, type ErrorInfo, type ReactNode } from "react";
+import { adminTx } from "@/hooks/useAdminCopy";
+
 
 interface Props {
   tabName: string;
@@ -24,7 +26,7 @@ export class AdminTabErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`Admin tab "${this.props.tabName}" failed to render`, error, info);
+    console.error(adminTx("Admin tab \"{0}\" failed to render", { "0": this.props.tabName }), error, info);
   }
 
   retry = () => {
@@ -42,12 +44,12 @@ export class AdminTabErrorBoundary extends Component<Props, State> {
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">{this.props.tabName}</h2>
+              <h2 className="text-lg font-semibold">{adminTx(this.props.tabName)}</h2>
               <p className="mt-2 text-sm text-destructive">
-                {this.state.error.message || "This tab could not be displayed."}
+                {this.state.error.message || adminTx("This tab could not be displayed.")}
               </p>
               <Button type="button" variant="outline" className="mt-4 bg-background" onClick={this.retry}>
-                Retry
+                {adminTx("Retry")}
               </Button>
             </div>
           </div>

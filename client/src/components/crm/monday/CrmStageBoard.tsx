@@ -4,6 +4,8 @@ import { CRM_STAGE_COLORS } from "@shared/crmMailbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Lang = "en" | "es";
 
@@ -62,6 +64,7 @@ function CrmStageGroup({
   onQuickAdd: (stage: CrmStage, title: string) => void;
   children: React.ReactNode;
 }) {
+  const { tx } = useAdminCopy();
   const [title, setTitle] = useState("");
   const [over, setOver] = useState(false);
   const color = CRM_STAGE_COLORS[stage];
@@ -95,11 +98,11 @@ function CrmStageGroup({
         <Input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder={lang === "es" ? "Agregar trato" : "Quick add"}
-          aria-label={`Quick add ${label}`}
+          placeholder={lang === "es" ? tx("Agregar trato") : tx("Quick add")}
+          aria-label={tx("Quick add {0}", { "0": label })}
           className="h-8 bg-white text-xs"
         />
-        <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" aria-label="Add deal">
+        <Button type="submit" size="icon" variant="outline" className="h-8 w-8 shrink-0" aria-label={tx("Add deal")}>
           <Plus className="h-3.5 w-3.5" />
         </Button>
       </form>

@@ -12,6 +12,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatQuoteDateCT } from "@/components/admin/countertopQuoteDisplay";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type FabShopUpload = {
   sourceDoc: string;
@@ -30,6 +32,7 @@ export function undoImportPrompt(upload: Pick<FabShopUpload, "sourceDoc" | "shop
 }
 
 export function FabShopPastUploads() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.fabShops.imports.useQuery();
   const undo = trpc.fabShops.undoImport.useMutation();
@@ -41,7 +44,7 @@ export function FabShopPastUploads() {
     if (!upload) return;
     try {
       const result = (await undo.mutateAsync({ sourceDoc: upload.sourceDoc, confirmCount: upload.shops })) as { deletedShops: number; deletedQuoteMatches: number };
-      toast.success(`Removed ${plural(result.deletedShops, "shop")} and ${plural(result.deletedQuoteMatches, "quote match", "quote matches")}.`);
+      toast.success(tx("Removed {0} and {1}.", { "0": plural(result.deletedShops, "shop"), "1": plural(result.deletedQuoteMatches, "quote match", "quote matches") }));
       setPending(null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not undo that upload.");
@@ -54,7 +57,7 @@ export function FabShopPastUploads() {
 
   return (
     <div className="rounded-md border" data-testid="fab-shops-past-uploads">
-      <div className="border-b bg-muted/50 px-3 py-2 text-sm font-medium">Past uploads</div>
+      <div className="border-b bg-muted/50 px-3 py-2 text-sm font-medium">{tx("Past uploads")}</div>
       <ul className="divide-y text-sm">
         {uploads.map((upload) => (
           <li key={upload.sourceDoc} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
@@ -63,12 +66,12 @@ export function FabShopPastUploads() {
             {upload.quoteMatches > 0 && (
               <span className="text-muted-foreground">
                 {plural(upload.quoteMatches, "quote match", "quote matches")}
-                {upload.quoteMatchesFollowedUp > 0 ? ` (${upload.quoteMatchesFollowedUp} followed up)` : ""}
+                {upload.quoteMatchesFollowedUp > 0 ? tx(" ({0} followed up)", { "0": upload.quoteMatchesFollowedUp }) : ""}
               </span>
             )}
             <span className="text-muted-foreground">{formatQuoteDateCT(upload.lastCreatedAt) ?? "—"}</span>
             <Button size="sm" variant="outline" onClick={() => setPending(upload)} disabled={undo.isPending}>
-              <Undo2 className="mr-1 h-4 w-4" /> Undo import
+              <Undo2 className="mr-1 h-4 w-4" /> {tx("Undo import")}
             </Button>
           </li>
         ))}
@@ -76,17 +79,17 @@ export function FabShopPastUploads() {
       <AlertDialog open={pending != null} onOpenChange={(open) => { if (!open && !undo.isPending) setPending(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Undo this upload?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Undo this upload?")}</AlertDialogTitle>
             <AlertDialogDescription>{pending ? undoImportPrompt(pending) : ""}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={undo.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={undo.isPending}>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={undo.isPending}
               onClick={(event) => { event.preventDefault(); void confirmUndo(); }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {undo.isPending ? "Removing…" : "Undo import"}
+              {undo.isPending ? tx("Removing…") : tx("Undo import")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

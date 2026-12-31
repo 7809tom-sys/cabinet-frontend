@@ -12,6 +12,8 @@ import { Switch } from "@/components/ui/switch";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Basis = "cost_multiplier" | "list_discount";
 
@@ -48,13 +50,14 @@ function valueFromTier(tier: TierRow): string {
 }
 
 export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: TierRow[] } = {}) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const tiers = trpc.affiliates.adminPricingTiers.useQuery(undefined, { enabled: seedRows == null, retry: false });
   const [form, setForm] = useState(EMPTY);
 
   const save = trpc.affiliates.adminSavePricingTier.useMutation({
     onSuccess: () => {
-      toast.success("Pricing tier saved");
+      toast.success(tx("Pricing tier saved"));
       utils.affiliates.adminPricingTiers.invalidate();
       utils.affiliates.adminList.invalidate();
     },
@@ -93,7 +96,7 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
     const volume = form.volumeDollars.trim();
     const volumeDollars = volume === "" ? null : Number(volume);
     if (volumeDollars != null && (!Number.isFinite(volumeDollars) || volumeDollars < 0)) {
-      toast.error("Volume threshold must be empty or a dollar amount.");
+      toast.error(tx("Volume threshold must be empty or a dollar amount."));
       return;
     }
     save.mutate({
@@ -115,9 +118,9 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
   if (seedRows == null && tiers.error) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <p className="text-destructive">Couldn’t load affiliate pricing tiers: {tiers.error.message}</p>
-        <p className="text-sm text-muted-foreground">Run docs/sql/0235_affiliate_pricing_tiers.tidb.sql in the TiDB editor, then retry.</p>
-        <Button variant="outline" size="sm" onClick={() => tiers.refetch()}>Retry</Button>
+        <p className="text-destructive">{tx("Couldn’t load affiliate pricing tiers:")} {tiers.error.message}</p>
+        <p className="text-sm text-muted-foreground">{tx("Run docs/sql/0235_affiliate_pricing_tiers.tidb.sql in the TiDB editor, then retry.")}</p>
+        <Button variant="outline" size="sm" onClick={() => tiers.refetch()}>{tx("Retry")}</Button>
       </div>
     );
   }
@@ -126,15 +129,15 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]">
       <div className="space-y-4">
         <div>
-          <h2 className="text-xl font-bold">Affiliate pricing tiers</h2>
+          <h2 className="text-xl font-bold">{tx("Affiliate pricing tiers")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            A tier sets what an affiliate pays Old Guys Cabinetry. Their own markup still applies on top for their customers. Example rows are placeholders, not live discounts.
+            {tx("A tier sets what an affiliate pays Old Guys Cabinetry. Their own markup still applies on top for their customers. Example rows are placeholders, not live discounts.")}
           </p>
         </div>
         {rows.length === 0 ? (
           <Card>
             <CardContent className="py-8 text-sm text-muted-foreground">
-              No tiers yet. The hand-run SQL seeds Tier 1, Tier 2, and Tier 3 as examples. You can also add one here.
+              {tx("No tiers yet. The hand-run SQL seeds Tier 1, Tier 2, and Tier 3 as examples. You can also add one here.")}
             </CardContent>
           </Card>
         ) : (
@@ -148,8 +151,8 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{row.tierName}</span>
-                  {!row.active && <Badge variant="secondary">Inactive</Badge>}
-                  {row.examplePlaceholder && <Badge variant="outline">Example</Badge>}
+                  {!row.active && <Badge variant="secondary">{tx("Inactive")}</Badge>}
+                  {row.examplePlaceholder && <Badge variant="outline">{tx("Example")}</Badge>}
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{row.summary}</p>
               </button>
@@ -160,51 +163,51 @@ export default function AffiliatePricingTiersAdmin({ seedRows }: { seedRows?: Ti
 
       <Card>
         <CardHeader>
-          <CardTitle>{selected ? "Edit tier" : "New tier"}</CardTitle>
+          <CardTitle>{selected ? tx("Edit tier") : tx("New tier")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="tier-name">Name</Label>
-            <Input id="tier-name" value={form.tierName} onChange={(event) => setForm({ ...form, tierName: event.target.value })} placeholder="Tier 1 (example)" />
+            <Label htmlFor="tier-name">{tx("Name")}</Label>
+            <Input id="tier-name" value={form.tierName} onChange={(event) => setForm({ ...form, tierName: event.target.value })} placeholder={tx("Tier 1 (example)")} />
           </div>
           <div className="space-y-1.5">
-            <Label>How the cost is calculated</Label>
+            <Label>{tx("How the cost is calculated")}</Label>
             <Select value={form.basis} onValueChange={(value) => setForm({ ...form, basis: value as Basis, value: value === "cost_multiplier" ? "1.00" : "0" })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="cost_multiplier">Cost multiplier</SelectItem>
-                <SelectItem value="list_discount">Discount off list</SelectItem>
+                <SelectItem value="cost_multiplier">{tx("Cost multiplier")}</SelectItem>
+                <SelectItem value="list_discount">{tx("Discount off list")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tier-value">{form.basis === "cost_multiplier" ? "Multiplier (1.00 = pay Old Guys Cabinetry cost)" : "Percent off list"}</Label>
+            <Label htmlFor="tier-value">{form.basis === "cost_multiplier" ? tx("Multiplier (1.00 = pay Old Guys Cabinetry cost)") : tx("Percent off list")}</Label>
             <Input id="tier-value" inputMode="decimal" value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tier-volume">Volume threshold (optional dollars)</Label>
-            <Input id="tier-volume" inputMode="decimal" value={form.volumeDollars} onChange={(event) => setForm({ ...form, volumeDollars: event.target.value })} placeholder="Leave blank" />
-            <p className="text-xs text-muted-foreground">Shown as assignment guidance. It does not change a price until you assign the tier.</p>
+            <Label htmlFor="tier-volume">{tx("Volume threshold (optional dollars)")}</Label>
+            <Input id="tier-volume" inputMode="decimal" value={form.volumeDollars} onChange={(event) => setForm({ ...form, volumeDollars: event.target.value })} placeholder={tx("Leave blank")} />
+            <p className="text-xs text-muted-foreground">{tx("Shown as assignment guidance. It does not change a price until you assign the tier.")}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tier-sort">Sort order</Label>
+            <Label htmlFor="tier-sort">{tx("Sort order")}</Label>
             <Input id="tier-sort" inputMode="numeric" value={form.sortOrder} onChange={(event) => setForm({ ...form, sortOrder: event.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tier-notes">Notes</Label>
+            <Label htmlFor="tier-notes">{tx("Notes")}</Label>
             <Textarea id="tier-notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
           </div>
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="tier-example">Example placeholder</Label>
+            <Label htmlFor="tier-example">{tx("Example placeholder")}</Label>
             <Switch id="tier-example" checked={form.examplePlaceholder} onCheckedChange={(checked) => setForm({ ...form, examplePlaceholder: checked })} />
           </div>
           <div className="flex items-center justify-between gap-3">
-            <Label htmlFor="tier-active">Active</Label>
+            <Label htmlFor="tier-active">{tx("Active")}</Label>
             <Switch id="tier-active" checked={form.active} onCheckedChange={(checked) => setForm({ ...form, active: checked })} />
           </div>
           <div className="flex gap-2">
-            <Button onClick={onSave} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save tier"}</Button>
-            <Button variant="outline" onClick={() => setForm(EMPTY)}>New tier</Button>
+            <Button onClick={onSave} disabled={save.isPending}>{save.isPending ? tx("Saving…") : tx("Save tier")}</Button>
+            <Button variant="outline" onClick={() => setForm(EMPTY)}>{tx("New tier")}</Button>
           </div>
         </CardContent>
       </Card>

@@ -51,13 +51,15 @@ import {
   adminOrderVerified,
   type AdminOrderRow,
 } from "@/lib/adminOrderRow";
+import { useAdminCopy, adminTx } from "@/hooks/useAdminCopy";
+
 
 function copyPoSkus(lines: AdminOrderRow["lineItems"]) {
   const text = lines
     .filter((l) => l.poSku)
     .map((l) => `${l.qty}x  ${l.poSku}  — ${l.description}`)
     .join("\n");
-  navigator.clipboard.writeText(text).then(() => toast.success("PO SKUs copied to clipboard"));
+  navigator.clipboard.writeText(text).then(() => toast.success(adminTx("PO SKUs copied to clipboard")));
 }
 
 /**
@@ -66,6 +68,7 @@ function copyPoSkus(lines: AdminOrderRow["lineItems"]) {
  * (a route instead of a modal) plus the editable carrier/tracking controls.
  */
 export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOrderRow; onBack: () => void }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   // Local form state so the two new fields accept typing; they start from what
   // the order already has saved and follow a refetch that brings a new value.
@@ -85,21 +88,21 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
 
   const syncToQbo = trpc.qbo.syncOrder.useMutation({
     onSuccess: (data) => {
-      toast.success(`Synced to QuickBooks — Invoice #${data.invoiceId}`);
+      toast.success(tx("Synced to QuickBooks — Invoice #{0}", { "0": data.invoiceId }));
       utils.orders.adminListWithPoSkus.invalidate();
     },
     onError: (e) => toast.error(e.message || "QBO sync failed"),
   });
   const confirm = trpc.orders.confirm.useMutation({
     onSuccess: () => {
-      toast.success("Order confirmed");
+      toast.success(tx("Order confirmed"));
       onBack();
     },
     onError: (e) => toast.error(e.message),
   });
   const sendToDistributor = trpc.orders.resendDistributorEmail.useMutation({
     onSuccess: (res) => {
-      if (res.status === "sent") toast.success(`Email sent to ${res.sentTo}`);
+      if (res.status === "sent") toast.success(tx("Email sent to {0}", { "0": res.sentTo }));
       else if (res.status === "no_email") toast.error(res.error || "No order email set");
       else toast.error(res.error || "Distributor email was not sent");
       utils.orders.adminListWithPoSkus.invalidate();
@@ -111,15 +114,15 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
       utils.orders.adminListWithPoSkus.invalidate();
       // Verifying also thanks the customer. Say which of the two happened so a
       // mail failure never looks like a status failure.
-      if (res.customerEmailError) toast.warning(`Order verified, but the thank-you email was not sent: ${res.customerEmailError}`);
-      else if (res.customerEmailSentTo) toast.success(`Order verified — thank-you email sent to ${res.customerEmailSentTo}`);
-      else toast.success("Order verified");
+      if (res.customerEmailError) toast.warning(tx("Order verified, but the thank-you email was not sent: {0}", { "0": res.customerEmailError }));
+      else if (res.customerEmailSentTo) toast.success(tx("Order verified — thank-you email sent to {0}", { "0": res.customerEmailSentTo }));
+      else toast.success(tx("Order verified"));
     },
     onError: (e) => toast.error(orderStatusActionError("verified", e)),
   });
   const markShipped = trpc.orders.markShipped.useMutation({
     onSuccess: () => {
-      toast.success("Shipment saved");
+      toast.success(tx("Shipment saved"));
       utils.orders.adminListWithPoSkus.invalidate();
       // Ask for the pallet photo right after the order is marked shipped.
       setPhotoPromptOpen(true);
@@ -127,11 +130,11 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
     onError: (e) => toast.error(orderStatusActionError("shipped", e)),
   });
   const markSigned = trpc.orders.markSigned.useMutation({
-    onSuccess: () => { toast.success("Order marked signed"); utils.orders.adminListWithPoSkus.invalidate(); },
+    onSuccess: () => { toast.success(tx("Order marked signed")); utils.orders.adminListWithPoSkus.invalidate(); },
     onError: (e) => toast.error(orderStatusActionError("signed", e)),
   });
   const markPaid = trpc.orders.adminMarkPaid.useMutation({
-    onSuccess: () => { toast.success("Order marked paid. The CRM deal moves to New Sale."); utils.orders.adminListWithPoSkus.invalidate(); },
+    onSuccess: () => { toast.success(tx("Order marked paid. The CRM deal moves to New Sale.")); utils.orders.adminListWithPoSkus.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
   // Creates a hosted Stripe Checkout for this order and emails it to the
@@ -165,11 +168,11 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         ? " The send time could not be saved until the payment-link SQL is run."
         : "";
       if (result.emailedTo) {
-        toast.success(`Payment link emailed to ${result.emailedTo}`, {
+        toast.success(tx("Payment link emailed to {0}", { "0": result.emailedTo }), {
           description: `${designNote}${savedNote} A copy of the link is on your clipboard.`,
         });
       } else {
-        toast.success("Payment link copied — no customer email on this order", { description: result.url });
+        toast.success(tx("Payment link copied — no customer email on this order"), { description: result.url });
       }
     },
     onError: (e) => toast.error(e.message ?? "Could not create a payment link"),
@@ -179,7 +182,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
   // for the other.
   const sendOrderReceived = trpc.orders.sendOrderReceivedEmail.useMutation({
     onSuccess: (res) => {
-      if (res.sentAt) toast.success(`Order received email sent to ${res.sentTo ?? "the customer"}`);
+      if (res.sentAt) toast.success(tx("Order received email sent to {0}", { "0": res.sentTo ?? "the customer" }));
       else toast.error(res.error || "The order received email was not sent");
       utils.orders.adminListWithPoSkus.invalidate();
     },
@@ -303,26 +306,26 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         <div className="mx-auto w-full max-w-6xl px-4 py-3 sm:px-6">
           <Button variant="outline" size="sm" className="gap-1.5" onClick={onBack} data-testid="admin-order-back">
             <ArrowLeft className="h-4 w-4" />
-            Back to Incoming Orders
+            {tx("Back to Incoming Orders")}
           </Button>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Package className="h-5 w-5 text-primary" />
-            <h1 className="text-lg font-semibold">Order {order.requestNumber}</h1>
+            <h1 className="text-lg font-semibold">{tx("Order")} {order.requestNumber}</h1>
             <Badge className={ADMIN_ORDER_STATUS_COLORS[order.status]}>{order.status}</Badge>
-            {order.orderKind === "sample" && <Badge variant="secondary">Sample</Badge>}
+            {order.orderKind === "sample" && <Badge variant="secondary">{tx("Sample")}</Badge>}
             {verified && (
               <Badge variant="outline" className="border-emerald-300 text-emerald-700" data-testid="admin-order-verified-badge">
-                Verified
+                {tx("Verified")}
               </Badge>
             )}
             {shipment.shipped && (
               <Badge variant="outline" className="border-emerald-300 text-emerald-700" data-testid="admin-order-shipped-badge">
-                Shipped
+                {tx("Shipped")}
               </Badge>
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Invoice breakdown for {customer.customerName || order.requestNumber}, including shipping and the Stripe charge.
+            {tx("Invoice breakdown for")} {customer.customerName || order.requestNumber}{tx(", including shipping and the Stripe charge.")}
           </p>
         </div>
       </header>
@@ -331,17 +334,17 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         {/* Customer info */}
         <div className="grid gap-4 rounded-lg border bg-muted/30 p-4 text-sm sm:grid-cols-2">
           <div>
-            <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Customer</p>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{tx("Customer")}</p>
             <p className="font-medium">{customer.customerName || order.originatorName || "—"}</p>
             <p className="text-muted-foreground">{order.originatorEmail || ""}</p>
             <p className="text-muted-foreground">{order.originatorPhone || ""}</p>
           </div>
           <div>
-            <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Order Info</p>
-            <p><span className="text-muted-foreground">Style:</span> {order.styleName || "—"}</p>
-            <p><span className="text-muted-foreground">Tier:</span> {order.tier}</p>
-            <p><span className="text-muted-foreground">Ship to:</span> {customer.shippingLocation || "Shipping location not recorded"}</p>
-            <p><span className="text-muted-foreground">Date:</span> {new Date(order.createdAt).toLocaleDateString()}</p>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{tx("Order Info")}</p>
+            <p><span className="text-muted-foreground">{tx("Style:")}</span> {order.styleName || "—"}</p>
+            <p><span className="text-muted-foreground">{tx("Tier:")}</span> {order.tier}</p>
+            <p><span className="text-muted-foreground">{tx("Ship to:")}</span> {customer.shippingLocation || tx("Shipping location not recorded")}</p>
+            <p><span className="text-muted-foreground">{tx("Date:")}</span> {new Date(order.createdAt).toLocaleDateString()}</p>
           </div>
         </div>
 
@@ -349,20 +352,20 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         <div className="grid gap-4 rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm sm:grid-cols-2">
           <div>
             <p className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
-              <Building2 className="h-3.5 w-3.5" /> Distributor
+              <Building2 className="h-3.5 w-3.5" /> {tx("Distributor")}
             </p>
-            <p className="font-medium">{order.distributorName || "— (no matched SKUs)"}</p>
+            <p className="font-medium">{order.distributorName || tx("— (no matched SKUs)")}</p>
             <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
               {order.deliveryMethod === "pickup" ? (
-                <><MapPin className="h-3.5 w-3.5" /> Local pickup</>
+                <><MapPin className="h-3.5 w-3.5" /> {tx("Local pickup")}</>
               ) : (
-                <><Truck className="h-3.5 w-3.5" /> Ship</>
+                <><Truck className="h-3.5 w-3.5" /> {tx("Ship")}</>
               )}
             </p>
           </div>
           <div>
             <p className="mb-1 flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">
-              <Palette className="h-3.5 w-3.5" /> Cabinet Color / Finish
+              <Palette className="h-3.5 w-3.5" /> {tx("Cabinet Color / Finish")}
             </p>
             {colorFinishes.length ? (
               colorFinishes.map((c, i) => <p key={i} className="font-medium">{c}</p>)
@@ -373,7 +376,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
           {order.sentToDistributorAt && !order.distributorEmailSentAt && (
             <div className="flex items-center gap-1.5 text-xs text-green-700 sm:col-span-2 dark:text-green-400">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Sent {new Date(order.sentToDistributorAt).toLocaleString()} to {order.sentToDistributorEmail}
+              {tx("Sent")} {new Date(order.sentToDistributorAt).toLocaleString()} {tx("to")} {order.sentToDistributorEmail}
             </div>
           )}
         </div>
@@ -382,14 +385,14 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
 
         {order.notes && (
           <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-sm">
-            <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Notes</p>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{tx("Notes")}</p>
             <p>{order.notes}</p>
           </div>
         )}
 
         {/* Who did what, and exactly when. One line per completed step. */}
         <section className="space-y-1.5 rounded-lg border p-4 text-sm" data-testid="admin-order-actor-lines">
-          <h3 className="mb-1 text-sm font-semibold">Status attribution</h3>
+          <h3 className="mb-1 text-sm font-semibold">{tx("Status attribution")}</h3>
           {([
             ["distributor-email", actorLines.distributorEmail],
             ["verified", actorLines.verified],
@@ -402,7 +405,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               title={line?.full ?? undefined}
               data-testid={`admin-order-actor-${key}`}
             >
-              {line ? line.label : `${key === "distributor-email" ? "Distributor emailed" : key[0].toUpperCase() + key.slice(1)}: waiting`}
+              {line ? line.label : tx("{0}: waiting", { "0": key === "distributor-email" ? "Distributor emailed" : key[0].toUpperCase() + key.slice(1) })}
             </p>
           ))}
         </section>
@@ -423,10 +426,10 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 className="gap-1.5"
                 onClick={() => setPaymentLinkOpen(true)}
                 disabled={sendPaymentLink.isPending}
-                title="Create a Stripe payment link for this order and email it to the customer"
+                title={tx("Create a Stripe payment link for this order and email it to the customer")}
                 data-testid="admin-order-send-payment-link"
               >
-                {sendPaymentLink.isPending ? "Sending…" : "Send payment link"}
+                {sendPaymentLink.isPending ? tx("Sending…") : tx("Send payment link")}
               </Button>
             )
           }
@@ -443,12 +446,12 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 data-testid="admin-order-send-received-email"
               >
                 {sendOrderReceived.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />}
-                {receivedEmailSentAt ? "Send order received email again" : "Send order received email"}
+                {receivedEmailSentAt ? tx("Send order received email again") : tx("Send order received email")}
               </Button>
               {receivedEmailSentAt && (
                 <p className="text-[11px] text-emerald-700" data-testid="admin-order-received-email-sent">
-                  Sent {new Date(receivedEmailSentAt).toLocaleString()}
-                  {order.orderReceivedEmailTo ? ` to ${order.orderReceivedEmailTo}` : ""}
+                  {tx("Sent")} {new Date(receivedEmailSentAt).toLocaleString()}
+                  {order.orderReceivedEmailTo ? tx(" to {0}", { "0": order.orderReceivedEmailTo }) : ""}
                 </p>
               )}
             </div>
@@ -458,13 +461,13 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         {/* Shipment: saved tracking plus the editable carrier/tracking fields */}
         <section className="space-y-3 rounded-lg border p-4" data-testid="admin-order-shipment">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Shipment</h3>
+            <h3 className="text-sm font-semibold">{tx("Shipment")}</h3>
             {shipment.shipped ? (
               <Badge variant="outline" className="border-emerald-300 text-emerald-700" data-testid="admin-order-shipment-shipped">
-                Shipped{shipment.shippedAt ? ` ${new Date(shipment.shippedAt).toLocaleString()}` : ""}
+                {tx("Shipped")}{shipment.shippedAt ? tx(" {0}", { "0": new Date(shipment.shippedAt).toLocaleString() }) : ""}
               </Badge>
             ) : (
-              <Badge variant="secondary" data-testid="admin-order-shipment-not-shipped">Not shipped</Badge>
+              <Badge variant="secondary" data-testid="admin-order-shipment-not-shipped">{tx("Not shipped")}</Badge>
             )}
           </div>
 
@@ -486,29 +489,29 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                   <span className="font-mono">{savedTracking}</span>
                 )
               ) : (
-                <span className="text-muted-foreground">not recorded</span>
+                <span className="text-muted-foreground">{tx("not recorded")}</span>
               )}
             </p>
             <p className="mt-1">
-              <span className="text-muted-foreground">Carrier:</span> {savedCarrier ?? "not recorded"}
+              <span className="text-muted-foreground">{tx("Carrier:")}</span> {savedCarrier ?? tx("not recorded")}
             </p>
             {savedCarrier && adminOrderCarrierUsesOrderNumber(savedCarrier) && (
               <p className="mt-1 text-xs text-muted-foreground">
-                US Cabinet Depot does not issue a tracking number; this field holds their order number.
+                {tx("US Cabinet Depot does not issue a tracking number; this field holds their order number.")}
               </p>
             )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="admin-order-carrier" className="text-xs">Carrier</Label>
+              <Label htmlFor="admin-order-carrier" className="text-xs">{tx("Carrier")}</Label>
               <Select
                 value={carrier}
                 onValueChange={setCarrier}
                 disabled={!canEditShipment}
               >
-                <SelectTrigger id="admin-order-carrier" className="w-full" aria-label="Carrier" data-testid="admin-order-carrier">
-                  <SelectValue placeholder="Choose a carrier" />
+                <SelectTrigger id="admin-order-carrier" className="w-full" aria-label={tx("Carrier")} data-testid="admin-order-carrier">
+                  <SelectValue placeholder={tx("Choose a carrier")} />
                 </SelectTrigger>
                 <SelectContent>
                   {carrierOptions.map((option) => (
@@ -524,7 +527,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 data-testid="admin-order-tracking"
                 value={tracking}
                 disabled={!canEditShipment}
-                placeholder={adminOrderCarrierUsesOrderNumber(carrier) ? "US Cabinet Depot order number" : "Tracking number"}
+                placeholder={adminOrderCarrierUsesOrderNumber(carrier) ? tx("US Cabinet Depot order number") : tx("Tracking number")}
                 onChange={(event) => setTracking(event.target.value)}
                 autoComplete="off"
                 spellCheck={false}
@@ -542,16 +545,16 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               data-testid="admin-order-save-shipment"
             >
               {markShipped.isPending && <Spinner className="h-4 w-4" />}
-              {shipment.shipped ? "Save shipment details" : "Save and mark shipped"}
+              {shipment.shipped ? tx("Save shipment details") : tx("Save and mark shipped")}
             </Button>
             {!canEditShipment && (
               <p className="text-xs text-muted-foreground" data-testid="admin-order-shipment-locked">
-                Verify the order before entering a carrier or tracking number.
+                {tx("Verify the order before entering a carrier or tracking number.")}
               </p>
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            The four standard carriers are {ADMIN_ORDER_CARRIERS.join(", ")}. A carrier already saved on the order stays selectable.
+            {tx("The four standard carriers are")} {ADMIN_ORDER_CARRIERS.join(", ")}{tx(". A carrier already saved on the order stays selectable.")}
           </p>
 
           {/* Pallet photo: prompt after shipping, and reopenable later. */}
@@ -565,7 +568,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
             <div className="space-y-2" data-testid="admin-order-pallet-photos">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <Camera className="h-3.5 w-3.5" /> Pallet photos
+                  <Camera className="h-3.5 w-3.5" /> {tx("Pallet photos")}
                 </h4>
                 <Button
                   type="button"
@@ -576,7 +579,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                   data-testid="admin-order-add-pallet-photo"
                 >
                   <Camera className="h-3.5 w-3.5" />
-                  {palletPhotos.length ? "Add another photo" : "Add pallet photo"}
+                  {palletPhotos.length ? tx("Add another photo") : tx("Add pallet photo")}
                 </Button>
               </div>
               {palletPhotos.length ? (
@@ -586,7 +589,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                       <a href={photo.url} target="_blank" rel="noreferrer" className="block">
                         <img
                           src={photo.url}
-                          alt={`Pallet photo for order ${order.requestNumber}`}
+                          alt={tx("Pallet photo for order {0}", { "0": order.requestNumber })}
                           className="h-32 w-auto rounded-md border object-cover"
                           data-testid="admin-order-pallet-photo"
                         />
@@ -596,7 +599,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 </ul>
               ) : (
                 <p className="text-xs text-muted-foreground" data-testid="admin-order-no-pallet-photo">
-                  No pallet photo yet. Take one when the pallet is ready to leave.
+                  {tx("No pallet photo yet. Take one when the pallet is ready to leave.")}
                 </p>
               )}
             </div>
@@ -608,15 +611,15 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
         <section className="space-y-3" data-testid="admin-order-po-view">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold">Purchase order</h3>
+              <h3 className="text-sm font-semibold">{tx("Purchase order")}</h3>
               <p className="text-xs text-muted-foreground" data-testid="admin-order-po-basis">
                 {po.basis === "distributor_cost"
-                  ? "Prices are distributor cost — this is what the PO sent to the distributor shows."
+                  ? tx("Prices are distributor cost — this is what the PO sent to the distributor shows.")
                   : po.basis === "customer_price"
-                    ? "No distributor cost is stored on this order, so these prices are customer price. Review before sending."
+                    ? tx("No distributor cost is stored on this order, so these prices are customer price. Review before sending.")
                     : po.basis === "mixed"
-                      ? "Some lines have distributor cost and some only have customer price. Review before sending."
-                      : "This order has no line prices."}
+                      ? tx("Some lines have distributor cost and some only have customer price. Review before sending.")
+                      : tx("This order has no line prices.")}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -628,7 +631,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 data-testid="admin-order-po-pdf"
               >
                 <FileText className="h-3.5 w-3.5" />
-                PO PDF
+                {tx("PO PDF")}
               </Button>
               <Button
                 variant="outline"
@@ -638,7 +641,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 data-testid="admin-order-po-csv"
               >
                 <Download className="h-3.5 w-3.5" />
-                PO CSV
+                {tx("PO CSV")}
               </Button>
               <Button
                 variant="outline"
@@ -647,7 +650,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                 onClick={() => copyPoSkus(order.lineItems)}
               >
                 <Copy className="h-3.5 w-3.5" />
-                Copy PO SKUs
+                {tx("Copy PO SKUs")}
               </Button>
             </div>
           </div>
@@ -656,11 +659,11 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="w-12 text-center">Qty</TableHead>
-                  <TableHead>PO SKU</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Unit price</TableHead>
-                  <TableHead className="text-right">Line total</TableHead>
+                  <TableHead className="w-12 text-center">{tx("Qty")}</TableHead>
+                  <TableHead>{tx("PO SKU")}</TableHead>
+                  <TableHead>{tx("Description")}</TableHead>
+                  <TableHead className="text-right">{tx("Unit price")}</TableHead>
+                  <TableHead className="text-right">{tx("Line total")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -680,7 +683,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
                       {line.description || "—"}
                       {line.doorStyle && <span className="ml-1 text-xs text-muted-foreground">· {line.doorStyle}</span>}
                       {!line.priced && (
-                        <Badge variant="destructive" className="ml-2 text-xs" data-testid="admin-order-po-line-unpriced">no price</Badge>
+                        <Badge variant="destructive" className="ml-2 text-xs" data-testid="admin-order-po-line-unpriced">{tx("no price")}</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm" data-testid={`admin-order-po-unit-${i}`}>
@@ -704,7 +707,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               >
                 <dt className={row.emphasized ? "font-semibold" : "text-muted-foreground"}>{row.label}</dt>
                 <dd className={`tabular-nums ${row.emphasized ? "font-semibold" : "font-medium"} ${row.recorded ? "" : "text-amber-800"}`}>
-                  {formatPoUsd(row.cents)}{row.recorded ? "" : " · not recorded"}
+                  {formatPoUsd(row.cents)}{row.recorded ? "" : tx(" · not recorded")}
                 </dd>
               </div>
             ))}
@@ -723,7 +726,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
           {order.qboInvoiceId ? (
             <div className="mr-auto flex items-center gap-1.5 text-xs text-green-700 dark:text-green-400">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              QBO Invoice #{order.qboInvoiceId}
+              {tx("QBO Invoice #")}{order.qboInvoiceId}
               {order.qboSyncedAt && <span className="text-muted-foreground">· {new Date(order.qboSyncedAt).toLocaleDateString()}</span>}
             </div>
           ) : (
@@ -735,7 +738,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               disabled={syncToQbo.isPending}
             >
               {syncToQbo.isPending ? <Spinner className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
-              Sync to QuickBooks
+              {tx("Sync to QuickBooks")}
             </Button>
           )}
           {order.status === "submitted" && (
@@ -746,12 +749,12 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               className="gap-2"
             >
               {confirm.isPending && <Spinner className="h-4 w-4" />}
-              Confirm Order
+              {tx("Confirm Order")}
             </Button>
           )}
           {!order.paidAt && (
             <Button variant="outline" onClick={() => markPaid.mutate({ id: order.id })} disabled={markPaid.isPending}>
-              Mark paid
+              {tx("Mark paid")}
             </Button>
           )}
           {!order.paidAt && (
@@ -759,16 +762,16 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               variant="outline"
               onClick={() => setPaymentLinkOpen(true)}
               disabled={sendPaymentLink.isPending}
-              title="Create a Stripe payment link for this order and email it to the customer"
+              title={tx("Create a Stripe payment link for this order and email it to the customer")}
             >
-              {sendPaymentLink.isPending ? "Creating link…" : "Pay link"}
+              {sendPaymentLink.isPending ? tx("Creating link…") : tx("Pay link")}
             </Button>
           )}
           <Button variant="outline" onClick={() => markVerified.mutate({ id: order.id })} disabled={markVerified.isPending}>
-            Mark verified
+            {tx("Mark verified")}
           </Button>
           <Button variant="outline" onClick={() => markSigned.mutate({ id: order.id, signerName: order.signerName ?? undefined })} disabled={markSigned.isPending}>
-            Mark signed
+            {tx("Mark signed")}
           </Button>
           {(order.status === "submitted" || order.status === "confirmed") && (
             <Button
@@ -777,7 +780,7 @@ export default function AdminOrderDetailPage({ order, onBack }: { order: AdminOr
               className="gap-2"
             >
               {sendToDistributor.isPending ? <Spinner className="h-4 w-4" /> : <Send className="h-4 w-4" />}
-              {order.distributorEmailStatus === "sent" || order.sentToDistributorAt ? "Resend" : "Send to Distributor"}
+              {order.distributorEmailStatus === "sent" || order.sentToDistributorAt ? tx("Resend") : tx("Send to Distributor")}
             </Button>
           )}
         </div>

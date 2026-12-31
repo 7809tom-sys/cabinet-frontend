@@ -20,6 +20,8 @@ import {
   type PublishSubjectKind,
 } from "@shared/affiliateFeaturePublish";
 import { toast } from "sonner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type DistributorRecord = {
   id: number;
@@ -90,12 +92,13 @@ function usePublishSubjects() {
 }
 
 export default function PublishAdmin() {
+  const { tx } = useAdminCopy();
   const { user, loading } = useAuth();
   const role = (user as { role?: string } | null)?.role;
   const { distributors, vendors, subjects } = usePublishSubjects();
   const publish = useAffiliateFeaturePublish();
   const save = useSetAffiliateFeaturePublish({
-    onSuccess: () => toast.success("Publish for affiliates saved"),
+    onSuccess: () => toast.success(tx("Publish for affiliates saved")),
     onError: (error) => toast.error(error.message || "Could not save Publish for affiliates"),
   });
   const [search, setSearch] = useState("");
@@ -117,36 +120,36 @@ export default function PublishAdmin() {
     return <div className="flex justify-center py-12"><Spinner /></div>;
   }
   if (role !== "admin") {
-    return <p className="text-sm text-muted-foreground" data-testid="publish-denied">Publish is limited to platform administrators.</p>;
+    return <p className="text-sm text-muted-foreground" data-testid="publish-denied">{tx("Publish is limited to platform administrators.")}</p>;
   }
 
   return (
     <section className="space-y-4" data-testid="publish-admin">
       <div>
-        <h2 className="text-lg font-semibold">Publish</h2>
+        <h2 className="text-lg font-semibold">{tx("Publish")}</h2>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Every distributor and every vendor has one switch per feature. Publish for affiliates is off until you turn that row on. Off everywhere turns one feature off for all of them. Shut off turns every feature off for that distributor. Turning either switch back off restores the individual switches. Affiliate Literature is not here.
+          {tx("Every distributor and every vendor has one switch per feature. Publish for affiliates is off until you turn that row on. Off everywhere turns one feature off for all of them. Shut off turns every feature off for that distributor. Turning either switch back off restores the individual switches. Affiliate Literature is not here.")}
         </p>
       </div>
       {publish.status === "missing" && (
         <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" role="status" data-testid="publish-backend-missing">
-          The publish list is not on the API yet, so these switches cannot be saved and the changed-by time is blank. Run docs/sql/0269_affiliate_feature_publish.tidb.sql, then add distributorAdmin.listAffiliateFeaturePublish and distributorAdmin.setAffiliateFeaturePublish on cabinet-backend. Until those reads reject unpublished features, affiliate pages are not blocked by this tab.
+          {tx("The publish list is not on the API yet, so these switches cannot be saved and the changed-by time is blank. Run docs/sql/0269_affiliate_feature_publish.tidb.sql, then add distributorAdmin.listAffiliateFeaturePublish and distributorAdmin.setAffiliateFeaturePublish on cabinet-backend. Until those reads reject unpublished features, affiliate pages are not blocked by this tab.")}
         </p>
       )}
       {publish.status === "error" && (
         <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
-          Could not load publish state: {publish.errorMessage ?? "the request failed"}.
+          {tx("Could not load publish state:")} {publish.errorMessage ?? tx("the request failed")}.
         </p>
       )}
       {publish.status === "ready" && publish.rows.length === 0 && (
         <p className="rounded-md border p-3 text-sm text-muted-foreground" data-testid="publish-none">
-          No feature is published for affiliates. Affiliate screens that can read this list stay closed until a switch is on.
+          {tx("No feature is published for affiliates. Affiliate screens that can read this list stay closed until a switch is on.")}
         </p>
       )}
       {(distributors.error || vendors.error) && (
         <div className="space-y-2">
-          {distributors.error ? <p className="text-sm text-destructive" role="alert">Could not load distributors: {distributors.error.message}</p> : null}
-          {vendors.error ? <p className="text-sm text-destructive" role="alert">Could not load vendors: {vendors.error.message}</p> : null}
+          {distributors.error ? <p className="text-sm text-destructive" role="alert">{tx("Could not load distributors:")} {distributors.error.message}</p> : null}
+          {vendors.error ? <p className="text-sm text-destructive" role="alert">{tx("Could not load vendors:")} {vendors.error.message}</p> : null}
         </div>
       )}
       <div className="overflow-hidden rounded-lg border" data-testid="publish-off-everywhere">
@@ -167,11 +170,11 @@ export default function PublishAdmin() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">Off everywhere</span>
+                  <span className="text-xs text-muted-foreground">{tx("Off everywhere")}</span>
                   <Switch
                     checked={off}
                     disabled={!canSave}
-                    aria-label={`Off everywhere: ${item.label}`}
+                    aria-label={tx("Off everywhere: {0}", { "0": item.label })}
                     onCheckedChange={(checked) => save.mutate({
                       subjectKind: GLOBAL_SUBJECT_KIND,
                       subjectId: GLOBAL_SUBJECT_ID,
@@ -189,40 +192,40 @@ export default function PublishAdmin() {
         <Input
           className="h-9 min-w-56 flex-1"
           value={search}
-          placeholder="Search distributor or vendor…"
-          aria-label="Search distributors and vendors"
+          placeholder={tx("Search distributor or vendor…")}
+          aria-label={tx("Search distributors and vendors")}
           onChange={(event) => { setSearch(event.target.value); setPage(0); }}
         />
         <Select value={feature} onValueChange={(value) => { setFeature(value as AffiliateFeatureKey | "all"); setPage(0); }}>
-          <SelectTrigger className="h-9 w-64" aria-label="Feature"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-64" aria-label={tx("Feature")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All features</SelectItem>
+            <SelectItem value="all">{tx("All features")}</SelectItem>
             {AFFILIATE_FEATURES.map((item) => <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Badge variant="secondary">{subjects.filter((subject) => subject.kind === "distributor").length} distributors</Badge>
-        <Badge variant="secondary">{subjects.filter((subject) => subject.kind === "vendor").length} vendors</Badge>
-        <Badge variant="secondary">{AFFILIATE_FEATURES.length} features</Badge>
+        <Badge variant="secondary">{subjects.filter((subject) => subject.kind === "distributor").length} {tx("distributors")}</Badge>
+        <Badge variant="secondary">{subjects.filter((subject) => subject.kind === "vendor").length} {tx("vendors")}</Badge>
+        <Badge variant="secondary">{AFFILIATE_FEATURES.length} {tx("features")}</Badge>
       </div>
       <ul className="space-y-1 text-xs text-muted-foreground">
         {AFFILIATE_FEATURES.map((item) => <li key={item.key}><span className="font-medium text-foreground">{item.label}.</span> {item.gatedIn}</li>)}
       </ul>
       {(distributors.isLoading || vendors.isLoading || publish.status === "loading") && <Spinner />}
       {!distributors.isLoading && !vendors.isLoading && subjects.length === 0 && !distributors.error && !vendors.error && (
-        <p className="text-sm text-muted-foreground">No distributors or vendors are on file.</p>
+        <p className="text-sm text-muted-foreground">{tx("No distributors or vendors are on file.")}</p>
       )}
       {visibleSubjects.length > 0 && (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[980px] text-sm">
             <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Distributor / vendor</th>
-                <th className="px-3 py-2 text-left font-medium">Code</th>
-                <th className="px-3 py-2 text-left font-medium">Feature</th>
-                <th className="px-3 py-2 text-left font-medium">Published</th>
-                <th className="px-3 py-2 text-left font-medium">Changed by</th>
-                <th className="px-3 py-2 text-left font-medium">Changed at</th>
-                <th className="px-3 py-2 text-right font-medium">Publish for affiliates</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Distributor / vendor")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Code")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Feature")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Published")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Changed by")}</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Changed at")}</th>
+                <th className="px-3 py-2 text-right font-medium">{tx("Publish for affiliates")}</th>
               </tr>
             </thead>
             <tbody>
@@ -236,7 +239,7 @@ export default function PublishAdmin() {
                     {subject.kind === "distributor" && (
                       <tr className="border-b bg-muted/30" data-testid={`publish-shutoff-${subject.kind}-${subject.id}`}>
                         <td className="px-3 py-2" colSpan={6}>
-                          <div className="font-medium">Shut off {subject.name}</div>
+                          <div className="font-medium">{tx("Shut off")} {subject.name}</div>
                           <div className="text-xs text-muted-foreground">
                             {publish.status === "ready" ? (kill?.updatedByName || "—") : "—"}
                             {" · "}
@@ -245,11 +248,11 @@ export default function PublishAdmin() {
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex items-center justify-end gap-2">
-                            <span className="text-xs text-muted-foreground">Shut off {subject.name}</span>
+                            <span className="text-xs text-muted-foreground">{tx("Shut off")} {subject.name}</span>
                             <Switch
                               checked={shutOff}
                               disabled={!canSave}
-                              aria-label={`Shut off ${subject.name}`}
+                              aria-label={tx("Shut off {0}", { "0": subject.name })}
                               onCheckedChange={(checked) => save.mutate({
                                 subjectKind: subject.kind,
                                 subjectId: subject.id,
@@ -276,20 +279,20 @@ export default function PublishAdmin() {
                           <td className="px-3 py-2">{item.label}</td>
                           <td className="px-3 py-2">
                             {publish.status === "ready" ? (
-                              <Badge variant={published ? "default" : "secondary"}>{published ? "Published" : "Not published"}</Badge>
+                              <Badge variant={published ? "default" : "secondary"}>{published ? tx("Published") : tx("Not published")}</Badge>
                             ) : (
-                              <Badge variant="outline">Unknown</Badge>
+                              <Badge variant="outline">{tx("Unknown")}</Badge>
                             )}
                           </td>
                           <td className="px-3 py-2">{publish.status === "ready" ? (stored?.updatedByName || "—") : "—"}</td>
                           <td className="px-3 py-2">{publish.status === "ready" ? formatWhen(stored?.updatedAt) : "—"}</td>
                           <td className="px-3 py-2">
                             <div className="flex items-center justify-end gap-2">
-                              <span className="text-xs text-muted-foreground">Publish for affiliates</span>
+                              <span className="text-xs text-muted-foreground">{tx("Publish for affiliates")}</span>
                               <Switch
                                 checked={published}
                                 disabled={!canSave}
-                                aria-label={`Publish for affiliates: ${subject.name} ${item.label}`}
+                                aria-label={tx("Publish for affiliates: {0} {1}", { "0": subject.name, "1": item.label })}
                                 onCheckedChange={(checked) => save.mutate({
                                   subjectKind: subject.kind,
                                   subjectId: subject.id,
@@ -311,10 +314,10 @@ export default function PublishAdmin() {
       )}
       {filteredSubjects.length > SUBJECT_PAGE_SIZE && (
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Page {page + 1} of {pageCount}</span>
+          <span className="text-muted-foreground">{tx("Page")} {page + 1} {tx("of")} {pageCount}</span>
           <div className="flex gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>Previous</Button>
-            <Button type="button" size="sm" variant="outline" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>Next</Button>
+            <Button type="button" size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>{tx("Previous")}</Button>
+            <Button type="button" size="sm" variant="outline" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>{tx("Next")}</Button>
           </div>
         </div>
       )}

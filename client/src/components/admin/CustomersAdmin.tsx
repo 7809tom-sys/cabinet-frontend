@@ -18,6 +18,8 @@ import { CustomerGeneratedImages } from "@/components/imageCustomer/CustomerGene
 import { Users, Search, Building2, Mail, Clock, ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { customerOwnerStoreLabel } from "@/lib/affiliateSiteScope";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Tier = "homeowner" | "contractor" | "wholesale";
 
@@ -66,6 +68,7 @@ function OwnerStoreLine({ row }: { row: { ownerStoreName?: string | null; ownerA
 }
 
 export default function CustomersAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<"all" | Tier>("all");
@@ -84,9 +87,9 @@ export default function CustomersAdmin() {
   const setTier = trpc.customers.setTier.useMutation({
     onSuccess: (res) => {
       utils.customers.list.invalidate();
-      toast.success(`Tier set to ${TIER_LABEL[res.tier as Tier]}`);
+      toast.success(tx("Tier set to {0}", { "0": TIER_LABEL[res.tier as Tier] }));
     },
-    onError: (e) => toast.error("Could not update tier", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not update tier"), { description: e.message }),
   });
 
   const { user: me } = useAuth();
@@ -96,26 +99,26 @@ export default function CustomersAdmin() {
   const deleteUser = trpc.customers.delete.useMutation({
     onSuccess: () => {
       utils.customers.list.invalidate();
-      toast.success("Member deleted");
+      toast.success(tx("Member deleted"));
       setConfirmDelete(null);
     },
-    onError: (e) => toast.error("Could not delete member", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not delete member"), { description: e.message }),
   });
 
   const setRole = trpc.customers.setRole.useMutation({
     onSuccess: (res) => {
       utils.customers.list.invalidate();
-      toast.success(`Role set to ${ROLE_LABEL[res.role as ManageableRole] ?? res.role}`);
+      toast.success(tx("Role set to {0}", { "0": ROLE_LABEL[res.role as ManageableRole] ?? res.role }));
     },
-    onError: (e) => toast.error("Could not update role", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not update role"), { description: e.message }),
   });
 
   const purgeMembers = trpc.customers.purgeTestMembers.useMutation({
     onSuccess: (res) => {
       utils.customers.list.invalidate();
-      toast.success(`Purged ${res.deleted} test member${res.deleted === 1 ? "" : "s"}`);
+      toast.success(tx("Purged {0} test member{1}", { "0": res.deleted, "1": res.deleted === 1 ? "" : "s" }));
     },
-    onError: (e) => toast.error("Purge failed", { description: e.message }),
+    onError: (e) => toast.error(tx("Purge failed"), { description: e.message }),
   });
 
   const counts = query.data?.counts ?? {};
@@ -140,7 +143,7 @@ export default function CustomersAdmin() {
           <Input
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search name, email, or company…"
+            placeholder={tx("Search name, email, or company…")}
             className="pl-9"
           />
         </div>
@@ -150,10 +153,10 @@ export default function CustomersAdmin() {
         >
           <SelectTrigger className="w-full sm:w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All tiers</SelectItem>
-            <SelectItem value="homeowner">Homeowner</SelectItem>
-            <SelectItem value="contractor">Contractor</SelectItem>
-            <SelectItem value="wholesale">Wholesale</SelectItem>
+            <SelectItem value="all">{tx("All tiers")}</SelectItem>
+            <SelectItem value="homeowner">{tx("Homeowner")}</SelectItem>
+            <SelectItem value="contractor">{tx("Contractor")}</SelectItem>
+            <SelectItem value="wholesale">{tx("Wholesale")}</SelectItem>
           </SelectContent>
         </Select>
         {total > 0 && (
@@ -161,27 +164,23 @@ export default function CustomersAdmin() {
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive shrink-0">
                 <Trash2 className="h-3.5 w-3.5" />
-                Purge non-admins
+                {tx("Purge non-admins")}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Purge all non-admin members?</AlertDialogTitle>
+                <AlertDialogTitle>{tx("Purge all non-admin members?")}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This permanently deletes all {total} member account{total === 1 ? "" : "s"} that are not admins,
-                  along with their carts, saved designs, and order history. Admin accounts are kept.
-                  This button has no keep list and can remove real customers, affiliates, and orders.
-                  It does not use CRM Cleanup. Prefer People → CRM Cleanup, which previews an editable keep list and deletes only a confirmed snapshot.
-                  Use this only to clear out test sign-ups. This cannot be undone.
+                  {tx("This permanently deletes all")} {total} {tx("member account")}{total === 1 ? "" : tx("s")} {tx("that are not admins,\n                  along with their carts, saved designs, and order history. Admin accounts are kept.\n                  This button has no keep list and can remove real customers, affiliates, and orders.\n                  It does not use CRM Cleanup. Prefer People → CRM Cleanup, which previews an editable keep list and deletes only a confirmed snapshot.\n                  Use this only to clear out test sign-ups. This cannot be undone.")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={() => purgeMembers.mutate()}
                 >
-                  Delete {total} member{total === 1 ? "" : "s"}
+                  {tx("Delete")} {total} {tx("member")}{total === 1 ? "" : tx("s")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -193,24 +192,24 @@ export default function CustomersAdmin() {
         <div className="flex justify-center py-12"><Spinner className="h-6 w-6 text-primary" /></div>
       ) : query.error ? (
         <div className="text-center py-12 space-y-3">
-          <p className="text-destructive">Couldn't load customers: {query.error.message}</p>
-          <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
+          <p className="text-destructive">{tx("Couldn't load customers:")} {query.error.message}</p>
+          <Button variant="outline" size="sm" onClick={() => query.refetch()}>{tx("Retry")}</Button>
         </div>
       ) : (query.data?.rows.length ?? 0) === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <Users className="h-10 w-10 mx-auto mb-3 opacity-50" />
-          No customers match your filters.
+          {tx("No customers match your filters.")}
         </div>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{total} customer{total === 1 ? "" : "s"}</p>
+          <p className="text-sm text-muted-foreground">{total} {tx("customer")}{total === 1 ? "" : tx("s")}</p>
           <div className="space-y-2">
             {query.data!.rows.map((u) => (
               <Card key={u.id}>
                 <CardContent className="py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium truncate">{u.name || "Unnamed user"}</span>
+                      <span className="font-medium truncate">{u.name || tx("Unnamed user")}</span>
                       <Badge variant={tierVariant(u.pricingTier)} className="capitalize">
                         {TIER_LABEL[u.pricingTier as Tier] ?? u.pricingTier}
                       </Badge>
@@ -229,7 +228,7 @@ export default function CustomersAdmin() {
                       <OwnerStoreLine row={u} />
                       {u.lastSignedIn && (
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5" /> Last seen {new Date(u.lastSignedIn).toLocaleDateString()}
+                          <Clock className="h-3.5 w-3.5" /> {tx("Last seen")} {new Date(u.lastSignedIn).toLocaleDateString()}
                         </span>
                       )}
                     </div>
@@ -238,7 +237,7 @@ export default function CustomersAdmin() {
                     {MANAGEABLE_ROLES.includes(u.role as ManageableRole) ? (
                       me?.id === u.id ? (
                         <Badge variant={roleVariant(u.role)} className="h-9 px-3 flex items-center gap-1">
-                          <ShieldCheck className="h-3.5 w-3.5" /> You ({ROLE_LABEL[u.role as ManageableRole]})
+                          <ShieldCheck className="h-3.5 w-3.5" /> {tx("You (")}{ROLE_LABEL[u.role as ManageableRole]})
                         </Badge>
                       ) : (
                         <Select
@@ -254,7 +253,7 @@ export default function CustomersAdmin() {
                           }}
                           disabled={setRole.isPending}
                         >
-                          <SelectTrigger className="w-36 h-9" title="Assign this user's role">
+                          <SelectTrigger className="w-36 h-9" title={tx("Assign this user's role")}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -265,7 +264,7 @@ export default function CustomersAdmin() {
                         </Select>
                       )
                     ) : (
-                      <Badge variant="outline" className="h-9 px-3 flex items-center capitalize" title="This account type is managed elsewhere">
+                      <Badge variant="outline" className="h-9 px-3 flex items-center capitalize" title={tx("This account type is managed elsewhere")}>
                         {u.role}
                       </Badge>
                     )}
@@ -276,9 +275,9 @@ export default function CustomersAdmin() {
                     >
                       <SelectTrigger className="w-40 h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="homeowner">Homeowner</SelectItem>
-                        <SelectItem value="contractor">Contractor</SelectItem>
-                        <SelectItem value="wholesale">Wholesale</SelectItem>
+                        <SelectItem value="homeowner">{tx("Homeowner")}</SelectItem>
+                        <SelectItem value="contractor">{tx("Contractor")}</SelectItem>
+                        <SelectItem value="wholesale">{tx("Wholesale")}</SelectItem>
                       </SelectContent>
                     </Select>
                     {me?.id !== u.id && (
@@ -286,7 +285,7 @@ export default function CustomersAdmin() {
                         variant="ghost"
                         size="icon"
                         className="h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
-                        title="Delete member"
+                        title={tx("Delete member")}
                         onClick={() => setConfirmDelete({ id: u.id, name: u.name || u.email || `User #${u.id}` })}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -304,11 +303,11 @@ export default function CustomersAdmin() {
           {totalPages > 1 && (
             <div className="flex items-center justify-center gap-3 pt-2">
               <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                Previous
+                {tx("Previous")}
               </Button>
-              <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+              <span className="text-sm text-muted-foreground">{tx("Page")} {page} {tx("of")} {totalPages}</span>
               <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                Next
+                {tx("Next")}
               </Button>
             </div>
           )}
@@ -316,31 +315,28 @@ export default function CustomersAdmin() {
       )}
 
       <p className="text-xs text-muted-foreground border-t border-border pt-3">
-        Tip: when the live-chat ping tells you a customer is on the site, find them here and set their
-        tier. Their assigned tier controls the prices they see and check out at. Homeowner is the default
-        until you change it. Use the role dropdown to grant <strong>Designer</strong> (CRM-only staff),
-        <strong> Affiliate</strong> (partner store owner), or <strong>Admin</strong> (full access).
-        Distributor/dealer/sales-rep accounts are managed elsewhere and shown read-only.
+        {tx("Tip: when the live-chat ping tells you a customer is on the site, find them here and set their\n        tier. Their assigned tier controls the prices they see and check out at. Homeowner is the default\n        until you change it. Use the role dropdown to grant")} <strong>{tx("Designer")}</strong> {tx("(CRM-only staff),")}
+        <strong> {tx("Affiliate")}</strong> {tx("(partner store owner), or")} <strong>{tx("Admin")}</strong> {tx("(full access).\n        Distributor/dealer/sales-rep accounts are managed elsewhere and shown read-only.")}
       </p>
 
       {/* Delete member confirmation */}
       <AlertDialog open={!!confirmDelete} onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {confirmDelete?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Delete")} {confirmDelete?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete this member account and all their cart data. This cannot be undone.
+              {tx("This will permanently delete this member account and all their cart data. This cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (confirmDelete) deleteUser.mutate({ userId: confirmDelete.id });
               }}
             >
-              Delete Member
+              {tx("Delete Member")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -349,21 +345,20 @@ export default function CustomersAdmin() {
       <AlertDialog open={!!confirmAdmin} onOpenChange={(o) => { if (!o) setConfirmAdmin(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Make {confirmAdmin?.name} an Admin?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Make")} {confirmAdmin?.name} {tx("an Admin?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Admins get full access to the entire backend — pricing, orders, customers, and the ability
-              to change other users' roles. Only promote people you fully trust.
+              {tx("Admins get full access to the entire backend — pricing, orders, customers, and the ability\n              to change other users' roles. Only promote people you fully trust.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (confirmAdmin) setRole.mutate({ userId: confirmAdmin.id, role: "admin" });
                 setConfirmAdmin(null);
               }}
             >
-              Yes, make Admin
+              {tx("Yes, make Admin")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

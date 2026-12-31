@@ -11,7 +11,7 @@ describe("AdminStickyNotes workspace", () => {
     expect(source).toContain("Private working notes for Old Guys Cabinetry administrators.");
     expect(source).toContain("Post note");
     expect(source).toContain("Pinned");
-    expect(source).toContain('{note.isPinned ? "Unpin" : "Pin"}');
+    expect(source).toContain('{note.isPinned ? tx("Unpin") : tx("Pin")}');
     expect(source).toContain("isPinned: !note.isPinned");
     expect(source).toContain("AdminStickyNoteRichTextEditor");
     expect(source).toContain("AdminStickyNoteRichText value={note.body}");
@@ -23,7 +23,7 @@ describe("AdminStickyNotes workspace", () => {
     expect(source).toContain("authorNoteColor(note.authorName, note.color)");
     expect(source).toContain("Affiliate wildcard DNS — Hostinger setup");
     expect(source).toContain("Hostinger hPanel → Domains → DNS Zone → cabinetdealz.com");
-    expect(source).toContain("Name: *</span>");
+    expect(source).toContain('{tx("Name: *")}');
     expect(source).toContain("cabinetz-dq7pucbp.manus.space");
     expect(source).toContain("each affiliate retains separate branding and storefront settings");
   });

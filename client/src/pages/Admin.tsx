@@ -66,6 +66,8 @@ import { AnalyticsAdmin } from "@/components/admin/AnalyticsAdmin";
 import FullDatabaseExport from "@/components/admin/FullDatabaseExport";
 import AdminGroupedTabs from "@/components/admin/AdminGroupedTabs";
 import { AdminTabErrorBoundary } from "@/components/admin/AdminTabErrorBoundary";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "approved" || status === "won") return "default";
@@ -75,12 +77,13 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 }
 
 function ProApplications() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: apps, isLoading, error, refetch } = trpc.pros.adminList.useQuery();
   const setStatus = trpc.pros.adminSetStatus.useMutation({
     onSuccess: () => {
       utils.pros.adminList.invalidate();
-      toast.success("Application updated");
+      toast.success(tx("Application updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -96,9 +99,9 @@ function ProApplications() {
   if (error) {
     return (
       <div className="text-center py-12 space-y-3">
-        <p className="text-destructive">Couldn't load applications: {error.message}</p>
+        <p className="text-destructive">{tx("Couldn't load applications:")} {error.message}</p>
         <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Retry
+          {tx("Retry")}
         </Button>
       </div>
     );
@@ -107,11 +110,11 @@ function ProApplications() {
   if (!apps || apps.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        No pro applications yet. Share the{" "}
+        {tx("No pro applications yet. Share the")}{" "}
         <a href="/pro-network" className="text-primary underline">
-          Join Our Pro Network
+          {tx("Join Our Pro Network")}
         </a>{" "}
-        page to start receiving applications.
+        {tx("page to start receiving applications.")}
       </div>
     );
   }
@@ -143,12 +146,12 @@ function ProApplications() {
                   {a.baseZip && (
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5" /> {a.baseZip} ·{" "}
-                      {a.serviceRadiusMiles}mi
+                      {a.serviceRadiusMiles}{tx("mi")}
                     </span>
                   )}
                   {a.insured && (
                     <span className="inline-flex items-center gap-1 text-emerald-600">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Insured
+                      <ShieldCheck className="h-3.5 w-3.5" /> {tx("Insured")}
                     </span>
                   )}
                   {a.website && (
@@ -158,7 +161,7 @@ function ProApplications() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" /> Website
+                      <ExternalLink className="h-3.5 w-3.5" /> {tx("Website")}
                     </a>
                   )}
                 </div>
@@ -170,7 +173,7 @@ function ProApplications() {
                       ) : (
                         <Layers className="h-3 w-3" />
                       )}
-                      {t === "installation" ? "Installation" : "Fabrication"}
+                      {t === "installation" ? tx("Installation") : tx("Fabrication")}
                     </Badge>
                   ))}
                   {(a.materials ?? []).map((m) => (
@@ -181,7 +184,7 @@ function ProApplications() {
                 </div>
                 {a.serviceZips && a.serviceZips.length > 0 && (
                   <div className="text-xs text-muted-foreground">
-                    ZIPs: {a.serviceZips.join(", ")}
+                    {tx("ZIPs:")} {a.serviceZips.join(", ")}
                   </div>
                 )}
                 {a.notes && <p className="text-sm text-muted-foreground pt-1">{a.notes}</p>}
@@ -194,7 +197,7 @@ function ProApplications() {
                   onClick={() => setStatus.mutate({ id: a.id, status: "approved" })}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  Approve
+                  {tx("Approve")}
                 </Button>
                 <Button
                   size="sm"
@@ -202,7 +205,7 @@ function ProApplications() {
                   disabled={a.status === "rejected" || setStatus.isPending}
                   onClick={() => setStatus.mutate({ id: a.id, status: "rejected" })}
                 >
-                  Reject
+                  {tx("Reject")}
                 </Button>
               </div>
             </div>
@@ -214,12 +217,13 @@ function ProApplications() {
 }
 
 function VendorApplications() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: apps, isLoading, error, refetch } = trpc.vendor.adminList.useQuery();
   const setStatus = trpc.vendor.adminSetStatus.useMutation({
     onSuccess: () => {
       utils.vendor.adminList.invalidate();
-      toast.success("Vendor application updated");
+      toast.success(tx("Vendor application updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -235,9 +239,9 @@ function VendorApplications() {
   if (error) {
     return (
       <div className="text-center py-12 space-y-3">
-        <p className="text-destructive">Couldn't load vendor applications: {error.message}</p>
+        <p className="text-destructive">{tx("Couldn't load vendor applications:")} {error.message}</p>
         <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Retry
+          {tx("Retry")}
         </Button>
       </div>
     );
@@ -246,11 +250,11 @@ function VendorApplications() {
   if (!apps || apps.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        No vendor applications yet. Share the{" "}
+        {tx("No vendor applications yet. Share the")}{" "}
         <a href="/become-a-vendor" className="text-primary underline">
-          Become a Vendor
+          {tx("Become a Vendor")}
         </a>{" "}
-        page to start receiving applications.
+        {tx("page to start receiving applications.")}
       </div>
     );
   }
@@ -291,7 +295,7 @@ function VendorApplications() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" /> Website
+                      <ExternalLink className="h-3.5 w-3.5" /> {tx("Website")}
                     </a>
                   )}
                 </div>
@@ -311,19 +315,19 @@ function VendorApplications() {
                       ))}
                   {a.productLines && <Badge variant="secondary">{a.productLines}</Badge>}
                   {a.doorStyleCount != null && (
-                    <Badge variant="outline">{a.doorStyleCount} door styles</Badge>
+                    <Badge variant="outline">{a.doorStyleCount} {tx("door styles")}</Badge>
                   )}
                   {a.leadTimeDays != null && (
-                    <Badge variant="outline">{a.leadTimeDays}-day lead</Badge>
+                    <Badge variant="outline">{a.leadTimeDays}{tx("-day lead")}</Badge>
                   )}
                   {a.offersTradePricing && (
                     <Badge variant="outline" className="gap-1 text-emerald-600">
-                      <DollarSign className="h-3 w-3" /> Trade pricing
+                      <DollarSign className="h-3 w-3" /> {tx("Trade pricing")}
                     </Badge>
                   )}
                   {a.hasCatalogImages && (
                     <Badge variant="outline" className="gap-1">
-                      <Layers className="h-3 w-3" /> Has images/specs
+                      <Layers className="h-3 w-3" /> {tx("Has images/specs")}
                     </Badge>
                   )}
                 </div>
@@ -337,7 +341,7 @@ function VendorApplications() {
                   onClick={() => setStatus.mutate({ id: a.id, status: "approved" })}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  Approve
+                  {tx("Approve")}
                 </Button>
                 <Button
                   size="sm"
@@ -345,7 +349,7 @@ function VendorApplications() {
                   disabled={a.status === "rejected" || setStatus.isPending}
                   onClick={() => setStatus.mutate({ id: a.id, status: "rejected" })}
                 >
-                  Reject
+                  {tx("Reject")}
                 </Button>
               </div>
             </div>
@@ -357,6 +361,7 @@ function VendorApplications() {
 }
 
 function CountertopQuotes() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: quotes, isLoading, error, refetch } = trpc.design.listCountertopQuotes.useQuery();
   const [matchZip, setMatchZip] = useState("");
@@ -365,7 +370,7 @@ function CountertopQuotes() {
   const update = trpc.design.updateCountertopQuote.useMutation({
     onSuccess: () => {
       utils.design.listCountertopQuotes.invalidate();
-      toast.success("Quote updated");
+      toast.success(tx("Quote updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -381,9 +386,9 @@ function CountertopQuotes() {
   if (error) {
     return (
       <div className="text-center py-12 space-y-3">
-        <p className="text-destructive">Couldn't load quotes: {error.message}</p>
+        <p className="text-destructive">{tx("Couldn't load quotes:")} {error.message}</p>
         <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Retry
+          {tx("Retry")}
         </Button>
       </div>
     );
@@ -392,7 +397,7 @@ function CountertopQuotes() {
   if (!quotes || quotes.length === 0) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        No countertop quote requests yet.
+        {tx("No countertop quote requests yet.")}
       </div>
     );
   }
@@ -404,27 +409,27 @@ function CountertopQuotes() {
           <CardContent className="pt-6 space-y-3">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center gap-2">
-                <span className="font-semibold">{q.contactEmail ?? "No email yet"}</span>
+                <span className="font-semibold">{q.contactEmail ?? tx("No email yet")}</span>
                 <Badge variant={statusVariant(q.status)} className="capitalize">
                   {q.status}
                 </Badge>
               </div>
               <div className="text-sm text-muted-foreground">
-                {Number(q.squareFeet).toFixed(1)} sq ft · {Number(q.linearFeet).toFixed(1)} lin ft
-                {q.hasIsland ? " · island" : ""}
-                {q.material ? ` · ${q.material}` : ""}
-                {q.zip ? ` · ZIP ${q.zip}` : ""}
+                {Number(q.squareFeet).toFixed(1)} {tx("sq ft ·")} {Number(q.linearFeet).toFixed(1)} {tx("lin ft")}
+                {q.hasIsland ? tx(" · island") : ""}
+                {q.material ? tx(" · {0}", { "0": q.material }) : ""}
+                {q.zip ? tx(" · ZIP {0}", { "0": q.zip }) : ""}
               </div>
             </div>
 
             {/* Both plans travel with an order-created quote; a standalone form
                 request has no order or saved design until one is linked. */}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span>{q.orderRequestNumber ? `Order ${q.orderRequestNumber}` : "Standalone request"}</span>
+              <span>{q.orderRequestNumber ? tx("Order {0}", { "0": q.orderRequestNumber }) : tx("Standalone request")}</span>
               <span>
                 {q.kitchenDesignId ? (
                   <>
-                    {`3D plan #${q.kitchenDesignId}${q.designName ? ` - ${q.designName}` : ""}`}
+                    {tx("3D plan #{0}{1}", { "0": q.kitchenDesignId, "1": q.designName ? ` - ${q.designName}` : "" })}
                     {q.designerPlan?.planExportUrl ? (
                       <>
                         {" "}
@@ -434,24 +439,24 @@ function CountertopQuotes() {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          open
+                          {tx("open")}
                         </a>
                       </>
                     ) : null}
                   </>
                 ) : (
-                  "No 3D plan linked"
+                  tx("No 3D plan linked")
                 )}
               </span>
               <span className={q.countertopPlan ? undefined : "font-medium text-amber-700"}>
-                {q.countertopPlan ? "Countertop plan attached" : "Countertop plan missing"}
+                {q.countertopPlan ? tx("Countertop plan attached") : tx("Countertop plan missing")}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 type="number"
-                placeholder="Quoted price"
+                placeholder={tx("Quoted price")}
                 className="w-40"
                 defaultValue={q.quotedPrice ? Number(q.quotedPrice) : undefined}
                 id={`qp-${q.id}`}
@@ -465,17 +470,17 @@ function CountertopQuotes() {
                   update.mutate({ id: q.id, status: "quoted", quotedPrice: price });
                 }}
               >
-                Save Quote
+                {tx("Save Quote")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "won" })}>
-                Mark Won
+                {tx("Mark Won")}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "lost" })}>
-                Mark Lost
+                {tx("Mark Lost")}
               </Button>
               <Input
                 type="email"
-                placeholder="Fabricator email"
+                placeholder={tx("Fabricator email")}
                 className="w-56"
                 defaultValue={q.fabricatorEmail ?? undefined}
                 id={`fe-${q.id}`}
@@ -488,7 +493,7 @@ function CountertopQuotes() {
                   update.mutate({ id: q.id, fabricatorEmail: el?.value ?? "" });
                 }}
               >
-                Save fabricator
+                {tx("Save fabricator")}
               </Button>
               <Button
                 size="sm"
@@ -499,14 +504,13 @@ function CountertopQuotes() {
                   setMatchZip(q.zip ?? "");
                 }}
               >
-                <Search className="h-3.5 w-3.5 mr-1" /> Find Pros
+                <Search className="h-3.5 w-3.5 mr-1" /> {tx("Find Pros")}
               </Button>
             </div>
 
             {q.quotedPrice && (
               <div className="text-sm rounded-md bg-muted px-3 py-2">
-                Quoted: <strong>${Number(q.quotedPrice).toLocaleString()}</strong> · Est. platform
-                fee (15%):{" "}
+                {tx("Quoted:")} <strong>${Number(q.quotedPrice).toLocaleString()}</strong> {tx("· Est. platform\n                fee (15%):")}{" "}
                 <strong>
                   ${(Number(q.quotedPrice) * 0.15).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                 </strong>
@@ -524,6 +528,7 @@ function CountertopQuotes() {
 }
 
 function ProMatcher({ zip, onZipChange }: { zip: string; onZipChange: (z: string) => void }) {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState(zip);
   const { data: matches, isFetching } = trpc.pros.matchByArea.useQuery(
     { zip: search, trade: "countertop_fabrication" },
@@ -539,13 +544,13 @@ function ProMatcher({ zip, onZipChange }: { zip: string; onZipChange: (z: string
             setSearch(e.target.value);
             onZipChange(e.target.value);
           }}
-          placeholder="ZIP to match fabricators"
+          placeholder={tx("ZIP to match fabricators")}
           className="w-48"
         />
         {isFetching && <Spinner className="h-4 w-4 text-primary" />}
       </div>
       {search.length >= 3 && matches && matches.length === 0 && (
-        <p className="text-sm text-muted-foreground">No approved fabricators cover this ZIP yet.</p>
+        <p className="text-sm text-muted-foreground">{tx("No approved fabricators cover this ZIP yet.")}</p>
       )}
       {matches && matches.length > 0 && (
         <ul className="space-y-2">
@@ -553,7 +558,7 @@ function ProMatcher({ zip, onZipChange }: { zip: string; onZipChange: (z: string
             <li key={p.id} className="text-sm flex items-center justify-between gap-2">
               <span>
                 <strong>{p.companyName}</strong> — {p.contactName} · {p.email}
-                {p.phone ? ` · ${p.phone}` : ""}
+                {p.phone ? tx(" · {0}", { "0": p.phone }) : ""}
               </span>
               <Badge variant="outline">{p.baseZip ?? "—"}</Badge>
             </li>
@@ -565,6 +570,7 @@ function ProMatcher({ zip, onZipChange }: { zip: string; onZipChange: (z: string
 }
 
 export default function Admin() {
+  const { tx, lang } = useAdminCopy();
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -578,10 +584,10 @@ export default function Admin() {
   if (!user) {
     return (
       <div className="container max-w-md py-20 text-center">
-        <h1 className="font-serif text-2xl font-bold mb-3">Admin Sign In Required</h1>
-        <p className="text-muted-foreground mb-6">Please sign in with an admin account.</p>
+        <h1 className="font-serif text-2xl font-bold mb-3">{tx("Admin Sign In Required")}</h1>
+        <p className="text-muted-foreground mb-6">{tx("Please sign in with an admin account.")}</p>
         <a href={getLoginUrl()}>
-          <Button className="bg-[var(--color-navy)] text-white">Sign In</Button>
+          <Button className="bg-[var(--color-navy)] text-white">{tx("Sign In")}</Button>
         </a>
       </div>
     );
@@ -597,9 +603,9 @@ export default function Admin() {
   if (user.role !== "admin" && !isDesigner && !isSalesRep) {
     return (
       <div className="container max-w-md py-20 text-center">
-        <h1 className="font-serif text-2xl font-bold mb-3">Access Restricted</h1>
+        <h1 className="font-serif text-2xl font-bold mb-3">{tx("Access Restricted")}</h1>
         <p className="text-muted-foreground">
-          This area is for platform administrators only.
+          {tx("This area is for platform administrators only.")}
         </p>
       </div>
     );
@@ -608,20 +614,19 @@ export default function Admin() {
   if (isSalesRep) {
     return (
       <div className="container py-10">
-        <h1 className="font-serif text-3xl font-bold mb-1">Sales Rep Workspace</h1>
+        <h1 className="font-serif text-3xl font-bold mb-1">{tx("Sales Rep Workspace")}</h1>
         <p className="text-muted-foreground mb-8">
-          Work your pipeline in the CRM, review the company Sales Forecast, and build customer kitchens in the 3D Designer. A flat $400
-          commission is recorded automatically each time a deal you own is marked Won.
+          {tx("Work your pipeline in the CRM, review the company Sales Forecast, and build customer kitchens in the 3D Designer. A flat $400\n          commission is recorded automatically each time a deal you own is marked Won.")}
         </p>
         <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") || "crm"}>
           <TabsList>
-            <TabsTrigger value="crm">Sales CRM</TabsTrigger>
-            <TabsTrigger value="sales-forecast">Sales Forecast</TabsTrigger>
-            <TabsTrigger value="commissions">My Commissions</TabsTrigger>
+            <TabsTrigger value="crm">{tx("Sales CRM")}</TabsTrigger>
+            <TabsTrigger value="sales-forecast">{tx("Sales Forecast")}</TabsTrigger>
+            <TabsTrigger value="commissions">{tx("My Commissions")}</TabsTrigger>
           </TabsList>
           <TabsContent value="crm" className="mt-6">
             <AdminTabErrorBoundary tabName="Sales CRM">
-              <CrmBoard lang="en" />
+              <CrmBoard lang={lang === "es" ? "es" : "en"} />
             </AdminTabErrorBoundary>
           </TabsContent>
           <TabsContent value="sales-forecast" className="mt-6">
@@ -638,7 +643,7 @@ export default function Admin() {
         <div className="mt-8">
           <a href="/design">
             <Button className="bg-[var(--color-navy)] text-white gap-2">
-              <UserRound className="h-4 w-4" /> Open 3D Designer
+              <UserRound className="h-4 w-4" /> {tx("Open 3D Designer")}
             </Button>
           </a>
         </div>
@@ -651,27 +656,27 @@ export default function Admin() {
       <div className="container py-10">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-8">
           <div>
-            <h1 className="font-serif text-3xl font-bold mb-1">Designer Workspace</h1>
+            <h1 className="font-serif text-3xl font-bold mb-1">{tx("Designer Workspace")}</h1>
             <p className="text-muted-foreground">
-              Manage your consultation availability, track your leads and deals, and review the company Sales Forecast.
+              {tx("Manage your consultation availability, track your leads and deals, and review the company Sales Forecast.")}
             </p>
           </div>
           <a href={WEBMAIL_URL} target="_blank" rel="noopener noreferrer">
             <Button variant="outline" className="gap-2">
-              <Inbox className="h-4 w-4" /> Email Inbox
+              <Inbox className="h-4 w-4" /> {tx("Email Inbox")}
             </Button>
           </a>
         </div>
         <Tabs defaultValue={new URLSearchParams(window.location.search).get("tab") || "crm"}>
           <TabsList>
-            <TabsTrigger value="crm">Sales CRM</TabsTrigger>
-            <TabsTrigger value="sales-forecast">Sales Forecast</TabsTrigger>
-            <TabsTrigger value="consultations">Consultations</TabsTrigger>
-            <TabsTrigger value="helper">Designer Helper</TabsTrigger>
+            <TabsTrigger value="crm">{tx("Sales CRM")}</TabsTrigger>
+            <TabsTrigger value="sales-forecast">{tx("Sales Forecast")}</TabsTrigger>
+            <TabsTrigger value="consultations">{tx("Consultations")}</TabsTrigger>
+            <TabsTrigger value="helper">{tx("Designer Helper")}</TabsTrigger>
           </TabsList>
           <TabsContent value="crm" className="mt-6">
             <AdminTabErrorBoundary tabName="Sales CRM">
-              <CrmBoard lang="en" />
+              <CrmBoard lang={lang === "es" ? "es" : "en"} />
             </AdminTabErrorBoundary>
           </TabsContent>
           <TabsContent value="sales-forecast" className="mt-6">
@@ -698,9 +703,9 @@ export default function Admin() {
     <div className="container py-10">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-8">
         <div>
-          <h1 className="font-serif text-3xl font-bold mb-1">Admin</h1>
+          <h1 className="font-serif text-3xl font-bold mb-1">{tx("Admin")}</h1>
           <p className="text-muted-foreground">
-            Manage affiliates, review Pro Network applications, and handle countertop quote requests.
+            {tx("Manage affiliates, review Pro Network applications, and handle countertop quote requests.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -710,12 +715,12 @@ export default function Admin() {
             rel="noopener noreferrer"
           >
             <Button variant="outline" className="gap-2">
-              <BarChart3 className="h-4 w-4" /> Analytics Dashboard
+              <BarChart3 className="h-4 w-4" /> {tx("Analytics Dashboard")}
             </Button>
           </a>
           <a href={WEBMAIL_URL} target="_blank" rel="noopener noreferrer">
             <Button variant="outline" className="gap-2">
-              <Inbox className="h-4 w-4" /> Email Inbox
+              <Inbox className="h-4 w-4" /> {tx("Email Inbox")}
             </Button>
           </a>
         </div>

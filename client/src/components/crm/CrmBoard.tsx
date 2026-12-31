@@ -78,6 +78,8 @@ import { CartRemindersPanel } from "@/components/crm/outreach/CartRemindersPanel
 import { SequenceSettingsCard } from "@/components/crm/outreach/SequenceSettingsCard";
 import { OutreachViewButton } from "@/components/crm/outreach/OutreachExplainer";
 import { CustomerActivityLine } from "@/components/crm/CustomerActivityLine";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // Kept as a re-export so existing imports from CrmBoard keep working.
 export { CustomerActivityLine };
@@ -196,6 +198,7 @@ const priorityColor: Record<CrmPriority, string> = {
 };
 
 export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?: Lang; affiliateId?: number; contractorUserId?: number }) {
+  const { tx } = useAdminCopy();
   const t = L(lang);
   const utils = trpc.useUtils();
   const [masterAffiliateFilter, setMasterAffiliateFilter] = useState(MASTER_AFFILIATE_FILTER_ALL);
@@ -346,7 +349,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
       );
       return { prev };
     },
-    onError: (_e, _v, c) => { if (c?.prev) utils.crm.board.setData(undefined, c.prev); toast.error("Couldn't move deal"); },
+    onError: (_e, _v, c) => { if (c?.prev) utils.crm.board.setData(undefined, c.prev); toast.error(tx("Couldn't move deal")); },
     onSettled: () => utils.crm.board.invalidate(),
   });
 
@@ -355,9 +358,9 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
       <div className="rounded-lg border border-border p-8 text-center text-sm text-muted-foreground">
         {error.data?.code === "FORBIDDEN"
           ? (lang === "es"
-              ? "Tu cuenta aún no tiene acceso al CRM."
-              : "Your account doesn't have CRM access yet.")
-          : (lang === "es" ? "No se pudo cargar el CRM." : "Couldn't load the CRM board.")}
+              ? tx("Tu cuenta aún no tiene acceso al CRM.")
+              : tx("Your account doesn't have CRM access yet."))
+          : (lang === "es" ? tx("No se pudo cargar el CRM.") : tx("Couldn't load the CRM board."))}
       </div>
     );
   }
@@ -373,12 +376,12 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
         <div className="flex items-center gap-2">
           {isMasterView && (
             <Select value={masterAffiliateFilter} onValueChange={setMasterAffiliateFilter}>
-              <SelectTrigger className="w-[210px] bg-card" aria-label="Filter deals by affiliate">
-                <SelectValue placeholder="All affiliates" />
+              <SelectTrigger className="w-[210px] bg-card" aria-label={tx("Filter deals by affiliate")}>
+                <SelectValue placeholder={tx("All affiliates")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={MASTER_AFFILIATE_FILTER_ALL}>All affiliates</SelectItem>
-                <SelectItem value="house">Old Guys Cabinetry (house)</SelectItem>
+                <SelectItem value={MASTER_AFFILIATE_FILTER_ALL}>{tx("All affiliates")}</SelectItem>
+                <SelectItem value="house">{tx("Old Guys Cabinetry (house)")}</SelectItem>
                 {affiliateOptions.map(([id, affiliate]) => (
                   <SelectItem key={id} value={id}>{affiliate.storeName}</SelectItem>
                 ))}
@@ -386,13 +389,13 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
             </Select>
           )}
           <Select value={helpFilter} onValueChange={(value) => setHelpFilter(value as CrmHelpFilter)}>
-            <SelectTrigger className="w-[210px] bg-card" aria-label="Filter deals by help type">
-              <SelectValue placeholder="All help requests" />
+            <SelectTrigger className="w-[210px] bg-card" aria-label={tx("Filter deals by help type")}>
+              <SelectValue placeholder={tx("All help requests")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All help requests</SelectItem>
-              <SelectItem value="design">Needs Design Help</SelectItem>
-              <SelectItem value="shipping">Needs Shipping Cost Help</SelectItem>
+              <SelectItem value="all">{tx("All help requests")}</SelectItem>
+              <SelectItem value="design">{tx("Needs Design Help")}</SelectItem>
+              <SelectItem value="shipping">{tx("Needs Shipping Cost Help")}</SelectItem>
             </SelectContent>
           </Select>
           <ImportLeadsDialog lang={lang} affiliateId={scopedAffiliateId} />
@@ -416,34 +419,34 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
             onClick={() => setCrmView(view)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${crmView === view ? "bg-[#1a2b4a] text-white" : "bg-white text-[#1a2b4a] border border-slate-200"}`}
           >
-            {view === "board" ? "Board" : view === "table" ? "Table" : view === "email" ? "Email" : view === "cabinetShops" ? `Cabinet Shops (${cabinetShopDeals.length})` : view === "fabricators" ? `Fabricators (${fabricatorDeals.length})` : `Distributors (${distributorDeals.length})`}
+            {view === "board" ? tx("Board") : view === "table" ? tx("Table") : view === "email" ? tx("Email") : view === "cabinetShops" ? tx("Cabinet Shops ({0})", { "0": cabinetShopDeals.length }) : view === "fabricators" ? tx("Fabricators ({0})", { "0": fabricatorDeals.length }) : tx("Distributors ({0})", { "0": distributorDeals.length })}
           </button>
         ))}
         {isMasterView && <CabinetShopUploadDialog />}
         {fabricatorsViewOpen && (
           <Select value={fabricatorState} onValueChange={(state) => setFabricatorStatePref(state)}>
-            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label="Filter fabricators by state"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label={tx("Filter fabricators by state")}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All states ({fabricatorDeals.length})</SelectItem>
+              <SelectItem value="all">{tx("All states (")}{fabricatorDeals.length})</SelectItem>
               {fabricatorStates.map(({ state, count }) => (
-                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? "State unknown"} ({count})</SelectItem>
+                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? tx("State unknown")} ({count})</SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
         {cabinetShopsViewOpen && (
           <Select value={cabinetShopState} onValueChange={(state) => updateCabinetShopPrefs({ state })}>
-            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label="Filter cabinet shops by state"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label={tx("Filter cabinet shops by state")}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All states ({cabinetShopDeals.length})</SelectItem>
+              <SelectItem value="all">{tx("All states (")}{cabinetShopDeals.length})</SelectItem>
               {cabinetShopStates.map(({ state, count }) => (
-                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? "State unknown"} ({count})</SelectItem>
+                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? tx("State unknown")} ({count})</SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
         {cabinetShopsViewOpen && (
-          <div className="inline-flex overflow-hidden rounded-full border border-slate-200 bg-white text-sm" role="group" aria-label="Cabinet shops layout">
+          <div className="inline-flex overflow-hidden rounded-full border border-slate-200 bg-white text-sm" role="group" aria-label={tx("Cabinet shops layout")}>
             {(["list", "board"] as const).map((layout) => (
               <button
                 key={layout}
@@ -452,35 +455,35 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
                 onClick={() => updateCabinetShopPrefs({ layout })}
                 className={`px-3 py-1 font-medium ${cabinetShopPrefs.layout === layout ? "bg-[#1a2b4a] text-white" : "text-[#1a2b4a]"}`}
               >
-                {layout === "list" ? "Follow-up list" : "Board"}
+                {layout === "list" ? tx("Follow-up list") : tx("Board")}
               </button>
             ))}
           </div>
         )}
-        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={lang === "es" ? "Buscar" : "Search deals"} aria-label="Search deals" className="h-9 max-w-xs bg-white" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={lang === "es" ? tx("Buscar") : tx("Search deals")} aria-label={tx("Search deals")} className="h-9 max-w-xs bg-white" />
         <Select value={stageFilter} onValueChange={(value) => setStageFilter(value as typeof stageFilter)}>
-          <SelectTrigger className="h-9 w-[140px] bg-white" aria-label="Filter by stage"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-[140px] bg-white" aria-label={tx("Filter by stage")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All stages</SelectItem>
+            <SelectItem value="all">{tx("All stages")}</SelectItem>
             {CRM_STAGES.map((stage) => <SelectItem key={stage} value={stage}>{stageLabelOverrides?.[stage] ?? CRM_STAGE_LABELS[stage][lang]}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={priorityFilter} onValueChange={(value) => setPriorityFilter(value as typeof priorityFilter)}>
-          <SelectTrigger className="h-9 w-[130px] bg-white" aria-label="Filter by priority"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-[130px] bg-white" aria-label={tx("Filter by priority")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All priorities</SelectItem>
+            <SelectItem value="all">{tx("All priorities")}</SelectItem>
             {CRM_PRIORITIES.map((priority) => <SelectItem key={priority} value={priority}>{CRM_PRIORITY_LABELS[priority][lang]}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={dueFilter} onValueChange={(value) => setDueFilter(value as typeof dueFilter)}>
-          <SelectTrigger className="h-9 w-[130px] bg-white" aria-label="Filter by due date"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 w-[130px] bg-white" aria-label={tx("Filter by due date")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Any due date</SelectItem>
-            <SelectItem value="today">Due today</SelectItem>
-            <SelectItem value="overdue">Overdue</SelectItem>
+            <SelectItem value="all">{tx("Any due date")}</SelectItem>
+            <SelectItem value="today">{tx("Due today")}</SelectItem>
+            <SelectItem value="overdue">{tx("Overdue")}</SelectItem>
           </SelectContent>
         </Select>
-        <Input value={savedViewName} onChange={(event) => setSavedViewName(event.target.value)} placeholder="Save view as" aria-label="Saved view name" className="h-9 w-36 bg-white" />
+        <Input value={savedViewName} onChange={(event) => setSavedViewName(event.target.value)} placeholder={tx("Save view as")} aria-label={tx("Saved view name")} className="h-9 w-36 bg-white" />
         <Button type="button" variant="outline" className="h-9" onClick={() => {
           const name = savedViewName.trim();
           if (!name) return;
@@ -488,7 +491,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
           setSavedViews(next);
           localStorage.setItem(savedViewKey, JSON.stringify(next));
           setSavedViewName("");
-        }}>Save view</Button>
+        }}>{tx("Save view")}</Button>
         {savedViews.length > 0 && (
           <Select onValueChange={(name) => {
             const saved = savedViews.find((view) => view.name === name);
@@ -499,7 +502,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
             setDueFilter(saved.filters.due);
             if (saved.filters.affiliate === "house") setMasterAffiliateFilter("house");
           }}>
-            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label="Saved views"><SelectValue placeholder="Saved views" /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label={tx("Saved views")}><SelectValue placeholder={tx("Saved views")} /></SelectTrigger>
             <SelectContent>
               {savedViews.map((view) => <SelectItem key={view.name} value={view.name}>{view.name}</SelectItem>)}
             </SelectContent>
@@ -585,6 +588,7 @@ function StatChip({ icon, label, value }: { icon: React.ReactNode; label: string
 }
 
 function DealCard({ deal, lang, onOpen, affiliateName, affiliateBrand, summary }: { deal: DealRow; lang: Lang; onOpen: () => void; affiliateName?: string; affiliateBrand?: CrmAffiliateBrand; summary?: CustomerSummary }) {
+  const { tx } = useAdminCopy();
   const brandColor = affiliateCardColor(affiliateBrand);
   const website = crmDealWebsite(deal.notes);
   return (
@@ -597,9 +601,9 @@ function DealCard({ deal, lang, onOpen, affiliateName, affiliateBrand, summary }
     >
       <div className="flex items-start justify-between gap-2 mb-1.5">
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-foreground leading-snug">{deal.contactName || deal.company || "Unnamed customer"}</div>
+          <div className="text-sm font-semibold text-foreground leading-snug">{deal.contactName || deal.company || tx("Unnamed customer")}</div>
           {/* The number staff type into the quick lookup when this customer calls. */}
-          <div className="text-[10px] text-muted-foreground" data-testid="crm-customer-number">Customer #{deal.id}</div>
+          <div className="text-[10px] text-muted-foreground" data-testid="crm-customer-number">{tx("Customer #")}{deal.id}</div>
           <div className="mt-1 text-xs text-foreground leading-snug">{deal.title}</div>
         </div>
         <span className={`shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded ${priorityColor[deal.priority]}`}>
@@ -608,7 +612,7 @@ function DealCard({ deal, lang, onOpen, affiliateName, affiliateBrand, summary }
       </div>
       {crmDueState(deal.nextFollowUpAt) !== "none" && (
         <div className={`mb-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${crmDueState(deal.nextFollowUpAt) === "overdue" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>
-          {crmDueState(deal.nextFollowUpAt) === "overdue" ? "Overdue" : "Due today"}
+          {crmDueState(deal.nextFollowUpAt) === "overdue" ? tx("Overdue") : tx("Due today")}
         </div>
       )}
       {affiliateName && (
@@ -618,27 +622,27 @@ function DealCard({ deal, lang, onOpen, affiliateName, affiliateBrand, summary }
         </div>
       )}
       {deal.needsHelpClosing && (
-        <div className="text-[10px] font-medium text-red-600 bg-red-50 rounded px-1.5 py-0.5 inline-block mb-1">Needs Help Closing</div>
+        <div className="text-[10px] font-medium text-red-600 bg-red-50 rounded px-1.5 py-0.5 inline-block mb-1">{tx("Needs Help Closing")}</div>
       )}
       {deal.needsHelpDesigning && (
-        <div className="text-[10px] font-medium text-indigo-700 bg-indigo-50 rounded px-1.5 py-0.5 inline-block mb-1">Needs Help Designing</div>
+        <div className="text-[10px] font-medium text-indigo-700 bg-indigo-50 rounded px-1.5 py-0.5 inline-block mb-1">{tx("Needs Help Designing")}</div>
       )}
       {deal.needsHelpShipping && (
-        <div className="text-[10px] font-medium text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 inline-block mb-1">Needs Help Shipping Costs</div>
+        <div className="text-[10px] font-medium text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 inline-block mb-1">{tx("Needs Help Shipping Costs")}</div>
       )}
       {(deal.imageGeneratedCount ?? 0) > 0 && (
         <div className="text-[10px] font-medium text-emerald-800 bg-emerald-50 rounded px-1.5 py-0.5 inline-block mb-1" data-testid="crm-image-generated">
-          Image generated · {deal.imageGeneratedCount}
-          {deal.lastImageGeneratedAt ? ` · ${new Date(deal.lastImageGeneratedAt).toLocaleString()}` : ""}
+          {tx("Image generated ·")} {deal.imageGeneratedCount}
+          {deal.lastImageGeneratedAt ? tx(" · {0}", { "0": new Date(deal.lastImageGeneratedAt).toLocaleString() }) : ""}
         </div>
       )}
       {deal.saleRefundedAt && (
         <div className="text-[10px] font-medium text-red-700 bg-red-50 rounded px-1.5 py-0.5 inline-block mb-1" data-testid="crm-sale-refunded">
-          Refunded · sale kept
+          {tx("Refunded · sale kept")}
         </div>
       )}
       {deal.source === "verified_plan_image_request" && (
-        <div className="text-[10px] font-medium text-sky-800 bg-sky-50 rounded px-1.5 py-0.5 inline-flex items-center gap-1 mb-1"><Image className="h-3 w-3" />Manual AI image review</div>
+        <div className="text-[10px] font-medium text-sky-800 bg-sky-50 rounded px-1.5 py-0.5 inline-flex items-center gap-1 mb-1"><Image className="h-3 w-3" />{tx("Manual AI image review")}</div>
       )}
       {deal.company && deal.company !== deal.contactName && (
         <div className="flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="h-3 w-3" />{deal.company}</div>
@@ -685,6 +689,7 @@ function DealCard({ deal, lang, onOpen, affiliateName, affiliateBrand, summary }
 
 // ─── New deal dialog ────────────────────────────────────────────────────────
 function NewDealDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
@@ -699,7 +704,7 @@ function NewDealDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: number
       setOpen(false);
       setForm({ title: "", contactName: "", contactEmail: "", contactPhone: "", company: "", location: "", estimatedValue: "", priority: "medium", language: lang, notes: "" });
     },
-    onError: () => toast.error("Couldn't create deal"),
+    onError: () => toast.error(tx("Couldn't create deal")),
   });
   function submit() {
     if (!form.title.trim()) { toast.error(lang === "es" ? "El título es obligatorio" : "Title is required"); return; }
@@ -725,17 +730,17 @@ function NewDealDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: number
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>{L(lang).newDeal}</DialogTitle></DialogHeader>
         <div className="grid gap-3">
-          <Field label={lang === "es" ? "Título" : "Title"}>
-            <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={lang === "es" ? "Remodelación de cocina — J. Rivera" : "Kitchen remodel — J. Rivera"} />
+          <Field label={lang === "es" ? tx("Título") : tx("Title")}>
+            <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={lang === "es" ? tx("Remodelación de cocina — J. Rivera") : tx("Kitchen remodel — J. Rivera")} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={lang === "es" ? "Contacto" : "Contact"}><Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} /></Field>
-            <Field label={lang === "es" ? "Empresa" : "Company"}><Input value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} /></Field>
-            <Field label="Email"><Input value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></Field>
-            <Field label={lang === "es" ? "Teléfono" : "Phone"}><Input value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} /></Field>
-            <Field label={lang === "es" ? "Ubicación / ZIP" : "Location / ZIP"}><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></Field>
-            <Field label={lang === "es" ? "Valor estimado" : "Estimated value"}><Input type="number" value={form.estimatedValue} onChange={(e) => setForm({ ...form, estimatedValue: e.target.value })} /></Field>
-            <Field label={lang === "es" ? "Prioridad" : "Priority"}>
+            <Field label={lang === "es" ? tx("Contacto") : tx("Contact")}><Input value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} /></Field>
+            <Field label={lang === "es" ? tx("Empresa") : tx("Company")}><Input value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} /></Field>
+            <Field label={tx("Email")}><Input value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} /></Field>
+            <Field label={lang === "es" ? tx("Teléfono") : tx("Phone")}><Input value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} /></Field>
+            <Field label={lang === "es" ? tx("Ubicación / ZIP") : tx("Location / ZIP")}><Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></Field>
+            <Field label={lang === "es" ? tx("Valor estimado") : tx("Estimated value")}><Input type="number" value={form.estimatedValue} onChange={(e) => setForm({ ...form, estimatedValue: e.target.value })} /></Field>
+            <Field label={lang === "es" ? tx("Prioridad") : tx("Priority")}>
               <Select value={form.priority} onValueChange={(v) => setForm({ ...form, priority: v as CrmPriority })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -743,21 +748,21 @@ function NewDealDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: number
                 </SelectContent>
               </Select>
             </Field>
-            <Field label={lang === "es" ? "Idioma del cliente" : "Customer language"}>
+            <Field label={lang === "es" ? tx("Idioma del cliente") : tx("Customer language")}>
               <Select value={form.language} onValueChange={(v) => setForm({ ...form, language: v as Lang })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="en">English</SelectItem>
-                  <SelectItem value="es">Español</SelectItem>
+                  <SelectItem value="en">{tx("English")}</SelectItem>
+                  <SelectItem value="es">{tx("Español")}</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
           </div>
-          <Field label={lang === "es" ? "Notas" : "Notes"}><Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+          <Field label={lang === "es" ? tx("Notas") : tx("Notes")}><Textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
         </div>
         <DialogFooter>
           <Button onClick={submit} disabled={create.isPending} className="bg-[var(--color-navy,#1a2b4a)] text-white">
-            {create.isPending ? "…" : (lang === "es" ? "Crear" : "Create")}
+            {create.isPending ? "…" : (lang === "es" ? tx("Crear") : tx("Create"))}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -775,6 +780,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function CustomerListImportDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<CrmCustomerImportRow[]>([]);
@@ -785,7 +791,7 @@ function CustomerListImportDialog({ lang, affiliateId }: { lang: Lang; affiliate
   const importList = trpc.crm.importCustomerList.useMutation({
     onSuccess: ({ imported, skipped }) => {
       setReport({ imported, skipped: [...preflightSkipped, ...skipped] });
-      toast.success(`${imported} customer${imported === 1 ? "" : "s"} added.`);
+      toast.success(tx("{0} customer{1} added.", { "0": imported, "1": imported === 1 ? "" : "s" }));
       utils.crm.board.invalidate();
     },
     onError: (error) => toast.error(error.message || "Couldn't import the customer list"),
@@ -804,11 +810,11 @@ function CustomerListImportDialog({ lang, affiliateId }: { lang: Lang; affiliate
       window.setTimeout(() => {
         const parsed = parseCrmCustomerListCsv(String(reader.result ?? ""));
         setRows(parsed.rows); setPreflightSkipped(parsed.skipped); setProgress({ value: 100, label: "Preview ready." });
-        if (!parsed.rows.length) toast.error("No valid rows found. Include Name plus Email or Phone columns.");
+        if (!parsed.rows.length) toast.error(tx("No valid rows found. Include Name plus Email or Phone columns."));
         window.setTimeout(() => setProgress(null), 700);
       }, 0);
     };
-    reader.onerror = () => { setProgress(null); toast.error("Could not read that customer list."); };
+    reader.onerror = () => { setProgress(null); toast.error(tx("Could not read that customer list.")); };
     reader.readAsText(file);
   };
   const downloadTemplate = () => {
@@ -823,29 +829,29 @@ function CustomerListImportDialog({ lang, affiliateId }: { lang: Lang; affiliate
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="outline" className="bg-card"><Upload className="h-4 w-4 mr-1" />Customer list</Button></DialogTrigger>
+      <DialogTrigger asChild><Button variant="outline" className="bg-card"><Upload className="h-4 w-4 mr-1" />{tx("Customer list")}</Button></DialogTrigger>
       <DialogContent className="max-w-2xl">
-        <DialogHeader><DialogTitle>Import customer list</DialogTitle></DialogHeader>
-        <div className="flex flex-wrap items-start justify-between gap-2"><p className="text-sm text-muted-foreground">Upload a CSV exported from Excel, Google Sheets, or another CRM. Supported columns: Name, Email, Phone, Company, City/ZIP, and Notes. The original file stays on your device; only previewed customer records are sent.</p><Button type="button" size="sm" variant="outline" onClick={downloadTemplate}><Download className="h-3.5 w-3.5 mr-1" />Download sample CSV</Button></div>
+        <DialogHeader><DialogTitle>{tx("Import customer list")}</DialogTitle></DialogHeader>
+        <div className="flex flex-wrap items-start justify-between gap-2"><p className="text-sm text-muted-foreground">{tx("Upload a CSV exported from Excel, Google Sheets, or another CRM. Supported columns: Name, Email, Phone, Company, City/ZIP, and Notes. The original file stays on your device; only previewed customer records are sent.")}</p><Button type="button" size="sm" variant="outline" onClick={downloadTemplate}><Download className="h-3.5 w-3.5 mr-1" />{tx("Download sample CSV")}</Button></div>
         <Input type="file" accept=".csv,text/csv" onChange={(event) => readFile(event.target.files?.[0])} />
         {progress && <div className="space-y-1.5" aria-live="polite">
           <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{progress.label}</span><span>{progress.value}%</span></div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Customer list upload and parsing progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.value}>
+          <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={tx("Customer list upload and parsing progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.value}>
             <div className="h-full rounded-full bg-[var(--color-gold,#d4a64a)] transition-[width] duration-200 ease-out" style={{ width: `${progress.value}%` }} />
           </div>
         </div>}
-        {fileName && <p className="text-xs text-muted-foreground">{fileName}: {rows.length} ready{preflightSkipped.length ? ` · ${preflightSkipped.length} row${preflightSkipped.length === 1 ? "" : "s"} skipped before import` : ""}</p>}
+        {fileName && <p className="text-xs text-muted-foreground">{fileName}: {rows.length} {tx("ready")}{preflightSkipped.length ? tx(" · {0} row{1} skipped before import", { "0": preflightSkipped.length, "1": preflightSkipped.length === 1 ? "" : "s" }) : ""}</p>}
         {rows.length > 0 && <div className="max-h-56 overflow-auto rounded border border-border">
-          <table className="w-full text-sm"><thead className="sticky top-0 bg-muted text-left"><tr><th className="p-2">Customer</th><th className="p-2">Email / phone</th><th className="p-2">Company</th></tr></thead>
+          <table className="w-full text-sm"><thead className="sticky top-0 bg-muted text-left"><tr><th className="p-2">{tx("Customer")}</th><th className="p-2">{tx("Email / phone")}</th><th className="p-2">{tx("Company")}</th></tr></thead>
             <tbody>{rows.slice(0, 100).map((row, index) => <tr key={`${row.contactEmail ?? row.contactPhone}-${index}`} className="border-t border-border"><td className="p-2">{row.contactName}</td><td className="p-2">{row.contactEmail ?? row.contactPhone}</td><td className="p-2">{row.company ?? "—"}</td></tr>)}</tbody>
           </table>
         </div>}
         {report && <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2" role="status">
-          <p className="font-semibold text-sm">Import report</p>
-          <p className="text-sm"><strong>{report.imported}</strong> customer{report.imported === 1 ? "" : "s"} imported. <strong>{report.skipped.length}</strong> skipped.</p>
-          {report.skipped.length > 0 ? <ul className="max-h-32 overflow-auto space-y-1 text-xs text-muted-foreground">{report.skipped.map((row, index) => <li key={`${row.rowNumber}-${index}`}><strong className="text-foreground">Row {row.rowNumber}: {row.contactName}</strong> — {row.reason}</li>)}</ul> : <p className="text-xs text-muted-foreground">No rows were skipped.</p>}
+          <p className="font-semibold text-sm">{tx("Import report")}</p>
+          <p className="text-sm"><strong>{report.imported}</strong> {tx("customer")}{report.imported === 1 ? "" : tx("s")} imported. <strong>{report.skipped.length}</strong> skipped.</p>
+          {report.skipped.length > 0 ? <ul className="max-h-32 overflow-auto space-y-1 text-xs text-muted-foreground">{report.skipped.map((row, index) => <li key={`${row.rowNumber}-${index}`}><strong className="text-foreground">{tx("Row")} {row.rowNumber}: {row.contactName}</strong> — {row.reason}</li>)}</ul> : <p className="text-xs text-muted-foreground">{tx("No rows were skipped.")}</p>}
         </div>}
-        <DialogFooter>{report ? <Button onClick={() => { setOpen(false); setRows([]); setPreflightSkipped([]); setFileName(""); setReport(null); }}>Close</Button> : <Button disabled={!rows.length || importList.isPending} onClick={() => importList.mutate({ rows, ...(affiliateId != null ? { affiliateId } : {}) })} className="bg-[var(--color-navy,#1a2b4a)] text-white">{importList.isPending ? "Importing…" : `Import ${rows.length || ""} customer${rows.length === 1 ? "" : "s"}`}</Button>}</DialogFooter>
+        <DialogFooter>{report ? <Button onClick={() => { setOpen(false); setRows([]); setPreflightSkipped([]); setFileName(""); setReport(null); }}>{tx("Close")}</Button> : <Button disabled={!rows.length || importList.isPending} onClick={() => importList.mutate({ rows, ...(affiliateId != null ? { affiliateId } : {}) })} className="bg-[var(--color-navy,#1a2b4a)] text-white">{importList.isPending ? tx("Importing…") : tx("Import {0} customer{1}", { "0": rows.length || "", "1": rows.length === 1 ? "" : "s" })}</Button>}</DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -853,6 +859,7 @@ function CustomerListImportDialog({ lang, affiliateId }: { lang: Lang; affiliate
 
 // ─── Import leads dialog ──────────────────────────────────────────────────────
 function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const leadScope = crmBoardQueryInput(affiliateId);
@@ -863,7 +870,7 @@ function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: nu
       utils.crm.board.invalidate();
       utils.crm.importableLeads.invalidate();
     },
-    onError: () => toast.error("Couldn't import lead"),
+    onError: () => toast.error(tx("Couldn't import lead")),
   });
   const reqs = data?.orderRequests ?? [];
   const apps = data?.proApplications ?? [];
@@ -879,13 +886,13 @@ function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: nu
           <Skeleton className="h-32" />
         ) : nothing ? (
           <p className="text-sm text-muted-foreground py-6 text-center">
-            {lang === "es" ? "No hay prospectos nuevos para importar." : "No new leads to import."}
+            {lang === "es" ? tx("No hay prospectos nuevos para importar.") : tx("No new leads to import.")}
           </p>
         ) : (
           <div className="space-y-4 max-h-[60vh] overflow-y-auto">
             {reqs.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-2">{lang === "es" ? "Solicitudes de pedido" : "Order requests"}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{lang === "es" ? tx("Solicitudes de pedido") : tx("Order requests")}</p>
                 <div className="space-y-2">
                   {reqs.map((r: { id: number; requestNumber: string; originatorName: string | null; totalAmount: string | null }) => (
                     <div key={r.id} className="flex items-center justify-between rounded border border-border p-2">
@@ -894,7 +901,7 @@ function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: nu
                         <div className="text-xs text-muted-foreground">{r.originatorName ?? "—"} · {money(r.totalAmount)}</div>
                       </div>
                       <Button size="sm" variant="outline" disabled={importLead.isPending} onClick={() => importLead.mutate({ type: "order_request", id: r.id, ...leadScope })}>
-                        {lang === "es" ? "Importar" : "Import"}
+                        {lang === "es" ? tx("Importar") : tx("Import")}
                       </Button>
                     </div>
                   ))}
@@ -903,7 +910,7 @@ function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: nu
             )}
             {apps.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-2">{lang === "es" ? "Solicitudes de profesionales" : "Pro applications"}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{lang === "es" ? tx("Solicitudes de profesionales") : tx("Pro applications")}</p>
                 <div className="space-y-2">
                   {apps.map((a: { id: number; companyName: string; contactName: string }) => (
                     <div key={a.id} className="flex items-center justify-between rounded border border-border p-2">
@@ -912,7 +919,7 @@ function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: nu
                         <div className="text-xs text-muted-foreground">{a.contactName}</div>
                       </div>
                       <Button size="sm" variant="outline" disabled={importLead.isPending} onClick={() => importLead.mutate({ type: "pro_application", id: a.id, ...leadScope })}>
-                        {lang === "es" ? "Importar" : "Import"}
+                        {lang === "es" ? tx("Importar") : tx("Import")}
                       </Button>
                     </div>
                   ))}
@@ -928,12 +935,13 @@ function ImportLeadsDialog({ lang, affiliateId }: { lang: Lang; affiliateId?: nu
 
 // ─── Deal detail drawer ───────────────────────────────────────────────────────
 function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: number | null; lang: Lang; summary?: CustomerSummary; onClose: () => void; onCompose?: (prefill: EmailPrefill) => void }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data } = trpc.crm.deal.useQuery({ id: dealId! }, { enabled: dealId != null });
   const [note, setNote] = useState("");
   const addActivity = trpc.crm.addActivity.useMutation({
     onSuccess: () => { setNote(""); utils.crm.deal.invalidate({ id: dealId! }); utils.crm.board.invalidate(); },
-    onError: () => toast.error("Couldn't add note"),
+    onError: () => toast.error(tx("Couldn't add note")),
   });
   const updateStage = trpc.crm.moveStage.useMutation({
     onSuccess: () => { utils.crm.deal.invalidate({ id: dealId! }); utils.crm.board.invalidate(); },
@@ -980,7 +988,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
   const customerDesigns = useCrmCustomerDesigns(deal?.id ?? null);
   const linkedCustomerDesigns = customerDesigns.designs;
   const savePackage = trpc.priceShop.saveDesignAsPackage.useMutation({
-    onSuccess: () => toast.success("Kitchen package saved as a copy."),
+    onSuccess: () => toast.success(tx("Kitchen package saved as a copy.")),
     onError: (error) => toast.error(error.message),
   });
   const activities = (data?.activities ?? []) as { id: number; kind: string; body: string; createdAt: string | Date }[];
@@ -1020,7 +1028,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                   <dd className="font-medium" title={designSavedTitle(deal.lastDesignSavedAt)}>{formatDesignSavedDate(deal.lastDesignSavedAt, lang)}</dd>
                 </div>
               </dl>
-              <CustomerGeneratedImages customerId={deal.id} customerKind="crm" title="Generated images" />
+              <CustomerGeneratedImages customerId={deal.id} customerKind="crm" title={tx("Generated images")} />
               <Button type="button" variant="outline" onClick={() => onCompose?.({
                 dealId: deal.id,
                 to: homeownerEmail,
@@ -1030,7 +1038,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                 stage: deal.stage,
                 designLink: linkedDesigns[0]?.designUrl ?? "",
                 quoteLink: linkedDesigns[0]?.designUrl ?? "",
-              })}>Compose email</Button>
+              })}>{tx("Compose email")}</Button>
               <div className="flex items-center gap-2">
                 <Select value={deal.stage} onValueChange={(v) => updateStage.mutate({ id: deal.id, stage: v as CrmStage })}>
                   <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
@@ -1039,7 +1047,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                   </SelectContent>
                 </Select>
                 <span className={`text-xs font-medium px-2 py-1 rounded ${priorityColor[deal.priority]}`}>{CRM_PRIORITY_LABELS[deal.priority][lang]}</span>
-                {deal.language === "es" && <Badge variant="outline"><Languages className="h-3 w-3 mr-1" />ES</Badge>}
+                {deal.language === "es" && <Badge variant="outline"><Languages className="h-3 w-3 mr-1" />{tx("ES")}</Badge>}
               </div>
 
               <div className="rounded-lg border border-border p-3 space-y-1.5 text-sm">
@@ -1060,10 +1068,10 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                 <div className="flex items-center gap-2 font-semibold pt-1"><CircleDollarSign className="h-3.5 w-3.5 text-muted-foreground" />{money(deal.estimatedValue)}</div>
                 {(deal.designValue != null || deal.shippingQuote != null) && (
                   <div className="rounded-md bg-muted/40 p-2 text-xs space-y-0.5" data-testid="crm-design-pricing">
-                    <div className="flex justify-between"><span>{lang === "es" ? "Precio del diseño" : "Kitchen design price"}</span><span className="font-semibold">{money(deal.designValue ?? null)}</span></div>
-                    <div className="flex justify-between"><span>{lang === "es" ? "Envío" : "Shipping"}</span><span className="font-semibold">{deal.shippingQuote != null ? money(deal.shippingQuote) : (lang === "es" ? "Pendiente" : "Pending")}</span></div>
-                    <div className="flex justify-between border-t border-border pt-0.5"><span>{lang === "es" ? "Total" : "Total"}</span><span className="font-semibold">{money(deal.estimatedValue)}</span></div>
-                    {deal.designSyncedAt && <div className="text-[11px] text-muted-foreground">{lang === "es" ? "Guardado" : "Saved"} {new Date(deal.designSyncedAt).toLocaleDateString()}</div>}
+                    <div className="flex justify-between"><span>{lang === "es" ? tx("Precio del diseño") : tx("Kitchen design price")}</span><span className="font-semibold">{money(deal.designValue ?? null)}</span></div>
+                    <div className="flex justify-between"><span>{lang === "es" ? tx("Envío") : tx("Shipping")}</span><span className="font-semibold">{deal.shippingQuote != null ? money(deal.shippingQuote) : (lang === "es" ? tx("Pendiente") : tx("Pending"))}</span></div>
+                    <div className="flex justify-between border-t border-border pt-0.5"><span>{lang === "es" ? tx("Total") : tx("Total")}</span><span className="font-semibold">{money(deal.estimatedValue)}</span></div>
+                    {deal.designSyncedAt && <div className="text-[11px] text-muted-foreground">{lang === "es" ? tx("Guardado") : tx("Saved")} {new Date(deal.designSyncedAt).toLocaleDateString()}</div>}
                   </div>
                 )}
                 {deal.shippingAddress && (
@@ -1071,7 +1079,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                     <MapPin className="h-3.5 w-3.5 mt-0.5 text-muted-foreground" />
                     <span>{deal.shippingAddress}{" "}
                       <Badge variant="outline" className={deal.shippingAddressVerified ? "border-emerald-500 text-emerald-700" : "border-amber-500 text-amber-700"}>
-                        {deal.shippingAddressVerified ? (lang === "es" ? "Dirección verificada" : "Address verified") : (lang === "es" ? "Sin verificar" : "Not verified")}
+                        {deal.shippingAddressVerified ? (lang === "es" ? tx("Dirección verificada") : tx("Address verified")) : (lang === "es" ? tx("Sin verificar") : tx("Not verified"))}
                       </Badge>
                     </span>
                   </div>
@@ -1081,7 +1089,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
               </div>
               <div className="rounded-lg border border-border p-3 space-y-2">
                 <p className="text-xs font-semibold text-muted-foreground">
-                  {lang === "es" ? "Diseños guardados de este cliente" : "This customer's saved designs"}
+                  {lang === "es" ? tx("Diseños guardados de este cliente") : tx("This customer's saved designs")}
                 </p>
                 <CustomerLinkedDesigns
                   designs={linkedCustomerDesigns.map((design) => ({
@@ -1119,16 +1127,16 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                           className="text-xs text-primary underline"
                           onClick={() => savePackage.mutate({ designId: design.id, name: design.name })}
                         >
-                          {lang === "es" ? "Guardar como paquete" : "Save as Kitchen Package"}
+                          {lang === "es" ? tx("Guardar como paquete") : tx("Save as Kitchen Package")}
                         </button>
                         {link?.linkKind === "deal" && link.linkId != null ? (
                           <button
                             type="button"
                             className="text-xs text-muted-foreground hover:text-red-600"
                             onClick={() => unlinkDesign.mutate({ dealId: deal!.id, linkId: link.linkId! })}
-                            aria-label={`Unlink ${design.name}`}
+                            aria-label={tx("Unlink {0}", { "0": design.name })}
                           >
-                            {lang === "es" ? "Desvincular" : "Unlink"}
+                            {lang === "es" ? tx("Desvincular") : tx("Unlink")}
                           </button>
                         ) : null}
                       </>
@@ -1138,7 +1146,7 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                 {customerDetail.data ? (
                   <>
                     {(customerDetail.data.customer.quotes ?? []).map((quote) => (
-                      <p key={quote.id} className="text-xs">{quote.number ?? `Quote ${quote.id}`} · {quote.status}{quote.total != null ? ` · $${quote.total}` : ""}</p>
+                      <p key={quote.id} className="text-xs">{quote.number ?? tx("Quote {0}", { "0": quote.id })} · {quote.status}{quote.total != null ? tx(" · ${0}", { "0": quote.total }) : ""}</p>
                     ))}
                     {(customerDetail.data.projects ?? []).map((project) => (
                       <p key={project.id} className="text-xs">{project.name} · {project.status}</p>
@@ -1149,30 +1157,30 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
 
               {linkedDesigns[0] && (
                 <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                  <p className="text-xs font-semibold text-muted-foreground mb-1">{lang === "es" ? "Diseñador / diseño guardado" : "Designer / saved design"}</p>
+                  <p className="text-xs font-semibold text-muted-foreground mb-1">{lang === "es" ? tx("Diseñador / diseño guardado") : tx("Designer / saved design")}</p>
                   <a href={linkedDesigns[0].designUrl} className="text-sm font-semibold text-primary hover:underline">{linkedDesigns[0].designName}</a>
-                  <p className="text-[11px] text-muted-foreground">{linkedDesigns[0].creatorStoreName} · {deal.contactEmail || deal.contactPhone || "Unique customer contact"}</p>
+                  <p className="text-[11px] text-muted-foreground">{linkedDesigns[0].creatorStoreName} · {deal.contactEmail || deal.contactPhone || tx("Unique customer contact")}</p>
                 </div>
               )}
 
               {deal.source === "verified_plan_image_request" && (
                 <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950 space-y-2">
-                  <div className="font-semibold flex items-center gap-1.5"><Image className="h-4 w-4" />Manual AI Image Review</div>
-                  <p className="text-xs">This verified request belongs in Image Review. Open the locked saved plan below, then use Operations → Manual AI Renders to attach the finished image.</p>
-                  <a href="/admin?tab=manual-ai-renders" className="inline-flex text-xs font-semibold underline">Open Manual AI Renders</a>
+                  <div className="font-semibold flex items-center gap-1.5"><Image className="h-4 w-4" />{tx("Manual AI Image Review")}</div>
+                  <p className="text-xs">{tx("This verified request belongs in Image Review. Open the locked saved plan below, then use Operations → Manual AI Renders to attach the finished image.")}</p>
+                  <a href="/admin?tab=manual-ai-renders" className="inline-flex text-xs font-semibold underline">{tx("Open Manual AI Renders")}</a>
                 </div>
               )}
 
               {/* Activity timeline */}
               <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-2">{lang === "es" ? "Actividad" : "Activity"}</p>
+                <p className="text-xs font-semibold text-muted-foreground mb-2">{lang === "es" ? tx("Actividad") : tx("Activity")}</p>
                 <div className="flex gap-2 mb-3">
-                  <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={lang === "es" ? "Agregar nota…" : "Add a note…"} onKeyDown={(e) => { if (e.key === "Enter" && note.trim()) addActivity.mutate({ dealId: deal.id, body: note.trim() }); }} />
-                  <Button variant="outline" disabled={!note.trim() || addActivity.isPending} onClick={() => addActivity.mutate({ dealId: deal.id, body: note.trim() })}>{lang === "es" ? "Agregar" : "Add"}</Button>
+                  <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={lang === "es" ? tx("Agregar nota…") : tx("Add a note…")} onKeyDown={(e) => { if (e.key === "Enter" && note.trim()) addActivity.mutate({ dealId: deal.id, body: note.trim() }); }} />
+                  <Button variant="outline" disabled={!note.trim() || addActivity.isPending} onClick={() => addActivity.mutate({ dealId: deal.id, body: note.trim() })}>{lang === "es" ? tx("Agregar") : tx("Add")}</Button>
                 </div>
                 <div className="space-y-2">
                   {activities.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">{lang === "es" ? "Sin actividad todavía." : "No activity yet."}</p>
+                    <p className="text-xs text-muted-foreground">{lang === "es" ? tx("Sin actividad todavía.") : tx("No activity yet.")}</p>
                   ) : activities.map((a) => (
                     <div key={a.id} className="text-xs border-l-2 border-border pl-3 py-0.5">
                       <span className="text-muted-foreground">{new Date(a.createdAt).toLocaleString()}</span>
@@ -1191,34 +1199,34 @@ function DealDrawer({ dealId, lang, summary, onClose, onCompose }: { dealId: num
                   designs), so there is one list rather than two. */}
 
               <div className="rounded-lg border border-border p-3">
-                <Label htmlFor="crm-labor-estimate" className="text-xs font-semibold text-muted-foreground">{lang === "es" ? "Mano de obra" : "Labor"}</Label>
+                <Label htmlFor="crm-labor-estimate" className="text-xs font-semibold text-muted-foreground">{lang === "es" ? tx("Mano de obra") : tx("Labor")}</Label>
                 <Select
                   value={selectedLaborEstimateIsEligible && deal.laborEstimateId != null ? String(deal.laborEstimateId) : "none"}
                   onValueChange={(value) => setLaborEstimate.mutate({ dealId: deal.id, laborEstimateId: value === "none" ? null : Number(value) })}
                   disabled={setLaborEstimate.isPending || (laborEstimates.length === 0 && deal.laborEstimateId == null)}
                 >
-                  <SelectTrigger id="crm-labor-estimate" className="mt-1.5"><SelectValue placeholder={lang === "es" ? "Sin mano de obra seleccionada" : "No labor selected"} /></SelectTrigger>
+                  <SelectTrigger id="crm-labor-estimate" className="mt-1.5"><SelectValue placeholder={lang === "es" ? tx("Sin mano de obra seleccionada") : tx("No labor selected")} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">{lang === "es" ? "No incluir mano de obra" : "Do not include labor"}</SelectItem>
+                    <SelectItem value="none">{lang === "es" ? tx("No incluir mano de obra") : tx("Do not include labor")}</SelectItem>
                     {laborEstimates.map((estimate) => (
                       <SelectItem key={estimate.id} value={String(estimate.id)}>
-                        {lang === "es" ? "Estimado de mano de obra" : "Labor estimate"} #{estimate.id} · {money(String(estimate.totalAmount))} · {estimate.status}
+                        {lang === "es" ? tx("Estimado de mano de obra") : tx("Labor estimate")} #{estimate.id} · {money(String(estimate.totalAmount))} · {estimate.status}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {laborEstimates.length === 0 ? (
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">{lang === "es" ? "No hay estimados de mano de obra elegibles para este cliente o pedido." : "No eligible labor estimate is linked to this customer or order."}</p>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">{lang === "es" ? tx("No hay estimados de mano de obra elegibles para este cliente o pedido.") : tx("No eligible labor estimate is linked to this customer or order.")}</p>
                 ) : (
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">{lang === "es" ? "La selección se agrega como una línea de mano de obra separada en el total de la factura PDF." : "The selection is added as a separate Labor line in the consolidated PDF invoice total."}</p>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">{lang === "es" ? tx("La selección se agrega como una línea de mano de obra separada en el total de la factura PDF.") : tx("The selection is added as a separate Labor line in the consolidated PDF invoice total.")}</p>
                 )}
-                {deal.laborEstimateId != null && !selectedLaborEstimateIsEligible && <p className="mt-1.5 text-[11px] text-amber-700">{lang === "es" ? "El estimado seleccionado ya no está disponible; elija otro o elimine la selección." : "The selected labor estimate is no longer available; choose another or clear the selection."}</p>}
+                {deal.laborEstimateId != null && !selectedLaborEstimateIsEligible && <p className="mt-1.5 text-[11px] text-amber-700">{lang === "es" ? tx("El estimado seleccionado ya no está disponible; elija otro o elimine la selección.") : tx("The selected labor estimate is no longer available; choose another or clear the selection.")}</p>}
               </div>
 
               <QuickInvoiceDialog deal={deal} dealId={deal.id} linkedDesigns={linkedDesigns} brand={invoiceBrand} prefill={invoicePrefill} invoiceRecipient={invoiceRecipient} lang={lang} />
 
               <Button variant="ghost" className="text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => remove.mutate({ id: deal.id })} disabled={remove.isPending}>
-                <Trash2 className="h-4 w-4 mr-1" />{lang === "es" ? "Eliminar trato" : "Delete deal"}
+                <Trash2 className="h-4 w-4 mr-1" />{lang === "es" ? tx("Eliminar trato") : tx("Delete deal")}
               </Button>
             </div>
           </>
@@ -1247,6 +1255,7 @@ function QuickInvoiceDialog({
   invoiceRecipient?: CrmInvoiceRecipient;
   lang: Lang;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const hasPricedLinkedPlan = Number(linkedDesigns[0]?.catalogSubtotal ?? 0) > 0;
@@ -1417,7 +1426,7 @@ function QuickInvoiceDialog({
       <div className="grid grid-cols-[auto_minmax(0,1fr)_7rem] items-center gap-2">
         <Checkbox id={id} checked={state.enabled} onCheckedChange={(checked) => setState({ ...state, enabled: checked === true })} />
         <Label htmlFor={id} className="cursor-pointer text-sm font-medium">{title}</Label>
-        <Input aria-label={`${title} amount`} type="number" min="0" step="0.01" placeholder={emptyAmountLabel ?? "$0.00"} value={state.amount} onChange={(event) => setState({ ...state, amount: event.target.value })} disabled={!state.enabled} />
+        <Input aria-label={tx("{0} amount", { "0": title })} type="number" min="0" step="0.01" placeholder={emptyAmountLabel ?? "$0.00"} value={state.amount} onChange={(event) => setState({ ...state, amount: event.target.value })} disabled={!state.enabled} />
       </div>
       {source && <p className="mt-1 pl-8 text-[11px] text-muted-foreground">{label("Imported from ", "Importado de ")}{source}</p>}
     </div>
@@ -1444,7 +1453,7 @@ function QuickInvoiceDialog({
                 {previewLines.map((line, index) => (
                   <div key={`${line.description}-${index}`} className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-3 px-3 py-2.5">
                     <span className="text-sm font-medium">{line.description}</span>
-                    {line.kind === "included" ? <span className="text-right text-xs font-medium text-muted-foreground">{label("Included", "Incluido")}</span> : <Input aria-label={`${line.description} final price`} type="number" min="0" step="0.01" value={line.amount} onChange={(event) => {
+                    {line.kind === "included" ? <span className="text-right text-xs font-medium text-muted-foreground">{label("Included", "Incluido")}</span> : <Input aria-label={tx("{0} final price", { "0": line.description })} type="number" min="0" step="0.01" value={line.amount} onChange={(event) => {
                       const amount = Math.max(0, Number(event.target.value) || 0);
                       setPreviewLines((current) => current?.map((entry, entryIndex) => entryIndex === index ? { ...entry, amount } : entry) ?? current);
                     }} />}
@@ -1460,13 +1469,13 @@ function QuickInvoiceDialog({
               <div className="flex items-center justify-between bg-muted/30 px-3 py-3 text-sm font-bold"><span>{label("Invoice total", "Total de la factura")}</span><span>{formatMoney(invoiceTotal)}</span></div>
             </div>
             {selectedDesign && <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"><strong>{label("Linked design:", "Diseño vinculado:")}</strong> {selectedDesign.designName}</div>}
-            <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"><strong className="text-foreground">{brand?.storeName ?? "Old Guys Cabinetry"}</strong>{brand?.logoUrl ? label(" logo and colors will appear on both the PDF and customer email.", " aparecerán con su logo y colores en el PDF y el correo al cliente.") : label(" branding will appear on both the PDF and customer email.", " aparecerá en el PDF y el correo al cliente.")}</div>
+            <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground"><strong className="text-foreground">{brand?.storeName ?? tx("Old Guys Cabinetry")}</strong>{brand?.logoUrl ? label(" logo and colors will appear on both the PDF and customer email.", " aparecerán con su logo y colores en el PDF y el correo al cliente.") : label(" branding will appear on both the PDF and customer email.", " aparecerá en el PDF y el correo al cliente.")}</div>
             <Field label={label("Homeowner email", "Correo del propietario")}>
               <Input
                 aria-label={label("Homeowner email", "Correo del propietario")}
                 type="email"
                 value={recipient}
-                placeholder="homeowner@example.com"
+                placeholder={tx("homeowner@example.com")}
                 onChange={(event) => { setRecipientEdited(true); setRecipient(event.target.value); }}
               />
             </Field>
@@ -1485,7 +1494,7 @@ function QuickInvoiceDialog({
             )}
             <div className="space-y-2">
               <ServiceRow id="invoice-cabinet-order" title={label("Cabinet Order", "Pedido de gabinetes")} state={cabinetOrder} setState={setCabinetOrder} source={prefill?.cabinetOrderSource} />
-              <ServiceRow id="invoice-kitchen-design" title={selectedDesign ? `${label("Kitchen Design", "Diseño de cocina")} — ${selectedDesign.designName}` : label("Kitchen Design", "Diseño de cocina")} state={kitchenDesign} setState={setKitchenDesign} source={selectedDesign?.catalogSubtotalSource} emptyAmountLabel={label("Not priced", "Sin precio")} />
+              <ServiceRow id="invoice-kitchen-design" title={selectedDesign ? tx("{0} — {1}", { "0": label("Kitchen Design", "Diseño de cocina"), "1": selectedDesign.designName }) : label("Kitchen Design", "Diseño de cocina")} state={kitchenDesign} setState={setKitchenDesign} source={selectedDesign?.catalogSubtotalSource} emptyAmountLabel={label("Not priced", "Sin precio")} />
               {selectedDesign && !kitchenDesign.enabled && (
                 <p className="-mt-1 px-1 text-[11px] text-amber-700">
                   {label("This plan needs a verified cart/order subtotal before it can be invoiced. ", "Este plano necesita un subtotal verificado de carrito/pedido antes de facturarse. ")}
@@ -1546,6 +1555,7 @@ function EmailSection({
   }[];
   dealId: number;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: readiness } = trpc.crm.emailReadiness.useQuery({ dealId });
   const [open, setOpen] = useState(false);
@@ -1607,12 +1617,12 @@ function EmailSection({
           <DialogTrigger asChild>
             <Button variant="outline" size="sm" className="bg-card h-7">
               <Send className="h-3.5 w-3.5 mr-1" />
-              {lang === "es" ? "Enviar correo" : "Send email"}
+              {lang === "es" ? tx("Enviar correo") : tx("Send email")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle>{lang === "es" ? "Enviar correo" : "Send email"}</DialogTitle>
+              <DialogTitle>{lang === "es" ? tx("Enviar correo") : tx("Send email")}</DialogTitle>
             </DialogHeader>
 
             {!canSend ? (
@@ -1626,7 +1636,7 @@ function EmailSection({
                       className="mt-2 inline-flex items-center gap-1 font-medium text-amber-900 underline"
                     >
                       <Settings2 className="h-3.5 w-3.5" />
-                      {lang === "es" ? "Abrir Configuración de correo" : "Open Email Settings"}
+                      {lang === "es" ? tx("Abrir Configuración de correo") : tx("Open Email Settings")}
                     </a>
                   </div>
                 </div>
@@ -1635,13 +1645,13 @@ function EmailSection({
               <div className="grid gap-3">
                 {readiness?.from && (
                   <p className="text-xs text-muted-foreground">
-                    {lang === "es" ? "Desde" : "From"}: <span className="font-medium text-foreground">{readiness.from}</span>
+                    {lang === "es" ? tx("Desde") : tx("From")}: <span className="font-medium text-foreground">{readiness.from}</span>
                   </p>
                 )}
-                <Field label={lang === "es" ? "Para" : "To"}>
-                  <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@example.com" type="email" />
+                <Field label={lang === "es" ? tx("Para") : tx("To")}>
+                  <Input value={to} onChange={(e) => setTo(e.target.value)} placeholder={tx("name@example.com")} type="email" />
                 </Field>
-                <Field label={lang === "es" ? "Asunto" : "Subject"}>
+                <Field label={lang === "es" ? tx("Asunto") : tx("Subject")}>
                   <Input value={subject} onChange={(e) => setSubject(e.target.value)} />
                 </Field>
                 {linkedDesigns[0] && (
@@ -1652,10 +1662,10 @@ function EmailSection({
                       if (!subject.trim()) setSubject(`Your kitchen design: ${d.designName}`);
                       setBody((current) => `${current ? current + "\n\n" : `Hi ${deal.contactName ?? ""},\n\n`}Here is your kitchen design "${d.designName}" (saved ${new Date(d.designCreatedAt).toLocaleDateString()}):\n${link}\n`);
                     }}>
-                    {lang === "es" ? "Insertar enlace del diseño" : "Insert design link"}
+                    {lang === "es" ? tx("Insertar enlace del diseño") : tx("Insert design link")}
                   </Button>
                 )}
-                <Field label={lang === "es" ? "Mensaje" : "Message"}>
+                <Field label={lang === "es" ? tx("Mensaje") : tx("Message")}>
                   <Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} />
                 </Field>
               </div>
@@ -1667,12 +1677,12 @@ function EmailSection({
                   {send.isPending ? (
                     <span className="inline-flex items-center gap-2">
                       <Spinner className="h-4 w-4" />
-                      {lang === "es" ? "Enviando…" : "Sending…"}
+                      {lang === "es" ? tx("Enviando…") : tx("Sending…")}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1">
                       <Send className="h-4 w-4" />
-                      {lang === "es" ? "Enviar" : "Send"}
+                      {lang === "es" ? tx("Enviar") : tx("Send")}
                     </span>
                   )}
                 </Button>
@@ -1684,7 +1694,7 @@ function EmailSection({
 
       {/* Sent history */}
       {emails.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{lang === "es" ? "Ningún correo enviado aún." : "No emails sent yet."}</p>
+        <p className="text-xs text-muted-foreground">{lang === "es" ? tx("Ningún correo enviado aún.") : tx("No emails sent yet.")}</p>
       ) : (
         <div className="space-y-2">
           <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{sentLabel} ({emails.length})</p>
@@ -1696,12 +1706,12 @@ function EmailSection({
                   <span className="shrink-0 text-muted-foreground">{new Date(m.sentAt).toLocaleDateString()}</span>
                 </div>
                 <div className="text-muted-foreground truncate">
-                  {lang === "es" ? "Para" : "To"}: {m.toEmail}
+                  {lang === "es" ? tx("Para") : tx("To")}: {m.toEmail}
                 </div>
               </summary>
               <div className="mt-2 border-t border-border pt-2 text-muted-foreground">
-                <div>{lang === "es" ? "De" : "From"}: {m.fromEmail}</div>
-                {m.sentByName && <div>{lang === "es" ? "Enviado por" : "Sent by"}: {m.sentByName}</div>}
+                <div>{lang === "es" ? tx("De") : tx("From")}: {m.fromEmail}</div>
+                {m.sentByName && <div>{lang === "es" ? tx("Enviado por") : tx("Sent by")}: {m.sentByName}</div>}
                 <div>{new Date(m.sentAt).toLocaleString()}</div>
                 <p className="mt-2 whitespace-pre-wrap text-foreground">{m.body}</p>
               </div>

@@ -20,6 +20,8 @@ import {
   type VendorReferralStatus,
 } from "@/lib/vendorReferralForm";
 import { toast } from "sonner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // `vendorReferrals` ships in the paired cabinet-backend PR. Cast until AppRouter includes it.
 function useVendorReferralsAdminApi() {
@@ -71,9 +73,10 @@ function StatusSelect({
   disabled: boolean;
   onChange: (status: VendorReferralStatus) => void;
 }) {
+  const { tx } = useAdminCopy();
   return (
     <select
-      aria-label={`Status for ${row.vendorName}`}
+      aria-label={tx("Status for {0}", { "0": row.vendorName })}
       className="border-input h-9 w-full min-w-0 rounded-md border bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:w-36"
       value={isVendorReferralStatus(row.status) ? row.status : "new"}
       disabled={disabled}
@@ -93,13 +96,14 @@ function StatusSelect({
 }
 
 export default function VendorReferralsAdmin() {
+  const { tx } = useAdminCopy();
   const api = useVendorReferralsAdminApi();
   const utils = api.useUtils();
   const list = api.vendorReferrals.adminList.useQuery();
   const updateStatus = api.vendorReferrals.adminUpdateStatus.useMutation({
     onSuccess: () => {
       void utils.vendorReferrals.adminList.invalidate();
-      toast.success("Referral status updated");
+      toast.success(tx("Referral status updated"));
     },
     onError: (error) => toast.error(error.message || "Couldn't update the referral status."),
   });
@@ -108,9 +112,9 @@ export default function VendorReferralsAdmin() {
   return (
     <div className="space-y-4" data-testid="vendor-referrals-admin">
       <div>
-        <h2 className="text-xl font-semibold">Vendor Referrals</h2>
+        <h2 className="text-xl font-semibold">{tx("Vendor Referrals")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Referrals affiliates sent from their dashboard.
+          {tx("Referrals affiliates sent from their dashboard.")}
         </p>
       </div>
 
@@ -122,17 +126,17 @@ export default function VendorReferralsAdmin() {
         <Card>
           <CardContent className="space-y-3 py-6 text-center">
             <p className="text-sm text-destructive" role="alert">
-              Couldn't load vendor referrals: {list.error?.message || "Unknown error"}
+              {tx("Couldn't load vendor referrals:")} {list.error?.message || tx("Unknown error")}
             </p>
             <Button variant="outline" size="sm" onClick={() => list.refetch()}>
-              Retry
+              {tx("Retry")}
             </Button>
           </CardContent>
         </Card>
       ) : rows.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No vendor referrals yet.
+            {tx("No vendor referrals yet.")}
           </CardContent>
         </Card>
       ) : (
@@ -141,14 +145,14 @@ export default function VendorReferralsAdmin() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Vendor</TableHead>
-                  <TableHead>Affiliate</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Phone</TableHead>
-                  <TableHead>Notes</TableHead>
-                  <TableHead>Submitted</TableHead>
-                  <TableHead>Status</TableHead>
+                  <TableHead>{tx("Vendor")}</TableHead>
+                  <TableHead>{tx("Affiliate")}</TableHead>
+                  <TableHead>{tx("Contact")}</TableHead>
+                  <TableHead>{tx("Email")}</TableHead>
+                  <TableHead>{tx("Phone")}</TableHead>
+                  <TableHead>{tx("Notes")}</TableHead>
+                  <TableHead>{tx("Submitted")}</TableHead>
+                  <TableHead>{tx("Status")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

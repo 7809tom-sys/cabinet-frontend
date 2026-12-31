@@ -21,6 +21,8 @@ import {
   type VendorEmailPurpose,
   type VendorInboxMail,
 } from "@/lib/vendorSupportMail";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * `vendorEmails.*` is being added in the cabinet-backend draft. Typing the client
@@ -92,11 +94,12 @@ function AddressSection({
   description: string;
   address: string;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [value, setValue] = useState(address);
   const update = vendorEmails.updateAddresses.useMutation({
     onSuccess: () => {
-      toast.success(`${label} address saved for ${vendorName}`);
+      toast.success(tx("{0} address saved for {1}", { "0": label, "1": vendorName }));
       void (utils as unknown as { vendorEmails?: { list?: { invalidate?: () => void } } }).vendorEmails?.list?.invalidate?.();
     },
     onError: (error: unknown) => toast.error(error instanceof Error ? error.message : `Could not save the ${label} address.`),
@@ -112,22 +115,22 @@ function AddressSection({
           <Mail className="h-4 w-4 text-muted-foreground" />
           {label}
           {address ? (
-            <Badge variant="outline" className="border-emerald-300 text-emerald-700">Set</Badge>
+            <Badge variant="outline" className="border-emerald-300 text-emerald-700">{tx("Set")}</Badge>
           ) : (
-            <Badge variant="secondary">No address yet</Badge>
+            <Badge variant="secondary">{tx("No address yet")}</Badge>
           )}
         </CardTitle>
         <p className="text-xs text-muted-foreground">{description}</p>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-2">
         <div className="min-w-[16rem] flex-1 space-y-1">
-          <Label htmlFor={`vendor-${vendorId}-${purpose}`} className="text-xs">{label} email</Label>
+          <Label htmlFor={`vendor-${vendorId}-${purpose}`} className="text-xs">{label} {tx("email")}</Label>
           <Input
             id={`vendor-${vendorId}-${purpose}`}
             type="email"
             inputMode="email"
             autoComplete="off"
-            placeholder={`${label.toLowerCase()}@vendor.example`}
+            placeholder={tx("{0}@vendor.example", { "0": label.toLowerCase() })}
             value={value}
             onChange={(event) => setValue(event.target.value)}
             aria-invalid={!valid}
@@ -144,21 +147,22 @@ function AddressSection({
           data-testid={`vendor-email-save-${purpose}`}
         >
           {update.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
-          Save
+          {tx("Save")}
         </Button>
-        {!valid && <p className="w-full text-xs text-destructive">That does not look like an email address.</p>}
+        {!valid && <p className="w-full text-xs text-destructive">{tx("That does not look like an email address.")}</p>}
       </CardContent>
     </Card>
   );
 }
 
 function VendorMailboxes({ vendors }: { vendors: VendorRow[] }) {
+  const { tx } = useAdminCopy();
   if (!vendors.length) {
     return (
       <Card>
         <CardContent className="py-10 text-center text-muted-foreground" data-testid="vendor-mailboxes-empty">
           <Building2 className="mx-auto mb-2 h-8 w-8 opacity-30" />
-          <p>No vendors are set up yet. Add an approved vendor first, then come back to file its four addresses.</p>
+          <p>{tx("No vendors are set up yet. Add an approved vendor first, then come back to file its four addresses.")}</p>
         </CardContent>
       </Card>
     );
@@ -173,7 +177,7 @@ function VendorMailboxes({ vendors }: { vendors: VendorRow[] }) {
               <Building2 className="h-4 w-4 text-primary" />
               <h3 className="text-base font-semibold">{vendor.name}</h3>
               <span className="text-xs text-muted-foreground">
-                {sections.filter((row) => row.address).length} of {VENDOR_EMAIL_PURPOSES.length} addresses set
+                {sections.filter((row) => row.address).length} {tx("of")} {VENDOR_EMAIL_PURPOSES.length} {tx("addresses set")}
               </span>
             </div>
             <div className="grid gap-3 lg:grid-cols-2">
@@ -197,12 +201,13 @@ function VendorMailboxes({ vendors }: { vendors: VendorRow[] }) {
 }
 
 function ForwardDialog({ mail, onClose }: { mail: VendorInboxMail; onClose: () => void }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [to, setTo] = useState((mail.assignedToEmail ?? "").trim());
   const [note, setNote] = useState("");
   const forward = vendorEmails.forward.useMutation({
     onSuccess: () => {
-      toast.success(`Forwarded to ${to || "the assigned staff member"}`);
+      toast.success(tx("Forwarded to {0}", { "0": to || "the assigned staff member" }));
       void (utils as unknown as { vendorEmails?: { list?: { invalidate?: () => void } } }).vendorEmails?.list?.invalidate?.();
       onClose();
     },
@@ -213,33 +218,33 @@ function ForwardDialog({ mail, onClose }: { mail: VendorInboxMail; onClose: () =
     <div className="rounded-lg border-2 border-primary/40 bg-primary/5 p-4" data-testid="vendor-mail-forward-panel">
       <h4 className="flex items-center gap-2 text-sm font-semibold">
         <Forward className="h-4 w-4 text-primary" />
-        Forward “{mail.subject || `Message #${mail.id}`}”
+        {tx("Forward “")}{mail.subject || tx("Message #{0}", { "0": mail.id })}”
       </h4>
       <p className="mt-1 text-xs text-muted-foreground">
-        Nothing is sent until you press Forward. One message goes out, then the original stays in this inbox.
+        {tx("Nothing is sent until you press Forward. One message goes out, then the original stays in this inbox.")}
       </p>
       <div className="mt-3 space-y-2">
         <div className="space-y-1">
-          <Label htmlFor="vendor-mail-forward-to" className="text-xs">Send to</Label>
+          <Label htmlFor="vendor-mail-forward-to" className="text-xs">{tx("Send to")}</Label>
           <Input
             id="vendor-mail-forward-to"
             type="email"
             inputMode="email"
-            placeholder="staff@cabinetdealz.com"
+            placeholder={tx("staff@cabinetdealz.com")}
             value={to}
             onChange={(event) => setTo(event.target.value)}
             aria-invalid={!valid}
             className={valid ? undefined : "border-destructive"}
             data-testid="vendor-mail-forward-to"
           />
-          {!valid && <p className="text-xs text-destructive">Enter the staff email that should receive this.</p>}
+          {!valid && <p className="text-xs text-destructive">{tx("Enter the staff email that should receive this.")}</p>}
         </div>
         <div className="space-y-1">
-          <Label htmlFor="vendor-mail-forward-note" className="text-xs">Note (optional)</Label>
+          <Label htmlFor="vendor-mail-forward-note" className="text-xs">{tx("Note (optional)")}</Label>
           <Textarea
             id="vendor-mail-forward-note"
             rows={2}
-            placeholder="Anything the person receiving it should know"
+            placeholder={tx("Anything the person receiving it should know")}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
@@ -255,10 +260,10 @@ function ForwardDialog({ mail, onClose }: { mail: VendorInboxMail; onClose: () =
           data-testid="vendor-mail-forward-send"
         >
           {forward.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Forward className="h-3.5 w-3.5" />}
-          Forward
+          {tx("Forward")}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onClose} data-testid="vendor-mail-forward-cancel">
-          Cancel
+          {tx("Cancel")}
         </Button>
       </div>
     </div>
@@ -266,6 +271,7 @@ function ForwardDialog({ mail, onClose }: { mail: VendorInboxMail; onClose: () =
 }
 
 function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; loading: boolean; unavailable: boolean }) {
+  const { tx } = useAdminCopy();
   const [purposeFilter, setPurposeFilter] = useState<string>("all");
   const [openId, setOpenId] = useState<number | null>(null);
 
@@ -284,14 +290,13 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50/60 p-3 text-xs text-amber-900" data-testid="vendor-inbox-unavailable">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            The vendor mailbox service is not live yet, so this inbox is empty. Addresses you save above are kept,
-            and mail will appear here once the backend mailbox procedures are deployed.
+            {tx("The vendor mailbox service is not live yet, so this inbox is empty. Addresses you save above are kept,\n            and mail will appear here once the backend mailbox procedures are deployed.")}
           </p>
         </div>
       )}
       <Tabs value={purposeFilter} onValueChange={setPurposeFilter}>
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="all">All types</TabsTrigger>
+          <TabsTrigger value="all">{tx("All types")}</TabsTrigger>
           {VENDOR_EMAIL_PURPOSES.map((purpose) => (
             <TabsTrigger key={purpose.key} value={purpose.key}>{purpose.label}</TabsTrigger>
           ))}
@@ -302,7 +307,7 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground" data-testid="vendor-inbox-empty">
             <Inbox className="mx-auto mb-2 h-8 w-8 opacity-30" />
-            <p>No {purposeFilter === "all" ? "" : `${vendorEmailPurposeLabel(purposeFilter).toLowerCase()} `}messages yet.</p>
+            <p>{tx("No")} {purposeFilter === "all" ? "" : tx("{0} ", { "0": vendorEmailPurposeLabel(purposeFilter).toLowerCase() })}{tx("messages yet.")}</p>
           </CardContent>
         </Card>
       ) : (
@@ -310,12 +315,12 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
-                <TableHead>Vendor</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Subject</TableHead>
-                <TableHead>Assigned to</TableHead>
-                <TableHead>Received</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>{tx("Vendor")}</TableHead>
+                <TableHead>{tx("Type")}</TableHead>
+                <TableHead>{tx("Subject")}</TableHead>
+                <TableHead>{tx("Assigned to")}</TableHead>
+                <TableHead>{tx("Received")}</TableHead>
+                <TableHead className="text-right">{tx("Action")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -327,7 +332,7 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
                       <Badge variant="outline">{vendorEmailPurposeLabel(row.purpose)}</Badge>
                     </TableCell>
                     <TableCell className="max-w-[22rem]">
-                      <p className="truncate text-sm" title={row.subject ?? undefined}>{row.subject || "(no subject)"}</p>
+                      <p className="truncate text-sm" title={row.subject ?? undefined}>{row.subject || tx("(no subject)")}</p>
                       {row.bodyPreview && <p className="truncate text-xs text-muted-foreground">{row.bodyPreview}</p>}
                     </TableCell>
                     <TableCell className="text-xs">
@@ -341,7 +346,7 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
                       {row.forwardedAt ? (
                         <Badge variant="outline" className="border-emerald-300 text-emerald-700">
                           <CheckCircle2 className="mr-1 h-3 w-3" />
-                          Forwarded
+                          {tx("Forwarded")}
                         </Badge>
                       ) : (
                         <Button
@@ -353,7 +358,7 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
                           data-testid={`vendor-mail-forward-${row.id}`}
                         >
                           <Forward className="h-3 w-3" />
-                          Forward
+                          {tx("Forward")}
                         </Button>
                       )}
                     </TableCell>
@@ -376,6 +381,7 @@ function VendorInbox({ mail, loading, unavailable }: { mail: VendorInboxMail[]; 
 }
 
 export default function VendorSupportAdmin() {
+  const { tx } = useAdminCopy();
   const list = vendorEmails.list.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
   const vendors = useMemo(() => {
     const rows = (list.data?.vendors ?? []) as Array<Record<string, unknown>>;
@@ -395,20 +401,19 @@ export default function VendorSupportAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">Vendor Support</h2>
+        <h2 className="text-lg font-semibold">{tx("Vendor Support")}</h2>
         <p className="text-sm text-muted-foreground">
-          File each vendor’s four addresses — Claims, Support, Sales and Sales Communication — and read what they send us.
-          Messages are addressed to the assigned Old Guys Cabinetry staff member. Nothing is forwarded until an admin sends it.
+          {tx("File each vendor’s four addresses — Claims, Support, Sales and Sales Communication — and read what they send us.\n          Messages are addressed to the assigned Old Guys Cabinetry staff member. Nothing is forwarded until an admin sends it.")}
         </p>
       </div>
 
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Email addresses by vendor</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{tx("Email addresses by vendor")}</h3>
         <VendorMailboxes vendors={vendors} />
       </section>
 
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Vendor inbox</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{tx("Vendor inbox")}</h3>
         <VendorInbox mail={mail} loading={!!list.isLoading} unavailable={unavailable} />
       </section>
     </div>

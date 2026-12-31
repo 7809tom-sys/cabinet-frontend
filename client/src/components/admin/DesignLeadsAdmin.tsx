@@ -7,11 +7,14 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // Admin view of contacts captured by the designer launch gate. These are people
 // who started a design — they may or may not have saved a design or requested a
 // quote, so this is the top-of-funnel follow-up list for reps.
 export default function DesignLeadsAdmin() {
+  const { tx } = useAdminCopy();
   const { data: leads, isLoading } = trpc.design.listLeads.useQuery();
   const [q, setQ] = useState("");
 
@@ -33,19 +36,18 @@ export default function DesignLeadsAdmin() {
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Users className="h-5 w-5 text-muted-foreground" />
-            Design Leads
+            {tx("Design Leads")}
           </h2>
           <p className="text-sm text-muted-foreground">
-            Contacts captured when visitors launch the kitchen designer. Email is
-            required; name and phone are collected when provided.
+            {tx("Contacts captured when visitors launch the kitchen designer. Email is\n            required; name and phone are collected when provided.")}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Badge variant="secondary">{(leads ?? []).length} total</Badge>
+          <Badge variant="secondary">{(leads ?? []).length} {tx("total")}</Badge>
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search name, email, phone"
+              placeholder={tx("Search name, email, phone")}
               className="pl-8 w-64"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -63,20 +65,20 @@ export default function DesignLeadsAdmin() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground border rounded-lg">
           <Users className="h-10 w-10 mx-auto mb-3 opacity-40" />
-          <p>{q ? "No leads match your search." : "No design leads captured yet."}</p>
+          <p>{q ? tx("No leads match your search.") : tx("No design leads captured yet.")}</p>
         </div>
       ) : (
         <div className="border rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead><User className="inline h-3.5 w-3.5 mr-1" />Name</TableHead>
-                <TableHead><Mail className="inline h-3.5 w-3.5 mr-1" />Email</TableHead>
-                <TableHead><Phone className="inline h-3.5 w-3.5 mr-1" />Phone</TableHead>
-                <TableHead>Room</TableHead>
-                <TableHead className="text-center">Launches</TableHead>
-                <TableHead>Last activity</TableHead>
-                <TableHead>Account</TableHead>
+                <TableHead><User className="inline h-3.5 w-3.5 mr-1" />{tx("Name")}</TableHead>
+                <TableHead><Mail className="inline h-3.5 w-3.5 mr-1" />{tx("Email")}</TableHead>
+                <TableHead><Phone className="inline h-3.5 w-3.5 mr-1" />{tx("Phone")}</TableHead>
+                <TableHead>{tx("Room")}</TableHead>
+                <TableHead className="text-center">{tx("Launches")}</TableHead>
+                <TableHead>{tx("Last activity")}</TableHead>
+                <TableHead>{tx("Account")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -100,9 +102,9 @@ export default function DesignLeadsAdmin() {
                   </TableCell>
                   <TableCell>
                     {l.userId ? (
-                      <Badge variant="outline">Member</Badge>
+                      <Badge variant="outline">{tx("Member")}</Badge>
                     ) : (
-                      <Badge variant="secondary">Guest</Badge>
+                      <Badge variant="secondary">{tx("Guest")}</Badge>
                     )}
                   </TableCell>
                 </TableRow>

@@ -25,6 +25,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, CheckCircle2, Circle, Eye } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type BannerRow = {
   id: number;
@@ -78,6 +80,7 @@ const HOLIDAY_PRESETS = [
 
 // ── Banner Preview ────────────────────────────────────────────────────────────
 function BannerPreview({ form }: { form: BannerFormData }) {
+  const { tx } = useAdminCopy();
   return (
     <div
       className="rounded-lg px-4 py-3 text-sm flex items-center justify-between gap-3 transition-all"
@@ -86,7 +89,7 @@ function BannerPreview({ form }: { form: BannerFormData }) {
       <div className="flex items-center gap-2 min-w-0">
         {form.emoji && <span className="text-base flex-shrink-0">{form.emoji}</span>}
         <div className="min-w-0">
-          <span className="font-semibold">{form.title || "Banner title"}</span>
+          <span className="font-semibold">{form.title || tx("Banner title")}</span>
           {form.subtitle && (
             <span className="ml-2 opacity-80 text-xs hidden sm:inline">{form.subtitle}</span>
           )}
@@ -114,6 +117,7 @@ function BannerDialog({
   onClose: () => void;
   initial: BannerRow | null;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [form, setForm] = useState<BannerFormData>(
     initial
@@ -136,7 +140,7 @@ function BannerDialog({
   const createMutation = trpc.banners.adminCreate.useMutation({
     onSuccess: () => {
       utils.banners.adminList.invalidate();
-      toast.success("Banner created");
+      toast.success(tx("Banner created"));
       onClose();
     },
     onError: (e) => toast.error(e.message),
@@ -145,7 +149,7 @@ function BannerDialog({
   const updateMutation = trpc.banners.adminUpdate.useMutation({
     onSuccess: () => {
       utils.banners.adminList.invalidate();
-      toast.success("Banner updated");
+      toast.success(tx("Banner updated"));
       onClose();
     },
     onError: (e) => toast.error(e.message),
@@ -155,7 +159,7 @@ function BannerDialog({
 
   const handleSave = () => {
     if (!form.title.trim()) {
-      toast.error("Title is required");
+      toast.error(tx("Title is required"));
       return;
     }
     const payload = {
@@ -179,19 +183,19 @@ function BannerDialog({
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{initial ? "Edit Banner" : "New Banner"}</DialogTitle>
+          <DialogTitle>{initial ? tx("Edit Banner") : tx("New Banner")}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           {/* Live preview */}
           <div>
-            <p className="text-xs text-muted-foreground mb-1.5 font-medium">Preview</p>
+            <p className="text-xs text-muted-foreground mb-1.5 font-medium">{tx("Preview")}</p>
             <BannerPreview form={form} />
           </div>
 
           {/* Holiday presets */}
           <div>
-            <p className="text-xs text-muted-foreground mb-1.5 font-medium">Quick Presets</p>
+            <p className="text-xs text-muted-foreground mb-1.5 font-medium">{tx("Quick Presets")}</p>
             <div className="flex flex-wrap gap-1.5">
               {HOLIDAY_PRESETS.map((p) => (
                 <button
@@ -219,34 +223,34 @@ function BannerDialog({
           {/* Fields */}
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1.5">
-              <Label className="text-sm">Title *</Label>
+              <Label className="text-sm">{tx("Title *")}</Label>
               <Input
                 value={form.title}
                 onChange={(e) => set("title", e.target.value)}
-                placeholder="e.g. Independence Day Sale"
+                placeholder={tx("e.g. Independence Day Sale")}
                 disabled={busy}
               />
             </div>
             <div className="col-span-2 space-y-1.5">
-              <Label className="text-sm">Subtitle</Label>
+              <Label className="text-sm">{tx("Subtitle")}</Label>
               <Input
                 value={form.subtitle}
                 onChange={(e) => set("subtitle", e.target.value)}
-                placeholder="Short description shown beside the title"
+                placeholder={tx("Short description shown beside the title")}
                 disabled={busy}
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">CTA Button Text</Label>
+              <Label className="text-sm">{tx("CTA Button Text")}</Label>
               <Input
                 value={form.ctaText}
                 onChange={(e) => set("ctaText", e.target.value)}
-                placeholder="Shop Now"
+                placeholder={tx("Shop Now")}
                 disabled={busy}
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">CTA Button URL</Label>
+              <Label className="text-sm">{tx("CTA Button URL")}</Label>
               <Input
                 value={form.ctaUrl}
                 onChange={(e) => set("ctaUrl", e.target.value)}
@@ -255,7 +259,7 @@ function BannerDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">Background Color</Label>
+              <Label className="text-sm">{tx("Background Color")}</Label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -273,7 +277,7 @@ function BannerDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">Text Color</Label>
+              <Label className="text-sm">{tx("Text Color")}</Label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -291,7 +295,7 @@ function BannerDialog({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">Emoji / Icon</Label>
+              <Label className="text-sm">{tx("Emoji / Icon")}</Label>
               <Input
                 value={form.emoji}
                 onChange={(e) => set("emoji", e.target.value)}
@@ -300,11 +304,11 @@ function BannerDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-sm">Internal Label</Label>
+              <Label className="text-sm">{tx("Internal Label")}</Label>
               <Input
                 value={form.label}
                 onChange={(e) => set("label", e.target.value)}
-                placeholder="e.g. Christmas 2025"
+                placeholder={tx("e.g. Christmas 2025")}
                 disabled={busy}
               />
             </div>
@@ -313,10 +317,10 @@ function BannerDialog({
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button onClick={handleSave} disabled={busy} className="min-w-20">
-            {busy ? <Spinner className="h-4 w-4" /> : initial ? "Save" : "Create"}
+            {busy ? <Spinner className="h-4 w-4" /> : initial ? tx("Save") : tx("Create")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -326,6 +330,7 @@ function BannerDialog({
 
 // ── Main Component ────────────────────────────────────────────────────────────
 export function BannerAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: bannerList = [], isLoading } = trpc.banners.adminList.useQuery();
   const [editBanner, setEditBanner] = useState<BannerRow | null>(null);
@@ -344,7 +349,7 @@ export function BannerAdmin() {
     onSuccess: () => {
       utils.banners.adminList.invalidate();
       utils.banners.getActive.invalidate();
-      toast.success("Banner deleted");
+      toast.success(tx("Banner deleted"));
       setDeleteTarget(null);
     },
     onError: (e) => toast.error(e.message),
@@ -381,14 +386,14 @@ export function BannerAdmin() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">Banner Management</h2>
+          <h2 className="text-lg font-semibold">{tx("Banner Management")}</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Create holiday and promotional banners. Only one banner can be active at a time.
+            {tx("Create holiday and promotional banners. Only one banner can be active at a time.")}
           </p>
         </div>
         <Button onClick={handleCreate} size="sm" className="gap-1.5">
           <Plus className="h-4 w-4" />
-          New Banner
+          {tx("New Banner")}
         </Button>
       </div>
 
@@ -398,7 +403,7 @@ export function BannerAdmin() {
           <div className="flex items-center gap-2 mb-2">
             <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
             <span className="text-sm font-medium text-green-700 dark:text-green-300">
-              Currently active on storefront
+              {tx("Currently active on storefront")}
             </span>
           </div>
           <div
@@ -419,7 +424,7 @@ export function BannerAdmin() {
 
       {!activeBanner && !isLoading && bannerList.length > 0 && (
         <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-700 dark:text-amber-300">
-          No banner is currently active. Toggle one below to display it on the storefront.
+          {tx("No banner is currently active. Toggle one below to display it on the storefront.")}
         </div>
       )}
 
@@ -430,9 +435,9 @@ export function BannerAdmin() {
         </div>
       ) : bannerList.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
-          <p className="text-sm">No banners yet.</p>
+          <p className="text-sm">{tx("No banners yet.")}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={handleCreate}>
-            Create your first banner
+            {tx("Create your first banner")}
           </Button>
         </div>
       ) : (
@@ -453,10 +458,10 @@ export function BannerAdmin() {
                     checked={banner.isActive}
                     onCheckedChange={() => handleToggleActive(banner)}
                     disabled={setActiveMutation.isPending}
-                    aria-label={banner.isActive ? "Deactivate banner" : "Activate banner"}
+                    aria-label={banner.isActive ? tx("Deactivate banner") : tx("Activate banner")}
                   />
                   <span className="text-[10px] text-muted-foreground">
-                    {banner.isActive ? "Active" : "Off"}
+                    {banner.isActive ? tx("Active") : tx("Off")}
                   </span>
                 </div>
 
@@ -498,7 +503,7 @@ export function BannerAdmin() {
                     {banner.isActive && (
                       <Badge className="text-xs bg-green-600 hover:bg-green-600">
                         <CheckCircle2 className="h-3 w-3 mr-1" />
-                        Live
+                        {tx("Live")}
                       </Badge>
                     )}
                     {banner.ctaUrl && (
@@ -516,7 +521,7 @@ export function BannerAdmin() {
                     size="icon"
                     className="h-8 w-8"
                     onClick={() => handleEdit(banner)}
-                    title="Edit banner"
+                    title={tx("Edit banner")}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -525,7 +530,7 @@ export function BannerAdmin() {
                     size="icon"
                     className="h-8 w-8 text-destructive hover:text-destructive"
                     onClick={() => setDeleteTarget(banner)}
-                    title="Delete banner"
+                    title={tx("Delete banner")}
                     disabled={banner.isActive}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -553,19 +558,19 @@ export function BannerAdmin() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Banner</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Delete Banner")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete{" "}
-              <strong>{deleteTarget?.label || deleteTarget?.title}</strong>? This cannot be undone.
+              {tx("Are you sure you want to delete")}{" "}
+              <strong>{deleteTarget?.label || deleteTarget?.title}</strong>{tx("? This cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => deleteTarget && deleteMutation.mutate({ id: deleteTarget.id })}
             >
-              {deleteMutation.isPending ? <Spinner className="h-4 w-4" /> : "Delete"}
+              {deleteMutation.isPending ? <Spinner className="h-4 w-4" /> : tx("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

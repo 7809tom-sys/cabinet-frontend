@@ -34,6 +34,8 @@ import {
   type AdminOrderRow,
   type AdminOrderStatus,
 } from "@/lib/adminOrderRow";
+import { useAdminCopy, adminTx } from "@/hooks/useAdminCopy";
+
 
 type Status = AdminOrderStatus;
 type EnrichedLine = AdminOrderLine;
@@ -46,10 +48,11 @@ function copyPoSkus(lines: EnrichedLine[]) {
     .filter((l) => l.poSku)
     .map((l) => `${l.qty}x  ${l.poSku}  — ${l.description}`)
     .join("\n");
-  navigator.clipboard.writeText(text).then(() => toast.success("PO SKUs copied to clipboard"));
+  navigator.clipboard.writeText(text).then(() => toast.success(adminTx("PO SKUs copied to clipboard")));
 }
 
 export default function IncomingOrdersAdmin() {
+  const { tx } = useAdminCopy();
   const [, navigate] = useLocation();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [kindFilter, setKindFilter] = useState<string>("all");
@@ -72,7 +75,7 @@ export default function IncomingOrdersAdmin() {
   useEffect(() => {
     if (!qboFetch || qboFetching || !qboData) return;
     if (!qboData.csv) {
-      toast.error("No orders found for the selected filters.");
+      toast.error(tx("No orders found for the selected filters."));
       setQboFetch(false);
       return;
     }
@@ -83,7 +86,7 @@ export default function IncomingOrdersAdmin() {
     a.download = qboData.filename;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(`Exported ${qboData.count} order${qboData.count === 1 ? "" : "s"} to ${qboData.filename}`);
+    toast.success(tx("Exported {0} order{1} to {2}", { "0": qboData.count, "1": qboData.count === 1 ? "" : "s", "2": qboData.filename }));
     setQboFetch(false);
     setQboOpen(false);
   }, [qboFetch, qboFetching, qboData]);
@@ -99,9 +102,9 @@ export default function IncomingOrdersAdmin() {
     onSuccess: (result) => {
       const preview = result.preview;
       const summary = `${preview.moveToNewSale} to move to New Sale, ${preview.createNewSale} New Sale to create, ${preview.createQualified} qualified to create`;
-      if (result.dryRun) toast.message(`CRM backfill preview: ${summary}. Nothing was changed.`);
+      if (result.dryRun) toast.message(tx("CRM backfill preview: {0}. Nothing was changed.", { "0": summary }));
       else {
-        toast.success(`CRM backfill applied: ${summary}.`);
+        toast.success(tx("CRM backfill applied: {0}.", { "0": summary }));
         utils.orders.adminListWithPoSkus.invalidate();
       }
     },
@@ -110,14 +113,14 @@ export default function IncomingOrdersAdmin() {
 
   const deleteOrder = trpc.orders.adminDelete.useMutation({
     onSuccess: (res) => {
-      toast.success(`Deleted ${res.deleted} order${res.deleted === 1 ? "" : "s"}`);
+      toast.success(tx("Deleted {0} order{1}", { "0": res.deleted, "1": res.deleted === 1 ? "" : "s" }));
       utils.orders.adminListWithPoSkus.invalidate();
     },
     onError: (e) => toast.error(e.message || "Could not delete order"),
   });
   const deleteAllOrders = trpc.orders.adminDeleteAll.useMutation({
     onSuccess: (res) => {
-      toast.success(`Cleared ${res.deleted} order${res.deleted === 1 ? "" : "s"}`);
+      toast.success(tx("Cleared {0} order{1}", { "0": res.deleted, "1": res.deleted === 1 ? "" : "s" }));
       utils.orders.adminListWithPoSkus.invalidate();
     },
     onError: (e) => toast.error(e.message || "Could not clear orders"),
@@ -134,9 +137,9 @@ export default function IncomingOrdersAdmin() {
   if (error) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p>Failed to load orders.</p>
+        <p>{tx("Failed to load orders.")}</p>
         <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
-          Retry
+          {tx("Retry")}
         </Button>
       </div>
     );
@@ -158,13 +161,13 @@ export default function IncomingOrdersAdmin() {
       {/* Header + filter */}
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Incoming Orders</h2>
+          <h2 className="text-lg font-semibold">{tx("Incoming Orders")}</h2>
           <p className="text-sm text-muted-foreground">
-            Each line item shows the PO SKU in{" "}
+            {tx("Each line item shows the PO SKU in")}{" "}
             <span className="font-mono text-xs bg-muted px-1 py-0.5 rounded">
-              distributor-style-partno
+              {tx("distributor-style-partno")}
             </span>{" "}
-            format (e.g. <span className="font-mono text-xs text-primary">usd-sw-3db24</span>).
+            {tx("format (e.g.")} <span className="font-mono text-xs text-primary">{tx("usd-sw-3db24")}</span>).
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -173,7 +176,7 @@ export default function IncomingOrdersAdmin() {
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="gap-1.5 text-green-700 border-green-300 hover:bg-green-50 dark:text-green-400 dark:border-green-800 dark:hover:bg-green-950">
                 <BookOpen className="h-3.5 w-3.5" />
-                Export to QuickBooks
+                {tx("Export to QuickBooks")}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-72 p-4" align="end">
@@ -181,33 +184,33 @@ export default function IncomingOrdersAdmin() {
                 <div>
                   <h4 className="font-semibold text-sm flex items-center gap-2">
                     <BookOpen className="h-4 w-4 text-green-600" />
-                    QuickBooks CSV Export
+                    {tx("QuickBooks CSV Export")}
                   </h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Downloads a Sales Receipt CSV ready for import into QuickBooks Online or Desktop.
+                    {tx("Downloads a Sales Receipt CSV ready for import into QuickBooks Online or Desktop.")}
                   </p>
                 </div>
                 <div className="space-y-2">
                   <div>
-                    <Label className="text-xs">From Date (optional)</Label>
+                    <Label className="text-xs">{tx("From Date (optional)")}</Label>
                     <Input type="date" value={qboFromDate} onChange={(e) => setQboFromDate(e.target.value)} className="h-8 text-sm mt-1" />
                   </div>
                   <div>
-                    <Label className="text-xs">To Date (optional)</Label>
+                    <Label className="text-xs">{tx("To Date (optional)")}</Label>
                     <Input type="date" value={qboToDate} onChange={(e) => setQboToDate(e.target.value)} className="h-8 text-sm mt-1" />
                   </div>
                   <div>
-                    <Label className="text-xs">Status Filter</Label>
+                    <Label className="text-xs">{tx("Status Filter")}</Label>
                     <Select value={qboStatus} onValueChange={setQboStatus}>
                       <SelectTrigger className="h-8 text-sm mt-1">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">All statuses</SelectItem>
-                        <SelectItem value="submitted">Submitted</SelectItem>
-                        <SelectItem value="confirmed">Confirmed</SelectItem>
-                        <SelectItem value="draft">Draft</SelectItem>
-                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                        <SelectItem value="all">{tx("All statuses")}</SelectItem>
+                        <SelectItem value="submitted">{tx("Submitted")}</SelectItem>
+                        <SelectItem value="confirmed">{tx("Confirmed")}</SelectItem>
+                        <SelectItem value="draft">{tx("Draft")}</SelectItem>
+                        <SelectItem value="cancelled">{tx("Cancelled")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -219,10 +222,10 @@ export default function IncomingOrdersAdmin() {
                   disabled={qboFetching}
                 >
                   {qboFetching ? <Spinner className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-                  {qboFetching ? "Generating..." : "Download CSV"}
+                  {qboFetching ? tx("Generating...") : tx("Download CSV")}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  In QuickBooks: go to <strong>Import Data</strong> → <strong>Sales Receipts</strong> and upload the downloaded file.
+                  {tx("In QuickBooks: go to")} <strong>{tx("Import Data")}</strong> → <strong>{tx("Sales Receipts")}</strong> {tx("and upload the downloaded file.")}
                 </p>
               </div>
             </PopoverContent>
@@ -234,7 +237,7 @@ export default function IncomingOrdersAdmin() {
             disabled={backfill.isPending}
             onClick={() => backfill.mutate({ apply: false })}
           >
-            Preview CRM backfill
+            {tx("Preview CRM backfill")}
           </Button>
           <Button
             variant="outline"
@@ -242,28 +245,28 @@ export default function IncomingOrdersAdmin() {
             disabled={backfill.isPending}
             onClick={() => backfill.mutate({ apply: true })}
           >
-            Apply CRM backfill
+            {tx("Apply CRM backfill")}
           </Button>
           <Select value={kindFilter} onValueChange={setKindFilter}>
             <SelectTrigger className="w-40">
-              <SelectValue placeholder="All kinds" />
+              <SelectValue placeholder={tx("All kinds")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All kinds</SelectItem>
-              <SelectItem value="sample">Sample orders</SelectItem>
-              <SelectItem value="standard">Standard orders</SelectItem>
+              <SelectItem value="all">{tx("All kinds")}</SelectItem>
+              <SelectItem value="sample">{tx("Sample orders")}</SelectItem>
+              <SelectItem value="standard">{tx("Standard orders")}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-40">
-              <SelectValue placeholder="All statuses" />
+              <SelectValue placeholder={tx("All statuses")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="submitted">Submitted</SelectItem>
-              <SelectItem value="confirmed">Confirmed</SelectItem>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="all">{tx("All statuses")}</SelectItem>
+              <SelectItem value="submitted">{tx("Submitted")}</SelectItem>
+              <SelectItem value="confirmed">{tx("Confirmed")}</SelectItem>
+              <SelectItem value="draft">{tx("Draft")}</SelectItem>
+              <SelectItem value="cancelled">{tx("Cancelled")}</SelectItem>
             </SelectContent>
           </Select>
           {rows.length > 0 && (
@@ -271,21 +274,20 @@ export default function IncomingOrdersAdmin() {
               <AlertDialogTrigger asChild>
                 <Button variant="outline" size="sm" className="gap-1.5 text-destructive hover:text-destructive">
                   <Trash2 className="h-3.5 w-3.5" />
-                  {statusFilter === "all" ? "Clear all" : `Clear ${statusFilter}`}
+                  {statusFilter === "all" ? tx("Clear all") : tx("Clear {0}", { "0": statusFilter })}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>
-                    Delete {statusFilter === "all" ? "all orders" : `all \u201c${statusFilter}\u201d orders`}?
+                    {tx("Delete")} {statusFilter === "all" ? tx("all orders") : tx("all “{0}” orders", { "0": statusFilter })}?
                   </AlertDialogTitle>
                   <AlertDialogDescription>
-                    This permanently removes {rows.length} order{rows.length === 1 ? "" : "s"} and cannot be undone.
-                    Use this to clear out test orders.
+                    {tx("This permanently removes")} {rows.length} {tx("order")}{rows.length === 1 ? "" : tx("s")} {tx("and cannot be undone.\n                    Use this to clear out test orders.")}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                     onClick={() =>
@@ -294,7 +296,7 @@ export default function IncomingOrdersAdmin() {
                       )
                     }
                   >
-                    Delete {rows.length}
+                    {tx("Delete")} {rows.length}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -307,7 +309,7 @@ export default function IncomingOrdersAdmin() {
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             <Package className="h-10 w-10 mx-auto mb-3 opacity-30" />
-            <p>No orders found.</p>
+            <p>{tx("No orders found.")}</p>
           </CardContent>
         </Card>
       ) : (
@@ -332,13 +334,13 @@ export default function IncomingOrdersAdmin() {
                       )}
                       <CardTitle className="shrink-0 text-sm font-mono font-semibold">
                         {order.requestNumber}
-                        {order.orderKind === "sample" && <Badge variant="secondary" className="ml-2">Sample</Badge>}
+                        {order.orderKind === "sample" && <Badge variant="secondary" className="ml-2">{tx("Sample")}</Badge>}
                       </CardTitle>
                       <AdminOrderListIdentity order={order} />
                       {(order.imageGeneratedCount ?? 0) > 0 && (
                         <Badge variant="outline" className="text-xs" data-testid="order-list-image-generated">
-                          Image generated · {order.imageGeneratedCount}
-                          {order.lastImageGeneratedAt ? ` · ${new Date(order.lastImageGeneratedAt).toLocaleString()}` : ""}
+                          {tx("Image generated ·")} {order.imageGeneratedCount}
+                          {order.lastImageGeneratedAt ? tx(" · {0}", { "0": new Date(order.lastImageGeneratedAt).toLocaleString() }) : ""}
                         </Badge>
                       )}
                       <AdminOrderListTotal order={order} />
@@ -351,7 +353,7 @@ export default function IncomingOrdersAdmin() {
                           openOrder(order.id);
                         }}
                       >
-                        View
+                        {tx("View")}
                       </Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -359,7 +361,7 @@ export default function IncomingOrdersAdmin() {
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                            aria-label={`Delete order ${order.requestNumber}`}
+                            aria-label={tx("Delete order {0}", { "0": order.requestNumber })}
                             onClick={(e) => e.stopPropagation()}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -367,18 +369,18 @@ export default function IncomingOrdersAdmin() {
                         </AlertDialogTrigger>
                         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
                           <AlertDialogHeader>
-                            <AlertDialogTitle>Delete order {order.requestNumber}?</AlertDialogTitle>
+                            <AlertDialogTitle>{tx("Delete order")} {order.requestNumber}?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              This permanently removes the order and all of its line items. This cannot be undone.
+                              {tx("This permanently removes the order and all of its line items. This cannot be undone.")}
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                             <AlertDialogAction
                               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                               onClick={() => deleteOrder.mutate({ ids: [order.id] })}
                             >
-                              Delete
+                              {tx("Delete")}
                             </AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
@@ -393,7 +395,7 @@ export default function IncomingOrdersAdmin() {
                       data-testid={`order-list-status-row-${order.id}`}
                     >
                       <div className="min-w-0" data-testid="order-list-status">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Status</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{tx("Status")}</p>
                         <Badge className={`mt-0.5 text-xs ${STATUS_COLORS[order.status]}`}>{order.status}</Badge>
                         {order.orderRailStatus && (
                           <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={order.orderRailStatus}>
@@ -402,36 +404,36 @@ export default function IncomingOrdersAdmin() {
                         )}
                       </div>
                       <div className="min-w-0" data-testid="order-list-progress">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Verified / Paid</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{tx("Verified / Paid")}</p>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1">
                           <Badge
                             variant="outline"
                             className={verified ? "border-emerald-300 text-emerald-700" : "text-muted-foreground"}
                             data-testid="order-list-verified"
                           >
-                            {verified ? "Verified" : "Not verified"}
+                            {verified ? tx("Verified") : tx("Not verified")}
                           </Badge>
                           <Badge
                             variant="outline"
                             className={order.paidAt ? "border-emerald-300 text-emerald-700" : "text-muted-foreground"}
                             data-testid="order-list-paid"
                           >
-                            {order.paidAt ? "Paid" : "Not paid"}
+                            {order.paidAt ? tx("Paid") : tx("Not paid")}
                           </Badge>
                         </div>
                       </div>
                       <div className="min-w-0" data-testid="order-list-shipment">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Shipped · carrier / tracking</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{tx("Shipped · carrier / tracking")}</p>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                           <Badge
                             variant="outline"
                             className={shipment.shipped ? "border-emerald-300 text-emerald-700" : "text-muted-foreground"}
                             data-testid="order-list-shipped"
                           >
-                            {shipment.shipped ? "Shipped" : "Not shipped"}
+                            {shipment.shipped ? tx("Shipped") : tx("Not shipped")}
                           </Badge>
                           <span className="text-muted-foreground" data-testid="order-list-carrier">
-                            {shipment.carrier ?? "No carrier"}
+                            {shipment.carrier ?? tx("No carrier")}
                           </span>
                           {shipment.tracking ? (
                             shipment.trackingUrl ? (
@@ -452,12 +454,12 @@ export default function IncomingOrdersAdmin() {
                               </span>
                             )
                           ) : (
-                            <span className="text-muted-foreground" data-testid="order-list-tracking">No tracking</span>
+                            <span className="text-muted-foreground" data-testid="order-list-tracking">{tx("No tracking")}</span>
                           )}
                         </div>
                       </div>
                       <div className="min-w-0" data-testid="order-list-ordered">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Ordered</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{tx("Ordered")}</p>
                         <p className="mt-0.5 text-muted-foreground">{new Date(order.createdAt).toLocaleDateString()}</p>
                       </div>
                     </div>
@@ -474,8 +476,8 @@ export default function IncomingOrdersAdmin() {
                     <OrderClaimsPanel orderId={order.id} />
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-xs text-muted-foreground">
-                        {order.itemCount} item{order.itemCount !== 1 ? "s" : ""} ·{" "}
-                        {order.styleName || "No style"} · {order.tier}
+                        {order.itemCount} {tx("item")}{order.itemCount !== 1 ? tx("s") : ""} ·{" "}
+                        {order.styleName || tx("No style")} · {order.tier}
                       </p>
                       <Button
                         variant="ghost"
@@ -484,17 +486,17 @@ export default function IncomingOrdersAdmin() {
                         onClick={() => copyPoSkus(order.lineItems)}
                       >
                         <Copy className="h-3 w-3" />
-                        Copy PO SKUs
+                        {tx("Copy PO SKUs")}
                       </Button>
                     </div>
                     <div className="rounded border overflow-hidden">
                       <Table>
                         <TableHeader>
                           <TableRow className="bg-muted/40">
-                            <TableHead className="w-10 text-center text-xs">Qty</TableHead>
-                            <TableHead className="text-xs">PO SKU</TableHead>
-                            <TableHead className="text-xs">Description</TableHead>
-                            <TableHead className="text-right text-xs">Total</TableHead>
+                            <TableHead className="w-10 text-center text-xs">{tx("Qty")}</TableHead>
+                            <TableHead className="text-xs">{tx("PO SKU")}</TableHead>
+                            <TableHead className="text-xs">{tx("Description")}</TableHead>
+                            <TableHead className="text-right text-xs">{tx("Total")}</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -516,7 +518,7 @@ export default function IncomingOrdersAdmin() {
                               </TableCell>
                               <TableCell className="text-xs py-2">{l.description}</TableCell>
                               <TableCell className="text-right font-mono text-xs py-2">
-                                {l.linePrice != null ? `$${l.linePrice.toFixed(2)}` : "—"}
+                                {l.linePrice != null ? tx("${0}", { "0": l.linePrice.toFixed(2) }) : "—"}
                               </TableCell>
                             </TableRow>
                           ))}

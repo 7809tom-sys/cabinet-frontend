@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 import { asArray, displayValue, finiteNumber, formatCents, formatFixed } from "@/lib/safeDisplay";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type SimulationMode = "pallet_preview" | "saved_configuration";
 type SavedDesignSimulationResult = inferRouterOutputs<AppRouter>["freight"]["adminSimulateSavedDesignFreight"];
@@ -43,6 +45,7 @@ function carrierEnvironmentLabel(provider: string, environment: "sandbox" | "pro
 }
 
 export default function FreightTestLab() {
+  const { tx } = useAdminCopy();
   const [selectedDesignId, setSelectedDesignId] = useState("none");
   const [destinationZip, setDestinationZip] = useState("30303");
   const [deliveryType, setDeliveryType] = useState<"business" | "residential">("business");
@@ -61,13 +64,13 @@ export default function FreightTestLab() {
     onSuccess: (result) => {
       setResultsByMode((current) => ({ ...current, [result.mode]: result }));
       if (result.mode === "saved_configuration") setCarrierRetryAt(result.carrierRetryAt ?? null);
-      toast.success(`${modeLabel[result.mode]} complete. No order or payment was created.`);
+      toast.success(tx("{0} complete. No order or payment was created.", { "0": modeLabel[result.mode] }));
     },
     onError: (error) => toast.error(error.message),
   });
   const updateDoorStyle = trpc.doorStyles.adminUpdateDoorStyle.useMutation({
     onSuccess: () => {
-      toast.success(`Shipping Origin ZIP saved for ${missingOriginGroup?.missingOriginStyle?.distributorName ?? "the distributor"}. Run the test again to use it.`);
+      toast.success(tx("Shipping Origin ZIP saved for {0}. Run the test again to use it.", { "0": missingOriginGroup?.missingOriginStyle?.distributorName ?? "the distributor" }));
       setResultsByMode({});
       setMissingOriginGroup(null);
       setOriginZipDraft("");
@@ -89,7 +92,7 @@ export default function FreightTestLab() {
     const normalizedZip = originZipDraft.trim();
     if (!affectedStyle) return;
     if (!/^\d{5}$/.test(normalizedZip)) {
-      toast.error("Enter a valid 5-digit Shipping Origin ZIP.");
+      toast.error(tx("Enter a valid 5-digit Shipping Origin ZIP."));
       return;
     }
     updateDoorStyle.mutate({ id: affectedStyle.id, warehouseZips: [normalizedZip] });
@@ -98,11 +101,11 @@ export default function FreightTestLab() {
   function runSimulation() {
     const designId = Number(selectedDesignId);
     if (!Number.isInteger(designId) || designId <= 0) {
-      toast.error("Choose a saved design before running the freight test.");
+      toast.error(tx("Choose a saved design before running the freight test."));
       return;
     }
     if (!/^\d{5}$/.test(destinationZip.trim())) {
-      toast.error("Enter a valid 5-digit destination ZIP.");
+      toast.error(tx("Enter a valid 5-digit destination ZIP."));
       return;
     }
     simulate.mutate({
@@ -139,59 +142,59 @@ export default function FreightTestLab() {
     <Card className="border-amber-300/70 bg-amber-50/30 dark:bg-amber-950/10">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
-          <Calculator className="h-5 w-5 text-amber-700" /> Freight Test Lab
+          <Calculator className="h-5 w-5 text-amber-700" /> {tx("Freight Test Lab")}
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">
-            Test only
+            {tx("Test only")}
           </span>
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Choose a saved kitchen design, enter the delivery ZIP, and inspect each style-origin pallet before going live. This test never creates an order, checkout, signed customer quote, or payment.
+          {tx("Choose a saved kitchen design, enter the delivery ZIP, and inspect each style-origin pallet before going live. This test never creates an order, checkout, signed customer quote, or payment.")}
         </p>
       </CardHeader>
       <CardContent className="space-y-6">
         <section className="space-y-3" aria-labelledby="freight-test-items-heading">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h3 id="freight-test-items-heading" className="font-semibold">1. Saved design</h3>
-              <p className="text-xs text-muted-foreground">Use the cabinet selections already saved in a design. Appliances and unresolved catalog selections are never assigned an invented package.</p>
+              <h3 id="freight-test-items-heading" className="font-semibold">{tx("1. Saved design")}</h3>
+              <p className="text-xs text-muted-foreground">{tx("Use the cabinet selections already saved in a design. Appliances and unresolved catalog selections are never assigned an invented package.")}</p>
             </div>
-            {selectedDesign && <span className="text-sm font-medium">{finiteNumber(selectedDesign.cabinetUnits)} cabinet unit(s)</span>}
+            {selectedDesign && <span className="text-sm font-medium">{finiteNumber(selectedDesign.cabinetUnits)} {tx("cabinet unit(s)")}</span>}
           </div>
 
           <div className="max-w-2xl space-y-2">
-            <Label htmlFor="freight-test-saved-design">Saved design</Label>
+            <Label htmlFor="freight-test-saved-design">{tx("Saved design")}</Label>
             <Select value={selectedDesignId} onValueChange={(value) => { setSelectedDesignId(value); invalidateResults(); }}>
-              <SelectTrigger id="freight-test-saved-design" aria-label="Saved design for freight simulation"><SelectValue placeholder="Choose a saved design" /></SelectTrigger>
+              <SelectTrigger id="freight-test-saved-design" aria-label={tx("Saved design for freight simulation")}><SelectValue placeholder={tx("Choose a saved design")} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">Choose a saved design</SelectItem>
+                <SelectItem value="none">{tx("Choose a saved design")}</SelectItem>
                 {designs.map((design) => {
                   const units = finiteNumber(design.cabinetUnits);
                   return (
                   <SelectItem key={design.id ?? design.name} value={String(design.id)} disabled={!design.readyForFreight}>
-                    {design.name || "Saved design"} · {units} cabinet unit{units === 1 ? "" : "s"}
+                    {design.name || tx("Saved design")} · {units} {tx("cabinet unit")}{units === 1 ? "" : tx("s")}
                   </SelectItem>
                   );
                 })}
               </SelectContent>
             </Select>
-            {designsQuery.isLoading && <p className="text-xs text-muted-foreground">Loading saved designs…</p>}
-            {!designsQuery.isLoading && designsQuery.data != null && designs.length === 0 && <p className="border border-dashed p-3 text-sm text-muted-foreground">No saved designs with cabinet selections are available yet.</p>}
-            {selectedDesign && !selectedDesign.readyForFreight && <p className="text-xs text-destructive">This saved design needs a selected door style and distributor before it can be tested.</p>}
+            {designsQuery.isLoading && <p className="text-xs text-muted-foreground">{tx("Loading saved designs…")}</p>}
+            {!designsQuery.isLoading && designsQuery.data != null && designs.length === 0 && <p className="border border-dashed p-3 text-sm text-muted-foreground">{tx("No saved designs with cabinet selections are available yet.")}</p>}
+            {selectedDesign && !selectedDesign.readyForFreight && <p className="text-xs text-destructive">{tx("This saved design needs a selected door style and distributor before it can be tested.")}</p>}
           </div>
         </section>
 
         <section className="space-y-3" aria-labelledby="freight-test-settings-heading">
           <div>
-            <h3 id="freight-test-settings-heading" className="font-semibold">2. Delivery ZIP and test path</h3>
-              <p className="text-xs text-muted-foreground">Enter the delivery ZIP here, then request a quote from the carrier configured in Operations. A saved-design test never substitutes a Plan B fee, estimate, or staging connection for a carrier response. The test never creates an order, payment, shipment, or customer quote. Use Pallets only when you need dimensions and weight without a carrier request.</p>
+            <h3 id="freight-test-settings-heading" className="font-semibold">{tx("2. Delivery ZIP and test path")}</h3>
+              <p className="text-xs text-muted-foreground">{tx("Enter the delivery ZIP here, then request a quote from the carrier configured in Operations. A saved-design test never substitutes a Plan B fee, estimate, or staging connection for a carrier response. The test never creates an order, payment, shipment, or customer quote. Use Pallets only when you need dimensions and weight without a carrier request.")}</p>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <Label>Destination ZIP</Label>
+              <Label>{tx("Destination ZIP")}</Label>
               <Input value={destinationZip} onChange={(event) => { setDestinationZip(event.target.value); invalidateResults(); }} inputMode="numeric" maxLength={5} />
             </div>
             <div className="space-y-1.5">
-              <Label>Delivery type</Label>
+              <Label>{tx("Delivery type")}</Label>
               <Select
                 value={deliveryType}
                 onValueChange={(value) => {
@@ -203,31 +206,31 @@ export default function FreightTestLab() {
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="business">Business</SelectItem>
-                  <SelectItem value="residential">Residential</SelectItem>
+                  <SelectItem value="business">{tx("Business")}</SelectItem>
+                  <SelectItem value="residential">{tx("Residential")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Simulation path</Label>
+              <Label>{tx("Simulation path")}</Label>
               <Select value={mode} onValueChange={(value) => { setMode(value as SimulationMode); invalidateResults(); }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="saved_configuration">Configured carrier quote — live response only</SelectItem>
-                  <SelectItem value="pallet_preview">Pallets only — no shipping cost</SelectItem>
+                  <SelectItem value="saved_configuration">{tx("Configured carrier quote — live response only")}</SelectItem>
+                  <SelectItem value="pallet_preview">{tx("Pallets only — no shipping cost")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="flex items-center gap-2 border p-3 text-sm">
-              <Switch checked={liftgate} onCheckedChange={(checked) => { setLiftgate(checked); invalidateResults(); }} /> Lift gate
+              <Switch checked={liftgate} onCheckedChange={(checked) => { setLiftgate(checked); invalidateResults(); }} /> {tx("Lift gate")}
             </label>
             <label className="flex items-center gap-2 border p-3 text-sm">
-              <Switch checked={insideDelivery} onCheckedChange={(checked) => { setInsideDelivery(checked); invalidateResults(); }} /> Inside delivery
+              <Switch checked={insideDelivery} onCheckedChange={(checked) => { setInsideDelivery(checked); invalidateResults(); }} /> {tx("Inside delivery")}
             </label>
             <label className="flex items-center gap-2 border p-3 text-sm">
-              <Switch checked={limitedAccess} onCheckedChange={(checked) => { setLimitedAccess(checked); invalidateResults(); }} /> Limited access
+              <Switch checked={limitedAccess} onCheckedChange={(checked) => { setLimitedAccess(checked); invalidateResults(); }} /> {tx("Limited access")}
             </label>
           </div>
           <div className="space-y-2">
@@ -239,14 +242,14 @@ export default function FreightTestLab() {
               aria-describedby={carrierCooldownActive ? "wwex-retry-countdown" : undefined}
             >
               {simulate.isPending ? (
-                <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Requesting carrier quote…</>
+                <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {tx("Requesting carrier quote…")}</>
               ) : carrierCooldownActive ? (
-                <>Retry carrier quote in {formatCooldown(carrierCooldownRemainingMs)}</>
-              ) : mode === "pallet_preview" ? "Build pallet preview" : "Get configured carrier quote"}
+                <>{tx("Retry carrier quote in")} {formatCooldown(carrierCooldownRemainingMs)}</>
+              ) : mode === "pallet_preview" ? tx("Build pallet preview") : tx("Get configured carrier quote")}
             </Button>
             {carrierCooldownActive && (
               <p id="wwex-retry-countdown" role="status" aria-live="polite" className="text-xs font-medium tabular-nums text-amber-800 dark:text-amber-200">
-                WWEX retry available in {formatCooldown(carrierCooldownRemainingMs)}. No carrier request will be sent until the countdown ends.
+                {tx("WWEX retry available in")} {formatCooldown(carrierCooldownRemainingMs)}{tx(". No carrier request will be sent until the countdown ends.")}
               </p>
             )}
           </div>
@@ -257,10 +260,10 @@ export default function FreightTestLab() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 id="freight-test-results-heading" className="flex items-center gap-2 font-semibold">
-                  <PackageCheck className="h-4 w-4 text-emerald-700" /> Test result
+                  <PackageCheck className="h-4 w-4 text-emerald-700" /> {tx("Test result")}
                 </h3>
                 <p className="text-xs text-muted-foreground">{result.note}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Saved design: <span className="font-medium text-foreground">{result.savedDesign?.name || "Saved design"}</span> · {finiteNumber(result.savedDesign?.quotedCabinetUnits)} catalog cabinet unit(s) tested</p>
+                <p className="mt-1 text-xs text-muted-foreground">{tx("Saved design:")} <span className="font-medium text-foreground">{result.savedDesign?.name || tx("Saved design")}</span> · {finiteNumber(result.savedDesign?.quotedCabinetUnits)} {tx("catalog cabinet unit(s) tested")}</p>
               </div>
               <div className="text-right text-xs text-muted-foreground">
                 <div>{modeLabel[result.mode]}</div>
@@ -271,28 +274,28 @@ export default function FreightTestLab() {
             {usesWwexSandbox && (
               <div className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100" role="status">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span><strong>Sandbox result only.</strong> This is a non-production WWEX test rate for Operations validation. It is not a customer-facing production quote, order, payment, or shipment.</span>
+                <span><strong>{tx("Sandbox result only.")}</strong> {tx("This is a non-production WWEX test rate for Operations validation. It is not a customer-facing production quote, order, payment, or shipment.")}</span>
               </div>
             )}
 
-            <div className={`border p-4 ${result.quote?.available ? "border-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/10" : "border-amber-300 bg-amber-50/40 dark:bg-amber-950/10"}`} aria-label="Carrier shipping quote summary">
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Carrier shipping quote</div>
+            <div className={`border p-4 ${result.quote?.available ? "border-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/10" : "border-amber-300 bg-amber-50/40 dark:bg-amber-950/10"}`} aria-label={tx("Carrier shipping quote summary")}>
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("Carrier shipping quote")}</div>
               {result.quote?.available ? (
                 <div className="mt-1 text-2xl font-semibold text-foreground">{money(result.quote.totalCents)}</div>
               ) : result.mode === "pallet_preview" ? (
-                <p className="mt-1 text-sm text-muted-foreground">Pallets only does not request a carrier price. Select Carrier shipping quote to price this saved design and ZIP.</p>
+                <p className="mt-1 text-sm text-muted-foreground">{tx("Pallets only does not request a carrier price. Select Carrier shipping quote to price this saved design and ZIP.")}</p>
               ) : (
                 <div className="mt-1 space-y-2">
-                  <p className="text-sm text-destructive">{displayValue(result.quote?.reason, "") || "Carrier shipping cost is unavailable for this test."}</p>
+                  <p className="text-sm text-destructive">{displayValue(result.quote?.reason, "") || tx("Carrier shipping cost is unavailable for this test.")}</p>
                   {carrierRateLimited ? (
-                    <p className="text-sm font-medium text-foreground">{carrierCooldownActive ? `WWEX is temporarily busy. Retry available in ${formatCooldown(carrierCooldownRemainingMs)}; your saved credentials do not need to be replaced.` : "WWEX is temporarily busy. The cooldown has ended, so you can retry; your saved credentials do not need to be replaced."}</p>
+                    <p className="text-sm font-medium text-foreground">{carrierCooldownActive ? tx("WWEX is temporarily busy. Retry available in {0}; your saved credentials do not need to be replaced.", { "0": formatCooldown(carrierCooldownRemainingMs) }) : tx("WWEX is temporarily busy. The cooldown has ended, so you can retry; your saved credentials do not need to be replaced.")}</p>
                   ) : (
-                    <a className="inline-flex text-sm font-medium text-primary underline underline-offset-4" href="/admin?tab=shipping#shipping-live-provider">Open carrier setup</a>
+                    <a className="inline-flex text-sm font-medium text-primary underline underline-offset-4" href="/admin?tab=shipping#shipping-live-provider">{tx("Open carrier setup")}</a>
                   )}
                 </div>
               )}
               <p className="mt-1 text-xs text-muted-foreground">
-                Test only — no order, payment, quote commitment, or shipment was created.
+                {tx("Test only — no order, payment, quote commitment, or shipment was created.")}
               </p>
             </div>
 
@@ -300,17 +303,17 @@ export default function FreightTestLab() {
               <div className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  {finiteNumber(result.savedDesign?.excludedPlacementUnits) > 0 && `${finiteNumber(result.savedDesign?.excludedPlacementUnits)} non-cabinet or unconfigured design unit(s) skipped. `}
-                  {finiteNumber(result.savedDesign?.unmatchedCatalogUnits) > 0 && `${finiteNumber(result.savedDesign?.unmatchedCatalogUnits)} cabinet unit(s) no longer match the current catalog and were not tested. `}
-                  {finiteNumber(result.savedDesign?.unpricedCatalogUnits) > 0 && `${finiteNumber(result.savedDesign?.unpricedCatalogUnits)} tested cabinet unit(s) have no current price, so they are excluded from the merchandise subtotal.`}
+                  {finiteNumber(result.savedDesign?.excludedPlacementUnits) > 0 && tx("{0} non-cabinet or unconfigured design unit(s) skipped. ", { "0": finiteNumber(result.savedDesign?.excludedPlacementUnits) })}
+                  {finiteNumber(result.savedDesign?.unmatchedCatalogUnits) > 0 && tx("{0} cabinet unit(s) no longer match the current catalog and were not tested. ", { "0": finiteNumber(result.savedDesign?.unmatchedCatalogUnits) })}
+                  {finiteNumber(result.savedDesign?.unpricedCatalogUnits) > 0 && tx("{0} tested cabinet unit(s) have no current price, so they are excluded from the merchandise subtotal.", { "0": finiteNumber(result.savedDesign?.unpricedCatalogUnits) })}
                 </span>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              <div className="border p-3"><div className="text-xs text-muted-foreground">Units</div><div className="text-xl font-semibold">{finiteNumber(result.totalUnits)}</div></div>
-              <div className="border p-3"><div className="text-xs text-muted-foreground">Origin groups</div><div className="text-xl font-semibold">{groups.length}</div></div>
-              <div className="border p-3"><div className="text-xs text-muted-foreground">Loaded weight</div><div className="text-xl font-semibold">{formatFixed(result.totalBillableWeightLbs, 0)} lbs</div></div>
+              <div className="border p-3"><div className="text-xs text-muted-foreground">{tx("Units")}</div><div className="text-xl font-semibold">{finiteNumber(result.totalUnits)}</div></div>
+              <div className="border p-3"><div className="text-xs text-muted-foreground">{tx("Origin groups")}</div><div className="text-xl font-semibold">{groups.length}</div></div>
+              <div className="border p-3"><div className="text-xs text-muted-foreground">{tx("Loaded weight")}</div><div className="text-xl font-semibold">{formatFixed(result.totalBillableWeightLbs, 0)} {tx("lbs")}</div></div>
             </div>
 
             <div className="space-y-3">
@@ -321,12 +324,12 @@ export default function FreightTestLab() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="font-medium">{displayValue(group?.label, "Origin")}</div>
-                      <div className="text-xs text-muted-foreground">Origin {displayValue(group?.originZip, "")} · {finiteNumber(group?.palletCount)} pallet(s) · {formatFixed(group?.totalCubicFt, 2)} cu ft</div>
+                      <div className="text-xs text-muted-foreground">{tx("Origin")} {displayValue(group?.originZip, "")} · {finiteNumber(group?.palletCount)} {tx("pallet(s) ·")} {formatFixed(group?.totalCubicFt, 2)} {tx("cu ft")}</div>
                     </div>
                     <div className="text-right text-xs">
                       <div className="font-semibold uppercase tracking-wide">{String(group?.source ?? "").replace("_", " ")}</div>
-                      <div>Plan B: {money(group?.planBFeeCents)}</div>
-                      {group?.baseAmountCents != null && <div>Selected base: {money(group.baseAmountCents)}</div>}
+                      <div>{tx("Plan B:")} {money(group?.planBFeeCents)}</div>
+                      {group?.baseAmountCents != null && <div>{tx("Selected base:")} {money(group.baseAmountCents)}</div>}
                     </div>
                   </div>
                   {displayValue(group.liveError, "") && (
@@ -340,11 +343,11 @@ export default function FreightTestLab() {
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                       <div className="min-w-0 space-y-2">
                         <p>
-                          <strong>{group.missingOriginStyle?.distributorName ?? "This distributor"}</strong> — {group.missingOriginStyle?.name ?? "this style"} has no Shipping Origin ZIP. This test uses the Operations origin only; customer quotes still require the style’s own origin ZIP.
+                          <strong>{group.missingOriginStyle?.distributorName ?? tx("This distributor")}</strong> — {group.missingOriginStyle?.name ?? tx("this style")} {tx("has no Shipping Origin ZIP. This test uses the Operations origin only; customer quotes still require the style’s own origin ZIP.")}
                         </p>
                         {group.missingOriginStyle && (
                           <Button type="button" size="sm" variant="outline" className="border-amber-400 bg-white" onClick={() => openMissingOriginDialog(group)}>
-                            Add {group.missingOriginStyle.distributorName} Shipping Origin ZIP
+                            {tx("Add")} {group.missingOriginStyle.distributorName} {tx("Shipping Origin ZIP")}
                           </Button>
                         )}
                       </div>
@@ -354,19 +357,19 @@ export default function FreightTestLab() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead>Pallet</TableHead>
-                          <TableHead>Dimensions</TableHead>
-                          <TableHead>Loaded weight</TableHead>
-                          <TableHead>Contents</TableHead>
+                          <TableHead>{tx("Pallet")}</TableHead>
+                          <TableHead>{tx("Dimensions")}</TableHead>
+                          <TableHead>{tx("Loaded weight")}</TableHead>
+                          <TableHead>{tx("Contents")}</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {pallets.map((pallet, index) => (
                           <TableRow key={`${group?.key ?? groupIndex}:pallet:${index}`}>
                             <TableCell>#{index + 1}</TableCell>
-                            <TableCell className="whitespace-nowrap">{displayValue(pallet?.lengthIn)} × {displayValue(pallet?.widthIn)} × {displayValue(pallet?.heightIn)} in</TableCell>
-                            <TableCell className="whitespace-nowrap font-medium">{displayValue(pallet?.weightLbs)} lbs</TableCell>
-                            <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{displayValue(pallet?.contentsWeightLbs)} lbs · {formatFixed(pallet?.contentsCubicFt, 2)} cu ft</TableCell>
+                            <TableCell className="whitespace-nowrap">{displayValue(pallet?.lengthIn)} × {displayValue(pallet?.widthIn)} × {displayValue(pallet?.heightIn)} {tx("in")}</TableCell>
+                            <TableCell className="whitespace-nowrap font-medium">{displayValue(pallet?.weightLbs)} {tx("lbs")}</TableCell>
+                            <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{displayValue(pallet?.contentsWeightLbs)} {tx("lbs ·")} {formatFixed(pallet?.contentsCubicFt, 2)} {tx("cu ft")}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -381,7 +384,7 @@ export default function FreightTestLab() {
               <div className={`border p-4 ${result.quote.available ? "border-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/10" : "border-destructive/40 bg-destructive/5"}`}>
                 <div className="flex items-center gap-2 font-semibold">
                   {result.quote.available ? <ShieldCheck className="h-4 w-4 text-emerald-700" /> : <AlertTriangle className="h-4 w-4 text-destructive" />}
-                  {result.quote.available ? "Carrier shipping quote details" : "Simulation could not produce a price"}
+                  {result.quote.available ? tx("Carrier shipping quote details") : tx("Simulation could not produce a price")}
                 </div>
                 {!result.quote.available && <p className="mt-2 text-sm text-destructive">{displayValue(result.quote.reason, "Carrier shipping cost is unavailable for this test.")}</p>}
                 {result.quote.available && (
@@ -389,9 +392,9 @@ export default function FreightTestLab() {
                     {quoteLines.map((line, index) => (
                       <div key={`${displayValue(line?.label, "line")}:${index}`} className="flex justify-between gap-4"><span>{displayValue(line?.label, "")}</span><span>{money(line?.amountCents)}</span></div>
                     ))}
-                    <div className="flex justify-between gap-4 border-t pt-2"><span>Operations markup</span><span>{money(result.quote.markupCents)}</span></div>
-                    {finiteNumber(result.quote.damageFeeCents) > 0 && <div className="flex justify-between gap-4"><span>Damage coverage</span><span>{money(result.quote.damageFeeCents)}</span></div>}
-                    <div className="flex justify-between gap-4 border-t pt-2 text-lg font-semibold"><span>Test total</span><span>{money(result.quote.totalCents)}</span></div>
+                    <div className="flex justify-between gap-4 border-t pt-2"><span>{tx("Operations markup")}</span><span>{money(result.quote.markupCents)}</span></div>
+                    {finiteNumber(result.quote.damageFeeCents) > 0 && <div className="flex justify-between gap-4"><span>{tx("Damage coverage")}</span><span>{money(result.quote.damageFeeCents)}</span></div>}
+                    <div className="flex justify-between gap-4 border-t pt-2 text-lg font-semibold"><span>{tx("Test total")}</span><span>{money(result.quote.totalCents)}</span></div>
                   </div>
                 )}
               </div>
@@ -401,24 +404,24 @@ export default function FreightTestLab() {
       <Dialog open={Boolean(missingOriginGroup)} onOpenChange={(open) => { if (!open && !updateDoorStyle.isPending) setMissingOriginGroup(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Shipping Origin ZIP</DialogTitle>
+            <DialogTitle>{tx("Add Shipping Origin ZIP")}</DialogTitle>
             <DialogDescription>
               {missingOriginGroup?.missingOriginStyle ? (
                 <>
-                  Save the warehouse ZIP for <strong>{missingOriginGroup.missingOriginStyle.distributorName}</strong> — {missingOriginGroup.missingOriginStyle.name}. The next Shipping Test and customer quote will use this style-specific origin.
+                  {tx("Save the warehouse ZIP for")} <strong>{missingOriginGroup.missingOriginStyle.distributorName}</strong> — {missingOriginGroup.missingOriginStyle.name}{tx(". The next Shipping Test and customer quote will use this style-specific origin.")}
                 </>
-              ) : "Save the warehouse ZIP for this door style."}
+              ) : tx("Save the warehouse ZIP for this door style.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="missing-origin-zip">Shipping Origin ZIP</Label>
-            <Input id="missing-origin-zip" value={originZipDraft} onChange={(event) => setOriginZipDraft(event.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" maxLength={5} placeholder="e.g. 30303" />
-            <p className="text-xs text-muted-foreground">This saves the selected door style’s first Shipping Origin ZIP. Add additional origin ZIPs later in Featured Door Styles if needed.</p>
+            <Label htmlFor="missing-origin-zip">{tx("Shipping Origin ZIP")}</Label>
+            <Input id="missing-origin-zip" value={originZipDraft} onChange={(event) => setOriginZipDraft(event.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" maxLength={5} placeholder={tx("e.g. 30303")} />
+            <p className="text-xs text-muted-foreground">{tx("This saves the selected door style’s first Shipping Origin ZIP. Add additional origin ZIPs later in Featured Door Styles if needed.")}</p>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setMissingOriginGroup(null)} disabled={updateDoorStyle.isPending}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setMissingOriginGroup(null)} disabled={updateDoorStyle.isPending}>{tx("Cancel")}</Button>
             <Button type="button" onClick={saveMissingOriginZip} disabled={updateDoorStyle.isPending || !/^\d{5}$/.test(originZipDraft)}>
-              {updateDoorStyle.isPending ? "Saving…" : "Save Shipping Origin ZIP"}
+              {updateDoorStyle.isPending ? tx("Saving…") : tx("Save Shipping Origin ZIP")}
             </Button>
           </DialogFooter>
         </DialogContent>

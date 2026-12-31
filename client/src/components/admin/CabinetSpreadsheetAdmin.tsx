@@ -6,8 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Download, Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, Info } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function CabinetSpreadsheetAdmin() {
+  const { tx } = useAdminCopy();
   const fileRef = useRef<HTMLInputElement>(null);
   const [xlsxBase64, setXlsxBase64] = useState<string>("");
   const [fileName, setFileName] = useState<string>("");
@@ -34,7 +37,7 @@ export default function CabinetSpreadsheetAdmin() {
         a.download = filename;
         a.click();
         URL.revokeObjectURL(url);
-        toast.success(`Downloaded ${count} cabinets → ${filename}`);
+        toast.success(tx("Downloaded {0} cabinets → {1}", { "0": count, "1": filename }));
       })
       .catch((e) => toast.error(e?.message ?? "Export failed"))
       .finally(() => setExporting(false));
@@ -61,9 +64,9 @@ export default function CabinetSpreadsheetAdmin() {
     onSuccess: (r) => {
       setResult(r);
       if (r.errors.length === 0) {
-        toast.success(`Import complete — ${r.updated} updated, ${r.skipped} skipped.`);
+        toast.success(tx("Import complete — {0} updated, {1} skipped.", { "0": r.updated, "1": r.skipped }));
       } else {
-        toast.warning(`Import done with ${r.errors.length} issue(s) — see details below.`);
+        toast.warning(tx("Import done with {0} issue(s) — see details below.", { "0": r.errors.length }));
       }
       setXlsxBase64("");
       setFileName("");
@@ -87,15 +90,12 @@ export default function CabinetSpreadsheetAdmin() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5" />
-            Download cabinet spreadsheet
+            {tx("Download cabinet spreadsheet")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground max-w-xl">
-            Downloads every cabinet as one row in an Excel workbook (.xlsx). Editable columns:
-            description, category, sub-category, placement type, dimensions (W/H/D), doors,
-            drawers, hinge side, corner flag, corner side, graphic type, and active status.
-            The <strong>masterCode</strong> column is the lookup key — do not change it.
+            {tx("Downloads every cabinet as one row in an Excel workbook (.xlsx). Editable columns:\n            description, category, sub-category, placement type, dimensions (W/H/D), doors,\n            drawers, hinge side, corner flag, corner side, graphic type, and active status.\n            The")} <strong>{tx("masterCode")}</strong> {tx("column is the lookup key — do not change it.")}
           </p>
           <Button
             onClick={downloadSpreadsheet}
@@ -103,7 +103,7 @@ export default function CabinetSpreadsheetAdmin() {
             className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
           >
             {exporting ? <Spinner className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-            Download cabinets.xlsx
+            {tx("Download cabinets.xlsx")}
           </Button>
         </CardContent>
       </Card>
@@ -113,16 +113,14 @@ export default function CabinetSpreadsheetAdmin() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
-            Upload corrected spreadsheet
+            {tx("Upload corrected spreadsheet")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-3 text-sm text-amber-800 dark:text-amber-300">
             <Info className="h-4 w-4 mt-0.5 shrink-0" />
             <span>
-              Upload the corrected .xlsx file. Each row is matched by <strong>masterCode</strong>.
-              Only rows whose data differs from the database will be updated — rows with an
-              unknown masterCode are skipped and reported below.
+              {tx("Upload the corrected .xlsx file. Each row is matched by")} <strong>{tx("masterCode")}</strong>{tx(".\n              Only rows whose data differs from the database will be updated — rows with an\n              unknown masterCode are skipped and reported below.")}
             </span>
           </div>
 
@@ -133,7 +131,7 @@ export default function CabinetSpreadsheetAdmin() {
               onClick={() => fileRef.current?.click()}
             >
               <FileSpreadsheet className="h-4 w-4" />
-              {fileName ? fileName : "Choose .xlsx file…"}
+              {fileName ? fileName : tx("Choose .xlsx file…")}
             </Button>
             <input
               ref={fileRef}
@@ -148,7 +146,7 @@ export default function CabinetSpreadsheetAdmin() {
               className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
             >
               {importing ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
-              Import
+              {tx("Import")}
             </Button>
           </div>
 
@@ -158,15 +156,15 @@ export default function CabinetSpreadsheetAdmin() {
               <div className="flex flex-wrap gap-2">
                 <Badge variant="default" className="gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  {result.updated} updated
+                  {result.updated} {tx("updated")}
                 </Badge>
                 <Badge variant="secondary" className="gap-1">
-                  {result.skipped} skipped
+                  {result.skipped} {tx("skipped")}
                 </Badge>
                 {result.errors.length > 0 && (
                   <Badge variant="destructive" className="gap-1">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    {result.errors.length} error{result.errors.length !== 1 ? "s" : ""}
+                    {result.errors.length} {tx("error")}{result.errors.length !== 1 ? tx("s") : ""}
                   </Badge>
                 )}
               </div>

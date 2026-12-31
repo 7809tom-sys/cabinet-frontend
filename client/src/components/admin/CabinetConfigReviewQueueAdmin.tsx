@@ -17,6 +17,8 @@ import {
   needsCabinetConfigAttention,
   selectedDistributorLineId,
 } from "@shared/cabinetConfigReview";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type ReviewCabinet = {
   id: number;
@@ -48,6 +50,7 @@ type ReviewCabinet = {
 const PAGE_SIZE = 100;
 
 export default function CabinetConfigReviewQueueAdmin() {
+  const { tx } = useAdminCopy();
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [distributorFilter, setDistributorFilter] = useState("__all__");
@@ -87,29 +90,28 @@ export default function CabinetConfigReviewQueueAdmin() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <AlertTriangle className="h-5 w-5 text-amber-500" />
-        <h2 className="text-lg font-semibold">Cabinet Attention Queue</h2>
-        <Badge variant="secondary">{total} need review</Badge>
+        <h2 className="text-lg font-semibold">{tx("Cabinet Attention Queue")}</h2>
+        <Badge variant="secondary">{total} {tx("need review")}</Badge>
         <Button size="sm" variant="outline" className="ml-auto h-8 gap-1.5" onClick={() => refetch()}>
           <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
+          {tx("Refresh")}
         </Button>
       </div>
 
       <p className="text-sm text-muted-foreground">
-        This queue contains priced master cabinets that are <strong className="text-foreground">inactive</strong> or
-        <strong className="text-foreground"> unverified</strong>. Records without a positive published price appear only in
-        <strong className="text-foreground"> Unpriced Items</strong>.
-        Use <strong className="text-foreground">Edit Config</strong>{" "}
-        to open that exact record directly in Cabinet Config.
+        {tx("This queue contains priced master cabinets that are")} <strong className="text-foreground">{tx("inactive")}</strong> {tx("or")}
+        <strong className="text-foreground"> {tx("unverified")}</strong>{tx(". Records without a positive published price appear only in")}
+        <strong className="text-foreground"> {tx("Unpriced Items")}</strong>{tx(".\n        Use")} <strong className="text-foreground">{tx("Edit Config")}</strong>{" "}
+        {tx("to open that exact record directly in Cabinet Config.")}
       </p>
 
       <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
         <Select value={distributorFilter} onValueChange={applyDistributorFilter}>
-          <SelectTrigger className="h-9 w-full shrink-0 text-sm sm:w-52" aria-label="Filter by distributor line">
-            <SelectValue placeholder="All distributor lines" />
+          <SelectTrigger className="h-9 w-full shrink-0 text-sm sm:w-52" aria-label={tx("Filter by distributor line")}>
+            <SelectValue placeholder={tx("All distributor lines")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">All distributor lines</SelectItem>
+            <SelectItem value="__all__">{tx("All distributor lines")}</SelectItem>
             {(distributorLines ?? []).map((line) => (
               <SelectItem key={line.id} value={String(line.id)}>
                 {line.name}
@@ -122,7 +124,7 @@ export default function CabinetConfigReviewQueueAdmin() {
           <Input
             className="h-9 pl-8 text-sm"
             placeholder={CABINET_ATTENTION_SEARCH_PLACEHOLDER}
-            aria-label="Search cabinet name or SKU"
+            aria-label={tx("Search cabinet name or SKU")}
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             onKeyDown={(event) => {
@@ -131,35 +133,35 @@ export default function CabinetConfigReviewQueueAdmin() {
           />
         </div>
         <Button size="sm" variant="outline" className="h-9 shrink-0" onClick={applySearch}>
-          Search
+          {tx("Search")}
         </Button>
         {isLoadingDistributorLines && <Spinner className="h-4 w-4 text-muted-foreground" />}
       </div>
 
       {loadError ? (
         <div className="space-y-3 py-12 text-center text-sm">
-          <p className="text-destructive">Couldn’t load the Cabinet Attention queue: {loadError.message}</p>
-          <Button size="sm" variant="outline" onClick={() => refetch()}>Retry</Button>
+          <p className="text-destructive">{tx("Couldn’t load the Cabinet Attention queue:")} {loadError.message}</p>
+          <Button size="sm" variant="outline" onClick={() => refetch()}>{tx("Retry")}</Button>
         </div>
       ) : isLoading ? (
         <div className="flex justify-center py-12"><Spinner /></div>
       ) : rows.length === 0 ? (
         <div className="py-12 text-center text-sm text-muted-foreground">
           <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-green-600" />
-          No priced inactive or unverified cabinet records match this search.
+          {tx("No priced inactive or unverified cabinet records match this search.")}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-muted/50">
               <tr>
-                <th className="w-28 px-3 py-2 text-left text-xs font-medium text-muted-foreground">Code</th>
-                <th className="w-16 px-2 py-2 text-center text-xs font-medium text-muted-foreground">Preview</th>
-                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Description</th>
-                <th className="w-48 px-3 py-2 text-left text-xs font-medium text-muted-foreground">Distributor lines</th>
-                <th className="hidden w-20 px-3 py-2 text-left text-xs font-medium text-muted-foreground sm:table-cell">W×H</th>
-                <th className="w-44 px-3 py-2 text-left text-xs font-medium text-muted-foreground">Needs attention</th>
-                <th className="w-28 px-3 py-2 text-center text-xs font-medium text-muted-foreground">Action</th>
+                <th className="w-28 px-3 py-2 text-left text-xs font-medium text-muted-foreground">{tx("Code")}</th>
+                <th className="w-16 px-2 py-2 text-center text-xs font-medium text-muted-foreground">{tx("Preview")}</th>
+                <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">{tx("Description")}</th>
+                <th className="w-48 px-3 py-2 text-left text-xs font-medium text-muted-foreground">{tx("Distributor lines")}</th>
+                <th className="hidden w-20 px-3 py-2 text-left text-xs font-medium text-muted-foreground sm:table-cell">{tx("W×H")}</th>
+                <th className="w-44 px-3 py-2 text-left text-xs font-medium text-muted-foreground">{tx("Needs attention")}</th>
+                <th className="w-28 px-3 py-2 text-center text-xs font-medium text-muted-foreground">{tx("Action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -178,10 +180,10 @@ export default function CabinetConfigReviewQueueAdmin() {
                       </div>
                     </td>
                     <td className="px-3 py-2.5">
-                      <span className="block text-xs text-foreground">{row.description ?? "No description"}</span>
+                      <span className="block text-xs text-foreground">{row.description ?? tx("No description")}</span>
                       {row.category && (
                         <span className="block text-[10px] text-muted-foreground">
-                          {row.category}{row.subCategory ? ` › ${row.subCategory}` : ""}
+                          {row.category}{row.subCategory ? tx(" › {0}", { "0": row.subCategory }) : ""}
                         </span>
                       )}
                     </td>
@@ -195,17 +197,17 @@ export default function CabinetConfigReviewQueueAdmin() {
                           ))}
                         </div>
                       ) : (
-                        <span className="text-[10px] italic text-muted-foreground">No linked distributor</span>
+                        <span className="text-[10px] italic text-muted-foreground">{tx("No linked distributor")}</span>
                       )}
                     </td>
                     <td className="hidden whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground sm:table-cell">
-                      {row.width ? `${parseFloat(row.width)}″` : "—"}×{row.height ? `${parseFloat(row.height)}″` : "—"}
+                      {row.width ? tx("{0}″", { "0": parseFloat(row.width) }) : "—"}×{row.height ? tx("{0}″", { "0": parseFloat(row.height) }) : "—"}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">
                         {standardBaseDoorSaveError(row.masterCode, row.numberOfDoors) && (
                           <Badge variant="outline" className="border-rose-300 text-rose-700">
-                            One door only
+                            {tx("One door only")}
                           </Badge>
                         )}
                         {reasons.map((reason) => (
@@ -224,15 +226,15 @@ export default function CabinetConfigReviewQueueAdmin() {
                         <Button asChild size="sm" variant="outline" className="h-7 gap-1 text-xs">
                           <a
                             href={cabinetFrontEndQuickEditUrl(row.masterCode, row.id)}
-                            title="Open the full front-end cabinet editor in a new tab"
+                            title={tx("Open the full front-end cabinet editor in a new tab")}
                             {...CABINET_ATTENTION_EDITOR_LINK_ATTRIBUTES}
                           >
                             <Pencil className="h-3 w-3" />
-                            Edit Config
+                            {tx("Edit Config")}
                           </a>
                         </Button>
                       ) : (
-                        <span className="text-[10px] italic text-muted-foreground">No edit record</span>
+                        <span className="text-[10px] italic text-muted-foreground">{tx("No edit record")}</span>
                       )}
                     </td>
                   </tr>
@@ -245,10 +247,10 @@ export default function CabinetConfigReviewQueueAdmin() {
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>Page {page + 1} of {totalPages} ({total} total)</span>
+          <span>{tx("Page")} {page + 1} {tx("of")} {totalPages} ({total} {tx("total)")}</span>
           <div className="flex gap-1">
-            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages - 1} onClick={() => setPage((value) => value + 1)}>Next</Button>
+            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>{tx("Previous")}</Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages - 1} onClick={() => setPage((value) => value + 1)}>{tx("Next")}</Button>
           </div>
         </div>
       )}

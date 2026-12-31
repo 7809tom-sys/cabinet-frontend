@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type PaymentLinkCouponChoice = {
   id: string;
@@ -67,6 +69,7 @@ export function SendPaymentLinkDialog({
   onAmountDraft?: (value: string) => void;
   amountError?: string | null;
 }) {
+  const { tx } = useAdminCopy();
   const [offer, setOffer] = useState("");
   const [couponId, setCouponId] = useState("none");
 
@@ -81,26 +84,26 @@ export function SendPaymentLinkDialog({
     <Dialog open={open} onOpenChange={(next) => { if (!pending) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-lg" data-testid="admin-payment-link-dialog">
         <DialogHeader>
-          <DialogTitle>Send a payment link</DialogTitle>
+          <DialogTitle>{tx("Send a payment link")}</DialogTitle>
           <DialogDescription>
-            {storeName?.trim() ? `Sending from ${storeName.trim()}. ` : ""}
-            Order {orderNumber}. The customer gets the payment link, an invoice PDF, and a design PDF when this order has a saved design.
+            {storeName?.trim() ? tx("Sending from {0}. ", { "0": storeName.trim() }) : ""}
+            {tx("Order")} {orderNumber}{tx(". The customer gets the payment link, an invoice PDF, and a design PDF when this order has a saved design.")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 text-sm">
           <dl className="space-y-1 rounded-md border bg-muted/40 p-3">
             <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">To</dt>
-              <dd className="font-medium" data-testid="admin-payment-link-to">{customerEmail || "No customer email on this order"}</dd>
+              <dt className="text-muted-foreground">{tx("To")}</dt>
+              <dd className="font-medium" data-testid="admin-payment-link-to">{customerEmail || tx("No customer email on this order")}</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Amount due</dt>
+              <dt className="text-muted-foreground">{tx("Amount due")}</dt>
               <dd className="font-medium tabular-nums" data-testid="admin-payment-link-amount">{amountLabel}</dd>
             </div>
           </dl>
           {onAmountDraft ? (
             <div className="space-y-1.5">
-              <Label htmlFor="payment-link-amount">Amount to collect</Label>
+              <Label htmlFor="payment-link-amount">{tx("Amount to collect")}</Label>
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
                 <Input
@@ -114,35 +117,35 @@ export function SendPaymentLinkDialog({
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Amount due {amountLabel}. Enter less to collect a partial payment.
+                {tx("Amount due")} {amountLabel}{tx(". Enter less to collect a partial payment.")}
               </p>
               {amountError ? <p role="alert" className="text-xs text-destructive">{amountError}</p> : null}
             </div>
           ) : null}
           <div className="space-y-1.5">
-            <Label htmlFor="payment-link-offer">Offer (optional)</Label>
+            <Label htmlFor="payment-link-offer">{tx("Offer (optional)")}</Label>
             <Textarea
               id="payment-link-offer"
               value={offer}
               onChange={(event) => setOffer(event.target.value)}
               maxLength={500}
               rows={2}
-              placeholder="For example a note about a free item, or leave this blank"
+              placeholder={tx("For example a note about a free item, or leave this blank")}
               disabled={pending}
               data-testid="admin-payment-link-offer"
             />
             <p className="text-xs text-muted-foreground">
-              This text is sent as written. It does not change the amount due.
+              {tx("This text is sent as written. It does not change the amount due.")}
             </p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="payment-link-coupon">Stripe coupon</Label>
+            <Label htmlFor="payment-link-coupon">{tx("Stripe coupon")}</Label>
             <Select value={couponId} onValueChange={setCouponId} disabled={pending || couponsLoading}>
               <SelectTrigger id="payment-link-coupon" data-testid="admin-payment-link-coupon">
-                <SelectValue placeholder={couponsLoading ? "Loading coupons…" : "No Stripe coupon"} />
+                <SelectValue placeholder={couponsLoading ? tx("Loading coupons…") : tx("No Stripe coupon")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">No Stripe coupon</SelectItem>
+                <SelectItem value="none">{tx("No Stripe coupon")}</SelectItem>
                 {coupons.map((coupon) => (
                   <SelectItem key={coupon.id} value={coupon.id}>{coupon.label}</SelectItem>
                 ))}
@@ -150,26 +153,26 @@ export function SendPaymentLinkDialog({
             </Select>
             {!couponsLoading && coupons.length === 0 ? (
               <p className="text-xs text-muted-foreground" data-testid="admin-payment-link-no-coupons">
-                No Stripe coupons are available. The offer above is sent as text only.
+                {tx("No Stripe coupons are available. The offer above is sent as text only.")}
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Choosing a coupon applies that Stripe coupon to the payment link. The amount due stays the order total until the customer pays.
+                {tx("Choosing a coupon applies that Stripe coupon to the payment link. The amount due stays the order total until the customer pays.")}
               </p>
             )}
           </div>
           <ul className="space-y-1 text-xs text-muted-foreground" data-testid="admin-payment-link-preview">
-            <li>Invoice PDF attached, including the thirty percent (30%) restocking fee terms.</li>
+            <li>{tx("Invoice PDF attached, including the thirty percent (30%) restocking fee terms.")}</li>
             <li data-testid="admin-payment-link-design-note">
               {hasDesign
-                ? "Design PDF attached from the saved plan."
-                : "This order has no saved design, so no design PDF will be attached."}
+                ? tx("Design PDF attached from the saved plan.")
+                : tx("This order has no saved design, so no design PDF will be attached.")}
             </li>
           </ul>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button
             type="button"
@@ -178,7 +181,7 @@ export function SendPaymentLinkDialog({
             data-testid="admin-payment-link-confirm"
           >
             {pending ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
-            {pending ? "Sending…" : "Send payment link"}
+            {pending ? tx("Sending…") : tx("Send payment link")}
           </Button>
         </DialogFooter>
       </DialogContent>

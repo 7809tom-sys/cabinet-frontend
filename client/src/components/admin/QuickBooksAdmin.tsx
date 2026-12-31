@@ -12,8 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { BookOpen, CheckCircle2, XCircle, RefreshCw, Link2, Unlink, Upload } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function QuickBooksAdmin() {
+  const { tx } = useAdminCopy();
   const [syncing, setSyncing] = useState<number | null>(null);
 
   const { data: status, isLoading, refetch } = trpc.qbo.status.useQuery(undefined, {
@@ -22,7 +25,7 @@ export default function QuickBooksAdmin() {
 
   const syncOrder = trpc.qbo.syncOrder.useMutation({
     onSuccess: (data) => {
-      toast.success(`Synced to QuickBooks — Invoice #${data.invoiceId}`);
+      toast.success(tx("Synced to QuickBooks — Invoice #{0}", { "0": data.invoiceId }));
       setSyncing(null);
     },
     onError: (err) => {
@@ -34,9 +37,9 @@ export default function QuickBooksAdmin() {
   const syncAll = trpc.qbo.syncAll.useMutation({
     onSuccess: (data) => {
       if (data.errors.length > 0) {
-        toast.warning(`Synced ${data.synced}/${data.total} orders. ${data.errors.length} failed.`);
+        toast.warning(tx("Synced {0}/{1} orders. {2} failed.", { "0": data.synced, "1": data.total, "2": data.errors.length }));
       } else {
-        toast.success(`Synced ${data.synced} order${data.synced === 1 ? "" : "s"} to QuickBooks.`);
+        toast.success(tx("Synced {0} order{1} to QuickBooks.", { "0": data.synced, "1": data.synced === 1 ? "" : "s" }));
       }
     },
     onError: (err) => toast.error(err.message || "Batch sync failed"),
@@ -46,7 +49,7 @@ export default function QuickBooksAdmin() {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) {
-      toast.error("Sign in as an admin before changing the QuickBooks connection.");
+      toast.error(tx("Sign in as an admin before changing the QuickBooks connection."));
       return null;
     }
     return { Authorization: `Bearer ${token}` };
@@ -61,22 +64,22 @@ export default function QuickBooksAdmin() {
         credentials: "include",
       });
       if (!response.ok) {
-        toast.error("QuickBooks connection requires an admin session.");
+        toast.error(tx("QuickBooks connection requires an admin session."));
         return;
       }
       const body = await response.json() as { authorizeUrl?: string };
       if (!body.authorizeUrl) {
-        toast.error("QuickBooks did not return an authorization link.");
+        toast.error(tx("QuickBooks did not return an authorization link."));
         return;
       }
       window.location.href = body.authorizeUrl;
     } catch {
-      toast.error("Could not start the QuickBooks connection.");
+      toast.error(tx("Could not start the QuickBooks connection."));
     }
   };
 
   const handleDisconnect = async () => {
-    if (!confirm("Disconnect QuickBooks? You will need to reconnect to sync orders.")) return;
+    if (!confirm(tx("Disconnect QuickBooks? You will need to reconnect to sync orders."))) return;
     const auth = await adminAuthHeaders();
     if (!auth) return;
     try {
@@ -86,10 +89,10 @@ export default function QuickBooksAdmin() {
         credentials: "include",
       });
       if (!response.ok) throw new Error("disconnect failed");
-      toast.success("Disconnected from QuickBooks.");
+      toast.success(tx("Disconnected from QuickBooks."));
       refetch();
     } catch {
-      toast.error("Failed to disconnect.");
+      toast.error(tx("Failed to disconnect."));
     }
   };
 
@@ -100,10 +103,10 @@ export default function QuickBooksAdmin() {
       <div>
         <h2 className="text-lg font-semibold flex items-center gap-2">
           <BookOpen className="h-5 w-5 text-green-600" />
-          QuickBooks Online Integration
+          {tx("QuickBooks Online Integration")}
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Connect your QuickBooks Online account to automatically sync Old Guys Cabinetry orders as invoices.
+          {tx("Connect your QuickBooks Online account to automatically sync Old Guys Cabinetry orders as invoices.")}
         </p>
       </div>
 
@@ -118,28 +121,28 @@ export default function QuickBooksAdmin() {
             ) : (
               <XCircle className="h-4 w-4 text-muted-foreground" />
             )}
-            Connection Status
+            {tx("Connection Status")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {isLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="h-4 w-4" /> Checking connection...
+              <Spinner className="h-4 w-4" /> {tx("Checking connection...")}
             </div>
           ) : isConnected ? (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Badge className="bg-green-100 text-green-800 border-green-200 dark:bg-green-950 dark:text-green-300">
-                  Connected
+                  {tx("Connected")}
                 </Badge>
                 <span className="text-sm text-muted-foreground">
-                  Company ID: <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">{status.realmId}</code>
+                  {tx("Company ID:")} <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">{status.realmId}</code>
                 </span>
               </div>
               <div className="text-xs text-muted-foreground space-y-1">
-                <p>Environment: <strong>{status.environment}</strong></p>
-                <p>Connected: {status.connectedAt ? new Date(status.connectedAt).toLocaleDateString() : "—"}</p>
-                <p>Token expires: {status.refreshTokenExpiresAt ? new Date(status.refreshTokenExpiresAt).toLocaleDateString() : "—"}</p>
+                <p>{tx("Environment:")} <strong>{status.environment}</strong></p>
+                <p>{tx("Connected:")} {status.connectedAt ? new Date(status.connectedAt).toLocaleDateString() : "—"}</p>
+                <p>{tx("Token expires:")} {status.refreshTokenExpiresAt ? new Date(status.refreshTokenExpiresAt).toLocaleDateString() : "—"}</p>
               </div>
               <div className="flex gap-2 pt-1">
                 <Button
@@ -149,7 +152,7 @@ export default function QuickBooksAdmin() {
                   onClick={() => { void startConnect(); }}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Reconnect
+                  {tx("Reconnect")}
                 </Button>
                 <Button
                   variant="outline"
@@ -158,26 +161,26 @@ export default function QuickBooksAdmin() {
                   onClick={handleDisconnect}
                 >
                   <Unlink className="h-3.5 w-3.5" />
-                  Disconnect
+                  {tx("Disconnect")}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">
-                Not connected. Click below to authorize Old Guys Cabinetry to access your QuickBooks Online company.
+                {tx("Not connected. Click below to authorize Old Guys Cabinetry to access your QuickBooks Online company.")}
               </p>
               <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3 text-xs text-amber-800 dark:text-amber-300 space-y-1">
-                <p className="font-semibold">Before connecting:</p>
-                <p>1. Make sure <code className="font-mono bg-amber-100 dark:bg-amber-900 px-1 rounded">QBO_CLIENT_ID</code> and <code className="font-mono bg-amber-100 dark:bg-amber-900 px-1 rounded">QBO_CLIENT_SECRET</code> are set in Admin → Secrets.</p>
-                <p>2. Add <code className="font-mono bg-amber-100 dark:bg-amber-900 px-1 rounded">https://www.cabinetdealz.com/api/qbo/callback</code> as a Redirect URI in your Intuit Developer app.</p>
+                <p className="font-semibold">{tx("Before connecting:")}</p>
+                <p>{tx("1. Make sure")} <code className="font-mono bg-amber-100 dark:bg-amber-900 px-1 rounded">{tx("QBO_CLIENT_ID")}</code> {tx("and")} <code className="font-mono bg-amber-100 dark:bg-amber-900 px-1 rounded">{tx("QBO_CLIENT_SECRET")}</code> {tx("are set in Admin → Secrets.")}</p>
+                <p>{tx("2. Add")} <code className="font-mono bg-amber-100 dark:bg-amber-900 px-1 rounded">https://www.cabinetdealz.com/api/qbo/callback</code> {tx("as a Redirect URI in your Intuit Developer app.")}</p>
               </div>
               <Button
                 className="gap-2 bg-green-700 hover:bg-green-800 text-white"
                 onClick={() => { void startConnect(); }}
               >
                 <Link2 className="h-4 w-4" />
-                Connect to QuickBooks
+                {tx("Connect to QuickBooks")}
               </Button>
             </div>
           )}
@@ -190,10 +193,10 @@ export default function QuickBooksAdmin() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Upload className="h-4 w-4 text-green-600" />
-              Sync Orders
+              {tx("Sync Orders")}
             </CardTitle>
             <CardDescription>
-              Push unsynced orders to QuickBooks as invoices. Each order is created once; re-syncing an already-synced order will create a duplicate in QBO.
+              {tx("Push unsynced orders to QuickBooks as invoices. Each order is created once; re-syncing an already-synced order will create a duplicate in QBO.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -203,10 +206,10 @@ export default function QuickBooksAdmin() {
               disabled={syncAll.isPending}
             >
               {syncAll.isPending ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
-              {syncAll.isPending ? "Syncing..." : "Sync All Unsynced Orders"}
+              {syncAll.isPending ? tx("Syncing...") : tx("Sync All Unsynced Orders")}
             </Button>
             <p className="text-xs text-muted-foreground">
-              You can also sync individual orders from the <strong>Incoming Orders</strong> tab using the "Sync to QBO" button on each order row.
+              {tx("You can also sync individual orders from the")} <strong>{tx("Incoming Orders")}</strong> {tx("tab using the \"Sync to QBO\" button on each order row.")}
             </p>
           </CardContent>
         </Card>
@@ -215,15 +218,15 @@ export default function QuickBooksAdmin() {
       {/* Setup Instructions */}
       <Card className="border-dashed">
         <CardHeader className="pb-3">
-          <CardTitle className="text-sm text-muted-foreground">Setup Instructions</CardTitle>
+          <CardTitle className="text-sm text-muted-foreground">{tx("Setup Instructions")}</CardTitle>
         </CardHeader>
         <CardContent className="text-xs text-muted-foreground space-y-2">
-          <p><strong>1.</strong> Go to <a href="https://developer.intuit.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">developer.intuit.com</a> and create an app (select QuickBooks Online Accounting scope).</p>
-          <p><strong>2.</strong> Copy the Client ID and Client Secret from the app's Keys & OAuth tab.</p>
-          <p><strong>3.</strong> Add <code className="font-mono bg-muted px-1 rounded">https://www.cabinetdealz.com/api/qbo/callback</code> as a Redirect URI.</p>
-          <p><strong>4.</strong> In Admin → Secrets, add <code className="font-mono bg-muted px-1 rounded">QBO_CLIENT_ID</code>, <code className="font-mono bg-muted px-1 rounded">QBO_CLIENT_SECRET</code>, and optionally <code className="font-mono bg-muted px-1 rounded">QBO_ENVIRONMENT</code> (sandbox or production).</p>
-          <p><strong>5.</strong> Click "Connect to QuickBooks" above and authorize the app.</p>
-          <p><strong>6.</strong> Use "Sync All Unsynced Orders" to push existing orders, or orders will sync individually from the Incoming Orders tab.</p>
+          <p><strong>1.</strong> {tx("Go to")} <a href="https://developer.intuit.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">developer.intuit.com</a> {tx("and create an app (select QuickBooks Online Accounting scope).")}</p>
+          <p><strong>2.</strong> {tx("Copy the Client ID and Client Secret from the app's Keys & OAuth tab.")}</p>
+          <p><strong>3.</strong> {tx("Add")} <code className="font-mono bg-muted px-1 rounded">https://www.cabinetdealz.com/api/qbo/callback</code> {tx("as a Redirect URI.")}</p>
+          <p><strong>4.</strong> {tx("In Admin → Secrets, add")} <code className="font-mono bg-muted px-1 rounded">{tx("QBO_CLIENT_ID")}</code>, <code className="font-mono bg-muted px-1 rounded">{tx("QBO_CLIENT_SECRET")}</code>{tx(", and optionally")} <code className="font-mono bg-muted px-1 rounded">{tx("QBO_ENVIRONMENT")}</code> {tx("(sandbox or production).")}</p>
+          <p><strong>5.</strong> {tx("Click \"Connect to QuickBooks\" above and authorize the app.")}</p>
+          <p><strong>6.</strong> {tx("Use \"Sync All Unsynced Orders\" to push existing orders, or orders will sync individually from the Incoming Orders tab.")}</p>
         </CardContent>
       </Card>
     </div>

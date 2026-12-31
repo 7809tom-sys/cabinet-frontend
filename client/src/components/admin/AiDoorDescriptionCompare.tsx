@@ -68,6 +68,8 @@ import {
   aiDoorPipelineLabel,
   type AiDoorGeneratedImage,
 } from "@shared/aiDoorImage";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type AiDoorCompareStyle = {
   id: number;
@@ -162,6 +164,7 @@ function DoorPreview({ params, colorSeed }: {
   params: AiDoorParseResult["params"];
   colorSeed: AiDoorCompareStyle;
 }) {
+  const { tx } = useAdminCopy();
   const geometry = aiDoorPreviewGeometry(params);
   const face = previewFaceHex(colorSeed);
   const edge = `color-mix(in srgb, ${face} 78%, black)` as string;
@@ -173,7 +176,7 @@ function DoorPreview({ params, colorSeed }: {
       <svg
         viewBox="0 0 100 200"
         role="img"
-        aria-label="Sketch of the described door profile"
+        aria-label={tx("Sketch of the described door profile")}
       className="h-40 w-full rounded-md border bg-muted/20"
       data-testid="ai-door-preview-svg"
       data-entry={params.entryId ?? "none"}
@@ -246,6 +249,7 @@ function DoorPreview({ params, colorSeed }: {
  * storage read happens before the operator opens the tool and pastes text.
  */
 export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, onProfileSaved }: AiDoorDescriptionCompareProps) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [stored, setStored] = useState<StoredAiDoorComparison>({ fields: {}, chosen: null, reference: {} });
   const [fields, setFields] = useState<Partial<Record<AiDoorModel, string>>>({});
@@ -431,16 +435,14 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
       <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-3" data-testid="ai-door-compare-closed">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="text-xs font-semibold text-slate-800">AI door-description comparison</span>
+            <span className="text-xs font-semibold text-slate-800">{tx("AI door-description comparison")}</span>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Generate an accurate image of this door with GPT, Claude, or Gemini. Each column runs the same two steps: the
-              provider writes a description from the door photo, then an image model draws the door from that description.
-              You can keep the best description as the official profile. Nothing runs until you start it.
+              {tx("Generate an accurate image of this door with GPT, Claude, or Gemini. Each column runs the same two steps: the\n              provider writes a description from the door photo, then an image model draws the door from that description.\n              You can keep the best description as the official profile. Nothing runs until you start it.")}
             </p>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={startComparison} data-testid="ai-door-compare-start">
             <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-            Generate door images
+            {tx("Generate door images")}
           </Button>
         </div>
       </div>
@@ -451,19 +453,17 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
     <div className="rounded-lg border border-slate-300 bg-white px-3 py-3" data-testid="ai-door-compare">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <span className="text-xs font-semibold text-slate-800">AI door-image generation</span>
+          <span className="text-xs font-semibold text-slate-800">{tx("AI door-image generation")}</span>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Every column runs the same two steps. <strong>Step 1</strong>: that provider reads the door photo and writes a
-            detailed description. <strong>Step 2</strong>: an image model draws a photo-accurate door from that description,
-            using the same photo as its reference. The image is the result; the description beneath it is what{" "}
-            <em>Choose as official</em> keeps. You can also copy the prompt and paste an answer back.
+            {tx("Every column runs the same two steps.")} <strong>{tx("Step 1")}</strong>{tx(": that provider reads the door photo and writes a\n            detailed description.")} <strong>{tx("Step 2")}</strong>{tx(": an image model draws a photo-accurate door from that description,\n            using the same photo as its reference. The image is the result; the description beneath it is what")}{" "}
+            <em>{tx("Choose as official")}</em> {tx("keeps. You can also copy the prompt and paste an answer back.")}
           </p>
         </div>
         {sampleUrl && (
           <figure className="relative shrink-0" data-testid="ai-door-compare-sample-figure">
             <img
               src={sampleUrl}
-              alt="Door photo being described"
+              alt={tx("Door photo being described")}
               className="h-16 w-16 rounded border object-cover"
               data-testid="ai-door-compare-sample"
             />
@@ -483,15 +483,15 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                 className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${connected ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-300 bg-amber-50 text-amber-900"}`}
                 data-testid={`ai-door-provider-${model}`}
                 title={connected
-                  ? `${AI_DOOR_MODEL_LABELS[model]} has a key on this server.`
-                  : `${AI_DOOR_MODEL_LABELS[model]} has no key on this server. Set ${providerStatus.data?.keys?.[model] ?? "its API key"} on the backend service.`}
+                  ? tx("{0} has a key on this server.", { "0": AI_DOOR_MODEL_LABELS[model] })
+                  : tx("{0} has no key on this server. Set {1} on the backend service.", { "0": AI_DOOR_MODEL_LABELS[model], "1": providerStatus.data?.keys?.[model] ?? "its API key" })}
               >
-                {connected ? "OK" : "No key"} · {AI_DOOR_MODEL_LABELS[model]}
+                {connected ? tx("OK") : tx("No key")} · {AI_DOOR_MODEL_LABELS[model]}
               </span>
             );
           })}
           <span className="text-muted-foreground">
-            Missing a key? Add it as a backend environment variable and redeploy - the frontend never holds it.
+            {tx("Missing a key? Add it as a backend environment variable and redeploy - the frontend never holds it.")}
           </span>
         </div>
       )}
@@ -522,7 +522,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                 </Label>
                 {isChosen && (
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700" data-testid={`ai-door-chosen-${model}`}>
-                    Official
+                    {tx("Official")}
                   </span>
                 )}
               </div>
@@ -537,7 +537,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                   data-testid={`ai-door-generate-${model}`}
                 >
                   {isLoading ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Sparkles className="mr-1 h-3 w-3" />}
-                  {isLoading ? "Generating…" : "Generate"}
+                  {isLoading ? tx("Generating…") : tx("Generate")}
                 </Button>
                 <Button
                   type="button"
@@ -548,7 +548,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                   data-testid={`ai-door-copy-${model}`}
                 >
                   {copyState[model] === "copied" ? <Check className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
-                  {copyState[model] === "copied" ? "Copied" : copyState[model] === "failed" ? "Select manually" : "Copy prompt"}
+                  {copyState[model] === "copied" ? tx("Copied") : copyState[model] === "failed" ? tx("Select manually") : tx("Copy prompt")}
                 </Button>
               </div>
               {copyState[model] === "failed" && (
@@ -575,7 +575,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                 value={fields[model] ?? ""}
                 onChange={(event) => updateField(model, event.target.value)}
                 rows={6}
-                placeholder={`${AI_DOOR_MODEL_LABELS[model]}'s description of the door`}
+                placeholder={tx("{0}'s description of the door", { "0": AI_DOOR_MODEL_LABELS[model] })}
                 className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-xs"
                 data-testid={`ai-door-field-${model}`}
               />
@@ -588,7 +588,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                   <div className="relative">
                     <img
                       src={image.url}
-                      alt={`Generated picture of this ${style.doorStyle ?? "cabinet"} door`}
+                      alt={tx("Generated picture of this {0} door", { "0": style.doorStyle ?? "cabinet" })}
                       className="h-40 w-full rounded-md border object-cover"
                       data-testid={`ai-door-image-src-${model}`}
                     />
@@ -621,7 +621,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                 <div data-testid={`ai-door-sketch-${model}`}>
                   <DoorPreview params={result?.params ?? EMPTY_PARAMS} colorSeed={previewSeed} />
                   <p className="text-[10px] text-muted-foreground">
-                    Sketch of the described profile, drawn locally. It is not a photo of this door.
+                    {tx("Sketch of the described profile, drawn locally. It is not a photo of this door.")}
                   </p>
                 </div>
               )}
@@ -639,10 +639,10 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                             {aiDoorUnstatedSentence(result.unstated)}
                           </p>
                         ) : (
-                          <p className="text-[10px] text-emerald-800">Every compared detail was stated in this description.</p>
+                          <p className="text-[10px] text-emerald-800">{tx("Every compared detail was stated in this description.")}</p>
                         )}
                         {result.params.colorText && (
-                          <p className="text-[10px] text-muted-foreground">Color, as described: {result.params.colorText}</p>
+                          <p className="text-[10px] text-muted-foreground">{tx("Color, as described:")} {result.params.colorText}</p>
                         )}
                       </div>
                     </>
@@ -659,7 +659,7 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
                 onClick={() => choose(model)}
                 data-testid={`ai-door-choose-${model}`}
               >
-                {isChosen ? "Official profile" : "Choose as official"}
+                {isChosen ? tx("Official profile") : tx("Choose as official")}
               </Button>
             </div>
           );
@@ -668,11 +668,11 @@ export function AiDoorDescriptionCompare({ style, sampleUrl, onChooseOfficial, o
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" variant="outline" onClick={saveComparison} data-testid="ai-door-save-comparison">
-          Save descriptions
+          {tx("Save descriptions")}
         </Button>
         {Object.entries(stored.reference).length > 0 && (
           <span className="text-[10px] text-muted-foreground" data-testid="ai-door-reference-note">
-            Kept as reference: {Object.keys(stored.reference).map((model) => AI_DOOR_MODEL_LABELS[model as AiDoorModel]).join(", ")}
+            {tx("Kept as reference:")} {Object.keys(stored.reference).map((model) => AI_DOOR_MODEL_LABELS[model as AiDoorModel]).join(", ")}
           </span>
         )}
         {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}

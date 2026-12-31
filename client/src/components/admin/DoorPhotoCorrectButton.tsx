@@ -4,6 +4,8 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * Reads a File into a base64 data URL, downscaling very large photos so the
@@ -43,12 +45,13 @@ export function fileToDataUrl(file: File): Promise<string> {
 
 /** Small green check shown when a style's sample photo has been verified. */
 export function VerifiedCheck({ verified }: { verified: boolean }) {
+  const { tx } = useAdminCopy();
   if (!verified) return null;
   return (
     <span
-      title="Sample photo verified"
+      title={tx("Sample photo verified")}
       className="inline-flex items-center text-emerald-600"
-      aria-label="Sample photo verified"
+      aria-label={tx("Sample photo verified")}
     >
       <CheckCircle2 className="h-4 w-4" />
     </span>
@@ -71,6 +74,7 @@ interface Props {
  * updates immediately; non-admins create a pending correction for review.
  */
 export default function DoorPhotoCorrectButton({ styleId, styleName, compact, imageTarget = "door", onDone }: Props) {
+  const { tx } = useAdminCopy();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const utils = trpc.useUtils();
@@ -78,9 +82,9 @@ export default function DoorPhotoCorrectButton({ styleId, styleName, compact, im
   const submit = trpc.doorStyles.submitCorrection.useMutation({
     onSuccess: (res) => {
       if (res.applied) {
-        toast.success(`Updated the sample photo for ${styleName}.`);
+        toast.success(tx("Updated the sample photo for {0}.", { "0": styleName }));
       } else {
-        toast.success(`Photo submitted for ${styleName} — pending admin review.`);
+        toast.success(tx("Photo submitted for {0} — pending admin review.", { "0": styleName }));
       }
       utils.doorStyles.listForAdmin.invalidate();
       utils.doorStyles.featured.invalidate();
@@ -102,7 +106,7 @@ export default function DoorPhotoCorrectButton({ styleId, styleName, compact, im
       return;
     }
     if (!isLikelyImageUpload(file)) {
-      toast.error("Please choose an image file.");
+      toast.error(tx("Please choose an image file."));
       return;
     }
     setBusy(true);
@@ -133,15 +137,15 @@ export default function DoorPhotoCorrectButton({ styleId, styleName, compact, im
         className={compact ? "h-8 w-8" : "h-8"}
         disabled={busy}
         onClick={() => inputRef.current?.click()}
-        title={imageTarget === "drawer" ? "Wrong drawer front? Upload the correct photo" : "Wrong door? Upload the correct photo"}
-        aria-label={imageTarget === "drawer" ? "Upload correct drawer front photo" : "Upload correct door photo"}
+        title={imageTarget === "drawer" ? tx("Wrong drawer front? Upload the correct photo") : tx("Wrong door? Upload the correct photo")}
+        aria-label={imageTarget === "drawer" ? tx("Upload correct drawer front photo") : tx("Upload correct door photo")}
       >
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
           <Camera className="h-4 w-4" />
         )}
-        {!compact && <span className="ml-1.5">Fix photo</span>}
+        {!compact && <span className="ml-1.5">{tx("Fix photo")}</span>}
       </Button>
     </>
   );

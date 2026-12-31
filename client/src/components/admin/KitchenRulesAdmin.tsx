@@ -54,6 +54,8 @@ import {
   type RichAnswerSaveState,
 } from "@/lib/kitchenRulesRichAnswers";
 import { Lock, MessageSquareText, Pencil, Plus, RotateCcw, Undo2 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const SETTING_PREFIX = "setting:";
 
@@ -89,6 +91,7 @@ const CATALOG: KitchenRuleRecord[] = KITCHEN_RULE_SEED.map(seedAsRecord);
 const RICH_QUESTION_ROWS = CATALOG.filter((rule) => rule.category === RICH_QUESTIONS_CATEGORY);
 
 export default function KitchenRulesAdmin() {
+  const { tx } = useAdminCopy();
   const query = useKitchenRuleSettings();
   const mutations = useKitchenRuleSettingMutations();
   const [search, setSearch] = useState("");
@@ -155,21 +158,20 @@ export default function KitchenRulesAdmin() {
     <div className="space-y-4" data-testid="kitchen-rules-admin">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-serif text-2xl font-bold">Kitchen Rules</h2>
+          <h2 className="font-serif text-2xl font-bold">{tx("Kitchen Rules")}</h2>
           <p className="text-sm text-muted-foreground">
-            Admin only. Every value the auto-designer reads is here, one row per rule with its own value.
-            Saving a value changes the Designer; leaving it alone keeps the code default.
+            {tx("Admin only. Every value the auto-designer reads is here, one row per rule with its own value.\n            Saving a value changes the Designer; leaving it alone keeps the code default.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => downloadTextFile("kitchen-rules.csv", kitchenRulesToCsv(CATALOG), "text/csv")}>
-            Download CSV
+            {tx("Download CSV")}
           </Button>
           <Button type="button" variant="outline" onClick={() => downloadTextFile("kitchen-rules.md", kitchenRulesToMarkdown(CATALOG), "text/markdown")}>
-            Download Markdown
+            {tx("Download Markdown")}
           </Button>
           <Button type="button" onClick={() => setCreating(true)} disabled={tableUnavailable} data-testid="kitchen-rules-add">
-            <Plus className="mr-1 h-4 w-4" /> Add rule
+            <Plus className="mr-1 h-4 w-4" /> {tx("Add rule")}
           </Button>
         </div>
       </div>
@@ -178,49 +180,48 @@ export default function KitchenRulesAdmin() {
 
       {tableUnavailable && tableMissing && (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" data-testid="kitchen-rules-table-missing">
-          The kitchen rule settings table is not on the database yet, so this list shows the code defaults. Run{" "}
-          <span className="font-mono">docs/sql/0254_kitchen_rule_settings.tidb.sql</span> in the TiDB editor, then reload.
-          {query.error ? ` ${query.error.message}` : ""}
+          {tx("The kitchen rule settings table is not on the database yet, so this list shows the code defaults. Run")}{" "}
+          <span className="font-mono">{tx("docs/sql/0254_kitchen_rule_settings.tidb.sql")}</span> {tx("in the TiDB editor, then reload.")}
+          {query.error ? tx(" {0}", { "0": query.error.message }) : ""}
         </p>
       )}
 
       {tableUnavailable && !tableMissing && (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" data-testid="kitchen-rules-load-error">
-          The saved rule values could not be loaded, so this list shows the code defaults: {query.error?.message ?? "unknown error"}
+          {tx("The saved rule values could not be loaded, so this list shows the code defaults:")} {query.error?.message ?? tx("unknown error")}
         </p>
       )}
 
       <p className="text-sm text-muted-foreground" data-testid="kitchen-rules-edit-hint">
-        To change a rule, press <span className="font-medium text-foreground">Edit</span> on its row (the Edit column stays
-        pinned on the right).
+        {tx("To change a rule, press")} <span className="font-medium text-foreground">{tx("Edit")}</span> {tx("on its row (the Edit column stays\n        pinned on the right).")}
       </p>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <SummaryTile label="Rules" value={String(activeRows.length)} note={`${activeRows.filter((row) => row.locked).length} locked`} />
-        <SummaryTile label="Changed from default" value={String(changedCount)} note="Saved by an admin" />
-        <SummaryTile label="Deleted" value={String(deletedCount)} note="Restorable" />
+        <SummaryTile label={tx("Rules")} value={String(activeRows.length)} note={`${activeRows.filter((row) => row.locked).length} locked`} />
+        <SummaryTile label={tx("Changed from default")} value={String(changedCount)} note="Saved by an admin" />
+        <SummaryTile label={tx("Deleted")} value={String(deletedCount)} note="Restorable" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search rules"
-          aria-label="Search kitchen rules"
+          placeholder={tx("Search rules")}
+          aria-label={tx("Search kitchen rules")}
           className="max-w-xs"
         />
         <select
           className="h-9 rounded-md border bg-background px-2 text-sm"
-          aria-label="Filter by category"
+          aria-label={tx("Filter by category")}
           value={category}
           onChange={(event) => setCategory(event.target.value)}
         >
-          <option value="all">All categories</option>
+          <option value="all">{tx("All categories")}</option>
           {categories.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={showDeleted} onChange={(event) => setShowDeleted(event.target.checked)} />
-          Show deleted
+          {tx("Show deleted")}
         </label>
         <Button
           type="button"
@@ -228,7 +229,7 @@ export default function KitchenRulesAdmin() {
           onClick={() => setRichOpen((open) => !open)}
           data-testid="kitchen-rules-rich-filter"
         >
-          Questions for Rich ({RICH_QUESTION_ROWS.length})
+          {tx("Questions for Rich (")}{RICH_QUESTION_ROWS.length})
         </Button>
       </div>
 
@@ -236,10 +237,7 @@ export default function KitchenRulesAdmin() {
         <div className="space-y-2 rounded-lg border p-3" data-testid="kitchen-rules-rich-help">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="max-w-3xl text-sm text-muted-foreground">
-              Rich: these are open questions, not designer settings. Each one records what NKBA says, what Auto-Design does
-              today, and your answer. Press <span className="font-medium text-foreground">Answer</span> on a question to type
-              what you do on a real job. Answers are reference-only and never change the Designer; Tom turns an answer into a
-              rule in a separate change.
+              {tx("Rich: these are open questions, not designer settings. Each one records what NKBA says, what Auto-Design does\n              today, and your answer. Press")} <span className="font-medium text-foreground">{tx("Answer")}</span> {tx("on a question to type\n              what you do on a real job. Answers are reference-only and never change the Designer; Tom turns an answer into a\n              rule in a separate change.")}
             </p>
             <Button
               type="button"
@@ -248,7 +246,7 @@ export default function KitchenRulesAdmin() {
               onClick={() => downloadTextFile("rich-answers.md", richAnswersToMarkdown(RICH_QUESTION_ROWS, richAnswerFor), "text/markdown")}
               data-testid="kitchen-rules-rich-download"
             >
-              Download answers
+              {tx("Download answers")}
             </Button>
           </div>
           {richListState.kind === "error" && (
@@ -271,13 +269,13 @@ export default function KitchenRulesAdmin() {
                     data-testid={`rich-question:${rule.ruleCode}-answer`}
                   >
                     <MessageSquareText className="mr-1 h-3.5 w-3.5" />
-                    {answer.text ? "Edit answer" : "Answer"}
+                    {answer.text ? tx("Edit answer") : tx("Answer")}
                   </Button>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed">{rule.ruleDescription}</p>
                 {answer.text ? (
                   <p className="mt-2 whitespace-pre-wrap rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-950" data-testid={`rich-question:${rule.ruleCode}-saved`}>
-                    <span className="font-medium">Rich's answer{answer.where === "this computer" ? " (kept on this computer only, not saved to the server)" : ""}:</span>{" "}
+                    <span className="font-medium">{tx("Rich's answer")}{answer.where === "this computer" ? tx(" (kept on this computer only, not saved to the server)") : ""}:</span>{" "}
                     {answer.text}
                   </p>
                 ) : (
@@ -293,13 +291,13 @@ export default function KitchenRulesAdmin() {
         <table className="w-full text-left text-sm">
           <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="min-w-[9rem] px-3 py-2 md:min-w-[16rem]">Rule</th>
-              <th className="hidden min-w-[7rem] px-3 py-2 md:table-cell">Category</th>
-              <th className="min-w-[4rem] px-3 py-2 md:min-w-[7rem]">Value</th>
-              <th className="hidden min-w-[5rem] px-3 py-2 md:table-cell">Default</th>
-              <th className="hidden min-w-[9rem] px-3 py-2 lg:table-cell">Kind</th>
-              <th className="hidden min-w-[8rem] whitespace-nowrap px-3 py-2 lg:table-cell">Last changed</th>
-              <th className="sticky right-0 z-10 w-px whitespace-nowrap bg-muted px-3 py-2 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">Edit</th>
+              <th className="min-w-[9rem] px-3 py-2 md:min-w-[16rem]">{tx("Rule")}</th>
+              <th className="hidden min-w-[7rem] px-3 py-2 md:table-cell">{tx("Category")}</th>
+              <th className="min-w-[4rem] px-3 py-2 md:min-w-[7rem]">{tx("Value")}</th>
+              <th className="hidden min-w-[5rem] px-3 py-2 md:table-cell">{tx("Default")}</th>
+              <th className="hidden min-w-[9rem] px-3 py-2 lg:table-cell">{tx("Kind")}</th>
+              <th className="hidden min-w-[8rem] whitespace-nowrap px-3 py-2 lg:table-cell">{tx("Last changed")}</th>
+              <th className="sticky right-0 z-10 w-px whitespace-nowrap bg-muted px-3 py-2 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">{tx("Edit")}</th>
             </tr>
           </thead>
           <tbody>
@@ -309,13 +307,13 @@ export default function KitchenRulesAdmin() {
               <tr key={row.settingKey} className="border-t align-top" data-testid={`${SETTING_PREFIX}${row.settingKey}`}>
                 <td className="min-w-[9rem] px-3 py-3 md:min-w-[16rem]">
                   <div className="flex items-start gap-2">
-                    {row.locked && <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Locked rule" />}
+                    {row.locked && <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={tx("Locked rule")} />}
                     <div>
                       <p className="font-medium">
                         {row.title}
-                        {row.deletedAt != null && <span className="ml-2 text-xs font-normal text-destructive">deleted</span>}
+                        {row.deletedAt != null && <span className="ml-2 text-xs font-normal text-destructive">{tx("deleted")}</span>}
                         {row.enabled === false && row.deletedAt == null && (
-                          <span className="ml-2 text-xs font-normal text-muted-foreground">off</span>
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">{tx("off")}</span>
                         )}
                       </p>
                       <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{row.settingKey}</p>
@@ -326,12 +324,12 @@ export default function KitchenRulesAdmin() {
                 <td className="hidden px-3 py-3 md:table-cell">{row.category}</td>
                 <td className="min-w-[4rem] px-3 py-3 font-mono text-xs [overflow-wrap:anywhere] md:min-w-[7rem]" data-testid={`${SETTING_PREFIX}${row.settingKey}-value`}>
                   {kitchenRuleValueLabel(row)}
-                  {kitchenRuleDiffers(row) && <Badge variant="secondary" className="ml-2 text-[10px]">changed</Badge>}
+                  {kitchenRuleDiffers(row) && <Badge variant="secondary" className="ml-2 text-[10px]">{tx("changed")}</Badge>}
                   {row.enabled === false && row.deletedAt == null && (
-                    <div className="mt-1 text-[11px] text-muted-foreground">Off — the Designer uses the default.</div>
+                    <div className="mt-1 text-[11px] text-muted-foreground">{tx("Off — the Designer uses the default.")}</div>
                   )}
                 </td>
-                <td className="hidden min-w-[5rem] px-3 py-3 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere] md:table-cell">{row.valueType === "toggle" ? (row.defaultValue === "0" ? "Off" : "On") : row.defaultValue}</td>
+                <td className="hidden min-w-[5rem] px-3 py-3 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere] md:table-cell">{row.valueType === "toggle" ? (row.defaultValue === "0" ? tx("Off") : tx("On")) : row.defaultValue}</td>
                 <td className="hidden min-w-[9rem] px-3 py-3 text-xs lg:table-cell">{kitchenRuleKindLabel(row)}</td>
                 <td className="hidden min-w-[8rem] px-3 py-3 text-xs lg:table-cell">{kitchenRuleLastChanged(row)}</td>
                 <td className="sticky right-0 z-10 w-px whitespace-nowrap bg-background px-3 py-3 text-right shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.25)]">
@@ -344,19 +342,19 @@ export default function KitchenRulesAdmin() {
                         onClick={() => void onRestore(row)}
                         data-testid={`${SETTING_PREFIX}${row.settingKey}-restore`}
                       >
-                        <Undo2 className="mr-1 h-3.5 w-3.5" /> Undo delete
+                        <Undo2 className="mr-1 h-3.5 w-3.5" /> {tx("Undo delete")}
                       </Button>
                     ) : (
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        aria-label={`Edit ${row.title}`}
-                        title={`Edit ${row.title}`}
+                        aria-label={tx("Edit {0}", { "0": row.title })}
+                        title={tx("Edit {0}", { "0": row.title })}
                         onClick={() => setEditing(row)}
                         data-testid={`${SETTING_PREFIX}${row.settingKey}-edit`}
                       >
-                        <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                        <Pencil className="mr-1 h-3.5 w-3.5" /> {tx("Edit")}
                       </Button>
                     )}
                   </div>
@@ -368,7 +366,7 @@ export default function KitchenRulesAdmin() {
       </div>
 
       {visible.length === 0 && !query.isLoading && (
-        <p className="text-sm text-muted-foreground">No rule matches that search.</p>
+        <p className="text-sm text-muted-foreground">{tx("No rule matches that search.")}</p>
       )}
 
       {editing && (
@@ -438,7 +436,7 @@ export default function KitchenRulesAdmin() {
               writeLocalRichAnswer(answering.ruleCode, "");
               setLocalAnswersVersion((version) => version + 1);
               setAnswering(null);
-              toast.success("Rich's answer saved");
+              toast.success(tx("Rich's answer saved"));
               await richList.refetch();
             } catch (error) {
               const message = error instanceof Error ? error.message : "The answer was not saved";
@@ -469,15 +467,15 @@ export default function KitchenRulesAdmin() {
       <AlertDialog open={deleting != null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this rule?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Delete this rule?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting
-                ? `"${deleting.title}" stops applying in the auto-designer immediately, and the Designer goes back to the code default. You can undo the delete from "Show deleted".`
+                ? tx("\"{0}\" stops applying in the auto-designer immediately, and the Designer goes back to the code default. You can undo the delete from \"Show deleted\".", { "0": deleting.title })
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 const target = deleting;
@@ -485,7 +483,7 @@ export default function KitchenRulesAdmin() {
                 if (target) void onDelete(target);
               }}
             >
-              Delete rule
+              {tx("Delete rule")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -551,6 +549,7 @@ function RuleEditor({
   onReset: () => Promise<void>;
   onAskDelete: () => void;
 }) {
+  const { tx } = useAdminCopy();
   // Every field is created from THIS rule at mount and the dialog is keyed by
   // settingKey, so opening a second rule can never inherit the first one's text.
   const [title, setTitle] = useState(rule.title);
@@ -575,12 +574,12 @@ function RuleEditor({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {locked && <Lock className="h-4 w-4" aria-label="Locked rule" />}
-            Edit {rule.title}
+            {locked && <Lock className="h-4 w-4" aria-label={tx("Locked rule")} />}
+            {tx("Edit")} {rule.title}
           </DialogTitle>
           <DialogDescription>
             <span className="font-mono text-xs">{rule.settingKey}</span>
-            {definition ? ` · ${KITCHEN_RULE_APPLIED_BY_LABEL[definition.appliedBy] ?? definition.appliedBy}` : ` · ${GUIDANCE_LABEL}`}
+            {definition ? tx(" · {0}", { "0": KITCHEN_RULE_APPLIED_BY_LABEL[definition.appliedBy] ?? definition.appliedBy }) : tx(" · {0}", { "0": GUIDANCE_LABEL })}
           </DialogDescription>
         </DialogHeader>
 
@@ -592,23 +591,22 @@ function RuleEditor({
           )}
           {locked && (
             <p className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-950" data-testid="kitchen-rule-locked-note">
-              This is one of Tom's mandatory rules. It cannot be switched off or deleted, and the Designer always applies it.
-              Its value is shown for reference only.
+              {tx("This is one of Tom's mandatory rules. It cannot be switched off or deleted, and the Designer always applies it.\n              Its value is shown for reference only.")}
             </p>
           )}
 
           <Label>
-            Name
+            {tx("Name")}
             <Input className="mt-1" value={title} onChange={(event) => setTitle(event.target.value)} data-testid="kitchen-rule-title" />
           </Label>
 
           <Label>
-            Category
+            {tx("Category")}
             <Input className="mt-1" value={category} onChange={(event) => setCategory(event.target.value)} />
           </Label>
 
           <Label>
-            What this rule says
+            {tx("What this rule says")}
             <Textarea
               className="mt-1"
               rows={4}
@@ -621,20 +619,20 @@ function RuleEditor({
           {toggle ? (
             <div className="flex items-center justify-between rounded-md border px-3 py-2">
               <div>
-                <p className="text-sm font-medium">On</p>
-                <p className="text-xs text-muted-foreground">Off means the Designer ignores this rule and uses the default.</p>
+                <p className="text-sm font-medium">{tx("On")}</p>
+                <p className="text-xs text-muted-foreground">{tx("Off means the Designer ignores this rule and uses the default.")}</p>
               </div>
               <Switch
                 checked={value !== "0" && value !== ""}
                 onCheckedChange={(next) => setValue(next ? "1" : "0")}
                 disabled={locked}
-                aria-label="Rule is on"
+                aria-label={tx("Rule is on")}
                 data-testid="kitchen-rule-toggle"
               />
             </div>
           ) : choice ? (
             <Label>
-              Value
+              {tx("Value")}
               <select
                 className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={value}
@@ -646,7 +644,7 @@ function RuleEditor({
             </Label>
           ) : numeric ? (
             <Label>
-              Value
+              {tx("Value")}
               <div className="mt-1 flex items-center gap-2">
                 <Input
                   type="number"
@@ -662,16 +660,16 @@ function RuleEditor({
                 {definition?.unit && <span className="text-sm text-muted-foreground">{definition.unit}</span>}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Default {rule.defaultValue}
-                {definition?.unit ? ` ${definition.unit}` : ""}
-                {definition?.min != null && definition?.max != null ? ` · allowed ${definition.min} to ${definition.max}` : ""}
+                {tx("Default")} {rule.defaultValue}
+                {definition?.unit ? tx(" {0}", { "0": definition.unit }) : ""}
+                {definition?.min != null && definition?.max != null ? tx(" · allowed {0} to {1}", { "0": definition.min, "1": definition.max }) : ""}
               </p>
-              {numericInvalid && <p className="mt-1 text-xs text-destructive">Enter a number.</p>}
-              {outOfRange && <p className="mt-1 text-xs text-destructive">That is outside the range this rule allows.</p>}
+              {numericInvalid && <p className="mt-1 text-xs text-destructive">{tx("Enter a number.")}</p>}
+              {outOfRange && <p className="mt-1 text-xs text-destructive">{tx("That is outside the range this rule allows.")}</p>}
             </Label>
           ) : (
             <Label>
-              Value
+              {tx("Value")}
               <Textarea
                 className="mt-1 font-mono text-xs"
                 rows={3}
@@ -685,27 +683,27 @@ function RuleEditor({
           {!locked && (
             <div className="flex items-center justify-between rounded-md border px-3 py-2">
               <div>
-                <p className="text-sm font-medium">Rule active</p>
-                <p className="text-xs text-muted-foreground">Off stops the rule applying and returns it to the code default.</p>
+                <p className="text-sm font-medium">{tx("Rule active")}</p>
+                <p className="text-xs text-muted-foreground">{tx("Off stops the rule applying and returns it to the code default.")}</p>
               </div>
-              <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Rule is active" data-testid="kitchen-rule-enabled" />
+              <Switch checked={enabled} onCheckedChange={setEnabled} aria-label={tx("Rule is active")} data-testid="kitchen-rule-enabled" />
             </div>
           )}
 
           <p className="text-xs text-muted-foreground">
-            Last changed: {kitchenRuleLastChanged(rule)}
-            {rule.isBuiltIn ? " · built-in rule" : " · added by an admin"}
+            {tx("Last changed:")} {kitchenRuleLastChanged(rule)}
+            {rule.isBuiltIn ? tx(" · built-in rule") : tx(" · added by an admin")}
           </p>
         </div>
 
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => void onReset()} disabled={pending} data-testid="kitchen-rule-reset">
-              <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset to default
+              <RotateCcw className="mr-1 h-3.5 w-3.5" /> {tx("Reset to default")}
             </Button>
             {locked ? (
-              <Button type="button" variant="outline" disabled title="Locked rules cannot be deleted" data-testid="kitchen-rule-delete-locked">
-                <Lock className="mr-1 h-3.5 w-3.5" /> Locked
+              <Button type="button" variant="outline" disabled title={tx("Locked rules cannot be deleted")} data-testid="kitchen-rule-delete-locked">
+                <Lock className="mr-1 h-3.5 w-3.5" /> {tx("Locked")}
               </Button>
             ) : (
               <Button
@@ -716,12 +714,12 @@ function RuleEditor({
                 disabled={pending}
                 data-testid="kitchen-rule-delete"
               >
-                Delete
+                {tx("Delete")}
               </Button>
             )}
           </div>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={onClose}>{tx("Cancel")}</Button>
             <Button
               type="button"
               disabled={pending || numericInvalid || outOfRange || !title.trim()}
@@ -736,7 +734,7 @@ function RuleEditor({
               })}
               data-testid="kitchen-rule-save"
             >
-              Save
+              {tx("Save")}
             </Button>
           </div>
         </DialogFooter>
@@ -756,6 +754,7 @@ function RuleCreator({
   onClose: () => void;
   onSave: (input: SaveInput) => Promise<void>;
 }) {
+  const { tx } = useAdminCopy();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("Guidance");
   const [description, setDescription] = useState("");
@@ -766,54 +765,53 @@ function RuleCreator({
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Add a rule</DialogTitle>
+          <DialogTitle>{tx("Add a rule")}</DialogTitle>
           <DialogDescription>
-            A new rule is guidance: it shows on the plan review list and in the AI prompt, and moves no cabinet.
-            A developer maps it to the auto-designer if it should place cabinets on its own.
+            {tx("A new rule is guidance: it shows on the plan review list and in the AI prompt, and moves no cabinet.\n            A developer maps it to the auto-designer if it should place cabinets on its own.")}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
           <Label>
-            Name
+            {tx("Name")}
             <Input
               className="mt-1"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Leave 2 inches of filler at a window"
+              placeholder={tx("Leave 2 inches of filler at a window")}
               data-testid="kitchen-rule-new-title"
             />
           </Label>
           <Label>
-            Category
+            {tx("Category")}
             <Input className="mt-1" value={category} onChange={(event) => setCategory(event.target.value)} data-testid="kitchen-rule-new-category" />
           </Label>
           <Label>
-            What the rule says
+            {tx("What the rule says")}
             <Textarea
               className="mt-1"
               rows={5}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Write it the way a person on site would read it."
+              placeholder={tx("Write it the way a person on site would read it.")}
               data-testid="kitchen-rule-new-description"
             />
           </Label>
           <Label>
-            Optional number
+            {tx("Optional number")}
             <Input
               className="mt-1"
               value={value}
               onChange={(event) => setValue(event.target.value)}
-              placeholder="Leave blank when the rule has no number"
+              placeholder={tx("Leave blank when the rule has no number")}
               data-testid="kitchen-rule-new-value"
             />
           </Label>
           <p className="text-xs text-muted-foreground">
-            Stored as <span className="font-mono">{settingKey}</span> · {GUIDANCE_LABEL}
+            {tx("Stored as")} <span className="font-mono">{settingKey}</span> · {GUIDANCE_LABEL}
           </p>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{tx("Cancel")}</Button>
           <Button
             type="button"
             disabled={pending || !title.trim()}
@@ -828,7 +826,7 @@ function RuleCreator({
             })}
             data-testid="kitchen-rule-create"
           >
-            Add rule
+            {tx("Add rule")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -858,6 +856,7 @@ function RichAnswerEditor({
   /** The server's error from the last failed save; only then is "Keep on this computer" offered. */
   saveError?: string | null;
 }) {
+  const { tx } = useAdminCopy();
   // Created from THIS question at mount; the dialog is keyed by ruleCode.
   const [answer, setAnswer] = useState(savedAnswer ?? localAnswer ?? "");
   const canSave = saveState.kind === "ready";
@@ -870,9 +869,9 @@ function RichAnswerEditor({
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl" data-testid="rich-answer-editor">
         <DialogHeader>
-          <DialogTitle>Rich's answer: {question.title}</DialogTitle>
+          <DialogTitle>{tx("Rich's answer:")} {question.title}</DialogTitle>
           <DialogDescription>
-            <span className="font-mono text-xs">{question.ruleCode}</span> · reference only, never changes the Designer
+            <span className="font-mono text-xs">{question.ruleCode}</span> {tx("· reference only, never changes the Designer")}
           </DialogDescription>
         </DialogHeader>
 
@@ -892,7 +891,7 @@ function RichAnswerEditor({
           )}
 
           <div className="grid gap-1.5">
-            <Label htmlFor="rich-answer-text">Your answer</Label>
+            <Label htmlFor="rich-answer-text">{tx("Your answer")}</Label>
             <Textarea
               id="rich-answer-text"
               className="min-h-40"
@@ -900,30 +899,30 @@ function RichAnswerEditor({
               maxLength={4000}
               value={answer}
               onChange={(event) => setAnswer(event.target.value)}
-              placeholder="Write what you do on a real job, and any number you use."
+              placeholder={tx("Write what you do on a real job, and any number you use.")}
               data-testid="rich-answer-text"
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Saved in this question's Notes. Leave it blank and save to mark it not answered again.
+            {tx("Saved in this question's Notes. Leave it blank and save to mark it not answered again.")}
           </p>
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={onClose}>{tx("Cancel")}</Button>
           {offerKeepLocal && (
             <Button type="button" variant="outline" onClick={() => onKeepLocal(answer)} data-testid="rich-answer-keep-local">
-              Keep on this computer
+              {tx("Keep on this computer")}
             </Button>
           )}
           <Button
             type="button"
             disabled={!canSave || pending || unchanged}
-            title={saveState.kind === "loading" ? "Loading saved answers" : undefined}
+            title={saveState.kind === "loading" ? tx("Loading saved answers") : undefined}
             onClick={() => void onSave(answer)}
             data-testid="rich-answer-save"
           >
-            Save answer
+            {tx("Save answer")}
           </Button>
         </DialogFooter>
       </DialogContent>

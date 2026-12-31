@@ -1,3 +1,4 @@
+import { useAdminCopy } from "@/hooks/useAdminCopy";
 /**
  * "Best picture" for a door style (Tom, Nov 13 2026).
  *
@@ -26,15 +27,16 @@ export type DoorBestPicturePickerProps = {
 };
 
 export function DoorBestPicturePicker({ pictures, selectedUrl, onPick }: DoorBestPicturePickerProps) {
+  const { tx } = useAdminCopy();
   const available = pictures.filter((picture) => (picture.url ?? "").trim());
   if (!available.length) return null;
   const selected = (selectedUrl ?? "").trim();
   return (
     <section data-testid="door-best-picture" className="space-y-2 rounded-lg border border-[#d4a75a]/70 bg-white px-3 py-3">
       <div>
-        <span className="text-xs font-semibold">Best picture</span>
+        <span className="text-xs font-semibold">{tx("Best picture")}</span>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Pick the picture that represents this door. It becomes the sample image the Designer, the tiles and the image generator read.
+          {tx("Pick the picture that represents this door. It becomes the sample image the Designer, the tiles and the image generator read.")}
         </p>
       </div>
       <div className="grid grid-cols-4 gap-2">

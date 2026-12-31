@@ -10,6 +10,8 @@ import {
 import { CustomerLinkedDesigns } from "@/components/crm/CustomerLinkedDesigns";
 import { lookupHeading, useCustomerLookup, type CustomerLookupResult } from "@/lib/crmCustomerLookupProcedures";
 import { linkedDesignOpenPath, oneDesignOpenUrl } from "@/lib/crmLinkedDesignPath";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * Staff quick lookup. A customer phones in, staff type the customer number (or
@@ -34,6 +36,7 @@ export function CrmCustomerLookup({
    */
   previewResult?: ((dealId: number) => CustomerLookupResult | null) | null;
 }) {
+  const { tx } = useAdminCopy();
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   // The URL already opened, so remounting or refetching cannot navigate twice.
@@ -91,22 +94,22 @@ export function CrmCustomerLookup({
     <div className="rounded-lg border border-border bg-card p-3" data-testid="crm-customer-lookup">
       <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
         <label className="min-w-40 flex-1 text-xs font-semibold text-muted-foreground">
-          Find a customer
+          {tx("Find a customer")}
           <Input
             className="mt-1 h-9"
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder={CUSTOMER_IDENTIFIER_HINT}
-            aria-label="Customer number"
+            aria-label={tx("Customer number")}
             inputMode="numeric"
             data-testid="crm-customer-lookup-input"
           />
         </label>
         <Button type="submit" size="sm" className="h-9" disabled={!enabled || !text.trim() || query.isFetching} data-testid="crm-customer-lookup-submit">
-          <Search className="mr-1 h-4 w-4" />Open design
+          <Search className="mr-1 h-4 w-4" />{tx("Open design")}
         </Button>
         {submitted != null ? (
-          <Button type="button" size="sm" variant="ghost" className="h-9" onClick={reset} aria-label="Clear lookup">
+          <Button type="button" size="sm" variant="ghost" className="h-9" onClick={reset} aria-label={tx("Clear lookup")}>
             <X className="h-4 w-4" />
           </Button>
         ) : null}
@@ -116,10 +119,10 @@ export function CrmCustomerLookup({
       ) : invalid ? (
         <p className="mt-2 text-xs text-destructive" data-testid="crm-customer-lookup-invalid">{CUSTOMER_LOOKUP_COPY.notAnIdentifier}</p>
       ) : query.isFetching ? (
-        <p className="mt-2 text-xs text-muted-foreground">Looking up customer {parsed?.dealId}…</p>
+        <p className="mt-2 text-xs text-muted-foreground">{tx("Looking up customer")} {parsed?.dealId}…</p>
       ) : query.error ? (
         <p className="mt-2 text-xs text-destructive" data-testid="crm-customer-lookup-error">
-          The lookup is not available on this server yet.
+          {tx("The lookup is not available on this server yet.")}
         </p>
       ) : result ? (
         <LookupResult result={result} onOpen={open} />
@@ -129,6 +132,7 @@ export function CrmCustomerLookup({
 }
 
 function LookupResult({ result, onOpen }: { result: CustomerLookupResult; onOpen: (url: string) => void }) {
+  const { tx } = useAdminCopy();
   if (!result.ok) {
     return (
       <div className="mt-2 space-y-1" data-testid="crm-customer-lookup-miss">
@@ -176,7 +180,7 @@ function LookupResult({ result, onOpen }: { result: CustomerLookupResult; onOpen
             }}
             data-testid={`crm-customer-lookup-open-${design.id}`}
           >
-            {result.outcome === "one" ? "Open their design" : "Open this design"}
+            {result.outcome === "one" ? tx("Open their design") : tx("Open this design")}
           </button>
         )}
       />

@@ -18,6 +18,8 @@ import {
   cabinetConfigQuickEditUrl,
   cabinetDesignerCoverageGapEditUrl,
 } from "@shared/cabinetConfigReview";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const CATEGORIES = [
   "Base",
@@ -31,6 +33,7 @@ const CATEGORIES = [
 ];
 
 export function DesignerCoverageAdmin() {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [gapsOnly, setGapsOnly] = useState(
@@ -75,13 +78,10 @@ export function DesignerCoverageAdmin() {
     <div className="space-y-4">
       {/* Header */}
       <div>
-        <h2 className="text-xl font-semibold">Designer Coverage</h2>
+        <h2 className="text-xl font-semibold">{tx("Designer Coverage")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Shows which door styles each cabinet has SKU coverage for. A{" "}
-          <span className="text-red-500 font-medium">red ✗</span> means no
-          published, available SKU exists for that style — the cabinet won't
-          appear in the designer when that style is selected. Click a red mark
-          to edit that exact cabinet and style connection.
+          {tx("Shows which door styles each cabinet has SKU coverage for. A")}{" "}
+          <span className="text-red-500 font-medium">{tx("red ✗")}</span> {tx("means no\n          published, available SKU exists for that style — the cabinet won't\n          appear in the designer when that style is selected. Click a red mark\n          to edit that exact cabinet and style connection.")}
         </p>
       </div>
 
@@ -90,19 +90,19 @@ export function DesignerCoverageAdmin() {
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-lg border p-3 text-center">
             <div className="text-2xl font-bold">{totalCabinets}</div>
-            <div className="text-xs text-muted-foreground">Total Cabinets</div>
+            <div className="text-xs text-muted-foreground">{tx("Total Cabinets")}</div>
           </div>
           <div className="rounded-lg border border-green-200 bg-green-50 dark:bg-green-950/20 p-3 text-center">
             <div className="text-2xl font-bold text-green-600">
               {fullyCovered}
             </div>
             <div className="text-xs text-muted-foreground">
-              Fully Covered
+              {tx("Fully Covered")}
             </div>
           </div>
           <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 p-3 text-center">
             <div className="text-2xl font-bold text-amber-600">{withGaps}</div>
-            <div className="text-xs text-muted-foreground">Have Gaps</div>
+            <div className="text-xs text-muted-foreground">{tx("Have Gaps")}</div>
           </div>
         </div>
       )}
@@ -112,7 +112,7 @@ export function DesignerCoverageAdmin() {
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search code or description…"
+            placeholder={tx("Search code or description…")}
             value={search}
             onChange={(e) => handleSearch(e.target.value)}
             className="pl-8"
@@ -120,10 +120,10 @@ export function DesignerCoverageAdmin() {
         </div>
         <Select value={category} onValueChange={setCategory}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="All categories" />
+            <SelectValue placeholder={tx("All categories")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="all">{tx("All categories")}</SelectItem>
             {CATEGORIES.map((c) => (
               <SelectItem key={c} value={c}>
                 {c}
@@ -139,28 +139,28 @@ export function DesignerCoverageAdmin() {
             onCheckedChange={setGapsOnly}
           />
           <Label htmlFor="missing-coverage-only" className="text-sm font-medium cursor-pointer">
-            Missing coverage only
+            {tx("Missing coverage only")}
           </Label>
-          <span id="missing-coverage-only-help" className="sr-only">Show only cabinets missing at least one available, published style connection.</span>
+          <span id="missing-coverage-only-help" className="sr-only">{tx("Show only cabinets missing at least one available, published style connection.")}</span>
         </div>
       </div>
 
       {gapsOnly && !isLoading && (
         <p role="status" className="text-sm font-medium text-amber-800 dark:text-amber-300">
-          Showing only cabinets with missing coverage.
+          {tx("Showing only cabinets with missing coverage.")}
         </p>
       )}
 
       {/* Table */}
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">
-          Loading coverage data…
+          {tx("Loading coverage data…")}
         </div>
       ) : cabinets.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           {gapsOnly
-            ? "No cabinets with coverage gaps found."
-            : "No cabinets found."}
+            ? tx("No cabinets with coverage gaps found.")
+            : tx("No cabinets found.")}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -172,25 +172,25 @@ export function DesignerCoverageAdmin() {
                   className="sticky left-0 z-10 bg-muted/80 px-3 py-2 text-left font-semibold min-w-[220px]"
                   rowSpan={2}
                 >
-                  Cabinet
+                  {tx("Cabinet")}
                 </th>
                 <th
                   className="px-2 py-1 text-center font-semibold min-w-[60px]"
                   rowSpan={2}
                 >
-                  Cat.
+                  {tx("Cat.")}
                 </th>
                 <th
                   className="px-2 py-1 text-center font-semibold min-w-[70px]"
                   rowSpan={2}
                 >
-                  Designer
+                  {tx("Designer")}
                 </th>
                 <th
                   className="px-2 py-1 text-center font-semibold min-w-[80px]"
                   rowSpan={2}
                 >
-                  Coverage
+                  {tx("Coverage")}
                 </th>
                 {distIds.map((did) => (
                   <th
@@ -198,9 +198,9 @@ export function DesignerCoverageAdmin() {
                     colSpan={stylesByDist[did].length}
                     className="px-2 py-1 text-center font-semibold border-l"
                   >
-                    Line {did === 1 ? "A" : did === 2 ? "B" : "C"}
+                    {tx("Line")} {did === 1 ? tx("A") : did === 2 ? tx("B") : tx("C")}
                     <span className="text-muted-foreground font-normal ml-1">
-                      ({stylesByDist[did].length} styles)
+                      ({stylesByDist[did].length} {tx("styles)")}
                     </span>
                   </th>
                 ))}
@@ -253,10 +253,10 @@ export function DesignerCoverageAdmin() {
                         <Button asChild variant="outline" size="sm" className="ml-auto h-7 shrink-0 gap-1 px-2 text-[11px]">
                           <a
                             href={cabinetConfigQuickEditUrl(cab.id)}
-                            aria-label={`Edit Cabinet Config for ${cab.masterCode}`}
+                            aria-label={tx("Edit Cabinet Config for {0}", { "0": cab.masterCode })}
                             {...CABINET_ATTENTION_EDITOR_LINK_ATTRIBUTES}
                           >
-                            <Pencil className="h-3 w-3" />Edit
+                            <Pencil className="h-3 w-3" />{tx("Edit")}
                           </a>
                         </Button>
                       </div>
@@ -270,9 +270,9 @@ export function DesignerCoverageAdmin() {
                     {/* showInDesigner */}
                     <td className="px-2 py-1.5 text-center">
                       {cab.showInDesigner ? (
-                        <span className="text-green-600 font-medium">Yes</span>
+                        <span className="text-green-600 font-medium">{tx("Yes")}</span>
                       ) : (
-                        <span className="text-muted-foreground">No</span>
+                        <span className="text-muted-foreground">{tx("No")}</span>
                       )}
                     </td>
                     {/* Coverage % */}
@@ -300,7 +300,7 @@ export function DesignerCoverageAdmin() {
                           <td
                             key={s.id}
                             className={`px-1 py-1.5 text-center ${si === 0 ? "border-l" : ""}`}
-                            title={`${cab.masterCode} × ${s.featuredLabel || s.ourName}: ${has ? "✓ covered" : "✗ missing — open the editor"}`}
+                            title={tx("{0} × {1}: {2}", { "0": cab.masterCode, "1": s.featuredLabel || s.ourName, "2": has ? "✓ covered" : "✗ missing — open the editor" })}
                           >
                             {has ? (
                               <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mx-auto" />
@@ -308,7 +308,7 @@ export function DesignerCoverageAdmin() {
                               <Button asChild variant="ghost" size="icon" className="h-6 w-6 rounded-sm text-red-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40">
                                 <a
                                   href={cabinetDesignerCoverageGapEditUrl(cab.masterCode, cab.id, s.id, s.distributorId)}
-                                  aria-label={`Edit missing ${s.featuredLabel || s.ourName} SKU for ${cab.masterCode}`}
+                                  aria-label={tx("Edit missing {0} SKU for {1}", { "0": s.featuredLabel || s.ourName, "1": cab.masterCode })}
                                   {...CABINET_ATTENTION_EDITOR_LINK_ATTRIBUTES}
                                 >
                                   <XCircle className="h-3.5 w-3.5" />
@@ -330,16 +330,13 @@ export function DesignerCoverageAdmin() {
       {/* Legend */}
       <div className="flex gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
-          <CheckCircle2 className="h-3.5 w-3.5 text-green-500" /> Has published
-          SKU for that style
+          <CheckCircle2 className="h-3.5 w-3.5 text-green-500" /> {tx("Has published\n          SKU for that style")}
         </span>
         <span className="flex items-center gap-1">
-          <XCircle className="h-3.5 w-3.5 text-red-400" /> No SKU — hidden from
-          designer when that style is selected
+          <XCircle className="h-3.5 w-3.5 text-red-400" /> {tx("No SKU — hidden from\n          designer when that style is selected")}
         </span>
         <span className="flex items-center gap-1">
-          <AlertTriangle className="h-3.5 w-3.5 text-amber-500" /> Cabinet has
-          at least one gap
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-500" /> {tx("Cabinet has\n          at least one gap")}
         </span>
       </div>
     </div>

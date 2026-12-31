@@ -41,6 +41,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAdminCopy, adminTx } from "@/hooks/useAdminCopy";
+
 
 type VendorLine = {
   id: number;
@@ -99,11 +101,12 @@ function VendorPdfResourceField({
   value: string;
   onChange: (url: string) => void;
 }) {
+  const { tx } = useAdminCopy();
   const inputId = `vendor-${vendorId ?? "new"}-${resource}-pdf`;
   const upload = trpc.vendors.uploadResourcePdf.useMutation({
     onSuccess: (result) => {
       onChange(result.url);
-      toast.success(`${label} uploaded and linked to this vendor.`);
+      toast.success(tx("{0} uploaded and linked to this vendor.", { "0": label }));
     },
     onError: (error) => toast.error(error.message || `Could not upload ${label.toLowerCase()}.`),
   });
@@ -111,11 +114,11 @@ function VendorPdfResourceField({
   const handleFile = async (file?: File) => {
     if (!file || !vendorId) return;
     if (file.type !== "application/pdf") {
-      toast.error("Choose a PDF file.");
+      toast.error(tx("Choose a PDF file."));
       return;
     }
     if (file.size === 0 || file.size > MAX_VENDOR_RESOURCE_BYTES) {
-      toast.error("PDF files must be between 1 byte and 12 MB.");
+      toast.error(tx("PDF files must be between 1 byte and 12 MB."));
       return;
     }
     try {
@@ -140,8 +143,8 @@ function VendorPdfResourceField({
         </div>
         {value && (
           <a href={value} target="_blank" rel="noopener noreferrer" className="shrink-0">
-            <Button type="button" size="sm" variant="outline" className="gap-1" title={`Open or download ${label}`}>
-              <FileText className="h-3.5 w-3.5" aria-hidden="true" /> PDF <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <Button type="button" size="sm" variant="outline" className="gap-1" title={tx("Open or download {0}", { "0": label })}>
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" /> {tx("PDF")} <Download className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </a>
         )}
@@ -150,7 +153,7 @@ function VendorPdfResourceField({
         id={`${inputId}-url`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Paste a verified PDF URL"
+        placeholder={tx("Paste a verified PDF URL")}
         type="url"
       />
       {vendorId ? (
@@ -173,12 +176,12 @@ function VendorPdfResourceField({
             disabled={upload.isPending}
             onClick={() => document.getElementById(inputId)?.click()}
           >
-            <Upload className="h-3.5 w-3.5" /> {upload.isPending ? "Uploading…" : "Upload PDF"}
+            <Upload className="h-3.5 w-3.5" /> {upload.isPending ? tx("Uploading…") : tx("Upload PDF")}
           </Button>
-          <span className="text-xs text-muted-foreground">PDF only · max 12 MB</span>
+          <span className="text-xs text-muted-foreground">{tx("PDF only · max 12 MB")}</span>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">Save this new vendor first to upload a PDF, or paste a verified PDF URL now.</p>
+        <p className="text-xs text-muted-foreground">{tx("Save this new vendor first to upload a PDF, or paste a verified PDF URL now.")}</p>
       )}
     </div>
   );
@@ -186,18 +189,19 @@ function VendorPdfResourceField({
 
 // ─── Invite Link Button ──────────────────────────────────────────────────────
 function InviteLinkButton({ vendorId, vendorName }: { vendorId: number; vendorName: string }) {
+  const { tx } = useAdminCopy();
   const generateInvite = trpc.vendors.generateInvite.useMutation({
     onSuccess: (res) => {
       if (res.success && res.token) {
         const url = `${window.location.origin}/vendor?invite=${res.token}`;
         navigator.clipboard.writeText(url).then(() => {
-          toast.success(`Supplier setup link copied for ${vendorName}`, {
+          toast.success(tx("Supplier setup link copied for {0}", { "0": vendorName }), {
             description: "Send this private, one-time link to the vendor. They choose their own login email and password.",
             duration: 8000,
           });
         }).catch(() => {
           // Fallback: show the URL in the toast so they can copy manually
-          toast.success(`Supplier setup link for ${vendorName}`, {
+          toast.success(tx("Supplier setup link for {0}", { "0": vendorName }), {
             description: url,
             duration: 12000,
           });
@@ -214,9 +218,9 @@ function InviteLinkButton({ vendorId, vendorName }: { vendorId: number; vendorNa
       className="gap-1 whitespace-nowrap"
       disabled={generateInvite.isPending}
       onClick={() => generateInvite.mutate({ id: vendorId })}
-      title={`Copy a one-time supplier portal setup link for ${vendorName}`}
+      title={tx("Copy a one-time supplier portal setup link for {0}", { "0": vendorName })}
     >
-      <UserPlus className="h-3.5 w-3.5" /> Setup login
+      <UserPlus className="h-3.5 w-3.5" /> {tx("Setup login")}
     </Button>
   );
 }
@@ -230,11 +234,12 @@ function EmailPortalInviteButton({
   vendorName: string;
   defaultEmail?: string | null;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState(defaultEmail ?? "");
   const sendInvite = trpc.vendors.emailPortalInvite.useMutation({
     onSuccess: (result) => {
-      toast.success(`Supplier Portal invitation emailed to ${result.sentTo}`, {
+      toast.success(tx("Supplier Portal invitation emailed to {0}", { "0": result.sentTo }), {
         description: `${vendorName} can use the private one-time link to create their own password.`,
         duration: 8000,
       });
@@ -250,42 +255,42 @@ function EmailPortalInviteButton({
           size="sm"
           variant="outline"
           className="gap-1"
-          title={`Email a private Supplier Portal setup link to ${vendorName}`}
+          title={tx("Email a private Supplier Portal setup link to {0}", { "0": vendorName })}
         >
-          <Send className="h-3.5 w-3.5" /> Email invite
+          <Send className="h-3.5 w-3.5" /> {tx("Email invite")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Email Supplier Portal invitation</DialogTitle>
+          <DialogTitle>{tx("Email Supplier Portal invitation")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">
-            Send <strong>{vendorName}</strong> a private, one-time setup link. They choose their own password; no password is sent or displayed.
+            {tx("Send")} <strong>{vendorName}</strong> {tx("a private, one-time setup link. They choose their own password; no password is sent or displayed.")}
           </p>
           <div className="space-y-2">
-            <Label htmlFor={`supplier-invite-${vendorId}`}>Recipient email</Label>
+            <Label htmlFor={`supplier-invite-${vendorId}`}>{tx("Recipient email")}</Label>
             <Input
               id={`supplier-invite-${vendorId}`}
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="supplier-contact@company.com"
+              placeholder={tx("supplier-contact@company.com")}
               autoComplete="email"
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Delivery uses the SMTP connection in <strong>Admin → Email Settings</strong>. If it is not configured, nothing is sent and no setup link is activated.
+            {tx("Delivery uses the SMTP connection in")} <strong>{tx("Admin → Email Settings")}</strong>{tx(". If it is not configured, nothing is sent and no setup link is activated.")}
           </p>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => setOpen(false)}>{tx("Cancel")}</Button>
           <Button
             className="gap-1"
             disabled={sendInvite.isPending || !/^\S+@\S+\.\S+$/.test(email.trim())}
             onClick={() => sendInvite.mutate({ id: vendorId, toEmail: email.trim() })}
           >
-            <Send className="h-4 w-4" /> {sendInvite.isPending ? "Sending…" : "Send invitation"}
+            <Send className="h-4 w-4" /> {sendInvite.isPending ? tx("Sending…") : tx("Send invitation")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -316,6 +321,7 @@ function VendorDialog({
   trigger: React.ReactNode;
   onSaved: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const supplierLines = trpc.distributors.list.useQuery(undefined, { enabled: open });
   const [form, setForm] = useState({
@@ -348,39 +354,39 @@ function VendorDialog({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{vendor ? "Edit vendor line" : "Add vendor line"}</DialogTitle>
+          <DialogTitle>{vendor ? tx("Edit vendor line") : tx("Add vendor line")}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 py-2">
           <div>
-            <Label className="text-xs">Vendor / supply line name</Label>
+            <Label className="text-xs">{tx("Vendor / supply line name")}</Label>
             <Input
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. Pelican Surfaces & Fixtures"
+              placeholder={tx("e.g. Pelican Surfaces & Fixtures")}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="text-xs">Category</Label>
+              <Label className="text-xs">{tx("Category")}</Label>
               <Input
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                placeholder="Surfaces & Fixtures"
+                placeholder={tx("Surfaces & Fixtures")}
               />
             </div>
             <div>
-              <Label className="text-xs">Source key (optional: sales and catalog line)</Label>
+              <Label className="text-xs">{tx("Source key (optional: sales and catalog line)")}</Label>
               <Input
                 value={form.sourceKey}
                 onChange={(e) => setForm({ ...form, sourceKey: e.target.value })}
-                placeholder="Optional: pelican or dist:3"
+                placeholder={tx("Optional: pelican or dist:3")}
               />
               <Select
                 value={form.sourceKey.startsWith("dist:") ? form.sourceKey : undefined}
                 onValueChange={(sourceKey) => setForm({ ...form, sourceKey })}
               >
                 <SelectTrigger className="mt-2 h-8 text-xs">
-                  <SelectValue placeholder="Select active supplier line" />
+                  <SelectValue placeholder={tx("Select active supplier line")} />
                 </SelectTrigger>
                 <SelectContent>
                   {(supplierLines.data ?? []).filter((line: any) => line.isActive).map((line: any) => (
@@ -391,12 +397,12 @@ function VendorDialog({
                 </SelectContent>
               </Select>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                This controls sales attribution and catalog tools. It is not required for an approved vendor to have its own editable supplier profile.
+                {tx("This controls sales attribution and catalog tools. It is not required for an approved vendor to have its own editable supplier profile.")}
               </p>
             </div>
           </div>
           <div>
-            <Label className="text-xs">Additional catalog lines for this supplier (optional)</Label>
+            <Label className="text-xs">{tx("Additional catalog lines for this supplier (optional)")}</Label>
             <div className="mt-2 grid max-h-36 gap-2 overflow-y-auto rounded-md border p-2">
               {(supplierLines.data ?? []).filter((line: any) => line.isActive).map((line: any) => {
                 const selected = form.linkedDistributorIds.includes(line.id);
@@ -417,18 +423,18 @@ function VendorDialog({
                 );
               })}
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">Use this for separate supplier catalog lines such as US Cabinet Depot Framed and Frameless. Their SKUs, pricing, availability, and orders remain separate.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{tx("Use this for separate supplier catalog lines such as US Cabinet Depot Framed and Frameless. Their SKUs, pricing, availability, and orders remain separate.")}</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="text-xs">Contact name</Label>
+              <Label className="text-xs">{tx("Contact name")}</Label>
               <Input
                 value={form.contactName}
                 onChange={(e) => setForm({ ...form, contactName: e.target.value })}
               />
             </div>
             <div>
-              <Label className="text-xs">Contact phone</Label>
+              <Label className="text-xs">{tx("Contact phone")}</Label>
               <Input
                 value={form.contactPhone}
                 onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
@@ -436,19 +442,19 @@ function VendorDialog({
             </div>
           </div>
           <div>
-            <Label className="text-xs">Contact email (optional direct supplier login)</Label>
+            <Label className="text-xs">{tx("Contact email (optional direct supplier login)")}</Label>
             <Input
               type="email"
               value={form.contactEmail}
               onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
-              placeholder="supplier-contact@company.com"
+              placeholder={tx("supplier-contact@company.com")}
             />
             <p className="mt-1 text-xs text-muted-foreground" data-testid="approved-vendor-login-help">
-              This email can create a password directly. Or use the visible <strong>Setup login</strong> action after saving to send a private one-time link; it works even before an email is saved here.
+              {tx("This email can create a password directly. Or use the visible")} <strong>{tx("Setup login")}</strong> {tx("action after saving to send a private one-time link; it works even before an email is saved here.")}
             </p>
           </div>
           <div>
-            <Label className="text-xs">Website URL</Label>
+            <Label className="text-xs">{tx("Website URL")}</Label>
             <Input
               value={form.websiteUrl}
               onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })}
@@ -460,22 +466,22 @@ function VendorDialog({
             <VendorPdfResourceField
               vendorId={vendor?.id}
               resource="catalog"
-              label="PDF catalog"
-              description="The current source catalog for this supply line."
+              label={tx("PDF catalog")}
+              description={tx("The current source catalog for this supply line.")}
               value={form.catalogPdfUrl}
               onChange={(catalogPdfUrl) => setForm({ ...form, catalogPdfUrl })}
             />
             <VendorPdfResourceField
               vendorId={vendor?.id}
               resource="specBook"
-              label="PDF spec book"
-              description="Dimensions, packaging, installation, or technical specifications."
+              label={tx("PDF spec book")}
+              description={tx("Dimensions, packaging, installation, or technical specifications.")}
               value={form.specBookPdfUrl}
               onChange={(specBookPdfUrl) => setForm({ ...form, specBookPdfUrl })}
             />
           </div>
           <div>
-            <Label className="text-xs">Notes</Label>
+            <Label className="text-xs">{tx("Notes")}</Label>
             <Textarea
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -490,11 +496,11 @@ function VendorDialog({
                 onCheckedChange={(value) => setForm({ ...form, isCabinetVendor: value === true })}
               />
               <div>
-                <Label htmlFor={`is-cabinet-vendor-${vendor?.id ?? "new"}`} className="text-sm">Is cabinet vendor</Label>
+                <Label htmlFor={`is-cabinet-vendor-${vendor?.id ?? "new"}`} className="text-sm">{tx("Is cabinet vendor")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  {form.isCabinetVendor === true && "Cabinet catalog, door styles, room scenes, samples, and the cabinet designer tools."}
-                  {form.isCabinetVendor === false && "Non-cabinet supplier. Category catalog and the shared tools only."}
-                  {form.isCabinetVendor == null && "Not chosen yet. Tick this for a cabinet supplier, or mark them non-cabinet before approving."}
+                  {form.isCabinetVendor === true && tx("Cabinet catalog, door styles, room scenes, samples, and the cabinet designer tools.")}
+                  {form.isCabinetVendor === false && tx("Non-cabinet supplier. Category catalog and the shared tools only.")}
+                  {form.isCabinetVendor == null && tx("Not chosen yet. Tick this for a cabinet supplier, or mark them non-cabinet before approving.")}
                 </p>
               </div>
             </div>
@@ -505,7 +511,7 @@ function VendorDialog({
                 className="h-auto px-0 text-xs"
                 onClick={() => setForm({ ...form, isCabinetVendor: false })}
               >
-                Not a cabinet vendor
+                {tx("Not a cabinet vendor")}
               </Button>
             )}
           </div>
@@ -514,7 +520,7 @@ function VendorDialog({
               checked={form.isApproved}
               onCheckedChange={(v) => setForm({ ...form, isApproved: v })}
             />
-            <Label className="text-sm">Approved vendor</Label>
+            <Label className="text-sm">{tx("Approved vendor")}</Label>
           </div>
         </div>
         <DialogFooter>
@@ -522,7 +528,7 @@ function VendorDialog({
             disabled={upsert.isPending || !form.name.trim() || (form.isApproved && form.isCabinetVendor == null)}
             onClick={() => {
               if (form.isApproved && form.isCabinetVendor == null) {
-                toast.error("Choose whether this is a cabinet vendor before approving it.");
+                toast.error(tx("Choose whether this is a cabinet vendor before approving it."));
                 return;
               }
               upsert.mutate({
@@ -543,7 +549,7 @@ function VendorDialog({
               });
             }}
           >
-            {upsert.isPending ? "Saving…" : "Save"}
+            {upsert.isPending ? tx("Saving…") : tx("Save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -553,6 +559,7 @@ function VendorDialog({
 
 // ─── Provision Vendor Account Dialog ─────────────────────────────────────────
 function ProvisionAccountDialog({ vendorId, vendorName, onDone }: { vendorId: number; vendorName: string; onDone: () => void }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ email: "", password: "", name: "" });
 
@@ -573,45 +580,45 @@ function ProvisionAccountDialog({ vendorId, vendorName, onDone }: { vendorId: nu
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="gap-1" title="Create vendor login">
+        <Button size="sm" variant="outline" className="gap-1" title={tx("Create vendor login")}>
           <UserPlus className="h-3.5 w-3.5" />
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Provision Vendor Account: {vendorName}</DialogTitle>
+          <DialogTitle>{tx("Provision Vendor Account:")} {vendorName}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 py-2">
           <div>
-            <Label className="text-xs">Email (login)</Label>
+            <Label className="text-xs">{tx("Email (login)")}</Label>
             <Input
               type="email"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="vendor@company.com"
+              placeholder={tx("vendor@company.com")}
             />
           </div>
           <div>
-            <Label className="text-xs">Temporary Password (min 8 chars)</Label>
+            <Label className="text-xs">{tx("Temporary Password (min 8 chars)")}</Label>
             <Input
               type="text"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Temp1234!"
+              placeholder={tx("Temp1234!")}
             />
           </div>
           <div>
-            <Label className="text-xs">Display Name</Label>
+            <Label className="text-xs">{tx("Display Name")}</Label>
             <Input
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Contact name"
+              placeholder={tx("Contact name")}
             />
           </div>
           <div>
-            <Label className="text-xs">Link to Distributor Line</Label>
+            <Label className="text-xs">{tx("Link to Distributor Line")}</Label>
             <Select value={selectedDistId} onValueChange={setSelectedDistId}>
-              <SelectTrigger><SelectValue placeholder="Select distributor line" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder={tx("Select distributor line")} /></SelectTrigger>
               <SelectContent>
                 {(distributors.data ?? []).map((d: any) => (
                   <SelectItem key={d.id} value={String(d.id)}>{d.name} ({d.code})</SelectItem>
@@ -630,7 +637,7 @@ function ProvisionAccountDialog({ vendorId, vendorName, onDone }: { vendorId: nu
               distributorId: Number(selectedDistId),
             })}
           >
-            {provision.isPending ? "Creating…" : "Create Account"}
+            {provision.isPending ? tx("Creating…") : tx("Create Account")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -640,12 +647,13 @@ function ProvisionAccountDialog({ vendorId, vendorName, onDone }: { vendorId: nu
 
 // ─── Pending Products Approval ───────────────────────────────────────────────
 function PendingProductsSection() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const pending = trpc.distributorPortal.catalog.useQuery({ onlyPending: true, limit: 100, offset: 0 });
   const approve = trpc.distributorPortal.adminSetProductStatus.useMutation({
     onSuccess: () => {
       utils.distributorPortal.catalog.invalidate();
-      toast.success("Product status updated");
+      toast.success(tx("Product status updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -655,23 +663,23 @@ function PendingProductsSection() {
   if (pending.isLoading) return <div className="py-4 text-center"><Spinner /></div>;
   if (items.length === 0) return (
     <div className="py-6 text-center text-sm text-muted-foreground">
-      No pending product submissions.
+      {tx("No pending product submissions.")}
     </div>
   );
 
   return (
     <div className="space-y-3">
       <h3 className="font-semibold flex items-center gap-2">
-        <Clock className="h-4 w-4" /> Pending Product Submissions ({items.length})
+        <Clock className="h-4 w-4" /> {tx("Pending Product Submissions (")}{items.length})
       </h3>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>SKU</TableHead>
-            <TableHead>Cabinet</TableHead>
-            <TableHead>Style</TableHead>
-            <TableHead>List Price</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead>{tx("SKU")}</TableHead>
+            <TableHead>{tx("Cabinet")}</TableHead>
+            <TableHead>{tx("Style")}</TableHead>
+            <TableHead>{tx("List Price")}</TableHead>
+            <TableHead className="text-right">{tx("Actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -680,7 +688,7 @@ function PendingProductsSection() {
               <TableCell className="font-mono text-xs">{item.distributorSku}</TableCell>
               <TableCell>{item.masterCode || item.cabinetId}</TableCell>
               <TableCell>{item.styleName || item.styleId}</TableCell>
-              <TableCell>{item.listPrice ? `$${item.listPrice}` : "—"}</TableCell>
+              <TableCell>{item.listPrice ? tx("${0}", { "0": item.listPrice }) : "—"}</TableCell>
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-1">
                   <Button
@@ -690,7 +698,7 @@ function PendingProductsSection() {
                     disabled={approve.isPending}
                     onClick={() => approve.mutate({ skuId: item.id, status: "approved" })}
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" /> Approve
+                    <ShieldCheck className="h-3.5 w-3.5" /> {tx("Approve")}
                   </Button>
                   <Button
                     size="sm"
@@ -699,7 +707,7 @@ function PendingProductsSection() {
                     disabled={approve.isPending}
                     onClick={() => approve.mutate({ skuId: item.id, status: "rejected" })}
                   >
-                    <XCircle className="h-3.5 w-3.5" /> Reject
+                    <XCircle className="h-3.5 w-3.5" /> {tx("Reject")}
                   </Button>
                 </div>
               </TableCell>
@@ -712,9 +720,9 @@ function PendingProductsSection() {
 }
 
 function cabinetChoiceBadge(value: boolean | null) {
-  if (value === true) return <Badge>Cabinet vendor</Badge>;
-  if (value === false) return <Badge variant="outline">Non-cabinet</Badge>;
-  return <Badge variant="secondary">Needs choice</Badge>;
+  if (value === true) return <Badge>{adminTx("Cabinet vendor")}</Badge>;
+  if (value === false) return <Badge variant="outline">{adminTx("Non-cabinet")}</Badge>;
+  return <Badge variant="secondary">{adminTx("Needs choice")}</Badge>;
 }
 
 function PendingVendorReview({
@@ -724,21 +732,22 @@ function PendingVendorReview({
   vendors: VendorLine[];
   onChanged: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const review = trpc.vendors.pendingReview.useQuery();
   const items = review.data?.items ?? [];
   return (
     <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 space-y-3" data-testid="pending-vendor-review">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold flex items-center gap-2">
-          <Clock className="h-4 w-4" /> Pending / Needs review
+          <Clock className="h-4 w-4" /> {tx("Pending / Needs review")}
         </h3>
         <Badge variant="secondary" data-testid="pending-vendor-review-count">{review.data?.count ?? 0}</Badge>
       </div>
       <p className="text-xs text-muted-foreground">
-        Sign-ups, vendor records that are not approved or still need the cabinet checkbox, and catalog lines or products with no approved vendor. Nothing here is approved automatically.
+        {tx("Sign-ups, vendor records that are not approved or still need the cabinet checkbox, and catalog lines or products with no approved vendor. Nothing here is approved automatically.")}
       </p>
       {review.isLoading ? <Spinner /> : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing is waiting for review.</p>
+        <p className="text-sm text-muted-foreground">{tx("Nothing is waiting for review.")}</p>
       ) : (
         <div className="space-y-2">
           {items.map((item) => {
@@ -748,7 +757,7 @@ function PendingVendorReview({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{item.title}</span>
-                    <Badge variant="outline" className="capitalize">{item.kind === "vendor-record" ? "Vendor record" : item.kind === "application" ? "Application" : "Catalog reference"}</Badge>
+                    <Badge variant="outline" className="capitalize">{item.kind === "vendor-record" ? tx("Vendor record") : item.kind === "application" ? tx("Application") : tx("Catalog reference")}</Badge>
                     {cabinetChoiceBadge(item.isCabinetVendor)}
                   </div>
                   <p className="text-xs text-muted-foreground">{item.detail}</p>
@@ -756,13 +765,13 @@ function PendingVendorReview({
                 {existing ? (
                   <VendorDialog
                     vendor={existing}
-                    trigger={<Button size="sm" variant="outline">Review</Button>}
+                    trigger={<Button size="sm" variant="outline">{tx("Review")}</Button>}
                     onSaved={onChanged}
                   />
                 ) : item.draft ? (
                   <VendorDialog
                     seed={item.draft}
-                    trigger={<Button size="sm" variant="outline">{item.kind === "application" ? "Add from application" : "Add vendor"}</Button>}
+                    trigger={<Button size="sm" variant="outline">{item.kind === "application" ? tx("Add from application") : tx("Add vendor")}</Button>}
                     onSaved={onChanged}
                   />
                 ) : null}
@@ -776,6 +785,7 @@ function PendingVendorReview({
 }
 
 export default function ApprovedVendorsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error } = trpc.vendors.list.useQuery();
   const distList = trpc.distributors.list.useQuery();
@@ -799,9 +809,9 @@ export default function ApprovedVendorsAdmin() {
   const recompute = trpc.vendors.recomputeSales.useMutation({
     onSuccess: (res) => {
       if (res.success && (res as any).autoComputed === false) {
-        toast.info("No auto-attribution rule for this line — set a source key (e.g. pelican, dist:3) or enter sales manually.");
+        toast.info(tx("No auto-attribution rule for this line — set a source key (e.g. pelican, dist:3) or enter sales manually."));
       } else {
-        toast.success("Sales recomputed");
+        toast.success(tx("Sales recomputed"));
       }
       utils.vendors.list.invalidate();
     },
@@ -810,7 +820,7 @@ export default function ApprovedVendorsAdmin() {
 
   const remove = trpc.vendors.remove.useMutation({
     onSuccess: () => {
-      toast.success("Vendor removed");
+      toast.success(tx("Vendor removed"));
       utils.vendors.list.invalidate();
     },
     onError: (e) => toast.error(e.message || "Failed to remove"),
@@ -836,23 +846,17 @@ export default function ApprovedVendorsAdmin() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Store className="h-5 w-5" /> Approved Vendors
+              <Store className="h-5 w-5" /> {tx("Approved Vendors")}
             </CardTitle>
             <CardDescription>
-              Your supplier scorecard. Track approval status and lifetime dollar
-              sales per supplier. Sales recompute from real, non-cancelled orders —
-              a Pelican line stays at $0 until Pelican products are actually
-              ordered. A supplier can carry distinct Framed and Frameless catalog
-              lines without merging their SKUs or prices. Set a source key (<code>pelican</code> or{" "}
-              <code>dist:&lt;id&gt;</code>) to enable automatic totals. The exact
-              contact email on an approved, linked line is also the supplier
-              portal login email.
+              {tx("Your supplier scorecard. Track approval status and lifetime dollar\n              sales per supplier. Sales recompute from real, non-cancelled orders —\n              a Pelican line stays at $0 until Pelican products are actually\n              ordered. A supplier can carry distinct Framed and Frameless catalog\n              lines without merging their SKUs or prices. Set a source key (")}<code>{tx("pelican")}</code> {tx("or")}{" "}
+              <code>{tx("dist:<id>")}</code>{tx(") to enable automatic totals. The exact\n              contact email on an approved, linked line is also the supplier\n              portal login email.")}
             </CardDescription>
           </div>
           <VendorDialog
             trigger={
               <Button className="gap-1 shrink-0">
-                <Plus className="h-4 w-4" /> Add vendor
+                <Plus className="h-4 w-4" /> {tx("Add vendor")}
               </Button>
             }
             onSaved={() => {
@@ -873,17 +877,17 @@ export default function ApprovedVendorsAdmin() {
           </div>
         ) : error ? (
           <p className="py-6 text-center text-sm text-destructive">
-            {error.message || "Could not load vendors."}
+            {error.message || tx("Could not load vendors.")}
           </p>
         ) : vendors.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No vendor lines yet. Add your first approved vendor above.
+            {tx("No vendor lines yet. Add your first approved vendor above.")}
           </p>
         ) : (
           <>
             <div className="mb-4 rounded-lg border bg-muted/30 p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Total tracked sales across all vendors
+                {tx("Total tracked sales across all vendors")}
               </div>
               <div className="text-2xl font-bold">{money(totalAll)}</div>
             </div>
@@ -891,7 +895,7 @@ export default function ApprovedVendorsAdmin() {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="Search vendors by name, contact, category…"
+                  placeholder={tx("Search vendors by name, contact, category…")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-9"
@@ -899,28 +903,28 @@ export default function ApprovedVendorsAdmin() {
               </div>
               {search && (
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  {filteredVendors.length} of {vendors.length} vendors
+                  {filteredVendors.length} {tx("of")} {vendors.length} {tx("vendors")}
                 </p>
               )}
             </div>
             <Table>
               <TableHeader>
               <TableRow>
-                <TableHead className="min-w-[180px]">Vendor</TableHead>
-                <TableHead className="w-[60px] text-center">ID</TableHead>
-                <TableHead className="w-[140px]">Category</TableHead>
-                <TableHead className="w-[100px]">Status</TableHead>
-                <TableHead className="w-[140px]">Cabinet vendor</TableHead>
-                <TableHead className="w-[180px]">Portal login</TableHead>
-                <TableHead className="w-[110px] text-right">Total Sales</TableHead>
-                <TableHead className="w-[260px] text-right">Actions</TableHead>
+                <TableHead className="min-w-[180px]">{tx("Vendor")}</TableHead>
+                <TableHead className="w-[60px] text-center">{tx("ID")}</TableHead>
+                <TableHead className="w-[140px]">{tx("Category")}</TableHead>
+                <TableHead className="w-[100px]">{tx("Status")}</TableHead>
+                <TableHead className="w-[140px]">{tx("Cabinet vendor")}</TableHead>
+                <TableHead className="w-[180px]">{tx("Portal login")}</TableHead>
+                <TableHead className="w-[110px] text-right">{tx("Total Sales")}</TableHead>
+                <TableHead className="w-[260px] text-right">{tx("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
               <TableBody>
                 {filteredVendors.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
-                      No vendors match &ldquo;{search}&rdquo;
+                      {tx("No vendors match &ldquo;")}{search}{tx("&rdquo;")}
                     </TableCell>
                   </TableRow>
                 ) : filteredVendors.map((v) => (
@@ -928,7 +932,7 @@ export default function ApprovedVendorsAdmin() {
                     <TableCell>
                       <div className="font-medium">{v.name}</div>
                       {v.linkedDistributors && v.linkedDistributors.length > 0 && (
-                        <div className="mt-1 flex flex-wrap gap-1" aria-label={`${v.name} linked catalog lines`}>
+                        <div className="mt-1 flex flex-wrap gap-1" aria-label={tx("{0} linked catalog lines", { "0": v.name })}>
                           {v.linkedDistributors.map((line) => (
                             <Badge key={line.id} variant="secondary" className="gap-1 text-[10px] font-normal">
                               <span className="font-mono font-semibold">{line.code}</span>
@@ -942,27 +946,27 @@ export default function ApprovedVendorsAdmin() {
                       )}
                       {v.contactEmail && (
                         <div className="text-xs text-muted-foreground">
-                          {v.contactEmail} <span className="font-medium text-emerald-700">· portal login</span>
+                          {v.contactEmail} <span className="font-medium text-emerald-700">{tx("· portal login")}</span>
                         </div>
                       )}
                       {v.isApproved && !v.contactEmail && (
                         <div className="text-xs font-medium text-amber-700">
-                          Use <strong>Setup login</strong> to give this approved vendor portal access now, or save a contact email for direct sign-up.
+                          {tx("Use")} <strong>{tx("Setup login")}</strong> {tx("to give this approved vendor portal access now, or save a contact email for direct sign-up.")}
                         </div>
                       )}
                       {(v.catalogPdfUrl || v.specBookPdfUrl) && (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
                           {v.catalogPdfUrl && (
-                            <a href={v.catalogPdfUrl} target="_blank" rel="noopener noreferrer" title="Open or download PDF catalog">
+                            <a href={v.catalogPdfUrl} target="_blank" rel="noopener noreferrer" title={tx("Open or download PDF catalog")}>
                               <Badge variant="outline" className="gap-1 text-xs hover:bg-muted">
-                                <FileText className="h-3 w-3" aria-hidden="true" /> Catalog PDF <Download className="h-3 w-3" aria-hidden="true" />
+                                <FileText className="h-3 w-3" aria-hidden="true" /> {tx("Catalog PDF")} <Download className="h-3 w-3" aria-hidden="true" />
                               </Badge>
                             </a>
                           )}
                           {v.specBookPdfUrl && (
-                            <a href={v.specBookPdfUrl} target="_blank" rel="noopener noreferrer" title="Open or download PDF spec book">
+                            <a href={v.specBookPdfUrl} target="_blank" rel="noopener noreferrer" title={tx("Open or download PDF spec book")}>
                               <Badge variant="outline" className="gap-1 text-xs hover:bg-muted">
-                                <FileText className="h-3 w-3" aria-hidden="true" /> Spec book <Download className="h-3 w-3" aria-hidden="true" />
+                                <FileText className="h-3 w-3" aria-hidden="true" /> {tx("Spec book")} <Download className="h-3 w-3" aria-hidden="true" />
                               </Badge>
                             </a>
                           )}
@@ -980,27 +984,27 @@ export default function ApprovedVendorsAdmin() {
 	                    <TableCell>
 	                      {v.isApproved ? (
 	                        <Badge className="gap-1 bg-green-600 hover:bg-green-600">
-	                          <CheckCircle2 className="h-3 w-3" /> Approved
+	                          <CheckCircle2 className="h-3 w-3" /> {tx("Approved")}
 	                        </Badge>
 	                      ) : (
 	                        <Badge variant="secondary" className="gap-1">
-	                          <XCircle className="h-3 w-3" /> Inactive
+	                          <XCircle className="h-3 w-3" /> {tx("Inactive")}
 	                        </Badge>
 	                      )}
 	                    </TableCell>
                     <TableCell>
-                      {v.isCabinetVendor === true && <Badge data-testid="cabinet-vendor-badge">Cabinet vendor</Badge>}
-                      {v.isCabinetVendor === false && <Badge variant="outline" data-testid="cabinet-vendor-badge">Non-cabinet</Badge>}
-                      {v.isCabinetVendor == null && <Badge variant="secondary" data-testid="cabinet-vendor-badge">Needs choice</Badge>}
+                      {v.isCabinetVendor === true && <Badge data-testid="cabinet-vendor-badge">{tx("Cabinet vendor")}</Badge>}
+                      {v.isCabinetVendor === false && <Badge variant="outline" data-testid="cabinet-vendor-badge">{tx("Non-cabinet")}</Badge>}
+                      {v.isCabinetVendor == null && <Badge variant="secondary" data-testid="cabinet-vendor-badge">{tx("Needs choice")}</Badge>}
                     </TableCell>
 	                    <TableCell className="text-xs">
                       {v.isApproved ? (
                         <div className="space-y-0.5">
-                          <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800">Supplier login ready</Badge>
-                          <p className="text-muted-foreground">{v.contactEmail ? "Direct email sign-up or setup link" : "Copy Setup login to onboard this vendor"}</p>
+                          <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800">{tx("Supplier login ready")}</Badge>
+                          <p className="text-muted-foreground">{v.contactEmail ? tx("Direct email sign-up or setup link") : tx("Copy Setup login to onboard this vendor")}</p>
                         </div>
                       ) : (
-	                        <span className="text-muted-foreground">Approve this vendor to enable login.</span>
+	                        <span className="text-muted-foreground">{tx("Approve this vendor to enable login.")}</span>
 	                      )}
 	                    </TableCell>
 	                    <TableCell className="text-right">
@@ -1015,7 +1019,7 @@ export default function ApprovedVendorsAdmin() {
                       <div className="flex items-center justify-end gap-1 flex-wrap">
                         {v.websiteUrl && (
                           <a href={v.websiteUrl} target="_blank" rel="noopener noreferrer">
-                            <Button size="sm" variant="outline" className="gap-1 border-primary/30 text-primary hover:bg-primary/5" title={`Visit ${v.name} website`}>
+                            <Button size="sm" variant="outline" className="gap-1 border-primary/30 text-primary hover:bg-primary/5" title={tx("Visit {0} website", { "0": v.name })}>
                               <ExternalLink className="h-3.5 w-3.5" />
                             </Button>
                           </a>
@@ -1026,7 +1030,7 @@ export default function ApprovedVendorsAdmin() {
                           className="gap-1"
                           disabled={recompute.isPending}
                           onClick={() => recompute.mutate({ id: v.id })}
-                          title="Recompute sales from orders"
+                          title={tx("Recompute sales from orders")}
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
                         </Button>
@@ -1051,8 +1055,8 @@ export default function ApprovedVendorsAdmin() {
                           const portalHref = distId ? `/vendor?as=${distId}&vendor=${v.id}` : `/vendor?vendor=${v.id}`;
                           return (
                             <Link href={portalHref}>
-                              <Button size="sm" variant="outline" className="gap-1" title={`Preview ${v.name} Supplier Portal`}>
-                                <ExternalLink className="h-3.5 w-3.5" /> Preview
+                              <Button size="sm" variant="outline" className="gap-1" title={tx("Preview {0} Supplier Portal", { "0": v.name })}>
+                                <ExternalLink className="h-3.5 w-3.5" /> {tx("Preview")}
                               </Button>
                             </Link>
                           );
@@ -1063,7 +1067,7 @@ export default function ApprovedVendorsAdmin() {
                           className="text-destructive"
                           disabled={remove.isPending}
                           onClick={() => {
-                            if (confirm(`Remove vendor "${v.name}"?`)) remove.mutate({ id: v.id });
+                            if (confirm(tx("Remove vendor \"{0}\"?", { "0": v.name }))) remove.mutate({ id: v.id });
                           }}
                         >
                           <Trash2 className="h-3.5 w-3.5" />

@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { AdminHelperRequestCard, AdminHelperRequestRow } from "@/components/design/designerHelperCards";
 import { helperNoticeRows, useDesignerHelperProcedures } from "@/lib/designerHelperProcedures";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * Admin view of the designer helper queue: one row per live request, and the
@@ -14,6 +16,7 @@ import { helperNoticeRows, useDesignerHelperProcedures } from "@/lib/designerHel
  * that request's card; clearing it returns to the plain list.
  */
 export function AdminHelperRequests() {
+  const { tx } = useAdminCopy();
   const search = useSearch();
   const [requestedId, setRequestedId] = useState<number | null>(() => {
     const raw = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("request");
@@ -26,12 +29,12 @@ export function AdminHelperRequests() {
 
   const join = helper.designerHelper.join.useMutation({
     onSuccess: (result) => {
-      toast.success("Joined the customer's design", { description: result.joinedByName });
+      toast.success(tx("Joined the customer's design"), { description: result.joinedByName });
       window.location.assign(result.designPath);
     },
     onError: (error) => {
       setJoiningId(null);
-      toast.error("Could not join the design", { description: error.message });
+      toast.error(tx("Could not join the design"), { description: error.message });
     },
   });
 
@@ -46,7 +49,7 @@ export function AdminHelperRequests() {
   if (inbox.isLoading) {
     return (
       <div className="flex items-center gap-2 py-8 text-muted-foreground">
-        <Spinner className="h-4 w-4" /> Loading designer helper requests…
+        <Spinner className="h-4 w-4" /> {tx("Loading designer helper requests…")}
       </div>
     );
   }
@@ -65,10 +68,9 @@ export function AdminHelperRequests() {
   return (
     <div className="space-y-4" data-testid="admin-helper-requests">
       <div>
-        <h2 className="font-serif text-2xl font-bold">Designer helper requests</h2>
+        <h2 className="font-serif text-2xl font-bold">{tx("Designer helper requests")}</h2>
         <p className="text-sm text-muted-foreground">
-          Every customer waiting on a designer helper. Joining opens the customer's shared design and records who
-          joined and when.
+          {tx("Every customer waiting on a designer helper. Joining opens the customer's shared design and records who\n          joined and when.")}
         </p>
       </div>
 
@@ -83,13 +85,13 @@ export function AdminHelperRequests() {
 
       {requestedId != null && !selected && (
         <p className="text-xs text-muted-foreground" data-testid="admin-helper-request-missing">
-          Request #{requestedId} is no longer waiting — it was closed, or the customer's design was removed.
+          {tx("Request #")}{requestedId} {tx("is no longer waiting — it was closed, or the customer's design was removed.")}
         </p>
       )}
 
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-8 text-center text-sm text-muted-foreground">
-          No customer is waiting on a designer helper right now.
+          {tx("No customer is waiting on a designer helper right now.")}
         </p>
       ) : (
         <ul className="divide-y rounded-xl border border-border bg-card" data-testid="admin-helper-request-list">

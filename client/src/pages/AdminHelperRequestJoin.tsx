@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { useDesignerHelperProcedures } from "@/lib/designerHelperProcedures";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * "Join the design" lands here from the admin pop-up and the requests tab.
@@ -14,13 +16,14 @@ import { useDesignerHelperProcedures } from "@/lib/designerHelperProcedures";
  * than opening a design with no join recorded.
  */
 export default function AdminHelperRequestJoinPage({ requestId }: { requestId: number }) {
+  const { tx } = useAdminCopy();
   const [, navigate] = useLocation();
   const helper = useDesignerHelperProcedures();
   const started = useRef(false);
 
   const join = helper.designerHelper.join.useMutation({
     onSuccess: (result) => {
-      toast.success("Joined the customer's design", { description: result.joinedByName });
+      toast.success(tx("Joined the customer's design"), { description: result.joinedByName });
       window.location.assign(result.designPath);
     },
   });
@@ -36,9 +39,9 @@ export default function AdminHelperRequestJoinPage({ requestId }: { requestId: n
   if (!Number.isFinite(requestId) || requestId <= 0) {
     return (
       <div className="container max-w-md py-20 text-center">
-        <h1 className="font-serif text-2xl font-bold mb-2">Request not found</h1>
-        <p className="text-muted-foreground mb-4">That designer helper request id is not valid.</p>
-        <Button onClick={() => navigate("/admin?tab=helper-requests")}>Back to helper requests</Button>
+        <h1 className="font-serif text-2xl font-bold mb-2">{tx("Request not found")}</h1>
+        <p className="text-muted-foreground mb-4">{tx("That designer helper request id is not valid.")}</p>
+        <Button onClick={() => navigate("/admin?tab=helper-requests")}>{tx("Back to helper requests")}</Button>
       </div>
     );
   }
@@ -46,17 +49,17 @@ export default function AdminHelperRequestJoinPage({ requestId }: { requestId: n
   if (join.error) {
     return (
       <div className="container max-w-md py-20 text-center">
-        <h1 className="font-serif text-2xl font-bold mb-2">Could not join the design</h1>
+        <h1 className="font-serif text-2xl font-bold mb-2">{tx("Could not join the design")}</h1>
         <p className="text-muted-foreground mb-4">{join.error.message}</p>
         <div className="flex justify-center gap-2">
-          <Button variant="outline" onClick={() => navigate("/admin?tab=helper-requests")}>Back to helper requests</Button>
+          <Button variant="outline" onClick={() => navigate("/admin?tab=helper-requests")}>{tx("Back to helper requests")}</Button>
           <Button
             onClick={() => {
               started.current = true;
               join.mutate({ requestId });
             }}
           >
-            Try again
+            {tx("Try again")}
           </Button>
         </div>
       </div>
@@ -66,7 +69,7 @@ export default function AdminHelperRequestJoinPage({ requestId }: { requestId: n
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-24">
       <Spinner className="h-6 w-6 text-primary" />
-      <p className="text-sm text-muted-foreground">Recording that you joined, then opening the customer's design…</p>
+      <p className="text-sm text-muted-foreground">{tx("Recording that you joined, then opening the customer's design…")}</p>
     </div>
   );
 }

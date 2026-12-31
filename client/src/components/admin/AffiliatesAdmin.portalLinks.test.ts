@@ -24,7 +24,7 @@ describe("AffiliatesAdmin portal links", () => {
   it("opens the admin portal in the same tab so the admin session is kept", () => {
     // The Affiliate Portal <a> must not force a signed-out new tab.
     expect(source).toMatch(
-      /<a href=\{affiliateAdminRowLinks\(a\.id\)\.portalUrl\}>\s*<Button[^>]*>\s*<Store[^/]*\/> Affiliate Portal/,
+      /<a href=\{affiliateAdminRowLinks\(a\.id\)\.portalUrl\}>\s*<Button[^>]*>\s*<Store[^/]*\/> \{tx\("Affiliate Portal"\)\}/,
     );
     expect(source).not.toMatch(
       /<a href=\{affiliateAdminRowLinks\(a\.id\)\.portalUrl\} target="_blank"/,

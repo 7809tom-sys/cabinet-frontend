@@ -17,6 +17,8 @@ import {
   ShieldCheck, Search, Mail, Building2, UserRound, Hammer, Store, Lock, Trash2,
 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type ManageableRole = "user" | "designer" | "partner" | "admin";
 
@@ -52,6 +54,7 @@ function roleVariant(r: string): "default" | "secondary" | "outline" {
 const PAGE_SIZE = 25;
 
 export default function RolesAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { user: me } = useAuth();
   const [search, setSearch] = useState("");
@@ -68,19 +71,19 @@ export default function RolesAdmin() {
   const setRole = trpc.customers.setRole.useMutation({
     onSuccess: (res) => {
       utils.customers.list.invalidate();
-      toast.success(`Role set to ${ROLE_LABEL[res.role as ManageableRole] ?? res.role}`);
+      toast.success(tx("Role set to {0}", { "0": ROLE_LABEL[res.role as ManageableRole] ?? res.role }));
     },
-    onError: (e) => toast.error("Could not update role", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not update role"), { description: e.message }),
   });
 
   const deleteUser = trpc.customers.delete.useMutation({
     onSuccess: () => {
       utils.customers.list.invalidate();
-      toast.success("Account deleted");
+      toast.success(tx("Account deleted"));
       setConfirmDelete(null);
     },
     onError: (e) => {
-      toast.error("Could not delete account", { description: e.message });
+      toast.error(tx("Could not delete account"), { description: e.message });
       setConfirmDelete(null);
     },
   });
@@ -94,13 +97,10 @@ export default function RolesAdmin() {
     <div className="space-y-5">
       <div>
         <h2 className="font-serif text-xl font-bold flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-[var(--color-navy)]" /> Roles &amp; Permissions
+          <ShieldCheck className="h-5 w-5 text-[var(--color-navy)]" /> {tx("Roles & Permissions")}
         </h2>
         <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
-          Assign what each account can do on the platform. Pick a role from the dropdown next to
-          any person below. Promoting someone to <strong>Admin</strong> asks for confirmation first.
-          Distributor, dealer, and sales-rep accounts are provisioned elsewhere and show as
-          read-only here.
+          {tx("Assign what each account can do on the platform. Pick a role from the dropdown next to\n          any person below. Promoting someone to")} <strong>{tx("Admin")}</strong> {tx("asks for confirmation first.\n          Distributor, dealer, and sales-rep accounts are provisioned elsewhere and show as\n          read-only here.")}
         </p>
       </div>
 
@@ -127,14 +127,14 @@ export default function RolesAdmin() {
           <Input
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search name, email, or company…"
+            placeholder={tx("Search name, email, or company…")}
             className="pl-9"
           />
         </div>
         <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v as "all" | ManageableRole)}>
           <SelectTrigger className="w-full sm:w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All roles</SelectItem>
+            <SelectItem value="all">{tx("All roles")}</SelectItem>
             {MANAGEABLE_ROLES.map((r) => (
               <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>
             ))}
@@ -146,20 +146,20 @@ export default function RolesAdmin() {
         <div className="flex justify-center py-12"><Spinner className="h-6 w-6 text-primary" /></div>
       ) : query.error ? (
         <div className="text-center py-12 space-y-3">
-          <p className="text-destructive">Couldn't load accounts: {query.error.message}</p>
-          <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
+          <p className="text-destructive">{tx("Couldn't load accounts:")} {query.error.message}</p>
+          <Button variant="outline" size="sm" onClick={() => query.refetch()}>{tx("Retry")}</Button>
         </div>
       ) : rows.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <ShieldCheck className="h-10 w-10 mx-auto mb-3 opacity-50" />
-          No accounts match your filters.
+          {tx("No accounts match your filters.")}
         </div>
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
             {roleFilter === "all"
-              ? `${total} account${total === 1 ? "" : "s"}`
-              : `${rows.length} ${ROLE_LABEL[roleFilter]} account${rows.length === 1 ? "" : "s"} on this page`}
+              ? tx("{0} account{1}", { "0": total, "1": total === 1 ? "" : "s" })
+              : tx("{0} {1} account{2} on this page", { "0": rows.length, "1": ROLE_LABEL[roleFilter], "2": rows.length === 1 ? "" : "s" })}
           </p>
           <div className="space-y-2">
             {rows.map((u) => {
@@ -173,13 +173,13 @@ export default function RolesAdmin() {
                   <CardContent className="py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium truncate">{u.name || "Unnamed user"}</span>
+                        <span className="font-medium truncate">{u.name || tx("Unnamed user")}</span>
                         <Badge variant={roleVariant(u.role)} className="capitalize">
                           {ROLE_LABEL[u.role as ManageableRole] ?? u.role}
                         </Badge>
                         {isSelf && (
                           <Badge variant="outline" className="gap-1">
-                            <ShieldCheck className="h-3 w-3" /> You
+                            <ShieldCheck className="h-3 w-3" /> {tx("You")}
                           </Badge>
                         )}
                       </div>
@@ -202,7 +202,7 @@ export default function RolesAdmin() {
                         <Badge
                           variant="outline"
                           className="h-9 px-3 flex items-center gap-1 capitalize"
-                          title="This account type is provisioned elsewhere"
+                          title={tx("This account type is provisioned elsewhere")}
                         >
                           <Lock className="h-3.5 w-3.5" /> {u.role}
                         </Badge>
@@ -210,7 +210,7 @@ export default function RolesAdmin() {
                         <Badge
                           variant={roleVariant(u.role)}
                           className="h-9 px-3 flex items-center gap-1"
-                          title="You can't change your own role"
+                          title={tx("You can't change your own role")}
                         >
                           <Lock className="h-3.5 w-3.5" /> {ROLE_LABEL[u.role as ManageableRole]}
                         </Badge>
@@ -228,7 +228,7 @@ export default function RolesAdmin() {
                           }}
                           disabled={setRole.isPending}
                         >
-                          <SelectTrigger className="w-40 h-9" title="Assign this user's role">
+                          <SelectTrigger className="w-40 h-9" title={tx("Assign this user's role")}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -245,7 +245,7 @@ export default function RolesAdmin() {
                           variant="ghost"
                           size="icon"
                           className="h-9 w-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          title="Delete this account"
+                          title={tx("Delete this account")}
                           disabled={deleteUser.isPending}
                           onClick={() =>
                             setConfirmDelete({
@@ -267,18 +267,17 @@ export default function RolesAdmin() {
           {roleFilter === "all" && totalPages > 1 && (
             <div className="flex items-center justify-center gap-3 pt-2">
               <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                Previous
+                {tx("Previous")}
               </Button>
-              <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+              <span className="text-sm text-muted-foreground">{tx("Page")} {page} {tx("of")} {totalPages}</span>
               <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                Next
+                {tx("Next")}
               </Button>
             </div>
           )}
           {roleFilter !== "all" && totalPages > 1 && (
             <p className="text-xs text-muted-foreground text-center pt-2">
-              Filtering by role applies to the current page of {PAGE_SIZE}. Use search to find a
-              specific person across all accounts.
+              {tx("Filtering by role applies to the current page of")} {PAGE_SIZE}{tx(". Use search to find a\n              specific person across all accounts.")}
             </p>
           )}
         </>
@@ -288,21 +287,20 @@ export default function RolesAdmin() {
       <AlertDialog open={!!confirmAdmin} onOpenChange={(o) => { if (!o) setConfirmAdmin(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Make {confirmAdmin?.name} an Admin?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Make")} {confirmAdmin?.name} {tx("an Admin?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Admins get full access to the entire backend — pricing, orders, customers, and the
-              ability to change other users' roles. Only promote people you fully trust.
+              {tx("Admins get full access to the entire backend — pricing, orders, customers, and the\n              ability to change other users' roles. Only promote people you fully trust.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (confirmAdmin) setRole.mutate({ userId: confirmAdmin.id, role: "admin" });
                 setConfirmAdmin(null);
               }}
             >
-              Yes, make Admin
+              {tx("Yes, make Admin")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -312,21 +310,20 @@ export default function RolesAdmin() {
       <AlertDialog open={!!confirmDelete} onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {confirmDelete?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Delete")} {confirmDelete?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove the account and all associated data (cart, saved designs).
-              This action <strong>cannot be undone</strong>.
+              {tx("This will permanently remove the account and all associated data (cart, saved designs).\n              This action")} <strong>{tx("cannot be undone")}</strong>.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (confirmDelete) deleteUser.mutate({ userId: confirmDelete.id });
               }}
             >
-              Delete account
+              {tx("Delete account")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

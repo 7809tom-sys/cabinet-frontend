@@ -7,11 +7,14 @@ import { Label } from "@/components/ui/label";
 import { trpc } from "@/lib/trpc";
 import { normalizeGa4MeasurementId } from "@shared/googleAnalytics";
 import { toast } from "sonner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const ANALYTICS_WEBSITE_ID = import.meta.env.VITE_ANALYTICS_WEBSITE_ID || "";
 const ANALYTICS_ENDPOINT = import.meta.env.VITE_ANALYTICS_ENDPOINT || "";
 
 export function AnalyticsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: siteSettings, isLoading: isSettingsLoading } = trpc.siteSettings.getPublicSettings.useQuery();
   const [measurementIdInput, setMeasurementIdInput] = useState("");
@@ -30,14 +33,14 @@ export function AnalyticsAdmin() {
   const updateGoogleAnalytics = trpc.siteSettings.updateGoogleAnalytics.useMutation({
     onSuccess: async () => {
       await utils.siteSettings.getPublicSettings.invalidate();
-      toast.success("Google Analytics setting saved");
+      toast.success(tx("Google Analytics setting saved"));
     },
     onError: (error) => toast.error(error.message),
   });
 
   const saveGoogleAnalytics = () => {
     if (!isValidInput) {
-      toast.error("Enter a GA4 Measurement ID in the format G-XXXXXXXXXX.");
+      toast.error(tx("Enter a GA4 Measurement ID in the format G-XXXXXXXXXX."));
       return;
     }
     updateGoogleAnalytics.mutate({ googleAnalyticsMeasurementId: normalizedMeasurementId ?? "" });
@@ -53,15 +56,15 @@ export function AnalyticsAdmin() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Site Analytics</h2>
+          <h2 className="text-2xl font-bold tracking-tight">{tx("Site Analytics")}</h2>
           <p className="text-muted-foreground">
-            View traffic, page views, and visitor data for your site.
+            {tx("View traffic, page views, and visitor data for your site.")}
           </p>
         </div>
         {dashboardUrl && (
           <Button variant="outline" asChild>
             <a href={dashboardUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="mr-2 h-4 w-4" /> Open Full Dashboard
+              <ExternalLink className="mr-2 h-4 w-4" /> {tx("Open Full Dashboard")}
             </a>
           </Button>
         )}
@@ -70,31 +73,30 @@ export function AnalyticsAdmin() {
       <Card data-testid="google-analytics-settings">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" /> Google Analytics 4
+            <BarChart3 className="h-5 w-5" /> {tx("Google Analytics 4")}
           </CardTitle>
           <CardDescription>
-            Save one shared GA4 Measurement ID to track Old Guys Cabinetry and every live affiliate storefront.
-            The tag is not loaded on local development or temporary Manus preview hosts.
+            {tx("Save one shared GA4 Measurement ID to track Old Guys Cabinetry and every live affiliate storefront.\n            The tag is not loaded on local development or temporary Manus preview hosts.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="max-w-md space-y-2">
-            <Label htmlFor="google-analytics-measurement-id">GA4 Measurement ID</Label>
+            <Label htmlFor="google-analytics-measurement-id">{tx("GA4 Measurement ID")}</Label>
             <Input
               id="google-analytics-measurement-id"
               value={measurementIdInput}
               onChange={(event) => setMeasurementIdInput(event.target.value.toUpperCase())}
-              placeholder="G-XXXXXXXXXX"
+              placeholder={tx("G-XXXXXXXXXX")}
               autoComplete="off"
               aria-describedby="google-analytics-measurement-id-help"
               disabled={isSettingsLoading || updateGoogleAnalytics.isPending}
             />
             <p id="google-analytics-measurement-id-help" className="text-xs text-muted-foreground">
-              Find this in Google Analytics: Admin → Data streams → your Web stream. Leave it empty and save to disable GA4.
+              {tx("Find this in Google Analytics: Admin → Data streams → your Web stream. Leave it empty and save to disable GA4.")}
             </p>
             {!isValidInput && (
               <p className="text-xs text-destructive" role="alert">
-                Use the GA4 format G-XXXXXXXXXX.
+                {tx("Use the GA4 format G-XXXXXXXXXX.")}
               </p>
             )}
           </div>
@@ -103,7 +105,7 @@ export function AnalyticsAdmin() {
               onClick={saveGoogleAnalytics}
               disabled={!isDirty || !isValidInput || isSettingsLoading || updateGoogleAnalytics.isPending}
             >
-              {updateGoogleAnalytics.isPending ? "Saving…" : "Save Google Analytics"}
+              {updateGoogleAnalytics.isPending ? tx("Saving…") : tx("Save Google Analytics")}
             </Button>
             <Button
               type="button"
@@ -111,13 +113,13 @@ export function AnalyticsAdmin() {
               onClick={() => setMeasurementIdInput("")}
               disabled={!siteSettings?.googleAnalyticsMeasurementId || updateGoogleAnalytics.isPending}
             >
-              Clear Measurement ID
+              {tx("Clear Measurement ID")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
             {siteSettings?.googleAnalyticsMeasurementId
-              ? `Active shared web stream: ${siteSettings.googleAnalyticsMeasurementId}`
-              : "No GA4 Measurement ID is saved; Google Analytics is off."}
+              ? tx("Active shared web stream: {0}", { "0": siteSettings.googleAnalyticsMeasurementId })
+              : tx("No GA4 Measurement ID is saved; Google Analytics is off.")}
           </p>
         </CardContent>
       </Card>
@@ -129,7 +131,7 @@ export function AnalyticsAdmin() {
               src={`${ANALYTICS_ENDPOINT}/share/${ANALYTICS_WEBSITE_ID}/Cabinet%20Dealz`}
               className="w-full border-0"
               style={{ height: "calc(100vh - 200px)", minHeight: "600px" }}
-              title="Site Analytics"
+              title={tx("Site Analytics")}
               loading="lazy"
             />
           </CardContent>
@@ -138,9 +140,9 @@ export function AnalyticsAdmin() {
         <Card>
           <CardContent className="p-12 text-center text-muted-foreground">
             <BarChart3 className="mx-auto h-16 w-16 mb-4 opacity-40" />
-            <p className="text-lg font-medium">Analytics Not Configured</p>
+            <p className="text-lg font-medium">{tx("Analytics Not Configured")}</p>
             <p className="text-sm mt-2">
-              Set VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID environment variables to enable the analytics dashboard.
+              {tx("Set VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID environment variables to enable the analytics dashboard.")}
             </p>
           </CardContent>
         </Card>
@@ -149,31 +151,31 @@ export function AnalyticsAdmin() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tracking</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{tx("Tracking")}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm">
-              <span className="font-medium">Umami Analytics</span> is installed and tracking page views, referrers, devices, and countries automatically.
+              <span className="font-medium">{tx("Umami Analytics")}</span> {tx("is installed and tracking page views, referrers, devices, and countries automatically.")}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Privacy</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{tx("Privacy")}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm">
-              No cookies, GDPR compliant. Visitor data is anonymized and never shared with third parties.
+              {tx("No cookies, GDPR compliant. Visitor data is anonymized and never shared with third parties.")}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Data Retention</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{tx("Data Retention")}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm">
-              Analytics data is retained indefinitely. Historical trends are available for all time periods.
+              {tx("Analytics data is retained indefinitely. Historical trends are available for all time periods.")}
             </p>
           </CardContent>
         </Card>

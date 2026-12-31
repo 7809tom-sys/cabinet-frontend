@@ -8,6 +8,8 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Info } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export const OUTREACH_EXPLAINER_TITLE = "What is Outreach?";
 export const OUTREACH_EXPLAINER_LINES = [
@@ -26,6 +28,7 @@ export const OUTREACH_EXPLAINER_TIPS = [
 const HOVER_CLOSE_DELAY_MS = 150;
 
 export function OutreachViewButton({ active, onSelect }: { active: boolean; onSelect: () => void }) {
+  const { tx } = useAdminCopy();
   const [hovering, setHovering] = useState(false);
   const [pinned, setPinned] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -60,12 +63,12 @@ export function OutreachViewButton({ active, onSelect }: { active: boolean; onSe
             aria-describedby={open ? "crm-outreach-explainer" : undefined}
             className={`rounded-full px-3 py-1 text-sm font-medium ${active ? "bg-[#1a2b4a] text-white" : "bg-white text-[#1a2b4a] border border-slate-200"}`}
           >
-            Outreach
+            {tx("Outreach")}
           </button>
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label="What is Outreach?"
+              aria-label={tx("What is Outreach?")}
               onPointerEnter={hoverIn}
               onPointerLeave={hoverOut}
               onFocus={() => setPinned(true)}

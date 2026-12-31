@@ -3,12 +3,15 @@ import { ImageGenerationsReport } from "@/components/imageCustomer/ImageGenerati
 import { useImageGenerationProcedures } from "@/lib/imageGenerationProcedures";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function dateInput(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
 export default function ImageGenerationsAdmin() {
+  const { tx } = useAdminCopy();
   const today = new Date();
   const start = new Date(today);
   start.setUTCDate(start.getUTCDate() - 30);
@@ -21,8 +24,8 @@ export default function ImageGenerationsAdmin() {
   if (query.error || !query.data) {
     return (
       <div className="space-y-3 py-8 text-center">
-        <p className="text-destructive">Couldn't load image generations{query.error ? `: ${query.error.message}` : ""}.</p>
-        <Button variant="outline" size="sm" onClick={() => query.refetch()}>Retry</Button>
+        <p className="text-destructive">{tx("Couldn't load image generations")}{query.error ? tx(": {0}", { "0": query.error.message }) : ""}.</p>
+        <Button variant="outline" size="sm" onClick={() => query.refetch()}>{tx("Retry")}</Button>
       </div>
     );
   }

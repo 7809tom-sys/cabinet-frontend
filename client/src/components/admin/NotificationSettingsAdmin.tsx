@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Bell, ShieldCheck, Info } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface Form {
   onNewOrder: string;
@@ -65,6 +67,7 @@ const EVENTS: { key: EventRecipientKey; label: string; description: string }[] =
 ];
 
 export default function NotificationSettingsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.emailSettings.getNotificationSettings.useQuery();
   const [form, setForm] = useState<Form | null>(null);
@@ -91,10 +94,10 @@ export default function NotificationSettingsAdmin() {
 
   const save = trpc.emailSettings.saveNotificationSettings.useMutation({
     onSuccess: () => {
-      toast.success("Notification settings saved");
+      toast.success(tx("Notification settings saved"));
       utils.emailSettings.getNotificationSettings.invalidate();
     },
-    onError: (e) => toast.error("Could not save", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not save"), { description: e.message }),
   });
 
   if (isLoading || !form) {
@@ -108,19 +111,18 @@ export default function NotificationSettingsAdmin() {
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-base">Notification Emails</CardTitle>
+            <CardTitle className="text-base">{tx("Notification Emails")}</CardTitle>
           </div>
           <CardDescription>
-            Configure which email addresses receive alerts for each event. Separate multiple addresses
-            with commas. Requires SMTP to be configured and enabled.
+            {tx("Configure which email addresses receive alerts for each event. Separate multiple addresses\n            with commas. Requires SMTP to be configured and enabled.")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between rounded-lg border p-4">
             <div>
-              <p className="font-medium text-sm">Enable notification emails</p>
+              <p className="font-medium text-sm">{tx("Enable notification emails")}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Master switch — when off, no notification emails are sent for any event.
+                {tx("Master switch — when off, no notification emails are sent for any event.")}
               </p>
             </div>
             <Switch checked={form.enabled} onCheckedChange={(v) => set({ enabled: v })} />
@@ -131,10 +133,9 @@ export default function NotificationSettingsAdmin() {
       {/* Per-event configuration */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Event Recipients</CardTitle>
+          <CardTitle className="text-base">{tx("Event Recipients")}</CardTitle>
           <CardDescription>
-            Enter one or more email addresses per event (comma-separated). Leave blank to skip
-            notifications for that event.
+            {tx("Enter one or more email addresses per event (comma-separated). Leave blank to skip\n            notifications for that event.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -147,7 +148,7 @@ export default function NotificationSettingsAdmin() {
               <Input
                 value={form[key]}
                 onChange={(e) => set({ [key]: e.target.value } as Partial<Form>)}
-                placeholder="admin@cabinetdealz.com, sales@cabinetdealz.com"
+                placeholder={tx("admin@cabinetdealz.com, sales@cabinetdealz.com")}
               />
             </div>
           ))}
@@ -156,23 +157,23 @@ export default function NotificationSettingsAdmin() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">CRM Help Team Alerts</CardTitle>
+          <CardTitle className="text-base">{tx("CRM Help Team Alerts")}</CardTitle>
           <CardDescription>
-            Route a newly requested CRM help type to its own internal team. Recipient lists can be saved while alerts are off; no email sends until the matching switch, the master notification switch, and SMTP are all enabled.
+            {tx("Route a newly requested CRM help type to its own internal team. Recipient lists can be saved while alerts are off; no email sends until the matching switch, the master notification switch, and SMTP are all enabled.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="rounded-lg border p-4 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <Label className="text-sm font-medium">CRM Design Help</Label>
-                <p className="text-xs text-muted-foreground mt-0.5">Sent once when a deal changes to Needs Help Designing.</p>
+                <Label className="text-sm font-medium">{tx("CRM Design Help")}</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">{tx("Sent once when a deal changes to Needs Help Designing.")}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Label htmlFor="notify-crm-design-help" className="text-xs text-muted-foreground">Enable Design Help alerts</Label>
+                <Label htmlFor="notify-crm-design-help" className="text-xs text-muted-foreground">{tx("Enable Design Help alerts")}</Label>
                 <Switch
                   id="notify-crm-design-help"
-                  aria-label="Enable Design Help alerts"
+                  aria-label={tx("Enable Design Help alerts")}
                   checked={form.notifyOnCrmDesignHelp}
                   onCheckedChange={(notifyOnCrmDesignHelp) => set({ notifyOnCrmDesignHelp })}
                 />
@@ -181,22 +182,22 @@ export default function NotificationSettingsAdmin() {
             <Input
               value={form.onCrmDesignHelp}
               onChange={(e) => set({ onCrmDesignHelp: e.target.value })}
-              placeholder="design@cabinetdealz.com, designer@example.com"
-              aria-label="CRM Design Help team recipients"
+              placeholder={tx("design@cabinetdealz.com, designer@example.com")}
+              aria-label={tx("CRM Design Help team recipients")}
             />
           </div>
 
           <div className="rounded-lg border p-4 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <Label className="text-sm font-medium">CRM Shipping Cost Help</Label>
-                <p className="text-xs text-muted-foreground mt-0.5">Sent once when a deal changes to Needs Help Shipping Costs.</p>
+                <Label className="text-sm font-medium">{tx("CRM Shipping Cost Help")}</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">{tx("Sent once when a deal changes to Needs Help Shipping Costs.")}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Label htmlFor="notify-crm-shipping-help" className="text-xs text-muted-foreground">Enable Shipping Cost Help alerts</Label>
+                <Label htmlFor="notify-crm-shipping-help" className="text-xs text-muted-foreground">{tx("Enable Shipping Cost Help alerts")}</Label>
                 <Switch
                   id="notify-crm-shipping-help"
-                  aria-label="Enable Shipping Cost Help alerts"
+                  aria-label={tx("Enable Shipping Cost Help alerts")}
                   checked={form.notifyOnCrmShippingHelp}
                   onCheckedChange={(notifyOnCrmShippingHelp) => set({ notifyOnCrmShippingHelp })}
                 />
@@ -205,8 +206,8 @@ export default function NotificationSettingsAdmin() {
             <Input
               value={form.onCrmShippingHelp}
               onChange={(e) => set({ onCrmShippingHelp: e.target.value })}
-              placeholder="shipping@cabinetdealz.com, freight@example.com"
-              aria-label="CRM Shipping Cost Help team recipients"
+              placeholder={tx("shipping@cabinetdealz.com, freight@example.com")}
+              aria-label={tx("CRM Shipping Cost Help team recipients")}
             />
           </div>
         </CardContent>
@@ -216,16 +217,15 @@ export default function NotificationSettingsAdmin() {
       <div className="flex gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
         <Info className="h-4 w-4 mt-0.5 shrink-0" />
         <span>
-          Notification emails are sent using the SMTP credentials configured in the{" "}
-          <strong>Email Settings</strong> tab. Make sure SMTP is configured and enabled before
-          activating notifications.
+          {tx("Notification emails are sent using the SMTP credentials configured in the")}{" "}
+          <strong>{tx("Email Settings")}</strong> {tx("tab. Make sure SMTP is configured and enabled before\n          activating notifications.")}
         </span>
       </div>
 
       <div className="flex justify-end">
         <Button onClick={() => save.mutate(form)} disabled={save.isPending}>
           {save.isPending ? <Spinner className="h-4 w-4 mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
-          Save Notifications
+          {tx("Save Notifications")}
         </Button>
       </div>
     </div>

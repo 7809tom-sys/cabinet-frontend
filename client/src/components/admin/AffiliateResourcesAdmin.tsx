@@ -11,6 +11,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { AFFILIATE_RESOURCE_TYPES, type AffiliateResourceType } from "@shared/affiliateResources";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Draft = {
   id?: number;
@@ -56,6 +58,7 @@ function parseChapters(value: string) {
 }
 
 export default function AffiliateResourcesAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const list = trpc.affiliateResources.adminList.useQuery();
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -64,7 +67,7 @@ export default function AffiliateResourcesAdmin() {
   const [dragId, setDragId] = useState<number | null>(null);
   const save = trpc.affiliateResources.adminSave.useMutation({
     onSuccess: () => {
-      toast.success("Resource saved");
+      toast.success(tx("Resource saved"));
       utils.affiliateResources.adminList.invalidate();
       setDraft(EMPTY);
       setFile(null);
@@ -82,7 +85,7 @@ export default function AffiliateResourcesAdmin() {
   });
   const remove = trpc.affiliateResources.adminDelete.useMutation({
     onSuccess: () => {
-      toast.success("Resource removed");
+      toast.success(tx("Resource removed"));
       utils.affiliateResources.adminList.invalidate();
     },
     onError: (error) => toast.error(error.message),
@@ -90,7 +93,7 @@ export default function AffiliateResourcesAdmin() {
 
   async function submit() {
     if (!draft.title.trim()) {
-      toast.error("Add a title.");
+      toast.error(tx("Add a title."));
       return;
     }
     let uploadFile = file;
@@ -142,48 +145,48 @@ export default function AffiliateResourcesAdmin() {
   return (
     <div className="space-y-6" data-testid="affiliate-resources-admin">
       <div>
-        <h2 className="text-xl font-semibold">Affiliate Resources</h2>
+        <h2 className="text-xl font-semibold">{tx("Affiliate Resources")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Publish scripts, guides, videos, PDFs, and social posts for the Marketing Hub. Videos can be uploaded as MP4/WebM (up to 24 MB) or added as a YouTube link. New files stay in private storage and are shared with affiliates through signed links. Leave items unpublished until the placeholder text is replaced.
+          {tx("Publish scripts, guides, videos, PDFs, and social posts for the Marketing Hub. Videos can be uploaded as MP4/WebM (up to 24 MB) or added as a YouTube link. New files stay in private storage and are shared with affiliates through signed links. Leave items unpublished until the placeholder text is replaced.")}
         </p>
       </div>
       <div className="grid gap-4 rounded-lg border border-border p-4 md:grid-cols-2">
         <label className="space-y-1 text-sm">
-          <span>Type</span>
+          <span>{tx("Type")}</span>
           <select className="w-full rounded-md border border-border bg-background px-3 py-2" value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as AffiliateResourceType })}>
             {AFFILIATE_RESOURCE_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
           </select>
         </label>
         <label className="space-y-1 text-sm">
-          <span>Category</span>
-          <Input value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} placeholder="phone, designer, brochure, faq…" />
+          <span>{tx("Category")}</span>
+          <Input value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} placeholder={tx("phone, designer, brochure, faq…")} />
         </label>
         <label className="space-y-1 text-sm md:col-span-2">
-          <span>Title</span>
+          <span>{tx("Title")}</span>
           <Input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
         </label>
         <label className="space-y-1 text-sm md:col-span-2">
-          <span>Body (markdown)</span>
+          <span>{tx("Body (markdown)")}</span>
           <Textarea rows={6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} />
         </label>
         <label className="space-y-1 text-sm md:col-span-2">
-          <span>URL</span>
-          <Input value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} placeholder="Optional YouTube link; leave blank for an uploaded MP4" />
+          <span>{tx("URL")}</span>
+          <Input value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} placeholder={tx("Optional YouTube link; leave blank for an uploaded MP4")} />
         </label>
         <label className="space-y-1 text-sm">
-          <span>Hashtags (comma separated)</span>
+          <span>{tx("Hashtags (comma separated)")}</span>
           <Input value={draft.hashtags} onChange={(event) => setDraft({ ...draft, hashtags: event.target.value })} />
         </label>
         <label className="space-y-1 text-sm">
-          <span>Duration seconds</span>
+          <span>{tx("Duration seconds")}</span>
           <Input value={draft.durationSeconds} onChange={(event) => setDraft({ ...draft, durationSeconds: event.target.value })} />
         </label>
         <label className="space-y-1 text-sm md:col-span-2">
-          <span>Chapters, one per line: Label | start seconds</span>
+          <span>{tx("Chapters, one per line: Label | start seconds")}</span>
           <Textarea rows={3} value={draft.chapters} onChange={(event) => setDraft({ ...draft, chapters: event.target.value })} />
         </label>
         <label className="space-y-1 text-sm">
-          <span>File (MP4/WebM video, PDF, or image)</span>
+          <span>{tx("File (MP4/WebM video, PDF, or image)")}</span>
           <Input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.avif,.gif,.mp4,.webm,.txt,application/pdf,image/avif,video/mp4,video/webm" onChange={(event) => {
             const nextFile = event.target.files?.[0] ?? null;
             setFile(nextFile);
@@ -193,22 +196,22 @@ export default function AffiliateResourcesAdmin() {
               setDraft((current) => current.type === "video" ? current : { ...current, type: "video" });
             }
           }} />
-          <span className="block text-xs text-muted-foreground">MP4/WebM up to 24 MB. A YouTube URL in the field above takes precedence.</span>
+          <span className="block text-xs text-muted-foreground">{tx("MP4/WebM up to 24 MB. A YouTube URL in the field above takes precedence.")}</span>
         </label>
         <label className="space-y-1 text-sm">
-          <span>Thumbnail</span>
+          <span>{tx("Thumbnail")}</span>
           <Input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,.avif" onChange={(event) => setThumbnail(event.target.files?.[0] ?? null)} />
         </label>
         <div className="flex items-center gap-2">
           <Switch checked={draft.featured} onCheckedChange={(featured) => setDraft({ ...draft, featured })} id="featured" />
-          <Label htmlFor="featured">Featured</Label>
+          <Label htmlFor="featured">{tx("Featured")}</Label>
         </div>
         <div className="flex items-center gap-2">
           <Switch checked={draft.isPublished} onCheckedChange={(isPublished) => setDraft({ ...draft, isPublished })} id="published" />
-          <Label htmlFor="published">Published</Label>
+          <Label htmlFor="published">{tx("Published")}</Label>
         </div>
         <div className="md:col-span-2">
-          <Button type="button" onClick={submit} disabled={save.isPending}>{save.isPending ? "Saving…" : draft.id ? "Update resource" : "Add resource"}</Button>
+          <Button type="button" onClick={submit} disabled={save.isPending}>{save.isPending ? tx("Saving…") : draft.id ? tx("Update resource") : tx("Add resource")}</Button>
         </div>
       </div>
       {list.isLoading ? <Spinner className="h-6 w-6" /> : null}
@@ -227,16 +230,16 @@ export default function AffiliateResourcesAdmin() {
               <p className="text-xs text-muted-foreground">{item.type} · {item.category}</p>
             </div>
             <div className="flex items-center gap-2">
-              {item.featured ? <Badge>Featured</Badge> : null}
-              <Badge variant={item.isPublished ? "default" : "outline"}>{item.isPublished ? "Published" : "Draft"}</Badge>
-              <Switch checked={item.isPublished} aria-label={`Publish ${item.title}`} onCheckedChange={(isPublished) => setPublished.mutate({ id: item.id, isPublished })} />
-              <Button type="button" size="icon" variant="ghost" aria-label="Move up" onClick={() => {
+              {item.featured ? <Badge>{tx("Featured")}</Badge> : null}
+              <Badge variant={item.isPublished ? "default" : "outline"}>{item.isPublished ? tx("Published") : tx("Draft")}</Badge>
+              <Switch checked={item.isPublished} aria-label={tx("Publish {0}", { "0": item.title })} onCheckedChange={(isPublished) => setPublished.mutate({ id: item.id, isPublished })} />
+              <Button type="button" size="icon" variant="ghost" aria-label={tx("Move up")} onClick={() => {
                 if (index === 0) return;
                 const ids = items.map((row) => row.id);
                 [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
                 reorder.mutate({ ids });
               }}><ChevronUp className="h-4 w-4" /></Button>
-              <Button type="button" size="icon" variant="ghost" aria-label="Move down" onClick={() => {
+              <Button type="button" size="icon" variant="ghost" aria-label={tx("Move down")} onClick={() => {
                 if (index === items.length - 1) return;
                 const ids = items.map((row) => row.id);
                 [ids[index + 1], ids[index]] = [ids[index], ids[index + 1]];
@@ -254,8 +257,8 @@ export default function AffiliateResourcesAdmin() {
                 hashtags: item.meta?.hashtags?.join(", ") ?? "",
                 chapters: item.meta?.chapters?.map((chapter) => `${chapter.label} | ${chapter.startSeconds}`).join("\n") ?? "",
                 durationSeconds: item.meta?.durationSeconds ? String(item.meta.durationSeconds) : "",
-              })}>Edit</Button>
-              <Button type="button" size="icon" variant="ghost" aria-label={`Delete ${item.title}`} onClick={() => remove.mutate({ id: item.id })}><Trash2 className="h-4 w-4" /></Button>
+              })}>{tx("Edit")}</Button>
+              <Button type="button" size="icon" variant="ghost" aria-label={tx("Delete {0}", { "0": item.title })} onClick={() => remove.mutate({ id: item.id })}><Trash2 className="h-4 w-4" /></Button>
             </div>
           </div>
         ))}

@@ -16,6 +16,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Tag, Power } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type DisplayMode = "neutral" | "branded" | "series";
 
@@ -37,6 +39,7 @@ const MODE_LABEL_FIELD: Record<DisplayMode, string> = {
  * fields via distributorAdmin.setBranding.
  */
 export default function LineBrandingEditor() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: dists, isLoading } = trpc.distributorAdmin.adminList.useQuery();
 
@@ -71,7 +74,7 @@ export default function LineBrandingEditor() {
 
   const setBranding = trpc.distributorAdmin.setBranding.useMutation({
     onSuccess: () => {
-      toast.success("Line branding updated. Members will see the new label.");
+      toast.success(tx("Line branding updated. Members will see the new label."));
       utils.distributorAdmin.adminList.invalidate();
     },
     onError: (e) => toast.error(e.message || "Could not update branding"),
@@ -98,25 +101,24 @@ export default function LineBrandingEditor() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Tag className="h-5 w-5" /> Cabinet line branding (white-label)
+          <Tag className="h-5 w-5" /> {tx("Cabinet line branding (white-label)")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground max-w-2xl">
-          Choose how each supplier line is presented to members. Type the
-          public-facing name here — no database editing required.
+          {tx("Choose how each supplier line is presented to members. Type the\n          public-facing name here — no database editing required.")}
         </p>
 
         {/* ── Line on/off status table ── */}
         <div className="rounded-lg border">
           <div className="flex items-center gap-2 px-4 py-2 border-b bg-muted/30">
             <Power className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium">Line status</span>
-            <span className="text-xs text-muted-foreground ml-1">— toggle a line off to hide all its SKUs from the storefront instantly</span>
+            <span className="text-sm font-medium">{tx("Line status")}</span>
+            <span className="text-xs text-muted-foreground ml-1">{tx("— toggle a line off to hide all its SKUs from the storefront instantly")}</span>
           </div>
           {isLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground px-4 py-3">
-              <Spinner className="h-4 w-4" /> Loading…
+              <Spinner className="h-4 w-4" /> {tx("Loading…")}
             </div>
           ) : (
             <div className="divide-y">
@@ -124,7 +126,7 @@ export default function LineBrandingEditor() {
                 <div key={d.id} className="flex items-center justify-between px-4 py-3">
                   <div className="flex items-center gap-3">
                     <Badge variant={d.isActive ? "default" : "secondary"} className="w-16 justify-center">
-                      {d.isActive ? "Online" : "Offline"}
+                      {d.isActive ? tx("Online") : tx("Offline")}
                     </Badge>
                     <div>
                       <p className="text-sm font-medium">{currentPublicLabel(d)}</p>
@@ -146,16 +148,16 @@ export default function LineBrandingEditor() {
 
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner className="h-4 w-4" /> Loading lines…
+            <Spinner className="h-4 w-4" /> {tx("Loading lines…")}
           </div>
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Cabinet line</Label>
+                <Label>{tx("Cabinet line")}</Label>
                 <Select value={selectedId} onValueChange={pickLine}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a line…" />
+                    <SelectValue placeholder={tx("Select a line…")} />
                   </SelectTrigger>
                   <SelectContent>
                     {dists?.map((d) => (
@@ -167,25 +169,25 @@ export default function LineBrandingEditor() {
                 </Select>
                 {selected && (
                   <p className="text-xs text-muted-foreground">
-                    Currently shown as{" "}
+                    {tx("Currently shown as")}{" "}
                     <Badge variant="outline" className="ml-1">
                       {currentPublicLabel(selected)}
                     </Badge>{" "}
-                    ({(selected.displayMode as string) ?? "neutral"})
+                    ({(selected.displayMode as string) ?? tx("neutral")})
                   </p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label>Presentation</Label>
+                <Label>{tx("Presentation")}</Label>
                 <Select value={mode} onValueChange={(v) => setMode(v as DisplayMode)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="neutral">Neutral label</SelectItem>
-                    <SelectItem value="branded">Real brand</SelectItem>
-                    <SelectItem value="series">Old Guys Cabinetry series</SelectItem>
+                    <SelectItem value="neutral">{tx("Neutral label")}</SelectItem>
+                    <SelectItem value="branded">{tx("Real brand")}</SelectItem>
+                    <SelectItem value="series">{tx("Old Guys Cabinetry series")}</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">{MODE_HELP[mode]}</p>
@@ -199,7 +201,7 @@ export default function LineBrandingEditor() {
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder={
-                    mode === "series" ? "Madison Series" : mode === "branded" ? "ACME Cabinetry" : "Line A"
+                    mode === "series" ? tx("Madison Series") : mode === "branded" ? tx("ACME Cabinetry") : tx("Line A")
                   }
                   maxLength={128}
                   disabled={!selectedId}
@@ -207,11 +209,11 @@ export default function LineBrandingEditor() {
               </div>
               {mode !== "series" && (
                 <div className="space-y-1.5">
-                  <Label>Initials (badge)</Label>
+                  <Label>{tx("Initials (badge)")}</Label>
                   <Input
                     value={initials}
                     onChange={(e) => setInitials(e.target.value.toUpperCase())}
-                    placeholder="Auto from name"
+                    placeholder={tx("Auto from name")}
                     maxLength={8}
                     disabled={!selectedId}
                   />
@@ -232,11 +234,11 @@ export default function LineBrandingEditor() {
                 }
               >
                 {setBranding.isPending && <Spinner className="mr-2 h-4 w-4" />}
-                Save branding
+                {tx("Save branding")}
               </Button>
               {selected && (
                 <span className="text-xs text-muted-foreground">
-                  Will display to members as{" "}
+                  {tx("Will display to members as")}{" "}
                   <strong className="text-foreground">{label.trim() || "—"}</strong>
                 </span>
               )}

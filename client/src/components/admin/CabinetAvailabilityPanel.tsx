@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const PAGE = 100;
 
@@ -13,6 +15,7 @@ const PAGE = 100;
  * published, and approved; anything else is OFF.
  */
 export function CabinetAvailabilityPanel() {
+  const { tx } = useAdminCopy();
   const [distributorId, setDistributorId] = useState<number | undefined>();
   const [styleId, setStyleId] = useState<number | undefined>();
   const [state, setState] = useState<"all" | "on" | "off">("all");
@@ -39,9 +42,9 @@ export function CabinetAvailabilityPanel() {
   return (
     <div className="rounded-lg border border-border p-3 space-y-3" data-testid="cabinet-availability-panel">
       <div>
-        <h3 className="text-sm font-semibold">Availability by distributor and door style</h3>
+        <h3 className="text-sm font-semibold">{tx("Availability by distributor and door style")}</h3>
         <p className="text-[11px] text-muted-foreground">
-          Choose a distributor line and a door style to see exactly which cabinets are ON and OFF. A cabinet is ON only when it is available, published and approved.
+          {tx("Choose a distributor line and a door style to see exactly which cabinets are ON and OFF. A cabinet is ON only when it is available, published and approved.")}
         </p>
       </div>
       <div className="flex flex-wrap gap-2 items-center">
@@ -49,9 +52,9 @@ export function CabinetAvailabilityPanel() {
           value={distributorId ? String(distributorId) : "__all__"}
           onValueChange={(v) => { setDistributorId(v === "__all__" ? undefined : Number(v)); setStyleId(undefined); setPage(0); }}
         >
-          <SelectTrigger className="h-8 text-sm w-52" data-testid="availability-distributor"><SelectValue placeholder="All distributors" /></SelectTrigger>
+          <SelectTrigger className="h-8 text-sm w-52" data-testid="availability-distributor"><SelectValue placeholder={tx("All distributors")} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">All distributors</SelectItem>
+            <SelectItem value="__all__">{tx("All distributors")}</SelectItem>
             {(distributors ?? []).map((d: { id: number; name: string }) => <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -60,38 +63,38 @@ export function CabinetAvailabilityPanel() {
           onValueChange={(v) => { setStyleId(v === "__all__" ? undefined : Number(v)); setPage(0); }}
           disabled={distributorId == null}
         >
-          <SelectTrigger className="h-8 text-sm w-52" data-testid="availability-style"><SelectValue placeholder="All door styles" /></SelectTrigger>
+          <SelectTrigger className="h-8 text-sm w-52" data-testid="availability-style"><SelectValue placeholder={tx("All door styles")} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">All door styles</SelectItem>
+            <SelectItem value="__all__">{tx("All door styles")}</SelectItem>
             {(styles ?? []).map((s) => <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={state} onValueChange={(v) => { setState(v as "all" | "on" | "off"); setPage(0); }}>
           <SelectTrigger className="h-8 text-sm w-32" data-testid="availability-state"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">ON and OFF</SelectItem>
-            <SelectItem value="on">ON only</SelectItem>
-            <SelectItem value="off">OFF only</SelectItem>
+            <SelectItem value="all">{tx("ON and OFF")}</SelectItem>
+            <SelectItem value="on">{tx("ON only")}</SelectItem>
+            <SelectItem value="off">{tx("OFF only")}</SelectItem>
           </SelectContent>
         </Select>
         <Input
           className="h-8 text-sm w-56"
-          placeholder="Cabinet code or name…"
+          placeholder={tx("Cabinet code or name…")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { setSearch(searchInput); setPage(0); } }}
         />
-        <Button size="sm" variant="outline" className="h-8" onClick={() => { setSearch(searchInput); setPage(0); }}>Search</Button>
+        <Button size="sm" variant="outline" className="h-8" onClick={() => { setSearch(searchInput); setPage(0); }}>{tx("Search")}</Button>
       </div>
       <div className="flex flex-wrap gap-2 text-xs" data-testid="availability-counts">
-        <Badge variant="secondary">{(data?.onCount ?? 0).toLocaleString()} ON</Badge>
-        <Badge variant="outline">{(data?.offCount ?? 0).toLocaleString()} OFF</Badge>
-        <span className="text-muted-foreground self-center">{isLoading ? "Loading…" : `${(data?.total ?? 0).toLocaleString()} shown in this filter`}</span>
+        <Badge variant="secondary">{(data?.onCount ?? 0).toLocaleString()} {tx("ON")}</Badge>
+        <Badge variant="outline">{(data?.offCount ?? 0).toLocaleString()} {tx("OFF")}</Badge>
+        <span className="text-muted-foreground self-center">{isLoading ? tx("Loading…") : tx("{0} shown in this filter", { "0": (data?.total ?? 0).toLocaleString() })}</span>
       </div>
       <div className="max-h-96 overflow-auto rounded border border-border">
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-muted text-left">
-            <tr><th className="p-1.5">Cabinet</th><th className="p-1.5">Distributor</th><th className="p-1.5">Door style</th><th className="p-1.5">Vendor SKU</th><th className="p-1.5">Status</th></tr>
+            <tr><th className="p-1.5">{tx("Cabinet")}</th><th className="p-1.5">{tx("Distributor")}</th><th className="p-1.5">{tx("Door style")}</th><th className="p-1.5">{tx("Vendor SKU")}</th><th className="p-1.5">{tx("Status")}</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -103,18 +106,18 @@ export function CabinetAvailabilityPanel() {
                   <td className="p-1.5">{r.distributor}</td>
                   <td className="p-1.5">{r.style}</td>
                   <td className="p-1.5 font-mono">{r.distributorSku}</td>
-                  <td className="p-1.5">{on ? <Badge>ON</Badge> : <Badge variant="destructive">OFF{why ? ` · ${why}` : ""}</Badge>}</td>
+                  <td className="p-1.5">{on ? <Badge>{tx("ON")}</Badge> : <Badge variant="destructive">{tx("OFF")}{why ? tx(" · {0}", { "0": why }) : ""}</Badge>}</td>
                 </tr>
               );
             })}
-            {!isLoading && rows.length === 0 && <tr><td colSpan={5} className="p-3 text-center text-muted-foreground">No cabinets match this filter.</td></tr>}
+            {!isLoading && rows.length === 0 && <tr><td colSpan={5} className="p-3 text-center text-muted-foreground">{tx("No cabinets match this filter.")}</td></tr>}
           </tbody>
         </table>
       </div>
       <div className="flex items-center gap-2 text-xs">
-        <Button size="sm" variant="outline" className="h-7" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>Prev</Button>
-        <span>Page {page + 1} of {pages}</span>
-        <Button size="sm" variant="outline" className="h-7" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>Next</Button>
+        <Button size="sm" variant="outline" className="h-7" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>{tx("Prev")}</Button>
+        <span>{tx("Page")} {page + 1} {tx("of")} {pages}</span>
+        <Button size="sm" variant="outline" className="h-7" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>{tx("Next")}</Button>
       </div>
     </div>
   );

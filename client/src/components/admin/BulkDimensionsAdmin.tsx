@@ -18,6 +18,8 @@ import { toast } from "sonner";
 import { CheckCircle, AlertCircle, ImageIcon, Upload, ChevronLeft, ChevronRight } from "lucide-react";
 import { evaluateParcelEligibility } from "@shared/parcelEligibility";
 import { canonicalMouldingLabel } from "@shared/catalogCategorySpelling";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -73,6 +75,7 @@ function DimRow({
   row: CabinetRow;
   onSaved: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const [draft, setDraft] = useState<DraftRow>({
     weight: row.weight ?? "",
     pkgLength: row.pkgLength ?? "",
@@ -129,10 +132,10 @@ function DimRow({
         pkgWeight: draft.pkgWeight || null,
         catalogImageUrl: draft.catalogImageUrl || null,
       });
-      toast.success(`${row.masterCode} saved`);
+      toast.success(tx("{0} saved", { "0": row.masterCode }));
       onSaved();
     } catch {
-      toast.error("Save failed");
+      toast.error(tx("Save failed"));
     } finally {
       setSaving(false);
     }
@@ -165,7 +168,7 @@ function DimRow({
       {/* Assembled dims (read-only display) */}
       <td className="px-2 py-2 align-middle text-xs text-muted-foreground whitespace-nowrap">
         {row.width && row.height && row.depth
-          ? `${row.width}"W × ${row.height}"H × ${row.depth}"D`
+          ? tx("{0}\"W × {1}\"H × {2}\"D", { "0": row.width, "1": row.height, "2": row.depth })
           : <span className="text-amber-500">—</span>}
       </td>
 
@@ -174,7 +177,7 @@ function DimRow({
         <Input
           value={draft.weight}
           onChange={set("weight")}
-          placeholder="lbs"
+          placeholder={tx("lbs")}
           className="h-7 w-16 text-xs text-center"
           type="number"
           min="0"
@@ -187,7 +190,7 @@ function DimRow({
         <Input
           value={draft.pkgLength}
           onChange={set("pkgLength")}
-          placeholder="L in"
+          placeholder={tx("L in")}
           className="h-7 w-14 text-xs text-center"
           type="number"
           min="0"
@@ -200,7 +203,7 @@ function DimRow({
         <Input
           value={draft.pkgWidth}
           onChange={set("pkgWidth")}
-          placeholder="W in"
+          placeholder={tx("W in")}
           className="h-7 w-14 text-xs text-center"
           type="number"
           min="0"
@@ -213,7 +216,7 @@ function DimRow({
         <Input
           value={draft.pkgHeight}
           onChange={set("pkgHeight")}
-          placeholder="H in"
+          placeholder={tx("H in")}
           className="h-7 w-14 text-xs text-center"
           type="number"
           min="0"
@@ -226,7 +229,7 @@ function DimRow({
         <Input
           value={draft.pkgWeight}
           onChange={set("pkgWeight")}
-          placeholder="lbs"
+          placeholder={tx("lbs")}
           className="h-7 w-16 text-xs text-center"
           type="number"
           min="0"
@@ -239,27 +242,27 @@ function DimRow({
         {parcelEligibility.eligibleCarriers.length > 0 ? (
           <div className="space-y-0.5">
             <Badge className="border-emerald-300 bg-emerald-50 text-[10px] text-emerald-800 hover:bg-emerald-50" variant="outline">
-              Parcel: {parcelEligibility.eligibleCarriers.map((carrier) => carrier.toUpperCase()).join(" / ")}
+              {tx("Parcel:")} {parcelEligibility.eligibleCarriers.map((carrier) => carrier.toUpperCase()).join(" / ")}
             </Badge>
             {parcelEligibility.package?.uspsOversized && (
-              <p className="text-[10px] text-amber-700">USPS oversized; live rate required</p>
+              <p className="text-[10px] text-amber-700">{tx("USPS oversized; live rate required")}</p>
             )}
             {parcelEligibility.operationalWarnings.length > 0 && (
               <p
                 className="text-[10px] text-amber-700"
                 title={parcelEligibility.operationalWarnings.join("\n")}
               >
-                Carrier handling review required
+                {tx("Carrier handling review required")}
               </p>
             )}
           </div>
         ) : parcelEligibility.package ? (
           <Badge className="border-amber-300 bg-amber-50 text-[10px] text-amber-800 hover:bg-amber-50" variant="outline">
-            Freight only
+            {tx("Freight only")}
           </Badge>
         ) : (
           <Badge className="border-amber-300 bg-amber-50 text-[10px] text-amber-800 hover:bg-amber-50" variant="outline">
-            Carton data required
+            {tx("Carton data required")}
           </Badge>
         )}
       </td>
@@ -269,7 +272,7 @@ function DimRow({
         <MediaPicker
           value={draft.catalogImageUrl}
           onChange={(url) => setDraft((d) => ({ ...d, catalogImageUrl: url }))}
-          label="Catalog Image"
+          label={tx("Catalog Image")}
         />
       </td>
 
@@ -282,7 +285,7 @@ function DimRow({
           onClick={handleSave}
           disabled={!isDirty || saving}
         >
-          {saving ? <Spinner className="w-3 h-3" /> : isDirty ? "Save" : "✓"}
+          {saving ? <Spinner className="w-3 h-3" /> : isDirty ? tx("Save") : "✓"}
         </Button>
       </td>
     </tr>
@@ -292,6 +295,7 @@ function DimRow({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 export function BulkDimensionsAdmin() {
+  const { tx } = useAdminCopy();
   const [page, setPage] = useState(0);
   const [missingOnly, setMissingOnly] = useState(false);
   const [cartonDataMissingOnly, setCartonDataMissingOnly] = useState(false);
@@ -337,16 +341,16 @@ export function BulkDimensionsAdmin() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Dimensions & Weight Editor</h2>
+          <h2 className="text-lg font-semibold">{tx("Dimensions & Weight Editor")}</h2>
           <p className="text-sm text-muted-foreground">
-            Edit assembled weight, supplier carton dimensions, packaged weight, and catalog images. Parcel badges are eligibility screens only; checkout still requires a live UPS, FedEx, or USPS rate.
+            {tx("Edit assembled weight, supplier carton dimensions, packaged weight, and catalog images. Parcel badges are eligibility screens only; checkout still requires a live UPS, FedEx, or USPS rate.")}
           </p>
         </div>
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">{total} cabinets</span>
+          <span className="text-muted-foreground">{total} {tx("cabinets")}</span>
           {missingCartonDataCount > 0 && (
             <Badge variant="destructive" className="text-xs">
-              {missingCartonDataCount} missing carton data on this page
+              {missingCartonDataCount} {tx("missing carton data on this page")}
             </Badge>
           )}
         </div>
@@ -357,14 +361,14 @@ export function BulkDimensionsAdmin() {
         {/* Search */}
         <div className="flex gap-1.5">
           <Input
-            placeholder="Search code or description…"
+            placeholder={tx("Search code or description…")}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             className="h-8 w-52 text-sm"
           />
           <Button size="sm" variant="outline" className="h-8" onClick={handleSearch}>
-            Search
+            {tx("Search")}
           </Button>
         </div>
 
@@ -374,10 +378,10 @@ export function BulkDimensionsAdmin() {
           onValueChange={(v) => { setCategory(v === "all" ? "" : v); setPage(0); }}
         >
           <SelectTrigger className="h-8 w-36 text-sm">
-            <SelectValue placeholder="All categories" />
+            <SelectValue placeholder={tx("All categories")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="all">{tx("All categories")}</SelectItem>
             {categories.map((c) => (
               <SelectItem key={c} value={c}>{canonicalMouldingLabel(c)}</SelectItem>
             ))}
@@ -392,7 +396,7 @@ export function BulkDimensionsAdmin() {
             onCheckedChange={(v) => { setMissingOnly(v); setPage(0); }}
           />
           <Label htmlFor="missing-only" className="text-sm cursor-pointer">
-            Missing data only
+            {tx("Missing data only")}
           </Label>
         </div>
 
@@ -405,7 +409,7 @@ export function BulkDimensionsAdmin() {
             onCheckedChange={(v) => { setCartonDataMissingOnly(v); setPage(0); }}
           />
           <Label htmlFor="carton-data-missing-only" className="text-sm cursor-pointer">
-            Missing carton data only
+            {tx("Missing carton data only")}
           </Label>
         </div>
       </div>
@@ -417,23 +421,23 @@ export function BulkDimensionsAdmin() {
         </div>
       ) : rows.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
-          {missingOnly || cartonDataMissingOnly ? "No cabinets match this data-audit filter ✓" : "No cabinets found"}
+          {missingOnly || cartonDataMissingOnly ? tx("No cabinets match this data-audit filter ✓") : tx("No cabinets found")}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/50 text-xs text-muted-foreground">
-                <th className="px-3 py-2 text-left font-medium">Cabinet</th>
-                <th className="px-2 py-2 text-left font-medium">Category</th>
-                <th className="px-2 py-2 text-left font-medium">Assembled Dims</th>
-                <th className="px-2 py-2 text-center font-medium">Weight (lbs)</th>
-                <th className="px-1 py-2 text-center font-medium">Pkg L (in)</th>
-                <th className="px-1 py-2 text-center font-medium">Pkg W (in)</th>
-                <th className="px-1 py-2 text-center font-medium">Pkg H (in)</th>
-                <th className="px-2 py-2 text-center font-medium">Pkg Wt (lbs)</th>
-                <th className="px-2 py-2 text-left font-medium">Carrier fit</th>
-                <th className="px-2 py-2 text-left font-medium">Image</th>
+                <th className="px-3 py-2 text-left font-medium">{tx("Cabinet")}</th>
+                <th className="px-2 py-2 text-left font-medium">{tx("Category")}</th>
+                <th className="px-2 py-2 text-left font-medium">{tx("Assembled Dims")}</th>
+                <th className="px-2 py-2 text-center font-medium">{tx("Weight (lbs)")}</th>
+                <th className="px-1 py-2 text-center font-medium">{tx("Pkg L (in)")}</th>
+                <th className="px-1 py-2 text-center font-medium">{tx("Pkg W (in)")}</th>
+                <th className="px-1 py-2 text-center font-medium">{tx("Pkg H (in)")}</th>
+                <th className="px-2 py-2 text-center font-medium">{tx("Pkg Wt (lbs)")}</th>
+                <th className="px-2 py-2 text-left font-medium">{tx("Carrier fit")}</th>
+                <th className="px-2 py-2 text-left font-medium">{tx("Image")}</th>
                 <th className="px-2 py-2 text-center font-medium"></th>
               </tr>
             </thead>
@@ -450,7 +454,7 @@ export function BulkDimensionsAdmin() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
-            Page {page + 1} of {totalPages} ({total} total)
+            {tx("Page")} {page + 1} {tx("of")} {totalPages} ({total} {tx("total)")}
           </span>
           <div className="flex gap-1.5">
             <Button

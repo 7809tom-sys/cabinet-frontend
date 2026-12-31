@@ -16,8 +16,8 @@ describe("ShippingAdmin WWEX verification controls", () => {
   });
 
   it("places the paired save action directly with the two credential inputs and supports Enter from the secret field", () => {
-    const wwexSection = source.slice(source.indexOf("Worldwide Express (WWEX) — OAuth2 Credentials"));
-    const credentialSection = wwexSection.slice(wwexSection.indexOf("<Label className=\"text-xs\">Client ID</Label>"), wwexSection.indexOf("<Label className=\"text-xs\">Account Number</Label>"));
+    const wwexSection = source.slice(source.indexOf('tx("Worldwide Express (WWEX) — OAuth2 Credentials")'));
+    const credentialSection = wwexSection.slice(wwexSection.indexOf('<Label className="text-xs">{tx("Client ID")}</Label>'), wwexSection.indexOf('<Label className="text-xs">{tx("Account Number")}</Label>'));
     expect(credentialSection).toContain("Save Client ID + Secret");
     expect(credentialSection).toContain("handleSaveWwexCredentials();");
   });
@@ -34,7 +34,7 @@ describe("ShippingAdmin WWEX verification controls", () => {
     expect(source).toContain("Securely saved:");
     expect(source).toContain("the WWEX Client ID and Client Secret are on file");
     expect(source).toContain("a blank secret box does");
-    expect(source).toContain("<strong>not</strong> mean the secret was removed");
+    expect(source).toContain('<strong>{tx("not")}</strong> {tx("mean the secret was removed.")}');
     expect(source).toContain("The main Shipping save button does not save this protected pair.");
   });
 

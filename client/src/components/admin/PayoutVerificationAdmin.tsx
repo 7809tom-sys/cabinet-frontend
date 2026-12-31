@@ -11,6 +11,8 @@ import {
   CheckCircle2, XCircle, Clock, Eye, FileText, CreditCard,
   User, Building2, Phone, Mail, MapPin, AlertTriangle, Download,
 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type VerificationStatus = "pending" | "approved" | "rejected" | "needs_info";
 
@@ -44,23 +46,25 @@ interface AffiliatePayoutRecord {
 }
 
 function StatusBadge({ status }: { status: string | null }) {
+  const { tx } = useAdminCopy();
   if (!status || status === "pending") {
-    return <Badge variant="secondary" className="gap-1"><Clock className="h-3 w-3" />Pending</Badge>;
+    return <Badge variant="secondary" className="gap-1"><Clock className="h-3 w-3" />{tx("Pending")}</Badge>;
   }
   if (status === "approved") {
-    return <Badge className="gap-1 bg-green-600 text-white"><CheckCircle2 className="h-3 w-3" />Approved</Badge>;
+    return <Badge className="gap-1 bg-green-600 text-white"><CheckCircle2 className="h-3 w-3" />{tx("Approved")}</Badge>;
   }
   if (status === "rejected") {
-    return <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" />Rejected</Badge>;
+    return <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" />{tx("Rejected")}</Badge>;
   }
   if (status === "needs_info") {
-    return <Badge className="gap-1 bg-amber-500 text-white"><AlertTriangle className="h-3 w-3" />Needs Info</Badge>;
+    return <Badge className="gap-1 bg-amber-500 text-white"><AlertTriangle className="h-3 w-3" />{tx("Needs Info")}</Badge>;
   }
   return <Badge variant="outline">{status}</Badge>;
 }
 
 function DocLink({ url, label }: { url: string | null; label: string }) {
-  if (!url) return <span className="text-muted-foreground text-sm italic">Not uploaded</span>;
+  const { tx } = useAdminCopy();
+  if (!url) return <span className="text-muted-foreground text-sm italic">{tx("Not uploaded")}</span>;
   return (
     <a
       href={url}
@@ -75,6 +79,7 @@ function DocLink({ url, label }: { url: string | null; label: string }) {
 }
 
 export default function PayoutVerificationAdmin() {
+  const { tx } = useAdminCopy();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   const [filterStatus, setFilterStatus] = useState<VerificationStatus | "all">("all");
@@ -83,7 +88,7 @@ export default function PayoutVerificationAdmin() {
 
   const updateMutation = trpc.affiliates.updatePayoutVerification.useMutation({
     onSuccess: () => {
-      toast.success("Verification status updated");
+      toast.success(tx("Verification status updated"));
       setSelectedId(null);
       setNotes("");
       refetch();
@@ -127,9 +132,9 @@ export default function PayoutVerificationAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold">Payout Verification (1099-NEC)</h2>
+        <h2 className="text-xl font-bold">{tx("Payout Verification (1099-NEC)")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Review affiliate W-9 information, identity documents, and bank details before enabling payouts.
+          {tx("Review affiliate W-9 information, identity documents, and bank details before enabling payouts.")}
         </p>
       </div>
 
@@ -143,7 +148,7 @@ export default function PayoutVerificationAdmin() {
             onClick={() => setFilterStatus(s)}
             className="capitalize"
           >
-            {s === "all" ? "All" : s === "needs_info" ? "Needs Info" : s.charAt(0).toUpperCase() + s.slice(1)}
+            {s === "all" ? tx("All") : s === "needs_info" ? tx("Needs Info") : s.charAt(0).toUpperCase() + s.slice(1)}
             {s !== "all" && (
               <span className="ml-1.5 rounded-full bg-white/20 px-1.5 text-xs">
                 {(affiliates ?? []).filter((a: AffiliatePayoutRecord) => (a.payoutVerificationStatus ?? "pending") === s).length}
@@ -157,7 +162,7 @@ export default function PayoutVerificationAdmin() {
       {filtered.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No affiliates match this filter.
+            {tx("No affiliates match this filter.")}
           </CardContent>
         </Card>
       ) : (
@@ -173,7 +178,7 @@ export default function PayoutVerificationAdmin() {
                         {(a.storeName || a.email).slice(0, 1).toUpperCase()}
                       </div>
                       <div>
-                        <div className="font-semibold">{a.storeName || "Unnamed Store"}</div>
+                        <div className="font-semibold">{a.storeName || tx("Unnamed Store")}</div>
                         <div className="text-sm text-muted-foreground">{a.email}</div>
                       </div>
                     </div>
@@ -196,7 +201,7 @@ export default function PayoutVerificationAdmin() {
                       <StatusBadge status={a.payoutVerificationStatus} />
 
                       <Button size="sm" variant="outline" onClick={() => { setSelectedId(a.id); setNotes(a.payoutVerificationNotes ?? ""); }}>
-                        <Eye className="h-4 w-4 mr-1" /> Review
+                        <Eye className="h-4 w-4 mr-1" /> {tx("Review")}
                       </Button>
                     </div>
                   </div>
@@ -211,7 +216,7 @@ export default function PayoutVerificationAdmin() {
       <Dialog open={selectedId !== null} onOpenChange={(o) => { if (!o) { setSelectedId(null); setNotes(""); } }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Payout Verification — {selected?.storeName}</DialogTitle>
+            <DialogTitle>{tx("Payout Verification —")} {selected?.storeName}</DialogTitle>
           </DialogHeader>
 
           {selected && (
@@ -219,31 +224,31 @@ export default function PayoutVerificationAdmin() {
               {/* W-9 / Tax Info */}
               <section>
                 <div className="flex items-center gap-2 font-semibold mb-3">
-                  <FileText className="h-4 w-4 text-primary" /> W-9 / Tax Information
+                  <FileText className="h-4 w-4 text-primary" /> {tx("W-9 / Tax Information")}
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <div className="text-muted-foreground text-xs">Legal Name</div>
-                    <div>{selected.legalName || <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Legal Name")}</div>
+                    <div>{selected.legalName || <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Business Name (DBA)</div>
-                    <div>{selected.businessName || <span className="italic text-muted-foreground">N/A</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Business Name (DBA)")}</div>
+                    <div>{selected.businessName || <span className="italic text-muted-foreground">{tx("N/A")}</span>}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Entity Type</div>
-                    <div>{selected.taxEntityType || <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Entity Type")}</div>
+                    <div>{selected.taxEntityType || <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">SSN / EIN (masked)</div>
-                    <div className="font-mono">{selected.taxId ? `***-**-${selected.taxId.slice(-4)}` : <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("SSN / EIN (masked)")}</div>
+                    <div className="font-mono">{selected.taxId ? tx("***-**-{0}", { "0": selected.taxId.slice(-4) }) : <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                   <div className="col-span-2">
-                    <div className="text-muted-foreground text-xs">Tax Address</div>
+                    <div className="text-muted-foreground text-xs">{tx("Tax Address")}</div>
                     <div>
                       {selected.taxAddress
-                        ? `${selected.taxAddress}, ${selected.taxCity}, ${selected.taxState} ${selected.taxZip}`
-                        : <span className="italic text-muted-foreground">Not provided</span>}
+                        ? tx("{0}, {1}, {2} {3}", { "0": selected.taxAddress, "1": selected.taxCity, "2": selected.taxState, "3": selected.taxZip })
+                        : <span className="italic text-muted-foreground">{tx("Not provided")}</span>}
                     </div>
                   </div>
                 </div>
@@ -252,24 +257,24 @@ export default function PayoutVerificationAdmin() {
               {/* Bank Info */}
               <section>
                 <div className="flex items-center gap-2 font-semibold mb-3">
-                  <CreditCard className="h-4 w-4 text-primary" /> Bank / ACH Information
+                  <CreditCard className="h-4 w-4 text-primary" /> {tx("Bank / ACH Information")}
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <div className="text-muted-foreground text-xs">Bank Name</div>
-                    <div>{selected.bankName || <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Bank Name")}</div>
+                    <div>{selected.bankName || <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Account Type</div>
-                    <div className="capitalize">{selected.bankAccountType || <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Account Type")}</div>
+                    <div className="capitalize">{selected.bankAccountType || <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Account # (last 4)</div>
-                    <div className="font-mono">{selected.bankAccountLast4 ? `••••${selected.bankAccountLast4}` : <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Account # (last 4)")}</div>
+                    <div className="font-mono">{selected.bankAccountLast4 ? tx("••••{0}", { "0": selected.bankAccountLast4 }) : <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Routing # (last 4)</div>
-                    <div className="font-mono">{selected.bankRoutingLast4 ? `•••••${selected.bankRoutingLast4}` : <span className="italic text-muted-foreground">Not provided</span>}</div>
+                    <div className="text-muted-foreground text-xs">{tx("Routing # (last 4)")}</div>
+                    <div className="font-mono">{selected.bankRoutingLast4 ? tx("•••••{0}", { "0": selected.bankRoutingLast4 }) : <span className="italic text-muted-foreground">{tx("Not provided")}</span>}</div>
                   </div>
                 </div>
               </section>
@@ -277,20 +282,20 @@ export default function PayoutVerificationAdmin() {
               {/* Identity Documents */}
               <section>
                 <div className="flex items-center gap-2 font-semibold mb-3">
-                  <User className="h-4 w-4 text-primary" /> Identity Documents
+                  <User className="h-4 w-4 text-primary" /> {tx("Identity Documents")}
                 </div>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Social Security Card</span>
-                    <DocLink url={selected.ssnCardUrl} label="View SSN Card" />
+                    <span className="text-muted-foreground">{tx("Social Security Card")}</span>
+                    <DocLink url={selected.ssnCardUrl} label={tx("View SSN Card")} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Driver's License (Front)</span>
-                    <DocLink url={selected.dlFrontUrl} label="View DL Front" />
+                    <span className="text-muted-foreground">{tx("Driver's License (Front)")}</span>
+                    <DocLink url={selected.dlFrontUrl} label={tx("View DL Front")} />
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Driver's License (Back)</span>
-                    <DocLink url={selected.dlBackUrl} label="View DL Back" />
+                    <span className="text-muted-foreground">{tx("Driver's License (Back)")}</span>
+                    <DocLink url={selected.dlBackUrl} label={tx("View DL Back")} />
                   </div>
                 </div>
               </section>
@@ -298,28 +303,28 @@ export default function PayoutVerificationAdmin() {
               {/* E-signature */}
               <section>
                 <div className="flex items-center gap-2 font-semibold mb-2">
-                  <CheckCircle2 className="h-4 w-4 text-primary" /> E-Signature Consent
+                  <CheckCircle2 className="h-4 w-4 text-primary" /> {tx("E-Signature Consent")}
                 </div>
                 {selected.payoutEsignedAt ? (
                   <div className="text-sm text-green-600 flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4" />
-                    Signed on {new Date(selected.payoutEsignedAt).toLocaleDateString()}
+                    {tx("Signed on")} {new Date(selected.payoutEsignedAt).toLocaleDateString()}
                   </div>
                 ) : (
                   <div className="text-sm text-amber-600 flex items-center gap-1.5">
                     <AlertTriangle className="h-4 w-4" />
-                    Not yet signed
+                    {tx("Not yet signed")}
                   </div>
                 )}
               </section>
 
               {/* Admin Notes */}
               <section>
-                <div className="font-semibold mb-2 text-sm">Admin Notes</div>
+                <div className="font-semibold mb-2 text-sm">{tx("Admin Notes")}</div>
                 <Textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Add notes for this affiliate (visible to admin only)..."
+                  placeholder={tx("Add notes for this affiliate (visible to admin only)...")}
                   rows={3}
                 />
               </section>
@@ -331,7 +336,7 @@ export default function PayoutVerificationAdmin() {
                   onClick={() => handleAction("approved")}
                   disabled={updateMutation.isPending}
                 >
-                  <CheckCircle2 className="h-4 w-4" /> Approve Payout
+                  <CheckCircle2 className="h-4 w-4" /> {tx("Approve Payout")}
                 </Button>
                 <Button
                   variant="destructive"
@@ -339,7 +344,7 @@ export default function PayoutVerificationAdmin() {
                   onClick={() => handleAction("rejected")}
                   disabled={updateMutation.isPending}
                 >
-                  <XCircle className="h-4 w-4" /> Reject
+                  <XCircle className="h-4 w-4" /> {tx("Reject")}
                 </Button>
                 <Button
                   variant="outline"
@@ -347,7 +352,7 @@ export default function PayoutVerificationAdmin() {
                   onClick={() => handleAction("needs_info")}
                   disabled={updateMutation.isPending}
                 >
-                  <AlertTriangle className="h-4 w-4" /> Needs More Info
+                  <AlertTriangle className="h-4 w-4" /> {tx("Needs More Info")}
                 </Button>
                 {updateMutation.isPending && <Spinner className="h-5 w-5 self-center" />}
               </div>

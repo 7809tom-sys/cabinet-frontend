@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { History, RotateCcw, ChevronDown, ChevronUp } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const fmt = (v: unknown): string => {
   if (v === null || v === undefined || v === "") return "—";
@@ -24,6 +26,7 @@ const when = (d: Date | string) => new Date(d).toLocaleString();
  * never hidden.
  */
 export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(true);
   const [showSaves, setShowSaves] = useState(true);
   const utils = trpc.useUtils();
@@ -33,7 +36,7 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
   );
   const revert = trpc.cabinetOverrides.revertConfigChange.useMutation({
     onSuccess: (r) => {
-      toast.success(`Reverted ${r.field} to ${fmt(r.restored)}`);
+      toast.success(tx("Reverted {0} to {1}", { "0": r.field, "1": fmt(r.restored) }));
       utils.cabinetOverrides.configHistory.invalidate();
       utils.cabinets.invalidate();
     },
@@ -55,10 +58,10 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
       >
         <span className="flex items-center gap-2">
           <History className="h-4 w-4" />
-          Configuration history · last {days} days
+          {tx("Configuration history · last")} {days} {tx("days")}
           {data && (
             <Badge variant="secondary" className="text-[10px]">
-              {cabinetCount} cabinet{cabinetCount === 1 ? "" : "s"} · {changes.length} field change{changes.length === 1 ? "" : "s"} · {saves.length} earlier save{saves.length === 1 ? "" : "s"}
+              {cabinetCount} {tx("cabinet")}{cabinetCount === 1 ? "" : tx("s")} · {changes.length} {tx("field change")}{changes.length === 1 ? "" : tx("s")} · {saves.length} {tx("earlier save")}{saves.length === 1 ? "" : tx("s")}
             </Badge>
           )}
         </span>
@@ -69,7 +72,7 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
           {history.isLoading ? (
             <div className="flex justify-center py-4"><Spinner /></div>
           ) : changes.length === 0 && saves.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No configuration saves in the last {days} days.</p>
+            <p className="text-xs text-muted-foreground">{tx("No configuration saves in the last")} {days} days.</p>
           ) : (
             <>
               {changes.length > 0 && (
@@ -77,13 +80,13 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
                   <table className="w-full text-xs">
                     <thead className="text-muted-foreground">
                       <tr className="border-b border-border">
-                        <th className="text-left py-1 pr-2 font-medium">When</th>
-                        <th className="text-left py-1 pr-2 font-medium">Cabinet</th>
-                        <th className="text-left py-1 pr-2 font-medium">Scope</th>
-                        <th className="text-left py-1 pr-2 font-medium">Field</th>
-                        <th className="text-left py-1 pr-2 font-medium">Before</th>
-                        <th className="text-left py-1 pr-2 font-medium">After</th>
-                        <th className="text-left py-1 pr-2 font-medium">By</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("When")}</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("Cabinet")}</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("Scope")}</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("Field")}</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("Before")}</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("After")}</th>
+                        <th className="text-left py-1 pr-2 font-medium">{tx("By")}</th>
                         <th className="py-1" />
                       </tr>
                     </thead>
@@ -94,9 +97,9 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
                           <td className="py-1 pr-2 font-mono">{c.masterCode}</td>
                           <td className="py-1 pr-2">
                             {c.scope === "master" ? (
-                              <Badge variant="outline" className="text-[10px]">Master</Badge>
+                              <Badge variant="outline" className="text-[10px]">{tx("Master")}</Badge>
                             ) : (
-                              <Badge variant="secondary" className="text-[10px]">{c.distributorName ?? `Distributor ${c.distributorId}`}</Badge>
+                              <Badge variant="secondary" className="text-[10px]">{c.distributorName ?? tx("Distributor {0}", { "0": c.distributorId })}</Badge>
                             )}
                           </td>
                           <td className="py-1 pr-2 font-mono">{c.field}</td>
@@ -105,7 +108,7 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
                           <td className="py-1 pr-2">{c.changedByName ?? "—"}</td>
                           <td className="py-1 text-right">
                             {c.revertedAt ? (
-                              <span className="text-muted-foreground">reverted</span>
+                              <span className="text-muted-foreground">{tx("reverted")}</span>
                             ) : c.canRevert ? (
                               <Button
                                 size="sm"
@@ -113,9 +116,9 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
                                 className="h-6 px-2 gap-1"
                                 disabled={revert.isPending}
                                 onClick={() => revert.mutate({ id: c.id })}
-                                title="Put the previous value back for this scope only"
+                                title={tx("Put the previous value back for this scope only")}
                               >
-                                <RotateCcw className="h-3 w-3" /> Revert
+                                <RotateCcw className="h-3 w-3" /> {tx("Revert")}
                               </Button>
                             ) : null}
                           </td>
@@ -132,7 +135,7 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
                     className="text-xs text-muted-foreground underline-offset-2 hover:underline"
                     onClick={() => setShowSaves((v) => !v)}
                   >
-                    {showSaves ? "Hide" : "Show"} {saves.length} earlier save{saves.length === 1 ? "" : "s"} (field-level details were not recorded before the change log existed)
+                    {showSaves ? tx("Hide") : tx("Show")} {saves.length} {tx("earlier save")}{saves.length === 1 ? "" : tx("s")} {tx("(field-level details were not recorded before the change log existed)")}
                   </button>
                   {showSaves && (
                     <ul className="mt-1 max-h-64 space-y-0.5 overflow-y-auto text-xs">
@@ -140,8 +143,8 @@ export function CabinetConfigHistoryPanel({ cabinetId }: { cabinetId?: number })
                         <li key={`${s.scope}-${s.cabinetId}-${s.distributorId ?? "m"}-${i}`} className="flex flex-wrap gap-x-2">
                           <span className="whitespace-nowrap">{when(s.at)}</span>
                           <span className="font-mono">{s.masterCode}</span>
-                          <span>{s.scope === "master" ? "master row saved" : `${s.distributorName ?? `Distributor ${s.distributorId}`} rule saved`}</span>
-                          {s.byName && <span className="text-muted-foreground">by {s.byName}</span>}
+                          <span>{s.scope === "master" ? tx("master row saved") : tx("{0} rule saved", { "0": s.distributorName ?? `Distributor ${s.distributorId}` })}</span>
+                          {s.byName && <span className="text-muted-foreground">{tx("by")} {s.byName}</span>}
                         </li>
                       ))}
                     </ul>
