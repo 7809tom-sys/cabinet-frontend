@@ -1,6 +1,6 @@
 import { trpc } from "@/lib/trpc";
 import type { AffiliateSocialLink } from "@shared/affiliateSocialLinks";
-import type { SocialCadence, SocialPostPlan, SocialPostPlatform } from "@shared/socialPosts";
+import type { SocialCadence, SocialConnectionView, SocialPostPlan, SocialPostPlatform, SocialSendable } from "@shared/socialPosts";
 
 /** This repo typechecks without the backend's AppRouter, so the client is cast like libraryAdminProcedures. */
 export type SocialPostRow = {
@@ -25,6 +25,7 @@ export type SocialQuestionRow = {
 export type SocialPostsData = {
   links: AffiliateSocialLink[];
   cadence: SocialCadence;
+  connection: SocialConnectionView;
   pictures: Array<{ id: number; title: string }>;
   questions: SocialQuestionRow[];
   posts: SocialPostRow[];
@@ -44,7 +45,7 @@ export type SavePostInput = {
 export type SaveQuestionInput = { id?: number; question: string; answer: string; from: string | null; forUniversity: boolean; approve: boolean };
 
 type Mutation<I, O = unknown> = {
-  useMutation: (options?: { onSuccess?: (result: O) => void; onError?: (error: { message: string }) => void }) => { mutate: (input: I) => void; isPending: boolean };
+  useMutation: (options?: { onSuccess?: (result: O) => void; onError?: (error: { message: string }) => void }) => { mutate: I extends void ? () => void : (input: I) => void; isPending: boolean };
 };
 type Query<I, O> = { useQuery: (input?: I, options?: object) => { data?: O; isLoading: boolean; error: { message: string } | null } };
 
@@ -60,6 +61,11 @@ export const socialPostsApi = trpc as unknown as {
     savePost: Mutation<SavePostInput>;
     setApproved: Mutation<{ id: number; approved: boolean }>;
     markPosted: Mutation<{ id: number; platform: SocialPostPlatform; posted: boolean }>;
+    saveMetaApp: Mutation<{ appId: string; secret: string }>;
+    pickPage: Mutation<{ pageId: string }>;
+    disconnect: Mutation<void>;
+    setAutoPost: Mutation<{ on: boolean }>;
+    sendNow: Mutation<{ id: number; platform: SocialSendable; tryAgain?: boolean }>;
     saveQuestion: Mutation<SaveQuestionInput>;
     suggestAnswer: Mutation<{ question: string }, { answer: string }>;
   };
