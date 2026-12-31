@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Waves, Save, Percent } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // Pelican markups are stored in basis points (6500 = 65%). This editor works in
 // whole percents. Sell price = cost × (1 + markup%). Nothing is hardcoded — the
@@ -24,6 +26,7 @@ const affiliatePctToBps = (pct: string): number | null => {
 };
 
 export default function PelicanMarkupsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error } = trpc.pelican.getMarkups.useQuery();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -43,7 +46,7 @@ export default function PelicanMarkupsAdmin() {
 
   const setMarkup = trpc.pelican.setMarkup.useMutation({
     onSuccess: () => {
-      toast.success("Markup saved");
+      toast.success(tx("Markup saved"));
       utils.pelican.getMarkups.invalidate();
     },
     onError: (e) => toast.error(e.message || "Failed to save markup"),
@@ -53,15 +56,12 @@ export default function PelicanMarkupsAdmin() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Waves className="h-5 w-5" /> Pelican Surfaces &amp; Fixtures — markups
+          <Waves className="h-5 w-5" /> {tx("Pelican Surfaces & Fixtures — markups")}
         </CardTitle>
         <CardDescription>
-          Per-category markup applied on top of Pelican cost. Sell price ={" "}
-          <strong>cost × (1 + markup%)</strong>. Affiliate % is separate and is
-          used only on affiliate-store checkout: affiliate sale ={" "}
-          <strong>cost × (1 + affiliate %)</strong>. Leave Affiliate % blank to
-          keep the automatic product price. A fixed price on one item, set
-          below, wins over both.
+          {tx("Per-category markup applied on top of Pelican cost. Sell price =")}{" "}
+          <strong>{tx("cost × (1 + markup%)")}</strong>{tx(". Affiliate % is separate and is\n          used only on affiliate-store checkout: affiliate sale =")}{" "}
+          <strong>{tx("cost × (1 + affiliate %)")}</strong>{tx(". Leave Affiliate % blank to\n          keep the automatic product price. A fixed price on one item, set\n          below, wins over both.")}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -71,23 +71,23 @@ export default function PelicanMarkupsAdmin() {
           </div>
         ) : error ? (
           <p className="py-6 text-center text-sm text-destructive">
-            {error.message || "Could not load Pelican markups."}
+            {error.message || tx("Could not load Pelican markups.")}
           </p>
         ) : !data || data.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            No active Pelican categories found.
+            {tx("No active Pelican categories found.")}
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Category</TableHead>
-                <TableHead className="text-right">Products</TableHead>
-                <TableHead className="text-right">Avg cost</TableHead>
-                <TableHead className="w-[140px]">Markup %</TableHead>
-                <TableHead className="text-right">Sample sell</TableHead>
-                <TableHead className="w-[140px]">Affiliate %</TableHead>
-                <TableHead className="text-right">Affiliate sale</TableHead>
+                <TableHead>{tx("Category")}</TableHead>
+                <TableHead className="text-right">{tx("Products")}</TableHead>
+                <TableHead className="text-right">{tx("Avg cost")}</TableHead>
+                <TableHead className="w-[140px]">{tx("Markup %")}</TableHead>
+                <TableHead className="text-right">{tx("Sample sell")}</TableHead>
+                <TableHead className="w-[140px]">{tx("Affiliate %")}</TableHead>
+                <TableHead className="text-right">{tx("Affiliate sale")}</TableHead>
                 <TableHead className="w-[90px]"></TableHead>
               </TableRow>
             </TableHeader>
@@ -106,7 +106,7 @@ export default function PelicanMarkupsAdmin() {
                       {row.category}
                       {row.isDefault && (
                         <Badge variant="outline" className="ml-2 text-[10px]">
-                          default
+                          {tx("default")}
                         </Badge>
                       )}
                     </TableCell>
@@ -114,7 +114,7 @@ export default function PelicanMarkupsAdmin() {
                       {row.productCount}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {row.avgCost == null ? "—" : `$${avg.toFixed(2)}`}
+                      {row.avgCost == null ? "—" : tx("${0}", { "0": avg.toFixed(2) })}
                     </TableCell>
                     <TableCell>
                       <div className="relative">
@@ -131,7 +131,7 @@ export default function PelicanMarkupsAdmin() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-semibold">
-                      {row.avgCost == null ? "—" : `$${sample.toFixed(2)}`}
+                      {row.avgCost == null ? "—" : tx("${0}", { "0": sample.toFixed(2) })}
                     </TableCell>
                     <TableCell>
                       <div className="relative">
@@ -140,8 +140,8 @@ export default function PelicanMarkupsAdmin() {
                           step="1"
                           min="0"
                           value={affiliatePct}
-                          placeholder="Blank"
-                          aria-label={`Affiliate percent for ${row.category}`}
+                          placeholder={tx("Blank")}
+                          aria-label={tx("Affiliate percent for {0}", { "0": row.category })}
                           onChange={(e) =>
                             setAffiliateDrafts({ ...affiliateDrafts, [row.category]: e.target.value })
                           }
@@ -150,7 +150,7 @@ export default function PelicanMarkupsAdmin() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-semibold">
-                      {affiliateSample == null ? "—" : `$${affiliateSample.toFixed(2)}`}
+                      {affiliateSample == null ? "—" : tx("${0}", { "0": affiliateSample.toFixed(2) })}
                     </TableCell>
                     <TableCell>
                       <Button
@@ -160,7 +160,7 @@ export default function PelicanMarkupsAdmin() {
                         onClick={() => {
                           const affiliateMarkupBps = affiliatePctToBps(affiliatePct);
                           if (affiliatePct.trim() !== "" && affiliateMarkupBps == null) {
-                            toast.error("Enter a zero or positive affiliate percent, or leave it blank.");
+                            toast.error(tx("Enter a zero or positive affiliate percent, or leave it blank."));
                             return;
                           }
                           setMarkup.mutate({
@@ -172,7 +172,7 @@ export default function PelicanMarkupsAdmin() {
                         className="gap-1"
                       >
                         <Save className="h-3.5 w-3.5" />
-                        Save
+                        {tx("Save")}
                       </Button>
                     </TableCell>
                   </TableRow>

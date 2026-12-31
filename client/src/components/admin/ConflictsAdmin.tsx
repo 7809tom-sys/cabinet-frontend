@@ -37,6 +37,8 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Pencil } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function fmtDim(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return "—";
@@ -87,6 +89,7 @@ function EditConflictDialog({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: categoryOptions } = trpc.cabinets.allCategories.useQuery();
   const { data: styleOptions } = trpc.cabinets.doorStyleOptions.useQuery();
@@ -155,27 +158,26 @@ function EditConflictDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-mono">Edit {cabinet.masterCode}</DialogTitle>
+          <DialogTitle className="font-mono">{tx("Edit")} {cabinet.masterCode}</DialogTitle>
           <DialogDescription>
-            Fix the product data that caused this conflict, then save. You can save and clear the
-            conflict in one step once it looks right.
+            {tx("Fix the product data that caused this conflict, then save. You can save and clear the\n            conflict in one step once it looks right.")}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-1">
           <div className="grid gap-1.5">
-            <Label htmlFor="ec-desc">Description</Label>
+            <Label htmlFor="ec-desc">{tx("Description")}</Label>
             <Input id="ec-desc" value={form.description} onChange={(e) => set("description", e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="ec-cat">Category</Label>
+              <Label htmlFor="ec-cat">{tx("Category")}</Label>
               {showCustomCat ? (
                 <div className="flex gap-1.5">
                   <Input
                     id="ec-cat"
                     value={form.category}
                     onChange={(e) => set("category", e.target.value)}
-                    placeholder="New category name"
+                    placeholder={tx("New category name")}
                     autoFocus
                   />
                   <Button
@@ -187,7 +189,7 @@ function EditConflictDialog({
                       if (!selectedCatalogOption(knownCats, form.category)) set("category", knownCats[0] ?? "");
                     }}
                   >
-                    List
+                    {tx("List")}
                   </Button>
                 </div>
               ) : (
@@ -203,7 +205,7 @@ function EditConflictDialog({
                   }}
                 >
                   <SelectTrigger id="ec-cat">
-                    <SelectValue placeholder="Select category" />
+                    <SelectValue placeholder={tx("Select category")} />
                   </SelectTrigger>
                   <SelectContent>
                     {knownCats.map((cat) => (
@@ -211,22 +213,22 @@ function EditConflictDialog({
                         {canonicalMouldingLabel(cat)}
                       </SelectItem>
                     ))}
-                    <SelectItem value={CUSTOM_CATEGORY}>+ New category…</SelectItem>
+                    <SelectItem value={CUSTOM_CATEGORY}>{tx("+ New category…")}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="ec-sub">Sub-category</Label>
+              <Label htmlFor="ec-sub">{tx("Sub-category")}</Label>
               <Input id="ec-sub" value={form.subCategory} onChange={(e) => set("subCategory", e.target.value)} placeholder="—" />
             </div>
           </div>
 
           <div className="grid gap-1.5">
-            <Label htmlFor="ec-style">Door style</Label>
+            <Label htmlFor="ec-style">{tx("Door style")}</Label>
             <Select value={form.styleId} onValueChange={(v) => set("styleId", v)}>
               <SelectTrigger id="ec-style">
-                <SelectValue placeholder="Select the correct door style" />
+                <SelectValue placeholder={tx("Select the correct door style")} />
               </SelectTrigger>
               <SelectContent className="max-h-72">
                 {(styleOptions ?? []).map((opt) => (
@@ -238,31 +240,30 @@ function EditConflictDialog({
             </Select>
             {cabinet.styleIds.length > 1 ? (
               <p className="text-xs text-amber-700">
-                This item is carried under {cabinet.styleIds.length} door styles. Picking one will
-                re-point all of its SKUs to that single style.
+                {tx("This item is carried under")} {cabinet.styleIds.length} {tx("door styles. Picking one will\n                re-point all of its SKUs to that single style.")}
               </p>
             ) : form.styleId !== currentStyleId && form.styleId !== "" ? (
               <p className="text-xs text-muted-foreground">
-                Saving will move this product to the selected door style.
+                {tx("Saving will move this product to the selected door style.")}
               </p>
             ) : null}
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="ec-w">Width (in)</Label>
+              <Label htmlFor="ec-w">{tx("Width (in)")}</Label>
               <Input id="ec-w" inputMode="decimal" value={form.width} onChange={(e) => set("width", e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="ec-h">Height (in)</Label>
+              <Label htmlFor="ec-h">{tx("Height (in)")}</Label>
               <Input id="ec-h" inputMode="decimal" value={form.height} onChange={(e) => set("height", e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="ec-d">Depth (in)</Label>
+              <Label htmlFor="ec-d">{tx("Depth (in)")}</Label>
               <Input id="ec-d" inputMode="decimal" value={form.depth} onChange={(e) => set("depth", e.target.value)} />
             </div>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="ec-drawers">Drawers</Label>
+            <Label htmlFor="ec-drawers">{tx("Drawers")}</Label>
             <Input
               id="ec-drawers"
               inputMode="numeric"
@@ -272,26 +273,26 @@ function EditConflictDialog({
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="ec-reason">Review note</Label>
+            <Label htmlFor="ec-reason">{tx("Review note")}</Label>
             <Textarea
               id="ec-reason"
               rows={2}
               value={form.conflictReason}
               onChange={(e) => set("conflictReason", e.target.value)}
-              placeholder="Why is this held / what was fixed?"
+              placeholder={tx("Why is this held / what was fixed?")}
             />
           </div>
         </div>
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={update.isPending}>
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button
             variant="outline"
             onClick={() => update.mutate(payload(false))}
             disabled={update.isPending || invalid}
           >
-            Save changes
+            {tx("Save changes")}
           </Button>
           <Button
             onClick={() => update.mutate(payload(true))}
@@ -299,7 +300,7 @@ function EditConflictDialog({
             className="gap-1.5"
           >
             <CheckCircle2 className="h-4 w-4" />
-            Save &amp; clear
+            {tx("Save & clear")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -308,6 +309,7 @@ function EditConflictDialog({
 }
 
 export default function ConflictsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error, refetch } = trpc.cabinets.conflicts.useQuery();
   const [editing, setEditing] = useState<ConflictItem | null>(null);
@@ -346,9 +348,9 @@ export default function ConflictsAdmin() {
   if (error) {
     return (
       <div className="text-center py-12 space-y-3">
-        <p className="text-destructive">Couldn't load conflicts: {error.message}</p>
+        <p className="text-destructive">{tx("Couldn't load conflicts:")} {error.message}</p>
         <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Retry
+          {tx("Retry")}
         </Button>
       </div>
     );
@@ -359,24 +361,22 @@ export default function ConflictsAdmin() {
       <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
         <div className="text-sm">
-          <p className="font-medium">Conflicts / Needs Review</p>
+          <p className="font-medium">{tx("Conflicts / Needs Review")}</p>
           <p className="text-amber-800">
-            Conflict items are hidden from the public catalog until cleared. Needs review items stay
-            public. Edit the flagged value here, then save and clear it. That resolved value becomes
-            the source of truth: later spreadsheet imports will not overwrite it.
+            {tx("Conflict items are hidden from the public catalog until cleared. Needs review items stay\n            public. Edit the flagged value here, then save and clear it. That resolved value becomes\n            the source of truth: later spreadsheet imports will not overwrite it.")}
           </p>
         </div>
       </div>
 
       {requestedId != null && !items.some((row) => row.id === requestedId) && (
         <p className="text-sm text-muted-foreground">
-          Cabinet {requestedId} is not in the current conflict list.
+          {tx("Cabinet")} {requestedId} {tx("is not in the current conflict list.")}
         </p>
       )}
 
       {items.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
-          No products in conflict. Everything is live.
+          {tx("No products in conflict. Everything is live.")}
         </div>
       ) : (
         <div className="grid gap-3">
@@ -386,7 +386,7 @@ export default function ConflictsAdmin() {
                 <div className="flex items-center justify-between gap-3">
                   <CardTitle className="text-base font-mono">{c.masterCode}</CardTitle>
                   <Badge variant={c.staysPublic ? "outline" : "destructive"}>
-                    {c.staysPublic ? "Needs review" : "Conflict"}
+                    {c.staysPublic ? tx("Needs review") : tx("Conflict")}
                   </Badge>
                 </div>
               </CardHeader>
@@ -394,25 +394,25 @@ export default function ConflictsAdmin() {
                 <p className="text-foreground">{c.description}</p>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
                   <span>
-                    <span className="font-medium text-foreground">Category:</span> {canonicalMouldingLabel(c.category)}
-                    {c.subCategory ? ` / ${canonicalMouldingLabel(c.subCategory)}` : ""}
+                    <span className="font-medium text-foreground">{tx("Category:")}</span> {canonicalMouldingLabel(c.category)}
+                    {c.subCategory ? tx(" / {0}", { "0": canonicalMouldingLabel(c.subCategory) }) : ""}
                   </span>
                   <span>
-                    <span className="font-medium text-foreground">Size:</span> {fmtDim(c.width)}W ×{" "}
-                    {fmtDim(c.height)}H × {fmtDim(c.depth)}D
-                    {c.numberOfDrawers != null ? ` · ${c.numberOfDrawers} drawer${c.numberOfDrawers === 1 ? "" : "s"}` : ""}
+                    <span className="font-medium text-foreground">{tx("Size:")}</span> {fmtDim(c.width)}{tx("W ×")}{" "}
+                    {fmtDim(c.height)}{tx("H ×")} {fmtDim(c.depth)}{tx("D")}
+                    {c.numberOfDrawers != null ? tx(" · {0} drawer{1}", { "0": c.numberOfDrawers, "1": c.numberOfDrawers === 1 ? "" : "s" }) : ""}
                   </span>
                   <span>
-                    <span className="font-medium text-foreground">SKUs:</span> {c.skuCount}
+                    <span className="font-medium text-foreground">{tx("SKUs:")}</span> {c.skuCount}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
                   <span>
-                    <span className="font-medium text-foreground">Distributor:</span>{" "}
+                    <span className="font-medium text-foreground">{tx("Distributor:")}</span>{" "}
                     {c.distributorNames.length ? c.distributorNames.join(", ") : "—"}
                   </span>
                   <span>
-                    <span className="font-medium text-foreground">Door style:</span>{" "}
+                    <span className="font-medium text-foreground">{tx("Door style:")}</span>{" "}
                     {c.doorStyleNames.length ? c.doorStyleNames.join(", ") : "—"}
                   </span>
                 </div>
@@ -429,31 +429,31 @@ export default function ConflictsAdmin() {
                     onClick={() => setEditing(c)}
                   >
                     <Pencil className="h-4 w-4" />
-                    Edit
+                    {tx("Edit")}
                   </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="outline" size="sm" className="gap-1.5">
                         <CheckCircle2 className="h-4 w-4" />
-                        Clear conflict
+                        {tx("Clear conflict")}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Clear conflict for {c.masterCode}?</AlertDialogTitle>
+                        <AlertDialogTitle>{tx("Clear conflict for")} {c.masterCode}?</AlertDialogTitle>
                         <AlertDialogDescription>
                           {c.staysPublic
-                            ? "This keeps the product public and locks the flagged fields. Later spreadsheet imports will not overwrite the resolved value."
-                            : "This returns the product to live status — it will appear in the public catalog, storefront and Design Tool again. Only do this after you've verified the product against the catalog book."}
+                            ? tx("This keeps the product public and locks the flagged fields. Later spreadsheet imports will not overwrite the resolved value.")
+                            : tx("This returns the product to live status — it will appear in the public catalog, storefront and Design Tool again. Only do this after you've verified the product against the catalog book.")}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={() => clear.mutate({ id: c.id })}
                           disabled={clear.isPending}
                         >
-                          Clear conflict
+                          {tx("Clear conflict")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>

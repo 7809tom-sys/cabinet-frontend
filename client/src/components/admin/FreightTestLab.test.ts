@@ -29,9 +29,9 @@ describe("Operations Freight Test Lab UI", () => {
     expect(source).toContain("Get configured carrier quote");
     expect(source).toContain("Open carrier setup");
     expect(source).toContain('/admin?tab=shipping#shipping-live-provider');
-    expect(source).toContain("WWEX is temporarily busy. Retry available in ${formatCooldown(carrierCooldownRemainingMs)}; your saved credentials do not need to be replaced.");
-    expect(source).toContain("Retry carrier quote in {formatCooldown(carrierCooldownRemainingMs)}");
-    expect(source).toContain("WWEX retry available in {formatCooldown(carrierCooldownRemainingMs)}");
+    expect(source).toContain('tx("WWEX is temporarily busy. Retry available in {0}; your saved credentials do not need to be replaced.", { "0": formatCooldown(carrierCooldownRemainingMs) })');
+    expect(source).toContain('{tx("Retry carrier quote in")} {formatCooldown(carrierCooldownRemainingMs)}');
+    expect(source).toContain('{tx("WWEX retry available in")} {formatCooldown(carrierCooldownRemainingMs)}');
     expect(source).toContain("const [carrierRetryAt, setCarrierRetryAt] = useState<number | null>(null)");
     expect(source).toContain("if (result.mode === \"saved_configuration\") setCarrierRetryAt(result.carrierRetryAt ?? null)");
     expect(source).toContain("aria-busy={simulate.isPending}");
@@ -56,7 +56,7 @@ describe("Operations Freight Test Lab UI", () => {
     expect(source).toContain("no longer match the current catalog and were not tested");
     expect(source).toContain("has no Shipping Origin ZIP. This test uses the Operations origin only");
     expect(source).toContain("Add Shipping Origin ZIP");
-    expect(source).toContain("Add {group.missingOriginStyle.distributorName} Shipping Origin ZIP");
+    expect(source).toContain('{tx("Add")} {group.missingOriginStyle.distributorName} {tx("Shipping Origin ZIP")}');
     expect(source).toContain("adminUpdateDoorStyle.useMutation");
     expect(source).toContain("Save Shipping Origin ZIP");
   });

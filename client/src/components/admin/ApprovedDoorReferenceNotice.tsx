@@ -6,6 +6,8 @@ import {
 } from "@/lib/approvedDoorReference";
 import { DoorStyleEditButton } from "@/components/design/DoorStyleEditButton";
 import { doorStyleEditUrl } from "@/lib/doorStyleEditLink";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * Door approval state.
@@ -45,6 +47,7 @@ export function ApprovedDoorReferenceNotice({
   styleName?: string | null;
   returnTo?: string | null;
 }) {
+  const { tx } = useAdminCopy();
   const audit = featuredImagesAudit({
     approvedReferenceImageUrl,
     doorSampleImageUrl,
@@ -70,13 +73,13 @@ export function ApprovedDoorReferenceNotice({
             returnTo={returnTo}
             hrefFor={doorStyleEditUrl}
             variant="badge"
-            label="Edit"
+            label={tx("Edit")}
             testId="no-approved-source-edit"
           />
         </span>
       )}
       {approved && approvedByName?.trim() ? (
-        <p className="text-xs text-muted-foreground">Approved by {approvedByName.trim()}</p>
+        <p className="text-xs text-muted-foreground">{tx("Approved by")} {approvedByName.trim()}</p>
       ) : null}
       {audit.failures.map((failure) => (
         <p
@@ -85,7 +88,7 @@ export function ApprovedDoorReferenceNotice({
           data-testid={`featured-mismatch-${failure.image}`}
         >
           <span>
-            {failure.image === "door" ? "Door" : "Drawer"}: {failure.reason}
+            {failure.image === "door" ? tx("Door") : tx("Drawer")}: {failure.reason}
           </span>
           {/* The warning and the fix, together. */}
           <DoorStyleEditButton
@@ -96,14 +99,14 @@ export function ApprovedDoorReferenceNotice({
             returnTo={returnTo}
             hrefFor={doorStyleEditUrl}
             variant="badge"
-            label="Edit"
+            label={tx("Edit")}
             testId={`featured-mismatch-${failure.image}-edit`}
           />
         </p>
       ))}
       {hasProblem && !isAdmin && (
         <p className="text-[11px] text-muted-foreground">
-          An administrator can approve this door or correct its color and style.
+          {tx("An administrator can approve this door or correct its color and style.")}
         </p>
       )}
     </div>

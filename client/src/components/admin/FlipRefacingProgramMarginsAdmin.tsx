@@ -13,6 +13,8 @@ import {
   type FlipPhase3PricingConfig,
 } from "@/lib/flipPhase3Quote";
 import type { FlipRefaceMaterial } from "@shared/flipPricingConfig";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const missingPricingMutation = {
   mutateAsync: async () => {
@@ -71,6 +73,7 @@ function materialsFromForms(
 }
 
 export default function FlipRefacingProgramMarginsAdmin() {
+  const { tx } = useAdminCopy();
   const initial = readFlipPhase3PricingConfig();
   const [form, setForm] = useState<RefaceForm>(() => formFromConfig(initial));
   const [materialForms, setMaterialForms] = useState<MaterialRateForm[]>(() => materialFormsFromConfig(initial));
@@ -96,25 +99,25 @@ export default function FlipRefacingProgramMarginsAdmin() {
     setMaterialForms(materialFormsFromConfig(next));
     try {
       await savePricing.mutateAsync(next);
-      toast.success("Refacing Program margin, supplier, and Innovation (Eagle) rates saved");
+      toast.success(tx("Refacing Program margin, supplier, and Innovation (Eagle) rates saved"));
     } catch {
-      toast.success("Refacing Program margin, supplier, and Innovation (Eagle) rates saved on this device");
+      toast.success(tx("Refacing Program margin, supplier, and Innovation (Eagle) rates saved on this device"));
     }
   }
 
   return (
     <Card data-testid="admin-reface-program-margins">
       <CardHeader>
-        <CardTitle>Refacing Program (Flip My Kitchen)</CardTitle>
+        <CardTitle>{tx("Refacing Program (Flip My Kitchen)")}</CardTitle>
         <CardDescription>
-          Reface estimates use this gross margin and supplier.
+          {tx("Reface estimates use this gross margin and supplier.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="admin-reface-margin" className="text-xs uppercase tracking-wide text-muted-foreground">
-              Reface Margin (%)
+              {tx("Reface Margin (%)")}
             </Label>
             <div className="relative mt-1 max-w-[180px]">
               <Input
@@ -135,11 +138,11 @@ export default function FlipRefacingProgramMarginsAdmin() {
               />
               <Percent className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">Default 20%. This is Tom&apos;s Reface margin, not the New Kitchen markup.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{tx("Default 20%. This is Tom's Reface margin, not the New Kitchen markup.")}</p>
           </div>
           <div>
             <Label htmlFor="admin-reface-supplier" className="text-xs uppercase tracking-wide text-muted-foreground">
-              Reface Supplier Name
+              {tx("Reface Supplier Name")}
             </Label>
             <Input
               id="admin-reface-supplier"
@@ -153,27 +156,27 @@ export default function FlipRefacingProgramMarginsAdmin() {
                 if (refaceSupplierName.trim()) persistLocal({ refaceSupplierName });
               }}
             />
-            <p className="mt-1 text-xs text-muted-foreground">Default {FLIP_DEFAULT_REFACE_SUPPLIER_NAME}. Admin can edit this name.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{tx("Default")} {FLIP_DEFAULT_REFACE_SUPPLIER_NAME}{tx(". Admin can edit this name.")}</p>
           </div>
         </div>
 
         <div className="space-y-2" data-testid="admin-reface-material-rates">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Innovation (Eagle) door materials
+              {tx("Innovation (Eagle) door materials")}
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Rates are editable planning benchmarks (1 sq ft min per piece) until Brad&apos;s official price sheet is entered.
+              {tx("Rates are editable planning benchmarks (1 sq ft min per piece) until Brad's official price sheet is entered.")}
             </p>
           </div>
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full min-w-[36rem] text-left text-xs">
               <thead className="bg-muted/40 text-[11px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-2 py-2 font-semibold">Species</th>
-                  <th className="px-2 py-2 font-semibold">Door $/sq ft</th>
-                  <th className="px-2 py-2 font-semibold">Drawer $/sq ft</th>
-                  <th className="px-2 py-2 font-semibold">End Panel $/sq ft</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Species")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Door $/sq ft")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("Drawer $/sq ft")}</th>
+                  <th className="px-2 py-2 font-semibold">{tx("End Panel $/sq ft")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,7 +236,7 @@ export default function FlipRefacingProgramMarginsAdmin() {
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-muted-foreground">{materialForms.length} Innovation (Eagle) species loaded.</p>
+          <p className="text-[11px] text-muted-foreground">{materialForms.length} {tx("Innovation (Eagle) species loaded.")}</p>
         </div>
 
         <Button
@@ -244,7 +247,7 @@ export default function FlipRefacingProgramMarginsAdmin() {
           data-testid="admin-reface-program-save"
         >
           <Save className="h-4 w-4" />
-          {savePricing.isPending ? "Saving…" : "Save Refacing Program"}
+          {savePricing.isPending ? tx("Saving…") : tx("Save Refacing Program")}
         </Button>
       </CardContent>
     </Card>

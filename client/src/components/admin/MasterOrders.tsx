@@ -37,6 +37,8 @@ import {
 import { downloadMasterOrdersCsv } from "@/lib/masterOrdersCsv";
 import { formatCentralDate } from "@/lib/orderStatusActor";
 import type { AdminOrderRow } from "@/lib/adminOrderRow";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const ALL = "__all__";
 
@@ -140,6 +142,7 @@ function SortableHead({
  * is only reachable inside the admin panel.
  */
 export default function MasterOrders() {
+  const { tx } = useAdminCopy();
   const [, navigate] = useLocation();
   const { data, isLoading, error } = trpc.orders.adminListWithPoSkus.useQuery(undefined, {
     refetchInterval: 30000,
@@ -196,7 +199,7 @@ export default function MasterOrders() {
   if (error) {
     return (
       <Card className="p-6" data-testid="master-orders-error">
-        <p className="text-sm text-destructive">The order list could not be loaded: {error.message}</p>
+        <p className="text-sm text-destructive">{tx("The order list could not be loaded:")} {error.message}</p>
       </Card>
     );
   }
@@ -205,13 +208,13 @@ export default function MasterOrders() {
     <div className="space-y-4" data-testid="master-orders">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Master Orders</h2>
+          <h2 className="text-lg font-semibold">{tx("Master Orders")}</h2>
           <p className="text-sm text-muted-foreground">
-            Every order across all affiliates, dealers and distributors. Times are Central. Cost and margin are admin-only.
+            {tx("Every order across all affiliates, dealers and distributors. Times are Central. Cost and margin are admin-only.")}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <p className="text-xs text-muted-foreground" data-testid="master-orders-total">{rows.length} orders</p>
+          <p className="text-xs text-muted-foreground" data-testid="master-orders-total">{rows.length} {tx("orders")}</p>
           <Button
             type="button"
             variant="outline"
@@ -222,7 +225,7 @@ export default function MasterOrders() {
             data-testid="master-orders-export"
           >
             <Download className="h-3.5 w-3.5" />
-            Export CSV
+            {tx("Export CSV")}
           </Button>
         </div>
       </div>
@@ -254,57 +257,57 @@ export default function MasterOrders() {
       {/* Filters */}
       <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-7">
         <div className="space-y-1 lg:col-span-2">
-          <Label htmlFor="master-search" className="text-xs">Search</Label>
+          <Label htmlFor="master-search" className="text-xs">{tx("Search")}</Label>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               id="master-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Order #, customer, affiliate, dealer"
+              placeholder={tx("Order #, customer, affiliate, dealer")}
               className="pl-8"
               data-testid="master-orders-search"
             />
           </div>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="master-affiliate" className="text-xs">Affiliate</Label>
+          <Label htmlFor="master-affiliate" className="text-xs">{tx("Affiliate")}</Label>
           <Select value={affiliate} onValueChange={setAffiliate}>
             <SelectTrigger id="master-affiliate" data-testid="master-orders-affiliate">
-              <SelectValue placeholder="All affiliates" />
+              <SelectValue placeholder={tx("All affiliates")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All affiliates</SelectItem>
+              <SelectItem value={ALL}>{tx("All affiliates")}</SelectItem>
               {affiliates.map((name) => (
                 <SelectItem key={name} value={name}>
-                  {name === DIRECT_ONLY_AFFILIATE ? "Direct (no affiliate)" : name}
+                  {name === DIRECT_ONLY_AFFILIATE ? tx("Direct (no affiliate)") : name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="master-distributor" className="text-xs">Distributor</Label>
+          <Label htmlFor="master-distributor" className="text-xs">{tx("Distributor")}</Label>
           <Select value={distributor} onValueChange={setDistributor}>
             <SelectTrigger id="master-distributor" data-testid="master-orders-distributor">
-              <SelectValue placeholder="All distributors" />
+              <SelectValue placeholder={tx("All distributors")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>All distributors</SelectItem>
+              <SelectItem value={ALL}>{tx("All distributors")}</SelectItem>
               {distributors.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="master-from" className="text-xs">Ordered from</Label>
+          <Label htmlFor="master-from" className="text-xs">{tx("Ordered from")}</Label>
           <Input id="master-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} data-testid="master-orders-from" />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="master-to" className="text-xs">Ordered to</Label>
+          <Label htmlFor="master-to" className="text-xs">{tx("Ordered to")}</Label>
           <Input id="master-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} data-testid="master-orders-to" />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="master-stuck" className="text-xs">Stuck (days)</Label>
+          <Label htmlFor="master-stuck" className="text-xs">{tx("Stuck (days)")}</Label>
           <Input
             id="master-stuck"
             type="number"
@@ -312,7 +315,7 @@ export default function MasterOrders() {
             inputMode="numeric"
             value={stuck}
             onChange={(event) => setStuck(event.target.value)}
-            placeholder="Any"
+            placeholder={tx("Any")}
             data-testid="master-orders-stuck"
           />
         </div>
@@ -322,9 +325,9 @@ export default function MasterOrders() {
         {bucket !== "all" && (
           <Badge variant="secondary" data-testid="master-orders-active-bucket">{ORDER_STATUS_BUCKET_LABELS[bucket]}</Badge>
         )}
-        {stuckDays > 0 && <Badge variant="outline" data-testid="master-orders-active-stuck">No step in {stuckDays}+ days</Badge>}
+        {stuckDays > 0 && <Badge variant="outline" data-testid="master-orders-active-stuck">{tx("No step in")} {stuckDays}{tx("+ days")}</Badge>}
         <span className="text-muted-foreground" data-testid="master-orders-visible-count">
-          {paged.total === 0 ? "No orders" : `${paged.from}–${paged.to} of ${paged.total}`}
+          {paged.total === 0 ? tx("No orders") : tx("{0}–{1} of {2}", { "0": paged.from, "1": paged.to, "2": paged.total })}
         </span>
         {hasFilters && (
           <Button
@@ -335,7 +338,7 @@ export default function MasterOrders() {
             onClick={() => { setBucket("all"); setDistributor(ALL); setAffiliate(ALL); setFrom(""); setTo(""); setStuck(""); setSearch(""); }}
             data-testid="master-orders-clear"
           >
-            Clear filters
+            {tx("Clear filters")}
           </Button>
         )}
       </div>
@@ -363,7 +366,7 @@ export default function MasterOrders() {
                   {row.orderNumber}
                   {stuckDays > 0 && isOrderStuck(row, stuckDays) && (
                     <Badge variant="outline" className="ml-2 border-amber-300 text-amber-700" data-testid={`master-orders-stuck-${row.id}`}>
-                      {orderStatusAgeDays(row)}d
+                      {orderStatusAgeDays(row)}{tx("d")}
                     </Badge>
                   )}
                 </TableCell>
@@ -399,7 +402,7 @@ export default function MasterOrders() {
             {paged.rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={COLUMNS.length} className="py-8 text-center text-sm text-muted-foreground" data-testid="master-orders-empty">
-                  No orders match these filters.
+                  {tx("No orders match these filters.")}
                 </TableCell>
               </TableRow>
             )}
@@ -410,7 +413,7 @@ export default function MasterOrders() {
       {/* Paging */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground" data-testid="master-orders-page-label">
-          Page {paged.page} of {paged.pageCount} · {MASTER_ORDERS_PAGE_SIZE} per page
+          {tx("Page")} {paged.page} {tx("of")} {paged.pageCount} · {MASTER_ORDERS_PAGE_SIZE} {tx("per page")}
         </p>
         <div className="flex items-center gap-1">
           <Button
@@ -422,7 +425,7 @@ export default function MasterOrders() {
             data-testid="master-orders-prev"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-            Previous
+            {tx("Previous")}
           </Button>
           <Button
             type="button"
@@ -432,17 +435,15 @@ export default function MasterOrders() {
             disabled={paged.page >= paged.pageCount}
             data-testid="master-orders-next"
           >
-            Next
+            {tx("Next")}
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
 
       <p className="text-xs text-muted-foreground">
-        A green dot means the step is done and shows when and by whom. "Stuck" counts orders with no new step for that many days since
-        their last one; signed orders are never counted as stuck. Rows fall into one tile each:
-        {" "}{ORDER_STATUS_BUCKETS.map((key) => `${counts[key]} ${ORDER_STATUS_BUCKET_LABELS[key].toLowerCase()}`).join(", ")}.
-        An order with no affiliate source shows "—" rather than a guess.
+        {tx("A green dot means the step is done and shows when and by whom. \"Stuck\" counts orders with no new step for that many days since\n        their last one; signed orders are never counted as stuck. Rows fall into one tile each:")}
+        {" "}{ORDER_STATUS_BUCKETS.map((key) => `${counts[key]} ${ORDER_STATUS_BUCKET_LABELS[key].toLowerCase()}`).join(", ")}{tx(".\n        An order with no affiliate source shows \"—\" rather than a guess.")}
       </p>
     </div>
   );

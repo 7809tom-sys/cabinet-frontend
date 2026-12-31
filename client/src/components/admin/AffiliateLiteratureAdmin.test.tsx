@@ -103,6 +103,7 @@ vi.mock("@/lib/trpc", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import AffiliateLiteratureAdmin from "./AffiliateLiteratureAdmin";
+import { setAdminRuntimeLang } from "@/lib/i18n/adminLang";
 
 beforeEach(() => {
   state.rows = [
@@ -176,7 +177,10 @@ beforeEach(() => {
   state.refresh = [];
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  setAdminRuntimeLang("en");
+});
 
 describe("admin literature page: Affiliate library checkbox", () => {
   it("shows a checkbox on every PDF, internal ones included", () => {
@@ -300,5 +304,16 @@ describe("admin literature page: Affiliate library checkbox", () => {
     // The row url is a private-bucket path and the storage proxy refuses it.
     expect(opened.some((url) => url.includes("/manus-storage/library-documents/"))).toBe(false);
     openSpy.mockRestore();
+  });
+
+  it("renders the literature library chrome in Chinese when the site language is Chinese", () => {
+    setAdminRuntimeLang("zh");
+    render(<AffiliateLiteratureAdmin />);
+    expect(screen.getByText("资料库")).toBeTruthy();
+    expect(screen.getByText("添加资料")).toBeTruthy();
+    expect(screen.getByText("标题")).toBeTruthy();
+    expect(screen.getByText("加入资料库")).toBeTruthy();
+    expect(screen.queryByText("Literature Library")).toBeNull();
+    expect(screen.getByText("Website Improvement Proposal — Lessons from Marazzi USA")).toBeTruthy();
   });
 });

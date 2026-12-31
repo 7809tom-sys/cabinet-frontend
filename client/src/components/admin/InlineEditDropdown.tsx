@@ -21,6 +21,8 @@ import { useState, useRef, useEffect } from "react";
 import { Pencil, Check, X, Search, Loader2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface Option {
   value: string;
@@ -50,6 +52,7 @@ export function InlineEditDropdown({
   allowCustom = false,
   placeholder = "Search...",
 }: InlineEditDropdownProps) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [editing, setEditing] = useState(false);
@@ -104,7 +107,7 @@ export function InlineEditDropdown({
       {editing ? (
         <span className="inline-block">
           <div className="absolute left-0 top-full mt-1 z-50 w-64 rounded-lg border border-border bg-white shadow-xl p-2 space-y-1.5">
-            <p className="text-xs font-semibold text-gray-700 px-1">{label ? `Select ${label}` : "Select value"}</p>
+            <p className="text-xs font-semibold text-gray-700 px-1">{label ? tx("Select {0}", { "0": label }) : tx("Select value")}</p>
             {/* Search */}
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-gray-400" />
@@ -121,7 +124,7 @@ export function InlineEditDropdown({
             {/* Options list */}
             <div className="max-h-40 overflow-y-auto space-y-0.5">
               {filtered.length === 0 ? (
-                <p className="text-xs text-gray-400 text-center py-2">No options found</p>
+                <p className="text-xs text-gray-400 text-center py-2">{tx("No options found")}</p>
               ) : (
                 filtered.map((o) => (
                   <button
@@ -137,7 +140,7 @@ export function InlineEditDropdown({
                   >
                     {saving && o.value === value ? (
                       <span className="flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" /> Saving...
+                        <Loader2 className="h-3 w-3 animate-spin" /> {tx("Saving...")}
                       </span>
                     ) : (
                       o.label
@@ -153,7 +156,7 @@ export function InlineEditDropdown({
                 disabled={saving}
                 className="w-full text-left rounded px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 border-t border-gray-100 mt-1 pt-1.5"
               >
-                Use &ldquo;{search}&rdquo;
+                {tx("Use &ldquo;")}{search}{tx("&rdquo;")}
               </button>
             )}
             {/* Cancel */}
@@ -162,7 +165,7 @@ export function InlineEditDropdown({
                 onClick={() => { setEditing(false); setSearch(""); }}
                 className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 px-1"
               >
-                <X size={10} /> Cancel
+                <X size={10} /> {tx("Cancel")}
               </button>
             </div>
           </div>
@@ -174,7 +177,7 @@ export function InlineEditDropdown({
           <button
             onClick={() => { setSearch(""); setEditing(true); }}
             className="opacity-0 group-hover:opacity-100 transition-opacity z-50 rounded bg-blue-600 p-0.5 text-white shadow-md hover:bg-blue-700 shrink-0 ml-0.5"
-            title={label ? `Edit ${label}` : "Edit"}
+            title={label ? tx("Edit {0}", { "0": label }) : tx("Edit")}
           >
             <Pencil size={10} />
           </button>

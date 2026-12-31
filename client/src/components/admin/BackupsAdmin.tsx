@@ -3,10 +3,13 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { BackupsPanel, type BackupSettingsView, type BackupSummaryView } from "./BackupsPanel";
 import type { BackupRunRow } from "./backupsFormat";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const PAGE_SIZE = 25;
 
 export default function BackupsAdmin() {
+  const { tx } = useAdminCopy();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const utils = trpc.useUtils();
@@ -18,11 +21,11 @@ export default function BackupsAdmin() {
   const summaryQuery = trpc.backups.summary.useQuery(undefined, { refetchInterval: 60_000 });
   const save = trpc.backups.updateSettings.useMutation({
     onSuccess: async (result) => {
-      if ((result as { needsDatabaseUpdate?: boolean }).needsDatabaseUpdate) toast.error("The backup tables are not in the database yet.");
-      else toast.success("Backup schedule saved.");
+      if ((result as { needsDatabaseUpdate?: boolean }).needsDatabaseUpdate) toast.error(tx("The backup tables are not in the database yet."));
+      else toast.success(tx("Backup schedule saved."));
       await Promise.all([utils.backups.getSettings.invalidate(), utils.backups.summary.invalidate()]);
     },
-    onError: (e) => toast.error("Could not save the schedule", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not save the schedule"), { description: e.message }),
   });
 
   const runs = runsQuery.data as { needsDatabaseUpdate?: boolean; message?: string; rows?: BackupRunRow[]; total?: number } | undefined;

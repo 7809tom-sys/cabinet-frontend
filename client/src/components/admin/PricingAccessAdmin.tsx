@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Eye, EyeOff, Users, ShieldCheck, Store, Lock } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type PricingVisibility = "public" | "logged_in" | "dealer" | "admin" | "hidden";
 
@@ -59,11 +61,12 @@ const OPTIONS: {
 ];
 
 export function PricingAccessAdmin() {
+  const { tx } = useAdminCopy();
   const { data: settings, isLoading, refetch } = trpc.siteSettings.getPublicSettings.useQuery();
   const updateMutation = trpc.siteSettings.updateSettings.useMutation({
     onSuccess: () => {
       refetch();
-      toast.success("Pricing visibility updated");
+      toast.success(tx("Pricing visibility updated"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -82,7 +85,7 @@ export function PricingAccessAdmin() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
-        Loading settings…
+        {tx("Loading settings…")}
       </div>
     );
   }
@@ -90,10 +93,9 @@ export function PricingAccessAdmin() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h2 className="text-xl font-semibold">Pricing Visibility</h2>
+        <h2 className="text-xl font-semibold">{tx("Pricing Visibility")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Control who can see product pricing on the storefront. This applies to all cabinet product
-          pages, the catalog, and the Kitchen Designer.
+          {tx("Control who can see product pricing on the storefront. This applies to all cabinet product\n          pages, the catalog, and the Kitchen Designer.")}
         </p>
       </div>
 
@@ -122,7 +124,7 @@ export function PricingAccessAdmin() {
                     </Badge>
                     {isSaved && (
                       <Badge variant="outline" className="text-xs border-green-500 text-green-600">
-                        Current
+                        {tx("Current")}
                       </Badge>
                     )}
                   </div>
@@ -152,19 +154,19 @@ export function PricingAccessAdmin() {
             disabled={updateMutation.isPending}
             className="min-w-[120px]"
           >
-            {updateMutation.isPending ? "Saving…" : "Save Changes"}
+            {updateMutation.isPending ? tx("Saving…") : tx("Save Changes")}
           </Button>
           <Button
             variant="ghost"
             onClick={() => setSelected(null)}
             disabled={updateMutation.isPending}
           >
-            Cancel
+            {tx("Cancel")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            Changing from{" "}
+            {tx("Changing from")}{" "}
             <strong>{OPTIONS.find((o) => o.value === settings?.pricingVisibility)?.label}</strong>{" "}
-            to <strong>{OPTIONS.find((o) => o.value === selected)?.label}</strong>
+            {tx("to")} <strong>{OPTIONS.find((o) => o.value === selected)?.label}</strong>
           </span>
         </div>
       )}
@@ -172,13 +174,12 @@ export function PricingAccessAdmin() {
       <Card className="bg-muted/40">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-2">
-            <Lock className="h-4 w-4" /> Admin always sees pricing
+            <Lock className="h-4 w-4" /> {tx("Admin always sees pricing")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <CardDescription className="text-xs">
-            Regardless of this setting, you (the admin) will always see all pricing tiers including
-            wholesale cost and margin data when logged in.
+            {tx("Regardless of this setting, you (the admin) will always see all pricing tiers including\n            wholesale cost and margin data when logged in.")}
           </CardDescription>
         </CardContent>
       </Card>

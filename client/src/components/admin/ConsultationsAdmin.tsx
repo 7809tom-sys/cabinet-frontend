@@ -26,6 +26,8 @@ import {
   X,
   CheckCircle2,
 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const MODE_ICON: Record<string, React.ReactNode> = {
   video: <Video className="h-3.5 w-3.5" />,
@@ -55,6 +57,7 @@ function statusVariant(s: string): "default" | "secondary" | "destructive" | "ou
 }
 
 function AvailabilityManager() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: slots, isLoading } = trpc.consultations.myAvailability.useQuery();
   const [start, setStart] = useState("");
@@ -66,7 +69,7 @@ function AvailabilityManager() {
       utils.consultations.myAvailability.invalidate();
       utils.consultations.openSlots.invalidate();
       setStart("");
-      toast.success("Slot added");
+      toast.success(tx("Slot added"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -74,7 +77,7 @@ function AvailabilityManager() {
     onSuccess: () => {
       utils.consultations.myAvailability.invalidate();
       utils.consultations.openSlots.invalidate();
-      toast.success("Slot removed");
+      toast.success(tx("Slot removed"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -87,12 +90,12 @@ function AvailabilityManager() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">My availability</CardTitle>
+        <CardTitle className="text-base">{tx("My availability")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <Label className="text-xs">Start time</Label>
+            <Label className="text-xs">{tx("Start time")}</Label>
             <Input
               type="datetime-local"
               value={start}
@@ -101,29 +104,29 @@ function AvailabilityManager() {
             />
           </div>
           <div>
-            <Label className="text-xs">Duration</Label>
+            <Label className="text-xs">{tx("Duration")}</Label>
             <Select value={durationMin} onValueChange={setDurationMin}>
               <SelectTrigger className="w-28">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="30">30 min</SelectItem>
-                <SelectItem value="45">45 min</SelectItem>
-                <SelectItem value="60">60 min</SelectItem>
-                <SelectItem value="90">90 min</SelectItem>
+                <SelectItem value="30">{tx("30 min")}</SelectItem>
+                <SelectItem value="45">{tx("45 min")}</SelectItem>
+                <SelectItem value="60">{tx("60 min")}</SelectItem>
+                <SelectItem value="90">{tx("90 min")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label className="text-xs">Mode</Label>
+            <Label className="text-xs">{tx("Mode")}</Label>
             <Select value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
               <SelectTrigger className="w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="video">Video call</SelectItem>
-                <SelectItem value="phone">Phone call</SelectItem>
-                <SelectItem value="in_person">In person</SelectItem>
+                <SelectItem value="video">{tx("Video call")}</SelectItem>
+                <SelectItem value="phone">{tx("Phone call")}</SelectItem>
+                <SelectItem value="in_person">{tx("In person")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -132,8 +135,8 @@ function AvailabilityManager() {
             disabled={!start || addSlot.isPending}
             onClick={() => {
               const startMs = localToEpoch(start);
-              if (Number.isNaN(startMs)) return toast.error("Pick a valid start time");
-              if (startMs <= Date.now()) return toast.error("Pick a future time");
+              if (Number.isNaN(startMs)) return toast.error(tx("Pick a valid start time"));
+              if (startMs <= Date.now()) return toast.error(tx("Pick a future time"));
               addSlot.mutate({
                 startAt: startMs,
                 endAt: startMs + Number(durationMin) * 60_000,
@@ -141,7 +144,7 @@ function AvailabilityManager() {
               });
             }}
           >
-            <CalendarPlus className="h-4 w-4" /> Add slot
+            <CalendarPlus className="h-4 w-4" /> {tx("Add slot")}
           </Button>
         </div>
 
@@ -151,7 +154,7 @@ function AvailabilityManager() {
           </div>
         ) : upcoming.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No upcoming open slots. Add a few times above so customers can book you.
+            {tx("No upcoming open slots. Add a few times above so customers can book you.")}
           </p>
         ) : (
           <div className="flex flex-wrap gap-2">
@@ -168,7 +171,7 @@ function AvailabilityManager() {
                 {s.status === "open" && (
                   <button
                     className="text-muted-foreground hover:text-destructive"
-                    title="Remove slot"
+                    title={tx("Remove slot")}
                     onClick={() => removeSlot.mutate({ id: s.id })}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -192,6 +195,7 @@ function ShareControls({
   shareToken: string | null;
   meetingUrl: string | null;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [copied, setCopied] = useState(false);
   const [meeting, setMeeting] = useState(meetingUrl ?? "");
@@ -199,7 +203,7 @@ function ShareControls({
   const update = trpc.consultations.updateMeeting.useMutation({
     onSuccess: () => {
       utils.consultations.myConsultations.invalidate();
-      toast.success("Saved");
+      toast.success(tx("Saved"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -214,7 +218,7 @@ function ShareControls({
         <Input
           value={meeting}
           onChange={(e) => setMeeting(e.target.value)}
-          placeholder="Paste Google Meet / Zoom / phone link (for voice)"
+          placeholder={tx("Paste Google Meet / Zoom / phone link (for voice)")}
           className="flex-1 min-w-[220px] bg-background"
         />
         <Button
@@ -223,7 +227,7 @@ function ShareControls({
           disabled={update.isPending}
           onClick={() => update.mutate({ id: consultationId, meetingUrl: meeting, ensureShare: true })}
         >
-          Save
+          {tx("Save")}
         </Button>
       </div>
 
@@ -242,7 +246,7 @@ function ShareControls({
             }}
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copied" : "Copy share link"}
+            {copied ? tx("Copied") : tx("Copy share link")}
           </Button>
         </div>
       ) : (
@@ -253,18 +257,18 @@ function ShareControls({
           disabled={update.isPending}
           onClick={() => update.mutate({ id: consultationId, ensureShare: true })}
         >
-          <Link2 className="h-3.5 w-3.5" /> Create customer share link
+          <Link2 className="h-3.5 w-3.5" /> {tx("Create customer share link")}
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        The share link lets the customer watch the attached design update live (view-only). Use the
-        meeting link above for voice/video.
+        {tx("The share link lets the customer watch the attached design update live (view-only). Use the\n        meeting link above for voice/video.")}
       </p>
     </div>
   );
 }
 
 function ConsultationsList() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: list, isLoading } = trpc.consultations.myConsultations.useQuery({ status: "all" });
 
@@ -272,7 +276,7 @@ function ConsultationsList() {
     onSuccess: () => {
       utils.consultations.myConsultations.invalidate();
       utils.consultations.myAvailability.invalidate();
-      toast.success("Updated");
+      toast.success(tx("Updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -288,7 +292,7 @@ function ConsultationsList() {
   if (!list || list.length === 0) {
     return (
       <div className="text-center py-10 text-muted-foreground text-sm">
-        No consultations booked yet. Add availability above and they'll appear here once customers book.
+        {tx("No consultations booked yet. Add availability above and they'll appear here once customers book.")}
       </div>
     );
   }
@@ -311,7 +315,7 @@ function ConsultationsList() {
                   <span>{fmt(c.startAt)}</span>
                   <span>{c.customerEmail}</span>
                   {c.customerPhone && <span>{c.customerPhone}</span>}
-                  {c.designName && <span>Design: {c.designName}</span>}
+                  {c.designName && <span>{tx("Design:")} {c.designName}</span>}
                 </div>
                 {c.topic && <p className="text-sm">{c.topic}</p>}
               </div>
@@ -323,7 +327,7 @@ function ConsultationsList() {
                     disabled={setStatus.isPending}
                     onClick={() => setStatus.mutate({ id: c.id, status: "confirmed" })}
                   >
-                    <Check className="h-3.5 w-3.5" /> Confirm
+                    <Check className="h-3.5 w-3.5" /> {tx("Confirm")}
                   </Button>
                 )}
                 {c.status !== "completed" && c.status !== "cancelled" && (
@@ -334,7 +338,7 @@ function ConsultationsList() {
                     disabled={setStatus.isPending}
                     onClick={() => setStatus.mutate({ id: c.id, status: "completed" })}
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Complete
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {tx("Complete")}
                   </Button>
                 )}
                 {c.status !== "cancelled" && (
@@ -345,7 +349,7 @@ function ConsultationsList() {
                     disabled={setStatus.isPending}
                     onClick={() => setStatus.mutate({ id: c.id, status: "cancelled" })}
                   >
-                    <X className="h-3.5 w-3.5" /> Cancel
+                    <X className="h-3.5 w-3.5" /> {tx("Cancel")}
                   </Button>
                 )}
               </div>

@@ -26,7 +26,7 @@ describe("BulkDimensionsAdmin parcel eligibility", () => {
   });
 
   it("shows the accepted carrier set for a verified eligible carton", () => {
-    expect(source).toContain("Parcel: {parcelEligibility.eligibleCarriers");
+    expect(source).toContain('{tx("Parcel:")} {parcelEligibility.eligibleCarriers');
     expect(source).toContain("Carrier fit");
   });
 

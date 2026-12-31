@@ -11,7 +11,7 @@ describe("company sales forecast access", () => {
   it("gives designer and sales_rep the company forecast without the rest of admin", () => {
     expect(admin).toContain('const isDesigner = user.role === "designer"');
     expect(admin).toContain('const isSalesRep = user.role === "sales_rep"');
-    expect(admin).toContain('<TabsTrigger value="sales-forecast">Sales Forecast</TabsTrigger>');
+    expect(admin).toContain('<TabsTrigger value="sales-forecast">{tx("Sales Forecast")}</TabsTrigger>');
     expect(admin.split("<SalesForecastAdmin />").length - 1).toBe(2);
     expect(admin.indexOf("<AdminGroupedTabs />")).toBeGreaterThan(admin.indexOf("if (isDesigner)"));
     expect(nav).toContain('href="/admin?tab=sales-forecast"');

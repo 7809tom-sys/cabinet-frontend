@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Search, Save, History, ShieldCheck, X, BadgeCheck, CircleAlert, CalendarClock, ListFilter, ChevronUp, ChevronDown, Download } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // Only authorized source values are editable. The customer/trade tiers remain
 // visible below, but are calculated from the current source list/cost on save.
@@ -73,6 +75,7 @@ function dollarsOrBlank(v: string | null): string {
 // One editable SKU row. Tracks its own dirty draft so each row saves
 // independently and only changed fields are sent.
 function SkuRow({ sku, onSaved }: { sku: Sku; onSaved: () => void }) {
+  const { tx } = useAdminCopy();
   const initial: Record<PriceFieldKey, string> = {
     yourCost: dollarsOrBlank(sku.yourCost),
     listPrice: dollarsOrBlank(sku.listPrice),
@@ -120,11 +123,11 @@ function SkuRow({ sku, onSaved }: { sku: Sku; onSaved: () => void }) {
         <div className="text-xs text-muted-foreground">{lineLabel}</div>
         <div className="mt-1 flex flex-wrap gap-1">
           <Badge variant="outline" className="font-mono text-[10px]">{sku.platformSku}</Badge>
-          {!sku.isPublished && <Badge variant="secondary" className="text-[10px]">unpublished</Badge>}
-          {!sku.isAvailable && <Badge variant="destructive" className="text-[10px]">unavailable</Badge>}
+          {!sku.isPublished && <Badge variant="secondary" className="text-[10px]">{tx("unpublished")}</Badge>}
+          {!sku.isAvailable && <Badge variant="destructive" className="text-[10px]">{tx("unavailable")}</Badge>}
         </div>
         <p className="mt-1 max-w-[180px] text-[10px] leading-snug text-muted-foreground">
-          Wholesale, contractor, and homeowner prices are calculated from the source cost and saved markup rules.
+          {tx("Wholesale, contractor, and homeowner prices are calculated from the source cost and saved markup rules.")}
         </p>
       </TableCell>
       {SOURCE_FIELDS.map((f) => (
@@ -141,14 +144,14 @@ function SkuRow({ sku, onSaved }: { sku: Sku; onSaved: () => void }) {
       {CALCULATED_FIELDS.map((f) => (
         <TableCell key={f.key} className="align-top">
           <output className="block min-h-9 rounded-md border bg-muted/40 px-3 py-2 text-sm tabular-nums text-muted-foreground">
-            {initial[f.key] === "" ? "—" : `$${Number(initial[f.key]).toFixed(2)}`}
+            {initial[f.key] === "" ? "—" : tx("${0}", { "0": Number(initial[f.key]).toFixed(2) })}
           </output>
         </TableCell>
       ))}
       <TableCell className="align-top">
         <Button size="sm" disabled={!dirty || update.isPending} onClick={handleSave}>
           {update.isPending ? <Spinner className="size-4" /> : <Save className="size-4" />}
-          <span className="ml-1">Save</span>
+          <span className="ml-1">{tx("Save")}</span>
         </Button>
       </TableCell>
     </TableRow>
@@ -157,6 +160,7 @@ function SkuRow({ sku, onSaved }: { sku: Sku; onSaved: () => void }) {
 
 // Audit-trail drawer for a single cabinet number.
 function AuditTrail({ masterCode, onClose }: { masterCode: string; onClose: () => void }) {
+  const { tx } = useAdminCopy();
   const { data, isLoading } = trpc.pricing.adminCostHistory.useQuery(
     { masterCode, limit: 100 },
     { enabled: !!masterCode },
@@ -165,7 +169,7 @@ function AuditTrail({ masterCode, onClose }: { masterCode: string; onClose: () =
     <Card className="mt-4 border-dashed">
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
-          <History className="size-4" /> Change history — {masterCode}
+          <History className="size-4" /> {tx("Change history —")} {masterCode}
         </CardTitle>
         <Button variant="ghost" size="sm" onClick={onClose}><X className="size-4" /></Button>
       </CardHeader>
@@ -173,16 +177,16 @@ function AuditTrail({ masterCode, onClose }: { masterCode: string; onClose: () =
         {isLoading ? (
           <div className="flex justify-center py-6"><Spinner /></div>
         ) : !data || data.length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">No changes recorded yet.</p>
+          <p className="py-4 text-sm text-muted-foreground">{tx("No changes recorded yet.")}</p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Field</TableHead>
-                <TableHead>Old</TableHead>
-                <TableHead>New</TableHead>
-                <TableHead>By</TableHead>
+                <TableHead>{tx("When")}</TableHead>
+                <TableHead>{tx("Field")}</TableHead>
+                <TableHead>{tx("Old")}</TableHead>
+                <TableHead>{tx("New")}</TableHead>
+                <TableHead>{tx("By")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -219,6 +223,7 @@ function VerifyButton({
   verifiedByName?: string | null;
   onChanged: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const setVerified = trpc.pricing.adminSetPriceVerified.useMutation({
     onSuccess: (res) => {
       toast.success(res.verified ? "Marked price verified" : "Cleared verification");
@@ -232,10 +237,10 @@ function VerifyButton({
     return (
       <div className="flex flex-col items-end gap-1">
         <Badge className="bg-emerald-600 hover:bg-emerald-600">
-          <BadgeCheck className="mr-1 size-3.5" /> Price verified
+          <BadgeCheck className="mr-1 size-3.5" /> {tx("Price verified")}
         </Badge>
         <span className="text-[10px] text-muted-foreground">
-          {verifiedByName ? `by ${verifiedByName}` : ""}{when ? ` · ${when}` : ""}
+          {verifiedByName ? tx("by {0}", { "0": verifiedByName }) : ""}{when ? tx(" · {0}", { "0": when }) : ""}
         </span>
         <Button
           variant="ghost"
@@ -244,7 +249,7 @@ function VerifyButton({
           disabled={setVerified.isPending}
           onClick={() => setVerified.mutate({ cabinetId, verified: false })}
         >
-          {setVerified.isPending ? <Spinner className="size-3" /> : "Clear"}
+          {setVerified.isPending ? <Spinner className="size-3" /> : tx("Clear")}
         </Button>
       </div>
     );
@@ -253,7 +258,7 @@ function VerifyButton({
   return (
     <div className="flex flex-col items-end gap-1">
       <Badge variant="outline" className="border-amber-500 text-amber-700">
-        <CircleAlert className="mr-1 size-3.5" /> Not audited
+        <CircleAlert className="mr-1 size-3.5" /> {tx("Not audited")}
       </Badge>
       <Button
         size="sm"
@@ -262,7 +267,7 @@ function VerifyButton({
         onClick={() => setVerified.mutate({ cabinetId, verified: true })}
       >
         {setVerified.isPending ? <Spinner className="size-4" /> : <BadgeCheck className="size-4" />}
-        <span className="ml-1">Mark price verified</span>
+        <span className="ml-1">{tx("Mark price verified")}</span>
       </Button>
     </div>
   );
@@ -284,6 +289,7 @@ function CabinetCard({
   onChanged: () => void;
   defaultCollapsed?: boolean;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(!defaultCollapsed);
   return (
     <Card>
@@ -292,7 +298,7 @@ function CabinetCard({
           <CardTitle className="font-mono">{cab.masterCode}</CardTitle>
           <p className="text-sm text-muted-foreground">{cab.description}</p>
           <p className="text-xs text-muted-foreground">
-            {cab.category}{cab.subCategory ? ` · ${cab.subCategory}` : ""} · {cab.skus.length} SKU{cab.skus.length === 1 ? "" : "s"}
+            {cab.category}{cab.subCategory ? tx(" · {0}", { "0": cab.subCategory }) : ""} · {cab.skus.length} {tx("SKU")}{cab.skus.length === 1 ? "" : tx("s")}
           </p>
           {defaultCollapsed && (
             <Button
@@ -302,7 +308,7 @@ function CabinetCard({
               onClick={() => setOpen((o) => !o)}
             >
               {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-              <span className="ml-1">{open ? "Hide prices" : "Open / edit prices"}</span>
+              <span className="ml-1">{open ? tx("Hide prices") : tx("Open / edit prices")}</span>
             </Button>
           )}
         </div>
@@ -316,20 +322,20 @@ function CabinetCard({
           />
           <Button variant="outline" size="sm" className="bg-background" onClick={onToggleAudit}>
             <History className="size-4" />
-            <span className="ml-1">History</span>
+            <span className="ml-1">{tx("History")}</span>
           </Button>
         </div>
       </CardHeader>
       {open && (
       <CardContent>
         {cab.skus.length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">No SKUs mapped for this cabinet yet.</p>
+          <p className="py-4 text-sm text-muted-foreground">{tx("No SKUs mapped for this cabinet yet.")}</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="min-w-[180px]">Door style / line</TableHead>
+                  <TableHead className="min-w-[180px]">{tx("Door style / line")}</TableHead>
                   {SOURCE_FIELDS.map((f) => (
                     <TableHead key={f.key} className="min-w-[110px]">{f.label}</TableHead>
                   ))}
@@ -361,6 +367,7 @@ function CabinetCard({
 
 // ─── Today's picks: 4 unaudited items to check each day ──────────────────────
 function DailyPicks() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.pricing.adminDailyAuditPicks.useQuery({ count: 4 });
   const [auditFor, setAuditFor] = useState<string | null>(null);
@@ -378,14 +385,13 @@ function DailyPicks() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarClock className="size-5 text-emerald-600" />
-          Today&apos;s 4 to audit
+          {tx("Today's 4 to audit")}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          A fresh rotation of items that still need a price check — confirm these
-          against your distributor paperwork so the catalog stays accurate.
+          {tx("A fresh rotation of items that still need a price check — confirm these\n          against your distributor paperwork so the catalog stays accurate.")}
           {typeof data?.remaining === "number" && (
             <span className="ml-1 font-medium text-foreground">
-              {data.remaining} item{data.remaining === 1 ? "" : "s"} still unaudited.
+              {data.remaining} {tx("item")}{data.remaining === 1 ? "" : tx("s")} {tx("still unaudited.")}
             </span>
           )}
         </p>
@@ -395,7 +401,7 @@ function DailyPicks() {
           <div className="flex justify-center py-8"><Spinner /></div>
         ) : picks.length === 0 ? (
           <div className="flex items-center gap-2 rounded-md bg-emerald-50 px-4 py-6 text-sm text-emerald-800">
-            <BadgeCheck className="size-5" /> All items have been price-verified. Nothing to audit today.
+            <BadgeCheck className="size-5" /> {tx("All items have been price-verified. Nothing to audit today.")}
           </div>
         ) : (
           picks.map((cab) => (
@@ -416,6 +422,7 @@ function DailyPicks() {
 
 // ─── Missing approved customer prices: priority owner correction queue ────────
 function MissingCustomerPriceQueue() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.pricing.adminMissingCustomerPriceQueue.useQuery({ limit: 25 });
   const { data: exportData, isLoading: isExportLoading } = trpc.pricing.adminMissingCustomerPriceQueue.useQuery({ limit: 500 });
@@ -449,7 +456,7 @@ function MissingCustomerPriceQueue() {
     link.download = "old-guys-cabinetry-missing-customer-prices.csv";
     link.click();
     URL.revokeObjectURL(href);
-    toast.success(`Downloaded ${rows.length} quote-only SKU${rows.length === 1 ? "" : "s"} for price correction`);
+    toast.success(tx("Downloaded {0} quote-only SKU{1} for price correction", { "0": rows.length, "1": rows.length === 1 ? "" : "s" }));
   };
 
   const refetch = () => {
@@ -465,13 +472,13 @@ function MissingCustomerPriceQueue() {
         <div>
           <CardTitle className="flex items-center gap-2 text-amber-950">
             <CircleAlert className="size-5 text-amber-700" />
-            Published products needing customer pricing
+            {tx("Published products needing customer pricing")}
           </CardTitle>
         <p className="text-sm text-amber-900/80">
-          These products are visible but have no approved customer price source. They remain quote-only and cannot be added to cart until you enter an approved price.
+          {tx("These products are visible but have no approved customer price source. They remain quote-only and cannot be added to cart until you enter an approved price.")}
           {typeof data?.remaining === "number" && (
             <span className="ml-1 font-medium text-amber-950">
-              {data.remaining} cabinet{data.remaining === 1 ? "" : "s"} need attention.
+              {data.remaining} {tx("cabinet")}{data.remaining === 1 ? "" : tx("s")} {tx("need attention.")}
             </span>
           )}
         </p>
@@ -483,7 +490,7 @@ function MissingCustomerPriceQueue() {
           disabled={isExportLoading || !exportData}
         >
           {isExportLoading ? <Spinner className="size-4" /> : <Download className="size-4" />}
-          <span className="ml-1">Download correction CSV</span>
+          <span className="ml-1">{tx("Download correction CSV")}</span>
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -491,7 +498,7 @@ function MissingCustomerPriceQueue() {
           <div className="flex justify-center py-6"><Spinner /></div>
         ) : cabinets.length === 0 ? (
           <div className="flex items-center gap-2 rounded-md bg-emerald-50 px-4 py-5 text-sm text-emerald-800">
-            <BadgeCheck className="size-5" /> Every published product has a usable customer price source.
+            <BadgeCheck className="size-5" /> {tx("Every published product has a usable customer price source.")}
           </div>
         ) : (
           cabinets.map((cab) => (
@@ -512,6 +519,7 @@ function MissingCustomerPriceQueue() {
 
 // ─── Find by dropdown: Distributor → Door style → Item ───────────────────────
 function DropdownFinder() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [distId, setDistId] = useState<number | null>(null);
   const [styleId, setStyleId] = useState<number | null>(null);
@@ -581,19 +589,18 @@ function DropdownFinder() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ListFilter className="size-5 text-emerald-600" />
-            Find an item to audit
+            {tx("Find an item to audit")}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            No SKU needed. Pick the original <strong>distributor</strong>, then the
-            <strong> door style</strong>, then the <strong>item</strong> — its prices
-            load below, ready to compare against your price list and mark audited.
+            {tx("No SKU needed. Pick the original")} <strong>{tx("distributor")}</strong>{tx(", then the")}
+            <strong> {tx("door style")}</strong>{tx(", then the")} <strong>{tx("item")}</strong> {tx("— its prices\n            load below, ready to compare against your price list and mark audited.")}
           </p>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-3">
             {/* Distributor */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Distributor</label>
+              <label className="text-xs font-medium text-muted-foreground">{tx("Distributor")}</label>
               <Select
                 value={distId !== null ? String(distId) : undefined}
                 onValueChange={(v) => {
@@ -603,12 +610,12 @@ function DropdownFinder() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={distQuery.isLoading ? "Loading…" : "Select distributor"} />
+                  <SelectValue placeholder={distQuery.isLoading ? tx("Loading…") : tx("Select distributor")} />
                 </SelectTrigger>
                 <SelectContent>
                   {distributors.map((d) => (
                     <SelectItem key={d.id} value={String(d.id)}>
-                      {d.label} ({d.auditedCount}/{d.cabinetCount} audited)
+                      {d.label} ({d.auditedCount}/{d.cabinetCount} {tx("audited)")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -617,7 +624,7 @@ function DropdownFinder() {
 
             {/* Door style */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Door style</label>
+              <label className="text-xs font-medium text-muted-foreground">{tx("Door style")}</label>
               <Select
                 value={styleId !== null ? String(styleId) : undefined}
                 disabled={distId === null}
@@ -628,15 +635,15 @@ function DropdownFinder() {
               >
                 <SelectTrigger>
                   <SelectValue placeholder={
-                    distId === null ? "Pick a distributor first"
-                      : stylesQuery.isLoading ? "Loading…"
-                      : "Select door style"
+                    distId === null ? tx("Pick a distributor first")
+                      : stylesQuery.isLoading ? tx("Loading…")
+                      : tx("Select door style")
                   } />
                 </SelectTrigger>
                 <SelectContent>
                   {styles.map((s) => (
                     <SelectItem key={s.id} value={String(s.id)}>
-                      {s.label} · {s.itemCount} item{s.itemCount === 1 ? "" : "s"}
+                      {s.label} · {s.itemCount} {tx("item")}{s.itemCount === 1 ? "" : tx("s")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -645,7 +652,7 @@ function DropdownFinder() {
 
             {/* Item */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Item</label>
+              <label className="text-xs font-medium text-muted-foreground">{tx("Item")}</label>
               <Select
                 value={cabinetId !== null ? String(cabinetId) : undefined}
                 disabled={styleId === null}
@@ -656,9 +663,9 @@ function DropdownFinder() {
               >
                 <SelectTrigger>
                   <SelectValue placeholder={
-                    styleId === null ? "Pick a door style first"
-                      : itemsQuery.isLoading ? "Loading…"
-                      : "Select item"
+                    styleId === null ? tx("Pick a door style first")
+                      : itemsQuery.isLoading ? tx("Loading…")
+                      : tx("Select item")
                   } />
                 </SelectTrigger>
                 <SelectContent>
@@ -674,7 +681,7 @@ function DropdownFinder() {
           </div>
 
           {styleId !== null && !itemsQuery.isLoading && items.length === 0 && (
-            <p className="mt-3 text-sm text-muted-foreground">No items found for this door style.</p>
+            <p className="mt-3 text-sm text-muted-foreground">{tx("No items found for this door style.")}</p>
           )}
         </CardContent>
       </Card>
@@ -693,6 +700,7 @@ function DropdownFinder() {
 
 // ─── Search by code / queue number (the original path) ───────────────────────
 function SearchFinder() {
+  const { tx } = useAdminCopy();
   const [term, setTerm] = useState("");
   const [submitted, setSubmitted] = useState<string>("");
   const [auditFor, setAuditFor] = useState<string | null>(null);
@@ -706,7 +714,7 @@ function SearchFinder() {
   const doSearch = () => {
     const q = term.trim();
     if (!q) {
-      toast.error("Enter a queue number or model code to search");
+      toast.error(tx("Enter a queue number or model code to search"));
       return;
     }
     setSubmitted(q);
@@ -727,12 +735,12 @@ function SearchFinder() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="size-5 text-emerald-600" />
-            Search by code or queue number
+            {tx("Search by code or queue number")}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Look up an item by its <strong>queue number</strong> (e.g.
-            <code className="mx-1 rounded bg-muted px-1">#123</code>) or by its
-            <strong> model / cabinet code</strong> (e.g. B24, DB-24-3).
+            {tx("Look up an item by its")} <strong>{tx("queue number")}</strong> {tx("(e.g.")}
+            <code className="mx-1 rounded bg-muted px-1">#123</code>{tx(") or by its")}
+            <strong> {tx("model / cabinet code")}</strong> {tx("(e.g. B24, DB-24-3).")}
           </p>
         </CardHeader>
         <CardContent>
@@ -741,7 +749,7 @@ function SearchFinder() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
-                placeholder="Queue number (#123) or model code, e.g. B24, DB-24-3"
+                placeholder={tx("Queue number (#123) or model code, e.g. B24, DB-24-3")}
                 value={term}
                 onChange={(e) => setTerm(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") doSearch(); }}
@@ -749,7 +757,7 @@ function SearchFinder() {
             </div>
             <Button onClick={doSearch} disabled={isFetching}>
               {isFetching ? <Spinner className="size-4" /> : <Search className="size-4" />}
-              <span className="ml-1">Search</span>
+              <span className="ml-1">{tx("Search")}</span>
             </Button>
           </div>
         </CardContent>
@@ -762,7 +770,7 @@ function SearchFinder() {
       {submitted && !isLoading && results.length === 0 && (
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground">
-            No cabinet found matching “{submitted}”.
+            {tx("No cabinet found matching “")}{submitted}”.
           </CardContent>
         </Card>
       )}
@@ -781,18 +789,17 @@ function SearchFinder() {
 }
 
 export default function CostLookupAdmin() {
+  const { tx } = useAdminCopy();
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-emerald-600" />
-            Cost Lookup &amp; Price Audit
+            {tx("Cost Lookup & Price Audit")}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Owner-only. Compare stored prices against your master price list,
-            correct any field inline, then hit <strong>Mark price verified</strong>.
-            Every change is logged.
+            {tx("Owner-only. Compare stored prices against your master price list,\n            correct any field inline, then hit")} <strong>{tx("Mark price verified")}</strong>{tx(".\n            Every change is logged.")}
           </p>
         </CardHeader>
       </Card>
@@ -804,10 +811,10 @@ export default function CostLookupAdmin() {
       <Tabs defaultValue="dropdown" className="w-full">
         <TabsList>
           <TabsTrigger value="dropdown">
-            <ListFilter className="mr-1.5 size-4" /> Find by dropdown
+            <ListFilter className="mr-1.5 size-4" /> {tx("Find by dropdown")}
           </TabsTrigger>
           <TabsTrigger value="search">
-            <Search className="mr-1.5 size-4" /> Search by code
+            <Search className="mr-1.5 size-4" /> {tx("Search by code")}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="dropdown" className="mt-4">

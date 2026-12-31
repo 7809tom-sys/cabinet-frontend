@@ -15,6 +15,8 @@ import { Pencil, Check, X, RotateCcw } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface AdminEditFieldProps {
   pageKey: string;
@@ -35,6 +37,7 @@ export function AdminEditField({
   multiline = false,
   className,
 }: AdminEditFieldProps) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
 
@@ -110,22 +113,22 @@ export function AdminEditField({
               disabled={upsert.isPending}
               className="flex items-center gap-1 rounded bg-blue-600 px-2 py-0.5 text-xs text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              <Check size={12} /> Save
+              <Check size={12} /> {tx("Save")}
             </button>
             <button
               onClick={handleCancel}
               className="flex items-center gap-1 rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-300"
             >
-              <X size={12} /> Cancel
+              <X size={12} /> {tx("Cancel")}
             </button>
             {savedValue && (
               <button
                 onClick={handleReset}
                 disabled={reset.isPending}
                 className="flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700 hover:bg-amber-200 disabled:opacity-50"
-                title="Reset to default"
+                title={tx("Reset to default")}
               >
-                <RotateCcw size={12} /> Reset
+                <RotateCcw size={12} /> {tx("Reset")}
               </button>
             )}
           </span>
@@ -136,13 +139,13 @@ export function AdminEditField({
           <button
             onClick={() => { setDraft(currentValue); setEditing(true); }}
             className="absolute -top-1 -right-6 opacity-0 group-hover:opacity-100 transition-opacity z-50 rounded bg-blue-600 p-1 text-white shadow-md hover:bg-blue-700"
-            title={`Edit "${field}"`}
+            title={tx("Edit \"{0}\"", { "0": field })}
           >
             <Pencil size={12} />
           </button>
           {savedValue && (
             <span className="absolute -top-1 -right-12 opacity-0 group-hover:opacity-100 transition-opacity z-50">
-              <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] text-blue-700 font-medium">edited</span>
+              <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] text-blue-700 font-medium">{tx("edited")}</span>
             </span>
           )}
         </span>

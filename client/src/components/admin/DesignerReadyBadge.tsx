@@ -14,6 +14,8 @@ import {
   type DesignerReadyCabinet,
 } from "@shared/designerReadyOverride";
 import { formatCentralDate, formatCentralTime } from "@/lib/orderStatusActor";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type DesignerOverrideActionInput =
   | { action: "ready"; width: number | null; height: number | null; depth: number | null }
@@ -51,6 +53,7 @@ export default function DesignerReadyBadge({
   reason?: string | null;
   now?: Date;
 }) {
+  const { tx } = useAdminCopy();
   const [mode, setMode] = useState<"idle" | "confirm-ready" | "off">("idle");
   const [offReason, setOffReason] = useState(DEFAULT_DESIGNER_OFF_REASON);
   const [offUntil, setOffUntil] = useState("");
@@ -74,7 +77,7 @@ export default function DesignerReadyBadge({
           className="gap-1 border-slate-300 bg-slate-100 px-1 py-0 text-[10px] font-normal text-slate-700 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300"
         >
           <PowerOff className="h-2.5 w-2.5" />
-          Designer off
+          {tx("Designer off")}
         </Badge>
         <span className="text-[10px] text-muted-foreground" data-testid="designer-off-label">{offLabel}</span>
         {offAttribution && (
@@ -89,10 +92,10 @@ export default function DesignerReadyBadge({
             disabled={pending || !resetDecision.allowed}
             onClick={() => actions.run({ action: "reset" })}
             data-testid="designer-reset"
-            title={resetDecision.allowed ? "Return this item to the catalog's own rules" : undefined}
+            title={resetDecision.allowed ? tx("Return this item to the catalog's own rules") : undefined}
           >
             <RotateCcw className="h-2.5 w-2.5" />
-            Reset to automatic
+            {tx("Reset to automatic")}
           </Button>
         )}
       </div>
@@ -105,7 +108,7 @@ export default function DesignerReadyBadge({
       <div className="flex flex-wrap items-center gap-1" data-testid="designer-ready-approved">
         <Badge variant="outline" className="gap-1 border-emerald-300 px-1 py-0 text-[10px] font-normal text-emerald-700">
           <CheckCircle2 className="h-2.5 w-2.5" />
-          Designer ready
+          {tx("Designer ready")}
         </Badge>
         <span className="text-[10px] text-muted-foreground" title={cabinet.designerReadyOverrideBy ?? undefined} data-testid="designer-ready-note">
           {approvedNote}
@@ -123,7 +126,7 @@ export default function DesignerReadyBadge({
                 data-testid="designer-turn-off"
               >
                 <PowerOff className="h-2.5 w-2.5" />
-                Turn off designer
+                {tx("Turn off designer")}
               </Button>
             )}
             <Button
@@ -136,7 +139,7 @@ export default function DesignerReadyBadge({
               data-testid="designer-reset"
             >
               <RotateCcw className="h-2.5 w-2.5" />
-              Reset to automatic
+              {tx("Reset to automatic")}
             </Button>
             {mode === "off" && <OffForm />}
           </>
@@ -156,9 +159,9 @@ export default function DesignerReadyBadge({
       <Badge
         variant="outline"
         className="gap-1 border-red-300 bg-red-50 px-1 py-0 text-[10px] font-normal text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
-        title={reason ?? "Not available in the 3D Designer"}
+        title={reason ?? tx("Not available in the 3D Designer")}
       >
-        Not designer ready
+        {tx("Not designer ready")}
       </Badge>
 
       {isAdmin && actions && (
@@ -181,7 +184,7 @@ export default function DesignerReadyBadge({
                 }}
                 data-testid="designer-ready-confirm"
               >
-                Confirm
+                {tx("Confirm")}
               </Button>
               <Button
                 type="button"
@@ -191,7 +194,7 @@ export default function DesignerReadyBadge({
                 onClick={() => setMode("idle")}
                 data-testid="designer-ready-cancel"
               >
-                Cancel
+                {tx("Cancel")}
               </Button>
               {readyDecision.allowed && (
                 <span className="w-full text-[10px] text-muted-foreground" data-testid="designer-ready-confirm-note">
@@ -210,7 +213,7 @@ export default function DesignerReadyBadge({
               data-testid="designer-ready-make"
             >
               <Wrench className="h-2.5 w-2.5" />
-              Make designer ready
+              {tx("Make designer ready")}
             </Button>
           ) : (
             <span
@@ -233,7 +236,7 @@ export default function DesignerReadyBadge({
               data-testid="designer-turn-off"
             >
               <PowerOff className="h-2.5 w-2.5" />
-              Turn off designer
+              {tx("Turn off designer")}
             </Button>
           )}
           {mode === "off" && <OffForm />}
@@ -244,17 +247,18 @@ export default function DesignerReadyBadge({
 
   /** The optional reason and back-in-stock date for turning an item off. */
   function OffForm() {
+  const { tx } = useAdminCopy();
     return (
       <div className="mt-1 w-full space-y-1 rounded border bg-muted/40 p-1.5" data-testid="designer-off-form">
         <p className="text-[10px] text-muted-foreground">
-          Hidden from the 3D Designer and auto-design. Saved designs keep the item but mark it unavailable.
+          {tx("Hidden from the 3D Designer and auto-design. Saved designs keep the item but mark it unavailable.")}
         </p>
         <div className="flex flex-wrap items-center gap-1">
           <Input
             value={offReason}
             onChange={(event) => setOffReason(event.target.value)}
             placeholder={DEFAULT_DESIGNER_OFF_REASON}
-            aria-label="Reason"
+            aria-label={tx("Reason")}
             className="h-6 w-40 text-[11px]"
             data-testid="designer-off-reason"
           />
@@ -262,7 +266,7 @@ export default function DesignerReadyBadge({
             type="date"
             value={offUntil}
             onChange={(event) => setOffUntil(event.target.value)}
-            aria-label="Back in stock date"
+            aria-label={tx("Back in stock date")}
             className="h-6 w-36 text-[11px]"
             data-testid="designer-off-until"
           />
@@ -277,7 +281,7 @@ export default function DesignerReadyBadge({
             }}
             data-testid="designer-off-confirm"
           >
-            Turn off
+            {tx("Turn off")}
           </Button>
           <Button
             type="button"
@@ -287,7 +291,7 @@ export default function DesignerReadyBadge({
             onClick={() => setMode("idle")}
             data-testid="designer-off-cancel"
           >
-            Cancel
+            {tx("Cancel")}
           </Button>
         </div>
       </div>

@@ -12,6 +12,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Percent, Save, TrendingUp } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // UI edits whole percents; DB stores basis points where 10000 = no change (0%).
 // A displayed "+15%" => bps 11500. "0%" => 10000.
@@ -37,6 +39,7 @@ interface EnforcementResult {
 const SAMPLE_BASE = 100;
 
 export default function MarginsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error } = trpc.pricing.adminGetMargins.useQuery();
   const [form, setForm] = useState<MarginForm | null>(null);
@@ -89,7 +92,7 @@ export default function MarginsAdmin() {
   if (error || !form) {
     return (
       <div className="py-10 text-center text-sm text-destructive">
-        {error?.message || "Could not load pricing settings."}
+        {error?.message || tx("Could not load pricing settings.")}
       </div>
     );
   }
@@ -100,20 +103,17 @@ export default function MarginsAdmin() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5" /> Pricing & Margins
+            <TrendingUp className="h-5 w-5" /> {tx("Pricing & Margins")}
           </CardTitle>
           <CardDescription>
-            Saving applies the tier margins to every SKU with an authorized
-            cost/list input. Each tier&apos;s sell price is computed as{" "}
-            <strong>our cost × (1 + this markup)</strong>, where our cost comes
-            from the per-line multiplier on the Multipliers tab. Unpriced source
-            rows are excluded rather than assigned an invented sell price.
+            {tx("Saving applies the tier margins to every SKU with an authorized\n            cost/list input. Each tier's sell price is computed as")}{" "}
+            <strong>{tx("our cost × (1 + this markup)")}</strong>{tx(", where our cost comes\n            from the per-line multiplier on the Multipliers tab. Unpriced source\n            rows are excluded rather than assigned an invented sell price.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div>
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-              Global default markup (new supply-line guidance)
+              {tx("Global default markup (new supply-line guidance)")}
             </Label>
             <div className="relative mt-1 max-w-[180px]">
               <Input
@@ -134,7 +134,7 @@ export default function MarginsAdmin() {
             ] as const).map(([label, key]) => (
               <div key={key}>
                 <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {label} markup
+                  {label} {tx("markup")}
                 </Label>
                 <div className="relative mt-1">
                   <Input
@@ -150,32 +150,32 @@ export default function MarginsAdmin() {
           </div>
 
           <p className="text-sm text-muted-foreground">
-            The homeowner percent is the site-wide retail multiplier for vendor wholesale. Retail is computed when a price is read: wholesale × this multiplier, then any existing per-vendor or category markup. It took effect {data?.settings.updatedAt ? new Date(data.settings.updatedAt).toLocaleString() : "when these settings were last saved"}.
+            {tx("The homeowner percent is the site-wide retail multiplier for vendor wholesale. Retail is computed when a price is read: wholesale × this multiplier, then any existing per-vendor or category markup. It took effect")} {data?.settings.updatedAt ? new Date(data.settings.updatedAt).toLocaleString() : tx("when these settings were last saved")}.
           </p>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
               checked={form.wholesaleIncreaseRequiresApproval}
               onCheckedChange={(checked) => setForm({ ...form, wholesaleIncreaseRequiresApproval: checked === true })}
             />
-            Wholesale increases require admin approval before they change the live price
+            {tx("Wholesale increases require admin approval before they change the live price")}
           </label>
 
           {preview && (
             <div className="rounded-lg border border-border bg-muted/30 p-4">
               <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Live preview — a ${SAMPLE_BASE.toFixed(2)} base price becomes
+                {tx("Live preview — a $")}{SAMPLE_BASE.toFixed(2)} {tx("base price becomes")}
               </div>
               <div className="grid grid-cols-3 gap-4 text-sm">
                 <div>
-                  <div className="text-muted-foreground">Homeowner</div>
+                  <div className="text-muted-foreground">{tx("Homeowner")}</div>
                   <div className="text-lg font-bold">${preview.homeowner.toFixed(2)}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Contractor</div>
+                  <div className="text-muted-foreground">{tx("Contractor")}</div>
                   <div className="text-lg font-bold">${preview.contractor.toFixed(2)}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Wholesale</div>
+                  <div className="text-muted-foreground">{tx("Wholesale")}</div>
                   <div className="text-lg font-bold">${preview.wholesale.toFixed(2)}</div>
                 </div>
               </div>
@@ -188,21 +188,20 @@ export default function MarginsAdmin() {
               aria-live="polite"
               className="rounded-lg border border-emerald-300/70 bg-emerald-50/70 p-4 text-sm text-emerald-950"
             >
-              <p className="font-semibold">Pricing enforced on save</p>
+              <p className="font-semibold">{tx("Pricing enforced on save")}</p>
               <p className="mt-1 leading-relaxed">
-                Refreshed <strong>{lastEnforcement.updated.toLocaleString()}</strong>{" "}
-                priced SKU rows from their verified source cost/list basis. All homeowner,
-                contractor, and wholesale prices now follow the saved tier margins.
+                {tx("Refreshed")} <strong>{lastEnforcement.updated.toLocaleString()}</strong>{" "}
+                {tx("priced SKU rows from their verified source cost/list basis. All homeowner,\n                contractor, and wholesale prices now follow the saved tier margins.")}
                 {lastEnforcement.skippedUnpriced > 0 && (
                   <>
                     {" "}
                     <strong>{lastEnforcement.skippedUnpriced.toLocaleString()}</strong>{" "}
-                    unpriced source rows were left excluded—no $0 or inferred customer price was created.
+                    {tx("unpriced source rows were left excluded—no $0 or inferred customer price was created.")}
                     {lastEnforcement.unpublishedUnpriced > 0 && (
                       <>
                         {" "}
                         <strong>{lastEnforcement.unpublishedUnpriced.toLocaleString()}</strong>{" "}
-                        of those rows were also made unavailable and unpublished.
+                        {tx("of those rows were also made unavailable and unpublished.")}
                       </>
                     )}
                   </>
@@ -225,7 +224,7 @@ export default function MarginsAdmin() {
             className="gap-2"
           >
             <Save className="h-4 w-4" />
-            {saveMargins.isPending ? "Saving and enforcing…" : "Save and enforce pricing"}
+            {saveMargins.isPending ? tx("Saving and enforcing…") : tx("Save and enforce pricing")}
           </Button>
         </CardContent>
       </Card>

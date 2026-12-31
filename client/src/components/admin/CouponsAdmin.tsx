@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { FlaskConical, Pencil, Plus, Tag, Trash2 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type CouponRow = {
   id: number;
@@ -132,12 +134,13 @@ function CouponDialog({
   initial: CouponRow | null;
   stores: StoreOption[];
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [form, setForm] = useState<CouponForm>(initial ? formFromRow(initial) : EMPTY_FORM);
   const createCoupon = trpc.coupons.adminCreate.useMutation({
     onSuccess: () => {
       void utils.coupons.adminList.invalidate();
-      toast.success("Coupon created");
+      toast.success(tx("Coupon created"));
       onClose();
     },
     onError: (error) => toast.error(error.message),
@@ -145,7 +148,7 @@ function CouponDialog({
   const updateCoupon = trpc.coupons.adminUpdate.useMutation({
     onSuccess: () => {
       void utils.coupons.adminList.invalidate();
-      toast.success("Coupon updated");
+      toast.success(tx("Coupon updated"));
       onClose();
     },
     onError: (error) => toast.error(error.message),
@@ -160,19 +163,19 @@ function CouponDialog({
   const save = () => {
     const code = form.code.trim();
     if (!code) {
-      toast.error("Enter a coupon code.");
+      toast.error(tx("Enter a coupon code."));
       return;
     }
     const minSubtotalCents = dollarsToCents(form.minSubtotal);
     if (minSubtotalCents == null) {
-      toast.error("Enter a valid minimum merchandise amount.");
+      toast.error(tx("Enter a valid minimum merchandise amount."));
       return;
     }
     let maxUses: number | null = null;
     if (form.maxUses.trim()) {
       const parsed = Number(form.maxUses);
       if (!Number.isInteger(parsed) || parsed < 1) {
-        toast.error("Max uses must be a whole number greater than zero, or blank for unlimited.");
+        toast.error(tx("Max uses must be a whole number greater than zero, or blank for unlimited."));
         return;
       }
       maxUses = parsed;
@@ -191,7 +194,7 @@ function CouponDialog({
     if (form.discountType === "percent") {
       const percentOff = Number(form.percentOff);
       if (!Number.isFinite(percentOff) || percentOff <= 0 || percentOff > 100) {
-        toast.error("Percent off must be greater than 0 and at most 100.");
+        toast.error(tx("Percent off must be greater than 0 and at most 100."));
         return;
       }
       if (initial) {
@@ -203,7 +206,7 @@ function CouponDialog({
     }
     const amountOffCents = dollarsToCents(form.amountOff);
     if (!amountOffCents || amountOffCents < 1) {
-      toast.error("Enter a fixed discount of at least $0.01.");
+      toast.error(tx("Enter a fixed discount of at least $0.01."));
       return;
     }
     if (initial) {
@@ -217,36 +220,36 @@ function CouponDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{initial ? `Edit ${initial.code}` : "New coupon code"}</DialogTitle>
+          <DialogTitle>{initial ? tx("Edit {0}", { "0": initial.code }) : tx("New coupon code")}</DialogTitle>
           <DialogDescription>
-            Coupons discount merchandise only. Sales tax is calculated after the discount, and the code never changes catalog prices.
+            {tx("Coupons discount merchandise only. Sales tax is calculated after the discount, and the code never changes catalog prices.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4 py-2 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="coupon-code">Code</Label>
+            <Label htmlFor="coupon-code">{tx("Code")}</Label>
             <Input
               id="coupon-code"
               value={form.code}
               onChange={(event) => set("code", event.target.value.toUpperCase())}
-              placeholder="WELCOME10"
+              placeholder={tx("WELCOME10")}
               maxLength={64}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="coupon-label">Label (shown at checkout)</Label>
+            <Label htmlFor="coupon-label">{tx("Label (shown at checkout)")}</Label>
             <Input
               id="coupon-label"
               value={form.label}
               onChange={(event) => set("label", event.target.value)}
-              placeholder="Welcome 10% off"
+              placeholder={tx("Welcome 10% off")}
               maxLength={128}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Discount type</Label>
+            <Label>{tx("Discount type")}</Label>
             <Select
               value={form.discountType}
               onValueChange={(value) => set("discountType", value as CouponForm["discountType"])}
@@ -255,14 +258,14 @@ function CouponDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="percent">Percent off</SelectItem>
-                <SelectItem value="fixed_amount">Fixed amount off</SelectItem>
+                <SelectItem value="percent">{tx("Percent off")}</SelectItem>
+                <SelectItem value="fixed_amount">{tx("Fixed amount off")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="coupon-value">
-              {form.discountType === "percent" ? "Percent off" : "Amount off (USD)"}
+              {form.discountType === "percent" ? tx("Percent off") : tx("Amount off (USD)")}
             </Label>
             {form.discountType === "percent" ? (
               <Input
@@ -287,7 +290,7 @@ function CouponDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="coupon-min">Minimum merchandise (USD)</Label>
+            <Label htmlFor="coupon-min">{tx("Minimum merchandise (USD)")}</Label>
             <Input
               id="coupon-min"
               type="number"
@@ -298,7 +301,7 @@ function CouponDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="coupon-max">Max uses (blank = unlimited)</Label>
+            <Label htmlFor="coupon-max">{tx("Max uses (blank = unlimited)")}</Label>
             <Input
               id="coupon-max"
               type="number"
@@ -306,18 +309,18 @@ function CouponDialog({
               step="1"
               value={form.maxUses}
               onChange={(event) => set("maxUses", event.target.value)}
-              placeholder="Unlimited"
+              placeholder={tx("Unlimited")}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Store</Label>
+            <Label>{tx("Store")}</Label>
             <Select value={form.affiliateId} onValueChange={(value) => set("affiliateId", value)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All storefronts</SelectItem>
+                <SelectItem value="all">{tx("All storefronts")}</SelectItem>
                 {stores.map((store) => (
                   <SelectItem key={store.id} value={String(store.id)}>
                     {store.storeName} ({store.slug})
@@ -328,11 +331,11 @@ function CouponDialog({
           </div>
           <div className="flex items-end gap-2 pb-1">
             <Switch checked={form.active} onCheckedChange={(checked) => set("active", checked)} id="coupon-active" />
-            <Label htmlFor="coupon-active">Active</Label>
+            <Label htmlFor="coupon-active">{tx("Active")}</Label>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="coupon-start">Starts (optional)</Label>
+            <Label htmlFor="coupon-start">{tx("Starts (optional)")}</Label>
             <Input
               id="coupon-start"
               type="date"
@@ -341,7 +344,7 @@ function CouponDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="coupon-end">Ends (optional)</Label>
+            <Label htmlFor="coupon-end">{tx("Ends (optional)")}</Label>
             <Input
               id="coupon-end"
               type="date"
@@ -352,10 +355,10 @@ function CouponDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{tx("Cancel")}</Button>
           <Button onClick={save} disabled={busy}>
             {busy ? <Spinner className="mr-2 h-4 w-4" /> : null}
-            {initial ? "Save coupon" : "Create coupon"}
+            {initial ? tx("Save coupon") : tx("Create coupon")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -364,6 +367,7 @@ function CouponDialog({
 }
 
 export default function CouponsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const coupons = trpc.coupons.adminList.useQuery(undefined, { retry: false });
   const stores = trpc.affiliates.adminSwitcherList.useQuery(undefined, { retry: false });
@@ -385,7 +389,7 @@ export default function CouponsAdmin() {
   const deleteCoupon = trpc.coupons.adminDelete.useMutation({
     onSuccess: () => {
       void utils.coupons.adminList.invalidate();
-      toast.success("Coupon deleted");
+      toast.success(tx("Coupon deleted"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -400,11 +404,11 @@ export default function CouponsAdmin() {
   const runTest = async () => {
     const subtotal = Number(testSubtotal);
     if (!testCode.trim()) {
-      toast.error("Enter a coupon code to test.");
+      toast.error(tx("Enter a coupon code to test."));
       return;
     }
     if (!Number.isFinite(subtotal) || subtotal < 0) {
-      toast.error("Enter a valid merchandise subtotal.");
+      toast.error(tx("Enter a valid merchandise subtotal."));
       return;
     }
     setTestBusy(true);
@@ -431,43 +435,42 @@ export default function CouponsAdmin() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-serif text-2xl font-bold">Coupon codes</h2>
+          <h2 className="font-serif text-2xl font-bold">{tx("Coupon codes")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Create checkout codes, limit them to one storefront, and test the exact amount a shopper will see. An order records the
-            code and discount, and payment links and Stripe both charge the discounted merchandise.
+            {tx("Create checkout codes, limit them to one storefront, and test the exact amount a shopper will see. An order records the\n            code and discount, and payment links and Stripe both charge the discounted merchandise.")}
           </p>
         </div>
         <Button onClick={() => { setEditing(null); setDialogOpen(true); }}>
-          <Plus className="mr-2 h-4 w-4" /> New coupon
+          <Plus className="mr-2 h-4 w-4" /> {tx("New coupon")}
         </Button>
       </div>
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base"><Tag className="h-4 w-4" /> All coupon codes</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base"><Tag className="h-4 w-4" /> {tx("All coupon codes")}</CardTitle>
         </CardHeader>
         <CardContent>
           {coupons.isLoading ? (
             <div className="flex justify-center py-10"><Spinner className="h-6 w-6 text-primary" /></div>
           ) : coupons.error ? (
-            <p className="py-6 text-sm text-destructive">Could not load coupons: {coupons.error.message}</p>
+            <p className="py-6 text-sm text-destructive">{tx("Could not load coupons:")} {coupons.error.message}</p>
           ) : !coupons.data || coupons.data.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
-              No coupon codes yet. Create one and use the tester below before sending it to a customer.
+              {tx("No coupon codes yet. Create one and use the tester below before sending it to a customer.")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Discount</TableHead>
-                    <TableHead>Store</TableHead>
-                    <TableHead>Minimum</TableHead>
-                    <TableHead>Uses</TableHead>
-                    <TableHead>Window</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{tx("Code")}</TableHead>
+                    <TableHead>{tx("Discount")}</TableHead>
+                    <TableHead>{tx("Store")}</TableHead>
+                    <TableHead>{tx("Minimum")}</TableHead>
+                    <TableHead>{tx("Uses")}</TableHead>
+                    <TableHead>{tx("Window")}</TableHead>
+                    <TableHead>{tx("Status")}</TableHead>
+                    <TableHead className="text-right">{tx("Actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -481,16 +484,16 @@ export default function CouponsAdmin() {
                         </TableCell>
                         <TableCell>{coupon.valueLabel}</TableCell>
                         <TableCell className="text-sm">
-                          {coupon.affiliateId == null ? "All stores" : store?.storeName ?? `Store #${coupon.affiliateId}`}
+                          {coupon.affiliateId == null ? tx("All stores") : store?.storeName ?? tx("Store #{0}", { "0": coupon.affiliateId })}
                         </TableCell>
                         <TableCell className="text-sm tabular-nums">
-                          {coupon.minSubtotalCents > 0 ? `$${moneyFromCents(coupon.minSubtotalCents)}` : "—"}
+                          {coupon.minSubtotalCents > 0 ? tx("${0}", { "0": moneyFromCents(coupon.minSubtotalCents) }) : "—"}
                         </TableCell>
                         <TableCell className="text-sm tabular-nums">
-                          {coupon.timesUsed}{coupon.maxUses == null ? "" : ` / ${coupon.maxUses}`}
+                          {coupon.timesUsed}{coupon.maxUses == null ? "" : tx(" / {0}", { "0": coupon.maxUses })}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {coupon.startsAt ? dateInput(coupon.startsAt) : "Any time"} → {coupon.endsAt ? dateInput(coupon.endsAt) : "No end"}
+                          {coupon.startsAt ? dateInput(coupon.startsAt) : tx("Any time")} → {coupon.endsAt ? dateInput(coupon.endsAt) : tx("No end")}
                         </TableCell>
                         <TableCell>
                           <Badge variant={statusVariant(coupon.status)} className="capitalize">{coupon.status}</Badge>
@@ -503,12 +506,12 @@ export default function CouponsAdmin() {
                               onClick={() => toggleCoupon.mutate({ id: coupon.id, active: !coupon.active })}
                               disabled={toggleCoupon.isPending}
                             >
-                              {coupon.active ? "Pause" : "Activate"}
+                              {coupon.active ? tx("Pause") : tx("Activate")}
                             </Button>
                             <Button
                               size="icon"
                               variant="ghost"
-                              aria-label={`Edit ${coupon.code}`}
+                              aria-label={tx("Edit {0}", { "0": coupon.code })}
                               onClick={() => { setEditing(coupon); setDialogOpen(true); }}
                             >
                               <Pencil className="h-4 w-4" />
@@ -516,9 +519,9 @@ export default function CouponsAdmin() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              aria-label={`Delete ${coupon.code}`}
+                              aria-label={tx("Delete {0}", { "0": coupon.code })}
                               onClick={() => {
-                                if (window.confirm(`Delete coupon ${coupon.code}? Existing orders keep their discount.`)) {
+                                if (window.confirm(tx("Delete coupon {0}? Existing orders keep their discount.", { "0": coupon.code }))) {
                                   deleteCoupon.mutate({ id: coupon.id });
                                 }
                               }}
@@ -540,24 +543,24 @@ export default function CouponsAdmin() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base"><FlaskConical className="h-4 w-4" /> Test a coupon</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base"><FlaskConical className="h-4 w-4" /> {tx("Test a coupon")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Runs the same public validation the cart uses. It never records a use or creates an order.
+            {tx("Runs the same public validation the cart uses. It never records a use or creates an order.")}
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="test-code">Code</Label>
+              <Label htmlFor="test-code">{tx("Code")}</Label>
               <Input
                 id="test-code"
                 value={testCode}
                 onChange={(event) => setTestCode(event.target.value.toUpperCase())}
-                placeholder="WELCOME10"
+                placeholder={tx("WELCOME10")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="test-subtotal">Merchandise subtotal (USD)</Label>
+              <Label htmlFor="test-subtotal">{tx("Merchandise subtotal (USD)")}</Label>
               <Input
                 id="test-subtotal"
                 type="number"
@@ -568,11 +571,11 @@ export default function CouponsAdmin() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Store</Label>
+              <Label>{tx("Store")}</Label>
               <Select value={testStore} onValueChange={setTestStore}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Old Guys Cabinetry / any store</SelectItem>
+                  <SelectItem value="all">{tx("Old Guys Cabinetry / any store")}</SelectItem>
                   {storeList.map((store) => (
                     <SelectItem key={store.id} value={String(store.id)}>
                       {store.storeName} ({store.slug})
@@ -585,13 +588,13 @@ export default function CouponsAdmin() {
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => void runTest()} disabled={testBusy}>
               {testBusy ? <Spinner className="mr-2 h-4 w-4" /> : <FlaskConical className="mr-2 h-4 w-4" />}
-              Run test
+              {tx("Run test")}
             </Button>
             {testResult ? (
               testResult.valid ? (
                 <div className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-                  <strong>{testResult.code}</strong> is valid: {testResult.label} takes{" "}
-                  <strong>${(testResult.amountOffCents / 100).toFixed(2)}</strong> off a ${Number(testSubtotal || 0).toFixed(2)} merchandise subtotal.
+                  <strong>{testResult.code}</strong> {tx("is valid:")} {testResult.label} {tx("takes")}{" "}
+                  <strong>${(testResult.amountOffCents / 100).toFixed(2)}</strong> {tx("off a $")}{Number(testSubtotal || 0).toFixed(2)} {tx("merchandise subtotal.")}
                 </div>
               ) : (
                 <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">

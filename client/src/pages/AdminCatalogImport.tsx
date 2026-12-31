@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAdminCopy, adminTx } from "@/hooks/useAdminCopy";
+
 
 interface PafProduct {
   code: string;
@@ -161,12 +163,13 @@ function parseSimplePafXml(xmlContent: string): PafProduct[] {
       if (product.code && product.description) products.push(product);
     }
   } catch (err) {
-    console.error("Error parsing PAF XML:", err);
+    console.error(adminTx("Error parsing PAF XML:"), err);
   }
   return products;
 }
 
 export default function AdminCatalogImport() {
+  const { tx } = useAdminCopy();
   const auth = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -195,7 +198,7 @@ export default function AdminCatalogImport() {
 
   const addDistributor = trpc.distributorAdmin.addDistributor.useMutation({
     onSuccess: (d) => {
-      toast.success(`Vendor "${d.name}" created (ID: ${d.id})`);
+      toast.success(tx("Vendor \"{0}\" created (ID: {1})", { "0": d.name, "1": d.id }));
       utils.distributorAdmin.adminList.invalidate();
       setDistributorId(d.id);
       setShowNewVendor(false);
@@ -235,7 +238,7 @@ export default function AdminCatalogImport() {
         errors: result.stats.errors.length,
         fileName: csvFile.name,
       });
-      toast.success("CSV import complete!");
+      toast.success(tx("CSV import complete!"));
     } catch (err: any) {
       toast.error(err.message ?? "CSV import failed");
     } finally {
@@ -253,7 +256,7 @@ export default function AdminCatalogImport() {
     return (
       <div className="container py-12">
         <Card className="p-6">
-          <p className="text-red-600">Access denied. Admin privileges required.</p>
+          <p className="text-red-600">{tx("Access denied. Admin privileges required.")}</p>
         </Card>
       </div>
     );
@@ -263,17 +266,17 @@ export default function AdminCatalogImport() {
     const file = e.target.files?.[0];
     if (file) {
       if (!file.name.endsWith(".zip")) {
-        toast.error("Please select a .zip file");
+        toast.error(tx("Please select a .zip file"));
         return;
       }
       setSelectedFile(file);
-      toast.success(`Selected: ${file.name}`);
+      toast.success(tx("Selected: {0}", { "0": file.name }));
     }
   };
 
   const handleImport = async () => {
     if (!selectedFile || !distributorId) {
-      toast.error("Please select a file and distributor");
+      toast.error(tx("Please select a file and distributor"));
       return;
     }
 
@@ -297,7 +300,7 @@ export default function AdminCatalogImport() {
           name.toLowerCase().endsWith("paf.xml")
         );
         if (!pafFile) {
-          toast.error("No recognized catalog format found (expected paf.xml or NAC DataPack CSVs)");
+          toast.error(tx("No recognized catalog format found (expected paf.xml or NAC DataPack CSVs)"));
           setIsProcessing(false);
           return;
         }
@@ -382,7 +385,7 @@ export default function AdminCatalogImport() {
         progress: 100,
       });
 
-      toast.success("Import completed successfully");
+      toast.success(tx("Import completed successfully"));
       setSelectedFile(null);
 
       // Refresh import list
@@ -400,7 +403,7 @@ export default function AdminCatalogImport() {
       setIsProcessing(false);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      toast.error(`Import failed: ${errorMsg}`);
+      toast.error(tx("Import failed: {0}", { "0": errorMsg }));
       setImportProgress({
         status: "failed",
         message: errorMsg,
@@ -415,19 +418,19 @@ export default function AdminCatalogImport() {
       <div className="max-w-2xl mx-auto space-y-8">
         {/* Header */}
         <div>
-          <h1 className="text-3xl font-bold">20/20 Catalog Importer</h1>
+          <h1 className="text-3xl font-bold">{tx("20/20 Catalog Importer")}</h1>
           <p className="text-gray-500 mt-2">
-            Upload distributor catalogs to automatically sync products and pricing
+            {tx("Upload distributor catalogs to automatically sync products and pricing")}
           </p>
         </div>
 
         {/* Upload Form */}
         <Card className="p-6 space-y-6">
           <div className="space-y-2">
-            <Label htmlFor="distributor">Distributor</Label>
+            <Label htmlFor="distributor">{tx("Distributor")}</Label>
             {distsLoading ? (
               <div className="flex items-center gap-2 text-muted-foreground text-sm py-2">
-                <Spinner className="h-4 w-4" /> Loading vendors…
+                <Spinner className="h-4 w-4" /> {tx("Loading vendors…")}
               </div>
             ) : (
               <Select
@@ -436,12 +439,12 @@ export default function AdminCatalogImport() {
                 disabled={isProcessing}
               >
                 <SelectTrigger id="distributor" className="w-full">
-                  <SelectValue placeholder="Choose a vendor…" />
+                  <SelectValue placeholder={tx("Choose a vendor…")} />
                 </SelectTrigger>
                 <SelectContent>
                   {(distList ?? []).map((d) => (
                     <SelectItem key={d.id} value={String(d.id)}>
-                      {`${d.brandName || d.name}  (ID: ${d.id})`}
+                      {tx("{0}  (ID: {1})", { "0": d.brandName || d.name, "1": d.id })}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -456,31 +459,31 @@ export default function AdminCatalogImport() {
                 className="flex items-center gap-1.5 text-sm text-primary hover:underline mt-1"
                 disabled={isProcessing}
               >
-                <Plus className="h-3.5 w-3.5" /> Add new vendor
+                <Plus className="h-3.5 w-3.5" /> {tx("Add new vendor")}
               </button>
             ) : (
               <div className="border border-border rounded-lg p-4 space-y-3 mt-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold">New Vendor</h3>
+                  <h3 className="text-sm font-semibold">{tx("New Vendor")}</h3>
                   <button type="button" onClick={() => setShowNewVendor(false)} className="text-muted-foreground hover:text-foreground">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Company Name *</Label>
+                  <Label className="text-xs">{tx("Company Name *")}</Label>
                   <Input
                     value={newVendorName}
                     onChange={(e) => setNewVendorName(e.target.value)}
-                    placeholder="e.g. Acme Cabinets"
+                    placeholder={tx("e.g. Acme Cabinets")}
                     className="h-8 text-sm"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Brand Name (optional)</Label>
+                  <Label className="text-xs">{tx("Brand Name (optional)")}</Label>
                   <Input
                     value={newVendorBrand}
                     onChange={(e) => setNewVendorBrand(e.target.value)}
-                    placeholder="e.g. Acme"
+                    placeholder={tx("e.g. Acme")}
                     className="h-8 text-sm"
                   />
                 </div>
@@ -491,16 +494,16 @@ export default function AdminCatalogImport() {
                     onClick={() => addDistributor.mutate({ name: newVendorName.trim(), brandName: newVendorBrand.trim() || undefined })}
                   >
                     {addDistributor.isPending ? <Spinner className="h-3.5 w-3.5 mr-1" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
-                    Create Vendor
+                    {tx("Create Vendor")}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setShowNewVendor(false)}>Cancel</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setShowNewVendor(false)}>{tx("Cancel")}</Button>
                 </div>
               </div>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="file">Catalog Zip File</Label>
+            <Label htmlFor="file">{tx("Catalog Zip File")}</Label>
             <Input
               id="file"
               type="file"
@@ -509,17 +512,17 @@ export default function AdminCatalogImport() {
               disabled={isProcessing}
             />
             {selectedFile && (
-              <p className="text-sm text-gray-600">Selected: {selectedFile.name}</p>
+              <p className="text-sm text-gray-600">{tx("Selected:")} {selectedFile.name}</p>
             )}
           </div>
 
           {/* ── Master Catalog CSV upload ── */}
           <div className="border-t pt-4 space-y-2">
             <Label htmlFor="csvfile" className="font-semibold">
-              Or upload Master Catalog CSV
+              {tx("Or upload Master Catalog CSV")}
             </Label>
             <p className="text-xs text-gray-500">
-              Upload the CSV exported from this site (Admin → Export Catalog). Columns: Code, Description, Category, Width, Height, Depth, Doors, Drawers.
+              {tx("Upload the CSV exported from this site (Admin → Export Catalog). Columns: Code, Description, Category, Width, Height, Depth, Doors, Drawers.")}
             </p>
             <Input
               id="csvfile"
@@ -529,7 +532,7 @@ export default function AdminCatalogImport() {
               disabled={csvProcessing || isProcessing}
             />
             {csvFile && (
-              <p className="text-sm text-gray-600">Selected: {csvFile.name}</p>
+              <p className="text-sm text-gray-600">{tx("Selected:")} {csvFile.name}</p>
             )}
             <Button
               onClick={handleCsvImport}
@@ -537,7 +540,7 @@ export default function AdminCatalogImport() {
               variant="outline"
               className="w-full"
             >
-              {csvProcessing ? "Importing CSV..." : "Import Master Catalog CSV"}
+              {csvProcessing ? tx("Importing CSV...") : tx("Import Master Catalog CSV")}
             </Button>
           </div>
 
@@ -550,7 +553,7 @@ export default function AdminCatalogImport() {
               disabled={isProcessing}
             />
             <Label htmlFor="preserve" className="cursor-pointer">
-              Preserve existing pricing (don't overwrite)
+              {tx("Preserve existing pricing (don't overwrite)")}
             </Label>
           </div>
 
@@ -560,7 +563,7 @@ export default function AdminCatalogImport() {
             className="w-full"
           >
             {isProcessing ? <Spinner className="h-4 w-4 mr-2" /> : null}
-            {isProcessing ? "Importing..." : "Import Catalog"}
+            {isProcessing ? tx("Importing...") : tx("Import Catalog")}
           </Button>
 
          {importProgress && (
@@ -576,15 +579,15 @@ export default function AdminCatalogImport() {
             <div className="p-4 bg-green-50 rounded-lg border border-green-300">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-semibold text-green-900">Import Successful</p>
+                  <p className="font-semibold text-green-900">{tx("Import Successful")}</p>
                   <p className="text-sm text-green-800 mt-1">
                     {importResult.fileName}
                   </p>
                   <div className="text-sm text-green-700 mt-2 space-y-1">
-                    <p>✓ Created: {importResult.created}</p>
-                    <p>✓ Updated: {importResult.updated}</p>
-                    <p>✓ Skipped: {importResult.skipped}</p>
-                    {importResult.errors > 0 && <p>⚠ Errors: {importResult.errors}</p>}
+                    <p>{tx("✓ Created:")} {importResult.created}</p>
+                    <p>{tx("✓ Updated:")} {importResult.updated}</p>
+                    <p>{tx("✓ Skipped:")} {importResult.skipped}</p>
+                    {importResult.errors > 0 && <p>{tx("⚠ Errors:")} {importResult.errors}</p>}
                   </div>
                 </div>
                 <button
@@ -601,7 +604,7 @@ export default function AdminCatalogImport() {
         {/* Import History */}
         {listImports.data && listImports.data.length > 0 && (
           <Card className="p-6">
-            <h2 className="text-xl font-semibold mb-4">Recent Imports</h2>
+            <h2 className="text-xl font-semibold mb-4">{tx("Recent Imports")}</h2>
             <div className="space-y-3">
               {listImports.data.map((imp) => (
                 <div key={imp.id} className="p-3 border border-border rounded-lg">
@@ -612,7 +615,7 @@ export default function AdminCatalogImport() {
                         {new Date(imp.uploadedAt).toLocaleString()}
                       </p>
                       <p className="text-sm text-gray-600 mt-1">
-                        {imp.cabinetCount} cabinets, {imp.skuCount} SKUs
+                        {imp.cabinetCount} {tx("cabinets,")} {imp.skuCount} {tx("SKUs")}
                       </p>
                     </div>
                     <div className={`px-2 py-1 rounded text-xs font-semibold ${

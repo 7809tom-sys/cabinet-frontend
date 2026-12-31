@@ -28,7 +28,7 @@ describe("admin CRM import + outreach wiring", () => {
     expect(board).toContain(": fabricatorsViewOpen");
     expect(board).toContain("? fabricatorStateDeals");
     expect(board).toContain(": mondayDeals;");
-    expect(board).toContain("`Distributors (${distributorDeals.length})`");
+    expect(board).toContain('tx("Distributors ({0})", { "0": distributorDeals.length })');
   });
 
   it("relabels the New column as Distributor only while the Distributors view is open", () => {
@@ -40,9 +40,9 @@ describe("admin CRM import + outreach wiring", () => {
 
   it("adds a master-only Cabinet Shops view with a state filter and its own New column label", () => {
     expect(board).toContain('const cabinetShopsViewOpen = crmView === "cabinetShops" && (data as any)?.isMasterView === true;');
-    expect(board).toContain("`Cabinet Shops (${cabinetShopDeals.length})`");
+    expect(board).toContain('tx("Cabinet Shops ({0})", { "0": cabinetShopDeals.length })');
     expect(board).toContain('CABINET_SHOPS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Cabinet shop" }');
-    expect(board).toContain('aria-label="Filter cabinet shops by state"');
+    expect(board).toContain('aria-label={tx("Filter cabinet shops by state")}');
     expect(board).toContain("{isMasterView && <CabinetShopUploadDialog />}");
   });
 
@@ -51,7 +51,7 @@ describe("admin CRM import + outreach wiring", () => {
     expect(board).toContain("window.localStorage.setItem(CABINET_SHOP_VIEW_PREFS_KEY, JSON.stringify(next))");
     expect(board).toContain('const cabinetShopListOpen = cabinetShopsViewOpen && cabinetShopPrefs.layout === "list";');
     expect(board).toContain('crmView === "table" || cabinetShopListOpen ? (');
-    expect(board).toContain('aria-label="Cabinet shops layout"');
+    expect(board).toContain('aria-label={tx("Cabinet shops layout")}');
     expect(board).toContain('"Follow-up list"');
   });
 

@@ -31,6 +31,8 @@ import { toast } from "sonner";
 import { FileText, Check, Plus } from "lucide-react";
 import StripeInvoicesAdmin from "@/components/admin/StripeInvoicesAdmin";
 import { membershipOptionsLabel, membershipPriceLabel } from "@shared/affiliate";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function money(cents: number) {
   return (cents / 100).toLocaleString(undefined, { style: "currency", currency: "USD" });
@@ -40,6 +42,7 @@ function fmt(d: Date | string | number | null) {
 }
 
 export default function AffiliateInvoicesAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: invoices, isLoading } = trpc.affiliateMembership.adminListInvoices.useQuery({ status: "all" });
   const { data: affiliateList } = trpc.affiliates.adminList.useQuery();
@@ -60,7 +63,7 @@ export default function AffiliateInvoicesAdmin() {
     onSuccess: () => {
       utils.affiliateMembership.adminListInvoices.invalidate();
       setCreateForId("");
-      toast.success("Invoice created");
+      toast.success(tx("Invoice created"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -71,7 +74,7 @@ export default function AffiliateInvoicesAdmin() {
       utils.affiliates.adminList.invalidate();
       setPayFor(null);
       setPayRef("");
-      toast.success("Payment recorded — membership activated for 1 year");
+      toast.success(tx("Payment recorded — membership activated for 1 year"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -106,22 +109,22 @@ export default function AffiliateInvoicesAdmin() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Outstanding</p>
+            <p className="text-sm text-muted-foreground">{tx("Outstanding")}</p>
             <p className="text-2xl font-bold">{money(totals.openCents)}</p>
-            <p className="text-xs text-muted-foreground mt-1">{totals.openCount} open invoice(s)</p>
+            <p className="text-xs text-muted-foreground mt-1">{totals.openCount} {tx("open invoice(s)")}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Collected</p>
+            <p className="text-sm text-muted-foreground">{tx("Collected")}</p>
             <p className="text-2xl font-bold">{money(totals.paidCents)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Membership prices</p>
+            <p className="text-sm text-muted-foreground">{tx("Membership prices")}</p>
             <p className="text-lg font-bold">{membershipOptionsLabel()}</p>
-            <p className="text-xs text-muted-foreground mt-1">Annual invoices default to {membershipPriceLabel()}</p>
+            <p className="text-xs text-muted-foreground mt-1">{tx("Annual invoices default to")} {membershipPriceLabel()}</p>
           </CardContent>
         </Card>
       </div>
@@ -129,13 +132,13 @@ export default function AffiliateInvoicesAdmin() {
       <Card>
         <CardContent className="pt-6 space-y-3">
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Affiliate billing history</label>
+            <label className="text-sm font-medium mb-1.5 block">{tx("Affiliate billing history")}</label>
             <Select value={affiliateFilter} onValueChange={setAffiliateFilter}>
-              <SelectTrigger aria-label="Filter affiliate billing">
-                <SelectValue placeholder="All affiliates" />
+              <SelectTrigger aria-label={tx("Filter affiliate billing")}>
+                <SelectValue placeholder={tx("All affiliates")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All affiliates</SelectItem>
+                <SelectItem value="all">{tx("All affiliates")}</SelectItem>
                 {(affiliateList ?? []).map((affiliate) => (
                   <SelectItem key={affiliate.id} value={String(affiliate.id)}>
                     {affiliate.storeName}
@@ -144,9 +147,7 @@ export default function AffiliateInvoicesAdmin() {
               </SelectContent>
             </Select>
             <p className="mt-2 text-xs text-muted-foreground">
-              The table below is the internal membership ledger ({membershipOptionsLabel()}). Stripe charges for that affiliate, including
-              customer orders and any membership payment recorded with a Stripe id, are in the payment history under it.
-              Card checkout writes paid, active, past-due, and canceled status from Stripe. Manual entry is still available.
+              {tx("The table below is the internal membership ledger (")}{membershipOptionsLabel()}{tx("). Stripe charges for that affiliate, including\n              customer orders and any membership payment recorded with a Stripe id, are in the payment history under it.\n              Card checkout writes paid, active, past-due, and canceled status from Stripe. Manual entry is still available.")}
             </p>
           </div>
         </CardContent>
@@ -155,10 +156,10 @@ export default function AffiliateInvoicesAdmin() {
       <Card>
         <CardContent className="pt-6 flex flex-col sm:flex-row gap-3 sm:items-end">
           <div className="flex-1">
-            <label className="text-sm font-medium mb-1.5 block">Generate annual invoice for affiliate</label>
+            <label className="text-sm font-medium mb-1.5 block">{tx("Generate annual invoice for affiliate")}</label>
             <Select value={createForId} onValueChange={setCreateForId}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose an affiliate…" />
+                <SelectValue placeholder={tx("Choose an affiliate…")} />
               </SelectTrigger>
               <SelectContent>
                 {(affiliateList ?? []).map((a) => (
@@ -174,7 +175,7 @@ export default function AffiliateInvoicesAdmin() {
             disabled={!createForId || createInvoice.isPending}
             onClick={() => createInvoice.mutate({ affiliateId: Number(createForId) })}
           >
-            <Plus className="h-4 w-4" /> Create {membershipPriceLabel()} invoice
+            <Plus className="h-4 w-4" /> {tx("Create")} {membershipPriceLabel()} {tx("invoice")}
           </Button>
         </CardContent>
       </Card>
@@ -182,8 +183,7 @@ export default function AffiliateInvoicesAdmin() {
       {visibleInvoices.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground text-sm">
           <FileText className="h-8 w-8 mx-auto mb-2 opacity-40" />
-          No membership invoices yet. Generate one above, or an affiliate can request theirs from their
-          partner dashboard.
+          {tx("No membership invoices yet. Generate one above, or an affiliate can request theirs from their\n          partner dashboard.")}
         </div>
       ) : (
         <Card>
@@ -191,20 +191,20 @@ export default function AffiliateInvoicesAdmin() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Affiliate</TableHead>
-                  <TableHead>Issued</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Term ends</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>{tx("Invoice #")}</TableHead>
+                  <TableHead>{tx("Affiliate")}</TableHead>
+                  <TableHead>{tx("Issued")}</TableHead>
+                  <TableHead className="text-right">{tx("Amount")}</TableHead>
+                  <TableHead>{tx("Status")}</TableHead>
+                  <TableHead>{tx("Term ends")}</TableHead>
+                  <TableHead className="text-right">{tx("Action")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleInvoices.map((inv) => (
                   <TableRow key={inv.id}>
                     <TableCell className="font-mono text-xs">{inv.invoiceNumber}</TableCell>
-                    <TableCell>{affiliateName.get(inv.affiliateId) ?? `#${inv.affiliateId}`}</TableCell>
+                    <TableCell>{affiliateName.get(inv.affiliateId) ?? tx("#{0}", { "0": inv.affiliateId })}</TableCell>
                     <TableCell className="text-muted-foreground">{fmt(inv.issuedAt)}</TableCell>
                     <TableCell className="text-right font-semibold">{money(inv.amountCents)}</TableCell>
                     <TableCell>
@@ -232,7 +232,7 @@ export default function AffiliateInvoicesAdmin() {
                             setPayRef("");
                           }}
                         >
-                          <Check className="h-3.5 w-3.5" /> Record payment
+                          <Check className="h-3.5 w-3.5" /> {tx("Record payment")}
                         </Button>
                       ) : (
                         <span className="text-xs text-muted-foreground">{fmt(inv.paidAt)}</span>
@@ -249,30 +249,29 @@ export default function AffiliateInvoicesAdmin() {
       <Dialog open={!!payFor} onOpenChange={(o) => !o && setPayFor(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record payment — {payFor?.number}</DialogTitle>
+            <DialogTitle>{tx("Record payment —")} {payFor?.number}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              Recording {payFor ? money(payFor.amountCents) : ""} activates this affiliate's membership for one
-              year from today.
+              {tx("Recording")} {payFor ? money(payFor.amountCents) : ""} {tx("activates this affiliate's membership for one\n              year from today.")}
             </p>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Payment method</label>
+              <label className="text-sm font-medium mb-1.5 block">{tx("Payment method")}</label>
               <Select value={payMethod} onValueChange={(v) => setPayMethod(v as typeof payMethod)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="external_card">Credit card (our processor)</SelectItem>
-                  <SelectItem value="stripe">Stripe</SelectItem>
-                  <SelectItem value="manual">Manual / check / other</SelectItem>
+                  <SelectItem value="external_card">{tx("Credit card (our processor)")}</SelectItem>
+                  <SelectItem value="stripe">{tx("Stripe")}</SelectItem>
+                  <SelectItem value="manual">{tx("Manual / check / other")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Reference (optional)</label>
+              <label className="text-sm font-medium mb-1.5 block">{tx("Reference (optional)")}</label>
               <Input
-                placeholder="Last 4, txn id, or memo"
+                placeholder={tx("Last 4, txn id, or memo")}
                 value={payRef}
                 onChange={(e) => setPayRef(e.target.value)}
               />
@@ -280,7 +279,7 @@ export default function AffiliateInvoicesAdmin() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayFor(null)}>
-              Cancel
+              {tx("Cancel")}
             </Button>
             <Button
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -294,7 +293,7 @@ export default function AffiliateInvoicesAdmin() {
                 })
               }
             >
-              {markPaid.isPending ? "Saving…" : "Confirm payment"}
+              {markPaid.isPending ? tx("Saving…") : tx("Confirm payment")}
             </Button>
           </DialogFooter>
         </DialogContent>

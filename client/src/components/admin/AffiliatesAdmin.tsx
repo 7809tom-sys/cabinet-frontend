@@ -34,6 +34,8 @@ import {
   AFFILIATE_STOREFRONT_TEMPLATES,
   type AffiliateStorefrontTemplate,
 } from "@shared/affiliateStorefrontTemplates";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "active") return "default";
@@ -42,6 +44,7 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 }
 
 export default function AffiliatesAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: affiliates, isLoading, error, refetch } = trpc.affiliates.adminList.useQuery();
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -63,7 +66,7 @@ export default function AffiliatesAdmin() {
   const setStatus = trpc.affiliates.adminUpdate.useMutation({
     onSuccess: () => {
       utils.affiliates.adminList.invalidate();
-      toast.success("Affiliate updated");
+      toast.success(tx("Affiliate updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -71,7 +74,7 @@ export default function AffiliatesAdmin() {
   const deleteAffiliate = trpc.affiliates.adminDelete.useMutation({
     onSuccess: () => {
       utils.affiliates.adminList.invalidate();
-      toast.success("Affiliate deleted");
+      toast.success(tx("Affiliate deleted"));
       setDeleteTarget(null);
     },
     onError: (e) => toast.error(e.message),
@@ -80,7 +83,7 @@ export default function AffiliatesAdmin() {
   const assignTier = trpc.affiliates.adminAssignPricingTier.useMutation({
     onSuccess: () => {
       utils.affiliates.adminList.invalidate();
-      toast.success("Pricing tier assigned");
+      toast.success(tx("Pricing tier assigned"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -95,8 +98,8 @@ export default function AffiliatesAdmin() {
   if (error) {
     return (
       <div className="text-center py-12 space-y-3">
-        <p className="text-destructive">Couldn't load affiliates: {error.message}</p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
+        <p className="text-destructive">{tx("Couldn't load affiliates:")} {error.message}</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>{tx("Retry")}</Button>
       </div>
     );
   }
@@ -107,19 +110,19 @@ export default function AffiliatesAdmin() {
     <div className="space-y-4">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <p className="text-sm text-muted-foreground">
-          {affiliates?.length ?? 0} affiliate{(affiliates?.length ?? 0) === 1 ? "" : "s"}
+          {affiliates?.length ?? 0} {tx("affiliate")}{(affiliates?.length ?? 0) === 1 ? "" : tx("s")}
         </p>
         <div className="flex items-center gap-2">
           {/* Demo storefront — sales tool: opens the classic template as a live example */}
           <a href="/store-preview/classic" target="_blank" rel="noreferrer">
             <Button variant="outline" size="sm" className="gap-1.5">
-              <Eye className="h-3.5 w-3.5" /> Demo Storefront
+              <Eye className="h-3.5 w-3.5" /> {tx("Demo Storefront")}
             </Button>
           </a>
           {/* Demo distributor — sales tool: storefront, designer, back office and signup with placeholder data */}
           <a href="/distributor-preview" target="_blank" rel="noreferrer">
             <Button variant="outline" size="sm" className="gap-1.5">
-              <Eye className="h-3.5 w-3.5" /> Old Guys Cabinetry Demo Distributor
+              <Eye className="h-3.5 w-3.5" /> {tx("Old Guys Cabinetry Demo Distributor")}
             </Button>
           </a>
           <SalesDemoInviteDialog />
@@ -130,7 +133,7 @@ export default function AffiliatesAdmin() {
       {(!affiliates || affiliates.length === 0) ? (
         <div className="text-center py-12 text-muted-foreground">
           <Store className="h-10 w-10 mx-auto mb-3 opacity-50" />
-          No affiliates yet. Add your first partner store.
+          {tx("No affiliates yet. Add your first partner store.")}
         </div>
       ) : (
         affiliates.map((a) => (
@@ -154,21 +157,21 @@ export default function AffiliatesAdmin() {
                     <Badge variant="outline" className="font-mono">{a.referralCode}</Badge>
                     <Badge variant="secondary">{(Number(a.commissionRate) * 100).toFixed(1)}%</Badge>
                     <Badge variant="outline">
-                      {(a as { pricingTier?: { tierName: string } | null }).pricingTier?.tierName ?? "No pricing tier"}
+                      {(a as { pricingTier?: { tierName: string } | null }).pricingTier?.tierName ?? tx("No pricing tier")}
                     </Badge>
                     {a.w9Status === "verified" && (
                       <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 gap-1">
-                        <FileText className="h-3 w-3" /> W-9 Verified
+                        <FileText className="h-3 w-3" /> {tx("W-9 Verified")}
                       </Badge>
                     )}
                     {a.w9Status === "submitted" && (
                       <Badge className="bg-blue-100 text-blue-800 border-blue-300 gap-1">
-                        <FileText className="h-3 w-3" /> W-9 Pending Review
+                        <FileText className="h-3 w-3" /> {tx("W-9 Pending Review")}
                       </Badge>
                     )}
                     {a.w9Status === "pending" && (
                       <Badge variant="outline" className="text-amber-700 border-amber-400 gap-1">
-                        <FileText className="h-3 w-3" /> W-9 Not Submitted
+                        <FileText className="h-3 w-3" /> {tx("W-9 Not Submitted")}
                       </Badge>
                     )}
                   </div>
@@ -193,9 +196,9 @@ export default function AffiliatesAdmin() {
                       pricingTierId: v === "none" ? null : Number(v),
                     })}
                   >
-                    <SelectTrigger className="w-44 h-9"><SelectValue placeholder="Pricing tier" /></SelectTrigger>
+                    <SelectTrigger className="w-44 h-9"><SelectValue placeholder={tx("Pricing tier")} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No pricing tier</SelectItem>
+                      <SelectItem value="none">{tx("No pricing tier")}</SelectItem>
                       {((pricingTiers.data ?? []) as Array<{ id: number; tierName: string; active: boolean }>).filter((tier) => tier.active).map((tier) => (
                         <SelectItem key={tier.id} value={String(tier.id)}>{tier.tierName}</SelectItem>
                       ))}
@@ -207,9 +210,9 @@ export default function AffiliatesAdmin() {
                   >
                     <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="paused">Paused</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="active">{tx("Active")}</SelectItem>
+                      <SelectItem value="paused">{tx("Paused")}</SelectItem>
+                      <SelectItem value="inactive">{tx("Inactive")}</SelectItem>
                     </SelectContent>
                   </Select>
                   <Button
@@ -219,7 +222,7 @@ export default function AffiliatesAdmin() {
                     disabled={setStatus.isPending || a.status === "paused"}
                     onClick={() => setStatus.mutate({ id: a.id, status: "paused", storefrontEnabled: false })}
                   >
-                    <Ban className="h-3.5 w-3.5" /> {a.status === "paused" ? "Suspended" : "Suspend"}
+                    <Ban className="h-3.5 w-3.5" /> {a.status === "paused" ? tx("Suspended") : tx("Suspend")}
                   </Button>
                   <Button
                     variant="outline"
@@ -228,11 +231,11 @@ export default function AffiliatesAdmin() {
                     disabled={deleteAffiliate.isPending}
                     onClick={() => setDeleteTarget({ id: a.id, storeName: a.storeName })}
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                    <Trash2 className="h-3.5 w-3.5" /> {tx("Delete")}
                   </Button>
                   <a href={affiliateStorefrontUrl(a.slug)} target="_blank" rel="noreferrer">
                     <Button variant="outline" size="sm" className="w-full gap-1.5">
-                      <ExternalLink className="h-3.5 w-3.5" /> View Store
+                      <ExternalLink className="h-3.5 w-3.5" /> {tx("View Store")}
                     </Button>
                   </a>
                   <Button
@@ -241,32 +244,32 @@ export default function AffiliatesAdmin() {
                     className="w-full gap-1.5"
                     onClick={() => {
                       void copyAffiliateStorefrontLink(a.slug)
-                        .then(() => toast.success("Storefront link copied"))
-                        .catch(() => toast.error("Could not copy storefront link"));
+                        .then(() => toast.success(tx("Storefront link copied")))
+                        .catch(() => toast.error(tx("Could not copy storefront link")));
                     }}
                   >
-                    <Copy className="h-3.5 w-3.5" /> Copy storefront link
+                    <Copy className="h-3.5 w-3.5" /> {tx("Copy storefront link")}
                   </Button>
                   <a href={affiliateAdminRowLinks(a.id).portalUrl}>
                     <Button variant="outline" size="sm" className="w-full gap-1.5">
-                      <Store className="h-3.5 w-3.5" /> Affiliate Portal
+                      <Store className="h-3.5 w-3.5" /> {tx("Affiliate Portal")}
                     </Button>
                   </a>
                   <a href={affiliateAdminRowLinks(a.id).fullPageUrl}>
                     <Button size="sm" className="w-full gap-1.5 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">
-                      <Eye className="h-3.5 w-3.5" /> Full Page View
+                      <Eye className="h-3.5 w-3.5" /> {tx("Full Page View")}
                     </Button>
                   </a>
                   <a href={`/store-preview/${a.template ?? "classic"}`} target="_blank" rel="noreferrer">
                     <Button variant="outline" size="sm" className="w-full gap-1.5">
-                      <Eye className="h-3.5 w-3.5" /> Preview Template
+                      <Eye className="h-3.5 w-3.5" /> {tx("Preview Template")}
                     </Button>
                   </a>
                   <Button
                     variant="outline" size="sm"
                     onClick={() => setExpandedId(expandedId === a.id ? null : a.id)}
                   >
-                    {expandedId === a.id ? "Hide" : "Details"}
+                    {expandedId === a.id ? tx("Hide") : tx("Details")}
                   </Button>
                 </div>
               </div>
@@ -280,15 +283,13 @@ export default function AffiliatesAdmin() {
       <AlertDialog open={deleteTarget != null} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {deleteTarget?.storeName}?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Delete")} {deleteTarget?.storeName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the affiliate, its team, storefront configuration, and login link. It cannot be
-              undone. If the affiliate has orders, invoices, payouts, saved designs, CRM deals, signed agreements, or
-              documents, the delete is refused — suspend it instead.
+              {tx("This permanently removes the affiliate, its team, storefront configuration, and login link. It cannot be\n              undone. If the affiliate has orders, invoices, payouts, saved designs, CRM deals, signed agreements, or\n              documents, the delete is refused — suspend it instead.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteAffiliate.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteAffiliate.isPending}>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={deleteAffiliate.isPending}
@@ -297,7 +298,7 @@ export default function AffiliatesAdmin() {
                 if (deleteTarget) deleteAffiliate.mutate({ id: deleteTarget.id });
               }}
             >
-              {deleteAffiliate.isPending ? "Deleting…" : "Delete affiliate"}
+              {deleteAffiliate.isPending ? tx("Deleting…") : tx("Delete affiliate")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -307,13 +308,14 @@ export default function AffiliatesAdmin() {
 }
 
 function SalesDemoInviteDialog() {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [audience, setAudience] = useState<"sales_representative" | "affiliate_candidate">("sales_representative");
   const invite = trpc.affiliates.adminInviteSalesDemo.useMutation({
     onSuccess: () => {
-      toast.success("Sales Demo invitation sent");
+      toast.success(tx("Sales Demo invitation sent"));
       setOpen(false);
       setEmail("");
       setName("");
@@ -324,7 +326,7 @@ function SalesDemoInviteDialog() {
 
   function sendInvite() {
     if (!email.trim()) {
-      toast.error("Enter an email address");
+      toast.error(tx("Enter an email address"));
       return;
     }
     invite.mutate({
@@ -338,35 +340,35 @@ function SalesDemoInviteDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
-          <UserPlus className="h-3.5 w-3.5" /> Invite to Sales Demo
+          <UserPlus className="h-3.5 w-3.5" /> {tx("Invite to Sales Demo")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Invite to Old Guys Cabinetry Sales Demo</DialogTitle>
+          <DialogTitle>{tx("Invite to Old Guys Cabinetry Sales Demo")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">Send a guided training invitation for the Sales Demo storefront, designer, order walkthrough, and CRM. The recipient cannot access First Class or other live affiliate records.</p>
+          <p className="text-sm text-muted-foreground">{tx("Send a guided training invitation for the Sales Demo storefront, designer, order walkthrough, and CRM. The recipient cannot access First Class or other live affiliate records.")}</p>
           <div className="space-y-2">
-            <Label htmlFor="sales-demo-invite-email">Email address</Label>
-            <Input id="sales-demo-invite-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="candidate@example.com" />
+            <Label htmlFor="sales-demo-invite-email">{tx("Email address")}</Label>
+            <Input id="sales-demo-invite-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={tx("candidate@example.com")} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="sales-demo-invite-name">Name <span className="text-muted-foreground">(optional)</span></Label>
-            <Input id="sales-demo-invite-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Alex Smith" />
+            <Label htmlFor="sales-demo-invite-name">{tx("Name")} <span className="text-muted-foreground">{tx("(optional)")}</span></Label>
+            <Input id="sales-demo-invite-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={tx("Alex Smith")} />
           </div>
           <div className="space-y-2">
-            <Label>Invite audience</Label>
+            <Label>{tx("Invite audience")}</Label>
             <Select value={audience} onValueChange={(value) => setAudience(value as "sales_representative" | "affiliate_candidate")}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="sales_representative">Sales representative</SelectItem>
-                <SelectItem value="affiliate_candidate">Prospective affiliate candidate</SelectItem>
+                <SelectItem value="sales_representative">{tx("Sales representative")}</SelectItem>
+                <SelectItem value="affiliate_candidate">{tx("Prospective affiliate candidate")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <Button className="w-full gap-2" onClick={sendInvite} disabled={invite.isPending}>
-            <Send className="h-4 w-4" /> {invite.isPending ? "Sending invitation…" : "Send Sales Demo invitation"}
+            <Send className="h-4 w-4" /> {invite.isPending ? tx("Sending invitation…") : tx("Send Sales Demo invitation")}
           </Button>
         </div>
       </DialogContent>
@@ -399,6 +401,7 @@ type AffiliateItem = {
 };
 
 function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateItem; origin: string }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const storeUrl = affiliateStorefrontUrl(a.slug, origin);
   const refLink = `${storeUrl}/order?ref=${a.referralCode}`;
@@ -408,15 +411,15 @@ function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateI
   const setTemplate = trpc.affiliates.adminUpdate.useMutation({
     onSuccess: () => {
       utils.affiliates.adminList.invalidate();
-      toast.success("Template updated");
+      toast.success(tx("Template updated"));
     },
     onError: (e) => toast.error(e.message),
   });
 
   function copyText(text: string, label: string) {
     navigator.clipboard.writeText(text).then(
-      () => toast.success(`${label} copied`),
-      () => toast.error("Could not copy")
+      () => toast.success(tx("{0} copied", { "0": label })),
+      () => toast.error(tx("Could not copy"))
     );
   }
 
@@ -442,7 +445,7 @@ function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateI
       <div className="p-4">
         {activeTab === "credentials" && (
           <div className="space-y-3">
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Affiliate Credentials</p>
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{tx("Affiliate Credentials")}</p>
             {([
               { label: "Storefront URL", value: storeUrl, href: storeUrl, newTab: true },
               { label: "Referral Link", value: refLink },
@@ -474,7 +477,7 @@ function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateI
                   copyText(all, "All credentials");
                 }}
               >
-                <Copy className="h-3.5 w-3.5" /> Copy All
+                <Copy className="h-3.5 w-3.5" /> {tx("Copy All")}
               </Button>
               <AffiliateLoginManager affiliateId={a.id} currentEmail={a.email ?? ""} />
               <SendCredentialsButton affiliateId={a.id} />
@@ -484,7 +487,7 @@ function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateI
 
         {activeTab === "template" && (
           <div className="space-y-3">
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Storefront Template</p>
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{tx("Storefront Template")}</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {TEMPLATES.map((t) => {
                 const active = (a.template ?? "classic") === t.id;
@@ -496,14 +499,14 @@ function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateI
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-sm">{t.name}</span>
-                      {active && <span className="text-xs text-primary font-medium">Active</span>}
+                      {active && <span className="text-xs text-primary font-medium">{tx("Active")}</span>}
                     </div>
                     <p className="text-xs text-muted-foreground leading-snug">{t.desc}</p>
                     <a href={`/store-preview/${t.id}`} target="_blank" rel="noreferrer"
                       className="text-xs text-primary hover:underline inline-flex items-center gap-1"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Eye className="h-3 w-3" /> Preview
+                      <Eye className="h-3 w-3" /> {tx("Preview")}
                     </a>
                   </div>
                 );
@@ -527,28 +530,29 @@ function AffiliateDetailsPanel({ affiliate: a, origin }: { affiliate: AffiliateI
 }
 
 function AffiliateReferrals({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const { data, isLoading } = trpc.affiliates.adminReferrals.useQuery({ affiliateId }, { retry: false });
   if (isLoading) return <div className="py-4 flex justify-center"><Spinner className="h-5 w-5" /></div>;
-  if (!data) return <p className="text-sm text-muted-foreground py-3">No data.</p>;
+  if (!data) return <p className="text-sm text-muted-foreground py-3">{tx("No data.")}</p>;
 
   const { orders, summary } = data;
   return (
     <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
       <div className="flex flex-wrap gap-4 text-sm">
-        <span className="inline-flex items-center gap-1.5"><Package className="h-4 w-4" /> {summary.referredCount} referred</span>
-        <span className="inline-flex items-center gap-1.5 text-emerald-600">{summary.confirmedCount} confirmed</span>
-        <span className="inline-flex items-center gap-1.5 font-medium"><DollarSign className="h-4 w-4" /> ${summary.commission.toFixed(2)} commission</span>
+        <span className="inline-flex items-center gap-1.5"><Package className="h-4 w-4" /> {summary.referredCount} {tx("referred")}</span>
+        <span className="inline-flex items-center gap-1.5 text-emerald-600">{summary.confirmedCount} {tx("confirmed")}</span>
+        <span className="inline-flex items-center gap-1.5 font-medium"><DollarSign className="h-4 w-4" /> ${summary.commission.toFixed(2)} {tx("commission")}</span>
       </div>
       {orders.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No referred orders yet.</p>
+        <p className="text-sm text-muted-foreground">{tx("No referred orders yet.")}</p>
       ) : (
         <ul className="divide-y divide-border text-sm">
           {orders.map((o) => (
             <li key={o.id} className="flex items-center justify-between py-1.5">
-              <span className="font-mono">{o.requestNumber ?? `#${o.id}`}</span>
+              <span className="font-mono">{o.requestNumber ?? tx("#{0}", { "0": o.id })}</span>
               <span className="text-muted-foreground">{o.originatorEmail}</span>
               <Badge variant="outline" className="capitalize">{o.status}</Badge>
-              <span className="tabular-nums">{o.totalAmount != null ? `$${Number(o.totalAmount).toFixed(2)}` : "—"}</span>
+              <span className="tabular-nums">{o.totalAmount != null ? tx("${0}", { "0": Number(o.totalAmount).toFixed(2) }) : "—"}</span>
             </li>
           ))}
         </ul>
@@ -559,6 +563,7 @@ function AffiliateReferrals({ affiliateId }: { affiliateId: number }) {
 
 // ─── Admin: Catalog + Markup tab for one affiliate ─────────────────────────────
 function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.affiliates.adminBranding.useQuery({ affiliateId }, { retry: false });
   const [search, setSearch] = useState("");
@@ -573,7 +578,7 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
   const updateMarkup = trpc.affiliates.adminUpdateMarkup.useMutation({
     onSuccess: () => {
       utils.affiliates.adminBranding.invalidate({ affiliateId });
-      toast.success("Default markup saved");
+      toast.success(tx("Default markup saved"));
       setSavingDefault(false);
     },
     onError: (e) => { toast.error(e.message); setSavingDefault(false); },
@@ -584,7 +589,7 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
   }, [data?.defaultMarkupBps]);
 
   if (isLoading) return <div className="py-4 flex justify-center"><Spinner className="h-5 w-5" /></div>;
-  if (!data) return <p className="text-sm text-muted-foreground py-3">No catalog data.</p>;
+  if (!data) return <p className="text-sm text-muted-foreground py-3">{tx("No catalog data.")}</p>;
 
   const filtered = data.styles.filter((s) =>
     !search || (s.ourName ?? "").toLowerCase().includes(search.toLowerCase()) ||
@@ -613,7 +618,7 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
     }, {
       onSuccess: () => {
         setEditing((prev) => { const n = { ...prev }; delete n[styleId]; return n; });
-        toast.success("Style saved");
+        toast.success(tx("Style saved"));
       },
     });
   }
@@ -623,11 +628,11 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
       {/* Default markup */}
       <div className="flex items-end gap-3 p-3 rounded-lg border border-border bg-card">
         <div className="flex-1">
-          <label className="text-xs text-muted-foreground font-medium block mb-1">Default Markup % (all styles unless overridden)</label>
+          <label className="text-xs text-muted-foreground font-medium block mb-1">{tx("Default Markup % (all styles unless overridden)")}</label>
           <Input
             value={defaultMarkupPct}
             onChange={(e) => setDefaultMarkupPct(e.target.value)}
-            placeholder="e.g. 15"
+            placeholder={tx("e.g. 15")}
             className="h-8 text-sm w-32"
           />
         </div>
@@ -635,12 +640,12 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
           setSavingDefault(true);
           const bps = defaultMarkupPct.trim() !== "" ? Math.round(parseFloat(defaultMarkupPct) * 100) : 0;
           updateMarkup.mutate({ affiliateId, defaultMarkupBps: isNaN(bps) ? 0 : bps });
-        }}>Save Default</Button>
+        }}>{tx("Save Default")}</Button>
       </div>
 
       {/* Per-style search + table */}
       <Input
-        placeholder="Search door styles…"
+        placeholder={tx("Search door styles…")}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         className="h-8 text-sm"
@@ -649,9 +654,9 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
         <table className="w-full text-sm">
           <thead className="bg-muted/50 sticky top-0">
             <tr>
-              <th className="text-left px-3 py-2 font-medium">Style (Central Name)</th>
-              <th className="text-left px-3 py-2 font-medium">Affiliate Name</th>
-              <th className="text-right px-3 py-2 font-medium">Markup %</th>
+              <th className="text-left px-3 py-2 font-medium">{tx("Style (Central Name)")}</th>
+              <th className="text-left px-3 py-2 font-medium">{tx("Affiliate Name")}</th>
+              <th className="text-right px-3 py-2 font-medium">{tx("Markup %")}</th>
               <th className="px-3 py-2"></th>
             </tr>
           </thead>
@@ -672,7 +677,7 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
                       />
                     ) : (
                       <span className={s.override?.brandName ? "font-medium" : "text-muted-foreground italic"}>
-                        {s.override?.brandName || "(default)"}
+                        {s.override?.brandName || tx("(default)")}
                       </span>
                     )}
                   </td>
@@ -686,19 +691,19 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
                       />
                     ) : (
                       <span className="tabular-nums">
-                        {s.override?.markupBps != null ? `${(s.override.markupBps / 100).toFixed(1)}%` : "—"}
+                        {s.override?.markupBps != null ? tx("{0}%", { "0": (s.override.markupBps / 100).toFixed(1) }) : "—"}
                       </span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right">
                     {isEditing ? (
                       <div className="flex gap-1 justify-end">
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => saveStyle(s.id)}>Save</Button>
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditing((p) => { const n = { ...p }; delete n[s.id]; return n; })}>Cancel</Button>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => saveStyle(s.id)}>{tx("Save")}</Button>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditing((p) => { const n = { ...p }; delete n[s.id]; return n; })}>{tx("Cancel")}</Button>
                       </div>
                     ) : (
                       <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => startEdit(s.id, { brandName: s.override?.brandName ?? null, markupBps: s.override?.markupBps ?? null })}>
-                        Edit
+                        {tx("Edit")}
                       </Button>
                     )}
                   </td>
@@ -714,6 +719,7 @@ function AffiliateCatalogMarkupAdmin({ affiliateId }: { affiliateId: number }) {
 
 // ─── Admin: Storefront Editor tab for one affiliate ──────────────────────────
 function AffiliateStorefrontEditor({ affiliate: a, onSaved }: { affiliate: AffiliateItem; onSaved: () => void }) {
+  const { tx } = useAdminCopy();
   const [form, setForm] = useState({
     storeName: a.storeName ?? "",
     contactName: a.contactName ?? "",
@@ -768,7 +774,7 @@ function AffiliateStorefrontEditor({ affiliate: a, onSaved }: { affiliate: Affil
   const utils = trpc.useUtils();
   const save = trpc.affiliates.adminUpdate.useMutation({
     onSuccess: () => {
-      toast.success("Storefront updated");
+      toast.success(tx("Storefront updated"));
       utils.affiliates.adminList.invalidate();
       utils.affiliates.adminReferrals.invalidate();
       utils.affiliates.bySlug.invalidate();
@@ -841,7 +847,7 @@ function AffiliateStorefrontEditor({ affiliate: a, onSaved }: { affiliate: Affil
           instagramUrl: form.instagramUrl || null,
         })}
       >
-        {save.isPending ? "Saving…" : "Save Storefront"}
+        {save.isPending ? tx("Saving…") : tx("Save Storefront")}
       </Button>
     </div>
   );
@@ -849,9 +855,10 @@ function AffiliateStorefrontEditor({ affiliate: a, onSaved }: { affiliate: Affil
 
 // ─── Admin: Earnings tab for one affiliate ───────────────────────────────────
 function AffiliateEarningsAdmin({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const { data, isLoading } = trpc.affiliates.adminEarnings.useQuery({ affiliateId }, { retry: false });
   if (isLoading) return <div className="py-4 flex justify-center"><Spinner className="h-5 w-5" /></div>;
-  if (!data) return <p className="text-sm text-muted-foreground py-3">No earnings data.</p>;
+  if (!data) return <p className="text-sm text-muted-foreground py-3">{tx("No earnings data.")}</p>;
 
   const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -869,18 +876,18 @@ function AffiliateEarningsAdmin({ affiliateId }: { affiliateId: number }) {
           </div>
         ))}
       </div>
-      <div className="text-xs text-muted-foreground">Commission rate: {(data.commissionRate * 100).toFixed(1)}%</div>
+      <div className="text-xs text-muted-foreground">{tx("Commission rate:")} {(data.commissionRate * 100).toFixed(1)}%</div>
       {data.weeks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No confirmed orders yet.</p>
+        <p className="text-sm text-muted-foreground">{tx("No confirmed orders yet.")}</p>
       ) : (
         <div className="rounded-lg border border-border overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-muted/50">
               <tr>
-                <th className="text-left px-3 py-2 font-medium">Week</th>
-                <th className="text-right px-3 py-2 font-medium">Orders</th>
-                <th className="text-right px-3 py-2 font-medium">Commission</th>
-                <th className="text-right px-3 py-2 font-medium">Status</th>
+                <th className="text-left px-3 py-2 font-medium">{tx("Week")}</th>
+                <th className="text-right px-3 py-2 font-medium">{tx("Orders")}</th>
+                <th className="text-right px-3 py-2 font-medium">{tx("Commission")}</th>
+                <th className="text-right px-3 py-2 font-medium">{tx("Status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -891,7 +898,7 @@ function AffiliateEarningsAdmin({ affiliateId }: { affiliateId: number }) {
                   <td className="px-3 py-2 text-right tabular-nums font-medium">{fmt(w.totalCommissionCents)}</td>
                   <td className="px-3 py-2 text-right">
                     <Badge variant={w.payout?.status === "paid" ? "default" : "outline"} className="text-xs capitalize">
-                      {w.payout?.status ?? "pending"}
+                      {w.payout?.status ?? tx("pending")}
                     </Badge>
                   </td>
                 </tr>
@@ -906,9 +913,10 @@ function AffiliateEarningsAdmin({ affiliateId }: { affiliateId: number }) {
 
 // ─── Admin: CRM deals tab for one affiliate ───────────────────────────────────
 function AffiliateCrmAdmin({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const { data, isLoading } = trpc.crm.adminAffiliateDeals.useQuery({ affiliateId }, { retry: false });
   if (isLoading) return <div className="py-4 flex justify-center"><Spinner className="h-5 w-5" /></div>;
-  if (!data || data.deals.length === 0) return <p className="text-sm text-muted-foreground py-3">No CRM deals found for this affiliate.</p>;
+  if (!data || data.deals.length === 0) return <p className="text-sm text-muted-foreground py-3">{tx("No CRM deals found for this affiliate.")}</p>;
 
   const stageBadgeVariant = (stage: string): "default" | "secondary" | "outline" | "destructive" => {
     if (stage === "won") return "default";
@@ -919,15 +927,15 @@ function AffiliateCrmAdmin({ affiliateId }: { affiliateId: number }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">{data.deals.length} deal{data.deals.length !== 1 ? "s" : ""} in pipeline</p>
+      <p className="text-xs text-muted-foreground">{data.deals.length} {tx("deal")}{data.deals.length !== 1 ? tx("s") : ""} {tx("in pipeline")}</p>
       <div className="rounded-lg border border-border overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-muted/50">
             <tr>
-              <th className="text-left px-3 py-2 font-medium">Deal</th>
-              <th className="text-left px-3 py-2 font-medium">Contact</th>
-              <th className="text-right px-3 py-2 font-medium">Value</th>
-              <th className="text-right px-3 py-2 font-medium">Stage</th>
+              <th className="text-left px-3 py-2 font-medium">{tx("Deal")}</th>
+              <th className="text-left px-3 py-2 font-medium">{tx("Contact")}</th>
+              <th className="text-right px-3 py-2 font-medium">{tx("Value")}</th>
+              <th className="text-right px-3 py-2 font-medium">{tx("Stage")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -938,7 +946,7 @@ function AffiliateCrmAdmin({ affiliateId }: { affiliateId: number }) {
                   {d.contactName || d.contactEmail || "—"}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums">
-                  {d.estimatedValue != null ? `$${Number(d.estimatedValue).toLocaleString()}` : "—"}
+                  {d.estimatedValue != null ? tx("${0}", { "0": Number(d.estimatedValue).toLocaleString() }) : "—"}
                 </td>
                 <td className="px-3 py-2 text-right">
                   <Badge variant={stageBadgeVariant(d.stage ?? "")} className="text-xs capitalize">
@@ -956,6 +964,7 @@ function AffiliateCrmAdmin({ affiliateId }: { affiliateId: number }) {
 
 // ─── Admin Analytics Panel ───────────────────────────────────────────────────
 function AffiliateAnalyticsAdmin({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const earningsQ = trpc.affiliates.adminEarnings.useQuery({ affiliateId }, { retry: false });
   const referralsQ = trpc.affiliates.adminReferrals.useQuery({ affiliateId }, { retry: false });
   const isLoading = earningsQ.isLoading || referralsQ.isLoading;
@@ -965,7 +974,7 @@ function AffiliateAnalyticsAdmin({ affiliateId }: { affiliateId: number }) {
   const earnings = earningsQ.data;
   const referrals = referralsQ.data;
 
-  if (!earnings || !referrals) return <p className="text-sm text-muted-foreground py-3">No analytics data available.</p>;
+  if (!earnings || !referrals) return <p className="text-sm text-muted-foreground py-3">{tx("No analytics data available.")}</p>;
 
   const { summary, orders, commissionRate } = referrals;
   const conversionRate = summary.referredCount > 0
@@ -1019,7 +1028,7 @@ function AffiliateAnalyticsAdmin({ affiliateId }: { affiliateId: number }) {
       </div>
       {weeklyData.length > 0 && (
         <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm font-semibold mb-3">Weekly Commission (last 12 weeks)</p>
+          <p className="text-sm font-semibold mb-3">{tx("Weekly Commission (last 12 weeks)")}</p>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={weeklyData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -1042,7 +1051,7 @@ function AffiliateAnalyticsAdmin({ affiliateId }: { affiliateId: number }) {
         </div>
       )}
       {weeklyData.length === 0 && orders.length === 0 && (
-        <p className="text-sm text-muted-foreground py-4 text-center">No analytics data yet for this affiliate.</p>
+        <p className="text-sm text-muted-foreground py-4 text-center">{tx("No analytics data yet for this affiliate.")}</p>
       )}
     </div>
   );
@@ -1067,6 +1076,7 @@ function bpsToPercent(bps: number) { return (bps / 100).toFixed(2); }
 function percentToBps(pct: string) { return Math.round(parseFloat(pct) * 100); }
 
 function AffiliatePricingAdmin({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.affiliates.adminBranding.useQuery({ affiliateId }, { retry: false });
   const [defaultPct, setDefaultPct] = useState("");
@@ -1075,7 +1085,7 @@ function AffiliatePricingAdmin({ affiliateId }: { affiliateId: number }) {
   const [initialized, setInitialized] = useState(false);
 
   const updateMarkup = trpc.affiliates.adminUpdateMarkup.useMutation({
-    onSuccess: () => { toast.success("Pricing saved"); utils.affiliates.adminBranding.invalidate(); },
+    onSuccess: () => { toast.success(tx("Pricing saved")); utils.affiliates.adminBranding.invalidate(); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -1096,7 +1106,7 @@ function AffiliatePricingAdmin({ affiliateId }: { affiliateId: number }) {
 
   function save() {
     const defaultBps = percentToBps(defaultPct || "0");
-    if (isNaN(defaultBps) || defaultBps < 0) { toast.error("Invalid markup"); return; }
+    if (isNaN(defaultBps) || defaultBps < 0) { toast.error(tx("Invalid markup")); return; }
     const catMap: Record<string, number> = {};
     for (const cat of PRICE_CATEGORIES) {
       const v = categoryPcts[cat];
@@ -1110,10 +1120,10 @@ function AffiliatePricingAdmin({ affiliateId }: { affiliateId: number }) {
   return (
     <div className="space-y-5 max-w-2xl">
       <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-        <p className="text-sm font-semibold flex items-center gap-2"><Calculator className="h-4 w-4 text-primary" /> Affiliate Cost Invoice Calculator</p>
+        <p className="text-sm font-semibold flex items-center gap-2"><Calculator className="h-4 w-4 text-primary" /> {tx("Affiliate Cost Invoice Calculator")}</p>
         <div className="flex items-end gap-3">
           <div className="space-y-1 flex-1 max-w-xs">
-            <Label className="text-xs">Affiliate cabinet cost ($)</Label>
+            <Label className="text-xs">{tx("Affiliate cabinet cost ($)")}</Label>
             <Input type="number" value={calcRetail} onChange={(e) => setCalcRetail(e.target.value)} placeholder="1000" />
           </div>
         </div>
@@ -1130,34 +1140,34 @@ function AffiliatePricingAdmin({ affiliateId }: { affiliateId: number }) {
             </div>
           ))}
           <div className="flex justify-between px-3 py-2 bg-amber-50 font-semibold text-sm">
-            <span>Affiliate invoice total</span><span className="tabular-nums text-amber-700">${floor.toFixed(2)}</span>
+            <span>{tx("Affiliate invoice total")}</span><span className="tabular-nums text-amber-700">${floor.toFixed(2)}</span>
           </div>
         </div>
         {defaultMarkupBps > 0 && (
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm flex justify-between">
-            <span className="text-emerald-800">Suggested customer price — cabinet cost only ({bpsToPercent(defaultMarkupBps)}% markup)</span>
+            <span className="text-emerald-800">{tx("Suggested customer price — cabinet cost only (")}{bpsToPercent(defaultMarkupBps)}{tx("% markup)")}</span>
             <span className="tabular-nums font-semibold text-emerald-800">${customerPrice.toFixed(2)}</span>
           </div>
         )}
       </div>
 
       <div className="rounded-lg border border-border bg-card p-4 space-y-4">
-        <p className="text-sm font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4 text-primary" /> Markup Settings</p>
+        <p className="text-sm font-semibold flex items-center gap-2"><DollarSign className="h-4 w-4 text-primary" /> {tx("Markup Settings")}</p>
         <div className="space-y-1">
-          <Label className="text-xs">Default markup % (all styles unless overridden)</Label>
+          <Label className="text-xs">{tx("Default markup % (all styles unless overridden)")}</Label>
           <div className="flex items-center gap-2 max-w-xs">
-            <Input type="number" min="0" step="0.5" value={defaultPct} onChange={(e) => setDefaultPct(e.target.value)} placeholder="e.g. 20" />
+            <Input type="number" min="0" step="0.5" value={defaultPct} onChange={(e) => setDefaultPct(e.target.value)} placeholder={tx("e.g. 20")} />
             <span className="text-muted-foreground text-sm">%</span>
           </div>
         </div>
         <div className="space-y-2">
-          <Label className="text-xs">Per-category overrides <span className="text-muted-foreground">(optional)</span></Label>
+          <Label className="text-xs">{tx("Per-category overrides")} <span className="text-muted-foreground">{tx("(optional)")}</span></Label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {PRICE_CATEGORIES.map((cat) => (
               <div key={cat} className="space-y-0.5">
                 <Label className="text-xs text-muted-foreground">{PRICE_CATEGORY_LABELS[cat]}</Label>
                 <div className="flex items-center gap-1">
-                  <Input type="number" min="0" step="0.5" value={categoryPcts[cat] ?? ""} onChange={(e) => setCategoryPcts((p) => ({ ...p, [cat]: e.target.value }))} placeholder={defaultPct || "default"} className="text-xs" />
+                  <Input type="number" min="0" step="0.5" value={categoryPcts[cat] ?? ""} onChange={(e) => setCategoryPcts((p) => ({ ...p, [cat]: e.target.value }))} placeholder={defaultPct || tx("default")} className="text-xs" />
                   <span className="text-muted-foreground text-xs">%</span>
                 </div>
               </div>
@@ -1166,10 +1176,10 @@ function AffiliatePricingAdmin({ affiliateId }: { affiliateId: number }) {
         </div>
         <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-2.5 text-xs text-muted-foreground">
           <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-          Per-style overrides (Catalog tab) take priority over category overrides, which take priority over the default markup.
+          {tx("Per-style overrides (Catalog tab) take priority over category overrides, which take priority over the default markup.")}
         </div>
         <Button onClick={save} disabled={updateMarkup.isPending} size="sm" className="gap-1.5">
-          <Save className="h-3.5 w-3.5" />{updateMarkup.isPending ? "Saving…" : "Save Pricing"}
+          <Save className="h-3.5 w-3.5" />{updateMarkup.isPending ? tx("Saving…") : tx("Save Pricing")}
         </Button>
       </div>
     </div>
@@ -1189,6 +1199,7 @@ function useQRCode(url: string) {
 }
 
 function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: AffiliateItem; origin: string }) {
+  const { tx } = useAdminCopy();
   const storefrontUrl = affiliateStorefrontUrl(a.slug, origin);
   const { referralUrl } = affiliateDashboardLinks(a, origin);
   const qrDataUrl = useQRCode(storefrontUrl);
@@ -1204,15 +1215,15 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
     <div className="space-y-5">
       <Tabs defaultValue="links">
         <TabsList className="flex-wrap h-auto gap-1">
-          <TabsTrigger value="links" className="gap-1.5 text-xs"><QrCode className="h-3.5 w-3.5" /> Links & QR</TabsTrigger>
-          <TabsTrigger value="scripts" className="gap-1.5 text-xs"><Megaphone className="h-3.5 w-3.5" /> Scripts</TabsTrigger>
-          <TabsTrigger value="training" className="gap-1.5 text-xs"><BookOpen className="h-3.5 w-3.5" /> Training</TabsTrigger>
+          <TabsTrigger value="links" className="gap-1.5 text-xs"><QrCode className="h-3.5 w-3.5" /> {tx("Links & QR")}</TabsTrigger>
+          <TabsTrigger value="scripts" className="gap-1.5 text-xs"><Megaphone className="h-3.5 w-3.5" /> {tx("Scripts")}</TabsTrigger>
+          <TabsTrigger value="training" className="gap-1.5 text-xs"><BookOpen className="h-3.5 w-3.5" /> {tx("Training")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="links" className="space-y-4 pt-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Shareable Links</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{tx("Shareable Links")}</p>
               {[{ label: "Storefront", url: storefrontUrl }, { label: "Referral Link", url: referralUrl }].map(({ label, url }) => (
                 <div key={label} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
                   <div className="min-w-0">
@@ -1220,7 +1231,7 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
                     <p className="text-xs font-mono truncate">{url}</p>
                   </div>
                   <div className="flex gap-1 shrink-0">
-                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => navigator.clipboard.writeText(url).then(() => toast.success(`${label} copied`))}>
+                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => navigator.clipboard.writeText(url).then(() => toast.success(tx("{0} copied", { "0": label })))}>
                       <Copy className="h-3 w-3" />
                     </Button>
                     <a href={url} target="_blank" rel="noreferrer">
@@ -1231,10 +1242,10 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
               ))}
             </div>
             <div className="flex flex-col items-center gap-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide self-start">QR Code</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide self-start">{tx("QR Code")}</p>
               {qrDataUrl ? (
                 <div className="rounded-xl border border-border p-2 bg-white">
-                  <img src={qrDataUrl} alt="QR code" className="w-32 h-32" />
+                  <img src={qrDataUrl} alt={tx("QR code")} className="w-32 h-32" />
                 </div>
               ) : (
                 <div className="w-32 h-32 rounded-xl border border-border flex items-center justify-center bg-muted">
@@ -1242,8 +1253,8 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
                 </div>
               )}
               {qrDataUrl && (
-                <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => { const el = document.createElement("a"); el.href = qrDataUrl; el.download = `${a.slug}-qr.png`; el.click(); toast.success("QR downloaded"); }}>
-                  <Download className="h-3 w-3" /> Download QR
+                <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => { const el = document.createElement("a"); el.href = qrDataUrl; el.download = `${a.slug}-qr.png`; el.click(); toast.success(tx("QR downloaded")); }}>
+                  <Download className="h-3 w-3" /> {tx("Download QR")}
                 </Button>
               )}
             </div>
@@ -1255,8 +1266,8 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
             <div key={s.label} className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">{s.label}</Label>
-                <Button variant="ghost" size="sm" className="h-6 gap-1 text-xs" onClick={() => navigator.clipboard.writeText(s.text).then(() => toast.success(`${s.label} copied`))}>
-                  <Copy className="h-3 w-3" /> Copy
+                <Button variant="ghost" size="sm" className="h-6 gap-1 text-xs" onClick={() => navigator.clipboard.writeText(s.text).then(() => toast.success(tx("{0} copied", { "0": s.label })))}>
+                  <Copy className="h-3 w-3" /> {tx("Copy")}
                 </Button>
               </div>
               <Textarea readOnly value={s.text} className="text-xs font-mono resize-none" rows={s.text.split("\n").length + 1} />
@@ -1286,7 +1297,7 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
             </a>
           ))}
           <div className="rounded-lg border border-border bg-card p-3">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">YouTube Resources</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{tx("YouTube Resources")}</p>
             {[
               { name: "Alex Hormozi", url: "https://www.youtube.com/@AlexHormozi", desc: "Business growth, offers, and sales systems." },
               { name: "Jeremy Miner", url: "https://www.youtube.com/@JeremyMiner", desc: "Modern sales psychology and objection handling." },
@@ -1309,6 +1320,7 @@ function AffiliateMarketingAdmin({ affiliate: a, origin }: { affiliate: Affiliat
 const TEMPLATES = AFFILIATE_STOREFRONT_TEMPLATES;
 
 function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"template" | "details">("template");
   const [selectedTemplate, setSelectedTemplate] = useState<AffiliateStorefrontTemplate>("showcase");
@@ -1319,14 +1331,14 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
 
   const create = trpc.affiliates.adminCreate.useMutation({
     onSuccess: () => {
-      toast.success("Affiliate created");
+      toast.success(tx("Affiliate created"));
       setOpen(false);
       setStep("template");
       setSelectedTemplate("showcase");
       setForm({ storeName: "", contactName: "", email: "", phone: "", website: "", location: "", slug: "", referralCode: "", commissionPct: "5" });
       onCreated();
     },
-    onError: (e) => toast.error("Could not create", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not create"), { description: e.message }),
   });
 
   function setField<K extends keyof typeof form>(k: K, v: (typeof form)[K]) {
@@ -1334,8 +1346,8 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
   }
 
   function submit() {
-    if (!form.storeName.trim()) { toast.error("Store name is required"); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) { toast.error("Valid email required"); return; }
+    if (!form.storeName.trim()) { toast.error(tx("Store name is required")); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) { toast.error(tx("Valid email required")); return; }
     const pct = Number(form.commissionPct);
     create.mutate({
       storeName: form.storeName.trim(),
@@ -1360,16 +1372,16 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button className="gap-2"><Plus className="h-4 w-4" /> Add Affiliate</Button>
+        <Button className="gap-2"><Plus className="h-4 w-4" /> {tx("Add Affiliate")}</Button>
       </DialogTrigger>
 
       {/* ── Step 1: Template picker ── */}
       {step === "template" && (
         <DialogContent className="!flex h-[min(82dvh,36rem)] max-h-[calc(100dvh-1rem)] w-[min(54rem,calc(100vw-1rem))] flex-col overflow-hidden p-4 sm:max-w-none sm:p-5">
           <DialogHeader className="shrink-0 pr-7">
-            <DialogTitle>Choose Affiliate Storefront Template</DialogTitle>
+            <DialogTitle>{tx("Choose Affiliate Storefront Template")}</DialogTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Choose one of eight approved storefront presentations. Every option keeps the same white-label catalog, pricing, CRM routing, Designer access, and canonical links; only the public presentation changes.
+              {tx("Choose one of eight approved storefront presentations. Every option keeps the same white-label catalog, pricing, CRM routing, Designer access, and canonical links; only the public presentation changes.")}
             </p>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2 pr-1">
@@ -1405,7 +1417,7 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
                     )}
                     <div className="mb-1 flex min-w-0 items-start gap-1.5 pr-4">
                       <div className="truncate font-semibold text-sm">{tpl.name}</div>
-                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{active ? "Selected" : tpl.badge}</span>
+                      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{active ? tx("Selected") : tpl.badge}</span>
                     </div>
                     <p className="line-clamp-3 min-h-[3.75rem] text-xs leading-snug text-muted-foreground">{tpl.desc}</p>
                     <a
@@ -1415,7 +1427,7 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
                       onClick={(e) => e.stopPropagation()}
                       className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline"
                     >
-                      <ExternalLink className="h-3 w-3" /> Live preview
+                      <ExternalLink className="h-3 w-3" /> {tx("Live preview")}
                     </a>
                   </div>
                 );
@@ -1423,9 +1435,9 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
             </div>
           </div>
           <DialogFooter className="shrink-0 border-t border-border pt-3">
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>{tx("Cancel")}</Button>
             <Button onClick={() => setStep("details")}>
-              Continue with {TEMPLATES.find((template) => template.id === selectedTemplate)?.name ?? "selected"} →
+              {tx("Continue with")} {TEMPLATES.find((template) => template.id === selectedTemplate)?.name ?? tx("selected")} →
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1435,61 +1447,60 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
       {step === "details" && (
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Add Affiliate</DialogTitle>
+            <DialogTitle>{tx("Add Affiliate")}</DialogTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              Template: <span className="font-medium text-foreground">{TEMPLATES.find((template) => template.id === selectedTemplate)?.name ?? "Selected"}</span>
+              {tx("Template:")} <span className="font-medium text-foreground">{TEMPLATES.find((template) => template.id === selectedTemplate)?.name ?? tx("Selected")}</span>
               {" — "}
-              <button onClick={() => setStep("template")} className="text-primary hover:underline text-sm">Change</button>
+              <button onClick={() => setStep("template")} className="text-primary hover:underline text-sm">{tx("Change")}</button>
             </p>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>Store name *</Label>
-              <Input value={form.storeName} onChange={(e) => setField("storeName", e.target.value)} placeholder="First Class Flooring & Cabinet Design" />
+              <Label>{tx("Store name *")}</Label>
+              <Input value={form.storeName} onChange={(e) => setField("storeName", e.target.value)} placeholder={tx("First Class Flooring & Cabinet Design")} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Contact name</Label>
+                <Label>{tx("Contact name")}</Label>
                 <Input value={form.contactName} onChange={(e) => setField("contactName", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Email *</Label>
-                <Input type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} placeholder="store@example.com" />
+                <Label>{tx("Email *")}</Label>
+                <Input type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} placeholder={tx("store@example.com")} />
               </div>
               <div className="space-y-1.5">
-                <Label>Phone</Label>
+                <Label>{tx("Phone")}</Label>
                 <Input value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Website</Label>
+                <Label>{tx("Website")}</Label>
                 <Input value={form.website} onChange={(e) => setField("website", e.target.value)} placeholder="https://…" />
               </div>
               <div className="space-y-1.5">
-                <Label>Location</Label>
-                <Input value={form.location} onChange={(e) => setField("location", e.target.value)} placeholder="Osprey, FL" />
+                <Label>{tx("Location")}</Label>
+                <Input value={form.location} onChange={(e) => setField("location", e.target.value)} placeholder={tx("Osprey, FL")} />
               </div>
               <div className="space-y-1.5">
-                <Label>Commission %</Label>
+                <Label>{tx("Commission %")}</Label>
                 <Input type="number" value={form.commissionPct} onChange={(e) => setField("commissionPct", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Storefront slug</Label>
-                <Input value={form.slug} onChange={(e) => setField("slug", e.target.value)} placeholder="auto from name" className="font-mono text-sm" />
+                <Label>{tx("Storefront slug")}</Label>
+                <Input value={form.slug} onChange={(e) => setField("slug", e.target.value)} placeholder={tx("auto from name")} className="font-mono text-sm" />
               </div>
               <div className="space-y-1.5">
-                <Label>Referral code</Label>
-                <Input value={form.referralCode} onChange={(e) => setField("referralCode", e.target.value)} placeholder="auto from name" className="font-mono text-sm" />
+                <Label>{tx("Referral code")}</Label>
+                <Input value={form.referralCode} onChange={(e) => setField("referralCode", e.target.value)} placeholder={tx("auto from name")} className="font-mono text-sm" />
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              The affiliate signs in with this email to access their dashboard. Slug and referral code are
-              generated from the store name if left blank.
+              {tx("The affiliate signs in with this email to access their dashboard. Slug and referral code are\n              generated from the store name if left blank.")}
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setStep("template")}>← Back</Button>
+            <Button variant="outline" onClick={() => setStep("template")}>{tx("← Back")}</Button>
             <Button onClick={submit} disabled={create.isPending}>
-              {create.isPending ? "Creating…" : "Create affiliate"}
+              {create.isPending ? tx("Creating…") : tx("Create affiliate")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1502,15 +1513,16 @@ function CreateAffiliateDialog({ onCreated }: { onCreated: () => void }) {
 // Triggers adminSendCredentials which notifies the owner to forward credentials
 // to the affiliate. Shows a confirmation dialog before sending.
 function SendCredentialsButton({ affiliateId }: { affiliateId: number }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState<{ email: string; welcomeGuideUrl?: string } | null>(null);
   const send = trpc.affiliates.adminSendCredentials.useMutation({
     onSuccess: (data) => {
-      toast.success(`Credentials notification sent for ${data.email}`);
+      toast.success(tx("Credentials notification sent for {0}", { "0": data.email }));
       setSent({ email: data.email, welcomeGuideUrl: data.welcomeGuideUrl });
     },
     onError: (err) => {
-      toast.error(`Failed to send: ${err.message}`);
+      toast.error(tx("Failed to send: {0}", { "0": err.message }));
     },
   });
 
@@ -1518,17 +1530,17 @@ function SendCredentialsButton({ affiliateId }: { affiliateId: number }) {
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setSent(null); }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
-          <Send className="h-3.5 w-3.5" /> Send Credentials
+          <Send className="h-3.5 w-3.5" /> {tx("Send Credentials")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Send Credentials</DialogTitle>
+          <DialogTitle>{tx("Send Credentials")}</DialogTitle>
         </DialogHeader>
         {sent ? (
           <div className="space-y-3">
-            <p className="text-sm text-emerald-600 font-medium">✓ Notification sent for {sent.email}</p>
-            <p className="text-sm text-muted-foreground">Include this Welcome Guide PDF when you email the affiliate their credentials:</p>
+            <p className="text-sm text-emerald-600 font-medium">{tx("✓ Notification sent for")} {sent.email}</p>
+            <p className="text-sm text-muted-foreground">{tx("Include this Welcome Guide PDF when you email the affiliate their credentials:")}</p>
             {sent.welcomeGuideUrl && (
               <a
                 href={sent.welcomeGuideUrl}
@@ -1537,25 +1549,25 @@ function SendCredentialsButton({ affiliateId }: { affiliateId: number }) {
                 className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm font-medium hover:bg-muted transition-colors"
               >
                 <FileText className="h-4 w-4 text-primary shrink-0" />
-                Affiliate Welcome Guide (PDF)
+                {tx("Affiliate Welcome Guide (PDF)")}
               </a>
             )}
             <DialogFooter>
-              <Button onClick={() => { setOpen(false); setSent(null); }}>Done</Button>
+              <Button onClick={() => { setOpen(false); setSent(null); }}>{tx("Done")}</Button>
             </DialogFooter>
           </div>
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              This will notify the owner to send the affiliate's storefront URL, referral link, login portal, and Welcome Guide PDF to their email address.
+              {tx("This will notify the owner to send the affiliate's storefront URL, referral link, login portal, and Welcome Guide PDF to their email address.")}
             </p>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setOpen(false)}>{tx("Cancel")}</Button>
               <Button
                 onClick={() => send.mutate({ id: affiliateId })}
                 disabled={send.isPending}
               >
-                {send.isPending ? "Sending…" : "Send Now"}
+                {send.isPending ? tx("Sending…") : tx("Send Now")}
               </Button>
             </DialogFooter>
           </>
@@ -1568,6 +1580,7 @@ function SendCredentialsButton({ affiliateId }: { affiliateId: number }) {
 // Passwords are never displayed or returned; the admin supplies a replacement
 // password and the server stores only its bcrypt hash.
 function AffiliateLoginManager({ affiliateId, currentEmail }: { affiliateId: number; currentEmail: string }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState(currentEmail);
@@ -1575,7 +1588,7 @@ function AffiliateLoginManager({ affiliateId, currentEmail }: { affiliateId: num
   const manage = trpc.affiliates.adminManageCredentials.useMutation({
     onSuccess: (data) => {
       utils.affiliates.adminList.invalidate();
-      toast.success(`Affiliate login updated for ${data.email ?? email}`);
+      toast.success(tx("Affiliate login updated for {0}", { "0": data.email ?? email }));
       setPassword("");
       setOpen(false);
     },
@@ -1584,7 +1597,7 @@ function AffiliateLoginManager({ affiliateId, currentEmail }: { affiliateId: num
   const sendSetupInvite = trpc.affiliates.adminSendSetupInvite.useMutation({
     onSuccess: (data) => {
       utils.affiliates.adminList.invalidate();
-      toast.success(`Password setup link sent to ${data.sentTo}`);
+      toast.success(tx("Password setup link sent to {0}", { "0": data.sentTo }));
       setPassword("");
       setOpen(false);
     },
@@ -1602,38 +1615,38 @@ function AffiliateLoginManager({ affiliateId, currentEmail }: { affiliateId: num
     <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setEmail(currentEmail); setPassword(""); } }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
-          <KeyRound className="h-3.5 w-3.5" /> Manage Login
+          <KeyRound className="h-3.5 w-3.5" /> {tx("Manage Login")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Manage Affiliate Login</DialogTitle>
+          <DialogTitle>{tx("Manage Affiliate Login")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Change the sign-in email or send the affiliate a one-time link where they create their own password. Affiliate accounts remain ordinary non-admin accounts and cannot edit Cabinet Configuration.
+            {tx("Change the sign-in email or send the affiliate a one-time link where they create their own password. Affiliate accounts remain ordinary non-admin accounts and cannot edit Cabinet Configuration.")}
           </p>
           <div className="space-y-1.5">
-            <Label htmlFor={`affiliate-email-${affiliateId}`}>Sign-in email</Label>
+            <Label htmlFor={`affiliate-email-${affiliateId}`}>{tx("Sign-in email")}</Label>
             <Input id={`affiliate-email-${affiliateId}`} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="off" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={`affiliate-password-${affiliateId}`}>New password</Label>
-            <Input id={`affiliate-password-${affiliateId}`} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Leave blank to keep the current password" autoComplete="new-password" />
-            <p className="text-xs text-muted-foreground">Minimum 8 characters. The password is never shown after saving.</p>
+            <Label htmlFor={`affiliate-password-${affiliateId}`}>{tx("New password")}</Label>
+            <Input id={`affiliate-password-${affiliateId}`} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={tx("Leave blank to keep the current password")} autoComplete="new-password" />
+            <p className="text-xs text-muted-foreground">{tx("Minimum 8 characters. The password is never shown after saving.")}</p>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => setOpen(false)}>{tx("Cancel")}</Button>
           <Button
             variant="secondary"
             onClick={() => sendSetupInvite.mutate({ id: affiliateId, email: email.trim() })}
             disabled={sendSetupInvite.isPending || !/^\S+@\S+\.\S+$/.test(email.trim())}
           >
-            {sendSetupInvite.isPending ? "Sending…" : "Email password setup"}
+            {sendSetupInvite.isPending ? tx("Sending…") : tx("Email password setup")}
           </Button>
           <Button onClick={submit} disabled={manage.isPending || (!password && email.trim() === currentEmail.trim())}>
-            {manage.isPending ? "Saving…" : "Save Login"}
+            {manage.isPending ? tx("Saving…") : tx("Save Login")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1642,12 +1655,13 @@ function AffiliateLoginManager({ affiliateId, currentEmail }: { affiliateId: num
 }
 // ─── Admin W-9 Review Panel ────────────────────────────────────────────────────
 function AffiliateW9Review({ affiliate: a }: { affiliate: AffiliateItem }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [adminNotes, setAdminNotes] = useState(a.w9AdminNotes ?? "");
 
   const verifyW9 = trpc.affiliates.adminVerifyW9.useMutation({
     onSuccess: () => {
-      toast.success("W-9 status updated.");
+      toast.success(tx("W-9 status updated."));
       utils.affiliates.adminList.invalidate();
     },
     onError: (e) => toast.error(e.message),
@@ -1657,7 +1671,7 @@ function AffiliateW9Review({ affiliate: a }: { affiliate: AffiliateItem }) {
     return (
       <div className="py-6 text-center space-y-2">
         <FileText className="h-8 w-8 mx-auto text-muted-foreground opacity-50" />
-        <p className="text-sm text-muted-foreground">This affiliate has not yet submitted their W-9 information.</p>
+        <p className="text-sm text-muted-foreground">{tx("This affiliate has not yet submitted their W-9 information.")}</p>
       </div>
     );
   }
@@ -1667,63 +1681,63 @@ function AffiliateW9Review({ affiliate: a }: { affiliate: AffiliateItem }) {
       <div className="flex items-center gap-3">
         {a.w9Status === "verified" ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-sm font-medium">
-            <CheckCircle2 className="h-4 w-4" /> Verified
+            <CheckCircle2 className="h-4 w-4" /> {tx("Verified")}
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 text-blue-800 px-3 py-1 text-sm font-medium">
-            <FileText className="h-4 w-4" /> Submitted — Awaiting Review
+            <FileText className="h-4 w-4" /> {tx("Submitted — Awaiting Review")}
           </span>
         )}
         {a.w9SubmittedAt && (
           <span className="text-xs text-muted-foreground">
-            Submitted {new Date(a.w9SubmittedAt).toLocaleDateString()}
+            {tx("Submitted")} {new Date(a.w9SubmittedAt).toLocaleDateString()}
           </span>
         )}
         {a.w9VerifiedAt && (
           <span className="text-xs text-muted-foreground">
-            Verified {new Date(a.w9VerifiedAt).toLocaleDateString()}
+            {tx("Verified")} {new Date(a.w9VerifiedAt).toLocaleDateString()}
           </span>
         )}
       </div>
 
       <div className="grid gap-2 text-sm">
         <div className="flex gap-2">
-          <span className="text-muted-foreground w-32 shrink-0">Legal Name</span>
+          <span className="text-muted-foreground w-32 shrink-0">{tx("Legal Name")}</span>
           <span className="font-medium">{a.w9LegalName ?? "—"}</span>
         </div>
         <div className="flex gap-2">
-          <span className="text-muted-foreground w-32 shrink-0">Tax ID</span>
+          <span className="text-muted-foreground w-32 shrink-0">{tx("Tax ID")}</span>
           <span className="font-medium">{a.w9TaxIdMasked ?? "—"}</span>
         </div>
       </div>
 
       {a.hasW9IdDocument && (
         <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Government ID</p>
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{tx("Government ID")}</p>
           <button
             type="button"
             onClick={() => {
               void utils.affiliates.adminW9IdDocumentLink.fetch({ affiliateId: a.id }).then((link) => {
                 if (link.url) window.open(link.url, "_blank", "noopener,noreferrer");
-                else toast.error("ID document is not available.");
+                else toast.error(tx("ID document is not available."));
               }).catch((error: { message?: string }) => toast.error(error.message ?? "Could not open the ID document."));
             }}
             className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
           >
-            <ExternalLink className="h-3.5 w-3.5" /> View uploaded ID document
+            <ExternalLink className="h-3.5 w-3.5" /> {tx("View uploaded ID document")}
           </button>
         </div>
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor={`w9-notes-${a.id}`} className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Admin Notes</Label>
+        <Label htmlFor={`w9-notes-${a.id}`} className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{tx("Admin Notes")}</Label>
         <textarea
           id={`w9-notes-${a.id}`}
           value={adminNotes}
           onChange={(e) => setAdminNotes(e.target.value)}
           rows={2}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-          placeholder="Internal notes on this W-9 (not visible to affiliate)"
+          placeholder={tx("Internal notes on this W-9 (not visible to affiliate)")}
         />
       </div>
 
@@ -1735,7 +1749,7 @@ function AffiliateW9Review({ affiliate: a }: { affiliate: AffiliateItem }) {
             onClick={() => verifyW9.mutate({ affiliateId: a.id, action: "verify", adminNotes })}
             disabled={verifyW9.isPending}
           >
-            <CheckCircle2 className="h-3.5 w-3.5" /> Verify W-9
+            <CheckCircle2 className="h-3.5 w-3.5" /> {tx("Verify W-9")}
           </Button>
           <Button
             size="sm"
@@ -1744,7 +1758,7 @@ function AffiliateW9Review({ affiliate: a }: { affiliate: AffiliateItem }) {
             onClick={() => verifyW9.mutate({ affiliateId: a.id, action: "reject", adminNotes })}
             disabled={verifyW9.isPending}
           >
-            Reject &amp; Request Re-submission
+            {tx("Reject & Request Re-submission")}
           </Button>
         </div>
       )}

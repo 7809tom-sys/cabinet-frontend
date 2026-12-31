@@ -7,6 +7,8 @@ import { getLoginUrl } from "@/const";
 import { useAuth } from "@/_core/hooks/useAuth";
 import AdminOrderDetailPage from "@/components/admin/AdminOrderDetailPage";
 import type { AdminOrderRow } from "@/lib/adminOrderRow";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /** Back target: the Incoming Orders tab the order was opened from. */
 function backToOrders() {
@@ -15,6 +17,7 @@ function backToOrders() {
 }
 
 export default function AdminOrderPage({ orderId }: { orderId: number }) {
+  const { tx } = useAdminCopy();
   const [, navigate] = useLocation();
   const { user, loading } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -45,10 +48,10 @@ export default function AdminOrderPage({ orderId }: { orderId: number }) {
   if (!user) {
     return (
       <div className="container max-w-md py-20 text-center">
-        <h1 className="mb-3 font-serif text-2xl font-bold">Admin Sign In Required</h1>
-        <p className="mb-6 text-muted-foreground">Please sign in with an admin account.</p>
+        <h1 className="mb-3 font-serif text-2xl font-bold">{tx("Admin Sign In Required")}</h1>
+        <p className="mb-6 text-muted-foreground">{tx("Please sign in with an admin account.")}</p>
         <a href={getLoginUrl()}>
-          <Button className="bg-[var(--color-navy)] text-white">Sign In</Button>
+          <Button className="bg-[var(--color-navy)] text-white">{tx("Sign In")}</Button>
         </a>
       </div>
     );
@@ -57,9 +60,9 @@ export default function AdminOrderPage({ orderId }: { orderId: number }) {
   if (!isAdmin) {
     return (
       <div className="container max-w-md py-20 text-center">
-        <h1 className="mb-3 font-serif text-2xl font-bold">Access Restricted</h1>
-        <p className="text-muted-foreground">This area is for platform administrators only.</p>
-        <Button variant="outline" className="mt-4" onClick={goBack}>Back to Incoming Orders</Button>
+        <h1 className="mb-3 font-serif text-2xl font-bold">{tx("Access Restricted")}</h1>
+        <p className="text-muted-foreground">{tx("This area is for platform administrators only.")}</p>
+        <Button variant="outline" className="mt-4" onClick={goBack}>{tx("Back to Incoming Orders")}</Button>
       </div>
     );
   }
@@ -75,10 +78,10 @@ export default function AdminOrderPage({ orderId }: { orderId: number }) {
   if (error) {
     return (
       <div className="py-20 text-center text-muted-foreground">
-        <p>Failed to load this order.</p>
+        <p>{tx("Failed to load this order.")}</p>
         <div className="mt-3 flex justify-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
-          <Button variant="outline" size="sm" onClick={goBack}>Back to Incoming Orders</Button>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>{tx("Retry")}</Button>
+          <Button variant="outline" size="sm" onClick={goBack}>{tx("Back to Incoming Orders")}</Button>
         </div>
       </div>
     );
@@ -89,11 +92,11 @@ export default function AdminOrderPage({ orderId }: { orderId: number }) {
   if (!order) {
     return (
       <div className="py-20 text-center text-muted-foreground" data-testid="admin-order-not-found">
-        <p>Order #{Number.isFinite(orderId) ? orderId : "—"} was not found.</p>
+        <p>{tx("Order #")}{Number.isFinite(orderId) ? orderId : "—"} {tx("was not found.")}</p>
         <p className="mt-1 text-sm">
-          It may have been deleted, or the list filter may not include it.
+          {tx("It may have been deleted, or the list filter may not include it.")}
         </p>
-        <Button variant="outline" size="sm" className="mt-4" onClick={goBack}>Back to Incoming Orders</Button>
+        <Button variant="outline" size="sm" className="mt-4" onClick={goBack}>{tx("Back to Incoming Orders")}</Button>
       </div>
     );
   }

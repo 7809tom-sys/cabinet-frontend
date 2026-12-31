@@ -11,8 +11,11 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function BundleDealsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const bundles = trpc.priceShop.listBundleDeals.useQuery();
   const toggleMut = trpc.priceShop.toggleBundlePublished.useMutation({
@@ -22,7 +25,7 @@ export default function BundleDealsAdmin() {
   const deleteMut = trpc.priceShop.deleteBundleDeal.useMutation({
     onSuccess: () => {
       utils.priceShop.listBundleDeals.invalidate();
-      toast.success("Kitchen Package deleted");
+      toast.success(tx("Kitchen Package deleted"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -33,7 +36,7 @@ export default function BundleDealsAdmin() {
     return (
       <div className="p-6 text-center text-muted-foreground">
         <PackageOpen className="h-8 w-8 mx-auto mb-2 animate-pulse opacity-40" />
-        Loading kitchen packages…
+        {tx("Loading kitchen packages…")}
       </div>
     );
   }
@@ -42,9 +45,9 @@ export default function BundleDealsAdmin() {
     return (
       <div className="p-8 text-center text-muted-foreground">
         <PackageOpen className="h-12 w-12 mx-auto mb-3 opacity-20" />
-        <h3 className="font-semibold text-foreground mb-1">No Kitchen Packages Yet</h3>
+        <h3 className="font-semibold text-foreground mb-1">{tx("No Kitchen Packages Yet")}</h3>
         <p className="text-sm max-w-sm mx-auto">
-          Open the 3D Designer, create a kitchen layout, then use the More ▾ menu → "Save as Kitchen Package" to create your first package.
+          {tx("Open the 3D Designer, create a kitchen layout, then use the More ▾ menu → \"Save as Kitchen Package\" to create your first package.")}
         </p>
       </div>
     );
@@ -53,10 +56,10 @@ export default function BundleDealsAdmin() {
   return (
     <div className="p-4 space-y-3">
       <div className="flex items-center justify-between mb-2">
-        <p className="text-sm text-muted-foreground">{bundles.data.length} kitchen package{bundles.data.length !== 1 ? "s" : ""} total</p>
+        <p className="text-sm text-muted-foreground">{bundles.data.length} {tx("kitchen package")}{bundles.data.length !== 1 ? tx("s") : ""} {tx("total")}</p>
         <a href="/bundles" target="_blank" rel="noopener noreferrer">
           <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-            <ExternalLink className="h-3 w-3" /> View Storefront
+            <ExternalLink className="h-3 w-3" /> {tx("View Storefront")}
           </Button>
         </a>
       </div>
@@ -79,8 +82,8 @@ export default function BundleDealsAdmin() {
                 <MapPin className="h-5 w-5 text-muted-foreground/40" />
                 <span className="text-[9px] text-muted-foreground/40">
                   {bundle.roomWidthInches && bundle.roomDepthInches
-                    ? `${Math.round(bundle.roomWidthInches / 12)}' × ${Math.round(bundle.roomDepthInches / 12)}'`
-                    : "No plan"}
+                    ? tx("{0}' × {1}'", { "0": Math.round(bundle.roomWidthInches / 12), "1": Math.round(bundle.roomDepthInches / 12) })
+                    : tx("No plan")}
                 </span>
               </div>
             )}
@@ -94,7 +97,7 @@ export default function BundleDealsAdmin() {
                 variant={bundle.isPublished ? "default" : "secondary"}
                 className={`text-[10px] shrink-0 ${bundle.isPublished ? "bg-green-600 text-white" : ""}`}
               >
-                {bundle.isPublished ? <><Eye className="h-2.5 w-2.5 mr-1" />Published</> : <><EyeOff className="h-2.5 w-2.5 mr-1" />Unpublished</>}
+                {bundle.isPublished ? <><Eye className="h-2.5 w-2.5 mr-1" />{tx("Published")}</> : <><EyeOff className="h-2.5 w-2.5 mr-1" />{tx("Unpublished")}</>}
               </Badge>
             </div>
             {bundle.description && (
@@ -104,7 +107,7 @@ export default function BundleDealsAdmin() {
               {bundle.styleName && <span>{bundle.styleName}</span>}
               {bundle.cabinetCount > 0 && (
                 <span className="flex items-center gap-1">
-                  <LayoutGrid className="h-3 w-3" />{bundle.cabinetCount} cabinets
+                  <LayoutGrid className="h-3 w-3" />{bundle.cabinetCount} {tx("cabinets")}
                 </span>
               )}
               {bundle.homeownerPrice && (
@@ -122,7 +125,7 @@ export default function BundleDealsAdmin() {
           {/* Actions */}
           <div className="flex flex-col items-end gap-2 shrink-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-muted-foreground">{bundle.isPublished ? "Live" : "Hidden"}</span>
+              <span className="text-[10px] text-muted-foreground">{bundle.isPublished ? tx("Live") : tx("Hidden")}</span>
               <Switch
                 checked={bundle.isPublished}
                 onCheckedChange={(checked) => {
@@ -148,13 +151,13 @@ export default function BundleDealsAdmin() {
       <AlertDialog open={deleteId !== null} onOpenChange={(o) => { if (!o) setDeleteId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Kitchen Package?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Delete Kitchen Package?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently remove the kitchen package from the storefront. This action cannot be undone.
+              {tx("This will permanently remove the kitchen package from the storefront. This action cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90 text-white"
               onClick={() => {
@@ -162,7 +165,7 @@ export default function BundleDealsAdmin() {
                 setDeleteId(null);
               }}
             >
-              Delete
+              {tx("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

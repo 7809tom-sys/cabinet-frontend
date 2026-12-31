@@ -43,6 +43,8 @@ import {
   type FlipBenchmarkRuleBadge,
   type FlipBenchmarkTrackReport,
 } from "@/lib/flipAdminBenchmark";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function KpiCard({
   label,
@@ -74,6 +76,7 @@ function ScoreCells({ score }: { score: FlipBenchmarkCategoryScore | null }) {
 }
 
 function RuleBadge({ rule, track }: { rule: FlipBenchmarkRuleBadge; track: string }) {
+  const { tx } = useAdminCopy();
   const Icon = rule.passed === true ? CheckCircle2 : rule.passed === false ? XCircle : CircleHelp;
   const tone =
     rule.passed === true
@@ -87,7 +90,7 @@ function RuleBadge({ rule, track }: { rule: FlipBenchmarkRuleBadge; track: strin
         <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div className="min-w-0">
           <p className="text-sm font-semibold">{rule.label}</p>
-          <p className="mt-0.5 text-xs leading-5">{rule.details || (rule.passed == null ? "Waiting for the benchmark." : "")}</p>
+          <p className="mt-0.5 text-xs leading-5">{rule.details || (rule.passed == null ? tx("Waiting for the benchmark.") : "")}</p>
         </div>
       </div>
     </div>
@@ -95,6 +98,7 @@ function RuleBadge({ rule, track }: { rule: FlipBenchmarkRuleBadge; track: strin
 }
 
 function CaseCard({ item }: { item: FlipBenchmarkCase }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   return (
     <div className="rounded-lg border border-border" data-testid={`flip-case-${item.caseId}`}>
@@ -107,13 +111,13 @@ function CaseCard({ item }: { item: FlipBenchmarkCase }) {
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{item.title}</p>
           <p className="text-xs text-muted-foreground">
-            {item.wallLengthIn}" wall · expected {item.expectedCount} · detected {item.detectedCount}
+            {item.wallLengthIn}{tx("\" wall · expected")} {item.expectedCount} {tx("· detected")} {item.detectedCount}
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="text-sm font-semibold tabular-nums">{formatFlipScorePercent(item.strictAccuracy)}</p>
           <p className="text-[11px] tabular-nums text-muted-foreground">
-            TP/FN/FP {item.tp}/{item.fn}/{item.fp}
+            {tx("TP/FN/FP")} {item.tp}/{item.fn}/{item.fp}
           </p>
         </div>
       </button>
@@ -122,13 +126,13 @@ function CaseCard({ item }: { item: FlipBenchmarkCase }) {
           {isFlipBenchmarkSvgDataUrl(item.photoSvgDataUrl) ? (
             <img
               src={item.photoSvgDataUrl}
-              alt={`Wall elevation for ${item.title}`}
+              alt={tx("Wall elevation for {0}", { "0": item.title })}
               className="max-h-64 w-full rounded-md border bg-white object-contain"
             />
           ) : (
-            <p className="text-xs text-muted-foreground">No wall elevation preview for this case.</p>
+            <p className="text-xs text-muted-foreground">{tx("No wall elevation preview for this case.")}</p>
           )}
-          <p className="text-sm leading-6 text-muted-foreground">{item.notes || "No notes."}</p>
+          <p className="text-sm leading-6 text-muted-foreground">{item.notes || tx("No notes.")}</p>
         </div>
       ) : null}
     </div>
@@ -136,8 +140,9 @@ function CaseCard({ item }: { item: FlipBenchmarkCase }) {
 }
 
 function TrackCases({ track }: { track: FlipBenchmarkTrackReport }) {
+  const { tx } = useAdminCopy();
   if (track.cases.length === 0) {
-    return <p className="text-sm text-muted-foreground">No {track.label} cases in this report.</p>;
+    return <p className="text-sm text-muted-foreground">{tx("No")} {track.label} {tx("cases in this report.")}</p>;
   }
   return (
     <div className="space-y-2">
@@ -149,6 +154,7 @@ function TrackCases({ track }: { track: FlipBenchmarkTrackReport }) {
 }
 
 function PriceRow({ row }: { row: FlipAdminProjectPriceRow }) {
+  const { tx } = useAdminCopy();
   return (
     <TableRow data-testid={`flip-price-row-${row.projectId}`}>
       <TableCell className="tabular-nums">{row.projectId}</TableCell>
@@ -157,7 +163,7 @@ function PriceRow({ row }: { row: FlipAdminProjectPriceRow }) {
           <span className="font-medium">{row.name}</span>
           {row.isTest ? (
             <Badge variant="outline" className="border-amber-400 text-amber-800">
-              TEST
+              {tx("TEST")}
             </Badge>
           ) : null}
         </div>
@@ -165,7 +171,7 @@ function PriceRow({ row }: { row: FlipAdminProjectPriceRow }) {
       </TableCell>
       <TableCell className="whitespace-nowrap text-xs">{row.promptVersion || "—"}</TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">
-        {row.wallCount} walls · {row.itemCount} items
+        {row.wallCount} {tx("walls ·")} {row.itemCount} {tx("items")}
       </TableCell>
       <TableCell className="whitespace-nowrap tabular-nums">
         {formatFlipUsdRange(row.refaceLowUsd, row.refaceHighUsd)}
@@ -179,7 +185,7 @@ function PriceRow({ row }: { row: FlipAdminProjectPriceRow }) {
       <TableCell>
         <Button asChild size="sm" variant="outline">
           <Link href={`/flip-my-kitchen?project=${row.projectId}`}>
-            Open
+            {tx("Open")}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Button>
@@ -201,10 +207,11 @@ function QueryState({
   emptyLabel: string;
   onRetry: () => void;
 }) {
+  const { tx } = useAdminCopy();
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-        <Spinner className="h-4 w-4" /> Loading…
+        <Spinner className="h-4 w-4" /> {tx("Loading…")}
       </div>
     );
   }
@@ -214,11 +221,11 @@ function QueryState({
       <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
         <p>
           {missing
-            ? "The Flip My Kitchen benchmark API is not on this deploy yet. Scores and price tracks will appear here after cabinet-backend ships the admin procedures."
-            : `Could not load this Flip My Kitchen view: ${error.message}`}
+            ? tx("The Flip My Kitchen benchmark API is not on this deploy yet. Scores and price tracks will appear here after cabinet-backend ships the admin procedures.")
+            : tx("Could not load this Flip My Kitchen view: {0}", { "0": error.message })}
         </p>
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {tx("Retry")}
         </Button>
       </div>
     );
@@ -230,6 +237,7 @@ function QueryState({
 }
 
 export default function AdminFlipBenchmarkPanel() {
+  const { tx } = useAdminCopy();
   const api = useFlipAdminBenchmarkApi();
   const utils = useFlipAdminBenchmarkUtils();
   const [liveReport, setLiveReport] = useState<FlipBenchmarkReport | null>(null);
@@ -308,16 +316,15 @@ export default function AdminFlipBenchmarkPanel() {
     <div className="space-y-6" data-testid="admin-flip-benchmark-panel">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">Flip My Kitchen</p>
-          <h2 className="mt-1 font-serif text-3xl font-bold">Detection benchmark and price tracks</h2>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b88a3d]">{tx("Flip My Kitchen")}</p>
+          <h2 className="mt-1 font-serif text-3xl font-bold">{tx("Detection benchmark and price tracks")}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-            Ground-truth Refacing vs New Construction detection scores sit next to the Reface Price vs New Kitchen Price
-            comparison tracks for recent Flip My Kitchen projects.
+            {tx("Ground-truth Refacing vs New Construction detection scores sit next to the Reface Price vs New Kitchen Price\n            comparison tracks for recent Flip My Kitchen projects.")}
           </p>
         </div>
         <Button asChild size="lg" className="w-full shrink-0 sm:w-auto">
           <Link href="/flip-my-kitchen" data-testid="flip-benchmark-open-btn">
-            Open Flip My Kitchen
+            {tx("Open Flip My Kitchen")}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </Button>
@@ -329,8 +336,8 @@ export default function AdminFlipBenchmarkPanel() {
         <CardHeader>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <CardTitle className="font-serif text-xl">Dual-Track Detection Accuracy Benchmark</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">Refacing vs. New Construction</p>
+              <CardTitle className="font-serif text-xl">{tx("Dual-Track Detection Accuracy Benchmark")}</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">{tx("Refacing vs. New Construction")}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" data-testid="flip-prompt-version">
@@ -390,22 +397,22 @@ export default function AdminFlipBenchmarkPanel() {
             <>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="flip-benchmark-kpis">
                 <KpiCard
-                  label="Overall accuracy"
+                  label={tx("Overall accuracy")}
                   value={formatFlipScorePercent(report.overall.strictAccuracy)}
                   hint={`${report.tracks.refacing.casesCount + report.tracks.newConstruction.casesCount} cases`}
                 />
                 <KpiCard
-                  label="Refacing track"
+                  label={tx("Refacing track")}
                   value={formatFlipScorePercent(report.tracks.refacing.overall.strictAccuracy)}
                   hint={`${report.tracks.refacing.casesCount} cases`}
                 />
                 <KpiCard
-                  label="New Construction track"
+                  label={tx("New Construction track")}
                   value={formatFlipScorePercent(report.tracks.newConstruction.overall.strictAccuracy)}
                   hint={`${report.tracks.newConstruction.casesCount} cases`}
                 />
                 <KpiCard
-                  label="Prompt version"
+                  label={tx("Prompt version")}
                   value={promptVersion}
                   hint={report.generatedAt ? `Generated ${report.generatedAt}` : undefined}
                 />
@@ -415,24 +422,24 @@ export default function AdminFlipBenchmarkPanel() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Category</TableHead>
+                      <TableHead>{tx("Category")}</TableHead>
                       <TableHead colSpan={4} className="text-center">
-                        Refacing
+                        {tx("Refacing")}
                       </TableHead>
                       <TableHead colSpan={4} className="text-center">
-                        New Construction
+                        {tx("New Construction")}
                       </TableHead>
                     </TableRow>
                     <TableRow>
                       <TableHead />
-                      <TableHead>TP / FN / FP</TableHead>
-                      <TableHead>Precision</TableHead>
-                      <TableHead>Recall</TableHead>
-                      <TableHead>Strict accuracy</TableHead>
-                      <TableHead>TP / FN / FP</TableHead>
-                      <TableHead>Precision</TableHead>
-                      <TableHead>Recall</TableHead>
-                      <TableHead>Strict accuracy</TableHead>
+                      <TableHead>{tx("TP / FN / FP")}</TableHead>
+                      <TableHead>{tx("Precision")}</TableHead>
+                      <TableHead>{tx("Recall")}</TableHead>
+                      <TableHead>{tx("Strict accuracy")}</TableHead>
+                      <TableHead>{tx("TP / FN / FP")}</TableHead>
+                      <TableHead>{tx("Precision")}</TableHead>
+                      <TableHead>{tx("Recall")}</TableHead>
+                      <TableHead>{tx("Strict accuracy")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -449,7 +456,7 @@ export default function AdminFlipBenchmarkPanel() {
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-2">
-                  <h3 className="font-serif text-lg font-semibold">Refacing rule checks</h3>
+                  <h3 className="font-serif text-lg font-semibold">{tx("Refacing rule checks")}</h3>
                   <div className="grid gap-2">
                     {mergeFlipBenchmarkRuleChecks(report.tracks.refacing.ruleChecks).map((rule) => (
                       <RuleBadge key={`refacing-${rule.id}`} rule={rule} track="refacing" />
@@ -457,7 +464,7 @@ export default function AdminFlipBenchmarkPanel() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-serif text-lg font-semibold">New Construction rule checks</h3>
+                  <h3 className="font-serif text-lg font-semibold">{tx("New Construction rule checks")}</h3>
                   <div className="grid gap-2">
                     {mergeFlipBenchmarkRuleChecks(report.tracks.newConstruction.ruleChecks).map((rule) => (
                       <RuleBadge key={`new-${rule.id}`} rule={rule} track="new-construction" />
@@ -468,11 +475,11 @@ export default function AdminFlipBenchmarkPanel() {
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <div className="space-y-2">
-                  <h3 className="font-serif text-lg font-semibold">Refacing cases</h3>
+                  <h3 className="font-serif text-lg font-semibold">{tx("Refacing cases")}</h3>
                   <TrackCases track={report.tracks.refacing} />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-serif text-lg font-semibold">New Construction cases</h3>
+                  <h3 className="font-serif text-lg font-semibold">{tx("New Construction cases")}</h3>
                   <TrackCases track={report.tracks.newConstruction} />
                 </div>
               </div>
@@ -483,9 +490,9 @@ export default function AdminFlipBenchmarkPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="font-serif text-xl">Reface Price vs. New Kitchen Price Tracks</CardTitle>
+          <CardTitle className="font-serif text-xl">{tx("Reface Price vs. New Kitchen Price Tracks")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Recent Flip My Kitchen projects with the stored reface range, new-kitchen range, and estimated savings.
+            {tx("Recent Flip My Kitchen projects with the stored reface range, new-kitchen range, and estimated savings.")}
           </p>
         </CardHeader>
         <CardContent>
@@ -503,13 +510,13 @@ export default function AdminFlipBenchmarkPanel() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Prompt</TableHead>
-                    <TableHead>Layout</TableHead>
-                    <TableHead>Reface Estimate Range</TableHead>
-                    <TableHead>New Kitchen Estimate Range</TableHead>
-                    <TableHead>Estimated Savings</TableHead>
+                    <TableHead>{tx("Project")}</TableHead>
+                    <TableHead>{tx("Name")}</TableHead>
+                    <TableHead>{tx("Prompt")}</TableHead>
+                    <TableHead>{tx("Layout")}</TableHead>
+                    <TableHead>{tx("Reface Estimate Range")}</TableHead>
+                    <TableHead>{tx("New Kitchen Estimate Range")}</TableHead>
+                    <TableHead>{tx("Estimated Savings")}</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>

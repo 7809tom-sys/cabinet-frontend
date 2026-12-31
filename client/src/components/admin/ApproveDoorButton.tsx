@@ -12,6 +12,8 @@ import {
   normalizeSharedApprovals,
   type ApproveDoorRequest,
 } from "@/lib/sharedDoorApproval";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Raw = {
   doorRenderingAudit: {
@@ -54,6 +56,7 @@ export function ApproveDoorButton({
   cabinetCode?: string | null;
   returnTo?: string | null;
 }) {
+  const { tx } = useAdminCopy();
   const api = trpc as unknown as Raw;
   const utils = api.useUtils();
   const enabled = styleId != null && styleId > 0;
@@ -88,7 +91,7 @@ export function ApproveDoorButton({
       }
       await approve.mutateAsync(approveDoorInput(request) as never);
       await Promise.all([utils.doorRenderingAudit.approvedDoors.invalidate(), utils.doorRenderingAudit.listStyles.invalidate()]);
-      toast.success("Door approved. The Designer, the audit and Featured Styles now use it.");
+      toast.success(tx("Door approved. The Designer, the audit and Featured Styles now use it."));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not approve this door.");
     } finally {
@@ -115,7 +118,7 @@ export function ApproveDoorButton({
           returnTo={returnTo}
           hrefFor={doorStyleEditUrl}
           variant="button"
-          label="Edit door"
+          label={tx("Edit door")}
           testId="designer-edit-door-style"
         />
       ) : (
@@ -124,7 +127,7 @@ export function ApproveDoorButton({
             {approvalSummary(current)}
           </Badge>
           <Button type="button" size="sm" variant="outline" disabled={busy || approve.isPending} onClick={() => void run()}>
-            {busy ? "Approving..." : current ? "Approve again" : "Approve this door"}
+            {busy ? tx("Approving...") : current ? tx("Approve again") : tx("Approve this door")}
           </Button>
         </>
       )}

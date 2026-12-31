@@ -2,6 +2,8 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export function CabinetVerificationControl({
   checked,
@@ -16,6 +18,7 @@ export function CabinetVerificationControl({
   verifiedDescription?: string;
   pendingDescription?: string;
 }) {
+  const { tx } = useAdminCopy();
   return (
     <div
       data-verification-state={checked ? "verified" : "pending"}
@@ -42,11 +45,11 @@ export function CabinetVerificationControl({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className={cn("text-sm font-bold", checked ? "text-emerald-950 dark:text-emerald-100" : "text-rose-950 dark:text-rose-100")}>
-              {checked ? "Verified" : "Mark as Verified"}
+              {checked ? tx("Verified") : tx("Mark as Verified")}
             </p>
             {!checked && (
               <Badge className="border-0 bg-rose-600 text-[10px] font-bold uppercase tracking-wide text-white hover:bg-rose-600">
-                Review required
+                {tx("Review required")}
               </Badge>
             )}
           </div>
@@ -56,7 +59,7 @@ export function CabinetVerificationControl({
         </div>
       </div>
       <Switch
-        aria-label={checked ? "Mark cabinet configuration as unverified" : "Mark cabinet configuration as verified"}
+        aria-label={checked ? tx("Mark cabinet configuration as unverified") : tx("Mark cabinet configuration as verified")}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}

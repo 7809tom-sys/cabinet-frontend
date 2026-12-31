@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type StatusFilter = "pending" | "approved" | "rejected" | "all";
 
@@ -35,6 +37,7 @@ function Swatch({ url, label }: { url: string | null; label: string }) {
 }
 
 export default function DoorCorrectionsAdmin() {
+  const { tx } = useAdminCopy();
   const [status, setStatus] = useState<StatusFilter>("pending");
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.doorStyles.listCorrections.useQuery({ status });
@@ -55,11 +58,10 @@ export default function DoorCorrectionsAdmin() {
     <div className="space-y-6">
       <div>
         <h2 className="font-serif text-2xl font-bold flex items-center gap-2">
-          <Clock className="h-5 w-5 text-primary" /> Door Corrections
+          <Clock className="h-5 w-5 text-primary" /> {tx("Door Corrections")}
         </h2>
         <p className="text-muted-foreground text-sm mt-1 max-w-2xl">
-          Field submissions of a real door photo to correct a style's on-file sample. Admin uploads
-          apply instantly; these are submissions from others waiting for your review.
+          {tx("Field submissions of a real door photo to correct a style's on-file sample. Admin uploads\n          apply instantly; these are submissions from others waiting for your review.")}
         </p>
       </div>
 
@@ -84,7 +86,7 @@ export default function DoorCorrectionsAdmin() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-10 text-center text-muted-foreground">
-          No {status === "all" ? "" : status} corrections.
+          {tx("No")} {status === "all" ? "" : status} corrections.
         </div>
       ) : (
         <ul className="space-y-3">
@@ -94,23 +96,23 @@ export default function DoorCorrectionsAdmin() {
               className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-lg border border-border bg-card p-4"
             >
               <div className="flex items-center gap-3">
-                <Swatch url={c.previousImageUrl} label="Current" />
+                <Swatch url={c.previousImageUrl} label={tx("Current")} />
                 <ArrowRight className="h-5 w-5 text-muted-foreground shrink-0" />
-                <Swatch url={c.imageUrl} label="Proposed" />
+                <Swatch url={c.imageUrl} label={tx("Proposed")} />
               </div>
 
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-sm">
-                  {c.styleName ?? `Style #${c.styleId}`}
+                  {c.styleName ?? tx("Style #{0}", { "0": c.styleId })}
                   {c.styleCode ? (
                     <span className="text-muted-foreground"> · {c.styleCode}</span>
                   ) : null}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Submitted by {c.submittedByName ?? `user #${c.submittedBy}`} ·{" "}
+                  {tx("Submitted by")} {c.submittedByName ?? tx("user #{0}", { "0": c.submittedBy })} ·{" "}
                   {new Date(c.createdAt).toLocaleDateString()}
                 </p>
-                <Badge variant="outline" className="mr-1">{(c.note ?? "").startsWith("[DRAWER_FRONT]") ? "DRAWER_FRONT" : "DOOR"}</Badge>
+                <Badge variant="outline" className="mr-1">{(c.note ?? "").startsWith("[DRAWER_FRONT]") ? tx("DRAWER_FRONT") : tx("DOOR")}</Badge>
                 {c.note ? <p className="text-sm mt-1.5 italic">“{c.note}”</p> : null}
                 <div className="mt-1.5">
                   <Badge
@@ -134,7 +136,7 @@ export default function DoorCorrectionsAdmin() {
                     disabled={review.isPending}
                     onClick={() => review.mutate({ id: c.id, approve: true })}
                   >
-                    <Check className="h-4 w-4 mr-1" /> Approve
+                    <Check className="h-4 w-4 mr-1" /> {tx("Approve")}
                   </Button>
                   <Button
                     size="sm"
@@ -143,7 +145,7 @@ export default function DoorCorrectionsAdmin() {
                     disabled={review.isPending}
                     onClick={() => review.mutate({ id: c.id, approve: false })}
                   >
-                    <X className="h-4 w-4 mr-1" /> Reject
+                    <X className="h-4 w-4 mr-1" /> {tx("Reject")}
                   </Button>
                 </div>
               )}

@@ -13,6 +13,8 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { CreditCard, ShieldCheck, Loader2, KeyRound } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function fmtCents(cents: number): string {
   return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -30,6 +32,7 @@ function statusBadge(status: string) {
 }
 
 export default function PaymentsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: settings, isLoading } = trpc.payments.adminGetSettings.useQuery();
   const { data: txns } = trpc.payments.adminList.useQuery({ limit: 100 });
@@ -52,11 +55,11 @@ export default function PaymentsAdmin() {
 
   const save = trpc.payments.adminSaveSettings.useMutation({
     onSuccess: () => {
-      toast.success("Payment settings saved");
+      toast.success(tx("Payment settings saved"));
       setTransactionKey("");
       utils.payments.adminGetSettings.invalidate();
     },
-    onError: (e) => toast.error("Could not save", { description: e.message }),
+    onError: (e) => toast.error(tx("Could not save"), { description: e.message }),
   });
 
   if (isLoading) {
@@ -68,7 +71,7 @@ export default function PaymentsAdmin() {
 
   function onSave() {
     if (enabled && !canEnable) {
-      toast.error("Complete all credentials before enabling payments.");
+      toast.error(tx("Complete all credentials before enabling payments."));
       return;
     }
     save.mutate({
@@ -88,25 +91,23 @@ export default function PaymentsAdmin() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5" /> Authorize.Net Payments
+                <CreditCard className="h-5 w-5" /> {tx("Authorize.Net Payments")}
               </CardTitle>
               <CardDescription className="mt-1">
-                Charge customers 100% upfront with a tokenized card form (Accept.js). Card data
-                never touches our servers. Payment is collected only after a live freight quote is
-                attached, so the total always includes shipping.
+                {tx("Charge customers 100% upfront with a tokenized card form (Accept.js). Card data\n                never touches our servers. Payment is collected only after a live freight quote is\n                attached, so the total always includes shipping.")}
               </CardDescription>
             </div>
             <Badge variant="outline" className={enabled ? "bg-emerald-100 text-emerald-800 border-emerald-200" : ""}>
-              {enabled ? "Live on checkout" : "Disabled"}
+              {enabled ? tx("Live on checkout") : tx("Disabled")}
             </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex items-center justify-between rounded-lg border border-border p-4">
             <div className="space-y-0.5">
-              <Label className="text-base">Accept online card payments</Label>
+              <Label className="text-base">{tx("Accept online card payments")}</Label>
               <p className="text-sm text-muted-foreground">
-                Turn on to show the card form at checkout once shipping is quoted.
+                {tx("Turn on to show the card form at checkout once shipping is quoted.")}
               </p>
             </div>
             <Switch checked={enabled} onCheckedChange={setEnabled} />
@@ -114,42 +115,42 @@ export default function PaymentsAdmin() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Environment</Label>
+              <Label>{tx("Environment")}</Label>
               <Select value={environment} onValueChange={(v) => setEnvironment(v as "sandbox" | "production")}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="sandbox">Sandbox (testing)</SelectItem>
-                  <SelectItem value="production">Production (live charges)</SelectItem>
+                  <SelectItem value="sandbox">{tx("Sandbox (testing)")}</SelectItem>
+                  <SelectItem value="production">{tx("Production (live charges)")}</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Sandbox uses Authorize.Net test gateway; switch to Production only with live credentials.
+                {tx("Sandbox uses Authorize.Net test gateway; switch to Production only with live credentials.")}
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="apiLoginId">API Login ID</Label>
-              <Input id="apiLoginId" value={apiLoginId} onChange={(e) => setApiLoginId(e.target.value)} placeholder="e.g. 5KP3u95bQpv" autoComplete="off" />
+              <Label htmlFor="apiLoginId">{tx("API Login ID")}</Label>
+              <Input id="apiLoginId" value={apiLoginId} onChange={(e) => setApiLoginId(e.target.value)} placeholder={tx("e.g. 5KP3u95bQpv")} autoComplete="off" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="clientKey">Public Client Key</Label>
-              <Input id="clientKey" value={clientKey} onChange={(e) => setClientKey(e.target.value)} placeholder="Public client key for Accept.js" autoComplete="off" />
-              <p className="text-xs text-muted-foreground">Safe to expose to the browser (used for tokenization).</p>
+              <Label htmlFor="clientKey">{tx("Public Client Key")}</Label>
+              <Input id="clientKey" value={clientKey} onChange={(e) => setClientKey(e.target.value)} placeholder={tx("Public client key for Accept.js")} autoComplete="off" />
+              <p className="text-xs text-muted-foreground">{tx("Safe to expose to the browser (used for tokenization).")}</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="transactionKey" className="flex items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5" /> Transaction Key (secret)
+                <KeyRound className="h-3.5 w-3.5" /> {tx("Transaction Key (secret)")}
               </Label>
               <Input
                 id="transactionKey"
                 type="password"
                 value={transactionKey}
                 onChange={(e) => setTransactionKey(e.target.value)}
-                placeholder={hasKey ? "•••••••• (stored — leave blank to keep)" : "Enter transaction key"}
+                placeholder={hasKey ? tx("•••••••• (stored — leave blank to keep)") : tx("Enter transaction key")}
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                {hasKey ? "A key is stored. Leave blank to keep it." : "Stored server-side only; never shown again."}
+                {hasKey ? tx("A key is stored. Leave blank to keep it.") : tx("Stored server-side only; never shown again.")}
               </p>
             </div>
           </div>
@@ -157,7 +158,7 @@ export default function PaymentsAdmin() {
           <div className="flex justify-end">
             <Button onClick={onSave} disabled={save.isPending} className="gap-2">
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-              Save settings
+              {tx("Save settings")}
             </Button>
           </div>
         </CardContent>
@@ -165,27 +166,27 @@ export default function PaymentsAdmin() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Transactions</CardTitle>
-          <CardDescription>Most recent charge attempts. Amounts include cabinets, fees, and freight.</CardDescription>
+          <CardTitle>{tx("Transactions")}</CardTitle>
+          <CardDescription>{tx("Most recent charge attempts. Amounts include cabinets, fees, and freight.")}</CardDescription>
         </CardHeader>
         <CardContent>
           {!txns || txns.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-10 text-center text-muted-foreground">
-              No transactions yet.
+              {tx("No transactions yet.")}
             </div>
           ) : (
             <div className="rounded-lg border border-border overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Order</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-right">Freight</TableHead>
-                    <TableHead>Card</TableHead>
-                    <TableHead>Env</TableHead>
-                    <TableHead>Txn ID</TableHead>
-                    <TableHead>When</TableHead>
+                    <TableHead>{tx("Order")}</TableHead>
+                    <TableHead>{tx("Status")}</TableHead>
+                    <TableHead className="text-right">{tx("Amount")}</TableHead>
+                    <TableHead className="text-right">{tx("Freight")}</TableHead>
+                    <TableHead>{tx("Card")}</TableHead>
+                    <TableHead>{tx("Env")}</TableHead>
+                    <TableHead>{tx("Txn ID")}</TableHead>
+                    <TableHead>{tx("When")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -198,7 +199,7 @@ export default function PaymentsAdmin() {
                       <TableCell className="text-right tabular-nums">{fmtCents(t.amountCents)}</TableCell>
                       <TableCell className="text-right tabular-nums">{fmtCents(t.freightCents)}</TableCell>
                       <TableCell className="text-sm">
-                        {t.cardType ? `${t.cardType} ••${t.cardLast4 ?? ""}` : "—"}
+                        {t.cardType ? tx("{0} ••{1}", { "0": t.cardType, "1": t.cardLast4 ?? "" }) : "—"}
                       </TableCell>
                       <TableCell className="text-sm">{t.environment}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">{t.transactionId ?? "—"}</TableCell>

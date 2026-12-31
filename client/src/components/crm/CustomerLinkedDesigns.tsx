@@ -5,6 +5,8 @@ import {
   designLinkSourceLabel,
   type DesignLinkKind,
 } from "@shared/crmCustomerDesigns";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * One saved-design row that the API already narrowed to this customer.
@@ -59,7 +61,8 @@ export function CustomerLinkedDesigns({
   actions?: (design: CustomerLinkedDesignItem) => ReactNode;
   testId?: string;
 }) {
-  if (loading) return <p className="text-xs text-muted-foreground">Loading designs…</p>;
+  const { tx } = useAdminCopy();
+  if (loading) return <p className="text-xs text-muted-foreground">{tx("Loading designs…")}</p>;
   if (error) return <p className="text-xs text-destructive">{error}</p>;
   return (
     <div className="space-y-2" data-testid={testId} data-linked-design-count={designs.length}>
@@ -85,7 +88,7 @@ export function CustomerLinkedDesigns({
               ) : null}
               <div className="flex flex-wrap items-center gap-x-2">
                 {design.href ? (
-                  <a className="text-xs text-primary underline" href={design.href}>Open in Designer</a>
+                  <a className="text-xs text-primary underline" href={design.href}>{tx("Open in Designer")}</a>
                 ) : null}
                 {actions ? actions(design) : null}
               </div>
@@ -120,11 +123,12 @@ function AttachDesignAffordance({
 }
 
 function AttachDesignPicker({ control, empty }: { control: AttachDesignControl; empty: boolean }) {
+  const { tx } = useAdminCopy();
   const [value, setValue] = useState("");
   const noOptions = control.options.length === 0;
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="customer-design-picker">
-      <label className="sr-only" htmlFor="crm-design-to-link">{control.label ?? "Link a saved design"}</label>
+      <label className="sr-only" htmlFor="crm-design-to-link">{control.label ?? tx("Link a saved design")}</label>
       <select
         id="crm-design-to-link"
         className="h-8 flex-1 min-w-40 rounded-md border border-input bg-background px-2 text-xs"
@@ -133,10 +137,10 @@ function AttachDesignPicker({ control, empty }: { control: AttachDesignControl; 
         onChange={(event) => setValue(event.target.value)}
         data-testid="customer-design-picker-select"
       >
-        <option value="">{noOptions ? (control.emptyCopy ?? "No saved designs available") : "Choose a saved design…"}</option>
+        <option value="">{noOptions ? (control.emptyCopy ?? tx("No saved designs available")) : tx("Choose a saved design…")}</option>
         {control.options.map((option) => (
           <option key={option.id} value={String(option.id)}>
-            {option.storeName ? `${option.name} · ${option.storeName}` : option.name}
+            {option.storeName ? tx("{0} · {1}", { "0": option.name, "1": option.storeName }) : option.name}
           </option>
         ))}
       </select>
@@ -151,7 +155,7 @@ function AttachDesignPicker({ control, empty }: { control: AttachDesignControl; 
         }}
         data-testid="customer-design-attach"
       >
-        {control.label ?? (empty ? "Link a saved design" : "Link")}
+        {control.label ?? (empty ? tx("Link a saved design") : tx("Link"))}
       </button>
     </div>
   );

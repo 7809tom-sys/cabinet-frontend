@@ -5,6 +5,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
 import { COUNTERTOP_AUTO_BILL_LABEL } from "@shared/countertopBilling";
 import { useCountertopBillingStates, useSetCountertopBillingState } from "@/lib/countertopBillingProcedures";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * Countertop billing by delivery state (admin, Shipping tab).
@@ -16,6 +18,7 @@ import { useCountertopBillingStates, useSetCountertopBillingState } from "@/lib/
  * effect on the next order, with no deploy.
  */
 export default function CountertopBillingStatesCard() {
+  const { tx } = useAdminCopy();
   const states = useCountertopBillingStates();
   const setState = useSetCountertopBillingState();
   const [saving, setSaving] = useState<string | null>(null);
@@ -42,23 +45,21 @@ export default function CountertopBillingStatesCard() {
   return (
     <Card id="countertop-billing-states" data-testid="countertop-billing-states">
       <CardHeader>
-        <CardTitle className="text-base">Countertop billing by state</CardTitle>
+        <CardTitle className="text-base">{tx("Countertop billing by state")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Unchecked, the countertop is a separate quote: checkout shows it as an estimate and the customer is not billed for it
-          until its price and shipping are confirmed. Checked, the countertop and its shipping are included in the Stripe payment
-          for orders delivered to that state. {ticked.length === 0
-            ? "No state is checked."
-            : `Checked: ${ticked.map((row) => row.code).join(", ")}.`}
+          {tx("Unchecked, the countertop is a separate quote: checkout shows it as an estimate and the customer is not billed for it\n          until its price and shipping are confirmed. Checked, the countertop and its shipping are included in the Stripe payment\n          for orders delivered to that state.")} {ticked.length === 0
+            ? tx("No state is checked.")
+            : tx("Checked: {0}.", { "0": ticked.map((row) => row.code).join(", ") })}
         </p>
       </CardHeader>
       <CardContent>
         {states.isLoading && <Spinner className="h-5 w-5" />}
         {states.error && (
-          <p className="text-sm text-destructive">This setting is not available on the server yet. Every state stays unchecked.</p>
+          <p className="text-sm text-destructive">{tx("This setting is not available on the server yet. Every state stays unchecked.")}</p>
         )}
         {!schemaReady && (
           <p className="mb-3 text-sm text-amber-700" data-testid="countertop-billing-sql-needed">
-            Run docs/sql/0312_countertop_billing_states.tidb.sql before checking a state. Until then every state stays unchecked.
+            {tx("Run docs/sql/0312_countertop_billing_states.tidb.sql before checking a state. Until then every state stays unchecked.")}
           </p>
         )}
         {rows.length > 0 && (
@@ -69,7 +70,7 @@ export default function CountertopBillingStatesCard() {
                   checked={row.autoBill}
                   disabled={!schemaReady || saving != null}
                   onCheckedChange={(value) => void toggle(row.code, row.name, value === true)}
-                  aria-label={`${row.name}: ${COUNTERTOP_AUTO_BILL_LABEL}`}
+                  aria-label={tx("{0}: {1}", { "0": row.name, "1": COUNTERTOP_AUTO_BILL_LABEL })}
                 />
                 <span>
                   <span className="font-medium">{row.name}</span>

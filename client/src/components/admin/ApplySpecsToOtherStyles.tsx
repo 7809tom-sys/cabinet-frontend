@@ -19,6 +19,8 @@ import {
   stylesWillChangeLabel,
   toggleSelectedId,
 } from "./applyDoorStyleSpecs";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type ApplySpecsHandle = {
   selection: () => SpecBatchSelection;
@@ -44,6 +46,7 @@ export const ApplySpecsToOtherStyles = forwardRef<
     locked?: boolean;
   }
 >(function ApplySpecsToOtherStyles({ current, styles, locked = false }, ref) {
+  const { tx } = useAdminCopy();
   const siblings = useMemo(
     () => siblingDoorStyles(styles, current),
     [styles, current],
@@ -131,12 +134,10 @@ export const ApplySpecsToOtherStyles = forwardRef<
     >
       <div>
         <h3 id="apply-specs-heading" className="text-sm font-semibold">
-          Apply these specs to other styles
+          {tx("Apply these specs to other styles")}
         </h3>
         <p className="text-xs text-muted-foreground">
-          Other door styles from {vendorLabel}. Check only styles made with this
-          same physical door profile. Saving writes this style first, then
-          copies the checked spec groups onto each checked style.
+          {tx("Other door styles from")} {vendorLabel}{tx(". Check only styles made with this\n          same physical door profile. Saving writes this style first, then\n          copies the checked spec groups onto each checked style.")}
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -166,7 +167,7 @@ export const ApplySpecsToOtherStyles = forwardRef<
           disabled={locked || siblings.length === 0}
           onClick={() => setSelectedIds(siblings.map((style) => style.id))}
         >
-          Select all
+          {tx("Select all")}
         </Button>
         <Button
           type="button"
@@ -176,16 +177,16 @@ export const ApplySpecsToOtherStyles = forwardRef<
           disabled={locked || selectedIds.length === 0}
           onClick={() => setSelectedIds([])}
         >
-          Clear
+          {tx("Clear")}
         </Button>
         <span className="text-xs font-medium text-sky-800">
-          {selectedIds.length} other style{selectedIds.length === 1 ? "" : "s"}{" "}
+          {selectedIds.length} {tx("other style")}{selectedIds.length === 1 ? "" : tx("s")}{" "}
           selected.
         </span>
       </div>
       {siblings.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          No other door styles from this distributor.
+          {tx("No other door styles from this distributor.")}
         </p>
       ) : (
         <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
@@ -216,8 +217,8 @@ export const ApplySpecsToOtherStyles = forwardRef<
                 <span className="block text-xs text-muted-foreground">
                   {[candidate.styleCode, candidate.doorStyle, candidate.color]
                     .filter(Boolean)
-                    .join(" · ") || "Door style"}
-                  {candidate.isActive === false ? " · Hidden" : ""}
+                    .join(" · ") || tx("Door style")}
+                  {candidate.isActive === false ? tx(" · Hidden") : ""}
                 </span>
               </span>
             </label>
@@ -225,8 +226,7 @@ export const ApplySpecsToOtherStyles = forwardRef<
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        Names, colors, images, room scenes, pricing, SKUs, warehouse ZIPs,
-        freight, and style-verified flags stay on each style.
+        {tx("Names, colors, images, room scenes, pricing, SKUs, warehouse ZIPs,\n        freight, and style-verified flags stay on each style.")}
       </p>
       {pending && (
         <div
@@ -235,7 +235,7 @@ export const ApplySpecsToOtherStyles = forwardRef<
           className="pointer-events-auto space-y-2 rounded-md border-2 border-sky-700 bg-background p-3"
         >
           <p className="text-sm font-semibold">
-            {stylesWillChangeLabel(pending.styleIds.length)} from{" "}
+            {stylesWillChangeLabel(pending.styleIds.length)} {tx("from")}{" "}
             {pending.vendorLabel}.
           </p>
           <ul className="max-h-32 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm">
@@ -244,11 +244,10 @@ export const ApplySpecsToOtherStyles = forwardRef<
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
-            Spec groups: {specGroupLabels(pending.groups).join("; ")}
+            {tx("Spec groups:")} {specGroupLabels(pending.groups).join("; ")}
           </p>
           <p className="text-xs text-muted-foreground">
-            This saves the style you are editing, then copies only those specs
-            onto the styles listed above.
+            {tx("This saves the style you are editing, then copies only those specs\n            onto the styles listed above.")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -256,14 +255,14 @@ export const ApplySpecsToOtherStyles = forwardRef<
               variant="outline"
               onClick={() => settle(null)}
             >
-              Back
+              {tx("Back")}
             </Button>
             <Button
               type="button"
               className="bg-sky-700 text-white hover:bg-sky-800"
               onClick={() => settle(pending)}
             >
-              Save and apply
+              {tx("Save and apply")}
             </Button>
           </div>
         </div>

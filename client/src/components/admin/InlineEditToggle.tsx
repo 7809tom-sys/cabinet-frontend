@@ -17,6 +17,8 @@ import { useState } from "react";
 import { Star, StarOff, Loader2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface InlineEditToggleProps {
   value: boolean;
@@ -46,6 +48,7 @@ export function InlineEditToggle({
   activeIcon: ActiveIcon = Star,
   inactiveIcon: InactiveIcon = StarOff,
 }: InlineEditToggleProps) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [saving, setSaving] = useState(false);
@@ -79,7 +82,7 @@ export function InlineEditToggle({
               ? "bg-amber-500 text-white hover:bg-amber-600"
               : "bg-gray-200 text-gray-500 hover:bg-gray-300 opacity-0 group-hover:opacity-100"
           )}
-          title={label ?? (value ? `Unset ${activeLabel}` : `Set ${activeLabel}`)}
+          title={label ?? (value ? tx("Unset {0}", { "0": activeLabel }) : tx("Set {0}", { "0": activeLabel }))}
         >
           {saving ? (
             <Loader2 className="h-3 w-3 animate-spin" />
@@ -105,7 +108,7 @@ export function InlineEditToggle({
           : "bg-gray-100 text-gray-500 border border-gray-200 hover:bg-gray-200",
         className
       )}
-      title={label ?? (value ? `Click to unset ${activeLabel}` : `Click to set ${activeLabel}`)}
+      title={label ?? (value ? tx("Click to unset {0}", { "0": activeLabel }) : tx("Click to set {0}", { "0": activeLabel }))}
     >
       {saving ? (
         <Loader2 className="h-3 w-3 animate-spin" />

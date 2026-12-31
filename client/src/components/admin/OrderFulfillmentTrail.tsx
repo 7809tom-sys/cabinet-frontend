@@ -2,6 +2,8 @@ import { buildOrderStatusTrail, type OrderTrailInput, type OrderTrailKey, type O
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, Circle, ImageIcon, MailWarning } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type OrderFulfillmentFields = OrderTrailInput & {
   requestNumber?: string;
@@ -38,6 +40,7 @@ function Step({
   step: OrderTrailStep;
   action?: OrderTrailAction;
 }) {
+  const { tx } = useAdminCopy();
   const actionable = action != null && !action.disabled && !action.pending;
   const label = step.done ? `Mark ${step.label} again` : `Mark ${step.label}`;
 
@@ -59,7 +62,7 @@ function Step({
         {step.done && step.at ? <div>{when(step.at)}</div> : null}
         {step.actor ? <div>{step.actor}</div> : null}
         {step.detail ? <div>{step.detail}</div> : null}
-        {!step.done && !step.detail ? <div>Waiting</div> : null}
+        {!step.done && !step.detail ? <div>{tx("Waiting")}</div> : null}
         {actionable ? <div className="text-primary underline-offset-2 group-hover:underline">{label}</div> : null}
         {action?.disabled && !step.done && action.hint ? <div>{action.hint}</div> : null}
       </div>
@@ -97,6 +100,7 @@ export default function OrderFulfillmentTrail({
   /** When present, the verified/shipped/signed steps become buttons. */
   actions?: Partial<Record<OrderTrailKey, OrderTrailAction>>;
 }) {
+  const { tx } = useAdminCopy();
   const steps = buildOrderStatusTrail(order);
   const count = order.imageGeneratedCount ?? 0;
   const missingEmail = order.distributorEmailStatus === "no_email" || (order.distributorEmails ?? []).some((row) => row.status === "no_email");
@@ -114,32 +118,32 @@ export default function OrderFulfillmentTrail({
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {order.distributorEmailStatus === "sent" && (
           <Badge variant="outline" className="border-emerald-300 text-emerald-700" data-testid="distributor-email-sent">
-            Email sent{order.distributorEmailSentAt ? ` ${when(String(order.distributorEmailSentAt))}` : ""}{order.distributorEmailTo ? ` to ${order.distributorEmailTo}` : ""}
+            {tx("Email sent")}{order.distributorEmailSentAt ? tx(" {0}", { "0": when(String(order.distributorEmailSentAt)) }) : ""}{order.distributorEmailTo ? tx(" to {0}", { "0": order.distributorEmailTo }) : ""}
           </Badge>
         )}
         {order.distributorEmailStatus === "failed" && (
           <Badge variant="outline" className="border-red-300 text-red-700" data-testid="distributor-email-failed">
-            Email failed{order.distributorEmailError ? `: ${order.distributorEmailError}` : ""}
+            {tx("Email failed")}{order.distributorEmailError ? tx(": {0}", { "0": order.distributorEmailError }) : ""}
           </Badge>
         )}
         {missingEmail && (
           <Badge variant="outline" className="border-amber-300 text-amber-700" data-testid="distributor-email-missing">
-            <MailWarning className="mr-1 h-3 w-3" /> No order email set
+            <MailWarning className="mr-1 h-3 w-3" /> {tx("No order email set")}
           </Badge>
         )}
         {count > 0 && (
           <Badge variant="outline" className="border-emerald-300 text-emerald-800" data-testid="order-image-generated">
-            <ImageIcon className="mr-1 h-3 w-3" /> Image generated · {count}
-            {order.lastImageGeneratedAt ? ` · ${when(String(order.lastImageGeneratedAt))}` : ""}
+            <ImageIcon className="mr-1 h-3 w-3" /> {tx("Image generated ·")} {count}
+            {order.lastImageGeneratedAt ? tx(" · {0}", { "0": when(String(order.lastImageGeneratedAt)) }) : ""}
           </Badge>
         )}
         {order.crmSyncStatus === "failed" && (
           <Badge variant="outline" className="border-red-300 text-red-700" data-testid="crm-sync-failed">
-            CRM sync failed{order.crmSyncError ? `: ${order.crmSyncError}` : ""}
+            {tx("CRM sync failed")}{order.crmSyncError ? tx(": {0}", { "0": order.crmSyncError }) : ""}
           </Badge>
         )}
         {order.crmSyncStatus === "new_sale" && (
-          <Badge variant="outline" data-testid="crm-sync-new-sale">CRM: New Sale</Badge>
+          <Badge variant="outline" data-testid="crm-sync-new-sale">{tx("CRM: New Sale")}</Badge>
         )}
       </div>
     </div>

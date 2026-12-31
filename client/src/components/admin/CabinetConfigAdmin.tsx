@@ -29,6 +29,8 @@ import {
   catalogCategoryRecordValue,
   selectedCatalogOption,
 } from "@shared/catalogCategorySpelling";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ─── Spec Drawing Picker ─────────────────────────────────────────────────────
 function SpecDrawingPicker({
@@ -40,6 +42,7 @@ function SpecDrawingPicker({
   onPick: (url: string) => void;
   disabled?: boolean;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = React.useState(false);
   return (
     <>
@@ -52,12 +55,12 @@ function SpecDrawingPicker({
         onClick={() => setOpen(true)}
       >
         <ImageIcon className="h-3.5 w-3.5" />
-        Media
+        {tx("Media")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Media Library — Cabinet Drawings</DialogTitle>
+            <DialogTitle>{tx("Media Library — Cabinet Drawings")}</DialogTitle>
           </DialogHeader>
           <MediaLibraryAdmin
             onPick={(url) => { onPick(url); setOpen(false); }}
@@ -250,6 +253,7 @@ export function DrawerLayoutEditor({
   totalDrawers: number;
   disabled?: boolean;
 }) {
+  const { tx } = useAdminCopy();
   const rows: DrawerRow[] = useMemo(() => {
     if (!value) return [];
     try {
@@ -323,7 +327,7 @@ export function DrawerLayoutEditor({
       {/* Quick-set side-by-side selector */}
       {totalDrawers >= 2 && (
         <div className="space-y-1.5">
-          <Label className="text-xs font-medium text-muted-foreground">Drawers Per Row (Side-by-Side)</Label>
+          <Label className="text-xs font-medium text-muted-foreground">{tx("Drawers Per Row (Side-by-Side)")}</Label>
           <Select
             value={currentQuickSet}
             onValueChange={(v) => {
@@ -336,37 +340,37 @@ export function DrawerLayoutEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__stacked__">All stacked (full-width, one above another)</SelectItem>
+              <SelectItem value="__stacked__">{tx("All stacked (full-width, one above another)")}</SelectItem>
               {Array.from({ length: Math.min(totalDrawers, 6) }, (_, i) => i + 1).slice(1).map((n) => (
-                <SelectItem key={n} value={String(n)}>{n} drawers side by side per row</SelectItem>
+                <SelectItem key={n} value={String(n)}>{n} {tx("drawers side by side per row")}</SelectItem>
               ))}
               {currentQuickSet === "__custom__" && (
-                <SelectItem value="__custom__">Custom layout (use row editor below)</SelectItem>
+                <SelectItem value="__custom__">{tx("Custom layout (use row editor below)")}</SelectItem>
               )}
             </SelectContent>
           </Select>
         </div>
       )}
       <div className="flex items-center justify-between">
-        <Label className="text-sm font-medium">Drawer Layout (per row)</Label>
+        <Label className="text-sm font-medium">{tx("Drawer Layout (per row)")}</Label>
         <button
           type="button"
           onClick={addRow}
           disabled={disabled}
           className="text-xs text-primary hover:underline disabled:opacity-50"
         >
-          + Add Row
+          {tx("+ Add Row")}
         </button>
       </div>
       {rows.length === 0 ? (
         <p className="text-[11px] text-muted-foreground">
-          No custom layout — all {totalDrawers} drawer(s) will be full-width stacked. Click "+ Add Row" to define rows.
+          {tx("No custom layout — all")} {totalDrawers} {tx("drawer(s) will be full-width stacked. Click \"+ Add Row\" to define rows.")}
         </p>
       ) : (
         <div className="space-y-2">
           {rows.map((row, idx) => (
             <div key={idx} className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground w-12 shrink-0">Row {idx + 1}</span>
+              <span className="text-xs text-muted-foreground w-12 shrink-0">{tx("Row")} {idx + 1}</span>
               <Input
                 type="number"
                 min={1}
@@ -377,7 +381,7 @@ export function DrawerLayoutEditor({
                 className="w-16 h-8 text-xs"
                 placeholder="#"
               />
-              <span className="text-[11px] text-muted-foreground">side by side</span>
+              <span className="text-[11px] text-muted-foreground">{tx("side by side")}</span>
               <Input
                 type="number"
                 min={1}
@@ -387,9 +391,9 @@ export function DrawerLayoutEditor({
                 onChange={(e) => updateRow(idx, "height", e.target.value ? parseFloat(e.target.value) : undefined)}
                 disabled={disabled}
                 className="w-16 h-8 text-xs"
-                placeholder="auto"
+                placeholder={tx("auto")}
               />
-              <span className="text-[11px] text-muted-foreground">″ tall</span>
+              <span className="text-[11px] text-muted-foreground">{tx("″ tall")}</span>
               <button
                 type="button"
                 onClick={() => removeRow(idx)}
@@ -401,13 +405,13 @@ export function DrawerLayoutEditor({
             </div>
           ))}
           <p className="text-[11px] text-muted-foreground">
-            {assignedDrawers} of {totalDrawers} drawers assigned to rows.
+            {assignedDrawers} {tx("of")} {totalDrawers} {tx("drawers assigned to rows.")}
             {assignedDrawers !== totalDrawers && (
               <span className="text-amber-500 ml-1">
-                (mismatch — total should equal {totalDrawers})
+                {tx("(mismatch — total should equal")} {totalDrawers})
               </span>
             )}
-            {" "}Heights left blank will split equally.
+            {" "}{tx("Heights left blank will split equally.")}
           </p>
         </div>
       )}
@@ -503,6 +507,7 @@ export function LayoutSpecBuilder({
     doorHeight?: string | null;
   };
 }) {
+  const { tx } = useAdminCopy();
   const spec: LayoutSpec = useMemo(() => {
     if (!value) return { baseType: 'toe-kick', sections: [] };
     try {
@@ -596,10 +601,10 @@ export function LayoutSpecBuilder({
       {/* Header */}
       <div className="flex items-center gap-2">
         <Layers className="h-4 w-4 text-primary shrink-0" />
-        <p className="text-sm font-semibold text-primary">Visual Layout Spec</p>
+        <p className="text-sm font-semibold text-primary">{tx("Visual Layout Spec")}</p>
         {hasSpec && (
           <span className="ml-auto text-[11px] text-muted-foreground">
-            {totalHeight}" total
+            {totalHeight}{tx("\" total")}
           </span>
         )}
       </div>
@@ -607,8 +612,8 @@ export function LayoutSpecBuilder({
       {isVanity && (
         <div className="rounded-md border border-violet-300/70 bg-violet-50/60 p-3 space-y-2 dark:bg-violet-950/20">
           <div>
-            <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">Vanity cabinet builder</p>
-            <p className="text-[11px] text-muted-foreground">Set one tall door bay plus a vertically stacked drawer bank on the left or right.</p>
+            <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">{tx("Vanity cabinet builder")}</p>
+            <p className="text-[11px] text-muted-foreground">{tx("Set one tall door bay plus a vertically stacked drawer bank on the left or right.")}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(['left', 'right'] as const).map((side) => (
@@ -624,14 +629,14 @@ export function LayoutSpecBuilder({
                     : 'border-violet-200 bg-background text-violet-800 hover:border-violet-500 dark:text-violet-200',
                 )}
               >
-                Drawers {side} · door {side === 'left' ? 'right' : 'left'}
+                {tx("Drawers")} {side} {tx("· door")} {side === 'left' ? tx("right") : tx("left")}
               </button>
             ))}
           </div>
           {spec.vanity && (
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <span>{spec.vanity.drawerCount} drawer{spec.vanity.drawerCount === 1 ? '' : 's'} in a {Math.round(spec.vanity.drawerBankRatio * 100)}% {spec.vanity.drawerSide} bank.</span>
-              <button type="button" disabled={disabled} onClick={clearVanityLayout} className="ml-auto text-destructive hover:underline">Use standard layout</button>
+              <span>{spec.vanity.drawerCount} {tx("drawer")}{spec.vanity.drawerCount === 1 ? '' : tx("s")} {tx("in a")} {Math.round(spec.vanity.drawerBankRatio * 100)}% {spec.vanity.drawerSide} bank.</span>
+              <button type="button" disabled={disabled} onClick={clearVanityLayout} className="ml-auto text-destructive hover:underline">{tx("Use standard layout")}</button>
             </div>
           )}
         </div>
@@ -641,8 +646,7 @@ export function LayoutSpecBuilder({
       {!hasSpec && (
         <div className="space-y-2">
           <p className="text-[11px] text-muted-foreground">
-            No layout spec defined. The elevation renderer will use the legacy auto-detect logic.
-            Click below to define an exact spec.
+            {tx("No layout spec defined. The elevation renderer will use the legacy auto-detect logic.\n            Click below to define an exact spec.")}
           </p>
           <Button
             type="button"
@@ -653,7 +657,7 @@ export function LayoutSpecBuilder({
             onClick={initFromConfig}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Initialize from current config
+            {tx("Initialize from current config")}
           </Button>
         </div>
       )}
@@ -662,7 +666,7 @@ export function LayoutSpecBuilder({
         <>
           {/* Base Type */}
           <div className="space-y-2">
-            <Label className="text-xs font-medium text-muted-foreground">Base Type</Label>
+            <Label className="text-xs font-medium text-muted-foreground">{tx("Base Type")}</Label>
             <div className="flex gap-2">
               {(['toe-kick', 'pedestal'] as const).map((bt) => (
                 <button
@@ -677,13 +681,13 @@ export function LayoutSpecBuilder({
                       : 'border-border bg-background text-muted-foreground hover:border-primary/50'
                   )}
                 >
-                  {bt === 'toe-kick' ? '▬ Toe Kick (3.5")' : '▲ Pedestal Feet'}
+                  {bt === 'toe-kick' ? tx("▬ Toe Kick (3.5\")") : tx("▲ Pedestal Feet")}
                 </button>
               ))}
             </div>
             {spec.baseType === 'pedestal' && (
               <div className="flex items-center gap-2">
-                <Label className="text-xs text-muted-foreground shrink-0">Feet height:</Label>
+                <Label className="text-xs text-muted-foreground shrink-0">{tx("Feet height:")}</Label>
                 <Input
                   type="number"
                   min={2}
@@ -694,7 +698,7 @@ export function LayoutSpecBuilder({
                   disabled={disabled}
                   className="w-20 h-7 text-xs"
                 />
-                <span className="text-xs text-muted-foreground">inches</span>
+                <span className="text-xs text-muted-foreground">{tx("inches")}</span>
               </div>
             )}
           </div>
@@ -702,8 +706,8 @@ export function LayoutSpecBuilder({
           {/* Sections */}
           <div className="space-y-2">
             <Label className="text-xs font-medium text-muted-foreground">
-              Sections{' '}
-              <span className="text-[10px] font-normal">(list order = top→bottom; cabinet renders bottom→top)</span>
+              {tx("Sections")}{' '}
+              <span className="text-[10px] font-normal">{tx("(list order = top→bottom; cabinet renders bottom→top)")}</span>
             </Label>
 
             {/* Visual preview bar */}
@@ -720,7 +724,7 @@ export function LayoutSpecBuilder({
                     style={{ height: pct + '%' }}
                   >
                     <span className="text-[9px] font-medium opacity-70 px-1 text-center leading-tight">
-                      {s.count > 1 ? `${s.count}× ` : ''}{sectionTypeLabel[s.type]} · {s.height}"
+                      {s.count > 1 ? tx("{0}× ", { "0": s.count }) : ''}{sectionTypeLabel[s.type]} · {s.height}"
                     </span>
                   </div>
                 );
@@ -745,9 +749,9 @@ export function LayoutSpecBuilder({
                     disabled={disabled}
                     className="h-7 rounded border border-input bg-background px-1.5 text-xs font-medium"
                   >
-                    <option value="door">Door Row</option>
-                    <option value="drawer">Drawer Row</option>
-                    <option value="shelf">Open Shelf</option>
+                    <option value="door">{tx("Door Row")}</option>
+                    <option value="drawer">{tx("Drawer Row")}</option>
+                    <option value="shelf">{tx("Open Shelf")}</option>
                   </select>
                   {/* Count across */}
                   <select
@@ -755,10 +759,10 @@ export function LayoutSpecBuilder({
                     onChange={(e) => updateSection(idx, 'count', parseInt(e.target.value))}
                     disabled={disabled}
                     className="h-7 rounded border border-input bg-background px-1.5 text-xs w-20"
-                    title="Count across"
+                    title={tx("Count across")}
                   >
                     {[1, 2, 3, 4].map((n) => (
-                      <option key={n} value={n}>{n} across</option>
+                      <option key={n} value={n}>{n} {tx("across")}</option>
                     ))}
                   </select>
                   {/* Height */}
@@ -772,7 +776,7 @@ export function LayoutSpecBuilder({
                       onChange={(e) => updateSection(idx, 'height', parseFloat(e.target.value) || 1)}
                       disabled={disabled}
                       className="w-16 h-7 text-xs"
-                      placeholder="ht"
+                      placeholder={tx("ht")}
                     />
                     <span className="text-[10px] text-muted-foreground">"</span>
                   </div>
@@ -783,7 +787,7 @@ export function LayoutSpecBuilder({
                       onClick={() => moveSection(idx, -1)}
                       disabled={disabled || idx === 0}
                       className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"
-                      title="Move up (toward top of cabinet)"
+                      title={tx("Move up (toward top of cabinet)")}
                     >
                       <ChevronUp className="h-3 w-3" />
                     </button>
@@ -792,7 +796,7 @@ export function LayoutSpecBuilder({
                       onClick={() => moveSection(idx, 1)}
                       disabled={disabled || idx === spec.sections.length - 1}
                       className="h-4 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30"
-                      title="Move down (toward bottom of cabinet)"
+                      title={tx("Move down (toward bottom of cabinet)")}
                     >
                       <ChevronDown className="h-3 w-3" />
                     </button>
@@ -803,7 +807,7 @@ export function LayoutSpecBuilder({
                     onClick={() => removeSection(idx)}
                     disabled={disabled}
                     className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-30"
-                    title="Remove section"
+                    title={tx("Remove section")}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -813,7 +817,7 @@ export function LayoutSpecBuilder({
 
             {/* Add section buttons */}
             <div className="flex gap-1.5 flex-wrap pt-1">
-              <span className="text-[11px] text-muted-foreground self-center">Add:</span>
+              <span className="text-[11px] text-muted-foreground self-center">{tx("Add:")}</span>
               {(['door', 'drawer', 'shelf'] as const).map((type) => (
                 <button
                   key={type}
@@ -828,7 +832,7 @@ export function LayoutSpecBuilder({
                   )}
                 >
                   <Plus className="h-3 w-3" />
-                  {type === 'door' ? 'Door Row' : type === 'drawer' ? 'Drawer Row' : 'Open Shelf'}
+                  {type === 'door' ? tx("Door Row") : type === 'drawer' ? tx("Drawer Row") : tx("Open Shelf")}
                 </button>
               ))}
               <button
@@ -838,13 +842,13 @@ export function LayoutSpecBuilder({
                 className="ml-auto flex items-center gap-1 rounded border border-destructive/30 bg-destructive/5 text-destructive px-2 py-1 text-[11px] font-medium hover:opacity-80"
               >
                 <Trash2 className="h-3 w-3" />
-                Clear spec
+                {tx("Clear spec")}
               </button>
             </div>
           </div>
 
           <p className="text-[10px] text-muted-foreground">
-            First section in list = top of cabinet. Last section = just above the base. Elevation renders bottom→top.
+            {tx("First section in list = top of cabinet. Last section = just above the base. Elevation renders bottom→top.")}
           </p>
         </>
       )}
@@ -864,6 +868,7 @@ function EditModal({
   onClose: () => void;
   onSaved: (updated: Partial<CabinetRow>) => void;
 }) {
+  const { tx } = useAdminCopy();
   const [draft, setDraft] = useState<Partial<CabinetRow>>({});
   const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -912,12 +917,12 @@ function EditModal({
   const updateMutation = trpc.cabinets.adminUpdateCabinet.useMutation({
     onSuccess: () => {
       utils.cabinets.adminListCabinetConfig.invalidate();
-      toast.success("Saved");
+      toast.success(tx("Saved"));
       onSaved(draft);
       setDraft({});
       onClose();
     },
-    onError: (e) => toast.error(`Save failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Save failed: {0}", { "0": e.message })),
   });
 
   // ── Save scope: per-distributor rule (immediate) or master change request (pending approval)
@@ -932,13 +937,13 @@ function EditModal({
       utils.cabinetOverrides.configForCabinet.invalidate({ cabinetId: row.id });
       utils.design.placeableCabinets.invalidate();
       toast.success(
-        `Rule saved for ${result.distributorIds.length} distributor${result.distributorIds.length === 1 ? "" : "s"} only. Master unchanged.`,
+        tx("Rule saved for {0} distributor{1} only. Master unchanged.", { "0": result.distributorIds.length, "1": result.distributorIds.length === 1 ? "" : "s" }),
       );
       setScopeOpen(false);
       setDraft({});
       onClose();
     },
-    onError: (e) => toast.error(`Distributor save failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Distributor save failed: {0}", { "0": e.message })),
   });
   const requestMasterChangeMutation = trpc.masterChanges.submit.useMutation({
     onSuccess: (result) => {
@@ -948,20 +953,20 @@ function EditModal({
         toast.info(result.message ?? "No master field differs from the current value.");
         return;
       }
-      toast.success("Master change requested. It stays pending until it is approved.");
+      toast.success(tx("Master change requested. It stays pending until it is approved."));
       setScopeOpen(false);
       setDraft({});
       onClose();
     },
-    onError: (e) => toast.error(`Master change request failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Master change request failed: {0}", { "0": e.message })),
   });
   const removeDistributorMutation = trpc.cabinets.adminRemoveCabinetDistributor.useMutation({
     onSuccess: (result) => {
       utils.cabinets.getDistributorsForCabinet.invalidate({ cabinetId: row.id });
       utils.cabinets.adminListCabinetConfig.invalidate();
-      toast.success(`${result.distributorName} was removed from ${result.masterCode}. ${result.disabledSkuCount} active SKU${result.disabledSkuCount === 1 ? "" : "s"} hidden.`);
+      toast.success(tx("{0} was removed from {1}. {2} active SKU{3} hidden.", { "0": result.distributorName, "1": result.masterCode, "2": result.disabledSkuCount, "3": result.disabledSkuCount === 1 ? "" : "s" }));
     },
-    onError: (error) => toast.error(`Could not remove distributor: ${error.message}`),
+    onError: (error) => toast.error(tx("Could not remove distributor: {0}", { "0": error.message })),
   });
 
   const uploadMutation = trpc.cabinets.adminUploadCatalogImage.useMutation({
@@ -974,10 +979,10 @@ function EditModal({
       } else {
         // No existing image — just set it globally (first upload)
         set("catalogImageUrl", data.url);
-        toast.success("Image uploaded");
+        toast.success(tx("Image uploaded"));
       }
     },
-    onError: (e) => { setUploading(false); toast.error(`Upload failed: ${e.message}`); },
+    onError: (e) => { setUploading(false); toast.error(tx("Upload failed: {0}", { "0": e.message })); },
   });
 
   // Mutation to save image at a specific scope (global or per-distributor)
@@ -985,24 +990,24 @@ function EditModal({
     onSuccess: (res) => {
       if (res.scope === "global") {
         set("catalogImageUrl", pendingImageUrl);
-        toast.success("Image replaced for all distributors");
+        toast.success(tx("Image replaced for all distributors"));
       } else {
-        toast.success("Image saved for this distributor only");
+        toast.success(tx("Image saved for this distributor only"));
       }
       setPendingImageUrl(null);
       setImageConfirmOpen(false);
       utils.cabinets.adminListCabinetConfig.invalidate();
     },
-    onError: (e) => toast.error(`Save failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Save failed: {0}", { "0": e.message })),
   });
 
   const generateMutation = trpc.cabinets.adminGenerateCatalogImage.useMutation({
     onSuccess: (data) => {
       set("catalogImageUrl", data.url);
       setGenerating(false);
-      toast.success("AI image generated");
+      toast.success(tx("AI image generated"));
     },
-    onError: (e) => { setGenerating(false); toast.error(`Generation failed: ${e.message}`); },
+    onError: (e) => { setGenerating(false); toast.error(tx("Generation failed: {0}", { "0": e.message })); },
   });
 
   const estimateMutation = trpc.cabinets.adminEstimateMeasurements.useMutation({
@@ -1021,7 +1026,7 @@ function EditModal({
         toast.info(label);
       }
     },
-    onError: (e) => toast.error(`Fill failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Fill failed: {0}", { "0": e.message })),
   });
 
   // Master SKU Aliases for this cabinet
@@ -1035,19 +1040,19 @@ function EditModal({
       utils.masterSku.getAliasesForCabinet.invalidate({ masterCode });
       setNewAliasCode("");
       if (result.conflict) {
-        toast.warning("Alias added but marked as conflict — it was previously mapped to a different master code.");
+        toast.warning(tx("Alias added but marked as conflict — it was previously mapped to a different master code."));
       } else {
-        toast.success("Alias added");
+        toast.success(tx("Alias added"));
       }
     },
-    onError: (e: { message: string }) => toast.error(`Failed: ${e.message}`),
+    onError: (e: { message: string }) => toast.error(tx("Failed: {0}", { "0": e.message })),
   });
   const deleteAliasMutation = trpc.masterSku.deleteAlias.useMutation({
     onSuccess: () => {
       utils.masterSku.getAliasesForCabinet.invalidate({ masterCode });
-      toast.success("Alias removed");
+      toast.success(tx("Alias removed"));
     },
-    onError: (e: { message: string }) => toast.error(`Failed: ${e.message}`),
+    onError: (e: { message: string }) => toast.error(tx("Failed: {0}", { "0": e.message })),
   });
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1158,7 +1163,7 @@ function EditModal({
     }
     const requestedMasterCode = (merged.masterCode ?? "").trim().toUpperCase();
     if (!requestedMasterCode) {
-      toast.error("A master code is required. Add an alias instead if this is an alternate code.");
+      toast.error(tx("A master code is required. Add an alias instead if this is an alternate code."));
       return;
     }
     if (!configTouched && nonConfigTouched) {
@@ -1177,7 +1182,7 @@ function EditModal({
       return;
     }
     if (scopeDistributorIds.length === 0) {
-      toast.error("Tick at least one distributor, or request a master change.");
+      toast.error(tx("Tick at least one distributor, or request a master change."));
       return;
     }
     if (nonConfigTouched) {
@@ -1210,40 +1215,40 @@ function EditModal({
           </DialogTitle>
           {row.category && (
             <p className="text-xs text-muted-foreground mt-0.5">
-              {canonicalMouldingLabel(row.category)}{row.subCategory ? ` › ${canonicalMouldingLabel(row.subCategory)}` : ""}
+              {canonicalMouldingLabel(row.category)}{row.subCategory ? tx(" › {0}", { "0": canonicalMouldingLabel(row.subCategory) }) : ""}
             </p>
           )}
         </DialogHeader>
 
         <Tabs defaultValue="details" className="flex min-h-0 w-full flex-1 flex-col">
           <TabsList className="mb-3 grid w-full shrink-0 grid-cols-3">
-            <TabsTrigger value="details">Details</TabsTrigger>
-            <TabsTrigger value="measurements">Measurements</TabsTrigger>
-            <TabsTrigger value="aliases">Aliases</TabsTrigger>
+            <TabsTrigger value="details">{tx("Details")}</TabsTrigger>
+            <TabsTrigger value="measurements">{tx("Measurements")}</TabsTrigger>
+            <TabsTrigger value="aliases">{tx("Aliases")}</TabsTrigger>
           </TabsList>
 
           {/* ── Details tab ── */}
           <TabsContent value="details" className="mt-0 min-h-0 flex-1 space-y-5 overflow-y-auto pr-2 [scrollbar-gutter:stable]">
             <div className="space-y-1.5">
-              <Label className="text-sm font-medium">Master Code</Label>
+              <Label className="text-sm font-medium">{tx("Master Code")}</Label>
               <Input
                 className="font-mono text-sm uppercase"
                 maxLength={64}
-                placeholder="e.g. W1215GD"
+                placeholder={tx("e.g. W1215GD")}
                 value={merged.masterCode ?? ""}
                 onChange={(e) => set("masterCode", e.target.value.toUpperCase())}
                 disabled={busy}
               />
-              <p className="text-[11px] text-muted-foreground">Changing the master code preserves the prior code as a searchable legacy alias.</p>
+              <p className="text-[11px] text-muted-foreground">{tx("Changing the master code preserves the prior code as a searchable legacy alias.")}</p>
             </div>
 
             {/* Description */}
             <div className="space-y-1.5">
-              <Label className="text-sm font-medium">Description</Label>
+              <Label className="text-sm font-medium">{tx("Description")}</Label>
               <Textarea
                 className="text-sm resize-none"
                 rows={3}
-                placeholder="Enter cabinet description…"
+                placeholder={tx("Enter cabinet description…")}
                 value={merged.description ?? ""}
                 onChange={(e) => set("description", e.target.value || null)}
                 disabled={busy}
@@ -1253,17 +1258,17 @@ function EditModal({
             {/* Category & Sub-Category */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium">Category</Label>
+                <Label className="text-sm font-medium">{tx("Category")}</Label>
                 <Select
                   value={selectedCatalogOption(categoryOptions, merged.category) ?? merged.category ?? "__none__"}
                   onValueChange={(v) => set("category", v === "__none__" ? null : v)}
                   disabled={busy}
                 >
                   <SelectTrigger className={cn("w-full", !merged.category && "text-muted-foreground")}>
-                    <SelectValue placeholder="— not set —" />
+                    <SelectValue placeholder={tx("— not set —")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">— not set —</SelectItem>
+                    <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                     {categoryOptions.map((cat) => (
                       <SelectItem key={cat} value={cat}>{canonicalMouldingLabel(cat)}</SelectItem>
                     ))}
@@ -1274,17 +1279,17 @@ function EditModal({
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium">Sub-Category</Label>
+                <Label className="text-sm font-medium">{tx("Sub-Category")}</Label>
                 <Select
                   value={selectedCatalogOption(subCategoryOptions, merged.subCategory) ?? merged.subCategory ?? "__none__"}
                   onValueChange={(v) => set("subCategory", v === "__none__" ? null : v)}
                   disabled={busy}
                 >
                   <SelectTrigger className={cn("w-full", !merged.subCategory && "text-muted-foreground")}>
-                    <SelectValue placeholder="— none —" />
+                    <SelectValue placeholder={tx("— none —")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">— none —</SelectItem>
+                    <SelectItem value="__none__">{tx("— none —")}</SelectItem>
                     {subCategoryOptions.map((sub) => (
                       <SelectItem key={sub} value={sub}>{canonicalMouldingLabel(sub)}</SelectItem>
                     ))}
@@ -1298,7 +1303,7 @@ function EditModal({
 
             {/* Distributors that carry this cabinet */}
             <div className="space-y-1.5">
-              <Label className="text-sm font-medium">Active on Distributors</Label>
+              <Label className="text-sm font-medium">{tx("Active on Distributors")}</Label>
               <div className="rounded-lg border border-border bg-muted/20 p-3">
                 {distributorsForCabinet && distributorsForCabinet.length > 0 ? (
                   <div className="space-y-2">
@@ -1315,23 +1320,23 @@ function EditModal({
                               disabled={busy}
                             >
                               <Trash2 className="mr-1 h-3.5 w-3.5" />
-                              Remove
+                              {tx("Remove")}
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
-                              <AlertDialogTitle>Remove this distributor from the cabinet?</AlertDialogTitle>
+                              <AlertDialogTitle>{tx("Remove this distributor from the cabinet?")}</AlertDialogTitle>
                               <AlertDialogDescription>
-                                This will remove <strong>{dist.name}</strong> from <strong className="font-mono">{merged.masterCode}</strong> by disabling its active SKU records and removing the eligibility link. It does not delete the distributor, cabinet, price history, or inactive SKU history. A later verified import can reconnect the product.
+                                {tx("This will remove")} <strong>{dist.name}</strong> {tx("from")} <strong className="font-mono">{merged.masterCode}</strong> {tx("by disabling its active SKU records and removing the eligibility link. It does not delete the distributor, cabinet, price history, or inactive SKU history. A later verified import can reconnect the product.")}
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                               <AlertDialogAction
                                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                 onClick={() => removeDistributorMutation.mutate({ cabinetId: row.id, distributorId: dist.id })}
                               >
-                                Remove from cabinet
+                                {tx("Remove from cabinet")}
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
@@ -1340,17 +1345,17 @@ function EditModal({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Not active on any distributors yet</p>
+                  <p className="text-xs text-muted-foreground">{tx("Not active on any distributors yet")}</p>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground">Use Remove only when this distributor does not sell this cabinet. The distributor and its historical SKU records remain intact.</p>
+              <p className="text-[11px] text-muted-foreground">{tx("Use Remove only when this distributor does not sell this cabinet. The distributor and its historical SKU records remain intact.")}</p>
             </div>
 
             {/* Not a cabinet */}
             <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3 bg-muted/30">
               <div>
-                <p className="text-sm font-medium">Not a Cabinet</p>
-                <p className="text-xs text-muted-foreground">Trim, panel, moulding, or accessory</p>
+                <p className="text-sm font-medium">{tx("Not a Cabinet")}</p>
+                <p className="text-xs text-muted-foreground">{tx("Trim, panel, moulding, or accessory")}</p>
               </div>
               <Switch
                 checked={merged.isNotCabinet === true}
@@ -1363,22 +1368,22 @@ function EditModal({
               <>
                 {/* Depth */}
                 <div className="space-y-1.5">
-                  <Label className="text-sm font-medium">Standard Depth</Label>
+                  <Label className="text-sm font-medium">{tx("Standard Depth")}</Label>
                   <Select
                     value={depthVal || "__none__"}
                     onValueChange={(v) => set("depth", v === "__none__" ? null : v)}
                     disabled={busy}
                   >
                     <SelectTrigger className={cn("w-full", !depthVal && "text-muted-foreground")}>
-                      <SelectValue placeholder="— not set —" />
+                      <SelectValue placeholder={tx("— not set —")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">— not set —</SelectItem>
+                      <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                       {STANDARD_DEPTHS.map((d) => (
                         <SelectItem key={d} value={d}>{d}"</SelectItem>
                       ))}
                       {depthVal && !isStandardDepth && (
-                        <SelectItem value={depthVal}>{depthVal}" (custom)</SelectItem>
+                        <SelectItem value={depthVal}>{depthVal}{tx("\" (custom)")}</SelectItem>
                       )}
                     </SelectContent>
                   </Select>
@@ -1387,19 +1392,19 @@ function EditModal({
                 {/* Doors / Drawers */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Number of Doors</Label>
+                    <Label className="text-sm font-medium">{tx("Number of Doors")}</Label>
                     <Select
                       value={merged.numberOfDoors === null ? "__none__" : String(merged.numberOfDoors)}
                       onValueChange={(v) => set("numberOfDoors", v === "__none__" ? null : parseInt(v))}
                       disabled={busy}
                     >
                       <SelectTrigger className={cn("w-full", merged.numberOfDoors === null && "text-muted-foreground")}>
-                        <SelectValue placeholder="— not set —" />
+                        <SelectValue placeholder={tx("— not set —")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— not set —</SelectItem>
+                        <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                         {(DOOR_OPTIONS as ReadonlyArray<number | null>).filter((o): o is number => o !== null).map((n) => (
-                          <SelectItem key={n} value={String(n)}>{n === 0 ? "None" : n}</SelectItem>
+                          <SelectItem key={n} value={String(n)}>{n === 0 ? tx("None") : n}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -1408,19 +1413,19 @@ function EditModal({
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Number of Drawers</Label>
+                    <Label className="text-sm font-medium">{tx("Number of Drawers")}</Label>
                     <Select
                       value={merged.numberOfDrawers === null ? "__none__" : String(merged.numberOfDrawers)}
                       onValueChange={(v) => set("numberOfDrawers", v === "__none__" ? null : parseInt(v))}
                       disabled={busy}
                     >
                       <SelectTrigger className={cn("w-full", merged.numberOfDrawers === null && "text-muted-foreground")}>
-                        <SelectValue placeholder="— not set —" />
+                        <SelectValue placeholder={tx("— not set —")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— not set —</SelectItem>
+                        <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                         {(DRAWER_OPTIONS as ReadonlyArray<number | null>).filter((o): o is number => o !== null).map((n) => (
-                          <SelectItem key={n} value={String(n)}>{n === 0 ? "None" : n}</SelectItem>
+                          <SelectItem key={n} value={String(n)}>{n === 0 ? tx("None") : n}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -1430,127 +1435,127 @@ function EditModal({
                 {/* Door Orientation */}
                 {(merged.numberOfDoors ?? 0) >= 2 && (
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Door Orientation</Label>
+                    <Label className="text-sm font-medium">{tx("Door Orientation")}</Label>
                     <Select
                       value={merged.doorOrientation ?? "__none__"}
                       onValueChange={(v) => set("doorOrientation", v === "__none__" ? null : v)}
                       disabled={busy}
                     >
                       <SelectTrigger className={cn("w-full", !merged.doorOrientation && "text-muted-foreground")}>
-                        <SelectValue placeholder="— default (side by side) —" />
+                        <SelectValue placeholder={tx("— default (side by side) —")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— default (side by side) —</SelectItem>
-                        <SelectItem value="side-by-side">Side by Side (left/right)</SelectItem>
-                        <SelectItem value="stacked">Stacked (top/bottom)</SelectItem>
+                        <SelectItem value="__none__">{tx("— default (side by side) —")}</SelectItem>
+                        <SelectItem value="side-by-side">{tx("Side by Side (left/right)")}</SelectItem>
+                        <SelectItem value="stacked">{tx("Stacked (top/bottom)")}</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[11px] text-muted-foreground">For pantries or tall cabinets with 2+ doors arranged vertically, choose "Stacked".</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("For pantries or tall cabinets with 2+ doors arranged vertically, choose \"Stacked\".")}</p>
                   </div>
                 )}
                 {/* Doors Per Row (side-by-side count) */}
                 {(merged.numberOfDoors ?? 0) >= 2 && (merged.doorOrientation !== "stacked") && (
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Doors Per Row (Side-by-Side)</Label>
+                    <Label className="text-sm font-medium">{tx("Doors Per Row (Side-by-Side)")}</Label>
                     <Select
                       value={merged.doorsPerRow != null ? String(merged.doorsPerRow) : "__auto__"}
                       onValueChange={(v) => set("doorsPerRow", v === "__auto__" ? null : parseInt(v))}
                       disabled={busy}
                     >
                       <SelectTrigger className={cn("w-full", merged.doorsPerRow == null && "text-muted-foreground")}>
-                        <SelectValue placeholder="— auto (all side by side) —" />
+                        <SelectValue placeholder={tx("— auto (all side by side) —")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__auto__">— auto (all side by side) —</SelectItem>
-                        <SelectItem value="1">1 door per row (stacked rows)</SelectItem>
-                        <SelectItem value="2">2 doors side by side</SelectItem>
-                        <SelectItem value="3">3 doors side by side</SelectItem>
-                        <SelectItem value="4">4 doors side by side</SelectItem>
+                        <SelectItem value="__auto__">{tx("— auto (all side by side) —")}</SelectItem>
+                        <SelectItem value="1">{tx("1 door per row (stacked rows)")}</SelectItem>
+                        <SelectItem value="2">{tx("2 doors side by side")}</SelectItem>
+                        <SelectItem value="3">{tx("3 doors side by side")}</SelectItem>
+                        <SelectItem value="4">{tx("4 doors side by side")}</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[11px] text-muted-foreground">Controls how many doors appear side-by-side in each row. Auto = all {merged.numberOfDoors} doors in one row.</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("Controls how many doors appear side-by-side in each row. Auto = all")} {merged.numberOfDoors} {tx("doors in one row.")}</p>
                   </div>
                 )}
 
                 {/* Corner Type */}
                 <div className="space-y-1.5">
-                  <Label className="text-sm font-medium">Corner Cabinet Type</Label>
+                  <Label className="text-sm font-medium">{tx("Corner Cabinet Type")}</Label>
                   <Select
                     value={merged.cornerType ?? "__none__"}
                     onValueChange={(v) => set("cornerType", v === "__none__" ? null : v)}
                     disabled={busy}
                   >
                     <SelectTrigger className={cn("w-full", !merged.cornerType && "text-muted-foreground")}>
-                      <SelectValue placeholder="— standard (not a corner) —" />
+                      <SelectValue placeholder={tx("— standard (not a corner) —")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">— standard (not a corner) —</SelectItem>
-                      <SelectItem value="lazy-susan">Lazy Susan (LS)</SelectItem>
-                      <SelectItem value="blind-corner">Blind Corner (BBC / WBC)</SelectItem>
-                      <SelectItem value="diagonal">Diagonal Corner (DC / WDC)</SelectItem>
-                      <SelectItem value="base-end-corner">Base End Corner (BEC)</SelectItem>
-                      <SelectItem value="triangle">Triangle Corner (WTC / BTC)</SelectItem>
-                      <SelectItem value="pie-cut">Pie-Cut Lazy Susan</SelectItem>
-                      <SelectItem value="l-shape">L-Shape Corner</SelectItem>
+                      <SelectItem value="__none__">{tx("— standard (not a corner) —")}</SelectItem>
+                      <SelectItem value="lazy-susan">{tx("Lazy Susan (LS)")}</SelectItem>
+                      <SelectItem value="blind-corner">{tx("Blind Corner (BBC / WBC)")}</SelectItem>
+                      <SelectItem value="diagonal">{tx("Diagonal Corner (DC / WDC)")}</SelectItem>
+                      <SelectItem value="base-end-corner">{tx("Base End Corner (BEC)")}</SelectItem>
+                      <SelectItem value="triangle">{tx("Triangle Corner (WTC / BTC)")}</SelectItem>
+                      <SelectItem value="pie-cut">{tx("Pie-Cut Lazy Susan")}</SelectItem>
+                      <SelectItem value="l-shape">{tx("L-Shape Corner")}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground">Controls how this cabinet is rendered in the design tool plan view and elevation.</p>
+                  <p className="text-[11px] text-muted-foreground">{tx("Controls how this cabinet is rendered in the design tool plan view and elevation.")}</p>
                 </div>
 
                 {/* Appliance Opening */}
                 <div className="space-y-1.5">
-                  <Label className="text-sm font-medium">Appliance Opening</Label>
+                  <Label className="text-sm font-medium">{tx("Appliance Opening")}</Label>
                   <Select
                     value={merged.openingType ?? "__none__"}
                     onValueChange={(v) => set("openingType", v === "__none__" ? null : v)}
                     disabled={busy}
                   >
                     <SelectTrigger className={cn("w-full", !merged.openingType && "text-muted-foreground")}>
-                      <SelectValue placeholder="— none —" />
+                      <SelectValue placeholder={tx("— none —")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="__none__">— none —</SelectItem>
-                      <SelectItem value="top">Top (doors above opening)</SelectItem>
-                      <SelectItem value="middle">Middle (doors above, drawers below)</SelectItem>
-                      <SelectItem value="bottom">Bottom (opening above drawers)</SelectItem>
+                      <SelectItem value="__none__">{tx("— none —")}</SelectItem>
+                      <SelectItem value="top">{tx("Top (doors above opening)")}</SelectItem>
+                      <SelectItem value="middle">{tx("Middle (doors above, drawers below)")}</SelectItem>
+                      <SelectItem value="bottom">{tx("Bottom (opening above drawers)")}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-[11px] text-muted-foreground">Set for oven, microwave, or appliance cabinets that have a cutout opening.</p>
+                  <p className="text-[11px] text-muted-foreground">{tx("Set for oven, microwave, or appliance cabinets that have a cutout opening.")}</p>
                 </div>
 
                 {/* Door Height (shown when opening type is set) */}
                 {merged.openingType && (
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Door Height (inches)</Label>
+                    <Label className="text-sm font-medium">{tx("Door Height (inches)")}</Label>
                     <Input
                       type="number"
                       step="0.25"
                       min="0"
-                      placeholder="e.g. 18.5"
+                      placeholder={tx("e.g. 18.5")}
                       value={merged.doorHeight ?? ""}
                       onChange={(e) => set("doorHeight", e.target.value || null)}
                       disabled={busy}
                       className="w-full"
                     />
-                    <p className="text-[11px] text-muted-foreground">Height of the door panels. The opening size is calculated from total height minus door/drawer heights.</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("Height of the door panels. The opening size is calculated from total height minus door/drawer heights.")}</p>
                   </div>
                 )}
 
                 {/* Drawer Height (shown when drawers > 0) */}
                 {(merged.numberOfDrawers ?? 0) > 0 && (
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Drawer Height (inches)</Label>
+                    <Label className="text-sm font-medium">{tx("Drawer Height (inches)")}</Label>
                     <Input
                       type="number"
                       step="0.25"
                       min="0"
-                      placeholder="e.g. 6"
+                      placeholder={tx("e.g. 6")}
                       value={merged.drawerHeight ?? ""}
                       onChange={(e) => set("drawerHeight", e.target.value || null)}
                       disabled={busy}
                       className="w-full"
                     />
-                    <p className="text-[11px] text-muted-foreground">Height of each drawer front in inches.</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("Height of each drawer front in inches.")}</p>
                   </div>
                 )}
 
@@ -1567,18 +1572,18 @@ function EditModal({
                 {/* Panel Config: Grain Direction + Decorative Door */}
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Grain Direction (panels only)</Label>
+                    <Label className="text-sm font-medium">{tx("Grain Direction (panels only)")}</Label>
                     <select
                       value={merged.grainDirection ?? ""}
                       onChange={(e) => set("grainDirection", e.target.value || null)}
                       disabled={busy}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     >
-                      <option value="">None / Not a panel</option>
-                      <option value="vertical">Vertical (up/down)</option>
-                      <option value="horizontal">Horizontal (left/right)</option>
+                      <option value="">{tx("None / Not a panel")}</option>
+                      <option value="vertical">{tx("Vertical (up/down)")}</option>
+                      <option value="horizontal">{tx("Horizontal (left/right)")}</option>
                     </select>
-                    <p className="text-[11px] text-muted-foreground">Set grain direction for skin/end/plywood panels. Leave blank for cabinets.</p>
+                    <p className="text-[11px] text-muted-foreground">{tx("Set grain direction for skin/end/plywood panels. Leave blank for cabinets.")}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <input
@@ -1589,15 +1594,15 @@ function EditModal({
                       disabled={busy}
                       className="h-4 w-4 rounded border-input"
                     />
-                    <Label htmlFor="isDecorativeDoor" className="text-sm">Decorative Door Panel</Label>
+                    <Label htmlFor="isDecorativeDoor" className="text-sm">{tx("Decorative Door Panel")}</Label>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">Check if this panel uses the door style image (decorative end panels, island backs).</p>
+                  <p className="text-[11px] text-muted-foreground">{tx("Check if this panel uses the door style image (decorative end panels, island backs).")}</p>
                 </div>
 
                 {/* Door / Drawer Layout Preview — live preview of the door+drawer arrangement */}
                 {(merged.numberOfDoors !== null || merged.numberOfDrawers !== null || merged.openingType || merged.grainDirection || merged.isDecorativeDoor) && (
                   <div className="rounded-lg border border-border bg-muted/20 px-4 py-3">
-                    <p className="text-xs font-medium text-muted-foreground mb-2">Layout Preview</p>
+                    <p className="text-xs font-medium text-muted-foreground mb-2">{tx("Layout Preview")}</p>
                     <div className="flex justify-center">
                       <DoorDrawerDiagram
                         cabinet={{
@@ -1642,35 +1647,35 @@ function EditModal({
                   <div className="rounded-lg border border-amber-500/40 bg-amber-50/10 dark:bg-amber-900/10 px-4 py-3 space-y-3">
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-                      <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">Blind Corner Pull Spec</p>
+                      <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">{tx("Blind Corner Pull Spec")}</p>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      The pull range controls how far this cabinet slides out from the corner. The designer enforces these limits when placing the cabinet.
+                      {tx("The pull range controls how far this cabinet slides out from the corner. The designer enforces these limits when placing the cabinet.")}
                     </p>
                     <div className="grid grid-cols-3 gap-3">
                       <DimInput
-                        label="Min Pull"
+                        label={tx("Min Pull")}
                         value={merged.minPull}
                         onChange={(v) => set("minPull", v)}
                         unit='"'
                         disabled={busy}
                       />
                       <DimInput
-                        label="Max Pull"
+                        label={tx("Max Pull")}
                         value={merged.maxPull}
                         onChange={(v) => set("maxPull", v)}
                         unit='"'
                         disabled={busy}
                       />
                       <DimInput
-                        label="Opening Width"
+                        label={tx("Opening Width")}
                         value={merged.openingWidth}
                         onChange={(v) => set("openingWidth", v)}
                         unit='"'
                         disabled={busy}
                       />
                       <DimInput
-                        label="Opening Height"
+                        label={tx("Opening Height")}
                         value={merged.openingHeight}
                         onChange={(v) => set("openingHeight", v)}
                         unit='"'
@@ -1680,7 +1685,7 @@ function EditModal({
                     {(!merged.minPull || !merged.maxPull) && (
                       <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
                         <AlertTriangle className="h-3 w-3 shrink-0" />
-                        Min and Max Pull are required — the designer defaults to 3–6" until set.
+                        {tx("Min and Max Pull are required — the designer defaults to 3–6\" until set.")}
                       </p>
                     )}
                   </div>
@@ -1689,37 +1694,37 @@ function EditModal({
                 {/* Fixed / Adj Shelves */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Fixed Shelves</Label>
+                    <Label className="text-sm font-medium">{tx("Fixed Shelves")}</Label>
                     <Select
                       value={merged.numberOfFixedShelves === null ? "__none__" : String(merged.numberOfFixedShelves)}
                       onValueChange={(v) => set("numberOfFixedShelves", v === "__none__" ? null : parseInt(v))}
                       disabled={busy}
                     >
                       <SelectTrigger className={cn("w-full", merged.numberOfFixedShelves === null && "text-muted-foreground")}>
-                        <SelectValue placeholder="— not set —" />
+                        <SelectValue placeholder={tx("— not set —")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— not set —</SelectItem>
+                        <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                         {(SHELF_OPTIONS as ReadonlyArray<number | null>).filter((o): o is number => o !== null).map((n) => (
-                          <SelectItem key={n} value={String(n)}>{n === 0 ? "None" : n}</SelectItem>
+                          <SelectItem key={n} value={String(n)}>{n === 0 ? tx("None") : n}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-sm font-medium">Adjustable Shelves</Label>
+                    <Label className="text-sm font-medium">{tx("Adjustable Shelves")}</Label>
                     <Select
                       value={merged.numberOfAdjShelves === null ? "__none__" : String(merged.numberOfAdjShelves)}
                       onValueChange={(v) => set("numberOfAdjShelves", v === "__none__" ? null : parseInt(v))}
                       disabled={busy}
                     >
                       <SelectTrigger className={cn("w-full", merged.numberOfAdjShelves === null && "text-muted-foreground")}>
-                        <SelectValue placeholder="— not set —" />
+                        <SelectValue placeholder={tx("— not set —")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— not set —</SelectItem>
+                        <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                         {(SHELF_OPTIONS as ReadonlyArray<number | null>).filter((o): o is number => o !== null).map((n) => (
-                          <SelectItem key={n} value={String(n)}>{n === 0 ? "None" : n}</SelectItem>
+                          <SelectItem key={n} value={String(n)}>{n === 0 ? tx("None") : n}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -1730,7 +1735,7 @@ function EditModal({
 
             {/* Visibility / Permissions */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Visibility & Permissions</Label>
+              <Label className="text-sm font-medium">{tx("Visibility & Permissions")}</Label>
               <div className="rounded-lg border border-border divide-y divide-border overflow-hidden">
                 {([
                   { field: "showInCatalog" as const, label: "Show in Catalog", desc: "Visible on the public storefront" },
@@ -1770,7 +1775,7 @@ function EditModal({
             {/* Catalog Image */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <Label className="text-sm font-medium">Catalog Image</Label>
+                <Label className="text-sm font-medium">{tx("Catalog Image")}</Label>
                 <Button
                   type="button"
                   variant="outline"
@@ -1780,7 +1785,7 @@ function EditModal({
                   onClick={() => fileRef.current?.click()}
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  Replace image
+                  {tx("Replace image")}
                 </Button>
               </div>
               <MediaPicker
@@ -1795,7 +1800,7 @@ function EditModal({
                   }
                   set("catalogImageUrl", nextUrl);
                 }}
-                placeholder="/manus-storage/... or https://..."
+                placeholder={tx("/manus-storage/... or https://...")}
               />
               <div className="flex gap-2 items-center mt-1">
                 <div className="flex rounded border border-border overflow-hidden">
@@ -1824,31 +1829,31 @@ function EditModal({
                   onClick={() => { setGenerating(true); generateMutation.mutate({ id: row.id, viewMode }); }}
                 >
                   {generating ? <Spinner className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  {generating ? "Generating…" : "AI Generate"}
+                  {generating ? tx("Generating…") : tx("AI Generate")}
                 </Button>
               </div>
             </div>
             {/* ── Spec Book Drawing & Notes ── */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Spec Book Drawing</Label>
+              <Label className="text-sm font-medium">{tx("Spec Book Drawing")}</Label>
               <MediaPicker
                 value={merged.specImageUrl ?? ""}
                 onChange={(url) => set("specImageUrl", url || null)}
-                placeholder="/manus-storage/spec_drawing.png"
+                placeholder={tx("/manus-storage/spec_drawing.png")}
               />
             </div>
 
             {/* ── Spec Notes ── */}
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Spec Notes</Label>
+              <Label className="text-sm font-medium">{tx("Spec Notes")}</Label>
               <Textarea
                 className="text-xs min-h-[80px] resize-y"
-                placeholder="Spec notes from the Capital spec book (dimensions, construction details, etc.)"
+                placeholder={tx("Spec notes from the Capital spec book (dimensions, construction details, etc.)")}
                 value={merged.specNotes ?? ""}
                 onChange={(e) => set("specNotes", e.target.value || null)}
                 disabled={busy}
               />
-              <p className="text-[10px] text-muted-foreground">Shown on the public cabinet detail page. Auto-populated from the spec book — edit to customize for this cabinet.</p>
+              <p className="text-[10px] text-muted-foreground">{tx("Shown on the public cabinet detail page. Auto-populated from the spec book — edit to customize for this cabinet.")}</p>
             </div>
 
           </TabsContent>
@@ -1858,7 +1863,7 @@ function EditModal({
             <div className="flex items-center justify-between gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-muted-foreground">
-                  Assembled cabinet dimensions and package/shipping dimensions. All values in inches unless noted.
+                  {tx("Assembled cabinet dimensions and package/shipping dimensions. All values in inches unless noted.")}
                 </p>
                 {measurementSource && (
                   <p className="text-xs mt-1 flex items-center gap-1">
@@ -1887,68 +1892,68 @@ function EditModal({
                 ) : (
                   <Sparkles className="h-3 w-3" />
                 )}
-                {estimateMutation.isPending ? "Filling…" : "Smart Fill"}
+                {estimateMutation.isPending ? tx("Filling…") : tx("Smart Fill")}
               </Button>
             </div>
 
             {/* Assembled dims */}
             <div>
-              <p className="text-sm font-semibold mb-2">Assembled Dimensions</p>
+              <p className="text-sm font-semibold mb-2">{tx("Assembled Dimensions")}</p>
               <div className="grid grid-cols-3 gap-3">
-                <DimInput label="Width" value={merged.width} onChange={(v) => set("width", v)} disabled={busy} />
-                <DimInput label="Height" value={merged.height} onChange={(v) => set("height", v)} disabled={busy} />
-                <DimInput label="Depth" value={merged.depth} onChange={(v) => set("depth", v)} disabled={busy} />
+                <DimInput label={tx("Width")} value={merged.width} onChange={(v) => set("width", v)} disabled={busy} />
+                <DimInput label={tx("Height")} value={merged.height} onChange={(v) => set("height", v)} disabled={busy} />
+                <DimInput label={tx("Depth")} value={merged.depth} onChange={(v) => set("depth", v)} disabled={busy} />
               </div>
               <div className="grid grid-cols-2 gap-3 mt-3">
-                <DimInput label="Physical Width (door open)" value={merged.physicalWidth} onChange={(v) => set("physicalWidth", v)} disabled={busy} />
-                <DimInput label="Weight" value={merged.weight} onChange={(v) => set("weight", v)} unit="lbs" disabled={busy} />
+                <DimInput label={tx("Physical Width (door open)")} value={merged.physicalWidth} onChange={(v) => set("physicalWidth", v)} disabled={busy} />
+                <DimInput label={tx("Weight")} value={merged.weight} onChange={(v) => set("weight", v)} unit="lbs" disabled={busy} />
               </div>
             </div>
 
             {/* Package dims */}
             <div>
-              <p className="text-sm font-semibold mb-2">Package / Shipping Dimensions</p>
+              <p className="text-sm font-semibold mb-2">{tx("Package / Shipping Dimensions")}</p>
               <div className="grid grid-cols-3 gap-3">
-                <DimInput label="Pkg Length" value={merged.pkgLength} onChange={(v) => set("pkgLength", v)} disabled={busy} />
-                <DimInput label="Pkg Width" value={merged.pkgWidth} onChange={(v) => set("pkgWidth", v)} disabled={busy} />
-                <DimInput label="Pkg Height" value={merged.pkgHeight} onChange={(v) => set("pkgHeight", v)} disabled={busy} />
+                <DimInput label={tx("Pkg Length")} value={merged.pkgLength} onChange={(v) => set("pkgLength", v)} disabled={busy} />
+                <DimInput label={tx("Pkg Width")} value={merged.pkgWidth} onChange={(v) => set("pkgWidth", v)} disabled={busy} />
+                <DimInput label={tx("Pkg Height")} value={merged.pkgHeight} onChange={(v) => set("pkgHeight", v)} disabled={busy} />
               </div>
               <div className="grid grid-cols-2 gap-3 mt-3">
-                <DimInput label="Pkg Weight" value={merged.pkgWeight} onChange={(v) => set("pkgWeight", v)} unit="lbs" disabled={busy} />
+                <DimInput label={tx("Pkg Weight")} value={merged.pkgWeight} onChange={(v) => set("pkgWeight", v)} unit="lbs" disabled={busy} />
               </div>
             </div>
 
             {/* Auto-fill hint when all weight/pkg fields are empty */}
             {!merged.weight && !merged.pkgLength && !merged.pkgWeight && !estimateMutation.isPending && !measurementSource && (
               <p className="text-xs text-muted-foreground italic">
-                No weight or package data yet. Click "Smart Fill" to pull from the master sheet or estimate via AI.
+                {tx("No weight or package data yet. Click \"Smart Fill\" to pull from the master sheet or estimate via AI.")}
               </p>
             )}
 
             {/* ── Corner Cabinet Measurements (conditional) ── */}
             {merged.cornerType === "lazy-susan" && (
               <div className="rounded-lg border border-blue-500/40 bg-blue-50/10 dark:bg-blue-900/10 px-4 py-3 space-y-3">
-                <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">Lazy Susan Measurements</p>
+                <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">{tx("Lazy Susan Measurements")}</p>
                 <p className="text-xs text-muted-foreground">
-                  The cabinet square is the overall footprint. Shelf radius controls the rotating shelf size.
+                  {tx("The cabinet square is the overall footprint. Shelf radius controls the rotating shelf size.")}
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <DimInput
-                    label="Cabinet Square"
+                    label={tx("Cabinet Square")}
                     value={merged.cabinetSquare}
                     onChange={(v) => set("cabinetSquare", v)}
                     unit='"'
                     disabled={busy}
                   />
                   <DimInput
-                    label="Shelf Radius"
+                    label={tx("Shelf Radius")}
                     value={merged.shelfRadius}
                     onChange={(v) => set("shelfRadius", v)}
                     unit='"'
                     disabled={busy}
                   />
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">Shelf Count</Label>
+                    <Label className="text-xs font-medium text-muted-foreground">{tx("Shelf Count")}</Label>
                     <Select
                       value={merged.shelfCount != null ? String(merged.shelfCount) : "__none__"}
                       onValueChange={(v) => set("shelfCount", v === "__none__" ? null : parseInt(v))}
@@ -1958,7 +1963,7 @@ function EditModal({
                         <SelectValue placeholder="—" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— not set —</SelectItem>
+                        <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                         {[1, 2, 3, 4].map((n) => (
                           <SelectItem key={n} value={String(n)}>{n}</SelectItem>
                         ))}
@@ -1971,27 +1976,27 @@ function EditModal({
 
             {merged.cornerType === "diagonal" && (
               <div className="rounded-lg border border-purple-500/40 bg-purple-50/10 dark:bg-purple-900/10 px-4 py-3 space-y-3">
-                <p className="text-sm font-semibold text-purple-600 dark:text-purple-400">Diagonal Corner Measurements</p>
+                <p className="text-sm font-semibold text-purple-600 dark:text-purple-400">{tx("Diagonal Corner Measurements")}</p>
                 <p className="text-xs text-muted-foreground">
-                  Face width is the angled door opening. Leg width is the depth of each side leg. Cabinet square is the overall footprint.
+                  {tx("Face width is the angled door opening. Leg width is the depth of each side leg. Cabinet square is the overall footprint.")}
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <DimInput
-                    label="Cabinet Square"
+                    label={tx("Cabinet Square")}
                     value={merged.cabinetSquare}
                     onChange={(v) => set("cabinetSquare", v)}
                     unit='"'
                     disabled={busy}
                   />
                   <DimInput
-                    label="Face Width"
+                    label={tx("Face Width")}
                     value={merged.faceWidth}
                     onChange={(v) => set("faceWidth", v)}
                     unit='"'
                     disabled={busy}
                   />
                   <DimInput
-                    label="Leg Width"
+                    label={tx("Leg Width")}
                     value={merged.legWidth}
                     onChange={(v) => set("legWidth", v)}
                     unit='"'
@@ -2003,27 +2008,27 @@ function EditModal({
 
             {merged.cornerType === "pie-cut" && (
               <div className="rounded-lg border border-green-500/40 bg-green-50/10 dark:bg-green-900/10 px-4 py-3 space-y-3">
-                <p className="text-sm font-semibold text-green-600 dark:text-green-400">Pie-Cut Lazy Susan Measurements</p>
+                <p className="text-sm font-semibold text-green-600 dark:text-green-400">{tx("Pie-Cut Lazy Susan Measurements")}</p>
                 <p className="text-xs text-muted-foreground">
-                  Same as Lazy Susan but with pie-cut (kidney-shaped) shelves. Cabinet square is the overall footprint.
+                  {tx("Same as Lazy Susan but with pie-cut (kidney-shaped) shelves. Cabinet square is the overall footprint.")}
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <DimInput
-                    label="Cabinet Square"
+                    label={tx("Cabinet Square")}
                     value={merged.cabinetSquare}
                     onChange={(v) => set("cabinetSquare", v)}
                     unit='"'
                     disabled={busy}
                   />
                   <DimInput
-                    label="Shelf Radius"
+                    label={tx("Shelf Radius")}
                     value={merged.shelfRadius}
                     onChange={(v) => set("shelfRadius", v)}
                     unit='"'
                     disabled={busy}
                   />
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium text-muted-foreground">Shelf Count</Label>
+                    <Label className="text-xs font-medium text-muted-foreground">{tx("Shelf Count")}</Label>
                     <Select
                       value={merged.shelfCount != null ? String(merged.shelfCount) : "__none__"}
                       onValueChange={(v) => set("shelfCount", v === "__none__" ? null : parseInt(v))}
@@ -2033,7 +2038,7 @@ function EditModal({
                         <SelectValue placeholder="—" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— not set —</SelectItem>
+                        <SelectItem value="__none__">{tx("— not set —")}</SelectItem>
                         {[1, 2, 3, 4].map((n) => (
                           <SelectItem key={n} value={String(n)}>{n}</SelectItem>
                         ))}
@@ -2048,15 +2053,15 @@ function EditModal({
           {/* ── Aliases tab ── */}
           <TabsContent value="aliases" className="mt-0 min-h-0 flex-1 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable]">
             <p className="text-xs text-muted-foreground">
-              Master SKU alias codes that redirect to{" "}
-              <span className="font-mono font-semibold">{row.masterCode}</span>. When any of these codes appear in an order or catalog lookup, they resolve to this cabinet.
+              {tx("Master SKU alias codes that redirect to")}{" "}
+              <span className="font-mono font-semibold">{row.masterCode}</span>{tx(". When any of these codes appear in an order or catalog lookup, they resolve to this cabinet.")}
             </p>
 
             {/* Add new alias */}
             <div className="flex gap-2">
               <Input
                 className="h-9 text-sm font-mono flex-1"
-                placeholder="e.g. VS-24 or DCW2415GD"
+                placeholder={tx("e.g. VS-24 or DCW2415GD")}
                 value={newAliasCode}
                 onChange={(e) => setNewAliasCode(e.target.value.toUpperCase())}
                 onKeyDown={(e) => {
@@ -2077,7 +2082,7 @@ function EditModal({
                 disabled={!newAliasCode.trim() || addAliasMutation.isPending || !masterCode}
               >
                 {addAliasMutation.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                Add
+                {tx("Add")}
               </Button>
             </div>
 
@@ -2088,7 +2093,7 @@ function EditModal({
               </div>
             ) : !skuAliases || skuAliases.length === 0 ? (
               <div className="text-center py-6 text-sm text-muted-foreground border border-dashed rounded-lg">
-                No alias codes yet. Add one above.
+                {tx("No alias codes yet. Add one above.")}
               </div>
             ) : (
               <div className="space-y-1.5">
@@ -2109,7 +2114,7 @@ function EditModal({
                       {alias.conflictStatus === "conflict" && (
                         <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 gap-1 shrink-0">
                           <AlertTriangle className="h-3 w-3" />
-                          Conflict
+                          {tx("Conflict")}
                         </Badge>
                       )}
                     </div>
@@ -2126,20 +2131,20 @@ function EditModal({
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Remove alias?</AlertDialogTitle>
+                          <AlertDialogTitle>{tx("Remove alias?")}</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will remove the mapping{" "}
+                            {tx("This will remove the mapping")}{" "}
                             <strong className="font-mono">{alias.aliasCode}</strong> →{" "}
-                            <strong className="font-mono">{alias.masterCode}</strong>. This cannot be undone.
+                            <strong className="font-mono">{alias.masterCode}</strong>{tx(". This cannot be undone.")}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             onClick={() => deleteAliasMutation.mutate({ id: alias.id })}
                           >
-                            Remove
+                            {tx("Remove")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -2151,7 +2156,7 @@ function EditModal({
 
             {!masterCode && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                This cabinet has no master code set. Add a master code in the Details tab before managing aliases.
+                {tx("This cabinet has no master code set. Add a master code in the Details tab before managing aliases.")}
               </p>
             )}
           </TabsContent>
@@ -2159,10 +2164,10 @@ function EditModal({
 
         <DialogFooter className="mt-2 shrink-0 flex-row justify-end gap-2 border-t border-border pt-3">
           <Button variant="outline" onClick={() => { setDraft({}); onClose(); }} disabled={busy}>
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button onClick={handleSave} disabled={busy} className="min-w-20">
-            {updateMutation.isPending ? <Spinner className="h-4 w-4" /> : "Save"}
+            {updateMutation.isPending ? <Spinner className="h-4 w-4" /> : tx("Save")}
           </Button>
         </DialogFooter>
 
@@ -2170,12 +2175,11 @@ function EditModal({
         <Dialog open={scopeOpen} onOpenChange={(open) => { if (!open) setScopeOpen(false); }}>
           <DialogContent className="max-w-lg" data-testid="cabinet-config-save-scope">
             <DialogHeader>
-              <DialogTitle>Who gets this rule for {row.masterCode}?</DialogTitle>
+              <DialogTitle>{tx("Who gets this rule for")} {row.masterCode}?</DialogTitle>
             </DialogHeader>
             <div className="space-y-3 text-sm">
               <p className="text-muted-foreground">
-                Pick each distributor this configuration applies to. Only the lines you tick change; every
-                other distributor and the shared master keep their current values.
+                {tx("Pick each distributor this configuration applies to. Only the lines you tick change; every\n                other distributor and the shared master keep their current values.")}
               </p>
               <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-md border border-border p-2">
                 {distributorsForCabinet && distributorsForCabinet.length > 0 ? (
@@ -2189,16 +2193,16 @@ function EditModal({
                           onCheckedChange={(v) =>
                             setScopeDistributorIds((ids) => (v ? Array.from(new Set([...ids, dist.id])) : ids.filter((id) => id !== dist.id)))
                           }
-                          aria-label={`Apply rule to ${dist.name}`}
+                          aria-label={tx("Apply rule to {0}", { "0": dist.name })}
                         />
                         <span className="min-w-0 flex-1 truncate">{dist.name}</span>
-                        {hasRule && <Badge variant="outline" className="text-[10px]">has own rule</Badge>}
+                        {hasRule && <Badge variant="outline" className="text-[10px]">{tx("has own rule")}</Badge>}
                       </label>
                     );
                   })
                 ) : (
                   <div className="space-y-2 px-1.5 py-1">
-                    <p className="text-xs text-muted-foreground">No distributor carries this cabinet yet.</p>
+                    <p className="text-xs text-muted-foreground">{tx("No distributor carries this cabinet yet.")}</p>
                     {distributorsForCabinet?.length === 0 && (
                       <Button
                         type="button"
@@ -2214,7 +2218,7 @@ function EditModal({
                           });
                         }}
                       >
-                        {requestMasterChangeMutation.isPending ? <Spinner className="h-4 w-4" /> : "Request master change"}
+                        {requestMasterChangeMutation.isPending ? <Spinner className="h-4 w-4" /> : tx("Request master change")}
                       </Button>
                     )}
                   </div>
@@ -2222,16 +2226,16 @@ function EditModal({
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
                 <Button type="button" size="sm" variant="ghost" onClick={() => setScopeDistributorIds([])}>
-                  Clear
+                  {tx("Clear")}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Each distributor is chosen one at a time. The shared master is never changed from here.
+                {tx("Each distributor is chosen one at a time. The shared master is never changed from here.")}
               </p>
             </div>
             <DialogFooter className="flex-row flex-wrap justify-end gap-2">
               <Button variant="outline" onClick={() => setScopeOpen(false)} disabled={busy}>
-                Back
+                {tx("Back")}
               </Button>
               <Button
                 onClick={handleSaveForDistributors}
@@ -2241,7 +2245,7 @@ function EditModal({
                 {setDistributorConfigMutation.isPending ? (
                   <Spinner className="h-4 w-4" />
                 ) : (
-                  `Save for ${scopeDistributorIds.length || ""} selected distributor${scopeDistributorIds.length === 1 ? "" : "s"}`
+                  tx("Save for {0} selected distributor{1}", { "0": scopeDistributorIds.length || "", "1": scopeDistributorIds.length === 1 ? "" : "s" })
                 )}
               </Button>
             </DialogFooter>
@@ -2254,21 +2258,21 @@ function EditModal({
     <Dialog open={imageConfirmOpen} onOpenChange={(v) => { if (!v) { setPendingImageUrl(null); setImageConfirmOpen(false); } }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Replace Cabinet Image</DialogTitle>
+          <DialogTitle>{tx("Replace Cabinet Image")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <p className="text-sm text-muted-foreground">
-            A catalog image already exists for <span className="font-semibold text-foreground">{row.masterCode}</span>. How should the new image be applied?
+            {tx("A catalog image already exists for")} <span className="font-semibold text-foreground">{row.masterCode}</span>{tx(". How should the new image be applied?")}
           </p>
 
           {/* Side-by-side: New image + Designer rendering */}
           <div className="grid grid-cols-2 gap-4">
             {/* New uploaded image */}
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground text-center">New Catalog Image</p>
+              <p className="text-xs font-medium text-muted-foreground text-center">{tx("New Catalog Image")}</p>
               <div className="h-32 rounded-lg border border-border bg-muted/20 flex items-center justify-center overflow-hidden">
                 {pendingImageUrl ? (
-                  <img src={pendingImageUrl} alt="new" className="h-full w-full object-contain" />
+                  <img src={pendingImageUrl} alt={tx("new")} className="h-full w-full object-contain" />
                 ) : (
                   <ImageIcon className="h-6 w-6 text-muted-foreground" />
                 )}
@@ -2276,7 +2280,7 @@ function EditModal({
             </div>
             {/* Designer rendering */}
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground text-center">Designer Rendering</p>
+              <p className="text-xs font-medium text-muted-foreground text-center">{tx("Designer Rendering")}</p>
               <div className="h-32 rounded-lg border border-border bg-muted/20 flex items-center justify-center overflow-hidden">
                 <DoorDrawerDiagram
                   cabinet={{
@@ -2317,10 +2321,10 @@ function EditModal({
             >
               <div className="flex items-center gap-2 mb-1">
                 <Globe className="h-4 w-4 text-primary" />
-                <span className="font-semibold text-sm">All lines</span>
+                <span className="font-semibold text-sm">{tx("All lines")}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Replace the master image across every distributor line
+                {tx("Replace the master image across every distributor line")}
               </p>
             </button>
             <button
@@ -2340,23 +2344,23 @@ function EditModal({
             >
               <div className="flex items-center gap-2 mb-1">
                 <Building2 className="h-4 w-4 text-muted-foreground" />
-                <span className="font-semibold text-sm">This line only</span>
+                <span className="font-semibold text-sm">{tx("This line only")}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                Save as a distributor-specific override (does not change other lines)
+                {tx("Save as a distributor-specific override (does not change other lines)")}
               </p>
             </button>
           </div>
 
           {setImageMutation.isPending && (
             <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Spinner className="h-4 w-4" /> Saving…
+              <Spinner className="h-4 w-4" /> {tx("Saving…")}
             </div>
           )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => { setPendingImageUrl(null); setImageConfirmOpen(false); }} disabled={setImageMutation.isPending}>
-            Cancel
+            {tx("Cancel")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -2367,25 +2371,25 @@ function EditModal({
 // ─── Main component ───────────────────────────────────────────────────────────
 // ─── Apply Specs to All button ──────────────────────────────────────────────
 function ApplySpecsButton({ onDone }: { onDone: () => void }) {
+  const { tx } = useAdminCopy();
   const [force, setForce] = React.useState(false);
   const applyMutation = trpc.cabinets.adminApplySpecsToAll.useMutation({
     onSuccess: (data) => {
-      toast.success(`Spec drawings applied to ${data.updated} cabinet${data.updated !== 1 ? 's' : ''}.`);
+      toast.success(tx("Spec drawings applied to {0} cabinet{1}.", { "0": data.updated, "1": data.updated !== 1 ? 's' : '' }));
       onDone();
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
   return (
     <div className="flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium">Apply Spec Drawings to All Cabinets</p>
+        <p className="text-sm font-medium">{tx("Apply Spec Drawings to All Cabinets")}</p>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Assigns the generic line drawing and spec notes from the Capital spec book to every cabinet that matches its family pattern.
-          By default, only cabinets without a drawing are updated.
+          {tx("Assigns the generic line drawing and spec notes from the Capital spec book to every cabinet that matches its family pattern.\n          By default, only cabinets without a drawing are updated.")}
         </p>
         <div className="flex items-center gap-2 mt-2">
           <Switch id="force-overwrite" checked={force} onCheckedChange={setForce} disabled={applyMutation.isPending} />
-          <Label htmlFor="force-overwrite" className="text-xs cursor-pointer">Overwrite existing drawings</Label>
+          <Label htmlFor="force-overwrite" className="text-xs cursor-pointer">{tx("Overwrite existing drawings")}</Label>
         </div>
       </div>
       <AlertDialog>
@@ -2396,21 +2400,20 @@ function ApplySpecsButton({ onDone }: { onDone: () => void }) {
             disabled={applyMutation.isPending}
           >
             {applyMutation.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Layers className="h-3.5 w-3.5" />}
-            Apply to All
+            {tx("Apply to All")}
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Apply Spec Drawings to All Cabinets?</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Apply Spec Drawings to All Cabinets?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will update spec drawings and notes for all cabinets matching their family pattern
-              {force ? ', overwriting any existing values' : ' (skipping cabinets that already have a drawing)'}.
-              This cannot be undone automatically.
+              {tx("This will update spec drawings and notes for all cabinets matching their family pattern")}
+              {force ? tx(", overwriting any existing values") : tx(" (skipping cabinets that already have a drawing)")}{tx(".\n              This cannot be undone automatically.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => applyMutation.mutate({ force })}>Apply</AlertDialogAction>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => applyMutation.mutate({ force })}>{tx("Apply")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -2419,6 +2422,7 @@ function ApplySpecsButton({ onDone }: { onDone: () => void }) {
 }
 
 export function CabinetConfigAdmin() {
+  const { tx } = useAdminCopy();
   const initialCabinetId = useMemo(() => {
     const value = Number(new URLSearchParams(window.location.search).get("cabinetId"));
     return Number.isInteger(value) && value > 0 ? value : undefined;
@@ -2494,7 +2498,7 @@ export function CabinetConfigAdmin() {
       setSelected(new Set());
       setMergeDialogOpen(false);
       utils.cabinets.adminListCabinetConfig.invalidate();
-      toast.success(`${result.aliasCode} is now an alias of ${result.masterCode}`);
+      toast.success(tx("{0} is now an alias of {1}", { "0": result.aliasCode, "1": result.masterCode }));
       // Auto-open edit screen for the master cabinet
       const masterCabinet = selectedRows.find(r => 
         (mergeDirection === "keep-first" && r.id === selectedRows[0].id) ||
@@ -2526,13 +2530,12 @@ export function CabinetConfigAdmin() {
       {/* Header */}
       <div className="flex items-center gap-2">
         <Settings2 className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-semibold">Cabinet Configuration</h2>
-        <Badge variant="secondary" className="ml-1">{total} cabinets</Badge>
+        <h2 className="text-lg font-semibold">{tx("Cabinet Configuration")}</h2>
+        <Badge variant="secondary" className="ml-1">{total} {tx("cabinets")}</Badge>
       </div>
       <p className="text-sm text-muted-foreground">
-        Set the standard depth, door count, drawer count, shelf counts, and catalog image for each generic cabinet.
-        These values appear in the public Specifications card and drive catalog illustrations.
-        <strong className="text-foreground"> Tap any row to edit.</strong>
+        {tx("Set the standard depth, door count, drawer count, shelf counts, and catalog image for each generic cabinet.\n        These values appear in the public Specifications card and drive catalog illustrations.")}
+        <strong className="text-foreground"> {tx("Tap any row to edit.")}</strong>
       </p>
 
       {/* Apply Specs to All */}
@@ -2544,7 +2547,7 @@ export function CabinetConfigAdmin() {
           <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-8 h-8 text-sm"
-            placeholder="Search master code, alias, SKU, or description…"
+            placeholder={tx("Search master code, alias, SKU, or description…")}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => {
@@ -2553,16 +2556,16 @@ export function CabinetConfigAdmin() {
           />
         </div>
         <Select value={category || "__all__"} onValueChange={(v) => { setCategory(v === "__all__" ? "" : v); setPage(0); }}>
-          <SelectTrigger className="h-8 text-sm w-44"><SelectValue placeholder="All categories" /></SelectTrigger>
+          <SelectTrigger className="h-8 text-sm w-44"><SelectValue placeholder={tx("All categories")} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">All categories</SelectItem>
+            <SelectItem value="__all__">{tx("All categories")}</SelectItem>
             {categories.map((c) => <SelectItem key={c} value={c}>{canonicalMouldingLabel(c)}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={distributorFilter ? String(distributorFilter) : "__all__"} onValueChange={(v) => { setDistributorFilter(v === "__all__" ? undefined : Number(v)); setPage(0); }}>
-          <SelectTrigger className="h-8 text-sm w-48" data-testid="cabinet-config-distributor-filter"><SelectValue placeholder="All distributors" /></SelectTrigger>
+          <SelectTrigger className="h-8 text-sm w-48" data-testid="cabinet-config-distributor-filter"><SelectValue placeholder={tx("All distributors")} /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="__all__">All distributors</SelectItem>
+            <SelectItem value="__all__">{tx("All distributors")}</SelectItem>
             {(distributorOptions ?? []).map((d: { id: number; name: string }) => <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -2572,33 +2575,33 @@ export function CabinetConfigAdmin() {
             checked={unconfiguredOnly}
             onCheckedChange={(v) => { setUnconfiguredOnly(v); setPage(0); }}
           />
-          <Label htmlFor="unconfigured-only" className="text-sm cursor-pointer">Unconfigured only</Label>
+          <Label htmlFor="unconfigured-only" className="text-sm cursor-pointer">{tx("Unconfigured only")}</Label>
         </div>
         <div className="flex items-center gap-1.5">
           <Switch id="hide-retired" checked={hideRetired} onCheckedChange={(v) => { setHideRetired(v); setPage(0); }} />
-          <Label htmlFor="hide-retired" className="text-sm cursor-pointer">Hide retired duplicates</Label>
+          <Label htmlFor="hide-retired" className="text-sm cursor-pointer">{tx("Hide retired duplicates")}</Label>
         </div>
         <Select value={verifiedFilter} onValueChange={(v) => { setVerifiedFilter(v as "all" | "verified" | "unverified"); setPage(0); }}>
           <SelectTrigger className="h-8 text-sm w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All (verified)</SelectItem>
-            <SelectItem value="verified">✅ Verified only</SelectItem>
-            <SelectItem value="unverified">❌ Unverified only</SelectItem>
+            <SelectItem value="all">{tx("All (verified)")}</SelectItem>
+            <SelectItem value="verified">{tx("✅ Verified only")}</SelectItem>
+            <SelectItem value="unverified">{tx("❌ Unverified only")}</SelectItem>
           </SelectContent>
         </Select>
         <Select value={statusSort} onValueChange={(v) => { setStatusSort(v as "default" | "active-first" | "inactive-first"); setPage(0); }}>
-          <SelectTrigger className="h-8 text-sm w-40" data-testid="cabinet-config-status-sort" aria-label="Sort cabinets by status"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-8 text-sm w-40" data-testid="cabinet-config-status-sort" aria-label={tx("Sort cabinets by status")}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="default">Status: Default</SelectItem>
-            <SelectItem value="active-first">Status: Active first</SelectItem>
-            <SelectItem value="inactive-first">Status: Inactive first</SelectItem>
+            <SelectItem value="default">{tx("Status: Default")}</SelectItem>
+            <SelectItem value="active-first">{tx("Status: Active first")}</SelectItem>
+            <SelectItem value="inactive-first">{tx("Status: Inactive first")}</SelectItem>
           </SelectContent>
         </Select>
         <Button size="sm" variant="outline" className="h-8" onClick={() => { setSearch(searchInput); setPage(0); }}>
-          Search
+          {tx("Search")}
         </Button>
       </div>
-      <p className="-mt-1 text-[11px] text-muted-foreground" data-testid="cabinet-config-count">{isLoading ? "Loading cabinets…" : `${total.toLocaleString()} cabinets match${distributorFilter ? " this distributor" : ""}${category ? ` in ${canonicalMouldingLabel(category)}` : ""}${search ? ` for “${search}”` : ""}.`} Search supports master codes, saved aliases, alternative and vendor SKUs, and any partial words from the cabinet description.</p>
+      <p className="-mt-1 text-[11px] text-muted-foreground" data-testid="cabinet-config-count">{isLoading ? tx("Loading cabinets…") : tx("{0} cabinets match{1}{2}{3}.", { "0": total.toLocaleString(), "1": distributorFilter ? " this distributor" : "", "2": category ? ` in ${canonicalMouldingLabel(category)}` : "", "3": search ? ` for “${search}”` : "" })} {tx("Search supports master codes, saved aliases, alternative and vendor SKUs, and any partial words from the cabinet description.")}</p>
 
       {/* Merge button */}
       {canMerge && (
@@ -2611,7 +2614,7 @@ export function CabinetConfigAdmin() {
             className="gap-1.5"
           >
             {mergeMutation.isPending ? <Spinner className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-            Merge {selectedArray.length} Items
+            {tx("Merge")} {selectedArray.length} {tx("Items")}
           </Button>
         </div>
       )}
@@ -2624,7 +2627,7 @@ export function CabinetConfigAdmin() {
       {!unconfiguredOnly && rows.length > 0 && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
-          <span>{configuredCount} of {rows.length} shown have at least one field configured</span>
+          <span>{configuredCount} {tx("of")} {rows.length} {tx("shown have at least one field configured")}</span>
         </div>
       )}
 
@@ -2632,7 +2635,7 @@ export function CabinetConfigAdmin() {
       {isLoading ? (
         <div className="flex justify-center py-12"><Spinner /></div>
       ) : rows.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground text-sm">No cabinets found.</div>
+        <div className="text-center py-12 text-muted-foreground text-sm">{tx("No cabinets found.")}</div>
       ) : (
         <div className="rounded-lg border border-border overflow-x-auto">
           <table className="w-full text-sm">
@@ -2647,13 +2650,13 @@ export function CabinetConfigAdmin() {
                     }}
                   />
                 </th>
-                <th className="text-center px-3 py-2 font-medium text-muted-foreground text-xs w-24">Preview</th>
-                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-28">Code</th>
-                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">Description</th>
-                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-20 hidden sm:table-cell">W×H</th>
-                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-32 hidden md:table-cell">Config</th>
-                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-24">Status</th>
-                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-24">Last Saved</th>
+                <th className="text-center px-3 py-2 font-medium text-muted-foreground text-xs w-24">{tx("Preview")}</th>
+                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-28">{tx("Code")}</th>
+                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs">{tx("Description")}</th>
+                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-20 hidden sm:table-cell">{tx("W×H")}</th>
+                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-32 hidden md:table-cell">{tx("Config")}</th>
+                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-24">{tx("Status")}</th>
+                <th className="text-left px-3 py-2 font-medium text-muted-foreground text-xs w-24">{tx("Last Saved")}</th>
                 <th className="text-center px-3 py-2 font-medium text-muted-foreground text-xs w-12">
                   <Pencil className="h-3.5 w-3.5 mx-auto" />
                 </th>
@@ -2726,47 +2729,47 @@ export function CabinetConfigAdmin() {
                     <td className="px-3 py-2.5">
                       <span className="text-xs text-foreground line-clamp-1">{row.description}</span>
                       {row.category && (
-                        <span className="text-[10px] text-muted-foreground block">{canonicalMouldingLabel(row.category)}{row.subCategory ? ` › ${canonicalMouldingLabel(row.subCategory)}` : ""}</span>
+                        <span className="text-[10px] text-muted-foreground block">{canonicalMouldingLabel(row.category)}{row.subCategory ? tx(" › {0}", { "0": canonicalMouldingLabel(row.subCategory) }) : ""}</span>
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap hidden sm:table-cell">
-                      {row.width ? `${parseFloat(row.width)}"` : "—"}×{row.height ? `${parseFloat(row.height)}"` : "—"}
+                      {row.width ? tx("{0}\"", { "0": parseFloat(row.width) }) : "—"}×{row.height ? tx("{0}\"", { "0": parseFloat(row.height) }) : "—"}
                     </td>
                     <td className="px-3 py-2.5 hidden md:table-cell">
                       {isConfigured ? (
                         <div className="flex flex-wrap gap-1">
-                          {row.depth && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{row.depth}"D</Badge>}
-                          {row.numberOfDoors != null && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{row.numberOfDoors}dr</Badge>}
-                          {row.numberOfDrawers != null && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{row.numberOfDrawers}dw</Badge>}
+                          {row.depth && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{row.depth}{tx("\"D")}</Badge>}
+                          {row.numberOfDoors != null && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{row.numberOfDoors}{tx("dr")}</Badge>}
+                          {row.numberOfDrawers != null && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{row.numberOfDrawers}{tx("dw")}</Badge>}
                           {(row.numberOfFixedShelves != null || row.numberOfAdjShelves != null) && (
                             <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                              {row.numberOfFixedShelves ?? "?"}f/{row.numberOfAdjShelves ?? "?"}a sh
+                              {row.numberOfFixedShelves ?? "?"}{tx("f/")}{row.numberOfAdjShelves ?? "?"}{tx("a sh")}
                             </Badge>
                           )}
-                          {row.catalogImageUrl && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-green-600 border-green-300">img</Badge>}
+                          {row.catalogImageUrl && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-green-600 border-green-300">{tx("img")}</Badge>}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground italic">not configured</span>
+                        <span className="text-[10px] text-muted-foreground italic">{tx("not configured")}</span>
                       )}
                     </td>
                     <td className="px-3 py-2.5">
                       {row.isActive === false ? (
-                        <Badge variant="outline" className="border-red-300 bg-red-50 text-[10px] text-red-700">Inactive</Badge>
+                        <Badge variant="outline" className="border-red-300 bg-red-50 text-[10px] text-red-700">{tx("Inactive")}</Badge>
                       ) : row.isActive === true ? (
-                        <Badge variant="outline" className="border-green-300 bg-green-50 text-[10px] text-green-700">Active</Badge>
+                        <Badge variant="outline" className="border-green-300 bg-green-50 text-[10px] text-green-700">{tx("Active")}</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] text-muted-foreground">Unknown</Badge>
+                        <Badge variant="outline" className="text-[10px] text-muted-foreground">{tx("Unknown")}</Badge>
                       )}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-1.5">
                         {row.configVerified ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-medium">
-                            <CheckCircle2 className="h-3 w-3" /> Verified
+                            <CheckCircle2 className="h-3 w-3" /> {tx("Verified")}
                           </span>
                         ) : row.configuredAt ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 text-[10px] font-medium">
-                            ✅ Saved
+                            {tx("✅ Saved")}
                           </span>
                         ) : (
                           <span className="text-[10px] text-muted-foreground italic">—</span>
@@ -2777,7 +2780,7 @@ export function CabinetConfigAdmin() {
                       <button
                         type="button"
                         className="inline-flex rounded-sm p-1 text-muted-foreground group-hover:text-primary"
-                        aria-label={`Edit ${row.masterCode ?? "cabinet"}`}
+                        aria-label={tx("Edit {0}", { "0": row.masterCode ?? "cabinet" })}
                         onClick={() => setEditRow(row as CabinetRow)}
                       >
                         <Pencil className="h-3.5 w-3.5 transition-colors" />
@@ -2794,7 +2797,7 @@ export function CabinetConfigAdmin() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>Page {page + 1} of {totalPages} ({total} total)</span>
+          <span>{tx("Page")} {page + 1} {tx("of")} {totalPages} ({total} {tx("total)")}</span>
           <div className="flex gap-1">
             <Button variant="outline" size="sm" className="h-7 w-7 p-0" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
               <ChevronLeft className="h-4 w-4" />
@@ -2820,7 +2823,7 @@ export function CabinetConfigAdmin() {
       <Dialog open={mergeDialogOpen} onOpenChange={setMergeDialogOpen}>
         <DialogContent className="max-w-sm p-4">
           <DialogHeader>
-            <DialogTitle className="text-lg">Which is Master?</DialogTitle>
+            <DialogTitle className="text-lg">{tx("Which is Master?")}</DialogTitle>
           </DialogHeader>
           {selectedRows.length === 2 && (
             <div className="space-y-2">
@@ -2851,10 +2854,10 @@ export function CabinetConfigAdmin() {
             </div>
           )}
           <DialogFooter className="gap-2 flex-col sm:flex-row">
-            <Button variant="outline" onClick={() => setMergeDialogOpen(false)} className="w-full sm:w-auto">Cancel</Button>
+            <Button variant="outline" onClick={() => setMergeDialogOpen(false)} className="w-full sm:w-auto">{tx("Cancel")}</Button>
             <Button onClick={handleMerge} disabled={mergeMutation.isPending} className="w-full sm:w-auto">
               {mergeMutation.isPending ? <Spinner className="h-4 w-4 mr-2" /> : null}
-              Merge
+              {tx("Merge")}
             </Button>
           </DialogFooter>
         </DialogContent>

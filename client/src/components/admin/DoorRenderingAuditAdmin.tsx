@@ -52,6 +52,8 @@ import {
   type DoorAuditVersion,
 } from "@/lib/doorRenderingAudit";
 import type { DoorAuditCapture } from "@/lib/doorAuditDoorRender";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const FILTERS: { value: DoorAuditFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -132,16 +134,17 @@ function AuditFigure({
   version: DoorAuditVersion | null;
   identity: string;
 }) {
+  const { tx } = useAdminCopy();
   const scores = versionScores(version);
   return (
     <figure className="min-w-0 space-y-1.5">
       <div className="flex h-48 items-center justify-center overflow-hidden rounded-md bg-[#f6f3ed] ring-1 ring-border">
         {imageUrl ? (
-          <img src={imageUrl} alt={`${identity} ${label}`} className="h-full w-full object-contain" />
+          <img src={imageUrl} alt={tx("{0} {1}", { "0": identity, "1": label })} className="h-full w-full object-contain" />
         ) : (
           <span className="flex flex-col items-center gap-1 px-3 text-center text-xs text-muted-foreground">
             <ImageOff className="h-4 w-4" />
-            No image
+            {tx("No image")}
           </span>
         )}
       </div>
@@ -151,7 +154,7 @@ function AuditFigure({
       </figcaption>
       {version ? (
         <p className="text-xs text-muted-foreground">
-          {formatDoorAuditWhen(version.createdAt)} · Overall {formatDoorAuditScore(scores?.overall)}
+          {formatDoorAuditWhen(version.createdAt)} {tx("· Overall")} {formatDoorAuditScore(scores?.overall)}
         </p>
       ) : null}
     </figure>
@@ -169,6 +172,7 @@ function VersionThumb({
   disabled: boolean;
   onUse: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const scores = versionScores(version);
   return (
     <div className="w-28 shrink-0 space-y-1">
@@ -177,17 +181,17 @@ function VersionThumb({
       </div>
       <p className="text-[11px] font-medium leading-snug">{identity}</p>
       <p className="text-[11px] leading-snug text-muted-foreground">{formatDoorAuditWhen(version.createdAt)}</p>
-      <p className="text-xs font-medium">Overall {formatDoorAuditScore(scores?.overall)}</p>
+      <p className="text-xs font-medium">{tx("Overall")} {formatDoorAuditScore(scores?.overall)}</p>
       <p className="text-[10px] leading-snug text-muted-foreground">
-        Grain {formatDoorAuditScore(scores?.grain)} · Color {formatDoorAuditScore(scores?.color)} · Texture {formatDoorAuditScore(scores?.textureSheen)} · Profile {formatDoorAuditScore(scores?.profileEdges)}
+        {tx("Grain")} {formatDoorAuditScore(scores?.grain)} {tx("· Color")} {formatDoorAuditScore(scores?.color)} {tx("· Texture")} {formatDoorAuditScore(scores?.textureSheen)} {tx("· Profile")} {formatDoorAuditScore(scores?.profileEdges)}
       </p>
       <div className="flex flex-wrap gap-1">
-        {version.isCurrent ? <Badge variant="secondary">Current</Badge> : null}
-        {version.isAcceptedBaseline ? <Badge variant="outline">Accepted</Badge> : null}
-        {version.isApprovedReference ? <Badge className="bg-sky-700 text-white hover:bg-sky-700">Approved reference</Badge> : null}
+        {version.isCurrent ? <Badge variant="secondary">{tx("Current")}</Badge> : null}
+        {version.isAcceptedBaseline ? <Badge variant="outline">{tx("Accepted")}</Badge> : null}
+        {version.isApprovedReference ? <Badge className="bg-sky-700 text-white hover:bg-sky-700">{tx("Approved reference")}</Badge> : null}
       </div>
       <Button type="button" size="sm" variant="outline" className="w-full" disabled={disabled || version.isCurrent} onClick={onUse}>
-        {version.isCurrent ? "Current" : "Use this version"}
+        {version.isCurrent ? tx("Current") : tx("Use this version")}
       </Button>
     </div>
   );
@@ -225,6 +229,7 @@ export function DoorRenderingAuditView({
   canStartRuns = true,
   busy,
 }: DoorRenderingAuditViewProps) {
+  const { tx } = useAdminCopy();
   const selected = new Set(selectedIds);
   const visibleStyles = styles.filter((style) => style?.styleId != null);
   const allVisibleSelected = visibleStyles.length > 0 && visibleStyles.every((style) => selected.has(style.styleId));
@@ -236,11 +241,9 @@ export function DoorRenderingAuditView({
   return (
     <div className="space-y-6" data-testid="door-rendering-audit">
       <div>
-        <h2 className="font-serif text-2xl font-bold">Door Rendering Audit</h2>
+        <h2 className="font-serif text-2xl font-bold">{tx("Door Rendering Audit")}</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          An approved render is the source of truth for that door style. New audits compare against it, and fall back to the sample photo only when nothing is approved.
-          Featured Styles photos are checked against that approved image. A photo that does not match fails this audit and is left unchanged.
-          Running an audit captures every selected door in this browser, including runs larger than 40 styles.
+          {tx("An approved render is the source of truth for that door style. New audits compare against it, and fall back to the sample photo only when nothing is approved.\n          Featured Styles photos are checked against that approved image. A photo that does not match fails this audit and is left unchanged.\n          Running an audit captures every selected door in this browser, including runs larger than 40 styles.")}
         </p>
       </div>
 
@@ -255,31 +258,31 @@ export function DoorRenderingAuditView({
               variant={filter === item.value ? "default" : "outline"}
               onClick={() => onFilter(item.value)}
             >
-              {item.label}{count != null ? ` (${count})` : ""}
+              {item.label}{count != null ? tx(" ({0})", { "0": count }) : ""}
             </Button>
           );
         })}
         <Input
           value={search}
           onChange={(event) => onSearch(event.target.value)}
-          placeholder="Search styles"
-          aria-label="Search door styles"
+          placeholder={tx("Search styles")}
+          aria-label={tx("Search door styles")}
           className="w-full sm:ml-auto sm:w-56"
         />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" disabled={busy || running || !canStartRuns} onClick={() => onRun("all")}>Run all</Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy || running || !canStartRuns} onClick={() => onRun("changed-only")}>Run changed only</Button>
+        <Button type="button" size="sm" disabled={busy || running || !canStartRuns} onClick={() => onRun("all")}>{tx("Run all")}</Button>
+        <Button type="button" size="sm" variant="outline" disabled={busy || running || !canStartRuns} onClick={() => onRun("changed-only")}>{tx("Run changed only")}</Button>
         <Button type="button" size="sm" variant="outline" disabled={busy || running || !canStartRuns || selectedIds.length === 0} onClick={() => onRun("selected")}>
-          Run selected{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+          {tx("Run selected")}{selectedIds.length > 0 ? tx(" ({0})", { "0": selectedIds.length }) : ""}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => onToggleVisible(!allVisibleSelected)}>
-          {allVisibleSelected ? "Clear selection" : "Select visible"}
+          {allVisibleSelected ? tx("Clear selection") : tx("Select visible")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onToggleRuns}>
           <History className="mr-1.5 h-4 w-4" />
-          {runsOpen ? "Hide run history" : "Run history"}
+          {runsOpen ? tx("Hide run history") : tx("Run history")}
         </Button>
       </div>
 
@@ -288,18 +291,18 @@ export function DoorRenderingAuditView({
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <p>
               {progress.phase === "failed"
-                ? "Audit failed"
+                ? tx("Audit failed")
                 : progress.phase === "awaiting-renders"
-                  ? `Waiting for door renders${progress.detail ? ` · ${progress.detail}` : ""} · ${completed} of ${total} uploaded`
+                  ? tx("Waiting for door renders{0} · {1} of {2} uploaded", { "0": progress.detail ? ` · ${progress.detail}` : "", "1": completed, "2": total })
                   : doorAuditProgressLabel(progress.phase, completed, total, progress.detail)}
             </p>
             <div className="flex flex-wrap gap-2">
               {onContinue ? (
-                <Button type="button" size="sm" disabled={busy} onClick={onContinue}>Continue upload</Button>
+                <Button type="button" size="sm" disabled={busy} onClick={onContinue}>{tx("Continue upload")}</Button>
               ) : null}
               {onAbandon ? (
                 <Button type="button" size="sm" variant="outline" data-testid="door-audit-abandon" disabled={busy} onClick={onAbandon}>
-                  Abandon run
+                  {tx("Abandon run")}
                 </Button>
               ) : null}
             </div>
@@ -314,16 +317,16 @@ export function DoorRenderingAuditView({
       {runsOpen ? (
         <div className="rounded-lg border border-border">
           {runs.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">No audit runs yet.</p>
+            <p className="p-4 text-sm text-muted-foreground">{tx("No audit runs yet.")}</p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Started</TableHead>
-                  <TableHead>Scope</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Scored</TableHead>
-                  <TableHead>Flagged</TableHead>
+                  <TableHead>{tx("Started")}</TableHead>
+                  <TableHead>{tx("Scope")}</TableHead>
+                  <TableHead>{tx("Status")}</TableHead>
+                  <TableHead>{tx("Scored")}</TableHead>
+                  <TableHead>{tx("Flagged")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -332,7 +335,7 @@ export function DoorRenderingAuditView({
                     <TableCell>{formatDoorAuditWhen(run.startedAt)}</TableCell>
                     <TableCell>{doorAuditModeLabel(run.mode)}</TableCell>
                     <TableCell className="capitalize">{String(run.status ?? "").replace(/[-_]/g, " ")}</TableCell>
-                    <TableCell>{run.scored} / {run.total}{run.failed > 0 ? ` · ${run.failed} failed` : ""}</TableCell>
+                    <TableCell>{run.scored} / {run.total}{run.failed > 0 ? tx(" · {0} failed", { "0": run.failed }) : ""}</TableCell>
                     <TableCell>{run.flagged}</TableCell>
                   </TableRow>
                 ))}
@@ -352,7 +355,7 @@ export function DoorRenderingAuditView({
         </div>
       ) : styles.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          No door styles match this filter.
+          {tx("No door styles match this filter.")}
         </div>
       ) : (
         <ul className="space-y-4">
@@ -370,17 +373,17 @@ export function DoorRenderingAuditView({
                     type="checkbox"
                     className="mt-1 size-4 accent-primary"
                     checked={selected.has(style.styleId)}
-                    aria-label={`Select ${identity}`}
+                    aria-label={tx("Select {0}", { "0": identity })}
                     onChange={(event) => onToggle(style.styleId, event.target.checked)}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-medium" data-testid="door-audit-style-name">{style.name || "Door style"}</h3>
+                      <h3 className="font-medium" data-testid="door-audit-style-name">{style.name || tx("Door style")}</h3>
                       {style.code ? <span className="text-sm text-muted-foreground">{style.code}</span> : null}
                       {flagBadge(style.flag)}
-                      {style.styleVerified === false ? <Badge variant="outline">Unverified</Badge> : null}
-                      {style.needsDoorOnlyPhoto ? <Badge variant="outline">Needs door-only photo</Badge> : null}
-                      {style.changedSinceLastRender ? <Badge variant="outline">Changed</Badge> : null}
+                      {style.styleVerified === false ? <Badge variant="outline">{tx("Unverified")}</Badge> : null}
+                      {style.needsDoorOnlyPhoto ? <Badge variant="outline">{tx("Needs door-only photo")}</Badge> : null}
+                      {style.changedSinceLastRender ? <Badge variant="outline">{tx("Changed")}</Badge> : null}
                       {style.profileSource === "guessed" ? <Badge variant="outline">{PROFILE_GUESSED_LABEL}</Badge> : null}
                       {delta ? <span className="text-xs text-muted-foreground">{delta}</span> : null}
                     </div>
@@ -425,17 +428,17 @@ export function DoorRenderingAuditView({
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button type="button" size="sm" variant="outline" disabled={busy || running || !canStartRuns} onClick={() => onRerun(style.styleId)}>
                     <RotateCcw className="mr-1.5 h-4 w-4" />
-                    Re-run
+                    {tx("Re-run")}
                   </Button>
                   {flagged && style.current ? (
                     <>
                       <Button type="button" size="sm" disabled={busy} onClick={() => onReview(style.styleId, style.current!.versionId, "accept")}>
                         <Check className="mr-1.5 h-4 w-4" />
-                        Accept
+                        {tx("Accept")}
                       </Button>
                       <Button type="button" size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => onReview(style.styleId, style.current!.versionId, "reject")}>
                         <X className="mr-1.5 h-4 w-4" />
-                        Reject
+                        {tx("Reject")}
                       </Button>
                     </>
                   ) : null}
@@ -445,7 +448,7 @@ export function DoorRenderingAuditView({
                   {style.approvedReference ? (
                     <Button type="button" size="sm" variant="outline" data-testid="door-audit-revoke" disabled={busy} onClick={() => onRevoke(style.styleId, "")}>
                       <ShieldOff className="mr-1.5 h-4 w-4" />
-                      Revoke approval
+                      {tx("Revoke approval")}
                     </Button>
                   ) : null}
                   <Button
@@ -456,10 +459,10 @@ export function DoorRenderingAuditView({
                     disabled={busy || revertId == null}
                     onClick={() => revertId != null && onUseVersion(style.styleId, revertId)}
                   >
-                    Revert to previous
+                    {tx("Revert to previous")}
                   </Button>
                   <Button type="button" size="sm" variant="ghost" onClick={() => onToggleHistory(style.styleId)}>
-                    {historyOpen ? "Hide version history" : "Version history"}
+                    {historyOpen ? tx("Hide version history") : tx("Version history")}
                   </Button>
                 </div>
 
@@ -469,7 +472,7 @@ export function DoorRenderingAuditView({
                     {historyLoading ? (
                       <Spinner className="h-4 w-4 text-primary" />
                     ) : !historyVersions || historyVersions.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No saved renders for this style yet.</p>
+                      <p className="text-sm text-muted-foreground">{tx("No saved renders for this style yet.")}</p>
                     ) : (
                       <div className="flex gap-3 overflow-x-auto pb-1">
                         {historyVersions.map((version) => (
@@ -503,20 +506,21 @@ function ApproveReferenceControls({
   busy: boolean;
   onApprove: (versionId: number, note: string) => void;
 }) {
+  const { tx } = useAdminCopy();
   const [note, setNote] = useState("");
   return (
     <>
       <Input
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="Optional note"
-        aria-label="Approval note"
+        placeholder={tx("Optional note")}
+        aria-label={tx("Approval note")}
         maxLength={512}
         className="h-8 w-full sm:w-56"
       />
       <Button type="button" size="sm" data-testid="door-audit-approve" disabled={busy} onClick={() => onApprove(versionId, note)}>
         <Check className="mr-1.5 h-4 w-4" />
-        Approve reference
+        {tx("Approve reference")}
       </Button>
     </>
   );
@@ -566,6 +570,7 @@ function serverProgress(
 }
 
 export default function DoorRenderingAuditAdmin() {
+  const { tx } = useAdminCopy();
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -575,12 +580,13 @@ export default function DoorRenderingAuditAdmin() {
     );
   }
   if (!doorRenderingAuditAllowed(user?.role)) {
-    return <p className="text-sm text-muted-foreground">Door Rendering Audit is limited to administrators.</p>;
+    return <p className="text-sm text-muted-foreground">{tx("Door Rendering Audit is limited to administrators.")}</p>;
   }
   return <DoorRenderingAuditScreen />;
 }
 
 function DoorRenderingAuditScreen() {
+  const { tx } = useAdminCopy();
   const api = useDoorRenderingAuditApi();
   const renderSettings = trpc.siteSettings.getPublicSettings.useQuery(undefined, { staleTime: 30_000 });
   const renderExposure = clampRenderExposure((renderSettings.data as { renderExposure?: unknown } | undefined)?.renderExposure);
@@ -666,7 +672,7 @@ function DoorRenderingAuditScreen() {
     void live.listStyles.invalidate();
     void live.listRuns.invalidate();
     void live.listVersions.invalidate();
-    if (status.status === "complete") toast.success("Door rendering audit finished.");
+    if (status.status === "complete") toast.success(tx("Door rendering audit finished."));
     else toast.error(status.error || "Door rendering audit failed.");
   }, [runStatus.data]);
 
@@ -716,7 +722,7 @@ function DoorRenderingAuditScreen() {
           });
         } catch (error) {
           failed += 1;
-          toast.error(`${label}: ${doorAuditErrorMessage(error, "Could not render this door.")}`);
+          toast.error(tx("{0}: {1}", { "0": label, "1": doorAuditErrorMessage(error, "Could not render this door.") }));
         }
       }
     } catch (error) {
@@ -727,7 +733,7 @@ function DoorRenderingAuditScreen() {
       if (failed > 0) {
         const stopped = await abandonRun.mutateAsync({ runId: activeRunId }).then(() => true, () => false);
         if (stopped) {
-          toast.error("This audit run was stopped so you can start another. Renders that already scored are kept.");
+          toast.error(tx("This audit run was stopped so you can start another. Renders that already scored are kept."));
         }
       }
       setLocalProgress(null);
@@ -756,7 +762,7 @@ function DoorRenderingAuditScreen() {
       return false;
     }
     setRunId(existing);
-    toast.error("An audit run is already open. Continue the upload, or abandon it to start another. Saved renders are kept.");
+    toast.error(tx("An audit run is already open. Continue the upload, or abandon it to start another. Saved renders are kept."));
     void utils.doorRenderingAudit.listRuns.invalidate();
     void utils.doorRenderingAudit.runStatus.invalidate();
     return true;
@@ -770,7 +776,7 @@ function DoorRenderingAuditScreen() {
       setRunId(null);
       setSuppressedRunId(activeRunId);
       setRunLimitNotice(null);
-      toast.message("Audit run abandoned. Saved renders were kept.");
+      toast.message(tx("Audit run abandoned. Saved renders were kept."));
       void utils.doorRenderingAudit.listStyles.invalidate();
       void utils.doorRenderingAudit.runStatus.invalidate();
       void utils.doorRenderingAudit.listRuns.invalidate();
@@ -785,7 +791,7 @@ function DoorRenderingAuditScreen() {
       try {
         const result = await startRun.mutateAsync({ mode: "selected", styleIds: [styleId] });
         if (result?.runId == null) {
-          toast.error("The audit run started, but the server did not return a run id.");
+          toast.error(tx("The audit run started, but the server did not return a run id."));
           return;
         }
         setRunId(result.runId);
@@ -805,7 +811,7 @@ function DoorRenderingAuditScreen() {
       try {
         const result = await startRun.mutateAsync({ mode, styleIds });
         if (result?.runId == null) {
-          toast.error("The audit run started, but the server did not return a run id.");
+          toast.error(tx("The audit run started, but the server did not return a run id."));
           return;
         }
         setRunId(result.runId);
@@ -836,7 +842,7 @@ function DoorRenderingAuditScreen() {
   async function onApprove(styleId: number, versionId: number, note: string) {
     try {
       await approveRender.mutateAsync({ styleId, versionId, note });
-      toast.success("That render is the approved reference. Featured photos were not changed.");
+      toast.success(tx("That render is the approved reference. Featured photos were not changed."));
       void utils.doorRenderingAudit.listStyles.invalidate();
       void utils.doorRenderingAudit.listVersions.invalidate();
     } catch (error) {
@@ -847,7 +853,7 @@ function DoorRenderingAuditScreen() {
   async function onRevoke(styleId: number) {
     try {
       await revokeApproval.mutateAsync({ styleId });
-      toast.success("Approval revoked. Older renders are still saved.");
+      toast.success(tx("Approval revoked. Older renders are still saved."));
       void utils.doorRenderingAudit.listStyles.invalidate();
       void utils.doorRenderingAudit.listVersions.invalidate();
     } catch (error) {
@@ -858,7 +864,7 @@ function DoorRenderingAuditScreen() {
   async function onUseVersion(styleId: number, versionId: number) {
     try {
       await setCurrentVersion.mutateAsync({ styleId, versionId });
-      toast.success("That version is the accepted baseline again.");
+      toast.success(tx("That version is the accepted baseline again."));
       void utils.doorRenderingAudit.listStyles.invalidate();
       void utils.doorRenderingAudit.listVersions.invalidate();
     } catch (error) {
@@ -930,6 +936,7 @@ function DoorRenderingAuditScreen() {
 }
 
 function RenderBrightnessSettings({ currentExposure, currentDeltaE }: { currentExposure: number | null; currentDeltaE: number | null }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [exposure, setExposure] = useState(currentExposure == null ? "" : String(currentExposure));
   const [deltaE, setDeltaE] = useState(currentDeltaE == null ? "3" : String(currentDeltaE));
@@ -942,7 +949,7 @@ function RenderBrightnessSettings({ currentExposure, currentDeltaE }: { currentE
     };
   }).updateRenderControls.useMutation({
     onSuccess: () => {
-      toast.success("Render brightness saved. The Designer and the next audit run both use it.");
+      toast.success(tx("Render brightness saved. The Designer and the next audit run both use it."));
       void utils.siteSettings.getPublicSettings.invalidate();
     },
     onError: (error) => toast.error(error.message),
@@ -955,26 +962,26 @@ function RenderBrightnessSettings({ currentExposure, currentDeltaE }: { currentE
         const nextExposure = exposure.trim() ? clampRenderExposure(exposure) : null;
         const nextDelta = clampColorDeltaE(deltaE);
         if (exposure.trim() && nextExposure == null) {
-          toast.error("Exposure must be a number from 0.2 to 2.");
+          toast.error(tx("Exposure must be a number from 0.2 to 2."));
           return;
         }
         if (nextDelta == null) {
-          toast.error("The color match limit must be a number from 0.5 to 20.");
+          toast.error(tx("The color match limit must be a number from 0.5 to 20."));
           return;
         }
         save.mutate({ renderExposure: nextExposure, colorMatchDeltaE: nextDelta });
       }}
     >
       <label className="space-y-1 text-xs">
-        <span className="font-medium">Render exposure</span>
-        <Input value={exposure} onChange={(event) => setExposure(event.target.value)} placeholder="0.84 automatic" className="h-8 w-36" />
+        <span className="font-medium">{tx("Render exposure")}</span>
+        <Input value={exposure} onChange={(event) => setExposure(event.target.value)} placeholder={tx("0.84 automatic")} className="h-8 w-36" />
       </label>
       <label className="space-y-1 text-xs">
-        <span className="font-medium">Color match dE</span>
+        <span className="font-medium">{tx("Color match dE")}</span>
         <Input value={deltaE} onChange={(event) => setDeltaE(event.target.value)} className="h-8 w-28" />
       </label>
-      <Button type="submit" size="sm" variant="outline" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save brightness"}</Button>
-      <p className="max-w-xl text-xs text-muted-foreground">Blank exposure uses 0.84, or the softer rig for a very dark stain. This exposure is shared by the Designer and the audit. A door renders only when the lit patch is within dE of its swatch.</p>
+      <Button type="submit" size="sm" variant="outline" disabled={save.isPending}>{save.isPending ? tx("Saving…") : tx("Save brightness")}</Button>
+      <p className="max-w-xl text-xs text-muted-foreground">{tx("Blank exposure uses 0.84, or the softer rig for a very dark stain. This exposure is shared by the Designer and the audit. A door renders only when the lit patch is within dE of its swatch.")}</p>
     </form>
   );
 }

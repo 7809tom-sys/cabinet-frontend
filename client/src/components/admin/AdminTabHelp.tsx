@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { translateAdminCopy } from "@/lib/i18n/adminCopy";
 
 const TAB_HELP: Record<string, { en: string; zh: string; link?: { label: string; url: string } }> = {
   "sales-forecast": {
@@ -189,8 +190,7 @@ export function AdminTabHelp({ tab }: AdminTabHelpProps) {
   const help = TAB_HELP[tab];
   const { lang } = useLanguage();
   if (!help) return null;
-  const isChinese = lang === "zh";
-  const message = isChinese ? help.zh : help.en;
+  const message = lang === "zh" ? help.zh : lang === "es" ? translateAdminCopy(help.en, "es") : help.en;
 
   return (
     <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 mb-6 text-sm dark:border-amber-900/40 dark:bg-amber-950/20">

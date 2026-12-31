@@ -8,6 +8,8 @@ import {
   CheckCircle2, XCircle, AlertCircle, Mail, Truck, CreditCard,
   RefreshCw, ExternalLink,
 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type StatusLevel = "active" | "configured" | "partial" | "inactive";
 
@@ -30,6 +32,7 @@ function StatusIcon({ level }: { level: StatusLevel }) {
 }
 
 export default function ApiStatusAdmin() {
+  const { tx } = useAdminCopy();
   const { data, isLoading, refetch, isFetching } = trpc.emailSettings.getApiStatus.useQuery(
     undefined,
     { refetchInterval: 30_000 }
@@ -114,9 +117,9 @@ export default function ApiStatusAdmin() {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-base">Integration Status</CardTitle>
+              <CardTitle className="text-base">{tx("Integration Status")}</CardTitle>
               <CardDescription className="mt-1">
-                {activeCount} of {totalCount} integrations active · Auto-refreshes every 30 seconds
+                {activeCount} {tx("of")} {totalCount} {tx("integrations active · Auto-refreshes every 30 seconds")}
               </CardDescription>
             </div>
             <Button
@@ -126,7 +129,7 @@ export default function ApiStatusAdmin() {
               disabled={isFetching}
             >
               <RefreshCw className={`h-4 w-4 mr-1.5 ${isFetching ? "animate-spin" : ""}`} />
-              Refresh
+              {tx("Refresh")}
             </Button>
           </div>
         </CardHeader>
@@ -179,7 +182,7 @@ export default function ApiStatusAdmin() {
                 <Link href={`/admin?tab=${tab}`}>
                   <Button variant="outline" size="sm" className="shrink-0">
                     <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                    Configure
+                    {tx("Configure")}
                   </Button>
                 </Link>
               </div>
@@ -191,7 +194,7 @@ export default function ApiStatusAdmin() {
       {/* Legend */}
       <Card className="bg-muted/30">
         <CardContent className="pt-4">
-          <p className="text-sm font-medium mb-3">Status Guide</p>
+          <p className="text-sm font-medium mb-3">{tx("Status Guide")}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {(["active", "configured", "partial", "inactive"] as StatusLevel[]).map((level) => (
               <div key={level} className="flex items-center gap-2">
@@ -199,10 +202,10 @@ export default function ApiStatusAdmin() {
                 <div>
                   <p className="text-xs font-medium capitalize">{level}</p>
                   <p className="text-xs text-muted-foreground">
-                    {level === "active" && "Credentials saved & enabled"}
-                    {level === "configured" && "Credentials saved, disabled"}
-                    {level === "partial" && "Partially configured"}
-                    {level === "inactive" && "No credentials saved"}
+                    {level === "active" && tx("Credentials saved & enabled")}
+                    {level === "configured" && tx("Credentials saved, disabled")}
+                    {level === "partial" && tx("Partially configured")}
+                    {level === "inactive" && tx("No credentials saved")}
                   </p>
                 </div>
               </div>

@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { FolderOpen, Search, Copy, ExternalLink, Trash2, Upload, ImageIcon, Plus, RefreshCw } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,6 +24,7 @@ export interface MediaPickerProps {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerProps) {
+  const { tx } = useAdminCopy();
   const [search, setSearch]               = useState("");
   const [activeFolder, setActiveFolder]   = useState<string | undefined>(undefined);
   const [deleteId, setDeleteId]           = useState<number | null>(null);
@@ -55,7 +58,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
   // ── Mutations ─────────────────────────────────────────────────────────────────
   const uploadMutation = trpc.mediaLibrary.upload.useMutation({
     onSuccess: () => {
-      toast.success("Image uploaded successfully");
+      toast.success(tx("Image uploaded successfully"));
       setUploadOpen(false);
       setUploadLabel("");
       setUploadPreview(null);
@@ -63,28 +66,28 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       utils.mediaLibrary.list.invalidate();
       utils.mediaLibrary.folders.invalidate();
     },
-    onError: (e) => toast.error(`Upload failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Upload failed: {0}", { "0": e.message })),
   });
 
   const replaceMutation = trpc.mediaLibrary.replace.useMutation({
     onSuccess: () => {
-      toast.success("Image replaced");
+      toast.success(tx("Image replaced"));
       setReplaceId(null);
       setReplacePreview(null);
       setReplaceData(null);
       utils.mediaLibrary.list.invalidate();
     },
-    onError: (e) => toast.error(`Replace failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Replace failed: {0}", { "0": e.message })),
   });
 
   const deleteMutation = trpc.mediaLibrary.delete.useMutation({
     onSuccess: () => {
-      toast.success("Image deleted");
+      toast.success(tx("Image deleted"));
       setDeleteId(null);
       utils.mediaLibrary.list.invalidate();
       utils.mediaLibrary.folders.invalidate();
     },
-    onError: (e) => toast.error(`Delete failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Delete failed: {0}", { "0": e.message })),
   });
 
   // ── Handlers ──────────────────────────────────────────────────────────────────
@@ -111,7 +114,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
 
   function handleUploadSubmit() {
     if (!uploadData || !uploadLabel.trim()) {
-      toast.error("Please select a file and enter a label");
+      toast.error(tx("Please select a file and enter a label"));
       return;
     }
     uploadMutation.mutate({
@@ -144,14 +147,14 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
 
   function handleReplaceSubmit() {
     if (!replaceData || replaceId === null) {
-      toast.error("Please select a replacement file");
+      toast.error(tx("Please select a replacement file"));
       return;
     }
     replaceMutation.mutate({ id: replaceId, dataBase64: replaceData, contentType: replaceMime });
   }
 
   function copyUrl(url: string) {
-    navigator.clipboard.writeText(url).then(() => toast.success("URL copied"));
+    navigator.clipboard.writeText(url).then(() => toast.success(tx("URL copied")));
   }
 
   // ── Render ────────────────────────────────────────────────────────────────────
@@ -161,12 +164,12 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <FolderOpen className="h-5 w-5 text-amber-500" />
-          <h2 className="text-lg font-semibold">Media Library</h2>
-          <Badge variant="secondary">{data?.total ?? 0} images</Badge>
+          <h2 className="text-lg font-semibold">{tx("Media Library")}</h2>
+          <Badge variant="secondary">{data?.total ?? 0} {tx("images")}</Badge>
         </div>
         <Button size="sm" onClick={() => setUploadOpen(true)} className="gap-1.5">
           <Upload className="h-4 w-4" />
-          Upload Image
+          {tx("Upload Image")}
         </Button>
       </div>
 
@@ -180,7 +183,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
               : "bg-transparent text-muted-foreground border-border hover:border-amber-400"
           }`}
         >
-          All
+          {tx("All")}
         </button>
         {folders.map((f) => (
           <button
@@ -201,7 +204,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search images…"
+          placeholder={tx("Search images…")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-9"
@@ -218,9 +221,9 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       ) : images.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-3">
           <ImageIcon className="h-12 w-12 opacity-30" />
-          <p className="text-sm">No images found</p>
+          <p className="text-sm">{tx("No images found")}</p>
           <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" /> Upload your first image
+            <Plus className="h-4 w-4 mr-1" /> {tx("Upload your first image")}
           </Button>
         </div>
       ) : (
@@ -255,7 +258,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
                       className={`w-full text-xs ${isSelected ? "bg-amber-500 hover:bg-amber-600" : ""}`}
                       onClick={() => onPick(img.url)}
                     >
-                      {isSelected ? "✓ Selected" : "Select"}
+                      {isSelected ? tx("✓ Selected") : tx("Select")}
                     </Button>
                   ) : null}
                   <div className="flex gap-1.5">
@@ -263,7 +266,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
                       size="icon"
                       variant="secondary"
                       className="h-7 w-7"
-                      title="Copy URL"
+                      title={tx("Copy URL")}
                       onClick={() => copyUrl(img.url)}
                     >
                       <Copy className="h-3.5 w-3.5" />
@@ -272,7 +275,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
                       size="icon"
                       variant="secondary"
                       className="h-7 w-7"
-                      title="Open in new tab"
+                      title={tx("Open in new tab")}
                       onClick={() => window.open(img.url, "_blank")}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -281,7 +284,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
                       size="icon"
                       variant="secondary"
                       className="h-7 w-7"
-                      title="Replace image file"
+                      title={tx("Replace image file")}
                       onClick={() => { setReplaceId(img.id); setReplacePreview(null); setReplaceData(null); }}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
@@ -290,7 +293,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
                       size="icon"
                       variant="destructive"
                       className="h-7 w-7"
-                      title="Delete"
+                      title={tx("Delete")}
                       onClick={() => setDeleteId(img.id)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -313,7 +316,7 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Upload Image</DialogTitle>
+            <DialogTitle>{tx("Upload Image")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             {/* File picker */}
@@ -322,12 +325,12 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
               onClick={() => fileInputRef.current?.click()}
             >
               {uploadPreview ? (
-                <img src={uploadPreview} alt="preview" className="max-h-40 mx-auto object-contain rounded" />
+                <img src={uploadPreview} alt={tx("preview")} className="max-h-40 mx-auto object-contain rounded" />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-muted-foreground">
                   <Upload className="h-8 w-8 opacity-40" />
-                  <p className="text-sm">Click to select an image</p>
-                  <p className="text-xs">PNG, JPG, WebP, SVG</p>
+                  <p className="text-sm">{tx("Click to select an image")}</p>
+                  <p className="text-xs">{tx("PNG, JPG, WebP, SVG")}</p>
                 </div>
               )}
               <input
@@ -341,9 +344,9 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
 
             {/* Label */}
             <div className="space-y-1">
-              <label className="text-sm font-medium">Label</label>
+              <label className="text-sm font-medium">{tx("Label")}</label>
               <Input
-                placeholder="e.g. Base – Single Door / Drawer"
+                placeholder={tx("e.g. Base – Single Door / Drawer")}
                 value={uploadLabel}
                 onChange={(e) => setUploadLabel(e.target.value)}
               />
@@ -351,9 +354,9 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
 
             {/* Folder */}
             <div className="space-y-1">
-              <label className="text-sm font-medium">Folder</label>
+              <label className="text-sm font-medium">{tx("Folder")}</label>
               <Input
-                placeholder="e.g. Cabinet Drawings"
+                placeholder={tx("e.g. Cabinet Drawings")}
                 value={uploadFolder}
                 onChange={(e) => setUploadFolder(e.target.value)}
                 list="folder-suggestions"
@@ -366,12 +369,12 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setUploadOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setUploadOpen(false)}>{tx("Cancel")}</Button>
             <Button
               onClick={handleUploadSubmit}
               disabled={uploadMutation.isPending || !uploadData}
             >
-              {uploadMutation.isPending ? "Uploading…" : "Upload"}
+              {uploadMutation.isPending ? tx("Uploading…") : tx("Upload")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -381,21 +384,21 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       <Dialog open={replaceId !== null} onOpenChange={(o) => { if (!o) { setReplaceId(null); setReplacePreview(null); setReplaceData(null); } }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Replace Image</DialogTitle>
+            <DialogTitle>{tx("Replace Image")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Upload a new file to replace this image. The URL stays the same — all cabinets using it will automatically show the new image.</p>
+            <p className="text-sm text-muted-foreground">{tx("Upload a new file to replace this image. The URL stays the same — all cabinets using it will automatically show the new image.")}</p>
             <div
               className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-amber-400 transition-colors"
               onClick={() => replaceFileRef.current?.click()}
             >
               {replacePreview ? (
-                <img src={replacePreview} alt="preview" className="max-h-40 mx-auto object-contain rounded" />
+                <img src={replacePreview} alt={tx("preview")} className="max-h-40 mx-auto object-contain rounded" />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-muted-foreground">
                   <RefreshCw className="h-8 w-8 opacity-40" />
-                  <p className="text-sm">Click to select replacement image</p>
-                  <p className="text-xs">PNG, JPG, WebP, SVG</p>
+                  <p className="text-sm">{tx("Click to select replacement image")}</p>
+                  <p className="text-xs">{tx("PNG, JPG, WebP, SVG")}</p>
                 </div>
               )}
               <input
@@ -408,12 +411,12 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setReplaceId(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setReplaceId(null)}>{tx("Cancel")}</Button>
             <Button
               onClick={handleReplaceSubmit}
               disabled={replaceMutation.isPending || !replaceData}
             >
-              {replaceMutation.isPending ? "Replacing…" : "Replace Image"}
+              {replaceMutation.isPending ? tx("Replacing…") : tx("Replace Image")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -423,18 +426,18 @@ export default function MediaLibraryAdmin({ onPick, selectedUrl }: MediaPickerPr
       <AlertDialog open={deleteId !== null} onOpenChange={(o) => !o && setDeleteId(null)}>
         <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Image?</AlertDialogTitle>
+              <AlertDialogTitle>{tx("Delete Image?")}</AlertDialogTitle>
               <AlertDialogDescription>
-              This removes only the Media Library record. Images still used by a cabinet, catalog item, saved design, or other stored content are protected and cannot be deleted.
+              {tx("This removes only the Media Library record. Images still used by a cabinet, catalog item, saved design, or other stored content are protected and cannot be deleted.")}
               </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => deleteId !== null && deleteMutation.mutate({ id: deleteId })}
             >
-              {deleteMutation.isPending ? "Deleting…" : "Delete"}
+              {deleteMutation.isPending ? tx("Deleting…") : tx("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

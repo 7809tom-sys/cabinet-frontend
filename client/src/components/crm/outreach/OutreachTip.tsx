@@ -7,8 +7,11 @@ import { useState } from "react";
 import { Lightbulb, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { OUTREACH_TIPS, type OutreachTipId } from "./outreachTips";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export function OutreachTip({ id, className = "" }: { id: OutreachTipId; className?: string }) {
+  const { tx } = useAdminCopy();
   const tip = OUTREACH_TIPS[id];
   const [open, setOpen] = useState(false);
   return (
@@ -16,7 +19,7 @@ export function OutreachTip({ id, className = "" }: { id: OutreachTipId; classNa
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Tip: ${tip.title}`}
+          aria-label={tx("Tip: {0}", { "0": tip.title })}
           data-outreach-tip={id}
           className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full align-middle text-amber-500 hover:bg-amber-50 hover:text-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 ${className}`}
         >
@@ -35,7 +38,7 @@ export function OutreachTip({ id, className = "" }: { id: OutreachTipId; classNa
           <p className="text-sm font-semibold text-[#1a2b4a]">{tip.title}</p>
           <button
             type="button"
-            aria-label="Close tip"
+            aria-label={tx("Close tip")}
             onClick={() => setOpen(false)}
             className="-mr-1 -mt-1 inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:text-slate-700"
           >

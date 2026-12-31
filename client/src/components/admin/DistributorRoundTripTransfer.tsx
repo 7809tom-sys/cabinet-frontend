@@ -7,6 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { buildDistributorRoundTripCsv, normalizeDistributorRoundTripCode, parseDistributorRoundTripCsv, splitRoundTripCodes } from "@shared/distributorRoundTrip";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type DistributorRoundTripPreview = {
   errors: string[];
@@ -88,6 +90,7 @@ function downloadCsv(csv: string, filename: string) {
 
 /** Administrator-only catalog identity and distributor connection transfer. */
 export function DistributorRoundTripTransfer() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const fileRef = useRef<HTMLInputElement>(null);
   const [csv, setCsv] = useState("");
@@ -105,7 +108,7 @@ export function DistributorRoundTripTransfer() {
         setCsv(pendingEditedCsv);
         setEditingRow(null);
         setPendingEditedCsv(null);
-        toast.success("Row corrected and the complete file was revalidated.");
+        toast.success(tx("Row corrected and the complete file was revalidated."));
       }
       setPreview(result as DistributorRoundTripPreview);
       setPreviewPage(1);
@@ -114,7 +117,7 @@ export function DistributorRoundTripTransfer() {
   });
   const commitMutation = trpc.distributorAdmin.roundTripCommit.useMutation({
     onSuccess: (result) => {
-      toast.success(`Imported ${result.rowsImported} rows: ${result.masterCodesReplaced} master codes replaced, ${result.aliasesAdded} aliases and ${result.distributorLinksAdded} eligible distributor links added.`);
+      toast.success(tx("Imported {0} rows: {1} master codes replaced, {2} aliases and {3} eligible distributor links added.", { "0": result.rowsImported, "1": result.masterCodesReplaced, "2": result.aliasesAdded, "3": result.distributorLinksAdded }));
       setPreview(null);
       setPreviewSearch("");
       setPreviewPage(1);
@@ -131,7 +134,7 @@ export function DistributorRoundTripTransfer() {
     try {
       const result = await utils.distributorAdmin.roundTripExport.fetch();
       downloadCsv(result.csv, result.filename);
-      toast.success(`Downloaded ${result.count} catalog records with aliases and eligible distributors.`);
+      toast.success(tx("Downloaded {0} catalog records with aliases and eligible distributors.", { "0": result.count }));
     } catch (error: any) {
       toast.error(error?.message ?? "Could not export distributor connections.");
     } finally {
@@ -143,11 +146,11 @@ export function DistributorRoundTripTransfer() {
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.name.toLowerCase().endsWith(".csv")) {
-      toast.error("Choose the Old Guys Cabinetry distributor connections CSV file.");
+      toast.error(tx("Choose the Old Guys Cabinetry distributor connections CSV file."));
       return;
     }
     if (file.size > 2_000_000) {
-      toast.error("This connection file is too large. The maximum size is 2 MB.");
+      toast.error(tx("This connection file is too large. The maximum size is 2 MB."));
       return;
     }
     const reader = new FileReader();
@@ -198,26 +201,26 @@ export function DistributorRoundTripTransfer() {
   return (
     <Card className="border-sky-200 bg-sky-50/40 dark:border-sky-900 dark:bg-sky-950/20">
       <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base"><Link2 className="h-5 w-5 text-sky-700" /> Distributor connections — download & upload</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-base"><Link2 className="h-5 w-5 text-sky-700" /> {tx("Distributor connections — download & upload")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-          Download one round-trip CSV with the authoritative <strong className="text-foreground">item code</strong>, every recognized alias, and every eligible active distributor for each cabinet. Upload the same file to preview and add only reviewed aliases or eligible distributor links. To deliberately replace a master code, enter the new code in <strong className="text-foreground">ReplacementMasterCode</strong>; the former code stays as an alias so saved designs and orders continue to resolve. This workflow never changes prices, door styles, sellable SKUs, availability, or publication status.
+          {tx("Download one round-trip CSV with the authoritative")} <strong className="text-foreground">{tx("item code")}</strong>{tx(", every recognized alias, and every eligible active distributor for each cabinet. Upload the same file to preview and add only reviewed aliases or eligible distributor links. To deliberately replace a master code, enter the new code in")} <strong className="text-foreground">{tx("ReplacementMasterCode")}</strong>{tx("; the former code stays as an alias so saved designs and orders continue to resolve. This workflow never changes prices, door styles, sellable SKUs, availability, or publication status.")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={downloadRoundTripTemplate} disabled={exporting}>
-            <Download className="mr-2 h-4 w-4" /> {exporting ? "Preparing download…" : "Download connections CSV"}
+            <Download className="mr-2 h-4 w-4" /> {exporting ? tx("Preparing download…") : tx("Download connections CSV")}
           </Button>
           <input ref={fileRef} className="sr-only" type="file" accept=".csv,text/csv" onChange={readCsvFile} />
           <Button type="button" onClick={() => fileRef.current?.click()}>
-            <Upload className="mr-2 h-4 w-4" /> Upload connections CSV
+            <Upload className="mr-2 h-4 w-4" /> {tx("Upload connections CSV")}
           </Button>
         </div>
 
-        {fileName && <p className="text-xs text-muted-foreground">Selected file: <span className="font-medium text-foreground">{fileName}</span></p>}
+        {fileName && <p className="text-xs text-muted-foreground">{tx("Selected file:")} <span className="font-medium text-foreground">{fileName}</span></p>}
         {csv && !preview && (
           <Button type="button" variant="secondary" onClick={() => previewMutation.mutate({ csv })} disabled={previewMutation.isPending}>
-            <FileCheck2 className="mr-2 h-4 w-4" /> {previewMutation.isPending ? "Checking file…" : "Preview changes"}
+            <FileCheck2 className="mr-2 h-4 w-4" /> {previewMutation.isPending ? tx("Checking file…") : tx("Preview changes")}
           </Button>
         )}
 
@@ -228,53 +231,53 @@ export function DistributorRoundTripTransfer() {
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
-                  <p><strong>{preview.summary.total}</strong> rows</p>
-                  <p><strong>{preview.summary.matched}</strong> valid</p>
-                  <p><strong>{preview.summary.masterCodesToReplace}</strong> master codes to replace</p>
-                  <p><strong>{preview.summary.aliasesToAdd}</strong> aliases to add</p>
-                  <p><strong>{preview.summary.distributorLinksToAdd}</strong> distributor links to add</p>
+                  <p><strong>{preview.summary.total}</strong> {tx("rows")}</p>
+                  <p><strong>{preview.summary.matched}</strong> {tx("valid")}</p>
+                  <p><strong>{preview.summary.masterCodesToReplace}</strong> {tx("master codes to replace")}</p>
+                  <p><strong>{preview.summary.aliasesToAdd}</strong> {tx("aliases to add")}</p>
+                  <p><strong>{preview.summary.distributorLinksToAdd}</strong> {tx("distributor links to add")}</p>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium" htmlFor="distributor-preview-search">Find an item to verify</label>
+                  <label className="text-sm font-medium" htmlFor="distributor-preview-search">{tx("Find an item to verify")}</label>
                   <div className="flex max-w-2xl items-center gap-2">
                     <div className="relative min-w-0 flex-1">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input id="distributor-preview-search" type="search" className="pl-9 pr-9" placeholder="Item code, master code, alias, or distributor" value={previewSearch} onChange={(event) => { setPreviewSearch(event.target.value); setPreviewPage(1); }} />
-                      {previewSearch && <button type="button" aria-label="Clear preview search" onClick={() => { setPreviewSearch(""); setPreviewPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
+                      <Input id="distributor-preview-search" type="search" className="pl-9 pr-9" placeholder={tx("Item code, master code, alias, or distributor")} value={previewSearch} onChange={(event) => { setPreviewSearch(event.target.value); setPreviewPage(1); }} />
+                      {previewSearch && <button type="button" aria-label={tx("Clear preview search")} onClick={() => { setPreviewSearch(""); setPreviewPage(1); }} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
                     </div>
-                    <span className="shrink-0 text-xs text-muted-foreground">{visiblePreviewRows.length} of {preview.rows.length}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{visiblePreviewRows.length} {tx("of")} {preview.rows.length}</span>
                   </div>
-                  <div className="max-h-64 overflow-auto rounded-md border" role="region" aria-label="Distributor connection upload preview">
+                  <div className="max-h-64 overflow-auto rounded-md border" role="region" aria-label={tx("Distributor connection upload preview")}>
                     <table className="w-full min-w-[780px] text-left text-xs">
-                      <thead className="sticky top-0 bg-muted/95 text-muted-foreground"><tr><th className="p-2">Row</th><th className="p-2">Uploaded item</th><th className="p-2">Resolved master</th><th className="p-2">Replacement</th><th className="p-2">Aliases</th><th className="p-2">Eligible distributors</th><th className="p-2">Result</th><th className="p-2">Action</th></tr></thead>
+                      <thead className="sticky top-0 bg-muted/95 text-muted-foreground"><tr><th className="p-2">{tx("Row")}</th><th className="p-2">{tx("Uploaded item")}</th><th className="p-2">{tx("Resolved master")}</th><th className="p-2">{tx("Replacement")}</th><th className="p-2">{tx("Aliases")}</th><th className="p-2">{tx("Eligible distributors")}</th><th className="p-2">{tx("Result")}</th><th className="p-2">{tx("Action")}</th></tr></thead>
                       <tbody>
                         {pagedPreviewRows.rows.map((row) => {
                           const isEditingThisRow = editingRow?.rowNumber === row.rowNumber;
-                          return <tr key={row.rowNumber} className="border-t align-top"><td className="p-2 tabular-nums">{row.rowNumber}</td><td className="p-2 font-mono font-medium">{isEditingThisRow ? <Input aria-label={`Item code for row ${row.rowNumber}`} className="h-8 min-w-32 font-mono text-xs" value={editingRow.itemCode} onChange={(event) => setEditingRow((current) => current ? { ...current, itemCode: event.target.value } : current)} /> : row.itemCode}</td><td className="p-2 font-mono">{row.resolvedMasterCode ?? "Not found"}</td><td className="p-2 font-mono">{isEditingThisRow ? <Input aria-label={`Replacement master code for row ${row.rowNumber}`} className="h-8 min-w-32 font-mono text-xs" value={editingRow.replacementMasterCode} onChange={(event) => setEditingRow((current) => current ? { ...current, replacementMasterCode: event.target.value } : current)} /> : row.replacementMasterCode ?? "—"}</td><td className="p-2 font-mono">{isEditingThisRow ? <Input aria-label={`Aliases for row ${row.rowNumber}`} className="h-8 min-w-44 font-mono text-xs" value={editingRow.aliases} onChange={(event) => setEditingRow((current) => current ? { ...current, aliases: event.target.value } : current)} /> : row.aliases.join("; ") || "—"}</td><td className="p-2 font-mono">{isEditingThisRow ? <Input aria-label={`Eligible distributors for row ${row.rowNumber}`} className="h-8 min-w-44 font-mono text-xs" value={editingRow.eligibleDistributorCodes} onChange={(event) => setEditingRow((current) => current ? { ...current, eligibleDistributorCodes: event.target.value } : current)} /> : row.eligibleDistributorCodes.join("; ") || "—"}</td><td className={row.errors.length ? "p-2 text-destructive" : "p-2 text-emerald-700 dark:text-emerald-400"}>{row.errors.length ? row.errors.join(" ") : row.replacesMasterCode ? "Master code replacement ready" : "Ready"}</td><td className="p-2">{isEditingThisRow ? <div className="flex gap-1"><Button type="button" size="sm" aria-label={`Save and revalidate row ${row.rowNumber}`} disabled={previewMutation.isPending} onClick={revalidateEditedRow}><Save className="h-3.5 w-3.5" /><span className="sr-only">Save and revalidate</span></Button><Button type="button" size="sm" variant="outline" aria-label={`Cancel editing row ${row.rowNumber}`} disabled={previewMutation.isPending} onClick={() => setEditingRow(null)}><X className="h-3.5 w-3.5" /><span className="sr-only">Cancel</span></Button></div> : <Button type="button" size="sm" variant="outline" aria-label={`Edit row ${row.rowNumber}`} disabled={Boolean(editingRow) || previewMutation.isPending} onClick={() => startEditingRow(row)}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button>}</td></tr>;
+                          return <tr key={row.rowNumber} className="border-t align-top"><td className="p-2 tabular-nums">{row.rowNumber}</td><td className="p-2 font-mono font-medium">{isEditingThisRow ? <Input aria-label={tx("Item code for row {0}", { "0": row.rowNumber })} className="h-8 min-w-32 font-mono text-xs" value={editingRow.itemCode} onChange={(event) => setEditingRow((current) => current ? { ...current, itemCode: event.target.value } : current)} /> : row.itemCode}</td><td className="p-2 font-mono">{row.resolvedMasterCode ?? tx("Not found")}</td><td className="p-2 font-mono">{isEditingThisRow ? <Input aria-label={tx("Replacement master code for row {0}", { "0": row.rowNumber })} className="h-8 min-w-32 font-mono text-xs" value={editingRow.replacementMasterCode} onChange={(event) => setEditingRow((current) => current ? { ...current, replacementMasterCode: event.target.value } : current)} /> : row.replacementMasterCode ?? "—"}</td><td className="p-2 font-mono">{isEditingThisRow ? <Input aria-label={tx("Aliases for row {0}", { "0": row.rowNumber })} className="h-8 min-w-44 font-mono text-xs" value={editingRow.aliases} onChange={(event) => setEditingRow((current) => current ? { ...current, aliases: event.target.value } : current)} /> : row.aliases.join("; ") || "—"}</td><td className="p-2 font-mono">{isEditingThisRow ? <Input aria-label={tx("Eligible distributors for row {0}", { "0": row.rowNumber })} className="h-8 min-w-44 font-mono text-xs" value={editingRow.eligibleDistributorCodes} onChange={(event) => setEditingRow((current) => current ? { ...current, eligibleDistributorCodes: event.target.value } : current)} /> : row.eligibleDistributorCodes.join("; ") || "—"}</td><td className={row.errors.length ? "p-2 text-destructive" : "p-2 text-emerald-700 dark:text-emerald-400"}>{row.errors.length ? row.errors.join(" ") : row.replacesMasterCode ? tx("Master code replacement ready") : tx("Ready")}</td><td className="p-2">{isEditingThisRow ? <div className="flex gap-1"><Button type="button" size="sm" aria-label={tx("Save and revalidate row {0}", { "0": row.rowNumber })} disabled={previewMutation.isPending} onClick={revalidateEditedRow}><Save className="h-3.5 w-3.5" /><span className="sr-only">{tx("Save and revalidate")}</span></Button><Button type="button" size="sm" variant="outline" aria-label={tx("Cancel editing row {0}", { "0": row.rowNumber })} disabled={previewMutation.isPending} onClick={() => setEditingRow(null)}><X className="h-3.5 w-3.5" /><span className="sr-only">{tx("Cancel")}</span></Button></div> : <Button type="button" size="sm" variant="outline" aria-label={tx("Edit row {0}", { "0": row.rowNumber })} disabled={Boolean(editingRow) || previewMutation.isPending} onClick={() => startEditingRow(row)}><Pencil className="mr-1 h-3.5 w-3.5" />{tx("Edit")}</Button>}</td></tr>;
                         })}
-                        {visiblePreviewRows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-sm text-muted-foreground">No uploaded rows match “{previewSearch}”. Clear or change the search to review another item.</td></tr>}
+                        {visiblePreviewRows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-sm text-muted-foreground">{tx("No uploaded rows match “")}{previewSearch}{tx("”. Clear or change the search to review another item.")}</td></tr>}
                       </tbody>
                     </table>
                   </div>
-                  {visiblePreviewRows.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground" aria-label="Preview table pagination"><span>Showing {pagedPreviewRows.startIndex + 1}–{pagedPreviewRows.endIndex} of {visiblePreviewRows.length} matching rows · Page {pagedPreviewRows.page} of {pagedPreviewRows.pageCount}</span><div className="flex gap-2"><Button type="button" size="sm" variant="outline" aria-label="Previous preview page" disabled={pagedPreviewRows.page <= 1} onClick={() => setPreviewPage((page) => Math.max(1, page - 1))}>Previous</Button><Button type="button" size="sm" variant="outline" aria-label="Next preview page" disabled={pagedPreviewRows.page >= pagedPreviewRows.pageCount} onClick={() => setPreviewPage((page) => Math.min(pagedPreviewRows.pageCount, page + 1))}>Next</Button></div></div>}
-                  {editingRow && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Editing row {editingRow.rowNumber}. Save the row to revalidate the complete upload before import.</p>}
+                  {visiblePreviewRows.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground" aria-label={tx("Preview table pagination")}><span>{tx("Showing")} {pagedPreviewRows.startIndex + 1}–{pagedPreviewRows.endIndex} {tx("of")} {visiblePreviewRows.length} {tx("matching rows · Page")} {pagedPreviewRows.page} {tx("of")} {pagedPreviewRows.pageCount}</span><div className="flex gap-2"><Button type="button" size="sm" variant="outline" aria-label={tx("Previous preview page")} disabled={pagedPreviewRows.page <= 1} onClick={() => setPreviewPage((page) => Math.max(1, page - 1))}>{tx("Previous")}</Button><Button type="button" size="sm" variant="outline" aria-label={tx("Next preview page")} disabled={pagedPreviewRows.page >= pagedPreviewRows.pageCount} onClick={() => setPreviewPage((page) => Math.min(pagedPreviewRows.pageCount, page + 1))}>{tx("Next")}</Button></div></div>}
+                  {editingRow && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">{tx("Editing row")} {editingRow.rowNumber}{tx(". Save the row to revalidate the complete upload before import.")}</p>}
                 </div>
                 {preview.rows.some((row) => row.errors.length) && (
                   <div className="max-h-32 space-y-1 overflow-auto text-xs text-destructive">
-                    {preview.rows.filter((row) => row.errors.length).map((row) => <p key={row.rowNumber}>Row {row.rowNumber}: {row.errors.join(" ")}</p>)}
+                    {preview.rows.filter((row) => row.errors.length).map((row) => <p key={row.rowNumber}>{tx("Row")} {row.rowNumber}: {row.errors.join(" ")}</p>)}
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={() => { setPreview(null); setPreviewPage(1); setEditingRow(null); setPendingEditedCsv(null); }}>Choose another file</Button>
+                  <Button type="button" variant="outline" onClick={() => { setPreview(null); setPreviewPage(1); setEditingRow(null); setPendingEditedCsv(null); }}>{tx("Choose another file")}</Button>
                   <Button type="button" disabled={hasBlockingErrors || hasUnreviewedEdits || commitMutation.isPending} onClick={() => commitMutation.mutate({ csv })}>
-                    {commitMutation.isPending ? "Importing reviewed connections…" : hasUnreviewedEdits ? "Save and revalidate the edited row" : "Import aliases & eligible distributors"}
+                    {commitMutation.isPending ? tx("Importing reviewed connections…") : hasUnreviewedEdits ? tx("Save and revalidate the edited row") : tx("Import aliases & eligible distributors")}
                   </Button>
                 </div>
               </>
             )}
           </div>
         )}
-        <Textarea className="min-h-24 font-mono text-xs" aria-label="Distributor connections CSV" placeholder="Paste a previously downloaded distributor connections CSV here, then choose Preview changes." value={csv} onChange={(event) => { setCsv(event.target.value); setFileName("Pasted CSV"); setPreview(null); setPreviewSearch(""); setPreviewPage(1); setEditingRow(null); setPendingEditedCsv(null); }} />
+        <Textarea className="min-h-24 font-mono text-xs" aria-label={tx("Distributor connections CSV")} placeholder={tx("Paste a previously downloaded distributor connections CSV here, then choose Preview changes.")} value={csv} onChange={(event) => { setCsv(event.target.value); setFileName("Pasted CSV"); setPreview(null); setPreviewSearch(""); setPreviewPage(1); setEditingRow(null); setPendingEditedCsv(null); }} />
       </CardContent>
     </Card>
   );

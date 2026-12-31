@@ -8,6 +8,8 @@ import {
   type OrderTimelineEntry,
   type OrderTimelineSource,
 } from "@/lib/orderTimeline";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function iconFor(action: string) {
   switch (action) {
@@ -43,23 +45,24 @@ export default function OrderActivityTimeline({
   events?: readonly OrderEventRecord[];
   loading?: boolean;
 }) {
+  const { tx } = useAdminCopy();
   const timeline = useMemo(() => buildOrderTimeline(order, events), [order, events]);
   const groups = useMemo(() => groupTimelineByDay(timeline), [timeline]);
 
   return (
     <section className="space-y-3 rounded-lg border p-4" data-testid="order-activity-timeline">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Activity</h3>
-        <p className="text-[11px] text-muted-foreground">Newest last. All times Central.</p>
+        <h3 className="text-sm font-semibold">{tx("Activity")}</h3>
+        <p className="text-[11px] text-muted-foreground">{tx("Newest last. All times Central.")}</p>
       </div>
 
       {loading && timeline.length === 0 && (
-        <p className="text-sm text-muted-foreground" data-testid="order-activity-loading">Loading activity…</p>
+        <p className="text-sm text-muted-foreground" data-testid="order-activity-loading">{tx("Loading activity…")}</p>
       )}
 
       {!loading && timeline.length === 0 && (
         <p className="text-sm text-muted-foreground" data-testid="order-activity-empty">
-          Nothing has happened on this order yet.
+          {tx("Nothing has happened on this order yet.")}
         </p>
       )}
 
@@ -84,10 +87,10 @@ export default function OrderActivityTimeline({
                         hour: "numeric",
                         minute: "2-digit",
                         hour12: true,
-                      })} CT</span>
+                      })} {tx("CT")}</span>
                       {entry.derived && (
                         <Badge variant="outline" className="ml-2 align-middle text-[10px]" data-testid="order-activity-derived">
-                          from the order record
+                          {tx("from the order record")}
                         </Badge>
                       )}
                     </span>
@@ -101,7 +104,7 @@ export default function OrderActivityTimeline({
 
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
         <Package className="h-3 w-3" />
-        Every action is logged with the person who did it. Resends appear as their own line.
+        {tx("Every action is logged with the person who did it. Resends appear as their own line.")}
       </p>
     </section>
   );

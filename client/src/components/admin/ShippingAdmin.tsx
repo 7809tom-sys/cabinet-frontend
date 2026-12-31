@@ -19,6 +19,8 @@ import { PelicanCatalogWeightCompare } from "@/components/shipping/ShippingQuote
 import { isValidZipPrefix, normalizeZipPrefix, parseZipPrefixes, serializeZipPrefixes } from "@/lib/shippingZipPrefixes";
 import { pagedRows } from "@/lib/vendorCatalogFilter";
 import { asArray, displayValue, finiteNumber, formatCents, formatFixed, formatTimestamp, joinList, textSnippet } from "@/lib/safeDisplay";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // Dollars <-> cents helpers (we edit dollars, store cents).
 const toDollars = (cents: unknown) => formatCents(cents);
@@ -46,6 +48,7 @@ const nullableNumber = (value: string) => {
 };
 
 function HardwareResourcesShippingProfile() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const profileQuery = trpc.hardware.adminGetShippingProfile.useQuery();
   const [form, setForm] = useState<HardwareProfileForm | null>(null);
@@ -76,27 +79,27 @@ function HardwareResourcesShippingProfile() {
     <Card id="hardware-resources-shipping-profile" className="border-sky-300/70">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2"><PackageSearch className="h-5 w-5 text-primary" /> Hardware Resources: one-package shipping profile</CardTitle>
-          <Badge variant={checkoutEnabled ? "default" : "secondary"}>{checkoutEnabled ? "Checkout enabled" : "Checkout disabled"}</Badge>
+          <CardTitle className="flex items-center gap-2"><PackageSearch className="h-5 w-5 text-primary" /> {tx("Hardware Resources: one-package shipping profile")}</CardTitle>
+          <Badge variant={checkoutEnabled ? "default" : "secondary"}>{checkoutEnabled ? tx("Checkout enabled") : tx("Checkout disabled")}</Badge>
         </div>
-        <p className="text-sm text-muted-foreground">Decorative hardware follows the existing non-cabinet product flow, but it has one consolidated package regardless of handle count. It never uses cabinet pallets or Pelican countertop settings. The shipment origin comes from the hardware vendor profile; enter one package’s dimensions and weight, stand-alone shipping charge, and source reference before enabling it.</p>
+        <p className="text-sm text-muted-foreground">{tx("Decorative hardware follows the existing non-cabinet product flow, but it has one consolidated package regardless of handle count. It never uses cabinet pallets or Pelican countertop settings. The shipment origin comes from the hardware vendor profile; enter one package’s dimensions and weight, stand-alone shipping charge, and source reference before enabling it.")}</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between rounded-lg border bg-muted/25 p-3">
-          <div><Label htmlFor="hardware-checkout-enabled" className="font-semibold">Enable Hardware Resources checkout</Label><p className="text-xs text-muted-foreground">Disabled keeps hardware browseable but prevents checkout and no rate is invented.</p></div>
+          <div><Label htmlFor="hardware-checkout-enabled" className="font-semibold">{tx("Enable Hardware Resources checkout")}</Label><p className="text-xs text-muted-foreground">{tx("Disabled keeps hardware browseable but prevents checkout and no rate is invented.")}</p></div>
           <Switch id="hardware-checkout-enabled" checked={form.enabled} onCheckedChange={(enabled) => set({ enabled })} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1"><Label>Vendor profile ZIP</Label><Input value={profileQuery.data?.vendorOriginZip ?? "Not configured"} readOnly disabled /><p className="text-xs text-muted-foreground">Edit the vendor’s shipping ZIP in its profile.</p></div>
-          <div className="space-y-1"><Label>Package length (in)</Label><Input inputMode="decimal" value={form.packageLengthIn} onChange={(event) => set({ packageLengthIn: event.target.value })} /></div>
-          <div className="space-y-1"><Label>Package width (in)</Label><Input inputMode="decimal" value={form.packageWidthIn} onChange={(event) => set({ packageWidthIn: event.target.value })} /></div>
-          <div className="space-y-1"><Label>Package height (in)</Label><Input inputMode="decimal" value={form.packageHeightIn} onChange={(event) => set({ packageHeightIn: event.target.value })} /></div>
-          <div className="space-y-1"><Label>Package weight (lb)</Label><Input inputMode="decimal" value={form.packageWeightLbs} onChange={(event) => set({ packageWeightLbs: event.target.value })} /></div>
-          <div className="space-y-1"><Label>Stand-alone shipping ($)</Label><Input inputMode="decimal" value={form.standaloneShipping} onChange={(event) => set({ standaloneShipping: event.target.value })} /></div>
-          <div className="space-y-1"><Label>Source reference</Label><Input value={form.sourceReference} onChange={(event) => set({ sourceReference: event.target.value })} placeholder="Rate sheet / approval date" /></div>
+          <div className="space-y-1"><Label>{tx("Vendor profile ZIP")}</Label><Input value={profileQuery.data?.vendorOriginZip ?? "Not configured"} readOnly disabled /><p className="text-xs text-muted-foreground">{tx("Edit the vendor’s shipping ZIP in its profile.")}</p></div>
+          <div className="space-y-1"><Label>{tx("Package length (in)")}</Label><Input inputMode="decimal" value={form.packageLengthIn} onChange={(event) => set({ packageLengthIn: event.target.value })} /></div>
+          <div className="space-y-1"><Label>{tx("Package width (in)")}</Label><Input inputMode="decimal" value={form.packageWidthIn} onChange={(event) => set({ packageWidthIn: event.target.value })} /></div>
+          <div className="space-y-1"><Label>{tx("Package height (in)")}</Label><Input inputMode="decimal" value={form.packageHeightIn} onChange={(event) => set({ packageHeightIn: event.target.value })} /></div>
+          <div className="space-y-1"><Label>{tx("Package weight (lb)")}</Label><Input inputMode="decimal" value={form.packageWeightLbs} onChange={(event) => set({ packageWeightLbs: event.target.value })} /></div>
+          <div className="space-y-1"><Label>{tx("Stand-alone shipping ($)")}</Label><Input inputMode="decimal" value={form.standaloneShipping} onChange={(event) => set({ standaloneShipping: event.target.value })} /></div>
+          <div className="space-y-1"><Label>{tx("Source reference")}</Label><Input value={form.sourceReference} onChange={(event) => set({ sourceReference: event.target.value })} placeholder={tx("Rate sheet / approval date")} /></div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
-          <span>Kitchen merchandise in the same order receives the approved free hardware shipping promotion. Hardware price is supplier list by default; an affiliate may add only its separate Hardware markup.</span>
+          <span>{tx("Kitchen merchandise in the same order receives the approved free hardware shipping promotion. Hardware price is supplier list by default; an affiliate may add only its separate Hardware markup.")}</span>
           <Button size="sm" type="button" onClick={() => save.mutate({
             enabled: form.enabled,
             packageLengthIn: nullableNumber(form.packageLengthIn),
@@ -105,7 +108,7 @@ function HardwareResourcesShippingProfile() {
             packageWeightLbs: nullableNumber(form.packageWeightLbs),
             standaloneShippingCents: form.standaloneShipping.trim() === "" ? null : toCents(form.standaloneShipping),
             sourceReference: form.sourceReference.trim() || null,
-          })} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save hardware profile"}</Button>
+          })} disabled={save.isPending}>{save.isPending ? tx("Saving…") : tx("Save hardware profile")}</Button>
         </div>
       </CardContent>
     </Card>
@@ -167,6 +170,7 @@ interface SettingsForm {
 }
 
 export default function ShippingAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error, refetch } = trpc.freight.adminGet.useQuery();
 
@@ -251,14 +255,14 @@ export default function ShippingAdmin() {
     onSuccess: () => {
       utils.freight.adminGet.invalidate();
       setApiKeyInput("");
-      toast.success("Shipping settings saved");
+      toast.success(tx("Shipping settings saved"));
     },
     onError: (e) => toast.error(e.message),
   });
   const saveZones = trpc.freight.adminSaveZones.useMutation({
     onSuccess: () => {
       utils.freight.adminGet.invalidate();
-      toast.success("Freight zones saved");
+      toast.success(tx("Freight zones saved"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -267,7 +271,7 @@ export default function ShippingAdmin() {
       setHasWwexClientSecret(result.hasWwexClientSecret);
       setForm((current) => current ? { ...current, wwexClientId: result.wwexClientId, wwexClientSecret: "" } : current);
       utils.freight.adminGet.invalidate();
-      toast.success("WWEX Client ID and Client Secret saved securely. The secret box clears by design.");
+      toast.success(tx("WWEX Client ID and Client Secret saved securely. The secret box clears by design."));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -282,7 +286,7 @@ export default function ShippingAdmin() {
         upsClientSecret: "",
       } : current);
       utils.freight.adminGet.invalidate();
-      toast.success("UPS Client ID, Client Secret, and linked account number saved.");
+      toast.success(tx("UPS Client ID, Client Secret, and linked account number saved."));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -296,8 +300,8 @@ export default function ShippingAdmin() {
   if (error) {
     return (
       <div className="text-center py-12 space-y-3">
-        <p className="text-destructive">Couldn't load shipping settings: {error.message}</p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
+        <p className="text-destructive">{tx("Couldn't load shipping settings:")} {error.message}</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>{tx("Retry")}</Button>
       </div>
     );
   }
@@ -382,12 +386,12 @@ export default function ShippingAdmin() {
     const rawDraft = zipDrafts[index] ?? "";
     const zip = normalizeZipPrefix(rawDraft);
     if (!isValidZipPrefix(zip)) {
-      toast.error("Enter a ZIP code or ZIP prefix using 1 to 5 digits.");
+      toast.error(tx("Enter a ZIP code or ZIP prefix using 1 to 5 digits."));
       return;
     }
     const currentZips = parseZipPrefixes(zones[index]?.zipPrefixes ?? "");
     if (currentZips.includes(zip)) {
-      toast.error(`${zip} is already in this zone.`);
+      toast.error(tx("{0} is already in this zone.", { "0": zip }));
       return;
     }
     const nextZones = zones.map((zone, zoneIndex) => (
@@ -413,7 +417,7 @@ export default function ShippingAdmin() {
     const wwexClientId = form.wwexClientId.trim();
     const wwexClientSecret = form.wwexClientSecret.trim();
     if (!wwexClientId || !wwexClientSecret) {
-      toast.error("Enter both the WWEX Client ID and Client Secret before saving.");
+      toast.error(tx("Enter both the WWEX Client ID and Client Secret before saving."));
       return;
     }
     saveWwexCredentials.mutate({ wwexClientId, wwexClientSecret });
@@ -425,7 +429,7 @@ export default function ShippingAdmin() {
     const upsClientSecret = form.upsClientSecret.trim();
     const upsAccountNumber = form.upsAccountNumber.trim().toUpperCase();
     if (!upsClientId || !upsClientSecret || !upsAccountNumber) {
-      toast.error("Enter the UPS Client ID, Client Secret, and linked account number before saving.");
+      toast.error(tx("Enter the UPS Client ID, Client Secret, and linked account number before saving."));
       return;
     }
     saveUpsCredentials.mutate({ upsClientId, upsClientSecret, upsAccountNumber, upsEnvironment: form.upsEnvironment });
@@ -441,41 +445,39 @@ export default function ShippingAdmin() {
       <Card id="shipping-live-provider">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Plug className="h-5 w-5 text-primary" /> Shipping Mode
+            <Plug className="h-5 w-5 text-primary" /> {tx("Shipping Mode")}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Choose how shipping is priced. <strong>Live quote</strong> calls a carrier API for a real
-            parcel or LTL rate (no estimates). EasyPost evaluates verified cartons for UPS, FedEx, and USPS before using LTL pallets. Until a key is connected, the storefront shows
-            "shipping quoted on your order" rather than a guessed amount.
+            {tx("Choose how shipping is priced.")} <strong>{tx("Live quote")}</strong> {tx("calls a carrier API for a real\n            parcel or LTL rate (no estimates). EasyPost evaluates verified cartons for UPS, FedEx, and USPS before using LTL pallets. Until a key is connected, the storefront shows\n            \"shipping quoted on your order\" rather than a guessed amount.")}
           </p>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label>Quote mode</Label>
+              <Label>{tx("Quote mode")}</Label>
               <Select value={form.quoteMode} onValueChange={(v) => set({ quoteMode: v as "estimator" | "live" })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="live">Live carrier quote (recommended)</SelectItem>
-                  <SelectItem value="estimator">In-house estimator (legacy)</SelectItem>
+                  <SelectItem value="live">{tx("Live carrier quote (recommended)")}</SelectItem>
+                  <SelectItem value="estimator">{tx("In-house estimator (legacy)")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Live provider</Label>
+              <Label>{tx("Live provider")}</Label>
               <Select
                 value={form.liveProvider}
                 onValueChange={(v) => set({ liveProvider: v as SettingsForm["liveProvider"] })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ups">UPS Rating API (direct parcel)</SelectItem>
-                  <SelectItem value="easypost">EasyPost (UPS/FedEx/USPS parcel + LTL)</SelectItem>
-                  <SelectItem value="freightquote">Freightquote by C.H. Robinson</SelectItem>
-                  <SelectItem value="globaltranz">GlobalTranz</SelectItem>
-                  <SelectItem value="worldwideexpress">Worldwide Express (WWEX)</SelectItem>
-                  <SelectItem value="shippo">Shippo</SelectItem>
-                  <SelectItem value="estimator">None (estimator only)</SelectItem>
+                  <SelectItem value="ups">{tx("UPS Rating API (direct parcel)")}</SelectItem>
+                  <SelectItem value="easypost">{tx("EasyPost (UPS/FedEx/USPS parcel + LTL)")}</SelectItem>
+                  <SelectItem value="freightquote">{tx("Freightquote by C.H. Robinson")}</SelectItem>
+                  <SelectItem value="globaltranz">{tx("GlobalTranz")}</SelectItem>
+                  <SelectItem value="worldwideexpress">{tx("Worldwide Express (WWEX)")}</SelectItem>
+                  <SelectItem value="shippo">{tx("Shippo")}</SelectItem>
+                  <SelectItem value="estimator">{tx("None (estimator only)")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -483,71 +485,70 @@ export default function ShippingAdmin() {
 
           <div className="space-y-1.5">
             <Label className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-primary" /> Carrier API key
+              <ShieldCheck className="h-4 w-4 text-primary" /> {tx("Carrier API key")}
               {hasKey && (
-                <span className="text-xs font-normal text-emerald-600">• key on file</span>
+                <span className="text-xs font-normal text-emerald-600">{tx("• key on file")}</span>
               )}
             </Label>
             <Input
               type="password"
               value={apiKeyInput}
               onChange={(e) => setApiKeyInput(e.target.value)}
-              placeholder={hasKey ? "•••••••• (leave blank to keep current key)" : "Paste your EasyPost API key (EZTK… test or EZAK… live)"}
+              placeholder={hasKey ? tx("•••••••• (leave blank to keep current key)") : tx("Paste your EasyPost API key (EZTK… test or EZAK… live)")}
               autoComplete="off"
             />
             <p className="text-xs text-muted-foreground">
-              Stored securely server-side and never displayed back. Use your <strong>test key</strong>{" "}
-              first to verify, then switch to the live key. Parcel rates use only verified carton dimensions and packaged weight; missing or oversized cartons remain on the LTL path.
+              {tx("Stored securely server-side and never displayed back. Use your")} <strong>{tx("test key")}</strong>{" "}
+              {tx("first to verify, then switch to the live key. Parcel rates use only verified carton dimensions and packaged weight; missing or oversized cartons remain on the LTL path.")}
             </p>
           </div>
 
           {liveMode && form.liveProvider === "easypost" && !hasKey && apiKeyInput.trim().length === 0 && (
             <p className="text-sm text-amber-600">
-              Live mode is on but no API key is connected yet — the storefront will show
-              "shipping quoted on your order" until you save a key.
+              {tx("Live mode is on but no API key is connected yet — the storefront will show\n              \"shipping quoted on your order\" until you save a key.")}
             </p>
           )}
 
           {/* ── Direct UPS Rating API credentials ─────────────────────────── */}
           {liveMode && form.liveProvider === "ups" && (
             <div id="ups-direct-settings" className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">UPS Rating API — Direct Parcel Credentials</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("UPS Rating API — Direct Parcel Credentials")}</p>
               <p className="rounded-md border border-sky-300 bg-sky-50 p-3 text-xs text-sky-950 dark:bg-sky-950/30 dark:text-sky-100">
-                <strong>Exact-carton rule:</strong> Direct UPS is used only when every item has verified packaged length, width, height, and weight and fits the UPS parcel screen. Larger, mixed, or incomplete-carton orders remain visibly unavailable for this provider rather than being converted to an estimate or a made-up UPS package.
+                <strong>{tx("Exact-carton rule:")}</strong> {tx("Direct UPS is used only when every item has verified packaged length, width, height, and weight and fits the UPS parcel screen. Larger, mixed, or incomplete-carton orders remain visibly unavailable for this provider rather than being converted to an estimate or a made-up UPS package.")}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">UPS Developer Client ID</Label>
-                  <Input name="ups-client-id" value={form.upsClientId} onChange={(e) => set({ upsClientId: e.target.value })} placeholder="Client ID from developer.ups.com" autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
+                  <Label className="text-xs">{tx("UPS Developer Client ID")}</Label>
+                  <Input name="ups-client-id" value={form.upsClientId} onChange={(e) => set({ upsClientId: e.target.value })} placeholder={tx("Client ID from developer.ups.com")} autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">UPS Developer Client Secret</Label>
-                  <Input name="ups-client-secret" type="password" value={form.upsClientSecret} onChange={(e) => set({ upsClientSecret: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSaveUpsCredentials(); } }} placeholder="Enter a replacement secret" autoComplete="new-password" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
+                  <Label className="text-xs">{tx("UPS Developer Client Secret")}</Label>
+                  <Input name="ups-client-secret" type="password" value={form.upsClientSecret} onChange={(e) => set({ upsClientSecret: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSaveUpsCredentials(); } }} placeholder={tx("Enter a replacement secret")} autoComplete="new-password" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Linked UPS account number</Label>
-                  <Input name="ups-account-number" value={form.upsAccountNumber} onChange={(e) => set({ upsAccountNumber: e.target.value.toUpperCase() })} placeholder="e.g. 22V1B8" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+                  <Label className="text-xs">{tx("Linked UPS account number")}</Label>
+                  <Input name="ups-account-number" value={form.upsAccountNumber} onChange={(e) => set({ upsAccountNumber: e.target.value.toUpperCase() })} placeholder={tx("e.g. 22V1B8")} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Environment</Label>
+                  <Label className="text-xs">{tx("Environment")}</Label>
                   <Select value={form.upsEnvironment} onValueChange={(v) => set({ upsEnvironment: v as "sandbox" | "production" })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sandbox">UPS CIE sandbox (test)</SelectItem>
-                      <SelectItem value="production">UPS production (live rates)</SelectItem>
+                      <SelectItem value="sandbox">{tx("UPS CIE sandbox (test)")}</SelectItem>
+                      <SelectItem value="production">{tx("UPS production (live rates)")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="md:col-span-2 flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs font-medium text-foreground">Save the UPS Client ID, Client Secret, account number, and environment together.</p>
+                  <p className="text-xs font-medium text-foreground">{tx("Save the UPS Client ID, Client Secret, account number, and environment together.")}</p>
                   <Button type="button" size="sm" className="shrink-0" onClick={handleSaveUpsCredentials} disabled={saveUpsCredentials.isPending}>
-                    {saveUpsCredentials.isPending ? "Saving UPS credentials…" : "Save UPS credentials"}
+                    {saveUpsCredentials.isPending ? tx("Saving UPS credentials…") : tx("Save UPS credentials")}
                   </Button>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Create or select the <strong>Rating</strong> API product at <a href="https://developer.ups.com" target="_blank" rel="noopener noreferrer" className="underline">developer.ups.com</a>, then save its Client ID and Client Secret here. The secret is write-only and is never displayed again. A rate lookup creates no label, pickup, shipment, payment, or UPS account change.
-                {hasUpsClientSecret ? " A UPS Client Secret is already on file; enter a replacement above to change it." : " No UPS Client Secret is saved yet."}
+                {tx("Create or select the")} <strong>{tx("Rating")}</strong> {tx("API product at")} <a href="https://developer.ups.com" target="_blank" rel="noopener noreferrer" className="underline">developer.ups.com</a>{tx(", then save its Client ID and Client Secret here. The secret is write-only and is never displayed again. A rate lookup creates no label, pickup, shipment, payment, or UPS account change.")}
+                {hasUpsClientSecret ? tx(" A UPS Client Secret is already on file; enter a replacement above to change it.") : tx(" No UPS Client Secret is saved yet.")}
               </p>
             </div>
           )}
@@ -555,93 +556,93 @@ export default function ShippingAdmin() {
           {/* ── Freightquote (C.H. Robinson) credentials ─────────────────── */}
           {liveMode && form.liveProvider === "freightquote" && (
             <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Freightquote by C.H. Robinson — OAuth2 Credentials</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("Freightquote by C.H. Robinson — OAuth2 Credentials")}</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Client ID</Label>
-                  <Input value={form.fqClientId} onChange={(e) => set({ fqClientId: e.target.value })} placeholder="Client ID from Navisphere portal" autoComplete="off" />
+                  <Label className="text-xs">{tx("Client ID")}</Label>
+                  <Input value={form.fqClientId} onChange={(e) => set({ fqClientId: e.target.value })} placeholder={tx("Client ID from Navisphere portal")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Client Secret</Label>
-                  <Input type="password" value={form.fqClientSecret} onChange={(e) => set({ fqClientSecret: e.target.value })} placeholder="•••••••• (leave blank to keep current)" autoComplete="off" />
+                  <Label className="text-xs">{tx("Client Secret")}</Label>
+                  <Input type="password" value={form.fqClientSecret} onChange={(e) => set({ fqClientSecret: e.target.value })} placeholder={tx("•••••••• (leave blank to keep current)")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Account Number</Label>
-                  <Input value={form.fqAccountNumber} onChange={(e) => set({ fqAccountNumber: e.target.value })} placeholder="C.H. Robinson account number" autoComplete="off" />
+                  <Label className="text-xs">{tx("Account Number")}</Label>
+                  <Input value={form.fqAccountNumber} onChange={(e) => set({ fqAccountNumber: e.target.value })} placeholder={tx("C.H. Robinson account number")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Environment</Label>
+                  <Label className="text-xs">{tx("Environment")}</Label>
                   <Select value={form.fqEnvironment} onValueChange={(v) => set({ fqEnvironment: v as "sandbox" | "production" })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sandbox">Sandbox (test)</SelectItem>
-                      <SelectItem value="production">Production (live)</SelectItem>
+                      <SelectItem value="sandbox">{tx("Sandbox (test)")}</SelectItem>
+                      <SelectItem value="production">{tx("Production (live)")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">Get credentials at <a href="https://developer.chrobinson.com" target="_blank" rel="noopener noreferrer" className="underline">developer.chrobinson.com</a>. Requires an active C.H. Robinson shipper account.</p>
+              <p className="text-xs text-muted-foreground">{tx("Get credentials at")} <a href="https://developer.chrobinson.com" target="_blank" rel="noopener noreferrer" className="underline">developer.chrobinson.com</a>{tx(". Requires an active C.H. Robinson shipper account.")}</p>
             </div>
           )}
 
           {/* ── GlobalTranz credentials ───────────────────────────────────── */}
           {liveMode && form.liveProvider === "globaltranz" && (
             <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">GlobalTranz — API Key + Basic Auth</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("GlobalTranz — API Key + Basic Auth")}</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">API / Security Key</Label>
-                  <Input type="password" value={form.gtzApiKey} onChange={(e) => set({ gtzApiKey: e.target.value })} placeholder="•••••••• (leave blank to keep current)" autoComplete="off" />
+                  <Label className="text-xs">{tx("API / Security Key")}</Label>
+                  <Input type="password" value={form.gtzApiKey} onChange={(e) => set({ gtzApiKey: e.target.value })} placeholder={tx("•••••••• (leave blank to keep current)")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Account Number</Label>
-                  <Input value={form.gtzAccountNumber} onChange={(e) => set({ gtzAccountNumber: e.target.value })} placeholder="GTZconnect customer ID" autoComplete="off" />
+                  <Label className="text-xs">{tx("Account Number")}</Label>
+                  <Input value={form.gtzAccountNumber} onChange={(e) => set({ gtzAccountNumber: e.target.value })} placeholder={tx("GTZconnect customer ID")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Username</Label>
-                  <Input value={form.gtzUsername} onChange={(e) => set({ gtzUsername: e.target.value })} placeholder="GTZconnect username" autoComplete="off" />
+                  <Label className="text-xs">{tx("Username")}</Label>
+                  <Input value={form.gtzUsername} onChange={(e) => set({ gtzUsername: e.target.value })} placeholder={tx("GTZconnect username")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Password</Label>
-                  <Input type="password" value={form.gtzPassword} onChange={(e) => set({ gtzPassword: e.target.value })} placeholder="•••••••• (leave blank to keep current)" autoComplete="off" />
+                  <Label className="text-xs">{tx("Password")}</Label>
+                  <Input type="password" value={form.gtzPassword} onChange={(e) => set({ gtzPassword: e.target.value })} placeholder={tx("•••••••• (leave blank to keep current)")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Environment</Label>
+                  <Label className="text-xs">{tx("Environment")}</Label>
                   <Select value={form.gtzEnvironment} onValueChange={(v) => set({ gtzEnvironment: v as "sandbox" | "production" })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sandbox">Sandbox (test)</SelectItem>
-                      <SelectItem value="production">Production (live)</SelectItem>
+                      <SelectItem value="sandbox">{tx("Sandbox (test)")}</SelectItem>
+                      <SelectItem value="production">{tx("Production (live)")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">Contact GlobalTranz at <a href="mailto:apisupport@globaltranz.com" className="underline">apisupport@globaltranz.com</a> to obtain API credentials.</p>
+              <p className="text-xs text-muted-foreground">{tx("Contact GlobalTranz at")} <a href="mailto:apisupport@globaltranz.com" className="underline">{tx("apisupport@globaltranz.com")}</a> {tx("to obtain API credentials.")}</p>
             </div>
           )}
 
           {/* ── Worldwide Express credentials ─────────────────────────────── */}
           {liveMode && form.liveProvider === "worldwideexpress" && (
             <div id="worldwide-express-settings" className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Worldwide Express (WWEX) — OAuth2 Credentials</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("Worldwide Express (WWEX) — OAuth2 Credentials")}</p>
               <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
-                <strong>Parcel program:</strong> SpeedShip supports WWEX/UPS parcel services, but these saved fields currently authorize the verified LTL shopFlow route only. Do not point carton parcels at the LTL rate URL. Enable WWEX parcel rating only after your WWEX representative supplies the account-authorized parcel endpoint, request/response schema, and the correct sandbox or production scope.
+                <strong>{tx("Parcel program:")}</strong> {tx("SpeedShip supports WWEX/UPS parcel services, but these saved fields currently authorize the verified LTL shopFlow route only. Do not point carton parcels at the LTL rate URL. Enable WWEX parcel rating only after your WWEX representative supplies the account-authorized parcel endpoint, request/response schema, and the correct sandbox or production scope.")}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Client ID</Label>
-                  <Input name="wwex-client-id" value={form.wwexClientId} onChange={(e) => set({ wwexClientId: e.target.value })} placeholder="WWEX Client ID" autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
+                  <Label className="text-xs">{tx("Client ID")}</Label>
+                  <Input name="wwex-client-id" value={form.wwexClientId} onChange={(e) => set({ wwexClientId: e.target.value })} placeholder={tx("WWEX Client ID")} autoComplete="off" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Client Secret</Label>
-                  <Input name="wwex-client-secret" type="password" value={form.wwexClientSecret} onChange={(e) => set({ wwexClientSecret: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSaveWwexCredentials(); } }} placeholder="Enter a replacement secret" autoComplete="new-password" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
+                  <Label className="text-xs">{tx("Client Secret")}</Label>
+                  <Input name="wwex-client-secret" type="password" value={form.wwexClientSecret} onChange={(e) => set({ wwexClientSecret: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSaveWwexCredentials(); } }} placeholder={tx("Enter a replacement secret")} autoComplete="new-password" autoCapitalize="none" spellCheck={false} data-lpignore="true" data-1p-ignore="true" />
                 </div>
                 <div className="md:col-span-2 flex flex-col gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs font-medium text-foreground">
-                    Save these two fields together before editing any optional WWEX settings.
+                    {tx("Save these two fields together before editing any optional WWEX settings.")}
                   </p>
                   <Button type="button" size="sm" className="shrink-0" onClick={handleSaveWwexCredentials} disabled={saveWwexCredentials.isPending}>
-                    {saveWwexCredentials.isPending ? "Saving credentials…" : "Save Client ID + Secret"}
+                    {saveWwexCredentials.isPending ? tx("Saving credentials…") : tx("Save Client ID + Secret")}
                   </Button>
                 </div>
                 <div
@@ -653,36 +654,36 @@ export default function ShippingAdmin() {
                 >
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   {hasWwexClientSecret && form.wwexClientId.trim() ? (
-                    <span><strong>Securely saved:</strong> the WWEX Client ID and Client Secret are on file. The Client Secret input remains blank after saving or reloading because it is write-only; a blank secret box does <strong>not</strong> mean the secret was removed.</span>
+                    <span><strong>{tx("Securely saved:")}</strong> {tx("the WWEX Client ID and Client Secret are on file. The Client Secret input remains blank after saving or reloading because it is write-only; a blank secret box does")} <strong>{tx("not")}</strong> {tx("mean the secret was removed.")}</span>
                   ) : (
-                    <span><strong>Credentials need saving:</strong> enter both the WWEX Client ID and Client Secret, then use <strong>Save Client ID + Secret</strong>. The main Shipping save button does not save this protected pair.</span>
+                    <span><strong>{tx("Credentials need saving:")}</strong> {tx("enter both the WWEX Client ID and Client Secret, then use")} <strong>{tx("Save Client ID + Secret")}</strong>{tx(". The main Shipping save button does not save this protected pair.")}</span>
                   )}
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Account Number</Label>
-                  <Input value={form.wwexAccountNumber} onChange={(e) => set({ wwexAccountNumber: e.target.value })} placeholder="WWEX account number" autoComplete="off" />
+                  <Label className="text-xs">{tx("Account Number")}</Label>
+                  <Input value={form.wwexAccountNumber} onChange={(e) => set({ wwexAccountNumber: e.target.value })} placeholder={tx("WWEX account number")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Username (legacy)</Label>
-                  <Input value={form.wwexUsername} onChange={(e) => set({ wwexUsername: e.target.value })} placeholder="SpeedShip username (optional)" autoComplete="off" />
+                  <Label className="text-xs">{tx("Username (legacy)")}</Label>
+                  <Input value={form.wwexUsername} onChange={(e) => set({ wwexUsername: e.target.value })} placeholder={tx("SpeedShip username (optional)")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Password (legacy)</Label>
-                  <Input type="password" value={form.wwexPassword} onChange={(e) => set({ wwexPassword: e.target.value })} placeholder="•••••••• (leave blank to keep current)" autoComplete="off" />
+                  <Label className="text-xs">{tx("Password (legacy)")}</Label>
+                  <Input type="password" value={form.wwexPassword} onChange={(e) => set({ wwexPassword: e.target.value })} placeholder={tx("•••••••• (leave blank to keep current)")} autoComplete="off" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Environment</Label>
+                  <Label className="text-xs">{tx("Environment")}</Label>
                   <Select value={form.wwexEnvironment} onValueChange={(v) => set({ wwexEnvironment: v as "sandbox" | "production" })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="sandbox">Sandbox (test)</SelectItem>
-                      <SelectItem value="production">Production (live)</SelectItem>
+                      <SelectItem value="sandbox">{tx("Sandbox (test)")}</SelectItem>
+                      <SelectItem value="production">{tx("Production (live)")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1 md:col-span-2">
                   <Label className="text-xs">
-                    {form.wwexEnvironment === "sandbox" ? "Sandbox" : "Production"} OAuth token URL
+                    {form.wwexEnvironment === "sandbox" ? tx("Sandbox") : tx("Production")} {tx("OAuth token URL")}
                   </Label>
                   <Input
                     inputMode="url"
@@ -690,13 +691,13 @@ export default function ShippingAdmin() {
                     onChange={(e) => set(form.wwexEnvironment === "sandbox"
                       ? { wwexSandboxTokenUrl: e.target.value }
                       : { wwexProductionTokenUrl: e.target.value })}
-                    placeholder="Verified HTTPS token URL from your WWEX representative"
+                    placeholder={tx("Verified HTTPS token URL from your WWEX representative")}
                     autoComplete="off"
                   />
                 </div>
                 <div className="space-y-1 md:col-span-2">
                   <Label className="text-xs">
-                    {form.wwexEnvironment === "sandbox" ? "Sandbox" : "Production"} rate URL
+                    {form.wwexEnvironment === "sandbox" ? tx("Sandbox") : tx("Production")} {tx("rate URL")}
                   </Label>
                   <Input
                     inputMode="url"
@@ -704,7 +705,7 @@ export default function ShippingAdmin() {
                     onChange={(e) => set(form.wwexEnvironment === "sandbox"
                       ? { wwexSandboxRateUrl: e.target.value }
                       : { wwexProductionRateUrl: e.target.value })}
-                    placeholder="Verified HTTPS rate URL from your WWEX representative"
+                    placeholder={tx("Verified HTTPS rate URL from your WWEX representative")}
                     autoComplete="off"
                   />
                 </div>
@@ -712,12 +713,12 @@ export default function ShippingAdmin() {
               <div className="rounded-md border border-border bg-background p-3">
                 <p className="text-xs text-muted-foreground">
                   {hasWwexClientSecret
-                    ? "A WWEX Client Secret is on file. Enter a replacement above, then save both client credentials together."
-                    : "Enter both client credentials, then save them here before moving on."}
-                  {" "}After saving, the secret field clears by design; it does not restore or display a prior secret.
+                    ? tx("A WWEX Client Secret is on file. Enter a replacement above, then save both client credentials together.")
+                    : tx("Enter both client credentials, then save them here before moving on.")}
+                  {" "}{tx("After saving, the secret field clears by design; it does not restore or display a prior secret.")}
                 </p>
               </div>
-              <p className="text-xs text-muted-foreground">Contact your WWEX account representative for the environment-specific token and rate URLs. The app will not send credentials to guessed or non-HTTPS hosts.</p>
+              <p className="text-xs text-muted-foreground">{tx("Contact your WWEX account representative for the environment-specific token and rate URLs. The app will not send credentials to guessed or non-HTTPS hosts.")}</p>
             </div>
           )}
         </CardContent>
@@ -727,61 +728,61 @@ export default function ShippingAdmin() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Truck className="h-5 w-5 text-primary" /> Freight Basis
+            <Truck className="h-5 w-5 text-primary" /> {tx("Freight Basis")}
           </CardTitle>
           <p className="text-sm text-muted-foreground">
-            Cabinets ship flat-pack (RTA) on freight pallets. Live quotes use each order's
-            <strong> packaged weight, cube, and longest package dimension</strong>. Trim rides on the same complete-kitchen shipment without creating a separate pallet; the reported pallet length still covers every loaded item.
+            {tx("Cabinets ship flat-pack (RTA) on freight pallets. Live quotes use each order's")}
+            <strong> {tx("packaged weight, cube, and longest package dimension")}</strong>{tx(". Trim rides on the same complete-kitchen shipment without creating a separate pallet; the reported pallet length still covers every loaded item.")}
           </p>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <Label>Origin ZIP (ship-from)</Label>
+              <Label>{tx("Origin ZIP (ship-from)")}</Label>
               <Input value={form.originZip} onChange={(e) => set({ originZip: e.target.value })} placeholder="30303" />
             </div>
             <div className="space-y-1.5">
-              <Label>Freight class</Label>
+              <Label>{tx("Freight class")}</Label>
               <Input value={form.freightClass} onChange={(e) => set({ freightClass: e.target.value })} placeholder="175" />
             </div>
             <div className="space-y-1.5">
-              <Label>Operations freight markup %</Label>
+              <Label>{tx("Operations freight markup %")}</Label>
               <Input value={form.markupPct} onChange={(e) => set({ markupPct: e.target.value })} placeholder="15" />
               <p className="text-xs text-muted-foreground">
-                Applied after the live Plan A carrier rate or an approved style Plan B fee. Delivery accessorials remain itemized.
+                {tx("Applied after the live Plan A carrier rate or an approved style Plan B fee. Delivery accessorials remain itemized.")}
               </p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-sm font-semibold">Pallet definitions</Label>
+            <Label className="text-sm font-semibold">{tx("Pallet definitions")}</Label>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <Label>Standard length (in)</Label>
+                <Label>{tx("Standard length (in)")}</Label>
                 <Input value={form.standardPalletLengthIn} onChange={(e) => set({ standardPalletLengthIn: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Long-item length (in)</Label>
+                <Label>{tx("Long-item length (in)")}</Label>
                 <Input value={form.palletLengthIn} onChange={(e) => set({ palletLengthIn: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Width (in)</Label>
+                <Label>{tx("Width (in)")}</Label>
                 <Input value={form.palletWidthIn} onChange={(e) => set({ palletWidthIn: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Height (in)</Label>
+                <Label>{tx("Height (in)")}</Label>
                 <Input value={form.palletHeightIn} onChange={(e) => set({ palletHeightIn: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Max weight / pallet (lbs)</Label>
+                <Label>{tx("Max weight / pallet (lbs)")}</Label>
                 <Input value={form.palletMaxWeightLbs} onChange={(e) => set({ palletMaxWeightLbs: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Max cube / pallet (cu ft)</Label>
+                <Label>{tx("Max cube / pallet (cu ft)")}</Label>
                 <Input value={form.palletMaxCubicFt} onChange={(e) => set({ palletMaxCubicFt: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Pallet tare (lbs)</Label>
+                <Label>{tx("Pallet tare (lbs)")}</Label>
                 <Input value={form.palletTareLbs} onChange={(e) => set({ palletTareLbs: e.target.value })} />
               </div>
             </div>
@@ -789,21 +790,21 @@ export default function ShippingAdmin() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <Label>Default cabinet packaged weight (lbs)</Label>
+              <Label>{tx("Default cabinet packaged weight (lbs)")}</Label>
               <Input value={form.defaultCabinetWeightLbs} onChange={(e) => set({ defaultCabinetWeightLbs: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label>Default cabinet packaged cube (cu ft)</Label>
+              <Label>{tx("Default cabinet packaged cube (cu ft)")}</Label>
               <Input value={form.defaultCabinetCubicFt} onChange={(e) => set({ defaultCabinetCubicFt: e.target.value })} />
             </div>
             <div className="space-y-1.5">
-              <Label>Free freight over ($, 0 = off)</Label>
+              <Label>{tx("Free freight over ($, 0 = off)")}</Label>
               <Input value={form.freeFreightThreshold} onChange={(e) => set({ freeFreightThreshold: e.target.value })} />
             </div>
           </div>
 
           <Button onClick={handleSaveSettings} disabled={saveSettings.isPending}>
-            {saveSettings.isPending ? "Saving…" : "Save shipping settings"}
+            {saveSettings.isPending ? tx("Saving…") : tx("Save shipping settings")}
           </Button>
         </CardContent>
       </Card>
@@ -815,10 +816,9 @@ export default function ShippingAdmin() {
       {/* ── Legacy estimator zones (only relevant in estimator mode) ──── */}
       <Card className={liveMode ? "opacity-70" : ""}>
         <CardHeader>
-          <CardTitle>Estimator Zones (legacy)</CardTitle>
+          <CardTitle>{tx("Estimator Zones (legacy)")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Only used when Quote mode is set to <strong>In-house estimator</strong>. Match a
-            destination by leading ZIP digits (comma-separated; longest match wins).
+            {tx("Only used when Quote mode is set to")} <strong>{tx("In-house estimator")}</strong>{tx(". Match a\n            destination by leading ZIP digits (comma-separated; longest match wins).")}
           </p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -826,9 +826,9 @@ export default function ShippingAdmin() {
           <Table className="min-w-[700px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Zone name</TableHead>
-                <TableHead>ZIP prefixes</TableHead>
-                <TableHead className="w-32">Rate ($)</TableHead>
+                <TableHead>{tx("Zone name")}</TableHead>
+                <TableHead>{tx("ZIP prefixes")}</TableHead>
+                <TableHead className="w-32">{tx("Rate ($)")}</TableHead>
                 <TableHead className="w-12"></TableHead>
               </TableRow>
             </TableHeader>
@@ -844,11 +844,11 @@ export default function ShippingAdmin() {
                         {parseZipPrefixes(z.zipPrefixes).length > 0 ? parseZipPrefixes(z.zipPrefixes).map((zip) => (
                           <span key={zip} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-mono text-xs text-primary">
                             {zip}
-                            <button type="button" className="rounded-full p-0.5 hover:bg-primary/15" onClick={() => removeZipFromZone(i, zip)} aria-label={`Remove ZIP code ${zip}`}>
+                            <button type="button" className="rounded-full p-0.5 hover:bg-primary/15" onClick={() => removeZipFromZone(i, zip)} aria-label={tx("Remove ZIP code {0}", { "0": zip })}>
                               <X className="h-3 w-3" />
                             </button>
                           </span>
-                        )) : <span className="text-xs text-muted-foreground">No ZIP codes added</span>}
+                        )) : <span className="text-xs text-muted-foreground">{tx("No ZIP codes added")}</span>}
                       </div>
                       <div className="flex gap-2">
                         <Input
@@ -858,11 +858,11 @@ export default function ShippingAdmin() {
                           inputMode="numeric"
                           autoComplete="postal-code"
                           maxLength={5}
-                          aria-label={`Add ZIP code to ${z.zoneName || "freight zone"}`}
-                          placeholder="Add ZIP code"
+                          aria-label={tx("Add ZIP code to {0}", { "0": z.zoneName || "freight zone" })}
+                          placeholder={tx("Add ZIP code")}
                         />
                         <Button type="button" variant="outline" size="sm" className="shrink-0 bg-background" onClick={() => addZipToZone(i)}>
-                          <Plus className="mr-1 h-4 w-4" /> Add ZIP
+                          <Plus className="mr-1 h-4 w-4" /> {tx("Add ZIP")}
                         </Button>
                       </div>
                     </div>
@@ -883,13 +883,13 @@ export default function ShippingAdmin() {
             </TableBody>
           </Table>
           </div>
-          <p className="text-xs text-muted-foreground">Add one ZIP code at a time. Each successful Add ZIP or remove action saves immediately. Shorter entries remain supported as leading ZIP prefixes; the most specific matching entry still wins.</p>
+          <p className="text-xs text-muted-foreground">{tx("Add one ZIP code at a time. Each successful Add ZIP or remove action saves immediately. Shorter entries remain supported as leading ZIP prefixes; the most specific matching entry still wins.")}</p>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" className="bg-background" onClick={() => setZones([...zones, { zoneName: "", zipPrefixes: "", rateDollars: "0.00" }])}>
-              <Plus className="h-4 w-4 mr-1" /> Add zone
+              <Plus className="h-4 w-4 mr-1" /> {tx("Add zone")}
             </Button>
             <Button size="sm" onClick={handleSaveZones} disabled={saveZones.isPending}>
-              {saveZones.isPending ? "Saving…" : "Save zones"}
+              {saveZones.isPending ? tx("Saving…") : tx("Save zones")}
             </Button>
           </div>
         </CardContent>
@@ -966,6 +966,7 @@ function shippingProfileDraft(row: PelicanShippingProfileRow): PelicanShippingPr
 const PELICAN_SHIPPING_PAGE_SIZE = 100;
 
 export function PelicanShippingProfilesPanel({ isAdmin = true }: { isAdmin?: boolean } = {}) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
@@ -979,14 +980,14 @@ export function PelicanShippingProfilesPanel({ isAdmin = true }: { isAdmin?: boo
   const saveProfile = trpc.pelican.saveShippingProfile.useMutation({
     onSuccess: () => {
       void utils.pelican.adminShippingProfiles.invalidate();
-      toast.success("Pelican shipping profile saved.");
+      toast.success(tx("Pelican shipping profile saved."));
     },
     onError: (error) => toast.error(error.message),
   });
   const applyComparable = trpc.pelican.applyComparableShippingEstimates.useMutation({
     onSuccess: (result) => {
       void utils.pelican.adminShippingProfiles.invalidate();
-      toast.success(`Applied ${result.applied} comparison estimates; preserved ${result.skippedVerified} supplier-verified profiles; ${result.needsManualReview} SKUs still need review.`);
+      toast.success(tx("Applied {0} comparison estimates; preserved {1} supplier-verified profiles; {2} SKUs still need review.", { "0": result.applied, "1": result.skippedVerified, "2": result.needsManualReview }));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -1003,11 +1004,11 @@ export function PelicanShippingProfilesPanel({ isAdmin = true }: { isAdmin?: boo
     const packageHeightIn = Number(draft.packageHeightIn);
     const packageWeightLbs = Number(draft.packageWeightLbs);
     if (![packageLengthIn, packageWidthIn, packageHeightIn, packageWeightLbs].every((value) => Number.isFinite(value) && value > 0)) {
-      toast.error("Enter packaged length, width, height, and weight before saving.");
+      toast.error(tx("Enter packaged length, width, height, and weight before saving."));
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.verifiedAt)) {
-      toast.error("Enter the evidence date before saving.");
+      toast.error(tx("Enter the evidence date before saving."));
       return;
     }
     saveProfile.mutate({
@@ -1033,45 +1034,45 @@ export function PelicanShippingProfilesPanel({ isAdmin = true }: { isAdmin?: boo
     <Card id="pelican-shipping-profiles">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <PackageSearch className="h-5 w-5 text-primary" /> Pelican shipping profiles
+          <PackageSearch className="h-5 w-5 text-primary" /> {tx("Pelican shipping profiles")}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Use <strong>supplier-verified</strong> carton facts whenever available. Owner-authorized <strong>comparison estimates</strong> are clearly tagged in the cart, order review, and Freight API Log; they support a live carrier request but never become Pelican carton facts.
+          {tx("Use")} <strong>{tx("supplier-verified")}</strong> {tx("carton facts whenever available. Owner-authorized")} <strong>{tx("comparison estimates")}</strong> {tx("are clearly tagged in the cart, order review, and Freight API Log; they support a live carrier request but never become Pelican carton facts.")}
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
           <AlertTriangle className="mr-1.5 inline h-4 w-4 align-text-bottom" />
-          Product dimensions are not shipping dimensions. Comparison estimates use the published comparable rule and the official Pelican pickup origin; replace them with supplier-verified carton facts as they arrive.
+          {tx("Product dimensions are not shipping dimensions. Comparison estimates use the published comparable rule and the official Pelican pickup origin; replace them with supplier-verified carton facts as they arrive.")}
         </div>
         {isAdmin && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
-          <span>Seed all eligible active Pelican SKUs with cited, conservative comparison-package estimates. Existing supplier-verified profiles are never replaced.</span>
+          <span>{tx("Seed all eligible active Pelican SKUs with cited, conservative comparison-package estimates. Existing supplier-verified profiles are never replaced.")}</span>
           <Button size="sm" variant="outline" className="bg-background" onClick={() => applyComparable.mutate()} disabled={applyComparable.isPending}>
-            {applyComparable.isPending ? "Applying…" : "Apply comparison estimates"}
+            {applyComparable.isPending ? tx("Applying…") : tx("Apply comparison estimates")}
           </Button>
         </div>}
         {isAdmin && <PelicanCatalogWeightCompare />}
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} className="pl-9" placeholder="Find Pelican SKU, product name, or category" aria-label="Find Pelican product shipping profile" />
+          <Input value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} className="pl-9" placeholder={tx("Find Pelican SKU, product name, or category")} aria-label={tx("Find Pelican product shipping profile")} />
         </div>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.9fr)]">
           <div className="space-y-2">
           <div className="max-h-[32rem] overflow-auto rounded-lg border">
             {profilesQuery.isLoading ? (
-              <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"><Spinner className="h-4 w-4" /> Loading Pelican products…</div>
+              <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"><Spinner className="h-4 w-4" /> {tx("Loading Pelican products…")}</div>
             ) : profiles.length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">No Pelican catalog products match this search.</p>
+              <p className="p-6 text-sm text-muted-foreground">{tx("No Pelican catalog products match this search.")}</p>
             ) : (
               <Table>
-                <TableHeader><TableRow><TableHead>Pelican SKU</TableHead><TableHead>Shipping evidence</TableHead><TableHead className="w-20" /></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>{tx("Pelican SKU")}</TableHead><TableHead>{tx("Shipping evidence")}</TableHead><TableHead className="w-20" /></TableRow></TableHeader>
                 <TableBody>
                   {profiles.map((row) => {
                     const complete = row.profileId != null && row.isEnabled === true;
                     return <TableRow key={row.productId} className={selectedId === row.productId ? "bg-muted/60" : ""}>
                       <TableCell className="align-top"><div className="font-mono text-xs font-semibold">{row.pelicanCode}</div><div className="mt-0.5 max-w-sm text-xs text-muted-foreground">{row.name}</div><Badge variant="outline" className="mt-1 text-[10px]">{row.category}</Badge></TableCell>
-                      <TableCell className="align-top text-xs">{complete ? <span className={`inline-flex items-center gap-1 ${row.evidenceType === "comparable_estimate" ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}><CheckCircle2 className="h-3.5 w-3.5" /> {row.evidenceType === "comparable_estimate" ? "Comparable estimate" : "Supplier verified"} · {row.transportMode} · {row.originZip}</span> : row.profileId ? <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" /> Draft only</span> : <span className="text-muted-foreground">No profile</span>}</TableCell>
-                      <TableCell className="align-top"><Button size="sm" variant={selectedId === row.productId ? "secondary" : "outline"} onClick={() => choose(row)}>{row.profileId ? "Edit" : "Add"}</Button></TableCell>
+                      <TableCell className="align-top text-xs">{complete ? <span className={`inline-flex items-center gap-1 ${row.evidenceType === "comparable_estimate" ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}`}><CheckCircle2 className="h-3.5 w-3.5" /> {row.evidenceType === "comparable_estimate" ? tx("Comparable estimate") : tx("Supplier verified")} · {row.transportMode} · {row.originZip}</span> : row.profileId ? <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" /> {tx("Draft only")}</span> : <span className="text-muted-foreground">{tx("No profile")}</span>}</TableCell>
+                      <TableCell className="align-top"><Button size="sm" variant={selectedId === row.productId ? "secondary" : "outline"} onClick={() => choose(row)}>{row.profileId ? tx("Edit") : tx("Add")}</Button></TableCell>
                     </TableRow>;
                   })}
                 </TableBody>
@@ -1079,31 +1080,31 @@ export function PelicanShippingProfilesPanel({ isAdmin = true }: { isAdmin?: boo
             )}
           </div>
           {(total != null ? total > 0 : profiles.length > 0) && <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-muted-foreground">{total == null ? `Showing ${offset + 1}–${offset + profiles.length}` : `Showing ${profiles.length === 0 ? 0 : offset + 1}–${offset + profiles.length} of ${total}`}</span>
+            <span className="text-muted-foreground">{total == null ? tx("Showing {0}–{1}", { "0": offset + 1, "1": offset + profiles.length }) : tx("Showing {0}–{1} of {2}", { "0": profiles.length === 0 ? 0 : offset + 1, "1": offset + profiles.length, "2": total })}</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" aria-label="Previous shipping page" disabled={offset === 0 || profilesQuery.isFetching} onClick={() => setOffset((current) => Math.max(0, current - PELICAN_SHIPPING_PAGE_SIZE))}>Previous page</Button>
-              <Button variant="outline" size="sm" aria-label="Next shipping page" disabled={profilesQuery.isFetching || (total == null ? profiles.length < PELICAN_SHIPPING_PAGE_SIZE : offset + PELICAN_SHIPPING_PAGE_SIZE >= total)} onClick={() => setOffset((current) => current + PELICAN_SHIPPING_PAGE_SIZE)}>Next page</Button>
+              <Button variant="outline" size="sm" aria-label={tx("Previous shipping page")} disabled={offset === 0 || profilesQuery.isFetching} onClick={() => setOffset((current) => Math.max(0, current - PELICAN_SHIPPING_PAGE_SIZE))}>{tx("Previous page")}</Button>
+              <Button variant="outline" size="sm" aria-label={tx("Next shipping page")} disabled={profilesQuery.isFetching || (total == null ? profiles.length < PELICAN_SHIPPING_PAGE_SIZE : offset + PELICAN_SHIPPING_PAGE_SIZE >= total)} onClick={() => setOffset((current) => current + PELICAN_SHIPPING_PAGE_SIZE)}>{tx("Next page")}</Button>
             </div>
           </div>}
           </div>
           <div className="rounded-lg border bg-muted/20 p-4">
-            {!selected || !draft ? <p className="py-12 text-center text-sm text-muted-foreground">Select a Pelican SKU to add or review its shipping evidence.</p> : <div className="space-y-3">
+            {!selected || !draft ? <p className="py-12 text-center text-sm text-muted-foreground">{tx("Select a Pelican SKU to add or review its shipping evidence.")}</p> : <div className="space-y-3">
               <div><div className="font-semibold">{selected.pelicanCode}</div><div className="text-xs text-muted-foreground">{selected.name}</div></div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1"><Label className="text-xs">Ship-from name</Label><Input value={draft.originName} onChange={(event) => setDraft({ ...draft, originName: event.target.value })} placeholder="Verified supplier location" /></div>
-                <div className="space-y-1"><Label className="text-xs">Ship-from ZIP</Label><Input inputMode="numeric" value={draft.originZip} onChange={(event) => setDraft({ ...draft, originZip: event.target.value })} placeholder="12345" /></div>
-                <div className="space-y-1"><Label className="text-xs">Evidence type</Label><Select value={draft.evidenceType} onValueChange={(value) => setDraft({ ...draft, evidenceType: value as PelicanShippingProfileDraft["evidenceType"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="supplier_verified">Supplier verified</SelectItem><SelectItem value="comparable_estimate">Comparable estimate</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1"><Label className="text-xs">Transport mode</Label><Select value={draft.transportMode} onValueChange={(value) => setDraft({ ...draft, transportMode: value as "parcel" | "ltl" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="parcel">Parcel</SelectItem><SelectItem value="ltl">LTL</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1"><Label className="text-xs">Freight class {draft.transportMode === "ltl" ? "(required)" : "(LTL only)"}</Label><Input value={draft.freightClass} disabled={draft.transportMode !== "ltl"} onChange={(event) => setDraft({ ...draft, freightClass: event.target.value })} placeholder="e.g. 175" /></div>
+                <div className="space-y-1"><Label className="text-xs">{tx("Ship-from name")}</Label><Input value={draft.originName} onChange={(event) => setDraft({ ...draft, originName: event.target.value })} placeholder={tx("Verified supplier location")} /></div>
+                <div className="space-y-1"><Label className="text-xs">{tx("Ship-from ZIP")}</Label><Input inputMode="numeric" value={draft.originZip} onChange={(event) => setDraft({ ...draft, originZip: event.target.value })} placeholder="12345" /></div>
+                <div className="space-y-1"><Label className="text-xs">{tx("Evidence type")}</Label><Select value={draft.evidenceType} onValueChange={(value) => setDraft({ ...draft, evidenceType: value as PelicanShippingProfileDraft["evidenceType"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="supplier_verified">{tx("Supplier verified")}</SelectItem><SelectItem value="comparable_estimate">{tx("Comparable estimate")}</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1"><Label className="text-xs">{tx("Transport mode")}</Label><Select value={draft.transportMode} onValueChange={(value) => setDraft({ ...draft, transportMode: value as "parcel" | "ltl" })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="parcel">{tx("Parcel")}</SelectItem><SelectItem value="ltl">{tx("LTL")}</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1"><Label className="text-xs">{tx("Freight class")} {draft.transportMode === "ltl" ? tx("(required)") : tx("(LTL only)")}</Label><Input value={draft.freightClass} disabled={draft.transportMode !== "ltl"} onChange={(event) => setDraft({ ...draft, freightClass: event.target.value })} placeholder={tx("e.g. 175")} /></div>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[{ key: "packageLengthIn", label: "Package L" }, { key: "packageWidthIn", label: "Package W" }, { key: "packageHeightIn", label: "Package H" }, { key: "packageWeightLbs", label: "Weight lbs" }].map(({ key, label }) => <div className="space-y-1" key={key}><Label className="text-xs">{label}</Label><Input inputMode="decimal" value={draft[key as keyof Pick<PelicanShippingProfileDraft, "packageLengthIn" | "packageWidthIn" | "packageHeightIn" | "packageWeightLbs">]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} /></div>)}
               </div>
-              <div className="space-y-1"><Label className="text-xs">Source URL</Label><Input inputMode="url" value={draft.sourceUrl} onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} placeholder="Official supplier PDF or portal link" /></div>
-              <div className="grid gap-3 sm:grid-cols-[1fr_10rem]"><div className="space-y-1"><Label className="text-xs">Source reference</Label><Input value={draft.sourceReference} onChange={(event) => setDraft({ ...draft, sourceReference: event.target.value })} placeholder="Document title, revision, page, or confirmation" /></div><div className="space-y-1"><Label className="text-xs">Evidence date</Label><Input type="date" value={draft.verifiedAt} onChange={(event) => setDraft({ ...draft, verifiedAt: event.target.value })} /></div></div>
-              {draft.evidenceType === "comparable_estimate" && <div className="space-y-1"><Label className="text-xs">Comparison rule ID</Label><Input value={draft.comparisonRuleId} onChange={(event) => setDraft({ ...draft, comparisonRuleId: event.target.value })} placeholder="e.g. bathroom-undermount-sink-v1" /></div>}
-              <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-background p-3 text-sm"><Switch checked={draft.isEnabled} onCheckedChange={(isEnabled) => setDraft({ ...draft, isEnabled })} />Enable this {draft.evidenceType === "comparable_estimate" ? "comparison estimate" : "supplier-verified SKU"} for carrier rating</label>
-              <Button className="w-full" onClick={save} disabled={saveProfile.isPending}>{saveProfile.isPending ? "Saving shipping profile…" : "Save shipping profile"}</Button>
+              <div className="space-y-1"><Label className="text-xs">{tx("Source URL")}</Label><Input inputMode="url" value={draft.sourceUrl} onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} placeholder={tx("Official supplier PDF or portal link")} /></div>
+              <div className="grid gap-3 sm:grid-cols-[1fr_10rem]"><div className="space-y-1"><Label className="text-xs">{tx("Source reference")}</Label><Input value={draft.sourceReference} onChange={(event) => setDraft({ ...draft, sourceReference: event.target.value })} placeholder={tx("Document title, revision, page, or confirmation")} /></div><div className="space-y-1"><Label className="text-xs">{tx("Evidence date")}</Label><Input type="date" value={draft.verifiedAt} onChange={(event) => setDraft({ ...draft, verifiedAt: event.target.value })} /></div></div>
+              {draft.evidenceType === "comparable_estimate" && <div className="space-y-1"><Label className="text-xs">{tx("Comparison rule ID")}</Label><Input value={draft.comparisonRuleId} onChange={(event) => setDraft({ ...draft, comparisonRuleId: event.target.value })} placeholder={tx("e.g. bathroom-undermount-sink-v1")} /></div>}
+              <label className="flex cursor-pointer items-center gap-2 rounded-md border bg-background p-3 text-sm"><Switch checked={draft.isEnabled} onCheckedChange={(isEnabled) => setDraft({ ...draft, isEnabled })} />{tx("Enable this")} {draft.evidenceType === "comparable_estimate" ? tx("comparison estimate") : tx("supplier-verified SKU")} {tx("for carrier rating")}</label>
+              <Button className="w-full" onClick={save} disabled={saveProfile.isPending}>{saveProfile.isPending ? tx("Saving shipping profile…") : tx("Save shipping profile")}</Button>
             </div>}
           </div>
         </div>
@@ -1126,20 +1127,22 @@ function csvCell(v: unknown): string {
 }
 
 function SavedDesignLink({ design }: { design?: { id: number; name: string; url: string } | null }) {
-  if (!design) return <span className="text-muted-foreground">No saved design</span>;
+  const { tx } = useAdminCopy();
+  if (!design) return <span className="text-muted-foreground">{tx("No saved design")}</span>;
   return (
     <a
       href={design.url}
       className="font-medium text-primary underline underline-offset-2 hover:no-underline"
       data-testid={`freight-design-link-${design.id}`}
     >
-      {design.name || `Saved design #${design.id}`}
+      {design.name || tx("Saved design #{0}", { "0": design.id })}
     </a>
   );
 }
 
 // ─── Permanent quote history (stored in the database, never pruned) ───────
 export function FreightQuoteHistoryPanel() {
+  const { tx } = useAdminCopy();
   const [broker, setBroker] = useState<string>("");
   const [onlyOk, setOnlyOk] = useState(false);
   const { data: rows, isLoading, refetch } = trpc.freight.adminQuoteHistory.useQuery({
@@ -1165,41 +1168,41 @@ export function FreightQuoteHistoryPanel() {
     <Card data-testid="freight-quote-history">
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center justify-between gap-2">
-          <span className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Freight Quote History (permanent)</span>
+          <span className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> {tx("Freight Quote History (permanent)")}</span>
           <span className="flex flex-wrap items-center gap-2">
-            <select className="h-8 rounded-md border bg-background px-2 text-xs" value={broker} onChange={(e) => setBroker(e.target.value)} aria-label="Filter by broker">
-              <option value="">All brokers</option>
-              <option value="worldwideexpress">Worldwide Express</option>
-              <option value="ups">UPS</option>
-              <option value="fedex">FedEx</option>
-              <option value="freightquote">Freightquote</option>
-              <option value="globaltranz">GlobalTranz</option>
-              <option value="easypost">EasyPost</option>
+            <select className="h-8 rounded-md border bg-background px-2 text-xs" value={broker} onChange={(e) => setBroker(e.target.value)} aria-label={tx("Filter by broker")}>
+              <option value="">{tx("All brokers")}</option>
+              <option value="worldwideexpress">{tx("Worldwide Express")}</option>
+              <option value="ups">{tx("UPS")}</option>
+              <option value="fedex">{tx("FedEx")}</option>
+              <option value="freightquote">{tx("Freightquote")}</option>
+              <option value="globaltranz">{tx("GlobalTranz")}</option>
+              <option value="easypost">{tx("EasyPost")}</option>
             </select>
-            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={onlyOk} onChange={(e) => setOnlyOk(e.target.checked)} /> Quoted only</label>
-            <Button variant="outline" size="sm" className="bg-background" onClick={() => refetch()}>Refresh</Button>
-            <Button variant="outline" size="sm" className="bg-background" onClick={exportCsv} disabled={historyRows.length === 0}>Export CSV</Button>
+            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={onlyOk} onChange={(e) => setOnlyOk(e.target.checked)} /> {tx("Quoted only")}</label>
+            <Button variant="outline" size="sm" className="bg-background" onClick={() => refetch()}>{tx("Refresh")}</Button>
+            <Button variant="outline" size="sm" className="bg-background" onClick={exportCsv} disabled={historyRows.length === 0}>{tx("Export CSV")}</Button>
           </span>
         </CardTitle>
-        <p className="text-xs text-muted-foreground">Every quote request is saved with its pallet/carton sizes and weights so you can compare against rates you look up online. When a quote came from an authorized saved plan, its design link is retained here.</p>
+        <p className="text-xs text-muted-foreground">{tx("Every quote request is saved with its pallet/carton sizes and weights so you can compare against rates you look up online. When a quote came from an authorized saved plan, its design link is retained here.")}</p>
       </CardHeader>
       <CardContent>
-        {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-        {!isLoading && historyRows.length === 0 && <p className="text-sm text-muted-foreground">No quotes saved yet. History starts with the next quote request.</p>}
+        {isLoading && <p className="text-sm text-muted-foreground">{tx("Loading…")}</p>}
+        {!isLoading && historyRows.length === 0 && <p className="text-sm text-muted-foreground">{tx("No quotes saved yet. History starts with the next quote request.")}</p>}
         {historyRows.length > 0 && (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Date</TableHead>
-                  <TableHead className="text-xs">Broker</TableHead>
-                  <TableHead className="text-xs">Route</TableHead>
-                  <TableHead className="text-xs">Pallets / cartons (L×W×H, lb)</TableHead>
-                  <TableHead className="text-xs">Weight</TableHead>
-                  <TableHead className="text-xs">Class</TableHead>
-                  <TableHead className="text-xs">Extras</TableHead>
-                  <TableHead className="text-xs">Saved design</TableHead>
-                  <TableHead className="text-xs">Result</TableHead>
+                  <TableHead className="text-xs">{tx("Date")}</TableHead>
+                  <TableHead className="text-xs">{tx("Broker")}</TableHead>
+                  <TableHead className="text-xs">{tx("Route")}</TableHead>
+                  <TableHead className="text-xs">{tx("Pallets / cartons (L×W×H, lb)")}</TableHead>
+                  <TableHead className="text-xs">{tx("Weight")}</TableHead>
+                  <TableHead className="text-xs">{tx("Class")}</TableHead>
+                  <TableHead className="text-xs">{tx("Extras")}</TableHead>
+                  <TableHead className="text-xs">{tx("Saved design")}</TableHead>
+                  <TableHead className="text-xs">{tx("Result")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1209,13 +1212,13 @@ export function FreightQuoteHistoryPanel() {
                     <TableCell className="text-xs font-mono">{displayValue(r.broker, "")}</TableCell>
                     <TableCell className="text-xs font-mono whitespace-nowrap">{displayValue(r.fromZip, "")} → {displayValue(r.toZip, "")}</TableCell>
                     <TableCell className="text-xs font-mono whitespace-pre-line">{packageSummary(r.packages)}</TableCell>
-                    <TableCell className="text-xs">{formatFixed(r.totalWeightLbs, 0)} lb</TableCell>
+                    <TableCell className="text-xs">{formatFixed(r.totalWeightLbs, 0)} {tx("lb")}</TableCell>
                     <TableCell className="text-xs">{r.freightClass ?? "—"}</TableCell>
                     <TableCell className="text-xs">{joinList(r.accessorials)}</TableCell>
                     <TableCell className="max-w-52 text-xs"><SavedDesignLink design={r.design} /></TableCell>
                     <TableCell className="text-xs">
                       {r.ok
-                        ? <span className="text-emerald-600 font-medium">${formatCents(r.amountCents)} {displayValue(r.carrier, "")}{r.service ? ` · ${r.service}` : ""}</span>
+                        ? <span className="text-emerald-600 font-medium">${formatCents(r.amountCents)} {displayValue(r.carrier, "")}{r.service ? tx(" · {0}", { "0": r.service }) : ""}</span>
                         : <span className="text-destructive" title={textSnippet(r.error, 200, "")}>✗ {textSnippet(r.error, 60)}</span>}
                     </TableCell>
                   </TableRow>
@@ -1232,6 +1235,7 @@ export function FreightQuoteHistoryPanel() {
 // ─── API Logs sub-component ───────────────────────────────────────────────────
 // Exported separately so it can be used standalone or embedded in ShippingAdmin.
 export function FreightApiLogsPanel() {
+  const { tx } = useAdminCopy();
   const { data: logs, isLoading, refetch } = trpc.freight.adminGetApiLogs.useQuery({ limit: 50 });
   const [expandedLogIds, setExpandedLogIds] = useState<Set<number>>(() => new Set());
 
@@ -1240,35 +1244,35 @@ export function FreightApiLogsPanel() {
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-primary" /> Freight API Call Log
+            <Activity className="h-5 w-5 text-primary" /> {tx("Freight API Call Log")}
           </span>
-          <Button variant="outline" size="sm" className="bg-background" onClick={() => refetch()}>Refresh</Button>
+          <Button variant="outline" size="sm" className="bg-background" onClick={() => refetch()}>{tx("Refresh")}</Button>
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Last 50 live carrier API calls. Resets on server restart. Expand any quote to verify every pallet/carton size, weight, and why an eight-foot pallet was used.
+          {tx("Last 50 live carrier API calls. Resets on server restart. Expand any quote to verify every pallet/carton size, weight, and why an eight-foot pallet was used.")}
         </p>
       </CardHeader>
       <CardContent>
-        {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {isLoading && <p className="text-sm text-muted-foreground">{tx("Loading…")}</p>}
         {!isLoading && asArray(logs).length === 0 && (
-          <p className="text-sm text-muted-foreground">No API calls logged yet. Switch to Live mode and request a freight quote to see entries here.</p>
+          <p className="text-sm text-muted-foreground">{tx("No API calls logged yet. Switch to Live mode and request a freight quote to see entries here.")}</p>
         )}
         {asArray(logs).length > 0 && (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Time</TableHead>
-                  <TableHead className="text-xs">Broker</TableHead>
-                  <TableHead className="text-xs">Route</TableHead>
-                  <TableHead className="text-xs">Pallets / cartons (L×W×H, lb)</TableHead>
-                  <TableHead className="text-xs">Weight</TableHead>
-                  <TableHead className="text-xs">Class</TableHead>
-                  <TableHead className="text-xs">Accessorials</TableHead>
-                  <TableHead className="text-xs">Packages</TableHead>
-                  <TableHead className="text-xs">Saved design</TableHead>
-                  <TableHead className="text-xs">Result</TableHead>
-                  <TableHead className="text-xs">ms</TableHead>
+                  <TableHead className="text-xs">{tx("Time")}</TableHead>
+                  <TableHead className="text-xs">{tx("Broker")}</TableHead>
+                  <TableHead className="text-xs">{tx("Route")}</TableHead>
+                  <TableHead className="text-xs">{tx("Pallets / cartons (L×W×H, lb)")}</TableHead>
+                  <TableHead className="text-xs">{tx("Weight")}</TableHead>
+                  <TableHead className="text-xs">{tx("Class")}</TableHead>
+                  <TableHead className="text-xs">{tx("Accessorials")}</TableHead>
+                  <TableHead className="text-xs">{tx("Packages")}</TableHead>
+                  <TableHead className="text-xs">{tx("Saved design")}</TableHead>
+                  <TableHead className="text-xs">{tx("Result")}</TableHead>
+                  <TableHead className="text-xs">{tx("ms")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1281,7 +1285,7 @@ export function FreightApiLogsPanel() {
                     <TableCell className="text-xs font-mono">{displayValue(log.broker, "")}</TableCell>
                     <TableCell className="text-xs font-mono">{displayValue(log.fromZip, "")} → {displayValue(log.toZip, "")}</TableCell>
                     <TableCell className="text-xs font-mono whitespace-pre-line">{packageSummary(log.packages)}</TableCell>
-                    <TableCell className="text-xs">{formatFixed(log.totalWeightLbs, 0)} lbs</TableCell>
+                    <TableCell className="text-xs">{formatFixed(log.totalWeightLbs, 0)} {tx("lbs")}</TableCell>
                     <TableCell className="text-xs">{displayValue(log.freightClass, "")}</TableCell>
                     <TableCell className="text-xs">{joinList(log.accessorials)}</TableCell>
                     <TableCell className="text-xs">
@@ -1291,14 +1295,14 @@ export function FreightApiLogsPanel() {
                         size="sm"
                         className="h-7 px-2 text-xs"
                         aria-expanded={expanded}
-                        aria-label={`${expanded ? "Hide" : "Show"} package details for quote ${log.id}`}
+                        aria-label={tx("{0} package details for quote {1}", { "0": expanded ? "Hide" : "Show", "1": log.id })}
                         onClick={() => setExpandedLogIds((current) => {
                           const next = new Set(current);
                           if (next.has(log.id)) next.delete(log.id); else next.add(log.id);
                           return next;
                         })}
                       >
-                        {packages.length} {packages.length === 1 ? "unit" : "units"}
+                        {packages.length} {packages.length === 1 ? tx("unit") : tx("units")}
                         {expanded ? <ChevronUp className="ml-1 h-3.5 w-3.5" /> : <ChevronDown className="ml-1 h-3.5 w-3.5" />}
                       </Button>
                     </TableCell>
@@ -1315,13 +1319,13 @@ export function FreightApiLogsPanel() {
                   {expanded && <TableRow>
                     <TableCell colSpan={11} className="bg-muted/30 p-3">
                       <div className="space-y-2">
-                        <p className="text-xs font-semibold">Exact handling units sent or prepared for this quote</p>
+                        <p className="text-xs font-semibold">{tx("Exact handling units sent or prepared for this quote")}</p>
                         <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                           {packages.map((pkg, index) => (
                             <div key={`${log.id}-${displayValue(pkg?.kind, "unit")}-${displayValue(pkg?.index, String(index))}`} className="rounded-md border bg-background p-2 text-xs">
-                              <div className="font-medium">{pkg?.kind === "pallet" ? "Pallet" : "Carton"} {displayValue(pkg?.index, String(index + 1))}{pkg?.label ? ` · ${displayValue(pkg.label, "")}` : ""}</div>
-                              <div className="mt-1 font-mono">{displayValue(pkg?.lengthIn)}″ L × {displayValue(pkg?.widthIn)}″ W × {displayValue(pkg?.heightIn)}″ H · {displayValue(pkg?.weightLbs)} lb</div>
-                              {pkg?.contentsWeightLbs != null && <div className="text-muted-foreground">Contents: {displayValue(pkg.contentsWeightLbs)} lb{pkg.contentsCubicFt != null ? ` · ${displayValue(pkg.contentsCubicFt)} ft³` : ""}</div>}
+                              <div className="font-medium">{pkg?.kind === "pallet" ? tx("Pallet") : tx("Carton")} {displayValue(pkg?.index, String(index + 1))}{pkg?.label ? tx(" · {0}", { "0": displayValue(pkg.label, "") }) : ""}</div>
+                              <div className="mt-1 font-mono">{displayValue(pkg?.lengthIn)}{tx("″ L ×")} {displayValue(pkg?.widthIn)}{tx("″ W ×")} {displayValue(pkg?.heightIn)}{tx("″ H ·")} {displayValue(pkg?.weightLbs)} {tx("lb")}</div>
+                              {pkg?.contentsWeightLbs != null && <div className="text-muted-foreground">{tx("Contents:")} {displayValue(pkg.contentsWeightLbs)} {tx("lb")}{pkg.contentsCubicFt != null ? tx(" · {0} ft³", { "0": displayValue(pkg.contentsCubicFt) }) : ""}</div>}
                               {pkg?.reason && <div className="mt-1 text-muted-foreground">{displayValue(pkg.reason, "")}</div>}
                             </div>
                           ))}
