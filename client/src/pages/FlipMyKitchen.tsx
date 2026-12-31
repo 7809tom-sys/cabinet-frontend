@@ -24,6 +24,7 @@ import { FlipLayoutStage } from "@/components/flip/FlipLayoutStage";
 import { FlipPhase3IntakeCard } from "@/components/flip/FlipPhase3IntakeCard";
 import { FlipRefaceMaterialSelect } from "@/components/flip/FlipRefaceMaterialSelect";
 import { useFlipRefaceMaterials } from "@/lib/flipRefaceMaterials";
+import { FlipShapeWallLengths } from "@/components/flip/FlipShapeWallLengths";
 import { FlipWallCard, type FlipPhotoSummary, type FlipWallDraft } from "@/components/flip/FlipWallCard";
 import { FlipKitchenShapePicker } from "@/components/flip/FlipKitchenShapePicker";
 import { FlipWallConnections } from "@/components/flip/FlipWallConnections";
@@ -58,7 +59,12 @@ import {
   type FlipWallKind,
 } from "@shared/flipMyKitchen";
 import {
+  FLIP_KITCHEN_SHAPE_LABELS,
   collectFlipVisionCornerHints,
+  flipPerimeterWalls,
+  flipShapeForDetection,
+  flipShapeWallLimit,
+  flipWallsForShape,
   inferFlipKitchenShape,
   inferFlipWallJoints,
   mergeFlipWallJoints,
@@ -343,6 +349,8 @@ function FlipProjectEditor({
   const draftsRef = useRef<FlipWallDraft[]>([]);
   draftsRef.current = drafts;
   const [pickedShape, setPickedShape] = useState<FlipKitchenShape | null>(null);
+  const pickedShapeRef = useRef<FlipKitchenShape | null>(null);
+  pickedShapeRef.current = pickedShape;
   const [wallJoints, setWallJoints] = useState<FlipWallJoint[]>([]);
   const [jointsCustomized, setJointsCustomized] = useState(false);
   const [visionHints, setVisionHints] = useState<FlipVisionCornerHint[]>([]);
@@ -410,10 +418,23 @@ function FlipProjectEditor({
 
   const inferredShape = useMemo(() => inferFlipKitchenShape(drafts), [drafts]);
   const resolvedShape = resolveFlipKitchenShape(pickedShape, drafts);
+  const photoByWall = useMemo(() => {
+    const map = new Map<number, FlipPhotoSummary>();
+    for (const wall of projectData?.walls ?? []) {
+      if (wall.photos[0]) map.set(wall.id, wall.photos[0]);
+    }
+    return map;
+  }, [projectData]);
+  // An L has two walls, so only two are shown. Extra walls are kept, not deleted, in case the shape changes.
+  const shapeDrafts = useMemo(
+    () => flipWallsForShape(pickedShape, drafts, (wall) => photoByWall.has(wall.id)),
+    [drafts, pickedShape, photoByWall],
+  );
+  const shapeDetectInput = () => flipShapeForDetection(pickedShapeRef.current, draftsRef.current);
   const resolvedJoints = useMemo(() => {
-    const inferred = inferFlipWallJoints(resolvedShape, drafts, visionHints);
-    return mergeFlipWallJoints(drafts, inferred, wallJoints, jointsCustomized);
-  }, [drafts, resolvedShape, wallJoints, jointsCustomized, visionHints]);
+    const inferred = inferFlipWallJoints(resolvedShape, shapeDrafts, visionHints);
+    return mergeFlipWallJoints(shapeDrafts, inferred, wallJoints, jointsCustomized);
+  }, [shapeDrafts, resolvedShape, wallJoints, jointsCustomized, visionHints]);
 
   function mergeLoadedVisionHints(id: number, data: FlipProjectView): FlipVisionCornerHint[] {
     const fromProject = collectFlipVisionCornerHints({ walls: data.walls });
@@ -442,14 +463,6 @@ function FlipProjectEditor({
     });
   }
 
-  const photoByWall = useMemo(() => {
-    const map = new Map<number, FlipPhotoSummary>();
-    for (const wall of projectData?.walls ?? []) {
-      if (wall.photos[0]) map.set(wall.id, wall.photos[0]);
-    }
-    return map;
-  }, [projectData]);
-
   const serverWallById = useMemo(() => {
     const map = new Map<number, FlipServerWall>();
     for (const wall of projectData?.walls ?? []) map.set(wall.id, wall);
@@ -477,16 +490,16 @@ function FlipProjectEditor({
   };
 
   const checkDrafts = useMemo(
-    () => [...drafts].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a))),
-    [drafts, photoByWall, parsedById],
+    () => [...shapeDrafts].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a))),
+    [shapeDrafts, photoByWall, parsedById],
   );
 
-  const dimensionWalls = useMemo(() => flipRoomDimensionWalls(drafts), [drafts]);
+  const dimensionWalls = useMemo(() => flipRoomDimensionWalls(shapeDrafts), [shapeDrafts]);
   const width = dimensionWalls.widthWall ? parsedById.get(dimensionWalls.widthWall.id) ?? null : null;
   const depth = dimensionWalls.depthWall ? parsedById.get(dimensionWalls.depthWall.id) ?? null : null;
   // Empty walls (no photo) are bypassed everywhere; only photographed walls count.
-  const wallsWithPhotos = drafts.filter((wall) => photoByWall.has(wall.id));
-  const emptyWalls = drafts.filter((wall) => !photoByWall.has(wall.id));
+  const wallsWithPhotos = shapeDrafts.filter((wall) => photoByWall.has(wall.id));
+  const emptyWalls = shapeDrafts.filter((wall) => !photoByWall.has(wall.id));
   const hasPositiveLength = (wall: FlipWallDraft) => {
     const length = parsedById.get(wall.id);
     return length != null && length > 0;
@@ -679,8 +692,28 @@ function FlipProjectEditor({
     if (await saveDrafts()) setStage("layout");
   }
 
+  async function saveKitchenShape() {
+    try {
+      await updateProjectMutation.mutateAsync({ id: projectId, ...shapeDetectInput() } as unknown as { id: number });
+      await refreshProject();
+    } catch {
+      /* the shape also goes along with every photo that is read */
+    }
+  }
+
+  async function saveWallLengths() {
+    const walls = wallsForSave(draftsRef.current);
+    if (draftsRef.current.some((wall, index) => wall.lengthText.trim() && !((walls[index]!.lengthIn ?? 0) > 0))) return;
+    try {
+      await saveMutation.mutateAsync({ id: projectId, walls });
+    } catch (saveError) {
+      toast.error(saveError instanceof Error ? saveError.message : "The wall lengths could not be saved.");
+    }
+  }
+
   async function applyKitchenShape(shape: FlipKitchenShape) {
     setPickedShape(shape);
+    pickedShapeRef.current = shape;
     const suggestions = suggestedFlipWallsForShape(shape, draftsRef.current.length);
     const current = [...draftsRef.current];
     const nextDrafts = current.map((wall, index) => {
@@ -722,6 +755,7 @@ function FlipProjectEditor({
     setWallJoints(inferred);
     setJointsCustomized(false);
     persistShapeState(shape, inferred, false);
+    await saveKitchenShape();
   }
 
   function updateWallJoints(next: FlipWallJoint[]) {
@@ -731,7 +765,9 @@ function FlipProjectEditor({
   }
 
   async function addWall() {
-    const nextType = nextUnusedFlipWallType(draftsRef.current);
+    const full = flipPerimeterWalls(shapeDrafts).length >= flipShapeWallLimit(pickedShape);
+    if (full) toast.message(`${FLIP_KITCHEN_SHAPE_LABELS[resolvedShape]} already has all its walls, so this one was added as an island. For another wall, change the kitchen shape.`);
+    const nextType = full ? { kind: "island" as const, label: "Island" } : nextUnusedFlipWallType(draftsRef.current);
     const payload = flipWallPersistPayload(nextType.kind, nextType.label);
     const fallback = flipWallPersistFallback(nextType.kind, nextType.label);
     try {
@@ -809,8 +845,13 @@ function FlipProjectEditor({
     setDrafts((current) => {
       let changed = false;
       const next = current.map((draft) => {
-        if (draft.lengthText.trim()) return draft;
         const server = result.walls.find((wall) => wall.id === draft.id);
+        // The photo showed which side the L turns to, so take that side.
+        if (server && pickedShapeRef.current === "l" && (server.kind !== draft.kind || server.label !== draft.label)) {
+          changed = true;
+          draft = { ...draft, kind: wallToDraft(server).kind, label: server.label };
+        }
+        if (draft.lengthText.trim()) return draft;
         if (server?.lengthIn == null || server.lengthIn <= 0) return draft;
         changed = true;
         return { ...draft, lengthText: formatInches(server.lengthIn) };
@@ -821,7 +862,7 @@ function FlipProjectEditor({
 
   async function runDetectWall(wallId: number): Promise<FlipProjectView> {
     const detectInput = detectWallInputWithAda(
-      { projectId, wallId },
+      { projectId, wallId, ...shapeDetectInput() },
       intakeRef.current,
     );
     try {
@@ -1066,6 +1107,13 @@ function FlipProjectEditor({
               void applyKitchenShape(shape);
             }}
           />
+          {pickedShape && flipShapeWallLimit(pickedShape) < 4 && (
+            <FlipShapeWallLengths
+              walls={flipPerimeterWalls(shapeDrafts)}
+              onPatch={patchWall}
+              onCommit={() => void saveWallLengths()}
+            />
+          )}
           <FlipProjectMaterialSettings
             intake={intake}
             onChange={(next) => {
@@ -1114,13 +1162,13 @@ function FlipProjectEditor({
           <div className="mt-4">
             <FlipWallConnections
               shape={resolvedShape}
-              walls={drafts}
+              walls={shapeDrafts}
               joints={resolvedJoints}
               onChange={updateWallJoints}
             />
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {drafts.map((wall) => {
+            {shapeDrafts.map((wall) => {
               const photo = photoByWall.get(wall.id);
               return (
                 <FlipWallCard
@@ -1185,7 +1233,7 @@ function FlipProjectEditor({
             <div className="mt-4">
               <FlipWallConnections
                 shape={resolvedShape}
-                walls={drafts}
+                walls={shapeDrafts}
                 joints={resolvedJoints}
                 onChange={updateWallJoints}
               />
@@ -1343,6 +1391,8 @@ function FlipProjectEditor({
           viewer={viewer}
           clientAngleByWall={clientAngleByWall}
           kitchenShape={resolvedShape}
+          pickedShape={pickedShape}
+          shapeDetectInput={shapeDetectInput()}
           wallJoints={resolvedJoints}
           onWallJointsChange={updateWallJoints}
           onRefresh={refreshProject}
