@@ -42,7 +42,7 @@ describe("checkout page state before review", () => {
 
   it("keeps the cart hand-off until its lines are matched and hides the tabs in checkout", () => {
     const builder = source("client/src/pages/OrderBuilder.tsx");
-    const load = builder.slice(builder.indexOf("const loadPrefill"), builder.indexOf("useEffect(() => {\n    if (prefillConsumed.current)"));
+    const load = builder.slice(builder.indexOf("const loadPrefill"), builder.indexOf("useEffect(() => {\n    if (authLoading) return;"));
     expect(load).not.toMatch(/getItem\(prefillKey\);\s*if \(raw\) sessionStorage\.removeItem/);
     expect(load).toContain("if (!checkout) dropPrefill();");
     expect(builder).toContain("resolveCheckoutHandoff");

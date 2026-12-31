@@ -38,6 +38,7 @@ import { FreightCalculatingStatus } from "@/components/order/FreightCalculatingS
 import { useLanguage } from "@/contexts/LanguageContext";
 import { US_STATE_TAX_RATES } from "@shared/usSalesTax";
 import { resolveCheckoutTier, type CheckoutTier } from "@/lib/checkoutContext";
+import { resolveStorefrontTier } from "@shared/pricingTier";
 import { checkoutPresentation } from "@/lib/checkoutPresentation";
 import { checkoutLineStyleName, resolveCheckoutAlias } from "@/lib/affiliateCheckoutAlias";
 import { installationEstimateDocumentPath } from "@shared/installationEstimateLink";
@@ -259,7 +260,7 @@ function ConfidenceBadge({ line }: { line: ReviewLine }) {
 export function OrderReview({ lines, source, onLinesChange, onReset, initialStyleId, initialTier, kitchenDesignId, carrierPreference, initialZip }: Props) {
   const { t } = useLanguage();
   const { user, isAuthenticated } = useAuth();
-  const accountTier = (user as { pricingTier?: string } | null)?.pricingTier;
+  const accountTier = user ? resolveStorefrontTier(user) : undefined;
   const normalizedAccountTier: Tier = resolveCheckoutTier(undefined, accountTier);
   const [tier, setTier] = useState<Tier>(resolveCheckoutTier(initialTier, accountTier));
   const [styleId, setStyleId] = useState<number | null>(initialStyleId ?? null);
@@ -1134,7 +1135,7 @@ export function OrderReview({ lines, source, onLinesChange, onReset, initialStyl
             styleOptions,
             storeBranding?.styleNames as Record<number, string> | null | undefined,
           ),
-        tier: resolveCheckoutTier(l.cartTier, accountTier),
+        tier: resolveCheckoutTier(tier, accountTier),
         matched: l.matched,
       })),
     });
