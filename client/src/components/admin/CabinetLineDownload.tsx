@@ -228,7 +228,7 @@ export default function CabinetLineDownload() {
                                   {c.description}
                                 </span>
                                 <span className="text-xs text-muted-foreground/60 shrink-0 ml-auto">
-                                  {c.width}{tx(""W")}
+                                  {c.width}{tx('"W')}
                                 </span>
                               </label>
                             ))}

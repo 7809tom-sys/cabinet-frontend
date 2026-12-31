@@ -313,7 +313,7 @@ export default function SalesForecastAdmin() {
               </tfoot>
             </table>
           </div>
-          <p className="text-xs text-muted-foreground">{tx("* Estimated takeoff. Vendor cost is vendorWholesale. Rows without that cost say "No cost on file" and are not filled in from retail. Unassigned lines are in the CSV and listed below. They are not sent to a vendor.")}</p>
+          <p className="text-xs text-muted-foreground">{tx('* Estimated takeoff. Vendor cost is vendorWholesale. Rows without that cost say "No cost on file" and are not filled in from retail. Unassigned lines are in the CSV and listed below. They are not sent to a vendor.')}</p>
           {data.unassigned.length > 0 && (
             <div>
               <h3 className="mb-2 text-sm font-semibold">{tx("Unassigned")}</h3>
