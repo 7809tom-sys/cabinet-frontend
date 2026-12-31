@@ -36,6 +36,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DistributorRoundTripTransfer } from "./DistributorRoundTripTransfer";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const VALID_CATEGORIES = ["Base", "Wall", "Tall", "ADA", "Vanity", "Accessory"] as const;
 
@@ -54,6 +56,7 @@ function RecognitionPanel({
   onAliasResolved: (raw: string, platform: string) => void;
   onCodeAssigned: (code: string, cabinetId: number, label: string) => void;
 }) {
+  const { tx } = useAdminCopy();
   const [aliasSelections, setAliasSelections] = useState<Record<string, string>>({});
   const [savedAliases, setSavedAliases] = useState<Set<string>>(new Set());
   const [assignedCodes, setAssignedCodes] = useState<Set<string>>(new Set());
@@ -73,7 +76,7 @@ function RecognitionPanel({
         <div className="rounded-lg border border-blue-300 bg-blue-50/60 dark:bg-blue-950/20 dark:border-blue-700 p-3">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-blue-800 dark:text-blue-200 mb-2">
             <Tag className="h-4 w-4" />
-            {pendingCategories.length} unknown categor{pendingCategories.length !== 1 ? "ies" : "y"} — save aliases to auto-map on future imports
+            {pendingCategories.length} {tx("unknown categor")}{pendingCategories.length !== 1 ? tx("ies") : tx("y")} {tx("— save aliases to auto-map on future imports")}
           </p>
           <div className="space-y-2">
             {pendingCategories.map((raw) => (
@@ -87,7 +90,7 @@ function RecognitionPanel({
                   onValueChange={(v) => setAliasSelections((p) => ({ ...p, [raw]: v }))}
                 >
                   <SelectTrigger className="h-7 w-36 text-xs">
-                    <SelectValue placeholder="Pick category…" />
+                    <SelectValue placeholder={tx("Pick category…")} />
                   </SelectTrigger>
                   <SelectContent>
                     {VALID_CATEGORIES.map((cat) => (
@@ -111,13 +114,13 @@ function RecognitionPanel({
                       });
                       setSavedAliases((p) => new Set(Array.from(p).concat(raw)));
                       onAliasResolved(raw, platform);
-                      toast.success(`Alias saved: "${raw}" → ${platform}`);
+                      toast.success(tx("Alias saved: \"{0}\" → {1}", { "0": raw, "1": platform }));
                     } catch (e: any) {
-                      toast.error(`Failed to save alias: ${e?.message ?? "Unknown error"}`);
+                      toast.error(tx("Failed to save alias: {0}", { "0": e?.message ?? "Unknown error" }));
                     }
                   }}
                 >
-                  Save Alias
+                  {tx("Save Alias")}
                 </Button>
               </div>
             ))}
@@ -130,7 +133,7 @@ function RecognitionPanel({
         <div className="rounded-lg border border-orange-300 bg-orange-50/60 dark:bg-orange-950/20 dark:border-orange-700 p-3">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-orange-800 dark:text-orange-200 mb-2">
             <Sparkles className="h-4 w-4" />
-            {pendingCodes.length} unmatched code{pendingCodes.length !== 1 ? "s" : ""} — assign to master cabinets to resolve all matching rows at once
+            {pendingCodes.length} {tx("unmatched code")}{pendingCodes.length !== 1 ? tx("s") : ""} {tx("— assign to master cabinets to resolve all matching rows at once")}
           </p>
           <div className="space-y-2">
             {pendingCodes.slice(0, 20).map((code) => (
@@ -149,11 +152,11 @@ function RecognitionPanel({
                       className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium border border-dashed border-orange-400 text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/30"
                     >
                       <Search className="h-3 w-3" />
-                      Assign master…
+                      {tx("Assign master…")}
                     </button>
                   </PopoverTrigger>
                   <PopoverContent className="w-72 p-2" align="start">
-                    <p className="text-xs text-muted-foreground mb-1.5">Search and pick the master cabinet for <span className="font-mono font-medium">{code}</span></p>
+                    <p className="text-xs text-muted-foreground mb-1.5">{tx("Search and pick the master cabinet for")} <span className="font-mono font-medium">{code}</span></p>
                     <UnmatchedCodeSearch
                       code={code}
                       q={searchQ[code] ?? ""}
@@ -162,7 +165,7 @@ function RecognitionPanel({
                         setAssignedCodes((p) => new Set(Array.from(p).concat(code)));
                         setOpenPopover(null);
                         onCodeAssigned(code, cabId, label);
-                        toast.success(`"${code}" → ${label} — all matching rows updated`);
+                        toast.success(tx("\"{0}\" → {1} — all matching rows updated", { "0": code, "1": label }));
                       }}
                     />
                   </PopoverContent>
@@ -170,7 +173,7 @@ function RecognitionPanel({
               </div>
             ))}
             {pendingCodes.length > 20 && (
-              <p className="text-xs text-muted-foreground">…and {pendingCodes.length - 20} more. Use the per-row assign buttons in the table below for the rest.</p>
+              <p className="text-xs text-muted-foreground">{tx("…and")} {pendingCodes.length - 20} {tx("more. Use the per-row assign buttons in the table below for the rest.")}</p>
             )}
           </div>
         </div>
@@ -190,6 +193,7 @@ function UnmatchedCodeSearch({
   onQChange: (v: string) => void;
   onSelect: (cabinetId: number, label: string) => void;
 }) {
+  const { tx } = useAdminCopy();
   const { data: results, isFetching } = trpc.genericCabinets.searchForMatch.useQuery(
     { q: q || code },
     { enabled: true }
@@ -198,14 +202,14 @@ function UnmatchedCodeSearch({
     <div>
       <Input
         autoFocus
-        placeholder="Search cabinets…"
+        placeholder={tx("Search cabinets…")}
         value={q}
         onChange={(e) => onQChange(e.target.value)}
         className="h-7 text-xs mb-1.5"
       />
-      {isFetching && <p className="py-2 text-center text-xs text-muted-foreground">Searching…</p>}
+      {isFetching && <p className="py-2 text-center text-xs text-muted-foreground">{tx("Searching…")}</p>}
       {!isFetching && results && results.length === 0 && (
-        <p className="py-2 text-center text-xs text-muted-foreground">No results</p>
+        <p className="py-2 text-center text-xs text-muted-foreground">{tx("No results")}</p>
       )}
       <ul className="max-h-48 overflow-auto space-y-0.5">
         {results?.map((cab) => (
@@ -238,6 +242,7 @@ function BulkAssignBar({
   onAssign: (cabinetId: number, label: string) => void;
   onClear: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const { data: results, isFetching } = trpc.genericCabinets.searchForMatch.useQuery(
@@ -251,34 +256,34 @@ function BulkAssignBar({
     <div className="sticky top-0 z-20 flex items-center gap-3 rounded-lg border border-violet-300 bg-violet-50 dark:bg-violet-950/30 dark:border-violet-700 px-4 py-2.5 shadow-sm mb-2">
       <Layers className="h-4 w-4 text-violet-700 dark:text-violet-300 shrink-0" />
       <span className="text-sm font-medium text-violet-900 dark:text-violet-200">
-        {selectedCount} row{selectedCount !== 1 ? "s" : ""} selected
+        {selectedCount} {tx("row")}{selectedCount !== 1 ? tx("s") : ""} {tx("selected")}
       </span>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button size="sm" className="ml-auto gap-1.5 bg-violet-600 hover:bg-violet-700 text-white">
             <Search className="h-3.5 w-3.5" />
-            Assign Cabinet to All Selected
+            {tx("Assign Cabinet to All Selected")}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-80 p-2" align="end">
           <p className="text-xs text-muted-foreground mb-2 font-medium">
-            Search and pick a cabinet — it will be assigned to all {selectedCount} selected row{selectedCount !== 1 ? "s" : ""}.
+            {tx("Search and pick a cabinet — it will be assigned to all")} {selectedCount} {tx("selected row")}{selectedCount !== 1 ? tx("s") : ""}.
           </p>
           <Input
             autoFocus
-            placeholder="Search cabinets…"
+            placeholder={tx("Search cabinets…")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="h-7 text-xs mb-1.5"
           />
           {q.length === 0 && (
-            <p className="py-2 text-center text-xs text-muted-foreground">Type to search…</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">{tx("Type to search…")}</p>
           )}
           {q.length > 0 && isFetching && (
-            <p className="py-2 text-center text-xs text-muted-foreground">Searching…</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">{tx("Searching…")}</p>
           )}
           {q.length > 0 && !isFetching && results && results.length === 0 && (
-            <p className="py-2 text-center text-xs text-muted-foreground">No results</p>
+            <p className="py-2 text-center text-xs text-muted-foreground">{tx("No results")}</p>
           )}
           <ul className="max-h-52 overflow-auto space-y-0.5">
             {results?.map((cab) => (
@@ -309,7 +314,7 @@ function BulkAssignBar({
         onClick={onClear}
       >
         <X className="h-3.5 w-3.5" />
-        Clear
+        {tx("Clear")}
       </Button>
     </div>
   );
@@ -334,6 +339,7 @@ function MatchDropdown({
   onSelect: (cabinetId: number, label: string) => void;
   onClear: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const debouncedQ = useMemo(() => q, [q]);
@@ -359,7 +365,7 @@ function MatchDropdown({
         <button
           type="button"
           className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium transition-colors hover:opacity-80 ${badgeClass}`}
-          title="Click to change cabinet match"
+          title={tx("Click to change cabinet match")}
         >
           <span className="max-w-[120px] truncate">{label}</span>
           <Search className="h-2.5 w-2.5 shrink-0 opacity-60" />
@@ -369,7 +375,7 @@ function MatchDropdown({
         <div className="mb-1.5 flex items-center gap-1">
           <Input
             autoFocus
-            placeholder="Search cabinets…"
+            placeholder={tx("Search cabinets…")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="h-7 text-xs"
@@ -378,16 +384,16 @@ function MatchDropdown({
             <button
               type="button"
               className="ml-1 text-muted-foreground hover:text-foreground"
-              title="Clear override"
+              title={tx("Clear override")}
               onClick={() => { onClear(); setOpen(false); }}
             >
               <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
-        {isFetching && <p className="py-2 text-center text-xs text-muted-foreground">Searching…</p>}
+        {isFetching && <p className="py-2 text-center text-xs text-muted-foreground">{tx("Searching…")}</p>}
         {!isFetching && results && results.length === 0 && (
-          <p className="py-2 text-center text-xs text-muted-foreground">No results</p>
+          <p className="py-2 text-center text-xs text-muted-foreground">{tx("No results")}</p>
         )}
         <ul className="max-h-48 overflow-auto space-y-0.5">
           {results?.map((cab) => (
@@ -425,6 +431,7 @@ function StyleSearchDropdown({
   value: { id: number; styleCode: string; ourName: string } | null;
   onSelect: (style: { id: number; styleCode: string; ourName: string; isNew: boolean }) => void;
 }) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   // "create" sub-panel state
@@ -462,7 +469,7 @@ function StyleSearchDropdown({
       onSelect({ id: res.id, styleCode: code, ourName: name, isNew: true });
       setOpen(false);
       resetCreate();
-      toast.success(`Door style "${code} — ${name}" created and assigned.`);
+      toast.success(tx("Door style \"{0} — {1}\" created and assigned.", { "0": code, "1": name }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create style");
       setCreating2(false);
@@ -481,7 +488,7 @@ function StyleSearchDropdown({
           {value ? (
             <span className="max-w-[160px] truncate">{value.styleCode} — {value.ourName}</span>
           ) : (
-            <span>Assign style…</span>
+            <span>{tx("Assign style…")}</span>
           )}
           <Search className="h-2.5 w-2.5 shrink-0 opacity-60" />
         </button>
@@ -490,12 +497,12 @@ function StyleSearchDropdown({
         {creating ? (
           /* ── Create new door style sub-panel ── */
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-foreground">Create new door style</p>
+            <p className="text-xs font-semibold text-foreground">{tx("Create new door style")}</p>
             <div className="space-y-1.5">
-              <label className="text-xs text-muted-foreground">Style code (e.g. HD)</label>
+              <label className="text-xs text-muted-foreground">{tx("Style code (e.g. HD)")}</label>
               <Input
                 autoFocus
-                placeholder="Style code…"
+                placeholder={tx("Style code…")}
                 value={newCode}
                 onChange={(e) => setNewCode(e.target.value.toUpperCase())}
                 className="h-7 text-xs font-mono"
@@ -503,9 +510,9 @@ function StyleSearchDropdown({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-muted-foreground">Display name (e.g. Haven Dune)</label>
+              <label className="text-xs text-muted-foreground">{tx("Display name (e.g. Haven Dune)")}</label>
               <Input
-                placeholder="Display name…"
+                placeholder={tx("Display name…")}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 className="h-7 text-xs"
@@ -521,7 +528,7 @@ function StyleSearchDropdown({
                 onClick={handleCreate}
               >
                 {creating2 ? <Spinner className="h-3 w-3 mr-1" /> : null}
-                Create & assign
+                {tx("Create & assign")}
               </Button>
               <Button
                 size="sm"
@@ -529,7 +536,7 @@ function StyleSearchDropdown({
                 className="h-7 text-xs"
                 onClick={resetCreate}
               >
-                Cancel
+                {tx("Cancel")}
               </Button>
             </div>
           </div>
@@ -538,12 +545,12 @@ function StyleSearchDropdown({
           <>
             <Input
               autoFocus
-              placeholder="Search all styles…"
+              placeholder={tx("Search all styles…")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               className="h-7 text-xs mb-1.5"
             />
-            {isFetching && <p className="py-2 text-center text-xs text-muted-foreground">Loading…</p>}
+            {isFetching && <p className="py-2 text-center text-xs text-muted-foreground">{tx("Loading…")}</p>}
             <ul className="max-h-48 overflow-auto space-y-0.5">
               {filtered.map((s) => (
                 <li key={s.id}>
@@ -571,13 +578,13 @@ function StyleSearchDropdown({
                     <span className="font-mono">{s.styleCode}</span>
                     <span className="ml-1.5 text-muted-foreground">{s.ourName}</span>
                     {s.distributorId !== distributorId && (
-                      <span className="ml-1.5 text-xs text-blue-500 dark:text-blue-400">(from {s.distributorName ?? "other"})</span>
+                      <span className="ml-1.5 text-xs text-blue-500 dark:text-blue-400">{tx("(from")} {s.distributorName ?? tx("other")})</span>
                     )}
                   </button>
                 </li>
               ))}
               {!isFetching && filtered.length === 0 && (
-                <li className="py-2 text-center text-xs text-muted-foreground">No styles found</li>
+                <li className="py-2 text-center text-xs text-muted-foreground">{tx("No styles found")}</li>
               )}
             </ul>
             {/* Always show "Create new" at the bottom */}
@@ -588,7 +595,7 @@ function StyleSearchDropdown({
                 onClick={() => { setCreating(true); setQ(""); }}
               >
                 <span className="text-base leading-none">+</span>
-                Create new door style for this distributor
+                {tx("Create new door style for this distributor")}
               </button>
             </div>
           </>
@@ -650,6 +657,7 @@ const ROLE_LABELS: Record<string, string> = {
 // ─── Main component ────────────────────────────────────────────────────────────
 
 export default function DistributorImport() {
+  const { tx } = useAdminCopy();
   // ── shared state ──────────────────────────────────────────────────────────
   const [distributorId, setDistributorId] = useState<string>("");
   const utils = trpc.useUtils();
@@ -668,7 +676,7 @@ export default function DistributorImport() {
       setPdfStep("done");
     },
     onError: (e) => {
-      toast.error(`PDF conversion failed: ${e.message}`);
+      toast.error(tx("PDF conversion failed: {0}", { "0": e.message }));
       setPdfStep("upload");
     },
   });
@@ -677,7 +685,7 @@ export default function DistributorImport() {
     const f = e.target.files?.[0];
     if (!f) return;
     if (!f.name.toLowerCase().endsWith(".pdf")) {
-      toast.error("Please select a PDF file.");
+      toast.error(tx("Please select a PDF file."));
       return;
     }
     setPdfFilename(f.name);
@@ -701,12 +709,12 @@ export default function DistributorImport() {
     a.download = pdfResult.filename;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(`Downloaded ${pdfResult.filename}`);
+    toast.success(tx("Downloaded {0}", { "0": pdfResult.filename }));
   }
 
   function loadPdfXlsxIntoImport() {
     if (!pdfResult || !distributorId) {
-      toast.error("Select a distributor first, then use \"Open in Import\" again.");
+      toast.error(tx("Select a distributor first, then use \"Open in Import\" again."));
       return;
     }
     setXlsxFilename(pdfResult.filename);
@@ -722,7 +730,7 @@ export default function DistributorImport() {
     // Switch to xlsx tab
     const xlsxTrigger = document.querySelector<HTMLButtonElement>('[data-value="xlsx"]');
     xlsxTrigger?.click();
-    toast.info("PDF converted — review column mapping before committing.");
+    toast.info(tx("PDF converted — review column mapping before committing."));
   }
 
   // ── CSV import state ──────────────────────────────────────────────────────
@@ -742,7 +750,7 @@ export default function DistributorImport() {
   const commitMut = trpc.distributorAdmin.importCommit.useMutation({
     onSuccess: (r) => {
       toast.success(
-        `Imported: ${r.created} created, ${r.updated} updated, ${r.priced} priced, ${r.skipped} skipped.`
+        tx("Imported: {0} created, {1} updated, {2} priced, {3} skipped.", { "0": r.created, "1": r.updated, "2": r.priced, "3": r.skipped })
       );
       setPreview(null);
       setCsv("");
@@ -778,7 +786,7 @@ export default function DistributorImport() {
       }
       setXlsxStep("mapping");
     },
-    onError: (e) => toast.error(`Parse failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Parse failed: {0}", { "0": e.message })),
   });
 
   const xlsxPreviewMut = trpc.distributorAdmin.importWithMapping.useMutation({
@@ -786,18 +794,18 @@ export default function DistributorImport() {
       setXlsxResult(data);
       setXlsxStep("preview");
     },
-    onError: (e) => toast.error(`Preview failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Preview failed: {0}", { "0": e.message })),
   });
 
   const xlsxCommitMut = trpc.distributorAdmin.importWithMapping.useMutation({
     onSuccess: (data) => {
       toast.success(
-        `Import complete: ${data.created} created, ${data.updated} updated, ${data.priced} price rows upserted, ${data.skipped} skipped.`
+        tx("Import complete: {0} created, {1} updated, {2} price rows upserted, {3} skipped.", { "0": data.created, "1": data.updated, "2": data.priced, "3": data.skipped })
       );
       setXlsxStep("done");
       setXlsxResult(data);
     },
-    onError: (e) => toast.error(`Commit failed: ${e.message}`),
+    onError: (e) => toast.error(tx("Commit failed: {0}", { "0": e.message })),
   });
 
   // ── helpers ───────────────────────────────────────────────────────────────
@@ -815,7 +823,7 @@ export default function DistributorImport() {
         a.download = filename;
         a.click();
         URL.revokeObjectURL(url);
-        toast.success(`Exported ${count} cabinets to ${filename}`);
+        toast.success(tx("Exported {0} cabinets to {1}", { "0": count, "1": filename }));
       })
       .catch((e) => toast.error(e?.message ?? "Export failed"))
       .finally(() => setExporting(false));
@@ -849,7 +857,7 @@ export default function DistributorImport() {
       const f = e.target.files?.[0];
       if (!f) return;
       if (!distributorId) {
-        toast.error("Please select a distributor first.");
+        toast.error(tx("Please select a distributor first."));
         return;
       }
       setXlsxFilename(f.name);
@@ -976,15 +984,12 @@ export default function DistributorImport() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5" /> Master catalog export
+            <FileSpreadsheet className="h-5 w-5" /> {tx("Master catalog export")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground max-w-xl">
-            Download every cabinet as one row (code, description, category,
-            sub-category, dimensions, doors/drawers, graphic type, and how many
-            supply lines carry it). Review and mark corrections, then re-import
-            via the panel below.
+            {tx("Download every cabinet as one row (code, description, category,\n            sub-category, dimensions, doors/drawers, graphic type, and how many\n            supply lines carry it). Review and mark corrections, then re-import\n            via the panel below.")}
           </p>
           <Button
             onClick={downloadMasterCatalog}
@@ -996,7 +1001,7 @@ export default function DistributorImport() {
             ) : (
               <Download className="mr-2 h-4 w-4" />
             )}
-            Download master catalog (CSV)
+            {tx("Download master catalog (CSV)")}
           </Button>
         </CardContent>
       </Card>
@@ -1007,14 +1012,14 @@ export default function DistributorImport() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Upload className="h-5 w-5" /> Distributor product import
+            <Upload className="h-5 w-5" /> {tx("Distributor product import")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Distributor picker — shared across both tabs */}
           <div className="max-w-xs">
             <label className="text-sm font-medium">
-              Distributor line <span className="text-destructive">*</span>
+              {tx("Distributor line")} <span className="text-destructive">*</span>
             </label>
             <Select
               value={distributorId}
@@ -1026,13 +1031,13 @@ export default function DistributorImport() {
               }}
             >
               <SelectTrigger className="mt-1">
-                <SelectValue placeholder="Choose a distributor" />
+                <SelectValue placeholder={tx("Choose a distributor")} />
               </SelectTrigger>
               <SelectContent>
                 {(dists ?? []).map((d) => (
                   <SelectItem key={d.id} value={String(d.id)}>
                     {d.name}
-                    {d.brandName ? ` (${d.brandName})` : ""}
+                    {d.brandName ? tx(" ({0})", { "0": d.brandName }) : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1042,11 +1047,11 @@ export default function DistributorImport() {
           <Tabs defaultValue="xlsx">
             <TabsList>
               <TabsTrigger value="xlsx">
-                <FileSpreadsheet className="mr-1.5 h-4 w-4" /> XLSX / Excel
+                <FileSpreadsheet className="mr-1.5 h-4 w-4" /> {tx("XLSX / Excel")}
               </TabsTrigger>
-              <TabsTrigger value="csv">CSV / paste</TabsTrigger>
+              <TabsTrigger value="csv">{tx("CSV / paste")}</TabsTrigger>
               <TabsTrigger value="pdf">
-                <Upload className="mr-1.5 h-4 w-4" /> PDF → Excel
+                <Upload className="mr-1.5 h-4 w-4" /> {tx("PDF → Excel")}
               </TabsTrigger>
             </TabsList>
 
@@ -1072,12 +1077,12 @@ export default function DistributorImport() {
                         }
                       >
                         {s === "upload"
-                          ? "1. Upload"
+                          ? tx("1. Upload")
                           : s === "mapping"
-                          ? "2. Map columns"
+                          ? tx("2. Map columns")
                           : s === "preview"
-                          ? "3. Preview"
-                          : "4. Done"}
+                          ? tx("3. Preview")
+                          : tx("4. Done")}
                       </span>
                     </span>
                   )
@@ -1105,8 +1110,8 @@ export default function DistributorImport() {
                       <Upload className="mr-1.5 h-4 w-4" />
                     )}
                     {xlsxFilename
-                      ? `Re-upload (${xlsxFilename})`
-                      : "Upload XLSX / Excel file"}
+                      ? tx("Re-upload ({0})", { "0": xlsxFilename })
+                      : tx("Upload XLSX / Excel file")}
                   </Button>
                   {xlsxFilename && (
                     <span className="text-sm text-muted-foreground">
@@ -1117,13 +1122,13 @@ export default function DistributorImport() {
                     xlsxStep === "preview" ||
                     xlsxStep === "done") && (
                     <Button variant="ghost" size="sm" onClick={resetXlsx}>
-                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Start over
+                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> {tx("Start over")}
                     </Button>
                   )}
                 </div>
                 {!distributorId && (
                   <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
-                    Select a distributor above before uploading.
+                    {tx("Select a distributor above before uploading.")}
                   </p>
                 )}
               </div>
@@ -1131,7 +1136,7 @@ export default function DistributorImport() {
               {/* Sheet selector (if multiple sheets) */}
               {parseResult && parseResult.sheets.length > 1 && (
                 <div className="max-w-xs">
-                  <label className="text-sm font-medium">Sheet</label>
+                  <label className="text-sm font-medium">{tx("Sheet")}</label>
                   <Select
                     value={xlsxSheetName}
                     onValueChange={(v) => {
@@ -1162,20 +1167,20 @@ export default function DistributorImport() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-semibold">
-                        Column mapping
+                        {tx("Column mapping")}
                       </h3>
                       <div className="flex gap-2 text-xs text-muted-foreground">
                         <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                          {priceStyleCols.length} price column
-                          {priceStyleCols.length !== 1 ? "s" : ""} mapped
+                          {priceStyleCols.length} {tx("price column")}
+                          {priceStyleCols.length !== 1 ? tx("s") : ""} {tx("mapped")}
                         </span>
                         {skuCol ? (
                           <span className="text-blue-600 dark:text-blue-400 font-medium">
-                            SKU: col {skuCol.colIdx + 1}
+                            {tx("SKU: col")} {skuCol.colIdx + 1}
                           </span>
                         ) : (
                           <span className="text-destructive font-medium">
-                            No SKU column!
+                            {tx("No SKU column!")}
                           </span>
                         )}
                       </div>
@@ -1185,13 +1190,13 @@ export default function DistributorImport() {
                       <table className="w-full text-sm">
                         <thead className="sticky top-0 bg-muted/80 text-xs uppercase text-muted-foreground">
                           <tr>
-                            <th className="px-3 py-2 text-left">Col</th>
-                            <th className="px-3 py-2 text-left">Header</th>
-                            <th className="px-3 py-2 text-left">Role</th>
+                            <th className="px-3 py-2 text-left">{tx("Col")}</th>
+                            <th className="px-3 py-2 text-left">{tx("Header")}</th>
+                            <th className="px-3 py-2 text-left">{tx("Role")}</th>
                             <th className="px-3 py-2 text-left">
-                              Door style (if price)
+                              {tx("Door style (if price)")}
                             </th>
-                            <th className="px-3 py-2 text-left">Sample</th>
+                            <th className="px-3 py-2 text-left">{tx("Sample")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1272,16 +1277,14 @@ export default function DistributorImport() {
                     {!skuCol && (
                       <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2.5 text-xs text-destructive">
                         <AlertTriangle className="inline mr-1 h-3.5 w-3.5" />
-                        No SKU / Item Code column mapped. Please assign one
-                        column the "SKU / Item Code" role.
+                        {tx("No SKU / Item Code column mapped. Please assign one\n                        column the \"SKU / Item Code\" role.")}
                       </div>
                     )}
                     {priceStyleCols.filter((c) => !c.styleId).length > 0 && (
                       <div className="rounded-md border border-amber-400/40 bg-amber-50/40 dark:bg-amber-950/20 p-2.5 text-xs text-amber-700 dark:text-amber-300">
                         <AlertTriangle className="inline mr-1 h-3.5 w-3.5" />
                         {priceStyleCols.filter((c) => !c.styleId).length}{" "}
-                        price column(s) have no door style assigned — they will
-                        be skipped.
+                        {tx("price column(s) have no door style assigned — they will\n                        be skipped.")}
                       </div>
                     )}
 
@@ -1298,7 +1301,7 @@ export default function DistributorImport() {
                         {xlsxPreviewMut.isPending ? (
                           <Spinner className="mr-1.5 h-4 w-4" />
                         ) : null}
-                        Preview import
+                        {tx("Preview import")}
                       </Button>
                     </div>
                   </div>
@@ -1307,19 +1310,19 @@ export default function DistributorImport() {
               {/* Step 3: Preview results */}
               {xlsxStep === "preview" && xlsxResult && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-semibold">Preview results</h3>
+                  <h3 className="text-sm font-semibold">{tx("Preview results")}</h3>
 
                   <div className="flex flex-wrap gap-2 text-sm">
-                    <Badge variant="default">{xlsxResult.created} new</Badge>
+                    <Badge variant="default">{xlsxResult.created} {tx("new")}</Badge>
                     <Badge variant="secondary">
-                      {xlsxResult.updated} update
+                      {xlsxResult.updated} {tx("update")}
                     </Badge>
                     <Badge variant="outline">
-                      {xlsxResult.priced} price rows
+                      {xlsxResult.priced} {tx("price rows")}
                     </Badge>
                     {xlsxResult.skipped > 0 && (
                       <Badge variant="destructive">
-                        {xlsxResult.skipped} skipped
+                        {xlsxResult.skipped} {tx("skipped")}
                       </Badge>
                     )}
                     {xlsxResult.aliasMatched > 0 && (
@@ -1328,8 +1331,8 @@ export default function DistributorImport() {
                         className="border-blue-400 text-blue-700 dark:text-blue-300"
                       >
                         <Link2 className="mr-1 h-3 w-3" />
-                        {xlsxResult.aliasMatched} alias match
-                        {xlsxResult.aliasMatched !== 1 ? "es" : ""}
+                        {xlsxResult.aliasMatched} {tx("alias match")}
+                        {xlsxResult.aliasMatched !== 1 ? tx("es") : ""}
                       </Badge>
                     )}
                     {xlsxResult.unmatchedCount > 0 && (
@@ -1338,7 +1341,7 @@ export default function DistributorImport() {
                         className="border-amber-400 text-amber-700 dark:text-amber-300"
                       >
                         <AlertTriangle className="mr-1 h-3 w-3" />
-                        {xlsxResult.unmatchedCount} unmatched
+                        {xlsxResult.unmatchedCount} {tx("unmatched")}
                       </Badge>
                     )}
                   </div>
@@ -1346,9 +1349,7 @@ export default function DistributorImport() {
                   {xlsxResult.unmatchedCount > 0 && (
                     <div className="rounded-md border border-amber-400/40 bg-amber-50/40 dark:bg-amber-950/20 p-2.5 text-xs text-amber-700 dark:text-amber-300">
                       <p className="font-medium mb-1">
-                        {xlsxResult.unmatchedCount} SKU(s) could not be
-                        matched and will be skipped (no Description+Category
-                        to create new cabinets):
+                        {xlsxResult.unmatchedCount} {tx("SKU(s) could not be\n                        matched and will be skipped (no Description+Category\n                        to create new cabinets):")}
                       </p>
                       <p className="font-mono">
                         {xlsxResult.unmatchedCodes.slice(0, 20).join(", ")}
@@ -1368,7 +1369,7 @@ export default function DistributorImport() {
                         <div className="rounded-md border border-emerald-400/50 bg-emerald-50/40 dark:bg-emerald-950/20 p-3 text-sm text-emerald-700 dark:text-emerald-300">
                           <p className="font-semibold flex items-center gap-1.5">
                             <CheckCircle2 className="h-4 w-4" />
-                            All {totalErrors} unmatched row{totalErrors !== 1 ? "s" : ""} resolved — ready to commit.
+                            {tx("All")} {totalErrors} {tx("unmatched row")}{totalErrors !== 1 ? tx("s") : ""} {tx("resolved — ready to commit.")}
                           </p>
                         </div>
                       );
@@ -1378,10 +1379,10 @@ export default function DistributorImport() {
                         <div className="rounded-md border border-amber-400/50 bg-amber-50/40 dark:bg-amber-950/20 p-3 text-sm text-amber-700 dark:text-amber-300 space-y-1">
                           <p className="font-semibold flex items-center gap-1.5">
                             <AlertTriangle className="h-4 w-4" />
-                            {remaining} unmatched row{remaining !== 1 ? "s" : ""} need to be resolved — use the search boxes below to assign each code to a cabinet.
+                            {remaining} {tx("unmatched row")}{remaining !== 1 ? tx("s") : ""} {tx("need to be resolved — use the search boxes below to assign each code to a cabinet.")}
                           </p>
                           {resolvedErrors > 0 && (
-                            <p className="text-xs opacity-75">{resolvedErrors} of {totalErrors} resolved so far.</p>
+                            <p className="text-xs opacity-75">{resolvedErrors} {tx("of")} {totalErrors} {tx("resolved so far.")}</p>
                           )}
                         </div>
                       );
@@ -1392,7 +1393,7 @@ export default function DistributorImport() {
                     <div className="rounded-md border border-amber-400/40 bg-amber-50/40 dark:bg-amber-950/20 p-3 text-sm text-amber-700 dark:text-amber-300 space-y-1">
                       <p className="font-semibold flex items-center gap-1.5">
                         <AlertTriangle className="h-4 w-4" />
-                        {(xlsxResult as any).warningCount} row{(xlsxResult as any).warningCount !== 1 ? "s" : ""} have warnings — review before committing.
+                        {(xlsxResult as any).warningCount} {tx("row")}{(xlsxResult as any).warningCount !== 1 ? tx("s") : ""} {tx("have warnings — review before committing.")}
                       </p>
                     </div>
                   )}
@@ -1430,7 +1431,7 @@ export default function DistributorImport() {
                         });
                         return next;
                       });
-                      toast.success(`Assigned "${label}" to ${selectedRows.size} row${selectedRows.size !== 1 ? "s" : ""}`);
+                      toast.success(tx("Assigned \"{0}\" to {1} row{2}", { "0": label, "1": selectedRows.size, "2": selectedRows.size !== 1 ? "s" : "" }));
                       setSelectedRows(new Set());
                     }}
                     onClear={() => setSelectedRows(new Set())}
@@ -1446,15 +1447,15 @@ export default function DistributorImport() {
                                 checked={allErrorRowsSelected}
                                 data-state={someErrorRowsSelected && !allErrorRowsSelected ? "indeterminate" : undefined}
                                 onCheckedChange={toggleAllErrorRows}
-                                aria-label="Select all unmatched rows"
+                                aria-label={tx("Select all unmatched rows")}
                               />
                             </th>
-                            <th className="px-3 py-2">Row</th>
-                            <th className="px-3 py-2">Code</th>
-                            <th className="px-3 py-2">Match</th>
-                            <th className="px-3 py-2">Action</th>
-                            <th className="px-3 py-2">Styles priced</th>
-                            <th className="px-3 py-2">Issues</th>
+                            <th className="px-3 py-2">{tx("Row")}</th>
+                            <th className="px-3 py-2">{tx("Code")}</th>
+                            <th className="px-3 py-2">{tx("Match")}</th>
+                            <th className="px-3 py-2">{tx("Action")}</th>
+                            <th className="px-3 py-2">{tx("Styles priced")}</th>
+                            <th className="px-3 py-2">{tx("Issues")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1489,7 +1490,7 @@ export default function DistributorImport() {
                                           return next;
                                         });
                                       }}
-                                      aria-label={`Select row ${r.rowNum}`}
+                                      aria-label={tx("Select row {0}", { "0": r.rowNum })}
                                     />
                                   ) : null}
                                 </td>
@@ -1542,7 +1543,7 @@ export default function DistributorImport() {
                                 <td className="px-3 py-1.5 text-muted-foreground">
                                   {r.stylesPriced}
                                   {(r as any).missingPriceCount > 0 && (
-                                    <span className="ml-1 text-amber-500">({(r as any).missingPriceCount} missing)</span>
+                                    <span className="ml-1 text-amber-500">({(r as any).missingPriceCount} {tx("missing)")}</span>
                                   )}
                                 </td>
                                 <td className="px-3 py-1.5 max-w-[260px]">
@@ -1562,7 +1563,7 @@ export default function DistributorImport() {
                                                 <input
                                                   type="text"
                                                   className="h-6 w-28 rounded border border-input bg-background px-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-ring"
-                                                  placeholder={iss.field === "dimensions" ? "e.g. 12x30x12" : "e.g. 149.99"}
+                                                  placeholder={iss.field === "dimensions" ? tx("e.g. 12x30x12") : tx("e.g. 149.99")}
                                                   value={currentVal}
                                                   onChange={(e) =>
                                                     setCellEdits((prev) => ({ ...prev, [editKey]: e.target.value }))
@@ -1582,7 +1583,7 @@ export default function DistributorImport() {
                                                   <button
                                                     type="button"
                                                     className="text-muted-foreground hover:text-foreground"
-                                                    title="Clear edit"
+                                                    title={tx("Clear edit")}
                                                     onClick={() => {
                                                       setCellEdits((prev) => {
                                                         const next = { ...prev };
@@ -1630,7 +1631,7 @@ export default function DistributorImport() {
                     <Button
                       className="bg-emerald-600 hover:bg-emerald-700"
                       disabled={xlsxCommitMut.isPending || remaining > 0}
-                      title={remaining > 0 ? `Resolve ${remaining} unmatched row${remaining !== 1 ? "s" : ""} before committing` : ""}
+                      title={remaining > 0 ? tx("Resolve {0} unmatched row{1} before committing", { "0": remaining, "1": remaining !== 1 ? "s" : "" }) : ""}
                       onClick={() => runXlsxImport(false)}
                     >
                       {xlsxCommitMut.isPending ? (
@@ -1638,13 +1639,13 @@ export default function DistributorImport() {
                       ) : (
                         <CheckCircle2 className="mr-1.5 h-4 w-4" />
                       )}
-                      Commit import
+                      {tx("Commit import")}
                     </Button>
                     <Button
                       variant="outline"
                       onClick={() => setXlsxStep("mapping")}
                     >
-                      Back to mapping
+                      {tx("Back to mapping")}
                     </Button>
                         </>
                       );
@@ -1657,25 +1658,24 @@ export default function DistributorImport() {
               {xlsxStep === "done" && xlsxResult && (
                 <div className="rounded-md border border-emerald-400/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 space-y-2">
                   <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
-                    <CheckCircle2 className="h-5 w-5" /> Import complete
+                    <CheckCircle2 className="h-5 w-5" /> {tx("Import complete")}
                   </div>
                   <div className="flex flex-wrap gap-2 text-sm">
-                    <Badge variant="default">{xlsxResult.created} created</Badge>
+                    <Badge variant="default">{xlsxResult.created} {tx("created")}</Badge>
                     <Badge variant="secondary">
-                      {xlsxResult.updated} updated
+                      {xlsxResult.updated} {tx("updated")}
                     </Badge>
                     <Badge variant="outline">
-                      {xlsxResult.priced} price rows upserted
+                      {xlsxResult.priced} {tx("price rows upserted")}
                     </Badge>
                     {xlsxResult.skipped > 0 && (
                       <Badge variant="destructive">
-                        {xlsxResult.skipped} skipped
+                        {xlsxResult.skipped} {tx("skipped")}
                       </Badge>
                     )}
                   </div>
                   <Button variant="outline" size="sm" onClick={resetXlsx}>
-                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Import
-                    another file
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> {tx("Import\n                    another file")}
                   </Button>
                 </div>
               )}
@@ -1684,9 +1684,9 @@ export default function DistributorImport() {
             {/* ── PDF converter tab ─────────────────────────────────────── */}
             <TabsContent value="pdf" className="space-y-5 pt-2">
               <div className="rounded-md border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 p-3 text-sm text-blue-800 dark:text-blue-300 space-y-1">
-                <p className="font-medium">PDF Pricing Sheet Converter</p>
+                <p className="font-medium">{tx("PDF Pricing Sheet Converter")}</p>
                 <p className="text-xs">
-                  Upload a distributor pricing PDF (e.g. US Cabinet Depot format). The system will extract the pricing table and produce a downloadable Excel file that you can then import using the XLSX tab.
+                  {tx("Upload a distributor pricing PDF (e.g. US Cabinet Depot format). The system will extract the pricing table and produce a downloadable Excel file that you can then import using the XLSX tab.")}
                 </p>
               </div>
 
@@ -1705,8 +1705,8 @@ export default function DistributorImport() {
                   />
                   <Upload className="h-8 w-8 text-muted-foreground" />
                   <div className="text-center">
-                    <p className="font-medium">Click to upload a PDF pricing sheet</p>
-                    <p className="text-xs text-muted-foreground mt-1">Supports the US Cabinet Depot / Capital Collection multi-style column format</p>
+                    <p className="font-medium">{tx("Click to upload a PDF pricing sheet")}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{tx("Supports the US Cabinet Depot / Capital Collection multi-style column format")}</p>
                   </div>
                 </div>
               )}
@@ -1715,8 +1715,8 @@ export default function DistributorImport() {
               {pdfStep === "converting" && (
                 <div className="flex flex-col items-center gap-3 py-8">
                   <Spinner className="h-8 w-8" />
-                  <p className="text-sm text-muted-foreground">Extracting table from <span className="font-mono">{pdfFilename}</span>…</p>
-                  <p className="text-xs text-muted-foreground">This may take 10–30 seconds for large PDFs.</p>
+                  <p className="text-sm text-muted-foreground">{tx("Extracting table from")} <span className="font-mono">{pdfFilename}</span>…</p>
+                  <p className="text-xs text-muted-foreground">{tx("This may take 10–30 seconds for large PDFs.")}</p>
                 </div>
               )}
 
@@ -1725,11 +1725,11 @@ export default function DistributorImport() {
                 <div className="space-y-4">
                   <div className="rounded-md border border-emerald-400/40 bg-emerald-50/40 dark:bg-emerald-950/20 p-4 space-y-3">
                     <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
-                      <CheckCircle2 className="h-5 w-5" /> Conversion complete
+                      <CheckCircle2 className="h-5 w-5" /> {tx("Conversion complete")}
                     </div>
                     <div className="flex flex-wrap gap-2 text-sm">
-                      <Badge variant="default">{pdfResult.rowCount} cabinet rows</Badge>
-                      <Badge variant="secondary">{pdfResult.styleCodes.length} style codes</Badge>
+                      <Badge variant="default">{pdfResult.rowCount} {tx("cabinet rows")}</Badge>
+                      <Badge variant="secondary">{pdfResult.styleCodes.length} {tx("style codes")}</Badge>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {pdfResult.styleCodes.map((c) => (
@@ -1737,35 +1737,35 @@ export default function DistributorImport() {
                       ))}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Output file: <span className="font-mono">{pdfResult.filename}</span>
+                      {tx("Output file:")} <span className="font-mono">{pdfResult.filename}</span>
                     </p>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
                     <Button onClick={downloadPdfXlsx}>
-                      <Download className="mr-1.5 h-4 w-4" /> Download Excel
+                      <Download className="mr-1.5 h-4 w-4" /> {tx("Download Excel")}
                     </Button>
                     <Button
                       variant="outline"
                       onClick={loadPdfXlsxIntoImport}
                       disabled={!distributorId}
-                      title={!distributorId ? "Select a distributor first" : ""}
+                      title={!distributorId ? tx("Select a distributor first") : ""}
                     >
-                      <ArrowRight className="mr-1.5 h-4 w-4" /> Open in Import
+                      <ArrowRight className="mr-1.5 h-4 w-4" /> {tx("Open in Import")}
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => { setPdfStep("upload"); setPdfResult(null); if (pdfFileRef.current) pdfFileRef.current.value = ""; }}
                     >
-                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Convert another
+                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> {tx("Convert another")}
                     </Button>
                   </div>
 
                   {!distributorId && (
                     <p className="text-xs text-amber-600 dark:text-amber-400">
                       <AlertTriangle className="inline h-3.5 w-3.5 mr-1" />
-                      Select a distributor above to use "Open in Import" and feed this file directly into the XLSX import flow.
+                      {tx("Select a distributor above to use \"Open in Import\" and feed this file directly into the XLSX import flow.")}
                     </p>
                   )}
                 </div>
@@ -1775,21 +1775,17 @@ export default function DistributorImport() {
             {/* ── CSV tab ──────────────────────────────────────────────────── */}
             <TabsContent value="csv" className="space-y-4 pt-2">
               <div className="rounded-md border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 p-3 text-sm text-blue-800 dark:text-blue-300 space-y-1">
-                <p className="font-medium">Required CSV columns</p>
+                <p className="font-medium">{tx("Required CSV columns")}</p>
                 <ul className="list-disc pl-5 space-y-0.5 text-xs">
                   <li>
-                    <span className="font-mono">SKU</span> (or: Code, Item,
-                    Model, Part #) — the distributor's own SKU or the platform
-                    master code. Aliases are matched automatically.
+                    <span className="font-mono">{tx("SKU")}</span> {tx("(or: Code, Item,\n                    Model, Part #) — the distributor's own SKU or the platform\n                    master code. Aliases are matched automatically.")}
                   </li>
                   <li>
-                    <span className="font-mono">Door Style</span> (or: Style,
-                    Style Code, Finish) — matched against this distributor's
-                    door styles.
+                    <span className="font-mono">{tx("Door Style")}</span> {tx("(or: Style,\n                    Style Code, Finish) — matched against this distributor's\n                    door styles.")}
                   </li>
                   <li>
-                    <span className="font-mono">List Price</span> and/or{" "}
-                    <span className="font-mono">Your Cost</span>.
+                    <span className="font-mono">{tx("List Price")}</span> {tx("and/or")}{" "}
+                    <span className="font-mono">{tx("Your Cost")}</span>.
                   </li>
                 </ul>
               </div>
@@ -1797,9 +1793,9 @@ export default function DistributorImport() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="text-sm font-medium">
-                    Door style override{" "}
+                    {tx("Door style override")}{" "}
                     <span className="text-muted-foreground text-xs font-normal">
-                      (optional — applies to all rows)
+                      {tx("(optional — applies to all rows)")}
                     </span>
                   </label>
                   <Select
@@ -1811,16 +1807,16 @@ export default function DistributorImport() {
                     disabled={!distributorId}
                   >
                     <SelectTrigger className="mt-1">
-                      <SelectValue placeholder="Use Door Style column per row" />
+                      <SelectValue placeholder={tx("Use Door Style column per row")} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__percolumn__">
-                        Use Door Style column per row
+                        {tx("Use Door Style column per row")}
                       </SelectItem>
                       {(styles ?? []).map((s) => (
                         <SelectItem key={s.id} value={String(s.id)}>
                           {s.ourName}
-                          {s.styleCode ? ` (${s.styleCode})` : ""}
+                          {s.styleCode ? tx(" ({0})", { "0": s.styleCode }) : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1834,7 +1830,7 @@ export default function DistributorImport() {
                   size="sm"
                   onClick={downloadTemplate}
                 >
-                  <Download className="mr-1.5 h-4 w-4" /> Download template
+                  <Download className="mr-1.5 h-4 w-4" /> {tx("Download template")}
                 </Button>
                 <input
                   ref={csvFileRef}
@@ -1848,19 +1844,19 @@ export default function DistributorImport() {
                   size="sm"
                   onClick={() => csvFileRef.current?.click()}
                 >
-                  <Upload className="mr-1.5 h-4 w-4" /> Upload CSV file
+                  <Upload className="mr-1.5 h-4 w-4" /> {tx("Upload CSV file")}
                 </Button>
               </div>
 
               <div>
-                <label className="text-sm font-medium">Or paste CSV</label>
+                <label className="text-sm font-medium">{tx("Or paste CSV")}</label>
                 <Textarea
                   value={csv}
                   onChange={(e) => {
                     setCsv(e.target.value);
                     setPreview(null);
                   }}
-                  placeholder="SKU,Door Style,List Price,Your Cost&#10;B-24,Shaker White,310.00,108.50&#10;W-30-30,Shaker White,182.00,63.70"
+                  placeholder={tx("SKU,Door Style,List Price,Your Cost&#10;B-24,Shaker White,310.00,108.50&#10;W-30-30,Shaker White,182.00,63.70")}
                   className="mt-1 h-32 font-mono text-xs"
                 />
               </div>
@@ -1879,7 +1875,7 @@ export default function DistributorImport() {
                   {previewMut.isPending ? (
                     <Spinner className="mr-1.5 h-4 w-4" />
                   ) : null}
-                  Preview import
+                  {tx("Preview import")}
                 </Button>
                 {preview && preview.fatalErrors.length === 0 && (
                   <Button
@@ -1899,7 +1895,7 @@ export default function DistributorImport() {
                     ) : (
                       <CheckCircle2 className="mr-1.5 h-4 w-4" />
                     )}
-                    Commit import
+                    {tx("Commit import")}
                   </Button>
                 )}
               </div>
@@ -1910,8 +1906,7 @@ export default function DistributorImport() {
                   {preview.fatalErrors.length > 0 && (
                     <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
                       <div className="mb-1 flex items-center gap-1.5 font-medium">
-                        <AlertTriangle className="h-4 w-4" /> Fix before
-                        importing
+                        <AlertTriangle className="h-4 w-4" /> {tx("Fix before\n                        importing")}
                       </div>
                       <ul className="list-disc pl-5">
                         {preview.fatalErrors.map((e: string, i: number) => (
@@ -1923,17 +1918,17 @@ export default function DistributorImport() {
 
                   <div className="flex flex-wrap gap-2 text-sm">
                     <Badge variant="default">
-                      {preview.summary.toCreate} new
+                      {preview.summary.toCreate} {tx("new")}
                     </Badge>
                     <Badge variant="secondary">
-                      {preview.summary.toUpdate} update
+                      {preview.summary.toUpdate} {tx("update")}
                     </Badge>
                     <Badge variant="outline">
-                      {preview.summary.priceOnly} price-only
+                      {preview.summary.priceOnly} {tx("price-only")}
                     </Badge>
                     {preview.summary.errors > 0 && (
                       <Badge variant="destructive">
-                        {preview.summary.errors} error
+                        {preview.summary.errors} {tx("error")}
                       </Badge>
                     )}
                     {"aliasMatched" in preview.summary &&
@@ -1948,21 +1943,21 @@ export default function DistributorImport() {
                             (preview.summary as { aliasMatched: number })
                               .aliasMatched
                           }{" "}
-                          alias match
+                          {tx("alias match")}
                           {(preview.summary as { aliasMatched: number })
                             .aliasMatched !== 1
-                            ? "es"
+                            ? tx("es")
                             : ""}
                         </Badge>
                       )}
                     <span className="text-muted-foreground self-center">
-                      {preview.summary.total} rows total
+                      {preview.summary.total} {tx("rows total")}
                     </span>
                   </div>
 
                   {preview.unknownHeaders.length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Ignored columns:{" "}
+                      {tx("Ignored columns:")}{" "}
                       <span className="font-mono">
                         {preview.unknownHeaders.join(", ")}
                       </span>
@@ -1973,12 +1968,12 @@ export default function DistributorImport() {
                     <table className="w-full text-left text-sm">
                       <thead className="sticky top-0 bg-muted/60 text-xs uppercase text-muted-foreground">
                         <tr>
-                          <th className="px-3 py-2">Row</th>
-                          <th className="px-3 py-2">Code</th>
-                          <th className="px-3 py-2">Style</th>
-                          <th className="px-3 py-2">Action</th>
-                          <th className="px-3 py-2">Changes</th>
-                          <th className="px-3 py-2">Notes</th>
+                          <th className="px-3 py-2">{tx("Row")}</th>
+                          <th className="px-3 py-2">{tx("Code")}</th>
+                          <th className="px-3 py-2">{tx("Style")}</th>
+                          <th className="px-3 py-2">{tx("Action")}</th>
+                          <th className="px-3 py-2">{tx("Changes")}</th>
+                          <th className="px-3 py-2">{tx("Notes")}</th>
                         </tr>
                       </thead>
                       <tbody>

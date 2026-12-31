@@ -16,8 +16,11 @@ import {
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export function CategoriesAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: categories, isLoading } = trpc.cabinetCategories.list.useQuery();
 
@@ -43,70 +46,70 @@ export function CategoriesAdmin() {
   // Mutations
   const createCat = trpc.cabinetCategories.create.useMutation({
     onSuccess: () => {
-      toast.success("Category created");
+      toast.success(tx("Category created"));
       utils.cabinetCategories.list.invalidate();
       setNewCatName("");
       setAddingCat(false);
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   const updateCat = trpc.cabinetCategories.update.useMutation({
     onSuccess: () => {
-      toast.success("Category renamed");
+      toast.success(tx("Category renamed"));
       utils.cabinetCategories.list.invalidate();
       setEditingCatId(null);
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   const deleteCat = trpc.cabinetCategories.delete.useMutation({
     onSuccess: () => {
-      toast.success("Category deleted");
+      toast.success(tx("Category deleted"));
       utils.cabinetCategories.list.invalidate();
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   const reorderCats = trpc.cabinetCategories.reorder.useMutation({
     onSuccess: () => {
       utils.cabinetCategories.list.invalidate();
     },
-    onError: (err) => toast.error(`Reorder failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Reorder failed: {0}", { "0": err.message })),
   });
 
   const createSub = trpc.cabinetCategories.createSub.useMutation({
     onSuccess: () => {
-      toast.success("Sub-category created");
+      toast.success(tx("Sub-category created"));
       utils.cabinetCategories.list.invalidate();
       setNewSubName("");
       setAddingSubForCat(null);
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   const updateSub = trpc.cabinetCategories.updateSub.useMutation({
     onSuccess: () => {
-      toast.success("Sub-category renamed");
+      toast.success(tx("Sub-category renamed"));
       utils.cabinetCategories.list.invalidate();
       setEditingSubId(null);
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   const deleteSub = trpc.cabinetCategories.deleteSub.useMutation({
     onSuccess: () => {
-      toast.success("Sub-category deleted");
+      toast.success(tx("Sub-category deleted"));
       utils.cabinetCategories.list.invalidate();
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   const reorderSubs = trpc.cabinetCategories.reorderSubs.useMutation({
     onSuccess: () => {
       utils.cabinetCategories.list.invalidate();
     },
-    onError: (err) => toast.error(`Reorder failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Reorder failed: {0}", { "0": err.message })),
   });
 
   const toggleExpand = (catId: number) => {
@@ -160,16 +163,16 @@ export function CategoriesAdmin() {
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <FolderTree className="h-5 w-5" />
-            Categories & Sub-Categories
+            {tx("Categories & Sub-Categories")}
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Tap a category to expand sub-categories. Use arrows to reorder.
+            {tx("Tap a category to expand sub-categories. Use arrows to reorder.")}
           </p>
         </div>
         {!addingCat && (
           <Button size="sm" onClick={() => setAddingCat(true)} className="gap-1.5">
             <Plus className="h-4 w-4" />
-            Add
+            {tx("Add")}
           </Button>
         )}
       </div>
@@ -178,7 +181,7 @@ export function CategoriesAdmin() {
       {addingCat && (
         <div className="flex items-center gap-2 p-3 rounded-lg border border-primary/30 bg-primary/5">
           <Input
-            placeholder="New category name..."
+            placeholder={tx("New category name...")}
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
             onKeyDown={(e) => {
@@ -287,7 +290,7 @@ export function CategoriesAdmin() {
                     <button
                       className="p-1.5 rounded hover:bg-destructive/10 transition-colors"
                       onClick={() => {
-                        if (confirm(`Delete "${cat.name}" and all its sub-categories?`)) {
+                        if (confirm(tx("Delete \"{0}\" and all its sub-categories?", { "0": cat.name }))) {
                           deleteCat.mutate({ id: cat.id });
                         }
                       }}
@@ -360,7 +363,7 @@ export function CategoriesAdmin() {
                               <button
                                 className="p-1 rounded hover:bg-destructive/10 opacity-50 hover:opacity-100 transition-opacity"
                                 onClick={() => {
-                                  if (confirm(`Delete sub-category "${sub.name}"?`)) {
+                                  if (confirm(tx("Delete sub-category \"{0}\"?", { "0": sub.name }))) {
                                     deleteSub.mutate({ id: sub.id });
                                   }
                                 }}
@@ -377,7 +380,7 @@ export function CategoriesAdmin() {
                     {addingSubForCat === cat.id ? (
                       <div className="flex items-center gap-1 py-1 px-1">
                         <Input
-                          placeholder="New sub-category..."
+                          placeholder={tx("New sub-category...")}
                           value={newSubName}
                           onChange={(e) => setNewSubName(e.target.value)}
                           onKeyDown={(e) => {
@@ -406,7 +409,7 @@ export function CategoriesAdmin() {
                         onClick={() => { setAddingSubForCat(cat.id); setNewSubName(""); }}
                       >
                         <Plus className="h-3 w-3" />
-                        Add sub-category
+                        {tx("Add sub-category")}
                       </button>
                     )}
                   </div>
@@ -420,7 +423,7 @@ export function CategoriesAdmin() {
       {(!categories || categories.length === 0) && !isLoading && (
         <div className="text-center py-12 text-muted-foreground">
           <FolderTree className="h-10 w-10 mx-auto mb-3 opacity-40" />
-          <p>No categories yet. Click "Add" to get started.</p>
+          <p>{tx("No categories yet. Click \"Add\" to get started.")}</p>
         </div>
       )}
     </div>

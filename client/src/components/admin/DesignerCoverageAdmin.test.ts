@@ -6,7 +6,7 @@ describe("Designer Coverage administration", () => {
     const source = readFileSync(new URL("./DesignerCoverageAdmin.tsx", import.meta.url), "utf8");
 
     expect(source).toContain("cabinetConfigQuickEditUrl");
-    expect(source).toContain("Edit Cabinet Config for ${cab.masterCode}");
+    expect(source).toContain('tx("Edit Cabinet Config for {0}", { "0": cab.masterCode })');
     expect(source).toContain("<Pencil className=");
   });
 

@@ -38,7 +38,7 @@ describe("DistributorRoundTripTransfer", () => {
     expect(source).toContain('htmlFor="distributor-preview-search"');
     expect(source).toContain("Item code, master code, alias, or distributor");
     expect(source).toContain("visiblePreviewRows.length");
-    expect(source).toContain('aria-label="Distributor connection upload preview"');
+    expect(source).toContain('aria-label={tx("Distributor connection upload preview")}');
     expect(source).toContain("No uploaded rows match");
     expect(source).toContain("hasBlockingErrors");
   });
@@ -53,10 +53,10 @@ describe("DistributorRoundTripTransfer", () => {
 
   it("resets the page when search or source preview data changes and exposes keyboard-accessible pagination controls", () => {
     expect(source).toContain("setPreviewPage(1)");
-    expect(source).toContain('aria-label="Preview table pagination"');
-    expect(source).toContain('aria-label="Previous preview page"');
-    expect(source).toContain('aria-label="Next preview page"');
-    expect(source).toContain("Showing {pagedPreviewRows.startIndex + 1}–{pagedPreviewRows.endIndex}");
+    expect(source).toContain('aria-label={tx("Preview table pagination")}');
+    expect(source).toContain('aria-label={tx("Previous preview page")}');
+    expect(source).toContain('aria-label={tx("Next preview page")}');
+    expect(source).toContain('{tx("Showing")} {pagedPreviewRows.startIndex + 1}–{pagedPreviewRows.endIndex}');
     expect(source).toContain("hasBlockingErrors");
   });
 
@@ -82,11 +82,11 @@ describe("DistributorRoundTripTransfer", () => {
   });
 
   it("renders named inline edit fields with explicit edit, save-and-revalidate, and cancel actions", () => {
-    expect(source).toContain('aria-label={`Edit row ${row.rowNumber}`}');
-    expect(source).toContain('aria-label={`Item code for row ${row.rowNumber}`}');
-    expect(source).toContain('aria-label={`Aliases for row ${row.rowNumber}`}');
-    expect(source).toContain('aria-label={`Eligible distributors for row ${row.rowNumber}`}');
-    expect(source).toContain('aria-label={`Save and revalidate row ${row.rowNumber}`}');
-    expect(source).toContain('aria-label={`Cancel editing row ${row.rowNumber}`}');
+    expect(source).toContain('aria-label={tx("Edit row {0}", { "0": row.rowNumber })}');
+    expect(source).toContain('aria-label={tx("Item code for row {0}", { "0": row.rowNumber })}');
+    expect(source).toContain('aria-label={tx("Aliases for row {0}", { "0": row.rowNumber })}');
+    expect(source).toContain('aria-label={tx("Eligible distributors for row {0}", { "0": row.rowNumber })}');
+    expect(source).toContain('aria-label={tx("Save and revalidate row {0}", { "0": row.rowNumber })}');
+    expect(source).toContain('aria-label={tx("Cancel editing row {0}", { "0": row.rowNumber })}');
   });
 });

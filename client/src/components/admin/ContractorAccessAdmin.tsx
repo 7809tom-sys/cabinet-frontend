@@ -17,8 +17,11 @@ import {
   listRowSubmitter,
 } from "@/lib/contractorAccessForm";
 import { useContractorAccessProcedures } from "@/lib/contractorAccessProcedures";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function ContractorAccessAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const api = useContractorAccessProcedures();
   const [affiliateUserId, setAffiliateUserId] = useState<number | null>(null);
@@ -26,7 +29,7 @@ export default function ContractorAccessAdmin() {
   const list = api.contractorAccess.list.useQuery(contractorAccessListInput(affiliateUserId), { retry: false });
   const review = trpc.contractorAccess.review.useMutation({
     onSuccess: () => {
-      toast.success("Request updated");
+      toast.success(tx("Request updated"));
       void utils.contractorAccess.list.invalidate();
     },
     onError: (error) => toast.error(error.message),
@@ -38,13 +41,13 @@ export default function ContractorAccessAdmin() {
   return (
     <div className="space-y-4 max-w-3xl">
       <div>
-        <h2 className="text-xl font-bold">Contractor access</h2>
-        <p className="text-sm text-muted-foreground">Approve a request to grant the contractor role. Reject leaves the account as a customer. Affiliate and admin roles are not changed. Any admin can open a contractor's page and set that affiliate's markup.</p>
+        <h2 className="text-xl font-bold">{tx("Contractor access")}</h2>
+        <p className="text-sm text-muted-foreground">{tx("Approve a request to grant the contractor role. Reject leaves the account as a customer. Affiliate and admin roles are not changed. Any admin can open a contractor's page and set that affiliate's markup.")}</p>
       </div>
       <Label className="text-sm block max-w-md">
-        Affiliate
+        {tx("Affiliate")}
         <select
-          aria-label="Filter by affiliate"
+          aria-label={tx("Filter by affiliate")}
           className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
           value={affiliateUserId == null ? "" : String(affiliateUserId)}
           onChange={(event) => {
@@ -52,7 +55,7 @@ export default function ContractorAccessAdmin() {
             setAffiliateUserId(value ? Number(value) : null);
           }}
         >
-          <option value="">All pending requests</option>
+          <option value="">{tx("All pending requests")}</option>
           {submitters.map((option) => (
             <option key={option.userId} value={String(option.userId)}>{affiliateSubmitterLabel(option)}</option>
           ))}
@@ -60,15 +63,15 @@ export default function ContractorAccessAdmin() {
       </Label>
       {selectedSubmitter ? (
         <p className="text-sm text-muted-foreground">
-          Showing every request from {affiliateSubmitterLabel(selectedSubmitter)}. This is the same set they see under My contractor requests. Follow up if this affiliate is not responding.
+          {tx("Showing every request from")} {affiliateSubmitterLabel(selectedSubmitter)}{tx(". This is the same set they see under My contractor requests. Follow up if this affiliate is not responding.")}
         </p>
       ) : null}
-      {list.isLoading ? <p className="text-sm text-muted-foreground">Loading requests…</p> : null}
+      {list.isLoading ? <p className="text-sm text-muted-foreground">{tx("Loading requests…")}</p> : null}
       {list.error ? <p className="text-sm text-destructive">{list.error.message}</p> : null}
       {directory.error && !list.error ? <p className="text-sm text-destructive">{directory.error.message}</p> : null}
       {!list.isLoading && rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-sm text-muted-foreground">
-          {affiliateUserId == null ? "No pending contractor requests." : "This affiliate has no contractor requests."}
+          {affiliateUserId == null ? tx("No pending contractor requests.") : tx("This affiliate has no contractor requests.")}
         </p>
       ) : null}
       <div className="space-y-3">
@@ -86,24 +89,24 @@ export default function ContractorAccessAdmin() {
               <h3 className="font-semibold">{row.businessName}</h3>
               <Badge variant="outline">{contractorRequestStatusLabel(row.status)}</Badge>
             </div>
-            <p className="text-sm text-muted-foreground">{row.name || "Customer"} · {row.email || "No email"} · {row.phone}</p>
-            <p className="text-sm">Source: {contractorAccessSourceLabel(row.source)}</p>
-            <p className="text-sm">Affiliate: {row.source === "affiliate" ? listRowSubmitter(row) : "None"}</p>
-            <p className="text-sm">Submitted by: {listRowSubmitter(row)}</p>
-            <p className="text-sm">Contractor: {listRowContractorName(row)} · {listRowContractorEmail(row)}</p>
-            {row.licenseNumber ? <p className="text-sm">License {row.licenseNumber}</p> : null}
+            <p className="text-sm text-muted-foreground">{row.name || tx("Customer")} · {row.email || tx("No email")} · {row.phone}</p>
+            <p className="text-sm">{tx("Source:")} {contractorAccessSourceLabel(row.source)}</p>
+            <p className="text-sm">{tx("Affiliate:")} {row.source === "affiliate" ? listRowSubmitter(row) : tx("None")}</p>
+            <p className="text-sm">{tx("Submitted by:")} {listRowSubmitter(row)}</p>
+            <p className="text-sm">{tx("Contractor:")} {listRowContractorName(row)} · {listRowContractorEmail(row)}</p>
+            {row.licenseNumber ? <p className="text-sm">{tx("License")} {row.licenseNumber}</p> : null}
             <div className="flex flex-wrap gap-2">
               {row.userId != null ? (
                 <Button asChild size="sm" variant="outline">
-                  <a href={contractorPagePath(row.userId)}>View contractor</a>
+                  <a href={contractorPagePath(row.userId)}>{tx("View contractor")}</a>
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">No contractor account yet</p>
+                <p className="text-sm text-muted-foreground">{tx("No contractor account yet")}</p>
               )}
               {row.status === "pending" ? (
                 <>
-                  <Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, decision: "approved" })}>Approve</Button>
-                  <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, decision: "rejected" })}>Reject</Button>
+                  <Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, decision: "approved" })}>{tx("Approve")}</Button>
+                  <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, decision: "rejected" })}>{tx("Reject")}</Button>
                 </>
               ) : null}
             </div>

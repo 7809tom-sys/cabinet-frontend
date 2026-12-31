@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { Bold, Italic, List, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type AdminStickyNoteFormatAction = "bold" | "italic" | "bulleted-list" | "numbered-list";
 
@@ -99,6 +101,7 @@ export function AdminStickyNoteRichTextEditor({
   rows?: number;
   className?: string;
 }) {
+  const { tx } = useAdminCopy();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const applyFormat = (action: AdminStickyNoteFormatAction) => {
     const textarea = textareaRef.current;
@@ -110,14 +113,14 @@ export function AdminStickyNoteRichTextEditor({
     });
   };
   return <div className="overflow-hidden rounded-md border border-input bg-white shadow-sm">
-    <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/40 px-2 py-1.5" role="toolbar" aria-label="Text formatting">
-      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label="Bold text" title="Bold" onClick={() => applyFormat("bold")}><Bold className="h-4 w-4" /></Button>
-      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label="Italic text" title="Italic" onClick={() => applyFormat("italic")}><Italic className="h-4 w-4" /></Button>
+    <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/40 px-2 py-1.5" role="toolbar" aria-label={tx("Text formatting")}>
+      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label={tx("Bold text")} title={tx("Bold")} onClick={() => applyFormat("bold")}><Bold className="h-4 w-4" /></Button>
+      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label={tx("Italic text")} title={tx("Italic")} onClick={() => applyFormat("italic")}><Italic className="h-4 w-4" /></Button>
       <span className="mx-1 h-5 border-l border-border" aria-hidden="true" />
-      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label="Bulleted list" title="Bulleted list" onClick={() => applyFormat("bulleted-list")}><List className="h-4 w-4" /></Button>
-      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label="Numbered list" title="Numbered list" onClick={() => applyFormat("numbered-list")}><ListOrdered className="h-4 w-4" /></Button>
-      <span className="ml-1 text-xs text-muted-foreground">Bold, italic, bulleted and numbered lists</span>
+      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label={tx("Bulleted list")} title={tx("Bulleted list")} onClick={() => applyFormat("bulleted-list")}><List className="h-4 w-4" /></Button>
+      <Button type="button" variant="ghost" size="sm" className="h-8 px-2" aria-label={tx("Numbered list")} title={tx("Numbered list")} onClick={() => applyFormat("numbered-list")}><ListOrdered className="h-4 w-4" /></Button>
+      <span className="ml-1 text-xs text-muted-foreground">{tx("Bold, italic, bulleted and numbered lists")}</span>
     </div>
-    <Textarea ref={textareaRef} value={value} onChange={(event) => onChange(event.target.value)} placeholder="What should the admin team know?" maxLength={3000} rows={rows} aria-label={ariaLabel} className={`min-h-28 resize-y border-0 bg-transparent shadow-none focus-visible:ring-0 ${className ?? ""}`} />
+    <Textarea ref={textareaRef} value={value} onChange={(event) => onChange(event.target.value)} placeholder={tx("What should the admin team know?")} maxLength={3000} rows={rows} aria-label={ariaLabel} className={`min-h-28 resize-y border-0 bg-transparent shadow-none focus-visible:ring-0 ${className ?? ""}`} />
   </div>;
 }

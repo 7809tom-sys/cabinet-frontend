@@ -33,8 +33,11 @@ import {
   type PriceShopMoneyFormat,
 } from "@/lib/priceShopKitchen";
 import { resolveStorefrontTier } from "@shared/pricingTier";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export function PriceShopAlternativeBadge({ style }: { style: object }) {
+  const { tx } = useAdminCopy();
   if (!styleOffersAlternative(style)) return null;
   return (
     <Badge
@@ -42,7 +45,7 @@ export function PriceShopAlternativeBadge({ style }: { style: object }) {
       className="text-amber-600 border-amber-600/40 text-xs"
       data-testid="price-shop-alternative-badge"
     >
-      Suggested alternatives
+      {tx("Suggested alternatives")}
     </Badge>
   );
 }
@@ -96,6 +99,7 @@ export function AddPriceShopKitchenButton({
   styleLabel: string;
   className?: string;
 }) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const { addItem } = useCart();
   const utils = trpc.useUtils();
@@ -117,7 +121,7 @@ export function AddPriceShopKitchenButton({
       const result = addItem(item);
       if (!result.ok) {
         toast.error(
-          `Your cart already has items from “${result.lockedStyleLabel}.” To avoid extra shipping, every item must come from the same supply line.`,
+          tx("Your cart already has items from “{0}.” To avoid extra shipping, every item must come from the same supply line.", { "0": result.lockedStyleLabel }),
         );
         return;
       }
@@ -167,16 +171,16 @@ export function AddPriceShopKitchenButton({
         }}
       >
         <ShoppingCart />
-        {busy ? "Adding…" : "Add this kitchen to cart"}
+        {busy ? tx("Adding…") : tx("Add this kitchen to cart")}
       </Button>
       <AlertDialog open={pendingKitchen != null} onOpenChange={(open) => { if (!open) setPendingKitchen(null); }}>
         <AlertDialogContent data-testid="price-shop-missing-confirm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Some cabinets are not included</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Some cabinets are not included")}</AlertDialogTitle>
             <AlertDialogDescription>
               {pendingKitchen ? missingKitchenNotice(pendingKitchen.missingLabels) : ""}
               {pendingKitchen?.hasAlternative
-                ? " Suggested alternatives stay labeled in your cart."
+                ? tx(" Suggested alternatives stay labeled in your cart.")
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -188,7 +192,7 @@ export function AddPriceShopKitchenButton({
             </ul>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               data-testid="price-shop-missing-confirm-add"
               onClick={() => {
@@ -196,7 +200,7 @@ export function AddPriceShopKitchenButton({
                 setPendingKitchen(null);
               }}
             >
-              Add this kitchen to cart
+              {tx("Add this kitchen to cart")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -36,6 +36,8 @@ import {
   X,
 } from "lucide-react";
 import { MediaPicker } from "@/components/admin/MediaPicker";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const PAGE_SIZE = 50;
 
@@ -63,6 +65,7 @@ function AssignImageDialog({
   onOpenChange: (v: boolean) => void;
   onDone: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const [imageUrl, setImageUrl] = useState("");
   const utils = trpc.useUtils();
   const isBulk = items.length > 1;
@@ -79,7 +82,7 @@ function AssignImageDialog({
       onDone();
       onOpenChange(false);
     },
-    onError: (err) => toast.error(`Failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Failed: {0}", { "0": err.message })),
   });
 
   // Bulk mutation
@@ -89,19 +92,19 @@ function AssignImageDialog({
         data.conflictsCleared > 0
           ? ` (${data.conflictsCleared} conflict flag${data.conflictsCleared !== 1 ? "s" : ""} cleared)`
           : "";
-      toast.success(`Image assigned to ${data.updated} cabinet${data.updated !== 1 ? "s" : ""}${cleared}`);
+      toast.success(tx("Image assigned to {0} cabinet{1}{2}", { "0": data.updated, "1": data.updated !== 1 ? "s" : "", "2": cleared }));
       utils.cabinets.adminListMissingImages.invalidate();
       onDone();
       onOpenChange(false);
     },
-    onError: (err) => toast.error(`Bulk assign failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Bulk assign failed: {0}", { "0": err.message })),
   });
 
   const isPending = fixOne.isPending || fixBulk.isPending;
 
   const handleSave = useCallback(() => {
     if (!imageUrl.trim()) {
-      toast.error("Please select or upload an image first.");
+      toast.error(tx("Please select or upload an image first."));
       return;
     }
     if (isBulk) {
@@ -128,8 +131,8 @@ function AssignImageDialog({
               <ImagePlus className="h-5 w-5 text-amber-500" />
             )}
             {isBulk
-              ? `Bulk Assign Image — ${items.length} cabinets`
-              : `Fix Image — ${items[0]?.masterCode}`}
+              ? tx("Bulk Assign Image — {0} cabinets", { "0": items.length })
+              : tx("Fix Image — {0}", { "0": items[0]?.masterCode })}
           </DialogTitle>
         </DialogHeader>
 
@@ -138,7 +141,7 @@ function AssignImageDialog({
           {isBulk ? (
             <div className="rounded-lg border bg-muted/40 px-4 py-3 text-sm space-y-1 max-h-36 overflow-y-auto">
               <p className="font-medium text-foreground mb-2">
-                The selected image will be assigned to all {items.length} cabinets below:
+                {tx("The selected image will be assigned to all")} {items.length} {tx("cabinets below:")}
               </p>
               {items.map((item) => (
                 <div key={item.id} className="flex items-center gap-2 text-muted-foreground">
@@ -148,7 +151,7 @@ function AssignImageDialog({
                   <span className="truncate">{item.description}</span>
                   {item.conflictStatus === "image_missing" && (
                     <Badge variant="destructive" className="text-xs shrink-0">
-                      Flag
+                      {tx("Flag")}
                     </Badge>
                   )}
                 </div>
@@ -159,11 +162,11 @@ function AssignImageDialog({
               <p className="font-medium">{items[0]?.description}</p>
               <p className="text-muted-foreground mt-0.5">
                 {items[0]?.category}
-                {items[0]?.subCategory ? ` / ${items[0].subCategory}` : ""}
+                {items[0]?.subCategory ? tx(" / {0}", { "0": items[0].subCategory }) : ""}
               </p>
               {items[0]?.conflictStatus === "image_missing" && (
                 <Badge variant="destructive" className="mt-2 text-xs">
-                  Image Missing — conflict flag active
+                  {tx("Image Missing — conflict flag active")}
                 </Badge>
               )}
             </div>
@@ -172,8 +175,8 @@ function AssignImageDialog({
           <MediaPicker
             value={imageUrl}
             onChange={setImageUrl}
-            label="Catalog Image"
-            placeholder="Select from library or upload a new image"
+            label={tx("Catalog Image")}
+            placeholder={tx("Select from library or upload a new image")}
           />
         </div>
 
@@ -183,7 +186,7 @@ function AssignImageDialog({
             onClick={() => handleOpenChange(false)}
             disabled={isPending}
           >
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button
             onClick={handleSave}
@@ -195,7 +198,7 @@ function AssignImageDialog({
             ) : (
               <CheckCircle2 className="h-4 w-4" />
             )}
-            {isBulk ? `Assign to ${items.length} Cabinets` : "Assign Image"}
+            {isBulk ? tx("Assign to {0} Cabinets", { "0": items.length }) : tx("Assign Image")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -205,6 +208,7 @@ function AssignImageDialog({
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export function MissingImagesAdmin() {
+  const { tx } = useAdminCopy();
   const [page, setPage] = useState(0);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -283,11 +287,10 @@ export function MissingImagesAdmin() {
       <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900">
         <ImageOff className="mt-0.5 h-5 w-5 shrink-0" />
         <div className="text-sm">
-          <p className="font-medium">Cabinets Missing Catalog Images</p>
+          <p className="font-medium">{tx("Cabinets Missing Catalog Images")}</p>
           <p className="text-amber-800">
-            These active cabinets have no catalog image. Select one or more rows and
-            click <strong>Assign Image to Selected</strong>, or use the per-row{" "}
-            <strong>Fix Image</strong> button for individual cabinets.
+            {tx("These active cabinets have no catalog image. Select one or more rows and\n            click")} <strong>{tx("Assign Image to Selected")}</strong>{tx(", or use the per-row")}{" "}
+            <strong>{tx("Fix Image")}</strong> {tx("button for individual cabinets.")}
           </p>
         </div>
       </div>
@@ -298,18 +301,18 @@ export function MissingImagesAdmin() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-8"
-            placeholder="Search by code or description…"
+            placeholder={tx("Search by code or description…")}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
           />
         </div>
         <Button variant="outline" size="sm" onClick={handleSearch}>
-          Search
+          {tx("Search")}
         </Button>
         {!isLoading && (
           <span className="text-sm text-muted-foreground ml-auto">
-            {total} cabinet{total !== 1 ? "s" : ""} missing an image
+            {total} {tx("cabinet")}{total !== 1 ? tx("s") : ""} {tx("missing an image")}
           </span>
         )}
       </div>
@@ -318,7 +321,7 @@ export function MissingImagesAdmin() {
       {selectedCount > 0 && (
         <div className="sticky top-0 z-10 flex items-center gap-3 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2.5 shadow-sm">
           <span className="text-sm font-medium text-blue-900">
-            {selectedCount} cabinet{selectedCount !== 1 ? "s" : ""} selected
+            {selectedCount} {tx("cabinet")}{selectedCount !== 1 ? tx("s") : ""} {tx("selected")}
           </span>
           <Button
             size="sm"
@@ -327,7 +330,7 @@ export function MissingImagesAdmin() {
             disabled={selectedItems.length === 0}
           >
             <Images className="h-4 w-4" />
-            Assign Image to Selected
+            {tx("Assign Image to Selected")}
           </Button>
           <Button
             variant="ghost"
@@ -336,7 +339,7 @@ export function MissingImagesAdmin() {
             onClick={clearSelection}
           >
             <X className="h-3.5 w-3.5" />
-            Clear
+            {tx("Clear")}
           </Button>
         </div>
       )}
@@ -349,9 +352,9 @@ export function MissingImagesAdmin() {
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground gap-3">
           <CheckCircle2 className="h-10 w-10 text-green-500" />
-          <p className="font-medium text-foreground">All cabinets have catalog images!</p>
+          <p className="font-medium text-foreground">{tx("All cabinets have catalog images!")}</p>
           <p className="text-sm">
-            No missing images found{search ? " for this search" : ""}.
+            {tx("No missing images found")}{search ? tx(" for this search") : ""}.
           </p>
         </div>
       ) : (
@@ -367,18 +370,18 @@ export function MissingImagesAdmin() {
                       somePageSelected && !allPageSelected ? "indeterminate" : undefined
                     }
                     onCheckedChange={toggleAll}
-                    aria-label="Select all on this page"
+                    aria-label={tx("Select all on this page")}
                   />
                 </th>
-                <th className="text-left px-4 py-2.5 font-medium">Code</th>
-                <th className="text-left px-4 py-2.5 font-medium">Description</th>
+                <th className="text-left px-4 py-2.5 font-medium">{tx("Code")}</th>
+                <th className="text-left px-4 py-2.5 font-medium">{tx("Description")}</th>
                 <th className="text-left px-4 py-2.5 font-medium hidden md:table-cell">
-                  Category
+                  {tx("Category")}
                 </th>
                 <th className="text-left px-4 py-2.5 font-medium hidden lg:table-cell">
-                  Status
+                  {tx("Status")}
                 </th>
-                <th className="text-right px-4 py-2.5 font-medium">Action</th>
+                <th className="text-right px-4 py-2.5 font-medium">{tx("Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -397,7 +400,7 @@ export function MissingImagesAdmin() {
                       <Checkbox
                         checked={isSelected}
                         onCheckedChange={() => toggleRow(item.id)}
-                        aria-label={`Select ${item.masterCode}`}
+                        aria-label={tx("Select {0}", { "0": item.masterCode })}
                       />
                     </td>
                     <td className="px-4 py-3 font-mono font-medium">
@@ -417,18 +420,18 @@ export function MissingImagesAdmin() {
                     <td className="px-4 py-3 hidden lg:table-cell">
                       {item.conflictStatus === "image_missing" ? (
                         <Badge variant="destructive" className="text-xs">
-                          Image Missing
+                          {tx("Image Missing")}
                         </Badge>
                       ) : item.conflictStatus === "conflict" ? (
                         <Badge variant="destructive" className="text-xs">
-                          Conflict
+                          {tx("Conflict")}
                         </Badge>
                       ) : (
                         <Badge
                           variant="outline"
                           className="text-xs text-amber-700 border-amber-300 bg-amber-50"
                         >
-                          No Image
+                          {tx("No Image")}
                         </Badge>
                       )}
                     </td>
@@ -440,7 +443,7 @@ export function MissingImagesAdmin() {
                         onClick={() => setAssignTargets([item as MissingItem])}
                       >
                         <ImagePlus className="h-3.5 w-3.5" />
-                        Fix Image
+                        {tx("Fix Image")}
                       </Button>
                     </td>
                   </tr>
@@ -455,7 +458,7 @@ export function MissingImagesAdmin() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            Page {page + 1} of {totalPages}
+            {tx("Page")} {page + 1} {tx("of")} {totalPages}
           </span>
           <div className="flex gap-2">
             <Button

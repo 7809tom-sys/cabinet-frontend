@@ -9,7 +9,7 @@ const source = [
 describe("Pelican countertop structural overhang administration", () => {
   it("keeps the limit restricted to countertop rows and explicitly unverified until an administrator supplies it", () => {
     expect(source).toContain('item.category === "Quartz Slabs (Countertops)"');
-    expect(source).toContain('placeholder="Unverified"');
+    expect(source).toContain('placeholder={tx("Unverified")}');
     expect(source).toContain('step="0.125"');
     expect(source).toContain("setUnsupportedOverhangLimit.mutate");
   });

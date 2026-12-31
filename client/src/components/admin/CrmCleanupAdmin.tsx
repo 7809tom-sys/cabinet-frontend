@@ -12,6 +12,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type Preview = {
   snapshotId: number;
@@ -85,11 +87,13 @@ function downloadText(filename: string, contents: string, type: string) {
 }
 
 function PaymentFlag({ show }: { show: boolean }) {
+  const { tx } = useAdminCopy();
   if (!show) return null;
-  return <Badge variant="outline" className="border-amber-500 text-amber-700">Has payment</Badge>;
+  return <Badge variant="outline" className="border-amber-500 text-amber-700">{tx("Has payment")}</Badge>;
 }
 
 export default function CrmCleanupAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [keepUserIds, setKeepUserIds] = useState<number[] | null>(null);
@@ -109,9 +113,9 @@ export default function CrmCleanupAdmin() {
       setKeepUserIds(next.keepUsers.map((user) => user.id));
       setDeleteSupabaseAuth(next.deleteSupabaseAuth);
       setConfirmText("");
-      toast.success("Preview ready. Nothing was deleted.");
+      toast.success(tx("Preview ready. Nothing was deleted."));
     },
-    onError: (error) => toast.error("Could not build preview", { description: error.message }),
+    onError: (error) => toast.error(tx("Could not build preview"), { description: error.message }),
   });
 
   const confirm = trpc.crmCleanup.confirm.useMutation({
@@ -120,9 +124,9 @@ export default function CrmCleanupAdmin() {
       setPreview(null);
       setConfirmText("");
       audits.refetch();
-      toast.success(`Cleanup finished. Audit #${result.auditId}`);
+      toast.success(tx("Cleanup finished. Audit #{0}", { "0": result.auditId }));
     },
-    onError: (error) => toast.error("Cleanup was not run", { description: error.message }),
+    onError: (error) => toast.error(tx("Cleanup was not run"), { description: error.message }),
   });
 
   function requestPreview(next?: { keep?: number[]; alsoDelete?: number[]; supabase?: boolean }) {
@@ -137,7 +141,7 @@ export default function CrmCleanupAdmin() {
   function parseId(value: string): number | null {
     const id = Number(value.trim());
     if (!Number.isInteger(id) || id <= 0) {
-      toast.error("Enter a positive user id.");
+      toast.error(tx("Enter a positive user id."));
       return null;
     }
     return id;
@@ -149,7 +153,7 @@ export default function CrmCleanupAdmin() {
       const file = await utils.crmCleanup.csv.fetch({ snapshotId: preview.snapshotId });
       downloadText(file.filename, file.csv, "text/csv;charset=utf-8");
     } catch (error) {
-      toast.error("CSV was not downloaded", { description: error instanceof Error ? error.message : "Try building a new preview." });
+      toast.error(tx("CSV was not downloaded"), { description: error instanceof Error ? error.message : "Try building a new preview." });
     }
   }
 
@@ -158,7 +162,7 @@ export default function CrmCleanupAdmin() {
       const backup = await utils.crmCleanup.backup.fetch({ auditId });
       downloadText(`crm-cleanup-backup-${auditId}.json`, JSON.stringify(backup, null, 2), "application/json");
     } catch (error) {
-      toast.error("Backup was not downloaded", { description: error instanceof Error ? error.message : "Backup unavailable." });
+      toast.error(tx("Backup was not downloaded"), { description: error instanceof Error ? error.message : "Backup unavailable." });
     }
   }
 
@@ -168,16 +172,14 @@ export default function CrmCleanupAdmin() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>CRM cleanup</CardTitle>
+          <CardTitle>{tx("CRM cleanup")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <p>
-            Builds a read-only plan for test customers, fake incoming orders, and the child rows those records would leave behind.
-            Nothing is deleted until you confirm the exact preview. The signed-in admin and the last admin cannot be deleted.
-            The authorized keep list stays under ten people.
+            {tx("Builds a read-only plan for test customers, fake incoming orders, and the child rows those records would leave behind.\n            Nothing is deleted until you confirm the exact preview. The signed-in admin and the last admin cannot be deleted.\n            The authorized keep list stays under ten people.")}
           </p>
           <Button onClick={() => requestPreview()} disabled={buildPreview.isPending}>
-            {buildPreview.isPending ? <Spinner className="h-4 w-4" /> : "Build read-only preview"}
+            {buildPreview.isPending ? <Spinner className="h-4 w-4" /> : tx("Build read-only preview")}
           </Button>
         </CardContent>
       </Card>
@@ -185,8 +187,8 @@ export default function CrmCleanupAdmin() {
       {preview && (
         <>
           <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-            Preview #{preview.snapshotId} is read-only and expires {new Date(preview.expiresAt).toLocaleString()}. Hash {preview.planHash.slice(0, 12)}.
-            {preview.sampleTruncated ? " The tables below are a sample. The CSV has every row." : ""}
+            {tx("Preview #")}{preview.snapshotId} {tx("is read-only and expires")} {new Date(preview.expiresAt).toLocaleString()}{tx(". Hash")} {preview.planHash.slice(0, 12)}.
+            {preview.sampleTruncated ? tx(" The tables below are a sample. The CSV has every row.") : ""}
           </div>
 
           {preview.warnings.length > 0 && (
@@ -204,7 +206,7 @@ export default function CrmCleanupAdmin() {
                   <CardContent className="py-4">
                     <p className="text-sm font-medium">{REASON_LABEL[reason]}</p>
                     <p className="text-2xl font-semibold">{total}</p>
-                    <p className="text-xs text-muted-foreground">{count.users} users · {count.orders} orders · {count.deals} deals · {count.children} child rows</p>
+                    <p className="text-xs text-muted-foreground">{count.users} {tx("users ·")} {count.orders} {tx("orders ·")} {count.deals} {tx("deals ·")} {count.children} {tx("child rows")}</p>
                   </CardContent>
                 </Card>
               );
@@ -212,32 +214,31 @@ export default function CrmCleanupAdmin() {
           </div>
 
           <div className="rounded-lg border px-4 py-3 text-sm space-y-1">
-            <p><strong>{preview.totals.deleteUsers}</strong> users, <strong>{preview.totals.deleteOrders}</strong> incoming orders, <strong>{preview.totals.deleteDeals}</strong> CRM deals, and <strong>{preview.totals.deleteChildren}</strong> child rows will be deleted.</p>
-            <p><strong>{preview.totals.keepUsers}</strong> users stay, including <strong>{preview.totals.authorizedKeeps}</strong> on the authorized keep list. <strong>{preview.totals.keepOrders}</strong> orders and <strong>{preview.totals.keepDeals}</strong> deals stay.</p>
+            <p><strong>{preview.totals.deleteUsers}</strong> {tx("users,")} <strong>{preview.totals.deleteOrders}</strong> {tx("incoming orders,")} <strong>{preview.totals.deleteDeals}</strong> {tx("CRM deals, and")} <strong>{preview.totals.deleteChildren}</strong> {tx("child rows will be deleted.")}</p>
+            <p><strong>{preview.totals.keepUsers}</strong> {tx("users stay, including")} <strong>{preview.totals.authorizedKeeps}</strong> {tx("on the authorized keep list.")} <strong>{preview.totals.keepOrders}</strong> {tx("orders and")} <strong>{preview.totals.keepDeals}</strong> {tx("deals stay.")}</p>
             <p className="text-amber-800">
-              Payment safety flag: {paymentTotal} delete-row{paymentTotal === 1 ? "" : "s"} {paymentTotal === 1 ? "has" : "have"} a real payment, paid order, or Stripe record
-              ({preview.paymentFlags.users} users, {preview.paymentFlags.orders} orders, {preview.paymentFlags.deals} deals). This flag does not block deletion.
+              {tx("Payment safety flag:")} {paymentTotal} {tx("delete-row")}{paymentTotal === 1 ? "" : tx("s")} {paymentTotal === 1 ? tx("has") : tx("have")} {tx("a real payment, paid order, or Stripe record\n              (")}{preview.paymentFlags.users} {tx("users,")} {preview.paymentFlags.orders} {tx("orders,")} {preview.paymentFlags.deals} {tx("deals). This flag does not block deletion.")}
             </p>
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Keep list ({preview.keepUsers.length})</CardTitle>
+              <CardTitle className="text-base">{tx("Keep list (")}{preview.keepUsers.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-sm text-muted-foreground">Add or remove by user id, then the preview is rebuilt. Forced accounts stay even if removed.</p>
+              <p className="text-sm text-muted-foreground">{tx("Add or remove by user id, then the preview is rebuilt. Forced accounts stay even if removed.")}</p>
               <div className="space-y-2">
                 {preview.keepUsers.map((user) => (
                   <div key={user.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{user.name || "Unnamed user"}</span>
+                        <span className="font-medium">{user.name || tx("Unnamed user")}</span>
                         <Badge variant="secondary">#{user.id}</Badge>
                         <Badge variant="outline">{user.reasonLabel}</Badge>
                         <PaymentFlag show={user.hasRealPayment} />
-                        {user.hasSupabaseAuth && <Badge variant="outline">Supabase auth</Badge>}
+                        {user.hasSupabaseAuth && <Badge variant="outline">{tx("Supabase auth")}</Badge>}
                       </div>
-                      <p className="text-xs text-muted-foreground">{user.email || "No email"} · {user.role}</p>
+                      <p className="text-xs text-muted-foreground">{user.email || tx("No email")} · {user.role}</p>
                     </div>
                     <Button
                       variant="outline"
@@ -249,13 +250,13 @@ export default function CrmCleanupAdmin() {
                         requestPreview({ keep });
                       }}
                     >
-                      {user.forced ? "Protected" : "Remove"}
+                      {user.forced ? tx("Protected") : tx("Remove")}
                     </Button>
                   </div>
                 ))}
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Input value={addId} onChange={(event) => setAddId(event.target.value)} placeholder="Add user id to keep" />
+                <Input value={addId} onChange={(event) => setAddId(event.target.value)} placeholder={tx("Add user id to keep")} />
                 <Button
                   variant="outline"
                   disabled={buildPreview.isPending}
@@ -270,11 +271,11 @@ export default function CrmCleanupAdmin() {
                     requestPreview({ keep, alsoDelete });
                   }}
                 >
-                  Add to keep list
+                  {tx("Add to keep list")}
                 </Button>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Input value={extraDeleteId} onChange={(event) => setExtraDeleteId(event.target.value)} placeholder="Also delete user id" />
+                <Input value={extraDeleteId} onChange={(event) => setExtraDeleteId(event.target.value)} placeholder={tx("Also delete user id")} />
                 <Button
                   variant="outline"
                   disabled={buildPreview.isPending}
@@ -289,31 +290,31 @@ export default function CrmCleanupAdmin() {
                     requestPreview({ keep, alsoDelete });
                   }}
                 >
-                  Mark user for deletion
+                  {tx("Mark user for deletion")}
                 </Button>
               </div>
               {alsoDeleteUserIds.length > 0 && (
-                <p className="text-xs text-muted-foreground">Extra delete ids: {alsoDeleteUserIds.join(", ")}</p>
+                <p className="text-xs text-muted-foreground">{tx("Extra delete ids:")} {alsoDeleteUserIds.join(", ")}</p>
               )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-base">Affiliates</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">{tx("Affiliates")}</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <p>Kept affiliate links stay attached. Affiliate records themselves are not deleted. A deleted user is unlinked instead.</p>
+              <p>{tx("Kept affiliate links stay attached. Affiliate records themselves are not deleted. A deleted user is unlinked instead.")}</p>
               {preview.preservedAffiliates.map((row) => (
-                <p key={row.id}>Keep link: {row.storeName} ({row.contactName || "no contact"}) → user #{row.userId}</p>
+                <p key={row.id}>{tx("Keep link:")} {row.storeName} ({row.contactName || tx("no contact")}{tx(") → user #")}{row.userId}</p>
               ))}
               {preview.unlinkedAffiliates.map((row) => (
-                <p key={row.id}>Unlink only: {row.storeName} ({row.contactName || "no contact"}) from user #{row.userId}</p>
+                <p key={row.id}>{tx("Unlink only:")} {row.storeName} ({row.contactName || tx("no contact")}{tx(") from user #")}{row.userId}</p>
               ))}
-              {preview.preservedAffiliates.length === 0 && preview.unlinkedAffiliates.length === 0 && <p>No affiliate user links are in this plan.</p>}
+              {preview.preservedAffiliates.length === 0 && preview.unlinkedAffiliates.length === 0 && <p>{tx("No affiliate user links are in this plan.")}</p>}
             </CardContent>
           </Card>
 
           <RecordTable
-            title={`Users to delete (${preview.totals.deleteUsers})`}
+            title={tx("Users to delete ({0})", { "0": preview.totals.deleteUsers })}
             rows={preview.deleteUsers.map((user) => ({
               id: user.id,
               primary: user.name || "Unnamed user",
@@ -323,7 +324,7 @@ export default function CrmCleanupAdmin() {
             }))}
           />
           <RecordTable
-            title={`Incoming orders to delete (${preview.totals.deleteOrders})`}
+            title={tx("Incoming orders to delete ({0})", { "0": preview.totals.deleteOrders })}
             rows={preview.deleteOrders.map((order) => ({
               id: order.id,
               primary: order.requestNumber,
@@ -333,7 +334,7 @@ export default function CrmCleanupAdmin() {
             }))}
           />
           <RecordTable
-            title={`CRM deals to delete (${preview.totals.deleteDeals})`}
+            title={tx("CRM deals to delete ({0})", { "0": preview.totals.deleteDeals })}
             rows={preview.deleteDeals.map((deal) => ({
               id: deal.id,
               primary: deal.title,
@@ -345,7 +346,7 @@ export default function CrmCleanupAdmin() {
 
           {Object.keys(preview.childDeleteCounts).length > 0 && (
             <Card>
-              <CardHeader><CardTitle className="text-base">Child rows to delete</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-base">{tx("Child rows to delete")}</CardTitle></CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 {Object.entries(preview.childDeleteCounts).map(([table, count]) => (
                   <Badge key={table} variant="outline">{table}: {count}</Badge>
@@ -366,28 +367,26 @@ export default function CrmCleanupAdmin() {
               }}
             />
             <label htmlFor="delete-supabase-auth" className="text-sm leading-5">
-              Also delete matching Supabase auth users for the deleted accounts ({preview.totals.supabaseAuthUsers} linked).
-              This is off unless you check it, and it is stored in the preview snapshot.
+              {tx("Also delete matching Supabase auth users for the deleted accounts (")}{preview.totals.supabaseAuthUsers} {tx("linked).\n              This is off unless you check it, and it is stored in the preview snapshot.")}
             </label>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={downloadCsv}>Download CSV of deletes and keeps</Button>
+            <Button variant="outline" onClick={downloadCsv}>{tx("Download CSV of deletes and keeps")}</Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive" disabled={confirm.isPending}>Confirm deletion</Button>
+                <Button variant="destructive" disabled={confirm.isPending}>{tx("Confirm deletion")}</Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete preview #{preview.snapshotId}?</AlertDialogTitle>
+                  <AlertDialogTitle>{tx("Delete preview #")}{preview.snapshotId}?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This deletes only the ids in this preview, after writing a server-side backup. If CRM data changed, the delete is rejected.
-                    Type DELETE to continue. Payment flags do not block this.
+                    {tx("This deletes only the ids in this preview, after writing a server-side backup. If CRM data changed, the delete is rejected.\n                    Type DELETE to continue. Payment flags do not block this.")}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                <Input value={confirmText} onChange={(event) => setConfirmText(event.target.value)} placeholder="Type DELETE" />
+                <Input value={confirmText} onChange={(event) => setConfirmText(event.target.value)} placeholder={tx("Type DELETE")} />
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     disabled={confirmText !== "DELETE" || confirm.isPending}
                     onClick={(event) => {
@@ -402,7 +401,7 @@ export default function CrmCleanupAdmin() {
                       });
                     }}
                   >
-                    Delete this snapshot
+                    {tx("Delete this snapshot")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -412,25 +411,25 @@ export default function CrmCleanupAdmin() {
       )}
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Audit log</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">{tx("Audit log")}</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
           {lastAuditId && (
-            <Button variant="outline" size="sm" onClick={() => downloadBackup(lastAuditId)}>Download backup for audit #{lastAuditId}</Button>
+            <Button variant="outline" size="sm" onClick={() => downloadBackup(lastAuditId)}>{tx("Download backup for audit #")}{lastAuditId}</Button>
           )}
           {audits.isLoading ? <Spinner className="h-4 w-4" /> : (audits.data ?? []).length === 0 ? (
-            <p className="text-muted-foreground">No cleanup has been confirmed yet.</p>
+            <p className="text-muted-foreground">{tx("No cleanup has been confirmed yet.")}</p>
           ) : (
             (audits.data ?? []).map((audit) => (
               <div key={audit.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
                 <div>
-                  <p>Audit #{audit.id} · {audit.status} · {audit.actorName || audit.actorEmail || `user #${audit.actorUserId}`}</p>
+                  <p>{tx("Audit #")}{audit.id} · {audit.status} · {audit.actorName || audit.actorEmail || tx("user #{0}", { "0": audit.actorUserId })}</p>
                   <p className="text-xs text-muted-foreground">
                     {new Date(audit.createdAt).toLocaleString()}
-                    {audit.supabaseOptIn ? ` · Supabase removed ${audit.supabaseDeleted}, failed ${audit.supabaseFailed}` : ""}
-                    {audit.errorMessage ? ` · ${audit.errorMessage}` : ""}
+                    {audit.supabaseOptIn ? tx(" · Supabase removed {0}, failed {1}", { "0": audit.supabaseDeleted, "1": audit.supabaseFailed }) : ""}
+                    {audit.errorMessage ? tx(" · {0}", { "0": audit.errorMessage }) : ""}
                   </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => downloadBackup(audit.id)}>Download backup</Button>
+                <Button variant="outline" size="sm" onClick={() => downloadBackup(audit.id)}>{tx("Download backup")}</Button>
               </div>
             ))
           )}
@@ -447,11 +446,12 @@ function RecordTable({
   title: string;
   rows: Array<{ id: number; primary: string; secondary: string; reason: string; payment: boolean }>;
 }) {
+  const { tx } = useAdminCopy();
   return (
     <Card>
       <CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader>
       <CardContent className="space-y-2">
-        {rows.length === 0 ? <p className="text-sm text-muted-foreground">None.</p> : rows.map((row) => (
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">{tx("None.")}</p> : rows.map((row) => (
           <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="min-w-0">
               <span className="font-medium">{row.primary}</span>

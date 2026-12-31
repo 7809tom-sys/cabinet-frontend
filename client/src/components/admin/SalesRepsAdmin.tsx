@@ -8,8 +8,11 @@ import {
 import { selectableSalesReps } from "@shared/salesRepCommission";
 import { useMembershipProgramProcedures } from "@/lib/membershipProgramProcedures";
 import { trpc } from "@/lib/trpc";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function SalesRepsAdmin() {
+  const { tx } = useAdminCopy();
   const api = useMembershipProgramProcedures();
   const utils = api.useUtils();
   const applications = api.salesRepProgram.listApplications.useQuery(undefined, { retry: false });
@@ -21,35 +24,34 @@ export default function SalesRepsAdmin() {
 
   const setStatus = api.salesRepProgram.setApplicationStatus.useMutation({
     onSuccess: () => {
-      toast.success("Sales rep updated");
+      toast.success(tx("Sales rep updated"));
       void utils.salesRepProgram.listApplications.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
   const assign = api.salesRepProgram.assignRep.useMutation({
-    onSuccess: () => toast.success("Rep saved on that affiliate"),
+    onSuccess: () => toast.success(tx("Rep saved on that affiliate")),
     onError: (error) => toast.error(error.message),
   });
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-serif text-2xl font-bold">Authorized sales reps</h2>
+        <h2 className="font-serif text-2xl font-bold">{tx("Authorized sales reps")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Only approved reps appear in the checkout dropdown and can be credited with an affiliate account.
-          Signup does not collect a tax id. After approval, the rep still finishes Job Boarding (information, non-compete, W-9, government ID) on the salesperson onboarding flow.
+          {tx("Only approved reps appear in the checkout dropdown and can be credited with an affiliate account.\n          Signup does not collect a tax id. After approval, the rep still finishes Job Boarding (information, non-compete, W-9, government ID) on the salesperson onboarding flow.")}
         </p>
         {applications.data?.schemaMissing && (
-          <p className="mt-2 text-sm text-amber-800">Run docs/sql/0278_affiliate_membership_checkout.tidb.sql before approving reps.</p>
+          <p className="mt-2 text-sm text-amber-800">{tx("Run docs/sql/0278_affiliate_membership_checkout.tidb.sql before approving reps.")}</p>
         )}
       </div>
 
       <div className="rounded-xl border border-border p-4 space-y-3">
-        <h3 className="font-semibold">Credit a rep for an affiliate</h3>
+        <h3 className="font-semibold">{tx("Credit a rep for an affiliate")}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <Select value={repId} onValueChange={setRepId}>
-            <SelectTrigger aria-label="Approved sales rep">
-              <SelectValue placeholder="Approved sales rep" />
+            <SelectTrigger aria-label={tx("Approved sales rep")}>
+              <SelectValue placeholder={tx("Approved sales rep")} />
             </SelectTrigger>
             <SelectContent>
               {approved.map((rep) => (
@@ -60,8 +62,8 @@ export default function SalesRepsAdmin() {
             </SelectContent>
           </Select>
           <Select value={affiliateId} onValueChange={setAffiliateId}>
-            <SelectTrigger aria-label="Affiliate">
-              <SelectValue placeholder="Affiliate" />
+            <SelectTrigger aria-label={tx("Affiliate")}>
+              <SelectValue placeholder={tx("Affiliate")} />
             </SelectTrigger>
             <SelectContent>
               {(affiliates.data ?? []).map((affiliate) => (
@@ -75,24 +77,24 @@ export default function SalesRepsAdmin() {
           disabled={!repId || !affiliateId || assign.isPending}
           onClick={() => assign.mutate({ affiliateId: Number(affiliateId), salesRepUserId: Number(repId) })}
         >
-          Save rep on affiliate
+          {tx("Save rep on affiliate")}
         </Button>
       </div>
 
       <ul className="space-y-3">
-        {rows.length === 0 && <li className="text-sm text-muted-foreground">No applications yet. The signup page is /sales-rep/apply.</li>}
+        {rows.length === 0 && <li className="text-sm text-muted-foreground">{tx("No applications yet. The signup page is /sales-rep/apply.")}</li>}
         {rows.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
             <div>
               <div className="font-semibold">{row.fullName}</div>
-              <div className="text-sm text-muted-foreground">{row.email}{row.state ? ` · ${row.state}` : ""}</div>
+              <div className="text-sm text-muted-foreground">{row.email}{row.state ? tx(" · {0}", { "0": row.state }) : ""}</div>
             </div>
             <Badge variant="outline" className="capitalize">{row.status}</Badge>
             {row.status !== "approved" && (
-              <Button size="sm" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: row.id, status: "approved" })}>Approve</Button>
+              <Button size="sm" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: row.id, status: "approved" })}>{tx("Approve")}</Button>
             )}
             {row.status !== "rejected" && (
-              <Button size="sm" variant="outline" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: row.id, status: "rejected" })}>Reject</Button>
+              <Button size="sm" variant="outline" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: row.id, status: "rejected" })}>{tx("Reject")}</Button>
             )}
           </li>
         ))}

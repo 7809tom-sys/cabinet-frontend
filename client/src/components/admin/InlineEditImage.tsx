@@ -18,6 +18,8 @@ import { Camera, Check, X } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { MediaPicker } from "@/components/admin/MediaPicker";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface InlineEditImageProps {
   value: string;
@@ -38,6 +40,7 @@ export function InlineEditImage({
   children,
   accept = "image/*",
 }: InlineEditImageProps) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [editing, setEditing] = useState(false);
@@ -68,7 +71,7 @@ export function InlineEditImage({
         <button
           onClick={() => { setDraft(value); setEditing(true); }}
           className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 bg-black/40 rounded"
-          title={label ? `Edit ${label}` : "Edit image"}
+          title={label ? tx("Edit {0}", { "0": label }) : tx("Edit image")}
         >
           <Camera className="h-5 w-5 text-white drop-shadow" />
         </button>
@@ -76,7 +79,7 @@ export function InlineEditImage({
       {children}
       {editing && (
         <div className="absolute left-0 top-full mt-1 z-50 w-96 rounded-lg border border-border bg-white shadow-xl p-3 space-y-2">
-          <p className="text-xs font-semibold text-gray-700">{label ? `Edit ${label}` : "Edit image"}</p>
+          <p className="text-xs font-semibold text-gray-700">{label ? tx("Edit {0}", { "0": label }) : tx("Edit image")}</p>
           {/* MediaPicker: handles library browsing, upload, and URL paste */}
           <MediaPicker
             value={draft}
@@ -91,13 +94,13 @@ export function InlineEditImage({
               className="flex items-center gap-1 rounded bg-blue-600 px-2.5 py-1 text-xs text-white hover:bg-blue-700 disabled:opacity-50"
             >
               <Check size={11} />
-              Save
+              {tx("Save")}
             </button>
             <button
               onClick={() => { setDraft(value); setEditing(false); }}
               className="flex items-center gap-1 rounded bg-gray-100 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-200"
             >
-              <X size={11} /> Cancel
+              <X size={11} /> {tx("Cancel")}
             </button>
           </div>
         </div>

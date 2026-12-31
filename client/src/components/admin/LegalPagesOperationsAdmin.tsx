@@ -11,12 +11,15 @@ import { editableDraftText, isAgreementDraftSlot, seedLegalSlots, type LegalShee
 import { isSpreadsheetName, sheetFromArrayBuffer } from "@/lib/legalSheetFile";
 import { agreementDraftDocx, agreementDraftPdf, downloadBlob } from "@/lib/legalDraftExport";
 import { useMembershipProgramProcedures } from "@/lib/membershipProgramProcedures";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function readFile(file: File): Promise<ArrayBuffer> {
   return file.arrayBuffer();
 }
 
 export default function LegalPagesOperationsAdmin() {
+  const { tx } = useAdminCopy();
   const api = useMembershipProgramProcedures();
   const query = api.legalPages.list.useQuery(undefined, { retry: false });
   const utils = api.useUtils();
@@ -61,14 +64,14 @@ export default function LegalPagesOperationsAdmin() {
 
   const saveDraft = api.legalPages.saveDraft.useMutation({
     onSuccess: () => {
-      toast.success("Draft saved. It is not on the public page until you publish it.");
+      toast.success(tx("Draft saved. It is not on the public page until you publish it."));
       void utils.legalPages.list.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
   const publish = api.legalPages.publish.useMutation({
     onSuccess: () => {
-      toast.success("Published. The public page now uses this version.");
+      toast.success(tx("Published. The public page now uses this version."));
       setBody("");
       setSheet(null);
       setFileName(null);
@@ -79,14 +82,14 @@ export default function LegalPagesOperationsAdmin() {
   });
   const rollback = api.legalPages.rollback.useMutation({
     onSuccess: () => {
-      toast.success("Rolled back. That version is public again.");
+      toast.success(tx("Rolled back. That version is public again."));
       void utils.legalPages.list.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
   const addSlot = api.legalPages.addSlot.useMutation({
     onSuccess: () => {
-      toast.success("Page added.");
+      toast.success(tx("Page added."));
       setNewTitle("");
       setNewPath("");
       void utils.legalPages.list.invalidate();
@@ -105,7 +108,7 @@ export default function LegalPagesOperationsAdmin() {
       }
       setSheet(parsed);
       setFileName(file.name);
-      toast.success("Spreadsheet read. Saving publishes it under the warranty wording.");
+      toast.success(tx("Spreadsheet read. Saving publishes it under the warranty wording."));
       return;
     }
     if (isSpreadsheetName(file.name)) {
@@ -134,21 +137,19 @@ export default function LegalPagesOperationsAdmin() {
   return (
     <div className="space-y-6" data-testid="legal-pages-operations">
       <div>
-        <h2 className="font-serif text-2xl font-bold">Warranties and legal pages</h2>
+        <h2 className="font-serif text-2xl font-bold">{tx("Warranties and legal pages")}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Pick a page, then upload the document or sheet. Warranty, Terms, and Privacy stay on their current wording until you publish a replacement.
-          The Affiliate Agreement and Sales Rep Agreement open as drafts. Save keeps your edit private. Publish is what puts that text on the public page.
-          The warranty spreadsheet is shown under the warranty text and does not rewrite it.
+          {tx("Pick a page, then upload the document or sheet. Warranty, Terms, and Privacy stay on their current wording until you publish a replacement.\n          The Affiliate Agreement and Sales Rep Agreement open as drafts. Save keeps your edit private. Publish is what puts that text on the public page.\n          The warranty spreadsheet is shown under the warranty text and does not rewrite it.")}
         </p>
         {query.data?.schemaMissing && (
-          <p className="mt-2 text-sm text-amber-800">The legal-page tables are not in the database yet. Run docs/sql/0278_affiliate_membership_checkout.tidb.sql, then save again.</p>
+          <p className="mt-2 text-sm text-amber-800">{tx("The legal-page tables are not in the database yet. Run docs/sql/0278_affiliate_membership_checkout.tidb.sql, then save again.")}</p>
         )}
       </div>
 
       <div className="max-w-md space-y-2">
-        <Label>Page</Label>
+        <Label>{tx("Page")}</Label>
         <Select value={active?.slug} onValueChange={setSlug}>
-          <SelectTrigger aria-label="Legal page">
+          <SelectTrigger aria-label={tx("Legal page")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -159,25 +160,25 @@ export default function LegalPagesOperationsAdmin() {
         </Select>
         {active && (
           <p className="text-xs text-muted-foreground">
-            Public address: {active.publicPath}. {active.publishedVersion > 0 ? `Published version ${active.publishedVersion}.` : "No version is public yet."}
-            {draftSlot ? " The copy in the editor is a DRAFT." : ""}
+            {tx("Public address:")} {active.publicPath}. {active.publishedVersion > 0 ? tx("Published version {0}.", { "0": active.publishedVersion }) : tx("No version is public yet.")}
+            {draftSlot ? tx(" The copy in the editor is a DRAFT.") : ""}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="legal-body">Edit the text</Label>
-        <Textarea id="legal-body" rows={8} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Paste replacement text. Leave this empty to upload a file or a warranty sheet only." />
+        <Label htmlFor="legal-body">{tx("Edit the text")}</Label>
+        <Textarea id="legal-body" rows={8} value={body} onChange={(event) => setBody(event.target.value)} placeholder={tx("Paste replacement text. Leave this empty to upload a file or a warranty sheet only.")} />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="legal-file">Upload a document or sheet</Label>
+        <Label htmlFor="legal-file">{tx("Upload a document or sheet")}</Label>
         <Input
           id="legal-file"
           type="file"
           accept={active?.slug === "warranty" ? ".pdf,.docx,.txt,.csv,.xlsx,.xls" : ".pdf,.docx,.txt,.csv,.xlsx"}
           onChange={(event) => void onFile(event.target.files?.[0])}
         />
-        {fileName && <p className="text-xs text-muted-foreground">Ready: {fileName}{sheet ? ` (${sheet.rows.length} data rows)` : ""}</p>}
+        {fileName && <p className="text-xs text-muted-foreground">{tx("Ready:")} {fileName}{sheet ? tx(" ({0} data rows)", { "0": sheet.rows.length }) : ""}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {draftSlot && (
@@ -187,7 +188,7 @@ export default function LegalPagesOperationsAdmin() {
             disabled={!active || !body.trim() || saveDraft.isPending}
             onClick={() => active && saveDraft.mutate({ slug: active.slug, bodyText: body })}
           >
-            {saveDraft.isPending ? "Saving draft…" : "Save draft"}
+            {saveDraft.isPending ? tx("Saving draft…") : tx("Save draft")}
           </Button>
         )}
         <Button
@@ -202,7 +203,7 @@ export default function LegalPagesOperationsAdmin() {
             sheet,
           })}
         >
-          {publish.isPending ? "Publishing…" : draftSlot ? "Publish" : "Save and publish"}
+          {publish.isPending ? tx("Publishing…") : draftSlot ? tx("Publish") : tx("Save and publish")}
         </Button>
         {draftSlot && (
           <>
@@ -211,12 +212,12 @@ export default function LegalPagesOperationsAdmin() {
               variant="outline"
               onClick={() => {
                 void navigator.clipboard.writeText(body).then(
-                  () => toast.success("Draft copied. Nothing was emailed."),
-                  () => toast.error("Could not copy the draft."),
+                  () => toast.success(tx("Draft copied. Nothing was emailed.")),
+                  () => toast.error(tx("Could not copy the draft.")),
                 );
               }}
             >
-              Copy draft
+              {tx("Copy draft")}
             </Button>
             <Button
               type="button"
@@ -226,7 +227,7 @@ export default function LegalPagesOperationsAdmin() {
                 downloadBlob(agreementDraftPdf(active?.title ?? "Agreement", body), `${name}-draft.pdf`);
               }}
             >
-              Download PDF
+              {tx("Download PDF")}
             </Button>
             <Button
               type="button"
@@ -238,7 +239,7 @@ export default function LegalPagesOperationsAdmin() {
                 });
               }}
             >
-              Download DOCX
+              {tx("Download DOCX")}
             </Button>
           </>
         )}
@@ -246,19 +247,19 @@ export default function LegalPagesOperationsAdmin() {
 
       {active && (
         <div className="space-y-2">
-          <h3 className="font-semibold">Version history</h3>
+          <h3 className="font-semibold">{tx("Version history")}</h3>
           <ul className="space-y-2 text-sm">
             {active.versions.map((version) => (
               <li key={version.version} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
                 <span>
-                  Version {version.version} · {version.source} · {version.uploadedBy} · {new Date(version.uploadedAt).toLocaleString()}
-                  {version.version === active.publishedVersion && active.publishedVersion > 0 ? " · public" : ""}
-                  {version.source === "draft" ? " · DRAFT" : ""}
-                  {version.hasSheet ? " · spreadsheet" : ""}
+                  {tx("Version")} {version.version} · {version.source} · {version.uploadedBy} · {new Date(version.uploadedAt).toLocaleString()}
+                  {version.version === active.publishedVersion && active.publishedVersion > 0 ? tx(" · public") : ""}
+                  {version.source === "draft" ? tx(" · DRAFT") : ""}
+                  {version.hasSheet ? tx(" · spreadsheet") : ""}
                 </span>
                 {version.version !== active.publishedVersion && (
                   <Button size="sm" variant="outline" disabled={rollback.isPending} onClick={() => rollback.mutate({ slug: active.slug, version: version.version })}>
-                    Roll back to this
+                    {tx("Roll back to this")}
                   </Button>
                 )}
               </li>
@@ -268,13 +269,13 @@ export default function LegalPagesOperationsAdmin() {
       )}
 
       <div className="rounded-xl border border-border p-4 space-y-3">
-        <h3 className="font-semibold">Add a page</h3>
+        <h3 className="font-semibold">{tx("Add a page")}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input aria-label="New page name" placeholder="Page name" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
-          <Input aria-label="New public address" placeholder="/your-page" value={newPath} onChange={(event) => setNewPath(event.target.value)} />
+          <Input aria-label={tx("New page name")} placeholder={tx("Page name")} value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
+          <Input aria-label={tx("New public address")} placeholder="/your-page" value={newPath} onChange={(event) => setNewPath(event.target.value)} />
         </div>
         <Button variant="outline" disabled={addSlot.isPending} onClick={() => addSlot.mutate({ title: newTitle, publicPath: newPath })}>
-          Add page
+          {tx("Add page")}
         </Button>
       </div>
     </div>

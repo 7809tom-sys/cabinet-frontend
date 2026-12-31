@@ -16,6 +16,7 @@ import {
 } from "react";
 import { readInitialLang, makeStorefrontT, type Lang } from "@/lib/storefrontI18n";
 import { SITE_STRINGS, type SiteStringKey } from "@/lib/i18n/site";
+import { setAdminRuntimeLang } from "@/lib/i18n/adminLang";
 
 const STORAGE_KEY = "cd_storefront_lang";
 
@@ -31,6 +32,8 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readInitialLang);
+  // Admin helpers translate during render, so publish the choice before children paint.
+  setAdminRuntimeLang(lang);
 
   // Persist the choice and reflect it on <html lang> for a11y / SEO.
   useEffect(() => {

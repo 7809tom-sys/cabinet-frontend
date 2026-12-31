@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SampleAvailableBadge } from "@/components/samples/SampleAvailableBadge";
 import { toast } from "sonner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type CartLine = { key: string; offerId?: number; kitId?: number; label: string; price: number; qty: number };
 
@@ -22,13 +24,14 @@ const emptyShip = {
 };
 
 export function SampleOrderDesk({ mode, affiliateId }: { mode: "admin" | "affiliate"; affiliateId?: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const catalog = trpc.vendorSamples.catalogForOrdering.useQuery();
   const mine = trpc.vendorSamples.myOrders.useQuery(affiliateStoreInput(affiliateId), { enabled: mode === "affiliate" });
   const admin = trpc.vendorSamples.adminOrders.useQuery(undefined, { enabled: mode === "admin" });
   const place = trpc.vendorSamples.placeOrder.useMutation({
     onSuccess: () => {
-      toast.success("Sample order submitted");
+      toast.success(tx("Sample order submitted"));
       setCart([]);
       void utils.vendorSamples.myOrders.invalidate();
       void utils.vendorSamples.adminOrders.invalidate();
@@ -52,42 +55,42 @@ export function SampleOrderDesk({ mode, affiliateId }: { mode: "admin" | "affili
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold">{mode === "admin" ? "Sample orders" : "Order samples"}</h2>
+        <h2 className="text-lg font-semibold">{mode === "admin" ? tx("Sample orders") : tx("Order samples")}</h2>
         <p className="text-sm text-muted-foreground">
-          Samples and kits are ordered here, in the back office. They are not on the public catalog or the customer cart. The price is the amount entered for the kit or sample, including free.
+          {tx("Samples and kits are ordered here, in the back office. They are not on the public catalog or the customer cart. The price is the amount entered for the kit or sample, including free.")}
         </p>
       </div>
       {catalog.error && <p className="text-sm text-destructive">{catalog.error.message}</p>}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-3">
-          <h3 className="font-medium">Door samples</h3>
+          <h3 className="font-medium">{tx("Door samples")}</h3>
           {(catalog.data?.offers ?? []).map((offer) => (
             <div key={offer.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-medium">{offer.styleName || offer.styleCode || `Style ${offer.styleId}`}</span>
+                  <span className="font-medium">{offer.styleName || offer.styleCode || tx("Style {0}", { "0": offer.styleId })}</span>
                   <SampleAvailableBadge />
                 </div>
-                <p className="text-xs text-muted-foreground">{offer.color || "Color not set"} · ${Number(offer.price ?? 0).toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">{offer.color || tx("Color not set")} · ${Number(offer.price ?? 0).toFixed(2)}</p>
               </div>
-              <Button size="sm" variant="outline" onClick={() => add({ key: `o${offer.id}`, offerId: offer.id, label: offer.styleName || "Door sample", price: Number(offer.price ?? 0), qty: 1 })}>Add</Button>
+              <Button size="sm" variant="outline" onClick={() => add({ key: `o${offer.id}`, offerId: offer.id, label: offer.styleName || "Door sample", price: Number(offer.price ?? 0), qty: 1 })}>{tx("Add")}</Button>
             </div>
           ))}
-          <h3 className="font-medium">Kits</h3>
+          <h3 className="font-medium">{tx("Kits")}</h3>
           {(catalog.data?.kits ?? []).map((kit) => (
             <div key={kit.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
               <div>
                 <p className="font-medium">{kit.name}</p>
-                <p className="text-xs text-muted-foreground">{kit.isFree ? "Free" : `$${Number(kit.price).toFixed(2)}`} · {kit.items.length} doors</p>
+                <p className="text-xs text-muted-foreground">{kit.isFree ? tx("Free") : tx("${0}", { "0": Number(kit.price).toFixed(2) })} · {kit.items.length} {tx("doors")}</p>
               </div>
-              <Button size="sm" variant="outline" onClick={() => add({ key: `k${kit.id}`, kitId: kit.id, label: kit.name, price: kit.isFree ? 0 : Number(kit.price), qty: 1 })}>Add</Button>
+              <Button size="sm" variant="outline" onClick={() => add({ key: `k${kit.id}`, kitId: kit.id, label: kit.name, price: kit.isFree ? 0 : Number(kit.price), qty: 1 })}>{tx("Add")}</Button>
             </div>
           ))}
         </div>
         <form className="space-y-3" onSubmit={(event) => {
           event.preventDefault();
           if (cart.length === 0) {
-            toast.error("Add a sample or a kit");
+            toast.error(tx("Add a sample or a kit"));
             return;
           }
           place.mutate({
@@ -103,7 +106,7 @@ export function SampleOrderDesk({ mode, affiliateId }: { mode: "admin" | "affili
             lines: cart.map((line) => ({ offerId: line.offerId, kitId: line.kitId, qty: line.qty })),
           });
         }}>
-          <h3 className="font-medium">Ship to</h3>
+          <h3 className="font-medium">{tx("Ship to")}</h3>
           {([
             ["customerName", "Customer or showroom"],
             ["customerEmail", "Email"],
@@ -121,26 +124,26 @@ export function SampleOrderDesk({ mode, affiliateId }: { mode: "admin" | "affili
           ))}
           {mode === "admin" && (
             <div>
-              <Label className="text-xs">Affiliate id, if this order is theirs</Label>
+              <Label className="text-xs">{tx("Affiliate id, if this order is theirs")}</Label>
               <Input value={ship.affiliateId} onChange={(event) => setShip({ ...ship, affiliateId: event.target.value })} />
             </div>
           )}
           <ul className="space-y-1 text-sm">
             {cart.map((line) => <li key={line.key}>{line.qty} × {line.label} — ${line.price.toFixed(2)}</li>)}
           </ul>
-          <Button type="submit" disabled={place.isPending}>Submit sample order</Button>
+          <Button type="submit" disabled={place.isPending}>{tx("Submit sample order")}</Button>
         </form>
       </div>
       <div>
-        <h3 className="mb-2 font-medium">{mode === "affiliate" ? "Your sample orders" : "All sample orders"}</h3>
+        <h3 className="mb-2 font-medium">{mode === "affiliate" ? tx("Your sample orders") : tx("All sample orders")}</h3>
         <ul className="space-y-2 text-sm">
           {orders.map((order) => (
             <li key={order.id} className="rounded-lg border p-3">
-              <span className="font-mono">{order.requestNumber}</span> · {order.status} · ${order.totalAmount ?? "0.00"} · {order.projectLabel || "No project"}
+              <span className="font-mono">{order.requestNumber}</span> · {order.status} · ${order.totalAmount ?? "0.00"} · {order.projectLabel || tx("No project")}
               <div className="text-xs text-muted-foreground">{order.originatorName} · {order.shippingCity}, {order.shippingState} {order.zip}</div>
             </li>
           ))}
-          {orders.length === 0 && <li className="text-muted-foreground">No sample orders yet.</li>}
+          {orders.length === 0 && <li className="text-muted-foreground">{tx("No sample orders yet.")}</li>}
         </ul>
       </div>
     </div>

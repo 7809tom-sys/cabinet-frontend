@@ -125,6 +125,8 @@ import { AdminHelperRequests } from "@/components/admin/AdminHelperRequests";
 import { AdminTabErrorBoundary } from "@/components/admin/AdminTabErrorBoundary";
 import FabricationShopsAdmin from "@/components/admin/FabricationShopsAdmin";
 import { CountertopQuoteFabShops, CountertopQuoteLineArt, useQuoteFabShops } from "@/components/admin/CountertopQuoteFabPanel";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ─── Group definitions ────────────────────────────────────────────────────────
 const GROUPS = [
@@ -252,19 +254,20 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 // ─── Inline sub-components (moved from Admin.tsx) ─────────────────────────────
 
 function ProApplications() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: apps, isLoading, error, refetch } = trpc.pros.adminList.useQuery();
   const setStatus = trpc.pros.adminSetStatus.useMutation({
     onSuccess: () => {
       utils.pros.adminList.invalidate();
-      toast.success("Application updated");
+      toast.success(tx("Application updated"));
     },
     onError: (e: any) => toast.error(e.message),
   });
 
   if (isLoading) return <div className="flex justify-center py-12"><Spinner className="h-6 w-6 text-primary" /></div>;
-  if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">Couldn't load applications: {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button></div>;
-  if (!apps || apps.length === 0) return <div className="text-center py-12 text-muted-foreground">No pro applications yet. Share the <a href="/pro-network" className="text-primary underline">Join Our Pro Network</a> page to start receiving applications.</div>;
+  if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">{tx("Couldn't load applications:")} {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>{tx("Retry")}</Button></div>;
+  if (!apps || apps.length === 0) return <div className="text-center py-12 text-muted-foreground">{tx("No pro applications yet. Share the")} <a href="/pro-network" className="text-primary underline">{tx("Join Our Pro Network")}</a> {tx("page to start receiving applications.")}</div>;
 
   return (
     <div className="space-y-4">
@@ -282,25 +285,25 @@ function ProApplications() {
                   <span>{a.contactName}</span>
                   <span className="inline-flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> {a.email}</span>
                   {a.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {a.phone}</span>}
-                  {a.baseZip && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {a.baseZip} · {a.serviceRadiusMiles}mi</span>}
-                  {a.insured && <span className="inline-flex items-center gap-1 text-emerald-600"><ShieldCheck className="h-3.5 w-3.5" /> Insured</span>}
-                  {a.website && <a href={a.website.startsWith("http") ? a.website : `https://${a.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" /> Website</a>}
+                  {a.baseZip && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {a.baseZip} · {a.serviceRadiusMiles}{tx("mi")}</span>}
+                  {a.insured && <span className="inline-flex items-center gap-1 text-emerald-600"><ShieldCheck className="h-3.5 w-3.5" /> {tx("Insured")}</span>}
+                  {a.website && <a href={a.website.startsWith("http") ? a.website : `https://${a.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" /> {tx("Website")}</a>}
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {(a.trades ?? []).map((t: string) => (
                     <Badge key={t} variant="outline" className="gap-1">
                       {t === "installation" ? <Hammer className="h-3 w-3" /> : <Layers className="h-3 w-3" />}
-                      {t === "installation" ? "Installation" : "Fabrication"}
+                      {t === "installation" ? tx("Installation") : tx("Fabrication")}
                     </Badge>
                   ))}
                   {(a.materials ?? []).map((m: string) => <Badge key={m} variant="secondary">{m}</Badge>)}
                 </div>
-                {a.serviceZips && a.serviceZips.length > 0 && <div className="text-xs text-muted-foreground">ZIPs: {a.serviceZips.join(", ")}</div>}
+                {a.serviceZips && a.serviceZips.length > 0 && <div className="text-xs text-muted-foreground">{tx("ZIPs:")} {a.serviceZips.join(", ")}</div>}
                 {a.notes && <p className="text-sm text-muted-foreground pt-1">{a.notes}</p>}
               </div>
               <div className="flex md:flex-col gap-2 shrink-0">
-                <Button size="sm" disabled={a.status === "approved" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "approved" })} className="bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
-                <Button size="sm" variant="outline" disabled={a.status === "rejected" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "rejected" })}>Reject</Button>
+                <Button size="sm" disabled={a.status === "approved" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "approved" })} className="bg-emerald-600 hover:bg-emerald-700 text-white">{tx("Approve")}</Button>
+                <Button size="sm" variant="outline" disabled={a.status === "rejected" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "rejected" })}>{tx("Reject")}</Button>
               </div>
             </div>
           </CardContent>
@@ -311,19 +314,20 @@ function ProApplications() {
 }
 
 function VendorApplications() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: apps, isLoading, error, refetch } = trpc.vendor.adminList.useQuery();
   const setStatus = trpc.vendor.adminSetStatus.useMutation({
     onSuccess: () => {
       utils.vendor.adminList.invalidate();
-      toast.success("Vendor application updated");
+      toast.success(tx("Vendor application updated"));
     },
     onError: (e: any) => toast.error(e.message),
   });
 
   if (isLoading) return <div className="flex justify-center py-12"><Spinner className="h-6 w-6 text-primary" /></div>;
-  if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">Couldn't load vendor applications: {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button></div>;
-  if (!apps || apps.length === 0) return <div className="text-center py-12 text-muted-foreground">No vendor applications yet. Share the <a href="/become-a-vendor" className="text-primary underline">Become a Vendor</a> page to start receiving applications.</div>;
+  if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">{tx("Couldn't load vendor applications:")} {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>{tx("Retry")}</Button></div>;
+  if (!apps || apps.length === 0) return <div className="text-center py-12 text-muted-foreground">{tx("No vendor applications yet. Share the")} <a href="/become-a-vendor" className="text-primary underline">{tx("Become a Vendor")}</a> {tx("page to start receiving applications.")}</div>;
 
   return (
     <div className="space-y-4">
@@ -342,23 +346,23 @@ function VendorApplications() {
                   <span className="inline-flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> {a.email}</span>
                   {a.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {a.phone}</span>}
                   {a.headquarters && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {a.headquarters}</span>}
-                  {a.website && <a href={a.website.startsWith("http") ? a.website : `https://${a.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" /> Website</a>}
+                  {a.website && <a href={a.website.startsWith("http") ? a.website : `https://${a.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" /> {tx("Website")}</a>}
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {a.categories && a.categories.split(",").map((c: string) => c.trim()).filter(Boolean).map((c: string) => (
                     <Badge key={c} className="bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90">{c}</Badge>
                   ))}
                   {a.productLines && <Badge variant="secondary">{a.productLines}</Badge>}
-                  {a.doorStyleCount != null && <Badge variant="outline">{a.doorStyleCount} door styles</Badge>}
-                  {a.leadTimeDays != null && <Badge variant="outline">{a.leadTimeDays}-day lead</Badge>}
-                  {a.offersTradePricing && <Badge variant="outline" className="gap-1 text-emerald-600"><DollarSign className="h-3 w-3" /> Trade pricing</Badge>}
-                  {a.hasCatalogImages && <Badge variant="outline" className="gap-1"><Layers className="h-3 w-3" /> Has images/specs</Badge>}
+                  {a.doorStyleCount != null && <Badge variant="outline">{a.doorStyleCount} {tx("door styles")}</Badge>}
+                  {a.leadTimeDays != null && <Badge variant="outline">{a.leadTimeDays}{tx("-day lead")}</Badge>}
+                  {a.offersTradePricing && <Badge variant="outline" className="gap-1 text-emerald-600"><DollarSign className="h-3 w-3" /> {tx("Trade pricing")}</Badge>}
+                  {a.hasCatalogImages && <Badge variant="outline" className="gap-1"><Layers className="h-3 w-3" /> {tx("Has images/specs")}</Badge>}
                 </div>
                 {a.message && <p className="text-sm text-muted-foreground pt-1">{a.message}</p>}
               </div>
               <div className="flex md:flex-col gap-2 shrink-0">
-                <Button size="sm" disabled={a.status === "approved" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "approved" })} className="bg-emerald-600 hover:bg-emerald-700 text-white">Approve</Button>
-                <Button size="sm" variant="outline" disabled={a.status === "rejected" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "rejected" })}>Reject</Button>
+                <Button size="sm" disabled={a.status === "approved" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "approved" })} className="bg-emerald-600 hover:bg-emerald-700 text-white">{tx("Approve")}</Button>
+                <Button size="sm" variant="outline" disabled={a.status === "rejected" || setStatus.isPending} onClick={() => setStatus.mutate({ id: a.id, status: "rejected" })}>{tx("Reject")}</Button>
               </div>
             </div>
           </CardContent>
@@ -379,25 +383,26 @@ const COUNTERTOP_QUOTE_JUNK_LABELS: Record<string, string> = {
 };
 
 function CountertopQuotes() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: quotes, isLoading, error, refetch } = trpc.design.listCountertopQuotes.useQuery();
   const [matchZip, setMatchZip] = useState("");
   const [activeQuoteId, setActiveQuoteId] = useState<number | null>(null);
   const update = trpc.design.updateCountertopQuote.useMutation({
-    onSuccess: () => { utils.design.listCountertopQuotes.invalidate(); toast.success("Quote updated"); },
+    onSuccess: () => { utils.design.listCountertopQuotes.invalidate(); toast.success(tx("Quote updated")); },
     onError: (e: any) => toast.error(e.message),
   });
   // Server decides which rows are junk (canDelete/junkReason); the button only reflects it.
   const deleteQuote = trpc.design.deleteCountertopQuote.useMutation({
-    onSuccess: () => { utils.design.listCountertopQuotes.invalidate(); toast.success("Junk quote deleted"); },
+    onSuccess: () => { utils.design.listCountertopQuotes.invalidate(); toast.success(tx("Junk quote deleted")); },
     onError: (e: any) => toast.error(e.message),
   });
   const quoteIds = useMemo(() => (quotes ?? []).map((q: any) => Number(q.id)).filter((id: number) => Number.isFinite(id)), [quotes]);
   const fabShops = useQuoteFabShops(quoteIds);
 
   if (isLoading) return <div className="flex justify-center py-12"><Spinner className="h-6 w-6 text-primary" /></div>;
-  if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">Couldn't load quotes: {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button></div>;
-  if (!quotes || quotes.length === 0) return <div className="text-center py-12 text-muted-foreground">No countertop quote requests yet.</div>;
+  if (error) return <div className="text-center py-12 space-y-3"><p className="text-destructive">{tx("Couldn't load quotes:")} {error.message}</p><Button variant="outline" size="sm" onClick={() => refetch()}>{tx("Retry")}</Button></div>;
+  if (!quotes || quotes.length === 0) return <div className="text-center py-12 text-muted-foreground">{tx("No countertop quote requests yet.")}</div>;
 
   return (
     <div className="space-y-4">
@@ -410,34 +415,34 @@ function CountertopQuotes() {
                 <Badge variant={statusVariant(q.status)} className="capitalize">{q.status}</Badge>
                 {q.canDelete && (
                   <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                    {COUNTERTOP_QUOTE_JUNK_LABELS[q.junkReason as keyof typeof COUNTERTOP_QUOTE_JUNK_LABELS] ?? "junk"}
+                    {COUNTERTOP_QUOTE_JUNK_LABELS[q.junkReason as keyof typeof COUNTERTOP_QUOTE_JUNK_LABELS] ?? tx("junk")}
                   </Badge>
                 )}
               </div>
               <div className="text-sm text-muted-foreground">
-                {Number(q.squareFeet).toFixed(1)} sq ft · {Number(q.linearFeet).toFixed(1)} lin ft
+                {Number(q.squareFeet).toFixed(1)} {tx("sq ft ·")} {Number(q.linearFeet).toFixed(1)} {tx("lin ft")}
                 {" · "}{(() => {
                   // Same count as the cart: pieces fitted on the product's slab, with the customer's seam choice.
                   const bySlab = countertopQuotePieceSlabs(q);
                   return bySlab ? (
                     <span data-testid={`countertop-quote-slabs-${q.id}`} title={bySlab.note}>
-                      Slabs needed: {bySlab.slabs} ({bySlab.seamMode === "seams" ? "seams approved" : bySlab.seamMode === "no-seams" ? "no seams" : "seams not chosen, counted as no seams"})
+                      {tx("Slabs needed:")} {bySlab.slabs} ({bySlab.seamMode === "seams" ? tx("seams approved") : bySlab.seamMode === "no-seams" ? tx("no seams") : tx("seams not chosen, counted as no seams")})
                     </span>
                   ) : (
-                    <span data-testid={`countertop-quote-slabs-${q.id}`} title={`Corian sheets are ${CORIAN_SHEET_WIDTH_IN}" x ${CORIAN_SHEET_LENGTH_IN}" (${CORIAN_SHEET_SQ_FT} sq ft), sold whole: sq ft ÷ ${CORIAN_SHEET_SQ_FT}, rounded up`}>Slabs needed: {countertopQuoteSlabsNeeded(q.squareFeet) ?? "—"}</span>
+                    <span data-testid={`countertop-quote-slabs-${q.id}`} title={tx("Corian sheets are {0}\" x {1}\" ({2} sq ft), sold whole: sq ft ÷ {3}, rounded up", { "0": CORIAN_SHEET_WIDTH_IN, "1": CORIAN_SHEET_LENGTH_IN, "2": CORIAN_SHEET_SQ_FT, "3": CORIAN_SHEET_SQ_FT })}>{tx("Slabs needed:")} {countertopQuoteSlabsNeeded(q.squareFeet) ?? "—"}</span>
                   );
                 })()}
-                {q.hasIsland ? " · island" : ""}
-                {q.zip ? ` · ZIP ${q.zip}` : ""}
+                {q.hasIsland ? tx(" · island") : ""}
+                {q.zip ? tx(" · ZIP {0}", { "0": q.zip }) : ""}
               </div>
             </div>
             {/* Cost and sales side by side, so the spread is visible before quoting. */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-testid={`countertop-quote-prices-${q.id}`}>
-              <span><span className="text-muted-foreground">Cost / slab:</span> <strong>{q.fabricatorCost ? `$${Number(q.fabricatorCost).toFixed(2)}` : "—"}</strong></span>
-              <span><span className="text-muted-foreground">Sales / slab:</span> <strong>{q.quotedPrice ? `$${Number(q.quotedPrice).toFixed(2)}` : "—"}</strong></span>
+              <span><span className="text-muted-foreground">{tx("Cost / slab:")}</span> <strong>{q.fabricatorCost ? tx("${0}", { "0": Number(q.fabricatorCost).toFixed(2) }) : "—"}</strong></span>
+              <span><span className="text-muted-foreground">{tx("Sales / slab:")}</span> <strong>{q.quotedPrice ? tx("${0}", { "0": Number(q.quotedPrice).toFixed(2) }) : "—"}</strong></span>
               {q.fabricatorCost && q.quotedPrice && (
                 <span className="text-muted-foreground">
-                  Spread: <strong className="text-foreground">${(Number(q.quotedPrice) - Number(q.fabricatorCost)).toFixed(2)}</strong> / slab
+                  {tx("Spread:")} <strong className="text-foreground">${(Number(q.quotedPrice) - Number(q.fabricatorCost)).toFixed(2)}</strong> {tx("/ slab")}
                 </span>
               )}
             </div>
@@ -446,10 +451,10 @@ function CountertopQuotes() {
               const style = countertopQuoteStyleDetails(q);
               return (
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid={`countertop-quote-meta-${q.id}`}>
-                  <span><span className="text-muted-foreground">Requested:</span> {date ?? "—"}</span>
+                  <span><span className="text-muted-foreground">{tx("Requested:")}</span> {date ?? "—"}</span>
                   {style.length > 0
                     ? style.map((s) => <span key={s.label}><span className="text-muted-foreground">{s.label}:</span> {s.value}</span>)
-                    : <span><span className="text-muted-foreground">Style of top:</span> not specified</span>}
+                    : <span><span className="text-muted-foreground">{tx("Style of top:")}</span> {tx("not specified")}</span>}
                 </div>
               );
             })()}
@@ -459,58 +464,58 @@ function CountertopQuotes() {
               return (
                 <ul className="space-y-1 text-sm" data-testid={`countertop-quote-specs-${q.id}`}>
                   {cards.map((card) => (
-                    <li key={card.id}><span className="text-muted-foreground">Countertop:</span> {formatQuoteCountertopCard(card)}</li>
+                    <li key={card.id}><span className="text-muted-foreground">{tx("Countertop:")}</span> {formatQuoteCountertopCard(card)}</li>
                   ))}
                 </ul>
               );
             })()}
             <div className="flex items-start gap-1.5 text-sm">
               <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Homeowner / job site</span>
+              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{tx("Homeowner / job site")}</span>
               {q.jobSiteAddress ? (
                 <span>{q.jobSiteAddress}</span>
               ) : (
-                <span className="italic text-muted-foreground">not collected</span>
+                <span className="italic text-muted-foreground">{tx("not collected")}</span>
               )}
               {q.jobSiteAddress && !q.jobSiteAddressVerified && (
-                <Badge variant="outline" className="text-[10px] font-normal text-amber-700">unverified</Badge>
+                <Badge variant="outline" className="text-[10px] font-normal text-amber-700">{tx("unverified")}</Badge>
               )}
             </div>
             {/* Both plans the fabricator needs: the saved 3D design and the countertop plan. */}
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid={`countertop-quote-plans-${q.id}`}>
-              <span>{q.orderRequestNumber ? `Order ${q.orderRequestNumber}` : "Standalone request"}</span>
+              <span>{q.orderRequestNumber ? tx("Order {0}", { "0": q.orderRequestNumber }) : tx("Standalone request")}</span>
               <span>
                 {q.kitchenDesignId ? (
                   <>
-                    {`3D design #${q.kitchenDesignId}`}
+                    {tx("3D design #{0}", { "0": q.kitchenDesignId })}
                     <a
                       className="underline ml-1"
                       href={`/admin/design/${q.kitchenDesignId}`}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      open design
+                      {tx("open design")}
                     </a>
                   </>
                 ) : (
-                  "No 3D design linked"
+                  tx("No 3D design linked")
                 )}
               </span>
               <span>
                 {q.countertopPlan
-                  ? `Countertop plan attached (${(q.countertopPlan.lines ?? []).length} line${(q.countertopPlan.lines ?? []).length === 1 ? "" : "s"})`
+                  ? tx("Countertop plan attached ({0} line{1})", { "0": (q.countertopPlan.lines ?? []).length, "1": (q.countertopPlan.lines ?? []).length === 1 ? "" : "s" })
                   : q.roomData
-                    ? "Countertop plan from the saved design"
-                    : "No countertop plan"}
+                    ? tx("Countertop plan from the saved design")
+                    : tx("No countertop plan")}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="number" placeholder={QUOTED_PRICE_IS_PER_SLAB ? "Price per slab" : "Quoted price"} className="w-40" defaultValue={q.quotedPrice ? Number(q.quotedPrice) : undefined} id={`qp-${q.id}`} />
-              <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`qp-${q.id}`) as HTMLInputElement | null; const price = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, status: "quoted", quotedPrice: price }); }}>Save Quote</Button>
-              <Input type="number" placeholder="Cost / slab" className="w-40" defaultValue={q.fabricatorCost ? Number(q.fabricatorCost) : undefined} id={`fc-${q.id}`} />
-              <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`fc-${q.id}`) as HTMLInputElement | null; const cost = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, fabricatorCost: cost }); }}>Save Cost</Button>
-              <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "won" })}>Mark Won</Button>
-              <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "lost" })}>Mark Lost</Button>
+              <Input type="number" placeholder={QUOTED_PRICE_IS_PER_SLAB ? tx("Price per slab") : tx("Quoted price")} className="w-40" defaultValue={q.quotedPrice ? Number(q.quotedPrice) : undefined} id={`qp-${q.id}`} />
+              <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`qp-${q.id}`) as HTMLInputElement | null; const price = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, status: "quoted", quotedPrice: price }); }}>{tx("Save Quote")}</Button>
+              <Input type="number" placeholder={tx("Cost / slab")} className="w-40" defaultValue={q.fabricatorCost ? Number(q.fabricatorCost) : undefined} id={`fc-${q.id}`} />
+              <Button size="sm" variant="outline" onClick={() => { const el = document.getElementById(`fc-${q.id}`) as HTMLInputElement | null; const cost = el?.value ? Number(el.value) : undefined; update.mutate({ id: q.id, fabricatorCost: cost }); }}>{tx("Save Cost")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "won" })}>{tx("Mark Won")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => update.mutate({ id: q.id, status: "lost" })}>{tx("Mark Lost")}</Button>
               {q.canDelete && (
                 <Button
                   size="sm"
@@ -519,23 +524,23 @@ function CountertopQuotes() {
                   disabled={deleteQuote.isPending}
                   onClick={() => {
                     const reason = COUNTERTOP_QUOTE_JUNK_LABELS[q.junkReason as keyof typeof COUNTERTOP_QUOTE_JUNK_LABELS] ?? "junk";
-                    if (window.confirm(`Delete this quote from ${q.contactEmail}?\n\nFlagged as: ${reason}.\n\nThis removes the row permanently. A quote with a real email and a complete address is not deletable here - mark it lost instead.`)) {
+                    if (window.confirm(tx("Delete this quote from {0}?\n\nFlagged as: {1}.\n\nThis removes the row permanently. A quote with a real email and a complete address is not deletable here - mark it lost instead.", { "0": q.contactEmail, "1": reason }))) {
                       deleteQuote.mutate({ id: q.id });
                     }
                   }}
                 >
-                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete junk quote
+                  <Trash2 className="h-3.5 w-3.5 mr-1" /> {tx("Delete junk quote")}
                 </Button>
               )}
               <Button size="sm" variant="secondary" className="ml-auto" onClick={() => { setActiveQuoteId(activeQuoteId === q.id ? null : q.id); setMatchZip(q.zip ?? ""); }}>
-                <Search className="h-3.5 w-3.5 mr-1" /> Find Pros
+                <Search className="h-3.5 w-3.5 mr-1" /> {tx("Find Pros")}
               </Button>
             </div>
             {(() => {
               const bySlab = countertopQuotePieceSlabs(q);
               return bySlab ? (
                 <p className="text-xs text-muted-foreground" data-testid={`countertop-quote-slab-layout-${q.id}`}>
-                  <span className="font-medium text-foreground">Slab layout:</span> {bySlab.note}
+                  <span className="font-medium text-foreground">{tx("Slab layout:")}</span> {bySlab.note}
                 </p>
               ) : null;
             })()}
@@ -545,14 +550,14 @@ function CountertopQuotes() {
               const billing = buildCountertopSlabInvoiceLine({ ...q, slabLayout: countertopQuoteSlabLayout(q) });
               return billing.ok ? (
                 <div className="text-sm rounded-md bg-muted px-3 py-2 space-y-1" data-testid={`countertop-quote-invoice-line-${q.id}`}>
-                  <div><span className="text-muted-foreground">Invoice line:</span> <strong>{billing.line.description}</strong></div>
+                  <div><span className="text-muted-foreground">{tx("Invoice line:")}</span> <strong>{billing.line.description}</strong></div>
                   <div className="text-xs text-muted-foreground">
-                    {QUOTED_PRICE_IS_PER_SLAB ? "Quoted price is per slab." : "Quoted price is the job total."} Est. platform fee (15%): ${(billing.total * 0.15).toLocaleString(undefined, { maximumFractionDigits: 2 })}. Bill it from the CRM deal's Quick PDF Invoice (shipping address required).
+                    {QUOTED_PRICE_IS_PER_SLAB ? tx("Quoted price is per slab.") : tx("Quoted price is the job total.")} {tx("Est. platform fee (15%): $")}{(billing.total * 0.15).toLocaleString(undefined, { maximumFractionDigits: 2 })}{tx(". Bill it from the CRM deal's Quick PDF Invoice (shipping address required).")}
                   </div>
                 </div>
               ) : (
                 <div className="text-sm rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-testid={`countertop-quote-invoice-blocked-${q.id}`}>
-                  No invoice line: {billing.message}
+                  {tx("No invoice line:")} {billing.message}
                 </div>
               );
             })()}
@@ -567,6 +572,7 @@ function CountertopQuotes() {
 }
 
 function ProMatcher({ zip, onZipChange }: { zip: string; onZipChange: (z: string) => void }) {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState(zip);
   const { data: matches, isFetching } = trpc.pros.matchByArea.useQuery(
     { zip: search, trade: "countertop_fabrication" },
@@ -576,15 +582,15 @@ function ProMatcher({ zip, onZipChange }: { zip: string; onZipChange: (z: string
   return (
     <div className="rounded-lg border border-border p-3 space-y-3 bg-muted/30">
       <div className="flex items-center gap-2">
-        <Input value={search} onChange={(e) => { setSearch(e.target.value); onZipChange(e.target.value); }} placeholder="ZIP to match fabricators" className="w-48" />
+        <Input value={search} onChange={(e) => { setSearch(e.target.value); onZipChange(e.target.value); }} placeholder={tx("ZIP to match fabricators")} className="w-48" />
         {isFetching && <Spinner className="h-4 w-4 text-primary" />}
       </div>
-      {search.length >= 3 && matches && matches.length === 0 && <p className="text-sm text-muted-foreground">No approved fabricators cover this ZIP yet.</p>}
+      {search.length >= 3 && matches && matches.length === 0 && <p className="text-sm text-muted-foreground">{tx("No approved fabricators cover this ZIP yet.")}</p>}
       {matches && matches.length > 0 && (
         <ul className="space-y-2">
           {matches.map((p: any) => (
             <li key={p.id} className="text-sm flex items-center justify-between gap-2">
-              <span><strong>{p.companyName}</strong> — {p.contactName} · {p.email}{p.phone ? ` · ${p.phone}` : ""}</span>
+              <span><strong>{p.companyName}</strong> — {p.contactName} · {p.email}{p.phone ? tx(" · {0}", { "0": p.phone }) : ""}</span>
               <Badge variant="outline">{p.baseZip ?? "—"}</Badge>
             </li>
           ))}
@@ -622,6 +628,7 @@ function CatalogSubTabs({
   onSelect: (value: string) => void;
   children: ReactNode;
 }) {
+  const { tx } = useAdminCopy();
   const section = CATALOG_SECTIONS.find((item) => item.id === sectionId);
   if (!section) return null;
   const leaves = catalogLeaves(section);
@@ -634,13 +641,13 @@ function CatalogSubTabs({
           <div key={group.label || section.id} className="space-y-1.5">
             {group.label ? (
               <p className="px-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {group.label}
+                {tx(group.label)}
               </p>
             ) : null}
             <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-y-1">
               {group.leaves.map((leaf) => (
                 <TabsTrigger key={leaf.value} value={leaf.value}>
-                  {leaf.label}
+                  {tx(leaf.label)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -653,6 +660,7 @@ function CatalogSubTabs({
 }
 
 export default function AdminGroupedTabs() {
+  const { tx, lang } = useAdminCopy();
   const initialTab = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
     return canonicalAdminTab(params.get("tab") || "crm");
@@ -729,7 +737,7 @@ export default function AdminGroupedTabs() {
               onClick={() => handleGroupChange(g.id)}
             >
               <Icon className="h-4 w-4" />
-              {g.label}
+              {tx(g.label)}
               {g.id === "people" && <PendingVendorCount />}
             </Button>
           );
@@ -750,7 +758,7 @@ export default function AdminGroupedTabs() {
         )}>
           {currentGroup.tabs.map((t) => (
             <TabsTrigger key={t.value} value={t.value} className={currentGroup.id === "settings" ? "justify-start px-3" : undefined}>
-              {t.label}
+              {tx(t.label)}
               {t.value === "approved-vendors" && <PendingVendorCount compact />}
               {t.value === "vendor-updates" && (inbox.data?.unread ?? 0) > 0 && (
                 <Badge className="ml-1">{inbox.data?.unread}</Badge>
@@ -767,7 +775,7 @@ export default function AdminGroupedTabs() {
         <TabsContent value="sample-orders" className="mt-6"><AdminTabErrorBoundary tabName="Sample Orders"><SampleOrderDesk mode="admin" /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="vendor-updates" className="mt-6"><AdminTabErrorBoundary tabName="Vendor Updates"><VendorUpdatesAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="vendor-inventory" className="mt-6"><AdminTabErrorBoundary tabName="Vendor Inventory"><VendorInventoryAdmin /></AdminTabErrorBoundary></TabsContent>
-        <TabsContent value="crm" className="mt-6"><AdminTabErrorBoundary tabName="Sales CRM"><AdminTabHelp tab="crm" /><CrmBoard lang="en" /></AdminTabErrorBoundary></TabsContent>
+        <TabsContent value="crm" className="mt-6"><AdminTabErrorBoundary tabName="Sales CRM"><AdminTabHelp tab="crm" /><CrmBoard lang={lang === "es" ? "es" : "en"} /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="helper-requests" className="mt-6"><AdminTabErrorBoundary tabName="Designer Helper Requests"><AdminHelperRequests /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="consultations" className="mt-6"><AdminTabErrorBoundary tabName="Consultations"><AdminTabHelp tab="consultations" /><ConsultationsAdmin /></AdminTabErrorBoundary></TabsContent>
         <TabsContent value="design-leads" className="mt-6"><AdminTabErrorBoundary tabName="Design Leads"><AdminTabHelp tab="design-leads" /><DesignLeadsAdmin /></AdminTabErrorBoundary></TabsContent>
@@ -793,7 +801,7 @@ export default function AdminGroupedTabs() {
           {/* Demo distributor website (placeholder data) to show prospective distributors. */}
           <div className="mb-4 flex justify-end">
             <a href="/distributor-preview" target="_blank" rel="noreferrer" data-testid="vendors-demo-distributor-link">
-              <Button variant="outline" size="sm" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" /> Demo Distributor</Button>
+              <Button variant="outline" size="sm" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" /> {tx("Demo Distributor")}</Button>
             </a>
           </div>
           <VendorApplications /></AdminTabErrorBoundary></TabsContent>

@@ -11,6 +11,8 @@
 import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { readDoorColorDescription, saveDoorColorDescription } from "@shared/aiDoorDescriptionStore";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type DoorColorDescriptionFieldProps = {
   styleId: number | string | null | undefined;
@@ -24,6 +26,7 @@ export type DoorColorDescriptionFieldProps = {
 };
 
 export function DoorColorDescriptionField({ styleId, onChange, onSave }: DoorColorDescriptionFieldProps) {
+  const { tx } = useAdminCopy();
   const [value, setValue] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -44,14 +47,14 @@ export function DoorColorDescriptionField({ styleId, onChange, onSave }: DoorCol
 
   return (
     <div className="space-y-1.5" data-testid="door-color-description">
-      <Label htmlFor="ed-color-description">Color description</Label>
+      <Label htmlFor="ed-color-description">{tx("Color description")}</Label>
       <textarea
         id="ed-color-description"
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => onChange?.(value.trim())}
         rows={2}
-        placeholder="e.g. warm ivory with a soft matte, low-luster finish, slight cream undertone"
+        placeholder={tx("e.g. warm ivory with a soft matte, low-luster finish, slight cream undertone")}
         className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
         data-testid="door-color-description-input"
       />
@@ -62,10 +65,10 @@ export function DoorColorDescriptionField({ styleId, onChange, onSave }: DoorCol
           className="inline-flex h-7 items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
           data-testid="door-color-description-save"
         >
-          Save color description
+          {tx("Save color description")}
         </button>
         <p className="text-xs text-muted-foreground">
-          Plain text beyond the hex: sheen, undertone, and the finish in words. Blank until you write it.
+          {tx("Plain text beyond the hex: sheen, undertone, and the finish in words. Blank until you write it.")}
         </p>
       </div>
       {saved && (

@@ -8,6 +8,8 @@ import {
 import { paintForSlot, type FourSlot } from "@/lib/doorColorSourceSlots";
 import type { CabinetSnapshotResult, SnapshotCabinetKind } from "@/lib/doorColorSourceCabinetSnapshots";
 import { normalizeHex } from "@shared/doorColorSourceSelection";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /** Wide enough that a color pick feels live, short enough that typing a hex does not spawn a render per key. */
 export const FOUR_SOURCE_RENDER_DEBOUNCE_MS = 250;
@@ -94,6 +96,7 @@ export function DoorColorSourceFourPreview({
   onConfirmSherwin,
   hexSeed = null,
 }: DoorColorSourceFourPreviewProps) {
+  const { tx } = useAdminCopy();
   const [kind, setKind] = useState<SnapshotCabinetKind>("base");
   // null = untouched: the box follows the seed. Once the admin types it is theirs and never overwritten.
   const [typedHex, setHexDraft] = useState<string | null>(null);
@@ -184,13 +187,13 @@ export function DoorColorSourceFourPreview({
     <section data-testid="door-four-source-preview" className="space-y-3 rounded-lg border border-[#d4a75a]/70 bg-white px-3 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <span className="text-xs font-semibold">All four color sources, side by side</span>
+          <span className="text-xs font-semibold">{tx("All four color sources, side by side")}</span>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Check the one the 3D Designer should use. Each tile shows a cabinet in that source's color.
-            {anyBusy ? " Drawing…" : ""}
+            {tx("Check the one the 3D Designer should use. Each tile shows a cabinet in that source's color.")}
+            {anyBusy ? tx(" Drawing…") : ""}
           </p>
         </div>
-        <div role="radiogroup" aria-label="Cabinet shown" className="flex overflow-hidden rounded-md border border-border text-[11px] font-semibold">
+        <div role="radiogroup" aria-label={tx("Cabinet shown")} className="flex overflow-hidden rounded-md border border-border text-[11px] font-semibold">
           {(["base", "wall"] as const).map((option) => (
             <button
               key={option}
@@ -208,16 +211,16 @@ export function DoorColorSourceFourPreview({
       </div>
       {!doorProfile && (
         <p data-testid="door-four-source-no-profile" role="alert" className="text-xs text-amber-900">
-          This door style has no profile yet, so there is nothing to render.
+          {tx("This door style has no profile yet, so there is nothing to render.")}
         </p>
       )}
       {!allSlotsSaved && (
         <p data-testid="door-four-source-legacy-note" className="text-xs text-amber-800">
-          Until the door color sources table is set up, the database keeps one choice per door, so only the slot in use shows its saved color. Original and Approved AI always show.
+          {tx("Until the door color sources table is set up, the database keeps one choice per door, so only the slot in use shows its saved color. Original and Approved AI always show.")}
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="group" aria-label="Door color sources">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="group" aria-label={tx("Door color sources")}>
         {shown.map((slot) => {
           const job = jobBySource.get(slot.source);
           const result = job ? store.current.get(job.key) : undefined;
@@ -237,7 +240,7 @@ export function DoorColorSourceFourPreview({
                 ) : slot.hex ? (
                   <span
                     data-testid={`four-source-swatch-${slot.source}`}
-                    aria-label={`${slot.label} ${slot.hex}`}
+                    aria-label={tx("{0} {1}", { "0": slot.label, "1": slot.hex })}
                     className="block h-full w-full"
                     style={{ backgroundColor: slot.hex }}
                   />
@@ -254,13 +257,13 @@ export function DoorColorSourceFourPreview({
                   type="button"
                   role="checkbox"
                   aria-checked={slot.checked}
-                  aria-label={`Use ${slot.label} for 3D`}
+                  aria-label={tx("Use {0} for 3D", { "0": slot.label })}
                   data-testid={`four-source-check-${slot.source}`}
                   disabled={!slot.checkable || saving || locked}
                   onClick={() => {
                     if (!slot.checked) onChoose(slot);
                   }}
-                  title={slot.checkable ? `Use ${slot.label} for 3D` : slot.reason ?? slot.caption}
+                  title={slot.checkable ? tx("Use {0} for 3D", { "0": slot.label }) : slot.reason ?? slot.caption}
                   className={
                     "absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border-2 shadow " +
                     (slot.checked ? "border-[#2563eb] bg-[#2563eb] text-white" : "border-slate-400 bg-white text-transparent") +
@@ -276,7 +279,7 @@ export function DoorColorSourceFourPreview({
                   <img
                     data-testid={`four-source-cabinet-${slot.source}`}
                     src={result.url}
-                    alt={`${KIND_LABELS[kind]} using ${slot.label}`}
+                    alt={tx("{0} using {1}", { "0": KIND_LABELS[kind], "1": slot.label })}
                     className="h-full w-full object-contain"
                   />
                 ) : result && "error" in result ? (
@@ -285,11 +288,11 @@ export function DoorColorSourceFourPreview({
                   </p>
                 ) : job ? (
                   <p data-testid={`four-source-cabinet-wait-${slot.source}`} className="px-2 text-center text-[10px] text-muted-foreground">
-                    Drawing the cabinet…
+                    {tx("Drawing the cabinet…")}
                   </p>
                 ) : (
                   <p data-testid={`four-source-cabinet-empty-${slot.source}`} className="px-2 text-center text-[10px] leading-tight text-muted-foreground">
-                    Nothing to draw yet.
+                    {tx("Nothing to draw yet.")}
                   </p>
                 )}
               </div>
@@ -298,7 +301,7 @@ export function DoorColorSourceFourPreview({
                 <span className="block truncate text-[11px] font-semibold leading-tight text-[#1a2744]">{slot.label}</span>
                 {slot.finishKind && (
                   <span data-testid={`four-source-finish-${slot.source}`} className="block text-[10px] font-semibold uppercase leading-tight tracking-wide text-[#1a2744]">
-                    {slot.finishKind === "stain" ? "Stain" : "Paint"}
+                    {slot.finishKind === "stain" ? tx("Stain") : tx("Paint")}
                   </span>
                 )}
                 <span data-testid={`four-source-caption-${slot.source}`} className="block text-[10px] leading-tight text-muted-foreground">
@@ -316,14 +319,14 @@ export function DoorColorSourceFourPreview({
                   <input
                     data-testid="four-source-hex-input"
                     disabled={locked}
-                    aria-label="Hex color for this door"
+                    aria-label={tx("Hex color for this door")}
                     value={hexDraft}
                     onChange={(event) => setHexDraft(event.target.value)}
                     placeholder="#2a211c"
                     className="h-7 w-20 rounded border border-border px-1 font-mono text-[11px]"
                   />
                   <input
-                    aria-label="Pick hex"
+                    aria-label={tx("Pick hex")}
                     disabled={locked}
                     type="color"
                     value={draftHex ?? "#f2f0ea"}
@@ -341,7 +344,7 @@ export function DoorColorSourceFourPreview({
                     }}
                     className="rounded-md border border-emerald-600 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground"
                   >
-                    Use this hex
+                    {tx("Use this hex")}
                   </button>
                 </div>
               )}
@@ -355,7 +358,7 @@ export function DoorColorSourceFourPreview({
                     onClick={onConfirmSherwin}
                     className="rounded-md border border-emerald-600 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground"
                   >
-                    Confirm this chip
+                    {tx("Confirm this chip")}
                   </button>
                 ) : (
                   <button
@@ -365,7 +368,7 @@ export function DoorColorSourceFourPreview({
                     onClick={onRequestSherwin}
                     className="rounded-md border border-[#1a2744] px-2 py-1 text-[11px] font-semibold text-[#1a2744]"
                   >
-                    Pick a Sherwin-Williams color
+                    {tx("Pick a Sherwin-Williams color")}
                   </button>
                 )
               )}

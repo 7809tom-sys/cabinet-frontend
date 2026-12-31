@@ -25,7 +25,7 @@ describe("distributor multipliers cost factor", () => {
 
   it("keeps the existing landed-cost definition unchanged", () => {
     // JSX wraps the sentence across lines, so assert the two halves.
-    expect(source).toContain("Our cost ={");
+    expect(source).toContain("Our cost =");
     expect(source).toContain("(list × Base) × (1 + Tariff)");
   });
 

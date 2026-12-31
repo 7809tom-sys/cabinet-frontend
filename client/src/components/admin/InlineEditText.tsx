@@ -18,6 +18,8 @@ import { Pencil, Check, X } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface InlineEditTextProps {
   value: string;
@@ -43,6 +45,7 @@ export function InlineEditText({
   inputClassName,
   minWidth = "180px",
 }: InlineEditTextProps) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [editing, setEditing] = useState(false);
@@ -132,13 +135,13 @@ export function InlineEditText({
               className="flex items-center gap-1 rounded bg-blue-600 px-2 py-0.5 text-xs text-white hover:bg-blue-700 disabled:opacity-50"
             >
               {saving ? <Spinner className="h-3 w-3" /> : <Check size={12} />}
-              Save
+              {tx("Save")}
             </button>
             <button
               onClick={() => { setDraft(value); setEditing(false); }}
               className="flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-200"
             >
-              <X size={12} /> Cancel
+              <X size={12} /> {tx("Cancel")}
             </button>
           </span>
         </span>
@@ -148,7 +151,7 @@ export function InlineEditText({
           <button
             onClick={() => { setDraft(value); setEditing(true); }}
             className="opacity-0 group-hover:opacity-100 transition-opacity z-50 rounded bg-blue-600 p-0.5 text-white shadow-md hover:bg-blue-700 shrink-0 ml-0.5"
-            title={label ? `Edit ${label}` : "Edit"}
+            title={label ? tx("Edit {0}", { "0": label }) : tx("Edit")}
           >
             <Pencil size={10} />
           </button>

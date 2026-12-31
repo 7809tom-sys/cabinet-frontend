@@ -11,6 +11,8 @@ import { buildCatalogRowSave, catalogPriceText, catalogRowSaveBody } from "@/lib
 import { isPelicanSinkCatalogRow, measurementDraftForProduct, pelicanSinkSpecSheetUrl, sinkBowlSizeMissing } from "@/lib/pelicanSinkReference";
 import { avifUploadErrorMessage, JPEG_PNG_WEBP_AVIF_ACCEPT, prepareImageUploadFile } from "@/lib/avifUpload";
 import type { PelicanSinkMeasurementDraft } from "@/lib/pelicanSinkMeasurements";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const money = (n: number | null | undefined) => (n == null ? "—" : `$${Number(n).toFixed(2)}`);
 
@@ -75,6 +77,7 @@ export function PelicanCatalogTableRow({
   onOverhang: (unsupportedOverhangLimitIn: number | null) => void;
   onMaterialImage: (materialImageUrl: string | null) => void;
 }) {
+  const { tx } = useAdminCopy();
   const sink = isPelicanSinkCatalogRow(item);
   const serverMeasurements = useMemo(() => measurementDraftForProduct(item), [item]);
   const [cost, setCost] = useState(() => catalogPriceText(item.yourCost));
@@ -168,10 +171,10 @@ export function PelicanCatalogTableRow({
             <PelicanAdminMarkupNote product={item} />
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" data-testid={`pelican-catalog-photo-${item.id}`} onClick={() => fileRef.current?.click()}>
-                {item.imageUrl || photoPreview ? "Replace photo" : "Upload photo"}
+                {item.imageUrl || photoPreview ? tx("Replace photo") : tx("Upload photo")}
               </Button>
               {specUrl && (
-                <a href={specUrl} target="_blank" rel="noreferrer" className="text-xs font-medium text-[#1d4e89] underline-offset-2 hover:underline">Spec sheet</a>
+                <a href={specUrl} target="_blank" rel="noreferrer" className="text-xs font-medium text-[#1d4e89] underline-offset-2 hover:underline">{tx("Spec sheet")}</a>
               )}
             </div>
             <input
@@ -185,7 +188,7 @@ export function PelicanCatalogTableRow({
                 void choosePhoto(file);
               }}
             />
-            {photoFile && <p className="text-[10px] text-amber-800">Photo selected. It uploads when you save this row.</p>}
+            {photoFile && <p className="text-[10px] text-amber-800">{tx("Photo selected. It uploads when you save this row.")}</p>}
           </div>
         </div>
       </TableCell>
@@ -196,25 +199,25 @@ export function PelicanCatalogTableRow({
       <TableCell className="align-top text-right text-muted-foreground">
         {!sourceBasis && (
           <div data-testid={`pelican-price-required-${item.id}`} className="mb-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-left text-[10px] leading-snug text-amber-900">
-            <div className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-3 w-3 shrink-0" />Needs authorized price</div>
+            <div className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-3 w-3 shrink-0" />{tx("Needs authorized price")}</div>
             <div className="mt-0.5">
               {hasQuoteReference
-                ? "Public reference only — enter a verified cost or supplier list. This item remains quote-only and outside the Designer."
-                : "Enter a verified cost or supplier list before this item can be sold or placed in the Designer."}
+                ? tx("Public reference only — enter a verified cost or supplier list. This item remains quote-only and outside the Designer.")
+                : tx("Enter a verified cost or supplier list before this item can be sold or placed in the Designer.")}
             </div>
           </div>
         )}
         <div>{money(sourceBasis?.amount)}</div>
         {sourceBasis && (
           <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-            {sourceBasis.kind === "landed_cost" ? "Verified cost" : "Supplier list"}
+            {sourceBasis.kind === "landed_cost" ? tx("Verified cost") : tx("Supplier list")}
           </div>
         )}
         <div className="mt-2 grid grid-cols-2 gap-1.5 text-left">
           <label className="text-[10px] font-medium text-muted-foreground">
-            Cost
+            {tx("Cost")}
             <input
-              aria-label={`Verified cost for ${item.name}`}
+              aria-label={tx("Verified cost for {0}", { "0": item.name })}
               type="number"
               min="0"
               step="0.01"
@@ -225,9 +228,9 @@ export function PelicanCatalogTableRow({
             />
           </label>
           <label className="text-[10px] font-medium text-muted-foreground">
-            List
+            {tx("List")}
             <input
-              aria-label={`Supplier list price for ${item.name}`}
+              aria-label={tx("Supplier list price for {0}", { "0": item.name })}
               type="number"
               min="0"
               step="0.01"
@@ -238,14 +241,14 @@ export function PelicanCatalogTableRow({
             />
           </label>
         </div>
-        <p className="mt-1 text-[10px] leading-snug text-muted-foreground">Blank keeps the existing source value. Saving both fields as 0 makes the item unavailable.</p>
+        <p className="mt-1 text-[10px] leading-snug text-muted-foreground">{tx("Blank keeps the existing source value. Saving both fields as 0 makes the item unavailable.")}</p>
       </TableCell>
       <TableCell className="align-top text-right font-semibold">
         {money(item.sellPrice)}
         {typeof item.markupBps === "number" && (
           <Badge variant="outline" className="ml-1 text-[10px]">{(item.markupBps / 100).toFixed(0)}%</Badge>
         )}
-        <p className="mt-1 text-[10px] font-normal text-muted-foreground">Sell updates from cost and the category markup after save.</p>
+        <p className="mt-1 text-[10px] font-normal text-muted-foreground">{tx("Sell updates from cost and the category markup after save.")}</p>
       </TableCell>
       <TableCell className="align-top text-center"><Switch checked={!!item.isActive} onCheckedChange={(value) => onVisibility({ isActive: value })} /></TableCell>
       <TableCell className="align-top text-center"><Switch checked={!!item.showInCatalog} onCheckedChange={(value) => onVisibility({ showInCatalog: value })} /></TableCell>
@@ -254,18 +257,18 @@ export function PelicanCatalogTableRow({
         {readiness ? (
           <div className="space-y-0.5">
             <Badge variant={readiness.evidenceComplete ? "default" : "outline"} className={`text-[10px] ${readiness.evidenceComplete ? "bg-emerald-600 hover:bg-emerald-600" : "border-amber-300 text-amber-800"}`}>
-              {readiness.evidenceComplete ? "Evidence complete" : "Evidence needed"}
+              {readiness.evidenceComplete ? tx("Evidence complete") : tx("Evidence needed")}
             </Badge>
             <div className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
-              {readiness.evidenceComplete ? `${readiness.role} · verified` : readiness.blockers[0] ?? "Review source evidence"}
+              {readiness.evidenceComplete ? tx("{0} · verified", { "0": readiness.role }) : readiness.blockers[0] ?? tx("Review source evidence")}
             </div>
           </div>
         ) : (
-          <span className="text-xs text-muted-foreground">Not configured</span>
+          <span className="text-xs text-muted-foreground">{tx("Not configured")}</span>
         )}
       </TableCell>
       <TableCell className="align-top text-center">
-        <Button size="sm" variant={item.isPopular ? "default" : "outline"} className="h-8 w-8 p-0" onClick={onPopular} title={item.isPopular ? "Unfeature" : "Feature"}>
+        <Button size="sm" variant={item.isPopular ? "default" : "outline"} className="h-8 w-8 p-0" onClick={onPopular} title={item.isPopular ? tx("Unfeature") : tx("Feature")}>
           <Star className={`h-4 w-4 ${item.isPopular ? "fill-current" : ""}`} />
         </Button>
       </TableCell>
@@ -287,14 +290,14 @@ export function PelicanCatalogTableRow({
       <TableCell className="align-top text-right">
         {item.category === "Quartz Slabs (Countertops)" ? (
           <input
-            aria-label={`Verified unsupported overhang for ${item.name}`}
+            aria-label={tx("Verified unsupported overhang for {0}", { "0": item.name })}
             type="number"
             step="0.125"
             min="0"
             max="36"
             className="w-20 rounded border border-border bg-transparent px-1.5 py-0.5 text-right text-xs"
             defaultValue={item.unsupportedOverhangLimitIn == null ? "" : Number(item.unsupportedOverhangLimitIn)}
-            placeholder="Unverified"
+            placeholder={tx("Unverified")}
             onBlur={(event) => {
               const value = event.target.value.trim();
               const next = value === "" ? null : Number(value);
@@ -311,7 +314,7 @@ export function PelicanCatalogTableRow({
           className="h-8 min-w-[180px] text-xs"
           type="url"
           defaultValue={item.materialImageUrl ?? ""}
-          placeholder="Approved repeatable material image URL"
+          placeholder={tx("Approved repeatable material image URL")}
           onBlur={(event) => {
             const nextValue = event.target.value.trim() || null;
             if (nextValue !== (item.materialImageUrl ?? null)) onMaterialImage(nextValue);
@@ -321,27 +324,27 @@ export function PelicanCatalogTableRow({
       <TableCell className="min-w-[280px] align-top">
         {sink ? (
           <div className="space-y-1.5" data-testid={`pelican-catalog-measurements-${item.id}`}>
-            {missingBowl && <p className="text-[10px] font-medium text-amber-800">No bowl size — the Designer hides this sink until you save one.</p>}
+            {missingBowl && <p className="text-[10px] font-medium text-amber-800">{tx("No bowl size — the Designer hides this sink until you save one.")}</p>}
             <div className="grid grid-cols-4 gap-1">
-              <Measure id={`w-${item.id}`} label="W" value={measurements.exteriorWidthIn} dirty={measurements.exteriorWidthIn !== serverMeasurements.exteriorWidthIn} onChange={(value) => setMeasure({ exteriorWidthIn: value })} />
-              <Measure id={`d-${item.id}`} label="D" value={measurements.exteriorDepthIn} dirty={measurements.exteriorDepthIn !== serverMeasurements.exteriorDepthIn} onChange={(value) => setMeasure({ exteriorDepthIn: value })} />
-              <Measure id={`h-${item.id}`} label="H" value={measurements.exteriorHeightIn} dirty={measurements.exteriorHeightIn !== serverMeasurements.exteriorHeightIn} onChange={(value) => setMeasure({ exteriorHeightIn: value })} />
-              <Measure id={`cab-${item.id}`} label="Min cab" value={measurements.minimumCabinetWidthIn} dirty={measurements.minimumCabinetWidthIn !== serverMeasurements.minimumCabinetWidthIn} onChange={(value) => setMeasure({ minimumCabinetWidthIn: value })} />
+              <Measure id={`w-${item.id}`} label={tx("W")} value={measurements.exteriorWidthIn} dirty={measurements.exteriorWidthIn !== serverMeasurements.exteriorWidthIn} onChange={(value) => setMeasure({ exteriorWidthIn: value })} />
+              <Measure id={`d-${item.id}`} label={tx("D")} value={measurements.exteriorDepthIn} dirty={measurements.exteriorDepthIn !== serverMeasurements.exteriorDepthIn} onChange={(value) => setMeasure({ exteriorDepthIn: value })} />
+              <Measure id={`h-${item.id}`} label={tx("H")} value={measurements.exteriorHeightIn} dirty={measurements.exteriorHeightIn !== serverMeasurements.exteriorHeightIn} onChange={(value) => setMeasure({ exteriorHeightIn: value })} />
+              <Measure id={`cab-${item.id}`} label={tx("Min cab")} value={measurements.minimumCabinetWidthIn} dirty={measurements.minimumCabinetWidthIn !== serverMeasurements.minimumCabinetWidthIn} onChange={(value) => setMeasure({ minimumCabinetWidthIn: value })} />
             </div>
             <div className="flex gap-1">
-              <Button type="button" size="sm" variant={measurements.bowlCount === 1 ? "default" : "outline"} className="h-6 px-2 text-[10px]" onClick={() => setMeasure({ bowlCount: 1 })}>1 bowl</Button>
-              <Button type="button" size="sm" variant={measurements.bowlCount === 2 ? "default" : "outline"} className="h-6 px-2 text-[10px]" onClick={() => setMeasure({ bowlCount: 2 })}>2 bowls</Button>
+              <Button type="button" size="sm" variant={measurements.bowlCount === 1 ? "default" : "outline"} className="h-6 px-2 text-[10px]" onClick={() => setMeasure({ bowlCount: 1 })}>{tx("1 bowl")}</Button>
+              <Button type="button" size="sm" variant={measurements.bowlCount === 2 ? "default" : "outline"} className="h-6 px-2 text-[10px]" onClick={() => setMeasure({ bowlCount: 2 })}>{tx("2 bowls")}</Button>
             </div>
             <div className="grid grid-cols-3 gap-1">
-              <Measure id={`bw-${item.id}`} label={measurements.bowlCount === 2 ? "Bowl 1 W" : "Bowl W"} value={measurements.bowlWidthIn} dirty={measurements.bowlWidthIn !== serverMeasurements.bowlWidthIn} onChange={(value) => setMeasure({ bowlWidthIn: value })} />
-              <Measure id={`bd-${item.id}`} label={measurements.bowlCount === 2 ? "Bowl 1 D" : "Bowl D"} value={measurements.bowlDepthIn} dirty={measurements.bowlDepthIn !== serverMeasurements.bowlDepthIn} onChange={(value) => setMeasure({ bowlDepthIn: value })} />
-              <Measure id={`bh-${item.id}`} label={measurements.bowlCount === 2 ? "Bowl 1 H" : "Bowl H"} value={measurements.bowlHeightIn} dirty={measurements.bowlHeightIn !== serverMeasurements.bowlHeightIn} onChange={(value) => setMeasure({ bowlHeightIn: value })} />
+              <Measure id={`bw-${item.id}`} label={measurements.bowlCount === 2 ? tx("Bowl 1 W") : tx("Bowl W")} value={measurements.bowlWidthIn} dirty={measurements.bowlWidthIn !== serverMeasurements.bowlWidthIn} onChange={(value) => setMeasure({ bowlWidthIn: value })} />
+              <Measure id={`bd-${item.id}`} label={measurements.bowlCount === 2 ? tx("Bowl 1 D") : tx("Bowl D")} value={measurements.bowlDepthIn} dirty={measurements.bowlDepthIn !== serverMeasurements.bowlDepthIn} onChange={(value) => setMeasure({ bowlDepthIn: value })} />
+              <Measure id={`bh-${item.id}`} label={measurements.bowlCount === 2 ? tx("Bowl 1 H") : tx("Bowl H")} value={measurements.bowlHeightIn} dirty={measurements.bowlHeightIn !== serverMeasurements.bowlHeightIn} onChange={(value) => setMeasure({ bowlHeightIn: value })} />
             </div>
             {measurements.bowlCount === 2 && (
               <div className="grid grid-cols-3 gap-1">
-                <Measure id={`b2w-${item.id}`} label="Bowl 2 W" value={measurements.bowl2WidthIn} dirty={measurements.bowl2WidthIn !== serverMeasurements.bowl2WidthIn} onChange={(value) => setMeasure({ bowl2WidthIn: value })} />
-                <Measure id={`b2d-${item.id}`} label="Bowl 2 D" value={measurements.bowl2DepthIn} dirty={measurements.bowl2DepthIn !== serverMeasurements.bowl2DepthIn} onChange={(value) => setMeasure({ bowl2DepthIn: value })} />
-                <Measure id={`b2h-${item.id}`} label="Bowl 2 H" value={measurements.bowl2HeightIn} dirty={measurements.bowl2HeightIn !== serverMeasurements.bowl2HeightIn} onChange={(value) => setMeasure({ bowl2HeightIn: value })} />
+                <Measure id={`b2w-${item.id}`} label={tx("Bowl 2 W")} value={measurements.bowl2WidthIn} dirty={measurements.bowl2WidthIn !== serverMeasurements.bowl2WidthIn} onChange={(value) => setMeasure({ bowl2WidthIn: value })} />
+                <Measure id={`b2d-${item.id}`} label={tx("Bowl 2 D")} value={measurements.bowl2DepthIn} dirty={measurements.bowl2DepthIn !== serverMeasurements.bowl2DepthIn} onChange={(value) => setMeasure({ bowl2DepthIn: value })} />
+                <Measure id={`b2h-${item.id}`} label={tx("Bowl 2 H")} value={measurements.bowl2HeightIn} dirty={measurements.bowl2HeightIn !== serverMeasurements.bowl2HeightIn} onChange={(value) => setMeasure({ bowl2HeightIn: value })} />
               </div>
             )}
           </div>
@@ -351,7 +354,7 @@ export function PelicanCatalogTableRow({
         {error && <p className="mt-1 text-[10px] text-destructive">{error}</p>}
         <Button type="button" size="sm" className="mt-2 h-8" data-testid={`pelican-catalog-row-save-${item.id}`} disabled={!dirty || saving} onClick={() => void save()}>
           {saving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-          Save
+          {tx("Save")}
         </Button>
       </TableCell>
     </TableRow>

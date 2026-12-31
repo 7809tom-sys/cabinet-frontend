@@ -14,6 +14,8 @@ import {
   formatCents,
   type PlatformPricingSettings,
 } from "@shared/pricing";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // UI edits whole percents; engine stores basis points (500 = 5%). The tech cap
 // is edited in whole dollars but stored in cents.
@@ -50,6 +52,7 @@ function formToSettings(f: FeeForm): PlatformPricingSettings {
 }
 
 export default function FeeSystemAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading, error } = trpc.pricing.adminGetFeeSettings.useQuery();
   const [form, setForm] = useState<FeeForm | null>(null);
@@ -69,7 +72,7 @@ export default function FeeSystemAdmin() {
 
   const save = trpc.pricing.adminUpdateFeeSettings.useMutation({
     onSuccess: () => {
-      toast.success("Fee settings saved");
+      toast.success(tx("Fee settings saved"));
       utils.pricing.adminGetFeeSettings.invalidate();
     },
     onError: (e) => toast.error(e.message || "Failed to save fee settings"),
@@ -115,7 +118,7 @@ export default function FeeSystemAdmin() {
   if (error || !form) {
     return (
       <div className="py-10 text-center text-sm text-destructive">
-        {error?.message || "Could not load fee settings."}
+        {error?.message || tx("Could not load fee settings.")}
       </div>
     );
   }
@@ -142,17 +145,15 @@ export default function FeeSystemAdmin() {
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5">
             <CardTitle className="flex items-center gap-2">
-              <Receipt className="h-5 w-5" /> Fee System (price ladder + order fees)
+              <Receipt className="h-5 w-5" /> {tx("Fee System (price ladder + order fees)")}
             </CardTitle>
             <CardDescription>
-              The platform price ladder and the affiliate-cost fee stack. Damage, technology, and card
-              fees apply <strong>only to an affiliate’s cabinet cost</strong>; they never increase customer
-              retail or freight. An approved affiliate bank/ACH transfer waives the card fee.
+              {tx("The platform price ladder and the affiliate-cost fee stack. Damage, technology, and card\n              fees apply")} <strong>{tx("only to an affiliate’s cabinet cost")}</strong>{tx("; they never increase customer\n              retail or freight. An approved affiliate bank/ACH transfer waives the card fee.")}
             </CardDescription>
           </div>
           <Button asChild variant="outline" size="sm" className="shrink-0 bg-background">
             <Link href="/admin/fee-system">
-              <FileText className="mr-1.5 h-4 w-4" /> Print / PDF
+              <FileText className="mr-1.5 h-4 w-4" /> {tx("Print / PDF")}
             </Link>
           </Button>
         </div>
@@ -160,7 +161,7 @@ export default function FeeSystemAdmin() {
       <CardContent className="space-y-6">
         <div>
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Price ladder markups
+            {tx("Price ladder markups")}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {pctField("Wholesale", "wholesalePct", "base cost → wholesale")}
@@ -171,13 +172,13 @@ export default function FeeSystemAdmin() {
 
         <div>
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Order fee stack
+            {tx("Order fee stack")}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             {pctField("Damage fee", "damagePct", "of affiliate cabinet cost only")}
             {pctField("Tech fee", "techPct", "of affiliate cabinet cost only")}
             <div>
-              <Label className="text-xs uppercase tracking-wide text-muted-foreground">Tech fee cap</Label>
+              <Label className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Tech fee cap")}</Label>
               <div className="relative mt-1">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
                 <Input
@@ -188,7 +189,7 @@ export default function FeeSystemAdmin() {
                   onChange={(e) => setForm({ ...form, techCapDollars: e.target.value })}
                 />
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">per transaction</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{tx("per transaction")}</p>
             </div>
             {pctField("Card fee", "cardPct", "affiliate cost only; ACH waived")}
           </div>
@@ -197,35 +198,35 @@ export default function FeeSystemAdmin() {
         {preview && (
           <div className="rounded-lg border border-border bg-muted/30 p-4">
             <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Live preview
+              {tx("Live preview")}
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <div className="mb-1 text-xs text-muted-foreground">
-                  Ladder for a {formatCents(SAMPLE_BASE_CENTS)} base cost
+                  {tx("Ladder for a")} {formatCents(SAMPLE_BASE_CENTS)} {tx("base cost")}
                 </div>
                 <ul className="space-y-0.5 text-sm">
-                  <li className="flex justify-between"><span className="text-muted-foreground">Wholesale</span><span className="font-medium">{formatCents(preview.ladder.wholesaleCents)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Affiliate</span><span className="font-medium">{formatCents(preview.ladder.affiliateCents)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Suggested retail</span><span className="font-bold">{formatCents(preview.ladder.suggestedRetailCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Wholesale")}</span><span className="font-medium">{formatCents(preview.ladder.wholesaleCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Affiliate")}</span><span className="font-medium">{formatCents(preview.ladder.affiliateCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Suggested retail")}</span><span className="font-bold">{formatCents(preview.ladder.suggestedRetailCents)}</span></li>
                 </ul>
               </div>
               <div>
                 <div className="mb-1 text-xs text-muted-foreground">
-                  Affiliate cost invoice: {formatCents(SAMPLE_INVOICE_BASE_CENTS)} base cabinetry cost
+                  {tx("Affiliate cost invoice:")} {formatCents(SAMPLE_INVOICE_BASE_CENTS)} {tx("base cabinetry cost")}
                 </div>
                 <ul className="space-y-0.5 text-sm">
-                  <li className="flex justify-between"><span className="text-muted-foreground">Base cabinetry cost</span><span className="font-medium">{formatCents(preview.card.baseCostCents)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Affiliate markup ({pct(preview.settings.affiliateMarkupBps)})</span><span className="font-medium">+{formatCents(preview.card.affiliateMarkupCents)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Affiliate cabinet cost</span><span className="font-medium">{formatCents(preview.card.affiliateCostCents)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Damage fee ({pct(preview.settings.damageFeeBps)})</span><span className="font-medium">{formatCents(preview.card.damageFeeCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Base cabinetry cost")}</span><span className="font-medium">{formatCents(preview.card.baseCostCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Affiliate markup (")}{pct(preview.settings.affiliateMarkupBps)})</span><span className="font-medium">+{formatCents(preview.card.affiliateMarkupCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Affiliate cabinet cost")}</span><span className="font-medium">{formatCents(preview.card.affiliateCostCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Damage fee (")}{pct(preview.settings.damageFeeBps)})</span><span className="font-medium">{formatCents(preview.card.damageFeeCents)}</span></li>
                   <li className="flex justify-between">
-                    <span className="text-muted-foreground">Tech fee ({pct(preview.settings.techFeeBps)}){preview.card.techFeeCapped ? " (capped)" : ""}</span>
+                    <span className="text-muted-foreground">{tx("Tech fee (")}{pct(preview.settings.techFeeBps)}){preview.card.techFeeCapped ? tx(" (capped)") : ""}</span>
                     <span className="font-medium">{formatCents(preview.card.techFeeCents)}</span>
                   </li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Card fee ({pct(preview.settings.cardFeeBps)})</span><span className="font-medium">{formatCents(preview.card.cardFeeCents)}</span></li>
-                  <li className="flex justify-between border-t border-border pt-1"><span>Affiliate cost total (card)</span><span className="font-bold">{formatCents(preview.card.affiliateTotalCostCents)}</span></li>
-                  <li className="flex justify-between"><span className="text-muted-foreground">Affiliate cost total (ACH)</span><span className="font-semibold">{formatCents(preview.ach.affiliateTotalCostCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Card fee (")}{pct(preview.settings.cardFeeBps)})</span><span className="font-medium">{formatCents(preview.card.cardFeeCents)}</span></li>
+                  <li className="flex justify-between border-t border-border pt-1"><span>{tx("Affiliate cost total (card)")}</span><span className="font-bold">{formatCents(preview.card.affiliateTotalCostCents)}</span></li>
+                  <li className="flex justify-between"><span className="text-muted-foreground">{tx("Affiliate cost total (ACH)")}</span><span className="font-semibold">{formatCents(preview.ach.affiliateTotalCostCents)}</span></li>
                 </ul>
               </div>
             </div>
@@ -246,7 +247,7 @@ export default function FeeSystemAdmin() {
           className="gap-2"
         >
           <Save className="h-4 w-4" />
-          {save.isPending ? "Saving…" : "Save fee settings"}
+          {save.isPending ? tx("Saving…") : tx("Save fee settings")}
         </Button>
       </CardContent>
     </Card>

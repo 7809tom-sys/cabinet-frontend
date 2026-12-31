@@ -13,6 +13,8 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const CLAIM_STATUS_LABELS: Record<string, string> = {
   submitted: "Submitted",
@@ -31,6 +33,7 @@ const CLAIM_TRANSITIONS: Record<string, string[]> = {
 const TRACKING_STATUSES = ["pending", "in_transit", "delivered", "exception"] as const;
 
 export function OrderClaimsPanel({ orderId }: { orderId: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.adminClaims.listForOrder.useQuery({ orderId });
   const setStatus = trpc.adminClaims.setStatus.useMutation({
@@ -44,14 +47,14 @@ export function OrderClaimsPanel({ orderId }: { orderId: number }) {
   return (
     <section className="mt-6 rounded-lg border border-[#e5e0d6] bg-white" data-testid="admin-order-claims">
       <header className="flex items-baseline justify-between border-b border-[#f0ece3] px-4 py-2">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-[#1a2744]">Damage claims</h2>
-        <span className="text-xs text-muted-foreground">{claims.length} on this order</span>
+        <h2 className="text-sm font-bold uppercase tracking-wide text-[#1a2744]">{tx("Damage claims")}</h2>
+        <span className="text-xs text-muted-foreground">{claims.length} {tx("on this order")}</span>
       </header>
       <ul className="divide-y divide-[#f0ece3]">
         {claims.map((claim) => (
           <li key={claim.id} className="px-4 py-3 text-sm" data-testid="admin-order-claim-row">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-semibold text-[#1a2744]">Claim #{claim.id} · invoice {claim.invoiceNumber}</span>
+              <span className="font-semibold text-[#1a2744]">{tx("Claim #")}{claim.id} {tx("· invoice")} {claim.invoiceNumber}</span>
               <span className="text-xs uppercase tracking-wide text-[#a87f33]">{CLAIM_STATUS_LABELS[claim.status] ?? claim.status}</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -63,7 +66,7 @@ export function OrderClaimsPanel({ orderId }: { orderId: number }) {
             <ul className="mt-2 space-y-0.5 text-xs">
               {claim.items.map((item, index) => (
                 <li key={claim.id + "-" + index}>
-                  <span className="font-mono">{item.sku || "(no sku)"}</span> × {item.damagedQuantity}
+                  <span className="font-mono">{item.sku || tx("(no sku)")}</span> × {item.damagedQuantity}
                   {item.notes ? " — " + item.notes : ""}
                 </li>
               ))}
@@ -86,7 +89,7 @@ export function OrderClaimsPanel({ orderId }: { orderId: number }) {
                   disabled={setStatus.isPending}
                   onClick={() => setStatus.mutate({ claimId: claim.id, status: next as never })}
                 >
-                  Move to {CLAIM_STATUS_LABELS[next] ?? next}
+                  {tx("Move to")} {CLAIM_STATUS_LABELS[next] ?? next}
                 </Button>
               ))}
               {claim.resolutionNote && (
@@ -102,6 +105,7 @@ export function OrderClaimsPanel({ orderId }: { orderId: number }) {
 }
 
 export function OrderTrackingEditor({ orderId }: { orderId: number }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data } = trpc.adminTracking.list.useQuery({ orderId });
   const invalidate = () => void utils.adminTracking.list.invalidate({ orderId });
@@ -121,22 +125,22 @@ export function OrderTrackingEditor({ orderId }: { orderId: number }) {
   return (
     <section className="mt-4" data-testid="admin-order-tracking">
       <div className="flex items-baseline justify-between">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">Customer shipments</p>
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Customer shipments")}</p>
         <Button size="sm" variant="outline" onClick={() => setOpen((current) => !current)}>
-          {open ? "Close" : "+ Add shipment"}
+          {open ? tx("Close") : tx("+ Add shipment")}
         </Button>
       </div>
 
       {shipments.length === 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          Nothing on the customer invoice yet. Add each pallet or freight load as its own row.
+          {tx("Nothing on the customer invoice yet. Add each pallet or freight load as its own row.")}
         </p>
       ) : (
         <ul className="mt-2 space-y-2">
           {shipments.map((shipment) => (
             <li key={shipment.id} className="rounded border border-[#e5e0d6] px-3 py-2 text-xs">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-semibold text-[#1a2744]">{shipment.carrier ?? "Carrier pending"}</span>
+                <span className="font-semibold text-[#1a2744]">{shipment.carrier ?? tx("Carrier pending")}</span>
                 <select
                   className="rounded border border-input bg-background px-1 py-0.5 text-xs"
                   value={shipment.status}
@@ -147,12 +151,12 @@ export function OrderTrackingEditor({ orderId }: { orderId: number }) {
                   ))}
                 </select>
               </div>
-              <p className="mt-0.5 font-mono">{shipment.trackingNumber ?? "no number"}</p>
+              <p className="mt-0.5 font-mono">{shipment.trackingNumber ?? tx("no number")}</p>
               <p className="mt-0.5 text-muted-foreground">
-                {shipment.estimatedDeliveryAt ? "ETA " + new Date(shipment.estimatedDeliveryAt).toLocaleDateString() : "no ETA"}
+                {shipment.estimatedDeliveryAt ? "ETA " + new Date(shipment.estimatedDeliveryAt).toLocaleDateString() : tx("no ETA")}
                 {shipment.trackingUrl ? " · " : ""}
                 {shipment.trackingUrl && (
-                  <a className="text-[#2563eb] underline" href={shipment.trackingUrl} target="_blank" rel="noreferrer">carrier link</a>
+                  <a className="text-[#2563eb] underline" href={shipment.trackingUrl} target="_blank" rel="noreferrer">{tx("carrier link")}</a>
                 )}
               </p>
               <Button
@@ -161,7 +165,7 @@ export function OrderTrackingEditor({ orderId }: { orderId: number }) {
                 className="mt-1 h-6 px-2 text-xs text-red-700"
                 onClick={() => remove.mutate({ id: shipment.id })}
               >
-                Remove
+                {tx("Remove")}
               </Button>
             </li>
           ))}
@@ -194,9 +198,9 @@ export function OrderTrackingEditor({ orderId }: { orderId: number }) {
             );
           }}
         >
-          <Input placeholder="Carrier (e.g. Estes)" value={carrier} onChange={(event) => setCarrier(event.target.value)} />
-          <Input placeholder="Tracking / PRO number" value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} />
-          <Input placeholder="Tracking URL (https://…)" value={trackingUrl} onChange={(event) => setTrackingUrl(event.target.value)} />
+          <Input placeholder={tx("Carrier (e.g. Estes)")} value={carrier} onChange={(event) => setCarrier(event.target.value)} />
+          <Input placeholder={tx("Tracking / PRO number")} value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} />
+          <Input placeholder={tx("Tracking URL (https://…)")} value={trackingUrl} onChange={(event) => setTrackingUrl(event.target.value)} />
           <Input type="date" value={eta} onChange={(event) => setEta(event.target.value)} />
           <select
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -208,8 +212,8 @@ export function OrderTrackingEditor({ orderId }: { orderId: number }) {
             ))}
           </select>
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={create.isPending}>Save shipment</Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={create.isPending}>{tx("Save shipment")}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>{tx("Cancel")}</Button>
           </div>
           {create.error && <p className="text-xs text-red-700">{create.error.message}</p>}
         </form>

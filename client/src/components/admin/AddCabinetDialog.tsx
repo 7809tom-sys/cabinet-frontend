@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Separator } from "@/components/ui/separator";
 import { Plus } from "lucide-react";
 import { standardBaseDoorSaveError } from "@/lib/genericCabinetDrawerReference";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const CATEGORIES = ["Base", "Wall", "Tall", "ADA", "Vanity", "Accessory", "Sink Base", "Drawer Base"];
 const PLACEMENT_TYPES = ["base", "wall", "tall", "island"];
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export default function AddCabinetDialog({ onCreated }: Props) {
+  const { tx } = useAdminCopy();
   const [open, setOpen] = useState(false);
   const [masterCode, setMasterCode] = useState("");
   const [description, setDescription] = useState("");
@@ -49,7 +52,7 @@ export default function AddCabinetDialog({ onCreated }: Props) {
 
   const createMut = trpc.cabinets.adminCreateCabinet.useMutation({
     onSuccess: (data) => {
-      toast.success(`Cabinet "${data.masterCode}" created successfully.${data.skuId ? " Distributor SKU added." : ""}`);
+      toast.success(tx("Cabinet \"{0}\" created successfully.{1}", { "0": data.masterCode, "1": data.skuId ? " Distributor SKU added." : "" }));
       setOpen(false);
       resetForm();
       onCreated?.(data.masterCode);
@@ -70,7 +73,7 @@ export default function AddCabinetDialog({ onCreated }: Props) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!masterCode.trim() || !description.trim() || !category) {
-      toast.error("Master Code, Description, and Category are required.");
+      toast.error(tx("Master Code, Description, and Category are required."));
       return;
     }
     const doorCountError = standardBaseDoorSaveError(masterCode, numberOfDoors ? parseInt(numberOfDoors) : null);
@@ -109,36 +112,36 @@ export default function AddCabinetDialog({ onCreated }: Props) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5">
           <Plus className="h-4 w-4" />
-          Add Cabinet
+          {tx("Add Cabinet")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add New Cabinet</DialogTitle>
+          <DialogTitle>{tx("Add New Cabinet")}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 mt-2">
           {/* Core fields */}
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
-              <Label>Master Code <span className="text-destructive">*</span></Label>
+              <Label>{tx("Master Code")} <span className="text-destructive">*</span></Label>
               <Input
-                placeholder="e.g. B24, DB-24-3"
+                placeholder={tx("e.g. B24, DB-24-3")}
                 value={masterCode}
                 onChange={(e) => setMasterCode(e.target.value.toUpperCase())}
                 required
               />
             </div>
             <div className="col-span-2 space-y-1">
-              <Label>Description <span className="text-destructive">*</span></Label>
+              <Label>{tx("Description")} <span className="text-destructive">*</span></Label>
               <Input
-                placeholder="e.g. 24 inch Base Cabinet"
+                placeholder={tx("e.g. 24 inch Base Cabinet")}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 required
               />
             </div>
             <div className="space-y-1">
-              <Label>Category <span className="text-destructive">*</span></Label>
+              <Label>{tx("Category")} <span className="text-destructive">*</span></Label>
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -147,9 +150,9 @@ export default function AddCabinetDialog({ onCreated }: Props) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Sub-Category</Label>
+              <Label>{tx("Sub-Category")}</Label>
               <Input
-                placeholder="e.g. Drawer Base"
+                placeholder={tx("e.g. Drawer Base")}
                 value={subCategory}
                 onChange={(e) => setSubCategory(e.target.value)}
               />
@@ -159,15 +162,15 @@ export default function AddCabinetDialog({ onCreated }: Props) {
           {/* Dimensions */}
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label>Width (in)</Label>
+              <Label>{tx("Width (in)")}</Label>
               <Input type="number" step="0.5" placeholder="24" value={width} onChange={(e) => setWidth(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Height (in)</Label>
+              <Label>{tx("Height (in)")}</Label>
               <Input type="number" step="0.5" placeholder="34.5" value={height} onChange={(e) => setHeight(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Depth (in)</Label>
+              <Label>{tx("Depth (in)")}</Label>
               <Input type="number" step="0.5" placeholder="24" value={depth} onChange={(e) => setDepth(e.target.value)} />
             </div>
           </div>
@@ -175,7 +178,7 @@ export default function AddCabinetDialog({ onCreated }: Props) {
           {/* Design fields */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>Placement Type</Label>
+              <Label>{tx("Placement Type")}</Label>
               <Select value={placementType} onValueChange={setPlacementType}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -184,7 +187,7 @@ export default function AddCabinetDialog({ onCreated }: Props) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Hinge Side</Label>
+              <Label>{tx("Hinge Side")}</Label>
               <Select value={hingeSide} onValueChange={setHingeSide}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -193,33 +196,33 @@ export default function AddCabinetDialog({ onCreated }: Props) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Doors</Label>
+              <Label>{tx("Doors")}</Label>
               <Input type="number" min="0" placeholder="0" value={numberOfDoors} onChange={(e) => setNumberOfDoors(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Drawers</Label>
+              <Label>{tx("Drawers")}</Label>
               <Input type="number" min="0" placeholder="0" value={numberOfDrawers} onChange={(e) => setNumberOfDrawers(e.target.value)} />
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <Switch checked={isActive} onCheckedChange={setIsActive} id="isActive" />
-            <Label htmlFor="isActive">Active (visible in catalog)</Label>
+            <Label htmlFor="isActive">{tx("Active (visible in catalog)")}</Label>
           </div>
 
           {/* Optional SKU */}
           <Separator />
           <div className="flex items-center gap-2">
             <Switch checked={addSku} onCheckedChange={setAddSku} id="addSku" />
-            <Label htmlFor="addSku">Also add a distributor SKU</Label>
+            <Label htmlFor="addSku">{tx("Also add a distributor SKU")}</Label>
           </div>
           {addSku && (
             <div className="space-y-3 pl-2 border-l-2 border-muted">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Distributor</Label>
+                  <Label>{tx("Distributor")}</Label>
                   <Select value={distributorId} onValueChange={setDistributorId}>
-                    <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={tx("Select…")} /></SelectTrigger>
                     <SelectContent>
                       {(distributorsQuery.data ?? []).map((d) => (
                         <SelectItem key={d.id} value={String(d.id)}>{d.name}</SelectItem>
@@ -228,9 +231,9 @@ export default function AddCabinetDialog({ onCreated }: Props) {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label>Door Style</Label>
+                  <Label>{tx("Door Style")}</Label>
                   <Select value={styleId} onValueChange={setStyleId}>
-                    <SelectTrigger><SelectValue placeholder="Select…" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={tx("Select…")} /></SelectTrigger>
                     <SelectContent>
                       {(stylesQuery.data ?? []).map((s) => (
                         <SelectItem key={s.id} value={String(s.id)}>{s.ourName || s.styleCode}</SelectItem>
@@ -240,20 +243,20 @@ export default function AddCabinetDialog({ onCreated }: Props) {
                 </div>
               </div>
               <div className="space-y-1">
-                <Label>Distributor SKU <span className="text-destructive">*</span></Label>
+                <Label>{tx("Distributor SKU")} <span className="text-destructive">*</span></Label>
                 <Input
-                  placeholder="e.g. 3DB24"
+                  placeholder={tx("e.g. 3DB24")}
                   value={distributorSku}
                   onChange={(e) => setDistributorSku(e.target.value)}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>List Price ($)</Label>
+                  <Label>{tx("List Price ($)")}</Label>
                   <Input type="number" step="0.01" placeholder="0.00" value={listPrice} onChange={(e) => setListPrice(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label>Your Cost ($)</Label>
+                  <Label>{tx("Your Cost ($)")}</Label>
                   <Input type="number" step="0.01" placeholder="0.00" value={yourCost} onChange={(e) => setYourCost(e.target.value)} />
                 </div>
               </div>
@@ -261,9 +264,9 @@ export default function AddCabinetDialog({ onCreated }: Props) {
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>{tx("Cancel")}</Button>
             <Button type="submit" disabled={createMut.isPending}>
-              {createMut.isPending ? "Creating…" : "Create Cabinet"}
+              {createMut.isPending ? tx("Creating…") : tx("Create Cabinet")}
             </Button>
           </div>
         </form>

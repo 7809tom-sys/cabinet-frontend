@@ -6,8 +6,8 @@ const source = readFileSync(new URL("./GenericCabinetsAdmin.tsx", import.meta.ur
 describe("Generic Catalog alias search indicator", () => {
   it("renders the searched alias and its canonical master in table and grid results", () => {
     expect(source).toContain("matchedAlias: string | null");
-    expect(source).toContain("Alias {cabinet.matchedAlias} → {cabinet.masterCode}");
-    expect(source).toContain("Alias {cab.matchedAlias} → {cab.masterCode}");
-    expect(source).toContain("Search alias ${cabinet.matchedAlias} resolves to master ${cabinet.masterCode}");
+    expect(source).toContain('{tx("Alias")} {cabinet.matchedAlias} → {cabinet.masterCode}');
+    expect(source).toContain('{tx("Alias")} {cab.matchedAlias} → {cab.masterCode}');
+    expect(source).toContain('tx("Search alias {0} resolves to master {1}", { "0": cabinet.matchedAlias, "1": cabinet.masterCode })');
   });
 });

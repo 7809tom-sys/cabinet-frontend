@@ -24,8 +24,8 @@ describe("countertop slab line on the CRM quick invoice", () => {
   });
 
   it("shows the slab invoice line, or why there is none, on the admin quote card", () => {
-    expect(card).toContain("buildCountertopSlabInvoiceLine(q)");
-    expect(card).toContain("No invoice line: {billing.message}");
+    expect(card).toContain("buildCountertopSlabInvoiceLine({ ...q, slabLayout: countertopQuoteSlabLayout(q) })");
+    expect(card).toContain('{tx("No invoice line:")} {billing.message}');
     expect(card).toContain("countertopSlabSize(q.material).warning");
   });
 });

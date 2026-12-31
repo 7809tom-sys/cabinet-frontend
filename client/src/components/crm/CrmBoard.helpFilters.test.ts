@@ -5,7 +5,7 @@ const source = readFileSync(new URL("./CrmBoard.tsx", import.meta.url), "utf8");
 
 describe("CRM help filters", () => {
   it("offers separate accessible Design Help and Shipping Cost Help filters", () => {
-    expect(source).toContain('aria-label="Filter deals by help type"');
+    expect(source).toContain('aria-label={tx("Filter deals by help type")}');
     expect(source).toContain('value="design"');
     expect(source).toContain("Needs Design Help");
     expect(source).toContain('value="shipping"');

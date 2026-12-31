@@ -17,6 +17,8 @@ import { Pencil, Check, X, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePageContent } from "@/hooks/usePageContent";
 import { Spinner } from "@/components/ui/spinner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface EditableTextProps {
   pageKey: string;
@@ -36,6 +38,7 @@ export function EditableText({
   multiline = false,
   className,
 }: EditableTextProps) {
+  const { tx } = useAdminCopy();
   const { get, hasOverride, upsert, reset, isAdmin } = usePageContent(pageKey);
   const currentValue = get(field, defaultValue);
   const overridden = hasOverride(field);
@@ -127,22 +130,22 @@ export function EditableText({
               className="flex items-center gap-1 rounded bg-blue-600 px-2 py-0.5 text-xs text-white hover:bg-blue-700 disabled:opacity-50"
             >
               {saving ? <Spinner className="h-3 w-3" /> : <Check size={12} />}
-              Save
+              {tx("Save")}
             </button>
             <button
               onClick={() => { setDraft(currentValue); setEditing(false); }}
               className="flex items-center gap-1 rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-700 hover:bg-gray-300"
             >
-              <X size={12} /> Cancel
+              <X size={12} /> {tx("Cancel")}
             </button>
             {overridden && (
               <button
                 onClick={handleReset}
                 disabled={saving}
                 className="flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700 hover:bg-amber-200 disabled:opacity-50"
-                title="Reset to default"
+                title={tx("Reset to default")}
               >
-                <RotateCcw size={12} /> Reset
+                <RotateCcw size={12} /> {tx("Reset")}
               </button>
             )}
           </span>
@@ -153,13 +156,13 @@ export function EditableText({
           <button
             onClick={() => { setDraft(currentValue); setEditing(true); }}
             className="opacity-0 group-hover:opacity-100 transition-opacity z-50 rounded bg-blue-600 p-0.5 text-white shadow-md hover:bg-blue-700 shrink-0 ml-0.5"
-            title={`Edit "${field}"`}
+            title={tx("Edit \"{0}\"", { "0": field })}
           >
             <Pencil size={10} />
           </button>
           {overridden && (
             <span className="opacity-0 group-hover:opacity-100 transition-opacity">
-              <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] text-blue-700 font-medium">edited</span>
+              <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] text-blue-700 font-medium">{tx("edited")}</span>
             </span>
           )}
         </span>

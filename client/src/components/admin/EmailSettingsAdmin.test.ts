@@ -5,9 +5,9 @@ const source = readFileSync(new URL("./EmailSettingsAdmin.tsx", import.meta.url)
 
 describe("Email Settings administration UX", () => {
   it("shows a clear configured and sending state", () => {
-    expect(source).toContain('"Active" : isConfigured ? "Configured (disabled)" : "Not configured"');
-    expect(source).toContain('form.enabled ? "On — sending enabled" : "Off — sending paused"');
-    expect(source).toContain('aria-label="Enable email sending"');
+    expect(source).toContain('tx("Active") : isConfigured ? tx("Configured (disabled)") : tx("Not configured")');
+    expect(source).toContain('form.enabled ? tx("On — sending enabled") : tx("Off — sending paused")');
+    expect(source).toContain('aria-label={tx("Enable email sending")}');
   });
 
   it("requires saved current settings before a test email can be sent", () => {

@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, RefreshCw, Wrench } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type AuditCabinet = {
   id: number;
@@ -18,37 +20,38 @@ type AuditCabinet = {
 type AuditDistributor = { id: number; name: string };
 
 export function DesignerAvailabilityAdmin() {
+  const { tx } = useAdminCopy();
   const { data, isLoading, refetch } = trpc.skuAdmin.skuCoverageAudit.useQuery();
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
   const [fixingId, setFixingId] = useState<number | null>(null);
 
   const bulkFix = trpc.skuAdmin.bulkAddSkusFromTemplate.useMutation({
     onSuccess: (result) => {
-      toast.success(`Fixed! Added ${result.inserted} SKUs.`);
+      toast.success(tx("Fixed! Added {0} SKUs.", { "0": result.inserted }));
       setFixingId(null);
       void refetch();
     },
     onError: (err: { message: string }) => {
-      toast.error(`Error: ${err.message}`);
+      toast.error(tx("Error: {0}", { "0": err.message }));
       setFixingId(null);
     },
   });
 
   const toggleAvailability = trpc.skuAdmin.toggleCabinetSkuAvailability.useMutation({
-    onSuccess: () => { toast.success("Availability updated."); void refetch(); },
-    onError: (err: { message: string }) => toast.error(`Error: ${err.message}`),
+    onSuccess: () => { toast.success(tx("Availability updated.")); void refetch(); },
+    onError: (err: { message: string }) => toast.error(tx("Error: {0}", { "0": err.message })),
   });
 
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 text-muted-foreground py-8">
         <RefreshCw className="h-4 w-4 animate-spin" />
-        Loading SKU coverage data…
+        {tx("Loading SKU coverage data…")}
       </div>
     );
   }
 
-  if (!data) return <p className="text-muted-foreground">No data available.</p>;
+  if (!data) return <p className="text-muted-foreground">{tx("No data available.")}</p>;
 
   const { missingCabinets, cabinets: allCabs, coverage, distributors, totalCombos } = data;
   const totalCabs = allCabs.length;
@@ -67,7 +70,7 @@ export function DesignerAvailabilityAdmin() {
 
   const handleFix = (cabinetId: number) => {
     if (!selectedTemplate) {
-      toast.error("Please select a template cabinet first.");
+      toast.error(tx("Please select a template cabinet first."));
       return;
     }
     setFixingId(cabinetId);
@@ -88,25 +91,25 @@ export function DesignerAvailabilityAdmin() {
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold text-green-600">{coveredCabs}</div>
-            <div className="text-sm text-muted-foreground">Cabinets with SKUs</div>
+            <div className="text-sm text-muted-foreground">{tx("Cabinets with SKUs")}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold text-red-600">{(missingCabinets as AuditCabinet[]).length}</div>
-            <div className="text-sm text-muted-foreground">Missing all SKUs</div>
+            <div className="text-sm text-muted-foreground">{tx("Missing all SKUs")}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold text-amber-600">{partialCabinets.length}</div>
-            <div className="text-sm text-muted-foreground">Partial coverage</div>
+            <div className="text-sm text-muted-foreground">{tx("Partial coverage")}</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4">
             <div className="text-2xl font-bold">{totalCombos}</div>
-            <div className="text-sm text-muted-foreground">Total SKU combos</div>
+            <div className="text-sm text-muted-foreground">{tx("Total SKU combos")}</div>
           </CardContent>
         </Card>
       </div>
@@ -115,37 +118,35 @@ export function DesignerAvailabilityAdmin() {
       <Card className="border-blue-200 bg-blue-50 dark:bg-blue-950/20">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium text-blue-800 dark:text-blue-300">
-            Why do cabinets disappear from the Kitchen Designer?
+            {tx("Why do cabinets disappear from the Kitchen Designer?")}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-blue-700 dark:text-blue-400 space-y-1">
           <p>
-            Each cabinet needs a <strong>distributor SKU record</strong> for every door style it should appear in.
-            Without one, the cabinet is invisible in the designer when that style is selected.
+            {tx("Each cabinet needs a")} <strong>{tx("distributor SKU record")}</strong> {tx("for every door style it should appear in.\n            Without one, the cabinet is invisible in the designer when that style is selected.")}
           </p>
           <p>
-            Use the <strong>Fix Missing SKUs</strong> button below to copy pricing from a similar cabinet (the template)
-            to the missing one. This is safe — it only adds new records, never overwrites existing ones.
+            {tx("Use the")} <strong>{tx("Fix Missing SKUs")}</strong> {tx("button below to copy pricing from a similar cabinet (the template)\n            to the missing one. This is safe — it only adds new records, never overwrites existing ones.")}
           </p>
         </CardContent>
       </Card>
 
       {/* Template selector */}
       <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-sm font-medium">Template cabinet (copy pricing from):</span>
+        <span className="text-sm font-medium">{tx("Template cabinet (copy pricing from):")}</span>
         <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
           <SelectTrigger className="w-64">
-            <SelectValue placeholder="Select a well-covered cabinet…" />
+            <SelectValue placeholder={tx("Select a well-covered cabinet…")} />
           </SelectTrigger>
           <SelectContent>
             {templateOptions.map((c) => (
               <SelectItem key={c.id} value={String(c.id)}>
-                {c.masterCode} — {coverageMap[c.id]?.length ?? 0} SKUs
+                {c.masterCode} — {coverageMap[c.id]?.length ?? 0} {tx("SKUs")}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <span className="text-xs text-muted-foreground">(Only cabinets with 10+ SKUs shown as templates)</span>
+        <span className="text-xs text-muted-foreground">{tx("(Only cabinets with 10+ SKUs shown as templates)")}</span>
       </div>
 
       {/* Missing cabinets */}
@@ -153,7 +154,7 @@ export function DesignerAvailabilityAdmin() {
         <div>
           <h3 className="font-semibold text-red-600 flex items-center gap-2 mb-3">
             <AlertTriangle className="h-4 w-4" />
-            Cabinets with NO SKUs ({(missingCabinets as AuditCabinet[]).length}) — invisible in Kitchen Designer
+            {tx("Cabinets with NO SKUs (")}{(missingCabinets as AuditCabinet[]).length}{tx(") — invisible in Kitchen Designer")}
           </h3>
           <div className="space-y-2">
             {(missingCabinets as AuditCabinet[]).map((cab) => (
@@ -173,9 +174,9 @@ export function DesignerAvailabilityAdmin() {
                   onClick={() => handleFix(cab.id)}
                 >
                   {fixingId === cab.id ? (
-                    <><RefreshCw className="h-3 w-3 animate-spin mr-1" /> Fixing…</>
+                    <><RefreshCw className="h-3 w-3 animate-spin mr-1" /> {tx("Fixing…")}</>
                   ) : (
-                    <><Wrench className="h-3 w-3 mr-1" /> Fix Missing SKUs</>
+                    <><Wrench className="h-3 w-3 mr-1" /> {tx("Fix Missing SKUs")}</>
                   )}
                 </Button>
               </div>
@@ -189,7 +190,7 @@ export function DesignerAvailabilityAdmin() {
         <div>
           <h3 className="font-semibold text-amber-600 flex items-center gap-2 mb-3">
             <AlertTriangle className="h-4 w-4" />
-            Cabinets with partial coverage ({partialCabinets.length}) — may be missing from some styles
+            {tx("Cabinets with partial coverage (")}{partialCabinets.length}{tx(") — may be missing from some styles")}
           </h3>
           <div className="space-y-2">
             {partialCabinets.map((cab) => (
@@ -201,7 +202,7 @@ export function DesignerAvailabilityAdmin() {
                   <span className="font-mono font-semibold text-sm">{cab.masterCode}</span>
                   <span className="text-sm text-muted-foreground ml-2">{cab.subCategory || cab.category}</span>
                   <Badge variant="outline" className="ml-2 text-xs">
-                    {coverageMap[cab.id]?.length ?? 0} SKUs
+                    {coverageMap[cab.id]?.length ?? 0} {tx("SKUs")}
                   </Badge>
                 </div>
                 <Button
@@ -212,9 +213,9 @@ export function DesignerAvailabilityAdmin() {
                   onClick={() => handleFix(cab.id)}
                 >
                   {fixingId === cab.id ? (
-                    <><RefreshCw className="h-3 w-3 animate-spin mr-1" /> Fixing…</>
+                    <><RefreshCw className="h-3 w-3 animate-spin mr-1" /> {tx("Fixing…")}</>
                   ) : (
-                    <><Wrench className="h-3 w-3 mr-1" /> Fill Gaps</>
+                    <><Wrench className="h-3 w-3 mr-1" /> {tx("Fill Gaps")}</>
                   )}
                 </Button>
               </div>
@@ -227,17 +228,16 @@ export function DesignerAvailabilityAdmin() {
         <div className="flex items-center gap-2 text-green-600 py-4">
           <CheckCircle2 className="h-5 w-5" />
           <span className="font-medium">
-            All cabinets have full SKU coverage — Kitchen Designer should show everything correctly.
+            {tx("All cabinets have full SKU coverage — Kitchen Designer should show everything correctly.")}
           </span>
         </div>
       )}
 
       {/* Distributor toggle section */}
       <div>
-        <h3 className="font-semibold mb-3">Distributor Availability by Cabinet</h3>
+        <h3 className="font-semibold mb-3">{tx("Distributor Availability by Cabinet")}</h3>
         <p className="text-sm text-muted-foreground mb-3">
-          Toggle whether a cabinet's SKUs are active for a specific distributor. Turning off hides the cabinet from
-          that distributor's styles in the Kitchen Designer.
+          {tx("Toggle whether a cabinet's SKUs are active for a specific distributor. Turning off hides the cabinet from\n          that distributor's styles in the Kitchen Designer.")}
         </p>
         <div className="space-y-1 max-h-96 overflow-y-auto border rounded-lg p-2">
           {allCabsList.slice(0, 50).map((cab) => {
@@ -254,14 +254,14 @@ export function DesignerAvailabilityAdmin() {
                 </div>
                 <div className="flex items-center gap-1">
                   {cabCoverage.length === 0 ? (
-                    <Badge variant="destructive" className="text-xs">No SKUs</Badge>
+                    <Badge variant="destructive" className="text-xs">{tx("No SKUs")}</Badge>
                   ) : (
                     distributorList.map((dist) => {
                       const hasSkus = distIds.includes(dist.id);
                       return (
                         <button
                           key={dist.id}
-                          title={`${dist.name}: ${hasSkus ? "Active — click to disable" : "Inactive — click to enable"}`}
+                          title={tx("{0}: {1}", { "0": dist.name, "1": hasSkus ? "Active — click to disable" : "Inactive — click to enable" })}
                           className={`text-xs px-1.5 py-0.5 rounded border transition-colors ${
                             hasSkus
                               ? "bg-green-100 border-green-300 text-green-700 hover:bg-green-200"
@@ -275,7 +275,7 @@ export function DesignerAvailabilityAdmin() {
                             })
                           }
                         >
-                          D{dist.id}
+                          {tx("D")}{dist.id}
                         </button>
                       );
                     })
@@ -286,7 +286,7 @@ export function DesignerAvailabilityAdmin() {
           })}
         </div>
         <p className="text-xs text-muted-foreground mt-1">
-          Showing first 50 cabinets. Green = has SKUs for that distributor. Click to toggle.
+          {tx("Showing first 50 cabinets. Green = has SKUs for that distributor. Click to toggle.")}
         </p>
       </div>
     </div>

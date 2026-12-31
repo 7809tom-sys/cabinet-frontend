@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type SampleRow = {
   id: number;
@@ -47,6 +49,7 @@ const supplierSampleProcedure = trpc as unknown as {
 };
 
 export default function SupplierSamplesAdmin() {
+  const { tx } = useAdminCopy();
   const [result, setResult] = useState<SampleResult | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -60,7 +63,7 @@ export default function SupplierSamplesAdmin() {
     },
     onError: (error) => {
       setBusy(false);
-      toast.error("The supplier import did not run", { description: error.message });
+      toast.error(tx("The supplier import did not run"), { description: error.message });
     },
   });
 
@@ -73,16 +76,14 @@ export default function SupplierSamplesAdmin() {
     <div className="mb-4 rounded-lg border border-slate-300 bg-slate-50/60 px-4 py-3" data-testid="supplier-samples-admin">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-900">Milestone door samples</p>
+          <p className="text-sm font-semibold text-slate-900">{tx("Milestone door samples")}</p>
           <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-            Reads each Preston style&apos;s own door image from the manufacturer&apos;s catalog, measures its
-            colour, stores the image and writes both fields on the style. A dry run fetches and measures
-            every style and changes nothing.
+            {tx("Reads each Preston style's own door image from the manufacturer's catalog, measures its\n            colour, stores the image and writes both fields on the style. A dry run fetches and measures\n            every style and changes nothing.")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => start(true)} data-testid="supplier-samples-dry-run">
-            {busy && result == null ? "Reading…" : "Dry run"}
+            {busy && result == null ? tx("Reading…") : tx("Dry run")}
           </Button>
           <Button
             type="button"
@@ -91,7 +92,7 @@ export default function SupplierSamplesAdmin() {
             onClick={() => start(false)}
             data-testid="supplier-samples-write"
           >
-            Write to catalog
+            {tx("Write to catalog")}
           </Button>
         </div>
       </div>
@@ -99,17 +100,17 @@ export default function SupplierSamplesAdmin() {
       {result && (
         <div className="mt-3 space-y-2" data-testid="supplier-samples-result">
           <p className="text-xs text-slate-700">
-            {result.dryRun ? "Dry run" : "Written"}: {result.total} styles, {result.written} readable,{" "}
+            {result.dryRun ? tx("Dry run") : tx("Written")}: {result.total} {tx("styles,")} {result.written} {tx("readable,")}{" "}
             {result.failed} failed.
-            {result.dryRun ? " Nothing has been saved yet — press Write to catalog to keep these values." : ""}
+            {result.dryRun ? tx(" Nothing has been saved yet — press Write to catalog to keep these values.") : ""}
           </p>
           <div className="max-h-64 overflow-auto rounded border border-slate-200 bg-white">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-slate-100 text-left">
                 <tr>
-                  <th className="px-2 py-1">Style</th>
-                  <th className="px-2 py-1">Measured</th>
-                  <th className="px-2 py-1">Note</th>
+                  <th className="px-2 py-1">{tx("Style")}</th>
+                  <th className="px-2 py-1">{tx("Measured")}</th>
+                  <th className="px-2 py-1">{tx("Note")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -125,7 +126,7 @@ export default function SupplierSamplesAdmin() {
                           {row.hex}
                         </span>
                       ) : (
-                        <Badge variant="outline" className="text-[10px]">none</Badge>
+                        <Badge variant="outline" className="text-[10px]">{tx("none")}</Badge>
                       )}
                     </td>
                     <td className="px-2 py-1 text-muted-foreground">{row.note}</td>

@@ -4,6 +4,8 @@ import { PlanCanvas } from "@/components/design/PlanCanvas";
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import type { PlacedCabinet, RoomData } from "@/lib/design";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /**
  * Admin-only, read-only view of any saved design. Reached from the Countertop
@@ -11,6 +13,7 @@ import type { PlacedCabinet, RoomData } from "@/lib/design";
  * owner having to be the design's owner and without a share password.
  */
 export default function AdminDesignView() {
+  const { tx } = useAdminCopy();
   const { id } = useParams<{ id: string }>();
   const designId = Number(id);
   const enabled = Number.isFinite(designId) && designId > 0;
@@ -20,7 +23,7 @@ export default function AdminDesignView() {
   );
 
   if (!enabled) {
-    return <div className="container max-w-md py-24 text-center text-muted-foreground">Invalid design id.</div>;
+    return <div className="container max-w-md py-24 text-center text-muted-foreground">{tx("Invalid design id.")}</div>;
   }
   if (isLoading) {
     return (
@@ -32,8 +35,8 @@ export default function AdminDesignView() {
   if (error || !data) {
     return (
       <div className="container max-w-md py-24 text-center space-y-2">
-        <h1 className="font-serif text-xl font-bold">Design not available</h1>
-        <p className="text-sm text-muted-foreground">{error?.message ?? "This design no longer exists."}</p>
+        <h1 className="font-serif text-xl font-bold">{tx("Design not available")}</h1>
+        <p className="text-sm text-muted-foreground">{error?.message ?? tx("This design no longer exists.")}</p>
       </div>
     );
   }
@@ -41,11 +44,11 @@ export default function AdminDesignView() {
   return (
     <div className="container max-w-6xl py-8 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-serif text-2xl font-bold">{data.name || `Design #${data.id}`}</h1>
-        <Badge variant="outline">Design #{data.id}</Badge>
+        <h1 className="font-serif text-2xl font-bold">{data.name || tx("Design #{0}", { "0": data.id })}</h1>
+        <Badge variant="outline">{tx("Design #")}{data.id}</Badge>
         {data.roomType ? <Badge variant="secondary">{data.roomType}</Badge> : null}
         <span className="text-sm text-muted-foreground">
-          Saved {data.updatedAt ? new Date(data.updatedAt).toLocaleString() : "—"}
+          {tx("Saved")} {data.updatedAt ? new Date(data.updatedAt).toLocaleString() : "—"}
         </span>
       </div>
       <div className="rounded-xl border bg-white p-2">
@@ -59,7 +62,7 @@ export default function AdminDesignView() {
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Read-only admin view. The customer's own designer link remains share-based.
+        {tx("Read-only admin view. The customer's own designer link remains share-based.")}
       </p>
     </div>
   );

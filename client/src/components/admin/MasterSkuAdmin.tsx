@@ -47,10 +47,13 @@ import {
   Filter,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ─── Suggestions Tab ──────────────────────────────────────────────────────────
 
 function SuggestionsTab() {
+  const { tx } = useAdminCopy();
   const [statusFilter, setStatusFilter] = useState<"pending" | "approved" | "dismissed" | "all">(
     "pending"
   );
@@ -66,7 +69,7 @@ function SuggestionsTab() {
 
   const approve = trpc.masterSku.approveSuggestion.useMutation({
     onSuccess: () => {
-      toast.success("Suggestion approved — alias created");
+      toast.success(tx("Suggestion approved — alias created"));
       utils.masterSku.listSuggestions.invalidate();
       utils.masterSku.listAliases.invalidate();
       utils.masterSku.summaryCounts.invalidate();
@@ -76,7 +79,7 @@ function SuggestionsTab() {
 
   const dismiss = trpc.masterSku.dismissSuggestion.useMutation({
     onSuccess: () => {
-      toast.success("Suggestion dismissed");
+      toast.success(tx("Suggestion dismissed"));
       utils.masterSku.listSuggestions.invalidate();
       utils.masterSku.summaryCounts.invalidate();
     },
@@ -85,7 +88,7 @@ function SuggestionsTab() {
 
   const approveAll = trpc.masterSku.approveAll.useMutation({
     onSuccess: (result) => {
-      toast.success(`Approved ${result.approved} suggestion${result.approved !== 1 ? "s" : ""} — aliases created`);
+      toast.success(tx("Approved {0} suggestion{1} — aliases created", { "0": result.approved, "1": result.approved !== 1 ? "s" : "" }));
       utils.masterSku.listSuggestions.invalidate();
       utils.masterSku.listAliases.invalidate();
       utils.masterSku.summaryCounts.invalidate();
@@ -101,10 +104,10 @@ function SuggestionsTab() {
 
   const statusBadge = (status: string) => {
     if (status === "approved")
-      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">Approved</Badge>;
+      return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">{tx("Approved")}</Badge>;
     if (status === "dismissed")
-      return <Badge variant="secondary">Dismissed</Badge>;
-    return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">Pending</Badge>;
+      return <Badge variant="secondary">{tx("Dismissed")}</Badge>;
+    return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">{tx("Pending")}</Badge>;
   };
 
   return (
@@ -127,7 +130,7 @@ function SuggestionsTab() {
         ))}
         {data && (
           <span className="text-sm text-muted-foreground self-center">
-            {data.total} result{data.total !== 1 ? "s" : ""}
+            {data.total} {tx("result")}{data.total !== 1 ? tx("s") : ""}
           </span>
         )}
         {statusFilter === "pending" && (data?.total ?? 0) > 0 && (
@@ -143,25 +146,23 @@ function SuggestionsTab() {
                 ) : (
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 )}
-                Approve All ({data?.total ?? 0})
+                {tx("Approve All (")}{data?.total ?? 0})
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Approve all {data?.total ?? 0} pending suggestions?</AlertDialogTitle>
+                <AlertDialogTitle>{tx("Approve all")} {data?.total ?? 0} {tx("pending suggestions?")}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This will create alias mappings for all pending suggestions at once. Distributors
-                  whose pricing uses these alias codes will immediately appear on the matching product
-                  pages. Conflicts will be flagged for review.
+                  {tx("This will create alias mappings for all pending suggestions at once. Distributors\n                  whose pricing uses these alias codes will immediately appear on the matching product\n                  pages. Conflicts will be flagged for review.")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   className="bg-green-700 hover:bg-green-800"
                   onClick={() => approveAll.mutate({ minScore: 0 })}
                 >
-                  Approve All
+                  {tx("Approve All")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -175,20 +176,20 @@ function SuggestionsTab() {
         </div>
       ) : !data?.rows.length ? (
         <div className="text-center py-12 text-muted-foreground">
-          No {statusFilter === "all" ? "" : statusFilter} suggestions found.
+          {tx("No")} {statusFilter === "all" ? "" : statusFilter} {tx("suggestions found.")}
         </div>
       ) : (
         <div className="rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Alias Code</TableHead>
+                <TableHead>{tx("Alias Code")}</TableHead>
                 <TableHead></TableHead>
-                <TableHead>Master Code</TableHead>
-                <TableHead>Score</TableHead>
-                <TableHead>Reason</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{tx("Master Code")}</TableHead>
+                <TableHead>{tx("Score")}</TableHead>
+                <TableHead>{tx("Reason")}</TableHead>
+                <TableHead>{tx("Status")}</TableHead>
+                <TableHead className="text-right">{tx("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -221,7 +222,7 @@ function SuggestionsTab() {
                           onClick={() => approve.mutate({ id: row.id })}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Approve
+                          {tx("Approve")}
                         </Button>
                         <Button
                           size="sm"
@@ -231,7 +232,7 @@ function SuggestionsTab() {
                           onClick={() => dismiss.mutate({ id: row.id })}
                         >
                           <XCircle className="h-3.5 w-3.5" />
-                          Dismiss
+                          {tx("Dismiss")}
                         </Button>
                       </div>
                     )}
@@ -252,10 +253,10 @@ function SuggestionsTab() {
             disabled={page === 1}
             onClick={() => setPage((p) => p - 1)}
           >
-            Previous
+            {tx("Previous")}
           </Button>
           <span className="text-sm self-center text-muted-foreground">
-            Page {page} of {Math.ceil(data.total / 50)}
+            {tx("Page")} {page} {tx("of")} {Math.ceil(data.total / 50)}
           </span>
           <Button
             size="sm"
@@ -263,7 +264,7 @@ function SuggestionsTab() {
             disabled={page >= Math.ceil(data.total / 50)}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
+            {tx("Next")}
           </Button>
         </div>
       )}
@@ -274,6 +275,7 @@ function SuggestionsTab() {
 // ─── Aliases Tab ──────────────────────────────────────────────────────────────
 
 function AliasesTab() {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState("");
   const [conflictOnly, setConflictOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -289,7 +291,7 @@ function AliasesTab() {
 
   const deleteAlias = trpc.masterSku.deleteAlias.useMutation({
     onSuccess: () => {
-      toast.success("Alias deleted");
+      toast.success(tx("Alias deleted"));
       utils.masterSku.listAliases.invalidate();
       utils.masterSku.summaryCounts.invalidate();
     },
@@ -303,7 +305,7 @@ function AliasesTab() {
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search alias or master code…"
+            placeholder={tx("Search alias or master code…")}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -322,11 +324,11 @@ function AliasesTab() {
           }}
         >
           <AlertTriangle className="h-4 w-4" />
-          Conflicts only
+          {tx("Conflicts only")}
         </Button>
         {data && (
           <span className="text-sm text-muted-foreground self-center">
-            {data.total} alias{data.total !== 1 ? "es" : ""}
+            {data.total} {tx("alias")}{data.total !== 1 ? tx("es") : ""}
           </span>
         )}
       </div>
@@ -337,20 +339,20 @@ function AliasesTab() {
         </div>
       ) : !data?.rows.length ? (
         <div className="text-center py-12 text-muted-foreground">
-          No aliases found. Approve suggestions to create aliases.
+          {tx("No aliases found. Approve suggestions to create aliases.")}
         </div>
       ) : (
         <div className="rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Alias Code</TableHead>
+                <TableHead>{tx("Alias Code")}</TableHead>
                 <TableHead></TableHead>
-                <TableHead>Master Code</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>{tx("Master Code")}</TableHead>
+                <TableHead>{tx("Status")}</TableHead>
+                <TableHead>{tx("Notes")}</TableHead>
+                <TableHead>{tx("Created")}</TableHead>
+                <TableHead className="text-right">{tx("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -367,11 +369,11 @@ function AliasesTab() {
                     {row.conflictStatus === "conflict" ? (
                       <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 gap-1">
                         <AlertTriangle className="h-3 w-3" />
-                        Conflict
+                        {tx("Conflict")}
                       </Badge>
                     ) : (
                       <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                        OK
+                        {tx("OK")}
                       </Badge>
                     )}
                   </TableCell>
@@ -394,21 +396,20 @@ function AliasesTab() {
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Delete alias?</AlertDialogTitle>
+                          <AlertDialogTitle>{tx("Delete alias?")}</AlertDialogTitle>
                           <AlertDialogDescription>
-                            This will remove the mapping{" "}
+                            {tx("This will remove the mapping")}{" "}
                             <strong className="font-mono">{row.aliasCode}</strong> →{" "}
-                            <strong className="font-mono">{row.masterCode}</strong>. This action
-                            cannot be undone.
+                            <strong className="font-mono">{row.masterCode}</strong>{tx(". This action\n                            cannot be undone.")}
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                           <AlertDialogAction
                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             onClick={() => deleteAlias.mutate({ id: row.id })}
                           >
-                            Delete
+                            {tx("Delete")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>
@@ -430,10 +431,10 @@ function AliasesTab() {
             disabled={page === 1}
             onClick={() => setPage((p) => p - 1)}
           >
-            Previous
+            {tx("Previous")}
           </Button>
           <span className="text-sm self-center text-muted-foreground">
-            Page {page} of {Math.ceil(data.total / 50)}
+            {tx("Page")} {page} {tx("of")} {Math.ceil(data.total / 50)}
           </span>
           <Button
             size="sm"
@@ -441,7 +442,7 @@ function AliasesTab() {
             disabled={page >= Math.ceil(data.total / 50)}
             onClick={() => setPage((p) => p + 1)}
           >
-            Next
+            {tx("Next")}
           </Button>
         </div>
       )}
@@ -452,6 +453,7 @@ function AliasesTab() {
 // ─── Rules Tab ────────────────────────────────────────────────────────────────
 
 function RulesTab() {
+  const { tx } = useAdminCopy();
   const { data: rules, isLoading } = trpc.masterSku.listRules.useQuery();
   const utils = trpc.useUtils();
 
@@ -472,10 +474,10 @@ function RulesTab() {
     return (
       <div className="text-center py-12 space-y-4">
         <p className="text-muted-foreground">
-          No matching rules configured yet. Rules guide the AI similarity detection.
+          {tx("No matching rules configured yet. Rules guide the AI similarity detection.")}
         </p>
         <p className="text-sm text-muted-foreground">
-          Default rules are seeded automatically when the first AI scan runs.
+          {tx("Default rules are seeded automatically when the first AI scan runs.")}
         </p>
       </div>
     );
@@ -484,8 +486,7 @@ function RulesTab() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Matching rules control how the AI scan weighs different similarity signals. Higher weight =
-        more influence on the final similarity score.
+        {tx("Matching rules control how the AI scan weighs different similarity signals. Higher weight =\n        more influence on the final similarity score.")}
       </p>
       <div className="rounded-md border divide-y">
         {rules.map((rule) => (
@@ -499,7 +500,7 @@ function RulesTab() {
                 <span className="font-medium">{rule.ruleName}</span>
                 {!rule.enabled && (
                   <Badge variant="secondary" className="text-xs">
-                    Disabled
+                    {tx("Disabled")}
                   </Badge>
                 )}
               </div>
@@ -509,7 +510,7 @@ function RulesTab() {
             </div>
             <div className="flex items-center gap-3 min-w-[180px]">
               <span className="text-sm text-muted-foreground w-12 text-right">
-                Weight: {rule.weight}
+                {tx("Weight:")} {rule.weight}
               </span>
               <Slider
                 min={1}
@@ -531,6 +532,7 @@ function RulesTab() {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function MasterSkuAdmin() {
+  const { tx } = useAdminCopy();
   const [activeTab, setActiveTab] = useState("suggestions");
 
   const { data: counts } = trpc.masterSku.summaryCounts.useQuery();
@@ -539,12 +541,12 @@ export default function MasterSkuAdmin() {
   const triggerScan = trpc.masterSku.triggerAiScan.useMutation({
     onSuccess: (result) => {
       toast.success(
-        `AI scan complete — ${result.inserted} new suggestion${result.inserted !== 1 ? "s" : ""} added`
+        tx("AI scan complete — {0} new suggestion{1} added", { "0": result.inserted, "1": result.inserted !== 1 ? "s" : "" })
       );
       utils.masterSku.listSuggestions.invalidate();
       utils.masterSku.summaryCounts.invalidate();
     },
-    onError: (err) => toast.error(`Scan failed: ${err.message}`),
+    onError: (err) => toast.error(tx("Scan failed: {0}", { "0": err.message })),
   });
 
   return (
@@ -552,10 +554,9 @@ export default function MasterSkuAdmin() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h2 className="text-xl font-semibold">Master SKU Alias Program</h2>
+          <h2 className="text-xl font-semibold">{tx("Master SKU Alias Program")}</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage duplicate cabinet codes across suppliers. AI detects potential duplicates; you
-            approve or dismiss them.
+            {tx("Manage duplicate cabinet codes across suppliers. AI detects potential duplicates; you\n            approve or dismiss them.")}
           </p>
         </div>
 
@@ -566,17 +567,17 @@ export default function MasterSkuAdmin() {
               {counts.pendingSuggestions > 0 && (
                 <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 gap-1">
                   <Sparkles className="h-3 w-3" />
-                  {counts.pendingSuggestions} pending
+                  {counts.pendingSuggestions} {tx("pending")}
                 </Badge>
               )}
               {counts.conflictAliases > 0 && (
                 <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 gap-1">
                   <AlertTriangle className="h-3 w-3" />
-                  {counts.conflictAliases} conflict{counts.conflictAliases !== 1 ? "s" : ""}
+                  {counts.conflictAliases} {tx("conflict")}{counts.conflictAliases !== 1 ? tx("s") : ""}
                 </Badge>
               )}
               <Badge variant="outline" className="gap-1">
-                {counts.totalAliases} alias{counts.totalAliases !== 1 ? "es" : ""}
+                {counts.totalAliases} {tx("alias")}{counts.totalAliases !== 1 ? tx("es") : ""}
               </Badge>
             </>
           )}
@@ -586,20 +587,18 @@ export default function MasterSkuAdmin() {
             <AlertDialogTrigger asChild>
               <Button className="gap-2 bg-[var(--color-navy)] hover:bg-[var(--color-navy)]/90">
                 <Sparkles className="h-4 w-4" />
-                Run AI Scan
+                {tx("Run AI Scan")}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Run AI Duplicate Scan?</AlertDialogTitle>
+                <AlertDialogTitle>{tx("Run AI Duplicate Scan?")}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This will analyze the entire cabinet catalog for potential duplicate SKU codes
-                  across suppliers. The AI will generate new pending suggestions for your review.
-                  This may take 10–30 seconds and will use LLM credits.
+                  {tx("This will analyze the entire cabinet catalog for potential duplicate SKU codes\n                  across suppliers. The AI will generate new pending suggestions for your review.\n                  This may take 10–30 seconds and will use LLM credits.")}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   onClick={() => triggerScan.mutate()}
                   disabled={triggerScan.isPending}
@@ -607,10 +606,10 @@ export default function MasterSkuAdmin() {
                   {triggerScan.isPending ? (
                     <span className="flex items-center gap-2">
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      Scanning…
+                      {tx("Scanning…")}
                     </span>
                   ) : (
-                    "Run Scan"
+                    tx("Run Scan")
                   )}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -623,7 +622,7 @@ export default function MasterSkuAdmin() {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="suggestions" className="gap-2">
-            Suggestions
+            {tx("Suggestions")}
             {counts?.pendingSuggestions ? (
               <Badge className="ml-1 h-5 min-w-5 px-1.5 text-xs bg-blue-500 text-white">
                 {counts.pendingSuggestions}
@@ -631,14 +630,14 @@ export default function MasterSkuAdmin() {
             ) : null}
           </TabsTrigger>
           <TabsTrigger value="aliases" className="gap-2">
-            Aliases
+            {tx("Aliases")}
             {counts?.conflictAliases ? (
               <Badge className="ml-1 h-5 min-w-5 px-1.5 text-xs bg-red-500 text-white">
                 {counts.conflictAliases}
               </Badge>
             ) : null}
           </TabsTrigger>
-          <TabsTrigger value="rules">Rules</TabsTrigger>
+          <TabsTrigger value="rules">{tx("Rules")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="suggestions" className="mt-6">

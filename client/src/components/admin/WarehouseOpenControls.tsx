@@ -3,6 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type WarehouseOpenRow = {
   id: number | null;
@@ -69,6 +71,7 @@ function warehouseClient(): WarehouseClient {
  * chosen as a freight origin; opening it makes that ZIP selectable again.
  */
 export function WarehouseOpenControls({ distributorId }: { distributorId: number }) {
+  const { tx } = useAdminCopy();
   const api = warehouseClient();
   const utils = api.useUtils();
   const list = api.warehouses.list.useQuery(
@@ -87,26 +90,26 @@ export function WarehouseOpenControls({ distributorId }: { distributorId: number
   if (list.isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="h-4 w-4" /> Loading warehouses…
+        <Spinner className="h-4 w-4" /> {tx("Loading warehouses…")}
       </div>
     );
   }
   if (!list.data?.available) {
     return (
       <p className="text-sm text-amber-800" data-testid="warehouse-open-migration">
-        Warehouse open/closed is not installed yet. Run docs/sql/{list.data?.migration ?? "0287_warehouses_open_closed.tidb.sql"} in the TiDB SQL editor. Until then every warehouse stays open.
+        {tx("Warehouse open/closed is not installed yet. Run docs/sql/")}{list.data?.migration ?? "0287_warehouses_open_closed.tidb.sql"} {tx("in the TiDB SQL editor. Until then every warehouse stays open.")}
       </p>
     );
   }
   const rows = list.data.warehouses;
   return (
     <div className="space-y-2" data-testid="warehouse-open-controls">
-      <p className="text-sm font-medium">Warehouse open / closed</p>
+      <p className="text-sm font-medium">{tx("Warehouse open / closed")}</p>
       <p className="text-xs text-muted-foreground">
-        Close a warehouse to keep it on record without using it as a freight origin. Open it again to make that ZIP selectable. This does not add or remove Shipping Origin ZIPs.
+        {tx("Close a warehouse to keep it on record without using it as a freight origin. Open it again to make that ZIP selectable. This does not add or remove Shipping Origin ZIPs.")}
       </p>
       {rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No warehouses are recorded for this line yet.</p>
+        <p className="text-xs text-muted-foreground">{tx("No warehouses are recorded for this line yet.")}</p>
       ) : (
         <ul className="space-y-2">
           {rows.map((row) => (
@@ -115,14 +118,14 @@ export function WarehouseOpenControls({ distributorId }: { distributorId: number
                 <p className="text-sm font-medium">{row.name} · {row.zip}</p>
                 {row.address ? <p className="truncate text-xs text-muted-foreground">{row.address}</p> : null}
                 <div className="mt-1 flex flex-wrap gap-1">
-                  <Badge variant={row.isOpen ? "secondary" : "outline"}>{row.isOpen ? "Open" : "Closed"}</Badge>
-                  {!row.onOriginList ? <Badge variant="outline">Not a shipping origin</Badge> : null}
+                  <Badge variant={row.isOpen ? "secondary" : "outline"}>{row.isOpen ? tx("Open") : tx("Closed")}</Badge>
+                  {!row.onOriginList ? <Badge variant="outline">{tx("Not a shipping origin")}</Badge> : null}
                 </div>
               </div>
               <Switch
                 checked={row.isOpen}
                 disabled={setOpen.isPending}
-                aria-label={`${row.isOpen ? "Close" : "Open"} ${row.name} ${row.zip}`}
+                aria-label={tx("{0} {1} {2}", { "0": row.isOpen ? "Close" : "Open", "1": row.name, "2": row.zip })}
                 onCheckedChange={(isOpen) => setOpen.mutate({
                   distributorId: row.distributorId,
                   zip: row.zip,

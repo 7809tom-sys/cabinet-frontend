@@ -12,6 +12,8 @@ import {
   readPalletPhoto,
 } from "@/lib/orderPalletPhoto";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export type PalletPhotoUploadInput = {
   base64: string;
@@ -37,6 +39,7 @@ export default function PalletPhotoPrompt({
   onUpload: (photo: PalletPhotoUploadInput) => Promise<{ url: string | null }>;
   uploadUnavailableReason?: string | null;
 }) {
+  const { tx } = useAdminCopy();
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -84,17 +87,16 @@ export default function PalletPhotoPrompt({
       className="rounded-lg border-2 border-primary/40 bg-primary/5 p-4"
       data-testid="pallet-photo-prompt"
       role="region"
-      aria-label="Pallet photo"
+      aria-label={tx("Pallet photo")}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             <Camera className="h-4 w-4 text-primary" />
-            Take a photo of the pallet
+            {tx("Take a photo of the pallet")}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Photograph the finished pallet before it leaves. The photo is attached to this order so
-            anyone can see exactly how it shipped. You can skip this and add it later from the order page.
+            {tx("Photograph the finished pallet before it leaves. The photo is attached to this order so\n            anyone can see exactly how it shipped. You can skip this and add it later from the order page.")}
           </p>
         </div>
         <Button
@@ -102,7 +104,7 @@ export default function PalletPhotoPrompt({
           variant="ghost"
           size="icon"
           className="h-7 w-7 shrink-0 text-muted-foreground"
-          aria-label="Skip the pallet photo"
+          aria-label={tx("Skip the pallet photo")}
           onClick={onSkip}
         >
           <X className="h-3.5 w-3.5" />
@@ -116,7 +118,7 @@ export default function PalletPhotoPrompt({
           accept={PALLET_PHOTO_ACCEPT}
           capture={PALLET_PHOTO_CAPTURE}
           className="sr-only"
-          aria-label="Take a photo of the pallet"
+          aria-label={tx("Take a photo of the pallet")}
           data-testid="pallet-photo-camera-input"
           onChange={(event) => void choose(event.target.files?.[0] ?? null)}
         />
@@ -125,31 +127,31 @@ export default function PalletPhotoPrompt({
           type="file"
           accept={PALLET_PHOTO_ACCEPT}
           className="sr-only"
-          aria-label="Upload a pallet photo"
+          aria-label={tx("Upload a pallet photo")}
           data-testid="pallet-photo-file-input"
           onChange={(event) => void choose(event.target.files?.[0] ?? null)}
         />
         <Button type="button" size="sm" className="gap-1.5" onClick={() => cameraRef.current?.click()}>
           <Camera className="h-4 w-4" />
-          Take photo
+          {tx("Take photo")}
         </Button>
         <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => fileRef.current?.click()}>
           <ImagePlus className="h-4 w-4" />
-          Choose a file
+          {tx("Choose a file")}
         </Button>
         {file && (
           <span className="text-xs text-muted-foreground" data-testid="pallet-photo-selected">
-            {file.name || "Photo"} · {formatBytes(file.size)}
+            {file.name || tx("Photo")} · {formatBytes(file.size)}
           </span>
         )}
       </div>
 
       {previewUrl && (
         <div className="mt-3">
-          <Label className="text-xs text-muted-foreground">Preview</Label>
+          <Label className="text-xs text-muted-foreground">{tx("Preview")}</Label>
           <img
             src={previewUrl}
-            alt="Selected pallet photo"
+            alt={tx("Selected pallet photo")}
             className="mt-1 max-h-56 w-auto rounded-md border object-contain"
             data-testid="pallet-photo-preview"
           />
@@ -166,14 +168,14 @@ export default function PalletPhotoPrompt({
           data-testid="pallet-photo-upload"
         >
           {state.status === "uploading" ? <Spinner className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
-          Attach photo
+          {tx("Attach photo")}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onSkip} data-testid="pallet-photo-skip">
-          Skip for now
+          {tx("Skip for now")}
         </Button>
         {state.status === "done" && (
           <span className="text-xs font-medium text-emerald-700" data-testid="pallet-photo-saved">
-            Photo attached to this order.
+            {tx("Photo attached to this order.")}
           </span>
         )}
       </div>

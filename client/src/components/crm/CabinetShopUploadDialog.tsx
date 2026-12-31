@@ -24,6 +24,8 @@ import {
   type CabinetShopColumnMapping,
   type CabinetShopField,
 } from "@shared/crmCabinetShopImport";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const NONE = "__none__";
 
@@ -43,6 +45,7 @@ const SKIP_LABELS: Record<Preview["skipped"][number]["reason"], string> = {
 };
 
 export function CabinetShopUploadDialog() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState("");
@@ -92,7 +95,7 @@ export function CabinetShopUploadDialog() {
       const result = (await importShops.mutateAsync({ rows, sourceDoc: sourceDoc.trim() || fileName, defaultState: defaultState.trim() || null, dryRun })) as Preview;
       setPreview(result);
       if (!dryRun) {
-        toast.success(`Imported ${result.inserted} cabinet shop${result.inserted === 1 ? "" : "s"}.`);
+        toast.success(tx("Imported {0} cabinet shop{1}.", { "0": result.inserted, "1": result.inserted === 1 ? "" : "s" }));
         await utils.crm.board.invalidate();
       }
     } catch (error) {
@@ -107,29 +110,29 @@ export function CabinetShopUploadDialog() {
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) reset(); }}>
       <DialogTrigger asChild>
         <button type="button" data-testid="crm-cabinet-shops-upload" className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-[#1a2b4a]">
-          <Upload className="h-3.5 w-3.5" /> Upload shops
+          <Upload className="h-3.5 w-3.5" /> {tx("Upload shops")}
         </button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
-        <DialogHeader><DialogTitle>Upload a cabinet shop list</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">CSV or XLSX in the same shape as the library "Cabinet Shops in &lt;State&gt;" sheet. You'll see a preview by state before anything is added. Shops already in the CRM (same name and state, or same website) are skipped.</p>
-        <Input type="file" accept=".csv,.xlsx,.xls,.txt" disabled={reading} onChange={(event) => readFile(event.target.files?.[0])} aria-label="Cabinet shop list file" />
+        <DialogHeader><DialogTitle>{tx("Upload a cabinet shop list")}</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">{tx("CSV or XLSX in the same shape as the library \"Cabinet Shops in <State>\" sheet. You'll see a preview by state before anything is added. Shops already in the CRM (same name and state, or same website) are skipped.")}</p>
+        <Input type="file" accept=".csv,.xlsx,.xls,.txt" disabled={reading} onChange={(event) => readFile(event.target.files?.[0])} aria-label={tx("Cabinet shop list file")} />
         {table && (
           <div className="space-y-3">
-            <div className="text-sm">{fileName}: {table.rows.length.toLocaleString()} rows</div>
+            <div className="text-sm">{fileName}: {table.rows.length.toLocaleString()} {tx("rows")}</div>
             <div className="grid grid-cols-2 gap-2">
-              <div><Label className="text-xs">State for rows without one</Label><Input value={defaultState} onChange={(e) => { setDefaultState(e.target.value); setPreview(null); }} placeholder="e.g. FL" /></div>
-              <div><Label className="text-xs">Source doc (written in each note)</Label><Input value={sourceDoc} onChange={(e) => setSourceDoc(e.target.value)} /></div>
+              <div><Label className="text-xs">{tx("State for rows without one")}</Label><Input value={defaultState} onChange={(e) => { setDefaultState(e.target.value); setPreview(null); }} placeholder={tx("e.g. FL")} /></div>
+              <div><Label className="text-xs">{tx("Source doc (written in each note)")}</Label><Input value={sourceDoc} onChange={(e) => setSourceDoc(e.target.value)} /></div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {CABINET_SHOP_FIELDS.map((field) => (
                 <div key={field}>
                   <Label className="text-xs">{CABINET_SHOP_FIELD_LABELS[field]}</Label>
                   <Select value={mapping[field] != null ? String(mapping[field]) : NONE} onValueChange={(value) => setField(field, value)}>
-                    <SelectTrigger className="h-8" aria-label={`Column for ${CABINET_SHOP_FIELD_LABELS[field]}`}><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8" aria-label={tx("Column for {0}", { "0": CABINET_SHOP_FIELD_LABELS[field] })}><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={NONE}>(not in file)</SelectItem>
-                      {table.headers.map((header, index) => <SelectItem key={index} value={String(index)}>{header || `Column ${index + 1}`}</SelectItem>)}
+                      <SelectItem value={NONE}>{tx("(not in file)")}</SelectItem>
+                      {table.headers.map((header, index) => <SelectItem key={index} value={String(index)}>{header || tx("Column {0}", { "0": index + 1 })}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -139,29 +142,29 @@ export function CabinetShopUploadDialog() {
         )}
         {preview && (
           <div className="space-y-2 rounded-md border p-3 text-sm" data-testid="crm-cabinet-shops-preview">
-            <div className="font-medium">{imported ? `Imported ${preview.inserted} shops.` : `${preview.toImport} new shops to import · ${duplicateCount} duplicates skipped · ${preview.skipped.length} rows skipped`}</div>
+            <div className="font-medium">{imported ? tx("Imported {0} shops.", { "0": preview.inserted }) : tx("{0} new shops to import · {1} duplicates skipped · {2} rows skipped", { "0": preview.toImport, "1": duplicateCount, "2": preview.skipped.length })}</div>
             <table className="w-full text-xs">
-              <thead><tr className="text-left"><th>State</th><th>New</th><th>Duplicates skipped</th></tr></thead>
+              <thead><tr className="text-left"><th>{tx("State")}</th><th>{tx("New")}</th><th>{tx("Duplicates skipped")}</th></tr></thead>
               <tbody>{preview.byState.map((s) => <tr key={s.state}><td>{s.state}</td><td>{s.toImport}</td><td>{s.duplicates}</td></tr>)}</tbody>
             </table>
             {duplicateCount > 0 && (
-              <details><summary className="cursor-pointer text-xs">Duplicates ({duplicateCount})</summary>
-                <ul className="text-xs">{preview.duplicates.slice(0, 50).map((d) => <li key={d.row}>Row {d.row}: {d.name} ({d.state}) — {d.where === "in_crm" ? "already in CRM" : "repeated in file"} by {d.match === "website" ? "website" : "name + state"}</li>)}</ul>
+              <details><summary className="cursor-pointer text-xs">{tx("Duplicates (")}{duplicateCount})</summary>
+                <ul className="text-xs">{preview.duplicates.slice(0, 50).map((d) => <li key={d.row}>{tx("Row")} {d.row}: {d.name} ({d.state}) — {d.where === "in_crm" ? tx("already in CRM") : tx("repeated in file")} {tx("by")} {d.match === "website" ? tx("website") : tx("name + state")}</li>)}</ul>
               </details>
             )}
             {preview.skipped.length > 0 && (
-              <details><summary className="cursor-pointer text-xs">Skipped rows ({preview.skipped.length})</summary>
-                <ul className="text-xs">{preview.skipped.slice(0, 50).map((s) => <li key={s.row}>Row {s.row}: {s.name || "(blank)"} — {SKIP_LABELS[s.reason]}</li>)}</ul>
+              <details><summary className="cursor-pointer text-xs">{tx("Skipped rows (")}{preview.skipped.length})</summary>
+                <ul className="text-xs">{preview.skipped.slice(0, 50).map((s) => <li key={s.row}>{tx("Row")} {s.row}: {s.name || tx("(blank)")} — {SKIP_LABELS[s.reason]}</li>)}</ul>
               </details>
             )}
           </div>
         )}
         <DialogFooter>
           {!imported && (
-            <Button variant="outline" disabled={!rows.length || mapping.name == null || importShops.isPending} onClick={() => run(true)}>Preview</Button>
+            <Button variant="outline" disabled={!rows.length || mapping.name == null || importShops.isPending} onClick={() => run(true)}>{tx("Preview")}</Button>
           )}
           {preview?.dryRun && preview.toImport > 0 && (
-            <Button disabled={importShops.isPending} onClick={() => run(false)}>Import {preview.toImport} shops</Button>
+            <Button disabled={importShops.isPending} onClick={() => run(false)}>{tx("Import")} {preview.toImport} {tx("shops")}</Button>
           )}
         </DialogFooter>
       </DialogContent>

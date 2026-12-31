@@ -7,8 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Download, Database, FileSpreadsheet } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 export default function FullDatabaseExport() {
+  const { tx } = useAdminCopy();
   const [category, setCategory] = useState<string>("");
   const [distributorId, setDistributorId] = useState<number | null>(null);
   const [styleId, setStyleId] = useState<number | null>(null);
@@ -41,7 +44,7 @@ export default function FullDatabaseExport() {
       .fetch(input)
       .then(({ xlsx, filename, counts }: { xlsx: string; filename: string; counts: Record<string, number> }) => {
         if (!xlsx) {
-          toast.error("No data to export");
+          toast.error(tx("No data to export"));
           return;
         }
         const byteChars = atob(xlsx);
@@ -59,7 +62,7 @@ export default function FullDatabaseExport() {
         const summary = Object.entries(counts)
           .map(([k, v]) => `${v} ${k}`)
           .join(", ");
-        toast.success(`Export complete: ${summary}`);
+        toast.success(tx("Export complete: {0}", { "0": summary }));
       })
       .catch((e: any) => toast.error(e?.message ?? "Export failed"))
       .finally(() => setDownloading(false));
@@ -78,30 +81,28 @@ export default function FullDatabaseExport() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Database className="h-5 w-5" />
-          Full Database Export
+          {tx("Full Database Export")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground max-w-xl">
-          Download a complete Excel backup of all product data — cabinets, SKUs with pricing,
-          door styles, and distributors. Use the filters below to narrow the export, or leave
-          them empty to download everything.
+          {tx("Download a complete Excel backup of all product data — cabinets, SKUs with pricing,\n          door styles, and distributors. Use the filters below to narrow the export, or leave\n          them empty to download everything.")}
         </p>
 
         {/* Filters */}
         <div className="flex flex-wrap items-end gap-3">
           {/* Category */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Category</label>
+            <label className="text-xs font-medium text-muted-foreground">{tx("Category")}</label>
             <Select
               value={category || "all"}
               onValueChange={(v) => setCategory(v === "all" ? "" : v)}
             >
               <SelectTrigger className="w-40">
-                <SelectValue placeholder="All categories" />
+                <SelectValue placeholder={tx("All categories")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All categories</SelectItem>
+                <SelectItem value="all">{tx("All categories")}</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c} value={c}>{c}</SelectItem>
                 ))}
@@ -111,7 +112,7 @@ export default function FullDatabaseExport() {
 
           {/* Distributor */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Distributor</label>
+            <label className="text-xs font-medium text-muted-foreground">{tx("Distributor")}</label>
             <Select
               value={distributorId != null ? String(distributorId) : "all"}
               onValueChange={(v) => {
@@ -121,10 +122,10 @@ export default function FullDatabaseExport() {
               }}
             >
               <SelectTrigger className="w-52">
-                <SelectValue placeholder="All distributors" />
+                <SelectValue placeholder={tx("All distributors")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All distributors</SelectItem>
+                <SelectItem value="all">{tx("All distributors")}</SelectItem>
                 {distList.map((d: any) => (
                   <SelectItem key={d.id} value={String(d.id)}>
                     {d.brandName || d.name}
@@ -136,16 +137,16 @@ export default function FullDatabaseExport() {
 
           {/* Door Style */}
           <div className="space-y-1">
-            <label className="text-xs font-medium text-muted-foreground">Door Style</label>
+            <label className="text-xs font-medium text-muted-foreground">{tx("Door Style")}</label>
             <Select
               value={styleId != null ? String(styleId) : "all"}
               onValueChange={(v) => setStyleId(v === "all" ? null : Number(v))}
             >
               <SelectTrigger className="w-52">
-                <SelectValue placeholder="All styles" />
+                <SelectValue placeholder={tx("All styles")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All styles</SelectItem>
+                <SelectItem value="all">{tx("All styles")}</SelectItem>
                 {filteredStyles.map((s: any) => (
                   <SelectItem key={s.id} value={String(s.id)}>
                     {s.ourName}
@@ -164,25 +165,24 @@ export default function FullDatabaseExport() {
             className="gap-2 bg-[var(--color-navy)] text-white hover:bg-[var(--color-navy)]/90"
           >
             {downloading ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
-            {downloading ? "Exporting…" : "Download Export"}
+            {downloading ? tx("Exporting…") : tx("Download Export")}
           </Button>
 
           {hasFilters && (
             <Button variant="ghost" size="sm" onClick={clearFilters}>
-              Clear filters
+              {tx("Clear filters")}
             </Button>
           )}
 
           {hasFilters && (
             <Badge variant="secondary" className="text-xs">
-              Filtered
+              {tx("Filtered")}
             </Badge>
           )}
         </div>
 
         <p className="text-xs text-muted-foreground">
-          The export includes 4 sheets: Cabinets, Distributor SKUs (with all pricing columns),
-          Door Styles, and Distributors. All IDs are included so data can be re-imported.
+          {tx("The export includes 4 sheets: Cabinets, Distributor SKUs (with all pricing columns),\n          Door Styles, and Distributors. All IDs are included so data can be re-imported.")}
         </p>
       </CardContent>
     </Card>

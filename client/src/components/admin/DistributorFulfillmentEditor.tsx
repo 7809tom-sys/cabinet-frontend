@@ -18,6 +18,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Truck, Mail, MapPin } from "lucide-react";
 import { WarehouseOpenControls } from "./WarehouseOpenControls";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type FulfillmentMode = "email" | "netsuite_email" | "netsuite_api";
 type ShippingRuleMode = "live" | "fixed" | "threshold";
@@ -57,6 +59,7 @@ const MODE_HELP: Record<FulfillmentMode, string> = {
  *    ZIP is within the radius of the pickup/warehouse ZIP.
  */
 export default function DistributorFulfillmentEditor({ glassOnly = false }: { glassOnly?: boolean }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: dists, isLoading } = trpc.distributorAdmin.adminList.useQuery();
 
@@ -113,7 +116,7 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
   const ccValid = ccEmails.split(/[,;]+/).map((value) => value.trim()).filter(Boolean).every((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
   const save = trpc.distributorAdmin.updateFulfillment.useMutation({
     onSuccess: () => {
-      toast.success("Fulfillment settings saved.");
+      toast.success(tx("Fulfillment settings saved."));
       utils.distributorAdmin.adminList.invalidate();
     },
     onError: (e) => toast.error(e.message || "Could not save settings"),
@@ -134,33 +137,33 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
     <Card data-testid={glassOnly ? "glass-policy-admin" : "distributor-fulfillment-admin"}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Truck className="h-5 w-5" /> {glassOnly ? "Distributor glass policy audit" : "Distributor fulfillment & pickup"}
+          <Truck className="h-5 w-5" /> {glassOnly ? tx("Distributor glass policy audit") : tx("Distributor fulfillment & pickup")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground max-w-2xl">
           {glassOnly
-            ? "Choose a distributor once to confirm whether its PG, GD, and terminal-G cabinets include glass or require a separate glass purchase. The audit below updates automatically for the whole distributor."
-            : "Set where confirmed orders are emailed for each supply line, whether a NetSuite-ready CSV is used, and whether local pickup is offered near the warehouse."}
+            ? tx("Choose a distributor once to confirm whether its PG, GD, and terminal-G cabinets include glass or require a separate glass purchase. The audit below updates automatically for the whole distributor.")
+            : tx("Set where confirmed orders are emailed for each supply line, whether a NetSuite-ready CSV is used, and whether local pickup is offered near the warehouse.")}
         </p>
 
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner className="h-4 w-4" /> Loading lines…
+            <Spinner className="h-4 w-4" /> {tx("Loading lines…")}
           </div>
         ) : (
           <>
             <div className="space-y-1.5 max-w-sm">
-              <Label>Cabinet line</Label>
+              <Label>{tx("Cabinet line")}</Label>
               <Select value={selectedId} onValueChange={setSelectedId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a line…" />
+                  <SelectValue placeholder={tx("Select a line…")} />
                 </SelectTrigger>
                 <SelectContent>
                   {dists?.map((d) => (
                     <SelectItem key={d.id} value={String(d.id)}>
                       {d.code} — {d.brandName || d.name}
-                      {d.orderEmail ? "" : "  (no order email)"}
+                      {d.orderEmail ? "" : tx("  (no order email)")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -173,57 +176,57 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                 {/* Order routing */}
                 <div className="rounded-lg border p-4 space-y-4">
                   <p className="text-sm font-medium flex items-center gap-2">
-                    <Mail className="h-4 w-4" /> Order routing
+                    <Mail className="h-4 w-4" /> {tx("Order routing")}
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>Order-intake email</Label>
+                      <Label>{tx("Order-intake email")}</Label>
                       <Input
                         type="email"
                         value={orderEmail}
                         onChange={(e) => setOrderEmail(e.target.value)}
-                        placeholder="orders@distributor.com"
+                        placeholder={tx("orders@distributor.com")}
                         maxLength={320}
                       />
-                      {!emailValid && <p className="text-xs text-destructive">Enter a valid order email.</p>}
+                      {!emailValid && <p className="text-xs text-destructive">{tx("Enter a valid order email.")}</p>}
                     </div>
                     <div className="space-y-1.5">
-                      <Label>CC emails (comma-separated)</Label>
+                      <Label>{tx("CC emails (comma-separated)")}</Label>
                       <Input
                         value={ccEmails}
                         onChange={(e) => setCcEmails(e.target.value)}
-                        placeholder="affiliate@x.com, sales@y.com"
+                        placeholder={tx("affiliate@x.com, sales@y.com")}
                         maxLength={1024}
                       />
                     </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>Delivery method</Label>
+                      <Label>{tx("Delivery method")}</Label>
                       <Select value={mode} onValueChange={(v) => setMode(v as FulfillmentMode)}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="email">Email (PO + CSV)</SelectItem>
-                          <SelectItem value="netsuite_email">NetSuite CSV import (email)</SelectItem>
-                          <SelectItem value="netsuite_api">NetSuite API (opt-in, coming soon)</SelectItem>
+                          <SelectItem value="email">{tx("Email (PO + CSV)")}</SelectItem>
+                          <SelectItem value="netsuite_email">{tx("NetSuite CSV import (email)")}</SelectItem>
+                          <SelectItem value="netsuite_api">{tx("NetSuite API (opt-in, coming soon)")}</SelectItem>
                         </SelectContent>
                       </Select>
                       <p className="text-xs text-muted-foreground">{MODE_HELP[mode]}</p>
                     </div>
                     {(mode === "netsuite_email" || mode === "netsuite_api") && (
                       <div className="space-y-1.5">
-                        <Label>NetSuite account ID (optional)</Label>
+                        <Label>{tx("NetSuite account ID (optional)")}</Label>
                         <Input
                           value={netsuiteAccountId}
                           onChange={(e) => setNetsuiteAccountId(e.target.value)}
-                          placeholder="e.g. 1234567"
+                          placeholder={tx("e.g. 1234567")}
                           maxLength={64}
                         />
                         {mode === "netsuite_api" && (
                           <p className="text-xs text-amber-600 dark:text-amber-400">
-                            Direct API push is not active yet — orders still send by email with the CSV attached.
+                            {tx("Direct API push is not active yet — orders still send by email with the CSV attached.")}
                           </p>
                         )}
                       </div>
@@ -236,60 +239,60 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                   <div className="flex items-start gap-2">
                     <Truck className="mt-0.5 h-4 w-4" />
                     <div>
-                      <p className="text-sm font-medium">Distributor warehouse & shipping rule</p>
-                      <p className="text-xs text-muted-foreground">This overlay controls fulfillment origin and the freight policy shown in cart and on the invoice. Catalog identity, images, dimensions, and prices remain master-controlled.</p>
+                      <p className="text-sm font-medium">{tx("Distributor warehouse & shipping rule")}</p>
+                      <p className="text-xs text-muted-foreground">{tx("This overlay controls fulfillment origin and the freight policy shown in cart and on the invoice. Catalog identity, images, dimensions, and prices remain master-controlled.")}</p>
                     </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>Warehouse name</Label>
-                      <Input value={warehouseName} onChange={(event) => setWarehouseName(event.target.value)} placeholder="Dallas distribution center" maxLength={128} />
+                      <Label>{tx("Warehouse name")}</Label>
+                      <Input value={warehouseName} onChange={(event) => setWarehouseName(event.target.value)} placeholder={tx("Dallas distribution center")} maxLength={128} />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Warehouse ZIPs <span className="text-destructive">*</span></Label>
+                      <Label>{tx("Warehouse ZIPs")} <span className="text-destructive">*</span></Label>
                       <Input value={warehouseZips} onChange={(event) => setWarehouseZips(event.target.value)} placeholder="75001, 30301" />
-                      <p className="text-xs text-muted-foreground">One or more five-digit origins, separated by commas. The nearest origin is used.</p>
+                      <p className="text-xs text-muted-foreground">{tx("One or more five-digit origins, separated by commas. The nearest origin is used.")}</p>
                     </div>
                     <div className="space-y-1.5 sm:col-span-2">
-                      <Label>Warehouse address or service region</Label>
-                      <Input value={warehouseAddress} onChange={(event) => setWarehouseAddress(event.target.value)} placeholder="123 Warehouse Rd, Dallas, TX 75001" maxLength={512} />
+                      <Label>{tx("Warehouse address or service region")}</Label>
+                      <Input value={warehouseAddress} onChange={(event) => setWarehouseAddress(event.target.value)} placeholder={tx("123 Warehouse Rd, Dallas, TX 75001")} maxLength={512} />
                     </div>
                   </div>
                   <WarehouseOpenControls distributorId={Number(selectedId)} />
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div className="space-y-1.5">
-                      <Label>Shipping rule</Label>
+                      <Label>{tx("Shipping rule")}</Label>
                       <Select value={shippingRuleMode} onValueChange={(value) => setShippingRuleMode(value as ShippingRuleMode)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="live">Live carrier quote</SelectItem>
-                          <SelectItem value="fixed">Fixed freight by ZIP / all locations</SelectItem>
-                          <SelectItem value="threshold">Fixed freight with free-freight threshold</SelectItem>
+                          <SelectItem value="live">{tx("Live carrier quote")}</SelectItem>
+                          <SelectItem value="fixed">{tx("Fixed freight by ZIP / all locations")}</SelectItem>
+                          <SelectItem value="threshold">{tx("Fixed freight with free-freight threshold")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     {shippingRuleMode !== "live" && <div className="space-y-1.5">
-                      <Label>Default freight ($)</Label>
+                      <Label>{tx("Default freight ($)")}</Label>
                       <Input type="number" min="0" step="0.01" value={flatFreightDollars} onChange={(event) => setFlatFreightDollars(event.target.value)} placeholder="299.00" />
                     </div>}
                     {shippingRuleMode === "threshold" && <div className="space-y-1.5">
-                      <Label>Free freight at order total ($)</Label>
+                      <Label>{tx("Free freight at order total ($)")}</Label>
                       <Input type="number" min="0" step="0.01" value={freeFreightThresholdDollars} onChange={(event) => setFreeFreightThresholdDollars(event.target.value)} placeholder="5000.00" />
                     </div>}
                   </div>
                   {shippingRuleMode !== "live" && <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>ZIP / zone overrides</Label>
+                      <Label>{tx("ZIP / zone overrides")}</Label>
                       <Textarea value={zipRateLinesDraft} onChange={(event) => setZipRateLinesDraft(event.target.value)} placeholder={"750 = 199.00\n90210 = 249.00"} className="min-h-24 font-mono text-sm" />
-                      <p className="text-xs text-muted-foreground">Optional. Use a 3–5 digit ZIP prefix and freight dollars. The most specific match wins.</p>
+                      <p className="text-xs text-muted-foreground">{tx("Optional. Use a 3–5 digit ZIP prefix and freight dollars. The most specific match wins.")}</p>
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Exceptions / customer message</Label>
-                      <Textarea value={shippingExceptions} onChange={(event) => setShippingExceptions(event.target.value)} placeholder="Remote areas, liftgate, appointment delivery, or surcharge policy." className="min-h-24" maxLength={2000} />
+                      <Label>{tx("Exceptions / customer message")}</Label>
+                      <Textarea value={shippingExceptions} onChange={(event) => setShippingExceptions(event.target.value)} placeholder={tx("Remote areas, liftgate, appointment delivery, or surcharge policy.")} className="min-h-24" maxLength={2000} />
                     </div>
                   </div>}
-                  {!warehouseZipsValid && <p className="text-xs text-destructive">Enter at least one five-digit warehouse ZIP.</p>}
-                  {!shippingRuleValid && <p className="text-xs text-destructive">A fixed or threshold rule needs a default freight amount or a valid ZIP override.</p>}
+                  {!warehouseZipsValid && <p className="text-xs text-destructive">{tx("Enter at least one five-digit warehouse ZIP.")}</p>}
+                  {!shippingRuleValid && <p className="text-xs text-destructive">{tx("A fixed or threshold rule needs a default freight amount or a valid ZIP override.")}</p>}
                 </div>
                 </>}
 
@@ -297,63 +300,63 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                 <div className="rounded-lg border p-4 space-y-3">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <p className="text-sm font-medium">Glass policy</p>
+                      <p className="text-sm font-medium">{tx("Glass policy")}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Applies to every glass nomenclature in this line: codes ending in PG, GD, or G, including glass stackers. This distributor overlay never changes the master cabinet identity, dimensions, or image.
+                        {tx("Applies to every glass nomenclature in this line: codes ending in PG, GD, or G, including glass stackers. This distributor overlay never changes the master cabinet identity, dimensions, or image.")}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="text-xs font-medium text-muted-foreground">
-                        {glassIncluded ? "Glass included" : "Glass purchased separately"}
+                        {glassIncluded ? tx("Glass included") : tx("Glass purchased separately")}
                       </span>
                       <Switch
                         checked={glassIncluded}
                         onCheckedChange={setGlassIncluded}
-                        aria-label="Glass included in glass cabinet pricing"
+                        aria-label={tx("Glass included in glass cabinet pricing")}
                       />
                     </div>
                   </div>
                   <p className={glassIncluded ? "text-xs text-emerald-700 dark:text-emerald-300" : "text-xs text-amber-700 dark:text-amber-300"}>
                     {glassIncluded
-                      ? "The listed cabinet or door price includes the glass insert."
-                      : "The listed cabinet or door price does not include the glass insert; the Designer and cart will flag it for separate purchase."}
+                      ? tx("The listed cabinet or door price includes the glass insert.")
+                      : tx("The listed cabinet or door price does not include the glass insert; the Designer and cart will flag it for separate purchase.")}
                   </p>
                   <div className="rounded-md bg-muted/45 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-semibold">Automatic glass-nomenclature audit</p>
-                        <p className="text-[11px] text-muted-foreground">All PG, GD, and terminal-G cabinets from this distributor. The policy above applies to every row automatically.</p>
+                        <p className="text-xs font-semibold">{tx("Automatic glass-nomenclature audit")}</p>
+                        <p className="text-[11px] text-muted-foreground">{tx("All PG, GD, and terminal-G cabinets from this distributor. The policy above applies to every row automatically.")}</p>
                       </div>
                       {!glassCatalogLoading && <div className="flex gap-1.5 text-[10px]">
                         <Badge variant="outline" className="border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300">
-                          {glassCatalog?.filter((item) => item.offered).length ?? 0} offered
+                          {glassCatalog?.filter((item) => item.offered).length ?? 0} {tx("offered")}
                         </Badge>
                         <Badge variant="outline" className="border-muted-foreground/30 text-muted-foreground">
-                          {glassCatalog?.filter((item) => !item.offered).length ?? 0} not offered
+                          {glassCatalog?.filter((item) => !item.offered).length ?? 0} {tx("not offered")}
                         </Badge>
                       </div>}
                     </div>
                     {glassCatalogLoading ? (
-                      <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Spinner className="h-3.5 w-3.5" /> Auditing glass nomenclature…</div>
+                      <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Spinner className="h-3.5 w-3.5" /> {tx("Auditing glass nomenclature…")}</div>
                     ) : glassCatalog && glassCatalog.length > 0 ? (
                       <div className="mt-3 max-h-56 overflow-auto rounded border bg-background">
                         <table className="w-full text-left text-[11px]">
                           <thead className="sticky top-0 bg-muted text-[10px] uppercase tracking-wide text-muted-foreground">
-                            <tr><th className="px-2 py-1.5">Code</th><th className="px-2 py-1.5">Glass cabinet status</th><th className="px-2 py-1.5">Glass policy</th></tr>
+                            <tr><th className="px-2 py-1.5">{tx("Code")}</th><th className="px-2 py-1.5">{tx("Glass cabinet status")}</th><th className="px-2 py-1.5">{tx("Glass policy")}</th></tr>
                           </thead>
                           <tbody>
                             {glassCatalog.map((item) => (
                               <tr key={item.cabinetId} className="border-t">
                                 <td className="px-2 py-1.5"><div className="font-mono font-medium">{item.masterCode}</div><div className="max-w-64 truncate text-muted-foreground">{item.description}</div></td>
-                                <td className="px-2 py-1.5"><Badge variant="outline" className={item.offered ? "border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300" : "border-muted-foreground/30 text-muted-foreground"}>{item.offered ? "Offered" : "Not offered"}</Badge></td>
-                                <td className="px-2 py-1.5 text-muted-foreground">{glassIncluded ? "Included" : "Separate purchase"}</td>
+                                <td className="px-2 py-1.5"><Badge variant="outline" className={item.offered ? "border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-300" : "border-muted-foreground/30 text-muted-foreground"}>{item.offered ? tx("Offered") : tx("Not offered")}</Badge></td>
+                                <td className="px-2 py-1.5 text-muted-foreground">{glassIncluded ? tx("Included") : tx("Separate purchase")}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
                     ) : (
-                      <p className="mt-3 text-xs text-muted-foreground">No PG, GD, or terminal-G cabinet rows are currently linked to this distributor.</p>
+                      <p className="mt-3 text-xs text-muted-foreground">{tx("No PG, GD, or terminal-G cabinet rows are currently linked to this distributor.")}</p>
                     )}
                   </div>
                 </div>
@@ -363,11 +366,11 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                 <div className="rounded-lg border p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium flex items-center gap-2">
-                      <MapPin className="h-4 w-4" /> Local pickup
+                      <MapPin className="h-4 w-4" /> {tx("Local pickup")}
                     </p>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted-foreground">
-                        {pickupEnabled ? "Enabled" : "Disabled"}
+                        {pickupEnabled ? tx("Enabled") : tx("Disabled")}
                       </span>
                       <Switch checked={pickupEnabled} onCheckedChange={setPickupEnabled} />
                     </div>
@@ -375,25 +378,25 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                   {pickupEnabled && (
                     <div className="grid gap-4 sm:grid-cols-3">
                       <div className="space-y-1.5">
-                        <Label>Pickup ZIP</Label>
+                        <Label>{tx("Pickup ZIP")}</Label>
                         <Input
                           value={pickupZip}
                           onChange={(e) => setPickupZip(e.target.value)}
-                          placeholder="Defaults to warehouse ZIP"
+                          placeholder={tx("Defaults to warehouse ZIP")}
                           maxLength={16}
                         />
                       </div>
                       <div className="space-y-1.5 sm:col-span-2">
-                        <Label>Pickup address</Label>
+                        <Label>{tx("Pickup address")}</Label>
                         <Input
                           value={pickupAddress}
                           onChange={(e) => setPickupAddress(e.target.value)}
-                          placeholder="123 Warehouse Rd, City, ST"
+                          placeholder={tx("123 Warehouse Rd, City, ST")}
                           maxLength={512}
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label>Radius (miles)</Label>
+                        <Label>{tx("Radius (miles)")}</Label>
                         <Input
                           type="number"
                           min={1}
@@ -402,7 +405,7 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                           onChange={(e) => setPickupRadiusMiles(e.target.value)}
                         />
                         {!radiusValid && (
-                          <p className="text-xs text-destructive">Enter 1–1000 miles.</p>
+                          <p className="text-xs text-destructive">{tx("Enter 1–1000 miles.")}</p>
                         )}
                       </div>
                     </div>
@@ -440,14 +443,14 @@ export default function DistributorFulfillmentEditor({ glassOnly = false }: { gl
                     }
                   >
                     {save.isPending && <Spinner className="mr-2 h-4 w-4" />}
-                    {glassOnly ? "Save glass policy" : "Save settings"}
+                    {glassOnly ? tx("Save glass policy") : tx("Save settings")}
                   </Button>
                   {glassOnly && (
-                    <p className="text-xs text-muted-foreground">One saved setting applies to every audited glass cabinet for this distributor.</p>
+                    <p className="text-xs text-muted-foreground">{tx("One saved setting applies to every audited glass cabinet for this distributor.")}</p>
                   )}
                   {!glassOnly && selected && !selected.orderEmail && !orderEmail.trim() && (
                     <Badge variant="outline" className="text-amber-600 dark:text-amber-400">
-                      No order email — automatic distributor email will be marked “No email set”
+                      {tx("No order email — automatic distributor email will be marked “No email set”")}
                     </Badge>
                   )}
                 </div>

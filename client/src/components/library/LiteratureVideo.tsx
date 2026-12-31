@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { literatureOpenMessage } from "@/lib/literatureVideo";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 /** One automatic refresh, then a second if that link also fails to play. */
 const REFRESH_LIMIT = 2;
@@ -22,6 +24,7 @@ export function LiteratureVideo({
   title: string;
   onRefresh: () => Promise<string>;
 }) {
+  const { tx } = useAdminCopy();
   const [url, setUrl] = useState(src);
   const [failure, setFailure] = useState<string | null>(null);
   const urlRef = useRef(src);
@@ -108,7 +111,7 @@ export function LiteratureVideo({
               void recover();
             }}
           >
-            Try again
+            {tx("Try again")}
           </Button>
         </div>
       ) : null}

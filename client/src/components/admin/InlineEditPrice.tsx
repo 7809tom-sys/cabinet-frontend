@@ -17,6 +17,8 @@ import { useState, useRef, useEffect } from "react";
 import { Pencil, Check, X, Loader2 } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 interface InlineEditPriceProps {
   /** Current price value (dollars, e.g. 299.99) */
@@ -41,6 +43,7 @@ export function InlineEditPrice({
   min = 0,
   max,
 }: InlineEditPriceProps) {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [editing, setEditing] = useState(false);
@@ -124,7 +127,7 @@ export function InlineEditPrice({
           <button
             onClick={() => { setDraft(String(value)); setEditing(true); }}
             className="opacity-0 group-hover:opacity-100 transition-opacity z-50 rounded bg-blue-600 p-0.5 text-white shadow-md hover:bg-blue-700 shrink-0 ml-0.5"
-            title={label ? `Edit ${label}` : "Edit price"}
+            title={label ? tx("Edit {0}", { "0": label }) : tx("Edit price")}
           >
             <Pencil size={10} />
           </button>

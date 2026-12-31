@@ -122,6 +122,8 @@ import {
   whiteLabelMatchNote,
   type DoorStyleSearchMatch,
 } from "./doorStyleNameSearch";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const MAX_SCENES_PER_STYLE = 6;
 
@@ -218,6 +220,7 @@ function CatalogPreviewModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 100;
@@ -243,7 +246,7 @@ function CatalogPreviewModal({
         <DialogHeader className="px-6 pt-5 pb-3 border-b border-border shrink-0">
           <DialogTitle className="flex items-center gap-2 text-base">
             <Package className="h-4 w-4 text-primary" />
-            Catalog Preview — {style.ourName}
+            {tx("Catalog Preview —")} {style.ourName}
           </DialogTitle>
           <div className="flex items-center gap-3 mt-2 flex-wrap">
             {(style.supplierBrandName || style.supplierName) && (
@@ -258,7 +261,7 @@ function CatalogPreviewModal({
               </span>
             )}
             <Badge variant="outline" className="text-xs">
-              {total.toLocaleString()} SKUs
+              {total.toLocaleString()} {tx("SKUs")}
             </Badge>
             {style.doorStyle && (
               <Badge variant="secondary" className="text-xs">{style.doorStyle}</Badge>
@@ -270,15 +273,15 @@ function CatalogPreviewModal({
           {(style.boxConstruction || style.doorPanelType || style.drawerConstruction || style.hardware || style.profileNotes) && (
             <div className="mt-2 rounded-md border border-[#d8c7a1] bg-[#fffaf0] px-3 py-2 text-[11px] leading-snug text-[#49381a]" data-testid="admin-catalog-style-specifications">
               <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="font-semibold uppercase tracking-wide">Automatic manufacturer specifications</span>
-                <span className="text-[10px] text-[#806a42]">Stored on this finish record</span>
+                <span className="font-semibold uppercase tracking-wide">{tx("Automatic manufacturer specifications")}</span>
+                <span className="text-[10px] text-[#806a42]">{tx("Stored on this finish record")}</span>
               </div>
               <div className="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
-                {style.boxConstruction && <span><b>Box:</b> {style.boxConstruction}</span>}
-                {style.doorPanelType && <span><b>Front:</b> {style.doorPanelType}</span>}
-                {style.drawerConstruction && <span><b>Drawers:</b> {style.drawerConstruction}</span>}
-                {style.hardware && <span><b>Hardware:</b> {style.hardware}</span>}
-                {style.overlayType && <span><b>Overlay:</b> {style.overlayType}</span>}
+                {style.boxConstruction && <span><b>{tx("Box:")}</b> {style.boxConstruction}</span>}
+                {style.doorPanelType && <span><b>{tx("Front:")}</b> {style.doorPanelType}</span>}
+                {style.drawerConstruction && <span><b>{tx("Drawers:")}</b> {style.drawerConstruction}</span>}
+                {style.hardware && <span><b>{tx("Hardware:")}</b> {style.hardware}</span>}
+                {style.overlayType && <span><b>{tx("Overlay:")}</b> {style.overlayType}</span>}
               </div>
               {style.profileNotes && <p className="mt-1 text-[#806a42]">{style.profileNotes}</p>}
             </div>
@@ -286,7 +289,7 @@ function CatalogPreviewModal({
           <div className="relative mt-2">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              placeholder="Filter by code or description…"
+              placeholder={tx("Filter by code or description…")}
               className="pl-8 h-8 text-sm"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
@@ -297,26 +300,26 @@ function CatalogPreviewModal({
         <div className="flex-1 overflow-auto min-h-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-16 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading…
+              <Loader2 className="h-5 w-5 animate-spin mr-2" /> {tx("Loading…")}
             </div>
           ) : rows.length === 0 ? (
             <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
-              No SKUs found{search ? " matching your search" : ""}.
+              {tx("No SKUs found")}{search ? tx(" matching your search") : ""}.
             </div>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="text-xs">
-                  <TableHead className="w-28 sticky left-0 bg-background">Code</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="w-20 text-right">Size</TableHead>
-                  <TableHead className="w-24 text-right text-amber-700 font-semibold">Your Cost</TableHead>
-                  <TableHead className="w-24 text-right">List</TableHead>
-                  <TableHead className="w-24 text-right">Wholesale</TableHead>
-	                  <TableHead className="w-24 text-right">Contractor</TableHead>
-	                  <TableHead className="w-24 text-right">Homeowner</TableHead>
-	                  <TableHead className="w-16 text-center">Avail</TableHead>
-	                  <TableHead className="w-48">Designer</TableHead>
+                  <TableHead className="w-28 sticky left-0 bg-background">{tx("Code")}</TableHead>
+                  <TableHead>{tx("Description")}</TableHead>
+                  <TableHead className="w-20 text-right">{tx("Size")}</TableHead>
+                  <TableHead className="w-24 text-right text-amber-700 font-semibold">{tx("Your Cost")}</TableHead>
+                  <TableHead className="w-24 text-right">{tx("List")}</TableHead>
+                  <TableHead className="w-24 text-right">{tx("Wholesale")}</TableHead>
+	                  <TableHead className="w-24 text-right">{tx("Contractor")}</TableHead>
+	                  <TableHead className="w-24 text-right">{tx("Homeowner")}</TableHead>
+	                  <TableHead className="w-16 text-center">{tx("Avail")}</TableHead>
+	                  <TableHead className="w-48">{tx("Designer")}</TableHead>
 	                </TableRow>
               </TableHeader>
               <TableBody>
@@ -341,9 +344,9 @@ function CatalogPreviewModal({
 	                    </TableCell>
 	                    <TableCell>
 	                      {row.isCompliant ? (
-	                        <span className="font-medium text-emerald-700">Designer ready</span>
+	                        <span className="font-medium text-emerald-700">{tx("Designer ready")}</span>
 	                      ) : (
-	                        <span className="font-medium text-red-800">Not Designer-compliant: {row.reason ?? "readiness could not be verified"}</span>
+	                        <span className="font-medium text-red-800">{tx("Not Designer-compliant:")} {row.reason ?? tx("readiness could not be verified")}</span>
 	                      )}
 	                    </TableCell>
 	                  </TableRow>
@@ -355,16 +358,16 @@ function CatalogPreviewModal({
 
         {totalPages > 1 && (
           <div className="flex items-center justify-between px-6 py-3 border-t border-border shrink-0 text-xs text-muted-foreground">
-            <span>Page {page} of {totalPages} ({total.toLocaleString()} total)</span>
+            <span>{tx("Page")} {page} {tx("of")} {totalPages} ({total.toLocaleString()} {tx("total)")}</span>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Prev</Button>
-              <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>Next</Button>
+              <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>{tx("Prev")}</Button>
+              <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>{tx("Next")}</Button>
             </div>
           </div>
         )}
 
         <div className="px-6 py-3 border-t border-border shrink-0 flex justify-end">
-          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button variant="outline" onClick={onClose}>{tx("Close")}</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -406,18 +409,19 @@ function originZipList(style: Pick<AdminStyle, "warehouseZip" | "warehouseZips" 
 }
 
 function SourceAttribution({ style }: { style: AdminStyle }) {
+  const { tx } = useAdminCopy();
   const source = style.supplierBrandName?.trim() || style.supplierName?.trim() || null;
   const supplierStyle = style.distributorName?.trim() || null;
 
   return (
     <span
       className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] font-medium text-amber-800"
-      title="Verified distributor attribution. It is visible only to authorized staff and is never shown to public shoppers."
+      title={tx("Verified distributor attribution. It is visible only to authorized staff and is never shown to public shoppers.")}
     >
       <Building2 className="h-2.5 w-2.5 shrink-0" />
-      <span className="shrink-0">Verified distributor:</span>
-      <span className="break-words">{source ?? `Source record #${style.distributorId}`}</span>
-      {supplierStyle && <span className="break-words text-muted-foreground">· Source style: {supplierStyle}</span>}
+      <span className="shrink-0">{tx("Verified distributor:")}</span>
+      <span className="break-words">{source ?? tx("Source record #{0}", { "0": style.distributorId })}</span>
+      {supplierStyle && <span className="break-words text-muted-foreground">{tx("· Source style:")} {supplierStyle}</span>}
     </span>
   );
 }
@@ -478,6 +482,7 @@ function useDoorColorSourcesListing(styleId: number): { listing: DoorColorSource
 }
 
 function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialogProps) {
+  const { tx } = useAdminCopy();
   const [featuredLabel, setFeaturedLabel] = useState(style.featuredLabel ?? "");
   const [aliasName, setAliasName] = useState(style.aliasName ?? "");
   const [ourName, setOurName] = useState(style.ourName);
@@ -745,11 +750,11 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
   const [savePhase, setSavePhase] = useState<"idle" | "confirming" | "saving">("idle");
 
   const addRoomScene = trpc.doorStyles.addRoomScene.useMutation({
-    onSuccess: () => { toast.success("Room scene added to this Door Style library"); setNewSceneUrl(""); setNewSceneSourceNote(""); onSaved(); },
+    onSuccess: () => { toast.success(tx("Room scene added to this Door Style library")); setNewSceneUrl(""); setNewSceneSourceNote(""); onSaved(); },
     onError: (e) => toast.error(e.message),
   });
   const deleteRoomScene = trpc.doorStyles.deleteRoomScene.useMutation({
-    onSuccess: () => { toast.success("Room scene removed"); onSaved(); },
+    onSuccess: () => { toast.success(tx("Room scene removed")); onSaved(); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -814,22 +819,22 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
       && colorSource.stored?.source !== "sherwin-williams";
     if (hexUnconfirmed || paintUnconfirmed || paintChanged || swUnconfirmed) {
       const which = hexUnconfirmed ? "Hex" : paintUnconfirmed || paintChanged ? "Paint brand" : "the Sherwin-Williams tile";
-      toast.error(`Press Confirm on ${which} before saving. Until then the door keeps its current color.`);
+      toast.error(tx("Press Confirm on {0} before saving. Until then the door keeps its current color.", { "0": which }));
       return;
     }
     const skinErr = doorSkinError(doorSkin);
     if (skinErr) { toast.error(skinErr); return; }
     if (saveLock.current) return;
     if (!ourName.trim()) {
-      toast.error("Internal name is required");
+      toast.error(tx("Internal name is required"));
       return;
     }
     if ((hasRailText && enteredRail == null) || (hasStileText && enteredStile == null)) {
-      toast.error("Rail and stile measurements must be positive values in inches");
+      toast.error(tx("Rail and stile measurements must be positive values in inches"));
       return;
     }
     if (frameEntryStatus === "complete" && !effectiveFrameCitation) {
-      toast.error("Enter an Official frame source citation (in the profile section) before saving rail and stile widths");
+      toast.error(tx("Enter an Official frame source citation (in the profile section) before saving rail and stile widths"));
       const frameSourceInput = frameSourceRef.current ?? document.getElementById("ed-frame-source");
       frameSourceInput?.scrollIntoView({ block: "center" });
       frameSourceInput?.focus();
@@ -838,7 +843,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
     const flatFreightValue = flatFreightDollars.trim();
     const flatFreightNumber = flatFreightValue ? Number(flatFreightValue) : null;
     if (flatFreightNumber != null && (!Number.isFinite(flatFreightNumber) || flatFreightNumber < 0)) {
-      toast.error("Flat freight fee must be a valid non-negative dollar amount");
+      toast.error(tx("Flat freight fee must be a valid non-negative dollar amount"));
       return;
     }
     // For image URL fields: only send the field if the user actually changed it
@@ -899,7 +904,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
     let accepted = requested;
     if (requested && requested.styleIds.length > 0) {
       if (requested.groups.length === 0) {
-        toast.error("Choose at least one spec group to copy, or clear the other styles.");
+        toast.error(tx("Choose at least one spec group to copy, or clear the other styles."));
         return;
       }
       const block = frameCopyBlockReason(specValuesFromEditor(editorSpecInput()), requested.groups);
@@ -933,7 +938,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
         if (notice.kind === "success") toast.success(notice.message);
         else toast.error(notice.message);
       } else {
-        toast.success("Style updated");
+        toast.success(tx("Style updated"));
       }
       saveGlazing(style.id, glazing);
       saveDoorSkin(style.id, doorSkin);
@@ -971,11 +976,11 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
   function addWarehouseZip() {
     const result = addShippingOriginZip(warehouseZips, newWarehouseZip);
     if (result.status === "invalid") {
-      toast.error("Shipping origin ZIP must be exactly 5 digits");
+      toast.error(tx("Shipping origin ZIP must be exactly 5 digits"));
       return;
     }
     if (result.status === "duplicate") {
-      toast.message("This shipping origin ZIP is already listed");
+      toast.message(tx("This shipping origin ZIP is already listed"));
       setNewWarehouseZip("");
       return;
     }
@@ -993,7 +998,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
         <DialogHeader className="shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Pencil className="h-4 w-4 text-amber-600" />
-            Edit Door Style
+            {tx("Edit Door Style")}
             <VendorUpdateBadge style={style} />
             <span className="font-mono text-xs font-normal text-muted-foreground ml-1">{style.ourName}</span>
           </DialogTitle>
@@ -1004,14 +1009,14 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
           {/* Alias Name (CD_STANDARDS white-label) */}
           <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 space-y-1.5">
             <Label htmlFor="ed-alias">
-              Alias Name{" "}
-              <span className="text-muted-foreground font-normal text-xs">(white-label public name — what customers see)</span>
+              {tx("Alias Name")}{" "}
+              <span className="text-muted-foreground font-normal text-xs">{tx("(white-label public name — what customers see)")}</span>
             </Label>
             <Input
               id="ed-alias"
               value={aliasName}
               onChange={(e) => setAliasName(e.target.value)}
-              placeholder={`e.g. ${style.ourName}`}
+              placeholder={tx("e.g. {0}", { "0": style.ourName })}
             />
             {aliasName.trim() && (
               <button
@@ -1019,26 +1024,25 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                 onClick={() => setAliasName("")}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                <RotateCcw className="h-3 w-3" /> Clear alias (show internal name)
+                <RotateCcw className="h-3 w-3" /> {tx("Clear alias (show internal name)")}
               </button>
             )}
             <p className="text-xs text-muted-foreground">
-              This is the CD_STANDARDS white-label name shown in the catalog, designer, and door styles page.
-              Leave blank to fall back to the internal name.
+              {tx("This is the CD_STANDARDS white-label name shown in the catalog, designer, and door styles page.\n              Leave blank to fall back to the internal name.")}
             </p>
           </div>
 
           {/* Legacy public label (kept for backward compat) */}
           <div className="rounded-lg border border-border bg-muted/30 px-3 py-3 space-y-1.5">
             <Label htmlFor="ed-label">
-              Featured Label{" "}
-              <span className="text-muted-foreground font-normal text-xs">(legacy override)</span>
+              {tx("Featured Label")}{" "}
+              <span className="text-muted-foreground font-normal text-xs">{tx("(legacy override)")}</span>
             </Label>
             <Input
               id="ed-label"
               value={featuredLabel}
               onChange={(e) => setFeaturedLabel(e.target.value)}
-              placeholder={`Default: ${style.ourName}`}
+              placeholder={tx("Default: {0}", { "0": style.ourName })}
             />
             {featuredLabel.trim() && (
               <button
@@ -1046,25 +1050,25 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                 onClick={() => setFeaturedLabel("")}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
-                <RotateCcw className="h-3 w-3" /> Reset to default
+                <RotateCcw className="h-3 w-3" /> {tx("Reset to default")}
               </button>
             )}
             <p className="text-xs text-muted-foreground">
-              Legacy field. Use Alias Name above instead.
+              {tx("Legacy field. Use Alias Name above instead.")}
             </p>
           </div>
 
           {/* Internal name */}
           <div className="space-y-1.5">
             <Label htmlFor="ed-name">
-              Internal Name{" "}
-              <span className="text-muted-foreground font-normal text-xs">(admin only)</span>
+              {tx("Internal Name")}{" "}
+              <span className="text-muted-foreground font-normal text-xs">{tx("(admin only)")}</span>
             </Label>
             <Input
               id="ed-name"
               value={ourName}
               onChange={(e) => setOurName(e.target.value)}
-              placeholder="e.g. Lumina White"
+              placeholder={tx("e.g. Lumina White")}
             />
           </div>
 
@@ -1086,8 +1090,8 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
           <div className="rounded-lg border border-sky-200 bg-sky-50/50 px-3 py-3 space-y-2">
             <Label htmlFor="ed-warehouse-zip" className="flex items-center gap-1.5">
               <MapPin className="h-3.5 w-3.5 text-sky-700" />
-              Shipping Origin ZIPs
-              <span className="text-muted-foreground font-normal text-xs">(admin only)</span>
+              {tx("Shipping Origin ZIPs")}
+              <span className="text-muted-foreground font-normal text-xs">{tx("(admin only)")}</span>
             </Label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
@@ -1100,17 +1104,17 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                     addWarehouseZip();
                   }
                 }}
-                placeholder="5-digit distributor warehouse ZIP"
+                placeholder={tx("5-digit distributor warehouse ZIP")}
                 inputMode="numeric"
                 autoComplete="postal-code"
                 maxLength={5}
               />
               <Button type="button" variant="outline" className="shrink-0" onClick={addWarehouseZip}>
-                <Plus className="mr-1.5 h-4 w-4" /> Add ZIP
+                <Plus className="mr-1.5 h-4 w-4" /> {tx("Add ZIP")}
               </Button>
             </div>
             {warehouseZips.length > 0 ? (
-              <div className="flex flex-wrap gap-2" aria-label="Saved shipping origin ZIPs">
+              <div className="flex flex-wrap gap-2" aria-label={tx("Saved shipping origin ZIPs")}>
                 {warehouseZips.map((zip) => (
                   <Badge key={zip} variant="secondary" className="gap-1 py-1 pl-2.5 pr-1">
                     {zip}
@@ -1118,7 +1122,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                       type="button"
                       className="rounded-sm p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
                       onClick={() => setWarehouseZips((current) => current.filter((item) => item !== zip))}
-                      aria-label={`Remove shipping origin ZIP ${zip}`}
+                      aria-label={tx("Remove shipping origin ZIP {0}", { "0": zip })}
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1135,26 +1139,26 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
               onClick={() => setWarehouseZips([])}
               disabled={warehouseZips.length === 0 || inheritedVendorZipsForEditor(style, []).length === 0}
             >
-              Use vendor zips
+              {tx("Use vendor zips")}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Add every verified warehouse ZIP for this Door Style. Live freight uses the saved origin nearest to the delivery ZIP; these private origins override the general distributor/global fallback for this style. Leave the list empty to inherit the vendor cabinet warehouse coverage. Inherited ZIPs are not copied onto this style. A closed warehouse is never chosen, even when its ZIP is still listed.
+              {tx("Add every verified warehouse ZIP for this Door Style. Live freight uses the saved origin nearest to the delivery ZIP; these private origins override the general distributor/global fallback for this style. Leave the list empty to inherit the vendor cabinet warehouse coverage. Inherited ZIPs are not copied onto this style. A closed warehouse is never chosen, even when its ZIP is still listed.")}
             </p>
             <WarehouseOpenControls distributorId={style.distributorId} />
             <div className="space-y-1.5 pt-1">
-              <Label htmlFor="ed-flat-freight">Plan B flat freight fee (optional)</Label>
+              <Label htmlFor="ed-flat-freight">{tx("Plan B flat freight fee (optional)")}</Label>
               <div className="flex items-center gap-2">
                 <span className="text-muted-foreground">$</span>
                 <Input
                   id="ed-flat-freight"
                   value={flatFreightDollars}
                   onChange={(e) => setFlatFreightDollars(e.target.value)}
-                  placeholder="Used only when the live quote is unavailable"
+                  placeholder={tx("Used only when the live quote is unavailable")}
                   inputMode="decimal"
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                Use this only when the distributor gives this cabinet line an approved fallback charge. The live carrier quote remains Plan A; Operations markup and delivery accessorials stay separate.
+                {tx("Use this only when the distributor gives this cabinet line an approved fallback charge. The live carrier quote remains Plan A; Operations markup and delivery accessorials stay separate.")}
               </p>
             </div>
           </div>
@@ -1162,12 +1166,12 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
           {/* Door style type. The door color source panel below is the only color field. */}
           <div className="grid grid-cols-1 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ed-doorstyle">Door Style Type</Label>
+              <Label htmlFor="ed-doorstyle">{tx("Door Style Type")}</Label>
               <Input
                 id="ed-doorstyle"
                 value={doorStyle}
                 onChange={(e) => setDoorStyle(e.target.value)}
-                placeholder="e.g. Shaker"
+                placeholder={tx("e.g. Shaker")}
               />
               <ApprovedDoorStyleChips value={doorStyle} onPick={setDoorStyle} testId="ed-approved-door-styles" />
             </div>
@@ -1247,27 +1251,27 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                   {colorLocked ? (
                     <>
                       <Lock className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
-                      <span className="font-semibold text-amber-800">Color locked</span>
+                      <span className="font-semibold text-amber-800">{tx("Color locked")}</span>
                       <button
                         type="button"
                         data-testid="door-color-unlock"
-                        onClick={() => { if (window.confirm("Change the locked color?")) setColorUnlocked(true); }}
+                        onClick={() => { if (window.confirm(tx("Change the locked color?"))) setColorUnlocked(true); }}
                         className="rounded border border-amber-600 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
                       >
-                        Unlock to edit
+                        {tx("Unlock to edit")}
                       </button>
                     </>
                   ) : selectedDoorHex(colorSource.stored) ? (
                     <>
                       <LockOpen className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span className="text-muted-foreground">Unlocked for this edit. Confirm a color to lock it again.</span>
+                      <span className="text-muted-foreground">{tx("Unlocked for this edit. Confirm a color to lock it again.")}</span>
                     </>
                   ) : null}
                 </div>
-                <Label htmlFor="ed-color-source-hex">Hex</Label>
+                <Label htmlFor="ed-color-source-hex">{tx("Hex")}</Label>
                 <div className="flex items-center gap-2">
                   <Input id="ed-color-source-hex" data-testid="door-color-source-hex-input" disabled={colorLocked} value={pendingHex} onChange={(event) => dispatchColorSource({ type: "pendingHex", hex: event.target.value })} placeholder={renderHex || "#2a211c"} />
-                  <input aria-label="Pick hex" type="color" disabled={colorLocked} value={/^#[0-9a-f]{6}$/i.test(pendingHex) ? pendingHex : (/^#[0-9a-f]{6}$/i.test(renderHex) ? renderHex : "#f2f0ea")} onChange={(event) => dispatchColorSource({ type: "pendingHex", hex: event.target.value })} />
+                  <input aria-label={tx("Pick hex")} type="color" disabled={colorLocked} value={/^#[0-9a-f]{6}$/i.test(pendingHex) ? pendingHex : (/^#[0-9a-f]{6}$/i.test(renderHex) ? renderHex : "#f2f0ea")} onChange={(event) => dispatchColorSource({ type: "pendingHex", hex: event.target.value })} />
                 </div>
                 {/* One picker, moved under the Hex tile (Tom, Nov 12 2026). */}
                 <SampleEyedropper
@@ -1279,7 +1283,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                   locked={colorLocked}
                   editedDoor={thumb(style)}
                 />
-                <p className="text-xs text-muted-foreground">Resolved for render: {doorColor.appliedHex}</p>
+                <p className="text-xs text-muted-foreground">{tx("Resolved for render:")} {doorColor.appliedHex}</p>
               </div>
             );
             return (
@@ -1378,7 +1382,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                   );
                 })()}
                 <p data-testid="door-color-source-resolved" className="text-xs text-muted-foreground">
-                  Resolved colour: <span className="font-mono">{doorColor.appliedHex}</span> · from {DOOR_COLOR_ORIGIN_LABEL[doorColor.appliedSource] ?? doorColor.appliedSource}
+                  {tx("Resolved colour:")} <span className="font-mono">{doorColor.appliedHex}</span> {tx("· from")} {DOOR_COLOR_ORIGIN_LABEL[doorColor.appliedSource] ?? doorColor.appliedSource}
                 </p>
                 <DoorBestPicturePicker
                   pictures={[
@@ -1395,9 +1399,9 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                     never mounts a second copy. */}
                 <section data-testid="door-color-source-wizard-tools" className="space-y-2 rounded-lg border border-[#d7a46c] bg-[#fffdf9] px-3 py-3">
                   <div>
-                    <span className="text-xs font-semibold">WalzCraft wizard — door profile &amp; grain</span>
+                    <span className="text-xs font-semibold">{tx("WalzCraft wizard — door profile & grain")}</span>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Door profile image, grain and the Sherwin-Williams wheels. A chip counts only after Confirm on the Sherwin-Williams tile above.
+                      {tx("Door profile image, grain and the Sherwin-Williams wheels. A chip counts only after Confirm on the Sherwin-Williams tile above.")}
                     </p>
                   </div>
                   {sherwinPicker}
@@ -1412,10 +1416,10 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                         onClick={() => dispatchColorSource({ type: "confirm", now: new Date().toISOString() })}
                         className="rounded-md border border-emerald-600 px-2 py-1 text-[11px] font-semibold text-emerald-700 disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground disabled:opacity-50"
                       >
-                        Confirm this chip
+                        {tx("Confirm this chip")}
                       </button>
                       <span className="text-xs text-muted-foreground">
-                        Pick a chip on a wheel above, then confirm. Until then the door keeps its supplier photo.
+                        {tx("Pick a chip on a wheel above, then confirm. Until then the door keeps its supplier photo.")}
                       </span>
                     </div>
                   )}
@@ -1426,7 +1430,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
             const door = walzDoor;
             if (!door || !isWoodGrain) return null;
             const scenes = [style.roomSceneImageUrl, ...(style.roomScenes ?? []).map((r) => r.imageUrl)].filter((u): u is string => !!u);
-            return <WalzCraftErrorBoundary label="Wood grain tiles"><WoodGrainTileTool styleId={style.id} colorName={colorLabel(door)} sceneUrls={Array.from(new Set(scenes))} /></WalzCraftErrorBoundary>;
+            return <WalzCraftErrorBoundary label={tx("Wood grain tiles")}><WoodGrainTileTool styleId={style.id} colorName={colorLabel(door)} sceneUrls={Array.from(new Set(scenes))} /></WalzCraftErrorBoundary>;
           })()}
           </section>
               </>
@@ -1469,149 +1473,149 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
           {/* Frame Profile Measurements */}
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-3 py-3 space-y-3">
             <div>
-              <span className="text-xs font-semibold text-emerald-800">Frame Profile Measurements</span>
-              <p className="text-xs text-muted-foreground mt-0.5">Enter widths in inches (e.g. <code>0.5</code> = 1/2", <code>3</code> = 3"). Applies to all door style types — Shaker, Slim Shaker, Double Shaker, Raised Panel, Beaded, Inset, Slab, etc.</p>
+              <span className="text-xs font-semibold text-emerald-800">{tx("Frame Profile Measurements")}</span>
+              <p className="text-xs text-muted-foreground mt-0.5">{tx("Enter widths in inches (e.g.")} <code>0.5</code> = 1/2", <code>3</code> {tx("= 3\"). Applies to all door style types — Shaker, Slim Shaker, Double Shaker, Raised Panel, Beaded, Inset, Slab, etc.")}</p>
             </div>
             <div className="flex items-start gap-2 rounded-md border border-emerald-200 bg-background/70 px-2.5 py-2 text-xs">
               {designerFrameReady ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />}
               <div>
-                <span className="font-semibold text-foreground">{designerFrameReady ? "Ready for Designer" : frameEntryStatus === "complete" ? "Source citation needed" : frameEntryStatus === "partial" ? "Partial frame entry" : "No frame measurement entered"}</span>
-                <p className="mt-0.5 text-muted-foreground">{designerFrameReady ? "The cited rail and stile values are the Designer’s rendered frame dimensions for this exact style." : frameEntryStatus === "complete" ? "Add the official source citation before these dimensions can render. The Designer will retain its neutral fallback." : frameEntryStatus === "partial" ? "Enter both rail and stile widths to record a complete verified frame. A blank dimension keeps the neutral fallback." : "Leave blank only when a verified source measurement is unavailable; the Designer retains its neutral fallback."}</p>
+                <span className="font-semibold text-foreground">{designerFrameReady ? tx("Ready for Designer") : frameEntryStatus === "complete" ? tx("Source citation needed") : frameEntryStatus === "partial" ? tx("Partial frame entry") : tx("No frame measurement entered")}</span>
+                <p className="mt-0.5 text-muted-foreground">{designerFrameReady ? tx("The cited rail and stile values are the Designer’s rendered frame dimensions for this exact style.") : frameEntryStatus === "complete" ? tx("Add the official source citation before these dimensions can render. The Designer will retain its neutral fallback.") : frameEntryStatus === "partial" ? tx("Enter both rail and stile widths to record a complete verified frame. A blank dimension keeps the neutral fallback.") : tx("Leave blank only when a verified source measurement is unavailable; the Designer retains its neutral fallback.")}</p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="ed-rail">Rail Width (in)</Label>
+                <Label htmlFor="ed-rail">{tx("Rail Width (in)")}</Label>
                 <Input
                   id="ed-rail"
                   type="number"
                   min="0" max="99" step="0.125"
                   value={railWidth}
                   onChange={(e) => setRailWidth(e.target.value)}
-                  placeholder="e.g. 2.5"
+                  placeholder={tx("e.g. 2.5")}
                 />
-                <p className="text-xs text-muted-foreground">Top &amp; bottom rail</p>
+                <p className="text-xs text-muted-foreground">{tx("Top & bottom rail")}</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ed-stile">Stile Width (in)</Label>
+                <Label htmlFor="ed-stile">{tx("Stile Width (in)")}</Label>
                 <Input
                   id="ed-stile"
                   type="number"
                   min="0" max="99" step="0.125"
                   value={stileWidth}
                   onChange={(e) => setStileWidth(e.target.value)}
-                  placeholder="e.g. 2.5"
+                  placeholder={tx("e.g. 2.5")}
                 />
-                <p className="text-xs text-muted-foreground">Left &amp; right stile</p>
+                <p className="text-xs text-muted-foreground">{tx("Left & right stile")}</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ed-center-rail">Center Rail (in)</Label>
+                <Label htmlFor="ed-center-rail">{tx("Center Rail (in)")}</Label>
                 <Input
                   id="ed-center-rail"
                   type="number"
                   min="0" max="99" step="0.125"
                   value={centerRailWidth}
                   onChange={(e) => setCenterRailWidth(e.target.value)}
-                  placeholder="e.g. 2.5"
+                  placeholder={tx("e.g. 2.5")}
                 />
-                <p className="text-xs text-muted-foreground">Mid rail if any</p>
+                <p className="text-xs text-muted-foreground">{tx("Mid rail if any")}</p>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label>Panel construction</Label>
+                <Label>{tx("Panel construction")}</Label>
                 <Select value={panelConstruction} onValueChange={(value) => setPanelConstruction(value as NonNullable<AdminStyle["panelConstruction"]>)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="raised">Raised panel</SelectItem>
-                    <SelectItem value="flat">Flat panel</SelectItem>
-                    <SelectItem value="slab">Slab</SelectItem>
-                    <SelectItem value="glass">Glass</SelectItem>
+                    <SelectItem value="raised">{tx("Raised panel")}</SelectItem>
+                    <SelectItem value="flat">{tx("Flat panel")}</SelectItem>
+                    <SelectItem value="slab">{tx("Slab")}</SelectItem>
+                    <SelectItem value="glass">{tx("Glass")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ed-bevel-width">Bevel width (in)</Label>
-                <Input id="ed-bevel-width" type="number" min="0" max="12" step="0.125" value={bevelWidth} onChange={(event) => setBevelWidth(event.target.value)} placeholder="e.g. 0.5" />
+                <Label htmlFor="ed-bevel-width">{tx("Bevel width (in)")}</Label>
+                <Input id="ed-bevel-width" type="number" min="0" max="12" step="0.125" value={bevelWidth} onChange={(event) => setBevelWidth(event.target.value)} placeholder={tx("e.g. 0.5")} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ed-bevel-depth">Bevel depth (in)</Label>
-                <Input id="ed-bevel-depth" type="number" min="0" max="4" step="0.0625" value={bevelDepth} onChange={(event) => setBevelDepth(event.target.value)} placeholder="e.g. 0.18" />
+                <Label htmlFor="ed-bevel-depth">{tx("Bevel depth (in)")}</Label>
+                <Input id="ed-bevel-depth" type="number" min="0" max="4" step="0.0625" value={bevelDepth} onChange={(event) => setBevelDepth(event.target.value)} placeholder={tx("e.g. 0.18")} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="ed-edge-profile">Inside-edge profile</Label>
-                <Input id="ed-edge-profile" value={insideEdgeProfile} onChange={(event) => setInsideEdgeProfile(event.target.value)} placeholder="e.g. beveled ogee" />
+                <Label htmlFor="ed-edge-profile">{tx("Inside-edge profile")}</Label>
+                <Input id="ed-edge-profile" value={insideEdgeProfile} onChange={(event) => setInsideEdgeProfile(event.target.value)} placeholder={tx("e.g. beveled ogee")} />
               </div>
               <div className="space-y-1.5">
-                <Label>Drawer front</Label>
+                <Label>{tx("Drawer front")}</Label>
                 <Select value={drawerFrontType} onValueChange={(value) => setDrawerFrontType(value as NonNullable<AdminStyle["drawerFrontType"]>)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="five-piece-raised">5-piece raised panel</SelectItem>
-                    <SelectItem value="five-piece-flat">5-piece flat panel</SelectItem>
-                    <SelectItem value="slab">Slab</SelectItem>
+                    <SelectItem value="five-piece-raised">{tx("5-piece raised panel")}</SelectItem>
+                    <SelectItem value="five-piece-flat">{tx("5-piece flat panel")}</SelectItem>
+                    <SelectItem value="slab">{tx("Slab")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Finish sheen</Label>
+                <Label>{tx("Finish sheen")}</Label>
                 <Select value={finishSheen} onValueChange={(value) => setFinishSheen(value as NonNullable<AdminStyle["finishSheen"]>)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="satin">Satin</SelectItem>
-                    <SelectItem value="matte">Matte</SelectItem>
-                    <SelectItem value="gloss">Gloss</SelectItem>
+                    <SelectItem value="satin">{tx("Satin")}</SelectItem>
+                    <SelectItem value="matte">{tx("Matte")}</SelectItem>
+                    <SelectItem value="gloss">{tx("Gloss")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Wood-grain direction</Label>
+              <Label>{tx("Wood-grain direction")}</Label>
               <Select value={grainDirection} onValueChange={(value) => setGrainDirection(value as NonNullable<AdminStyle["grainDirection"]>)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="vertical-stiles-horizontal-rails">Vertical stiles / horizontal rails</SelectItem>
-                  <SelectItem value="vertical">Vertical</SelectItem>
-                  <SelectItem value="horizontal">Horizontal</SelectItem>
-                  <SelectItem value="none">No visible grain direction</SelectItem>
+                  <SelectItem value="vertical-stiles-horizontal-rails">{tx("Vertical stiles / horizontal rails")}</SelectItem>
+                  <SelectItem value="vertical">{tx("Vertical")}</SelectItem>
+                  <SelectItem value="horizontal">{tx("Horizontal")}</SelectItem>
+                  <SelectItem value="none">{tx("No visible grain direction")}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">The 3D Designer uses these physical profile settings only for this catalog style. Provide or cite a sample-door source before entering frame dimensions.</p>
+              <p className="text-xs text-muted-foreground">{tx("The 3D Designer uses these physical profile settings only for this catalog style. Provide or cite a sample-door source before entering frame dimensions.")}</p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ed-frame-source">Official frame source citation</Label>
+              <Label htmlFor="ed-frame-source">{tx("Official frame source citation")}</Label>
               <Input
                 id="ed-frame-source"
                 ref={frameSourceRef}
                 value={sourceSpecification}
                 onChange={(event) => setSourceSpecification(event.target.value)}
-                placeholder="e.g. Skyline 2026 Slim Shaker catalog — exact style code SS-DW"
+                placeholder={tx("e.g. Skyline 2026 Slim Shaker catalog — exact style code SS-DW")}
               />
-              <p className="text-xs text-muted-foreground">Required with rail and stile measurements. Cite the official document and exact supplier style code; generic family assumptions do not render.</p>
+              <p className="text-xs text-muted-foreground">{tx("Required with rail and stile measurements. Cite the official document and exact supplier style code; generic family assumptions do not render.")}</p>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ed-profile-notes">Profile Notes</Label>
+              <Label htmlFor="ed-profile-notes">{tx("Profile Notes")}</Label>
               <Input
                 id="ed-profile-notes"
                 value={profileNotes}
                 onChange={(e) => setProfileNotes(e.target.value)}
-                placeholder="e.g. Ogee profile, Beaded inner edge, Step detail"
+                placeholder={tx("e.g. Ogee profile, Beaded inner edge, Step detail")}
               />
             </div>
           </div>
 
           {/* Profile Description */}
           <div className="space-y-1.5">
-            <Label htmlFor="ed-profile-desc">Profile Description</Label>
+            <Label htmlFor="ed-profile-desc">{tx("Profile Description")}</Label>
             <textarea
               id="ed-profile-desc"
               value={profileDescription}
               onChange={(e) => setProfileDescription(e.target.value)}
               rows={5}
-              placeholder="Long-form educational description shown on the public Door Styles page. Explain what makes this profile unique, its construction, and ideal use cases."
+              placeholder={tx("Long-form educational description shown on the public Door Styles page. Explain what makes this profile unique, its construction, and ideal use cases.")}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-y"
             />
-            <p className="text-xs text-muted-foreground">Shown in the style detail popup and the Door Styles education guide.</p>
+            <p className="text-xs text-muted-foreground">{tx("Shown in the style detail popup and the Door Styles education guide.")}</p>
           </div>
 
           {/* AI door-description comparison (door editor only; nothing runs until started) */}
@@ -1647,21 +1651,21 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
           {/* Finish + Wood species */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="ed-finish">Finish</Label>
+              <Label htmlFor="ed-finish">{tx("Finish")}</Label>
               <Input
                 id="ed-finish"
                 value={finish}
                 onChange={(e) => setFinish(e.target.value)}
-                placeholder="e.g. Painted"
+                placeholder={tx("e.g. Painted")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ed-wood">Wood Species</Label>
+              <Label htmlFor="ed-wood">{tx("Wood Species")}</Label>
               <Input
                 id="ed-wood"
                 value={woodSpecies}
                 onChange={(e) => setWoodSpecies(e.target.value)}
-                placeholder="e.g. Maple"
+                placeholder={tx("e.g. Maple")}
               />
             </div>
           </div>
@@ -1675,16 +1679,14 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
 
           {/* Images — upload from device or paste a URL; changes save site-wide */}
           <div className="space-y-4">
-            <Label className="text-sm font-medium">Images</Label>
+            <Label className="text-sm font-medium">{tx("Images")}</Label>
             <p className="text-xs text-muted-foreground -mt-2">
-              Upload a photo from your device or paste an image URL. Saving applies the change
-              everywhere this door style appears — catalog, door styles page, the kitchen designer,
-              and the family/product page.
+              {tx("Upload a photo from your device or paste an image URL. Saving applies the change\n              everywhere this door style appears — catalog, door styles page, the kitchen designer,\n              and the family/product page.")}
             </p>
 
             {/* Room scene gets the prominent, larger preview */}
             <ImageField
-              label="Room Scene Photo"
+              label={tx("Room Scene Photo")}
               hint="The full kitchen scene shown on the family/product page and home showcase."
               value={roomSceneImageUrl}
               onChange={setRoomSceneImageUrl}
@@ -1693,20 +1695,20 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
             />
             <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 space-y-3">
               <div>
-                <p className="text-sm font-semibold text-emerald-900">Room Scene Library ({style.roomScenes?.length ?? 0}/{MAX_SCENES_PER_STYLE})</p>
-                <p className="text-xs text-muted-foreground">Add only verified scenes that match this Door Style. These central scenes are shared with every affiliate; private source notes never appear publicly.</p>
+                <p className="text-sm font-semibold text-emerald-900">{tx("Room Scene Library (")}{style.roomScenes?.length ?? 0}/{MAX_SCENES_PER_STYLE})</p>
+                <p className="text-xs text-muted-foreground">{tx("Add only verified scenes that match this Door Style. These central scenes are shared with every affiliate; private source notes never appear publicly.")}</p>
               </div>
               {(style.roomScenes?.length ?? 0) > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {style.roomScenes?.map((scene) => <div key={scene.id} className="relative overflow-hidden rounded border border-border bg-background">
-                  <img src={scene.imageUrl} alt={`Verified room scene for ${style.ourName}`} className="h-20 w-full object-cover" />
-                  <p className="truncate p-1.5 text-[10px] text-muted-foreground">{scene.isVerified ? "Verified" : "Unverified"}{scene.sourceNote ? ` · ${scene.sourceNote}` : ""}</p>
-                  <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1 h-6 w-6 bg-background/90 text-destructive" onClick={() => deleteRoomScene.mutate({ id: scene.id })} aria-label="Remove room scene"><Trash2 className="h-3.5 w-3.5" /></Button>
+                  <img src={scene.imageUrl} alt={tx("Verified room scene for {0}", { "0": style.ourName })} className="h-20 w-full object-cover" />
+                  <p className="truncate p-1.5 text-[10px] text-muted-foreground">{scene.isVerified ? tx("Verified") : tx("Unverified")}{scene.sourceNote ? tx(" · {0}", { "0": scene.sourceNote }) : ""}</p>
+                  <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1 h-6 w-6 bg-background/90 text-destructive" onClick={() => deleteRoomScene.mutate({ id: scene.id })} aria-label={tx("Remove room scene")}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>)}
               </div>}
               {(style.roomScenes?.length ?? 0) < MAX_SCENES_PER_STYLE && <div className="space-y-2 border-t border-emerald-200 pt-3">
-                <MediaPicker value={newSceneUrl} onChange={setNewSceneUrl} label="Add verified matching scene" />
-                <Input value={newSceneSourceNote} onChange={(e) => setNewSceneSourceNote(e.target.value)} placeholder="Private source verification note (optional)" className="h-8 text-xs" />
-                <Button type="button" size="sm" disabled={!newSceneUrl.trim() || addRoomScene.isPending} onClick={() => addRoomScene.mutate({ styleId: style.id, imageUrl: newSceneUrl, sourceNote: newSceneSourceNote || null, sourceDistributorId: style.distributorId, isVerified: true })}><Plus className="mr-1 h-3.5 w-3.5" />{addRoomScene.isPending ? "Adding…" : "Add to library"}</Button>
+                <MediaPicker value={newSceneUrl} onChange={setNewSceneUrl} label={tx("Add verified matching scene")} />
+                <Input value={newSceneSourceNote} onChange={(e) => setNewSceneSourceNote(e.target.value)} placeholder={tx("Private source verification note (optional)")} className="h-8 text-xs" />
+                <Button type="button" size="sm" disabled={!newSceneUrl.trim() || addRoomScene.isPending} onClick={() => addRoomScene.mutate({ styleId: style.id, imageUrl: newSceneUrl, sourceNote: newSceneSourceNote || null, sourceDistributorId: style.distributorId, isVerified: true })}><Plus className="mr-1 h-3.5 w-3.5" />{addRoomScene.isPending ? tx("Adding…") : tx("Add to library")}</Button>
               </div>}
             </div>
             {/* Door Sample + Drawer Sample side-by-side */}
@@ -1729,22 +1731,22 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
               drawerImageUrl={drawerSampleImageUrl}
             />
             <p className="text-xs text-muted-foreground">
-              The approved reference is not copied into these fields. If a featured photo does not match it, paste the approved image URL yourself. The Designer keeps using the approved reference until then.
+              {tx("The approved reference is not copied into these fields. If a featured photo does not match it, paste the approved image URL yourself. The Designer keeps using the approved reference until then.")}
             </p>
             <div className="rounded-lg border border-blue-200 bg-blue-50/40 px-3 py-3 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-blue-800">Elevation Renderer Images</span>
-                <span className="text-xs text-muted-foreground">— used in the 3D Designer and elevation renderer</span>
+                <span className="text-xs font-semibold text-blue-800">{tx("Elevation Renderer Images")}</span>
+                <span className="text-xs text-muted-foreground">{tx("— used in the 3D Designer and elevation renderer")}</span>
               </div>
               <ImageField
-                label="DOOR reference"
+                label={tx("DOOR reference")}
                 hint="Close-up of the door only. Doors and every wall cabinet use this as one solid face."
                 value={doorSampleImageUrl}
                 onChange={setDoorSampleImageUrl}
                 slot="door-sample"
               />
               <ImageField
-                label="DRAWER_FRONT reference"
+                label={tx("DRAWER_FRONT reference")}
                 hint="Close-up of the drawer front only. Leave blank to fall back to the door sample."
                 value={drawerSampleImageUrl}
                 onChange={setDrawerSampleImageUrl}
@@ -1752,15 +1754,15 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
               />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={styleVerified} onChange={(event) => setStyleVerified(event.target.checked)} />
-                Style verified for the Designer and image generator
+                {tx("Style verified for the Designer and image generator")}
               </label>
-              {!styleVerified ? <Badge variant="outline">Unverified</Badge> : null}
-              {style.styleVerifiedBy ? <p className="text-xs text-muted-foreground">Verified by {style.styleVerifiedBy}{style.styleVerifiedAt ? ` · ${new Date(style.styleVerifiedAt).toLocaleString()}` : ""}</p> : null}
+              {!styleVerified ? <Badge variant="outline">{tx("Unverified")}</Badge> : null}
+              {style.styleVerifiedBy ? <p className="text-xs text-muted-foreground">{tx("Verified by")} {style.styleVerifiedBy}{style.styleVerifiedAt ? tx(" · {0}", { "0": new Date(style.styleVerifiedAt).toLocaleString() }) : ""}</p> : null}
               <Input
                 value={styleSourceNote}
                 onChange={(event) => setStyleSourceNote(event.target.value)}
-                placeholder="Optional: where these specs came from"
-                aria-label="Optional: where these specs came from"
+                placeholder={tx("Optional: where these specs came from")}
+                aria-label={tx("Optional: where these specs came from")}
                 className="h-8 text-xs"
               />
               <div
@@ -1777,9 +1779,9 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
                     ? { backgroundImage: `url(${plan.doorUrl})`, backgroundSize: "cover", backgroundPosition: "center" }
                     : { background: doorColor.appliedHex };
                 })()}
-                aria-label="Wall cabinet preview in the selected color"
+                aria-label={tx("Wall cabinet preview in the selected color")}
               />
-              <p className="text-xs text-muted-foreground">Wall cabinet preview in the selected color.</p>
+              <p className="text-xs text-muted-foreground">{tx("Wall cabinet preview in the selected color.")}</p>
               <AdminStyleRoomSceneControls
                 style={style}
                 showIdleHint
@@ -1795,11 +1797,11 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
             {/* Corner Swatch */}
             <div className="rounded-lg border border-amber-200 bg-amber-50/40 px-3 py-3 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-amber-800">Corner Swatch</span>
-                <span className="text-xs text-muted-foreground">— angled close-up of the door corner</span>
+                <span className="text-xs font-semibold text-amber-800">{tx("Corner Swatch")}</span>
+                <span className="text-xs text-muted-foreground">{tx("— angled close-up of the door corner")}</span>
               </div>
               <ImageField
-                label="Corner Swatch Photo"
+                label={tx("Corner Swatch Photo")}
                 hint="Angled close-up showing the door profile, grain, and color at the corner. Shown as an overlay on the Featured Door Styles section and in the designer style picker."
                 value={cornerSwatchImageUrl}
                 onChange={setCornerSwatchImageUrl}
@@ -1807,7 +1809,7 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
               />
             </div>
             <ImageField
-              label="Thumbnail (optional override)"
+              label={tx("Thumbnail (optional override)")}
               hint="Overrides the door sample as the small thumbnail when set."
               value={thumbnailImageUrl}
               onChange={setThumbnailImageUrl}
@@ -1824,17 +1826,17 @@ function EditDialog({ style, catalogStyles, open, onClose, onSaved }: EditDialog
           />
           <label className="flex items-center gap-1.5 text-xs" data-testid="bake-room-scene-after-save">
             <input type="checkbox" checked={bakeAfterSave} onChange={(e) => setBakeAfterSave(e.target.checked)} />
-            Bake room scene now (opens Designer Final preview after Save)
+            {tx("Bake room scene now (opens Designer Final preview after Save)")}
           </label>
           <Button variant="outline" onClick={onClose} disabled={savePhase === "saving"}>
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button
             onClick={handleSave}
             disabled={savePhase !== "idle" || !ourName.trim()}
             className="bg-amber-600 hover:bg-amber-700 text-white"
           >
-            {savePhase === "saving" ? "Saving…" : "Save Changes"}
+            {savePhase === "saving" ? tx("Saving…") : tx("Save Changes")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1852,6 +1854,7 @@ interface CreateDialogProps {
 }
 
 function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDialogProps) {
+  const { tx } = useAdminCopy();
   const [distributorId, setDistributorId] = useState<string>("");
   const [styleCode, setStyleCode] = useState("");
   const [ourName, setOurName] = useState("");
@@ -1864,7 +1867,7 @@ function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDi
 
   const createMut = trpc.doorStyles.createDoorStyle.useMutation({
     onSuccess: (data) => {
-      toast.success(`Door style "${data.ourName}" created (ID: ${data.id})`);
+      toast.success(tx("Door style \"{0}\" created (ID: {1})", { "0": data.ourName, "1": data.id }));
       onCreated();
       onClose();
       // Reset form
@@ -1882,15 +1885,15 @@ function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDi
 
   function handleCreate() {
     if (!distributorId) {
-      toast.error("Please select a distributor");
+      toast.error(tx("Please select a distributor"));
       return;
     }
     if (!styleCode.trim()) {
-      toast.error("Style code is required");
+      toast.error(tx("Style code is required"));
       return;
     }
     if (!ourName.trim()) {
-      toast.error("Internal name is required");
+      toast.error(tx("Internal name is required"));
       return;
     }
     createMut.mutate({
@@ -1911,16 +1914,16 @@ function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDi
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-emerald-600" />
-            New Door Style
+            {tx("New Door Style")}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label htmlFor="cr-dist">Distributor *</Label>
+            <Label htmlFor="cr-dist">{tx("Distributor *")}</Label>
             <Select value={distributorId} onValueChange={setDistributorId}>
               <SelectTrigger id="cr-dist" className="h-9">
-                <SelectValue placeholder="Select distributor…" />
+                <SelectValue placeholder={tx("Select distributor…")} />
               </SelectTrigger>
               <SelectContent>
                 {distributorOptions.map((d) => (
@@ -1934,74 +1937,74 @@ function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDi
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="cr-code">Style Code *</Label>
+              <Label htmlFor="cr-code">{tx("Style Code *")}</Label>
               <Input
                 id="cr-code"
                 value={styleCode}
                 onChange={(e) => setStyleCode(e.target.value)}
-                placeholder="e.g. SW, ASP"
+                placeholder={tx("e.g. SW, ASP")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cr-name">Internal Name *</Label>
+              <Label htmlFor="cr-name">{tx("Internal Name *")}</Label>
               <Input
                 id="cr-name"
                 value={ourName}
                 onChange={(e) => setOurName(e.target.value)}
-                placeholder="e.g. Slim White"
+                placeholder={tx("e.g. Slim White")}
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="cr-distname">Distributor Name</Label>
+            <Label htmlFor="cr-distname">{tx("Distributor Name")}</Label>
             <Input
               id="cr-distname"
               value={distributorName}
               onChange={(e) => setDistributorName(e.target.value)}
-              placeholder="(defaults to internal name)"
+              placeholder={tx("(defaults to internal name)")}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="cr-doorstyle">Door Style Type</Label>
+              <Label htmlFor="cr-doorstyle">{tx("Door Style Type")}</Label>
               <Input
                 id="cr-doorstyle"
                 value={doorStyle}
                 onChange={(e) => setDoorStyle(e.target.value)}
-                placeholder="e.g. Shaker"
+                placeholder={tx("e.g. Shaker")}
               />
               <ApprovedDoorStyleChips value={doorStyle} onPick={setDoorStyle} testId="cr-approved-door-styles" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cr-color">Color</Label>
+              <Label htmlFor="cr-color">{tx("Color")}</Label>
               <Input
                 id="cr-color"
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
-                placeholder="e.g. White"
+                placeholder={tx("e.g. White")}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="cr-finish">Finish</Label>
+              <Label htmlFor="cr-finish">{tx("Finish")}</Label>
               <Input
                 id="cr-finish"
                 value={finish}
                 onChange={(e) => setFinish(e.target.value)}
-                placeholder="e.g. Painted"
+                placeholder={tx("e.g. Painted")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="cr-wood">Wood Species</Label>
+              <Label htmlFor="cr-wood">{tx("Wood Species")}</Label>
               <Input
                 id="cr-wood"
                 value={woodSpecies}
                 onChange={(e) => setWoodSpecies(e.target.value)}
-                placeholder="e.g. Maple"
+                placeholder={tx("e.g. Maple")}
               />
             </div>
           </div>
@@ -2009,14 +2012,14 @@ function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDi
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={createMut.isPending}>
-            Cancel
+            {tx("Cancel")}
           </Button>
           <Button
             onClick={handleCreate}
             disabled={createMut.isPending || !ourName.trim() || !styleCode.trim() || !distributorId}
             className="bg-emerald-600 hover:bg-emerald-700 text-white"
           >
-            {createMut.isPending ? "Creating…" : "Create Style"}
+            {createMut.isPending ? tx("Creating…") : tx("Create Style")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -2028,6 +2031,7 @@ function CreateDialog({ open, onClose, onCreated, distributorOptions }: CreateDi
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function FeaturedStylesAdmin() {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState("");
   const [distributorSort, setDistributorSort] = useState<DoorStyleDistributorSort>("manual");
   /** Distributor tab above the door list. "all" shows every distributor that is switched on. */
@@ -2174,11 +2178,11 @@ export default function FeaturedStylesAdmin() {
   });
   function deactivate(s: AdminStyle) {
     toggleActive.mutate({ id: s.id, isActive: false });
-    toast.success(`"${s.ourName}" hidden from storefront`);
+    toast.success(tx("\"{0}\" hidden from storefront", { "0": s.ourName }));
   }
   function activate(s: AdminStyle) {
     toggleActive.mutate({ id: s.id, isActive: true });
-    toast.success(`"${s.ourName}" restored to storefront`);
+    toast.success(tx("\"{0}\" restored to storefront", { "0": s.ourName }));
   }
 
   const setFeatured = trpc.doorStyles.setFeatured.useMutation({
@@ -2214,7 +2218,7 @@ export default function FeaturedStylesAdmin() {
       utils.doorStyles.listForAdmin.invalidate();
       utils.doorStyles.featured.invalidate();
       utils.doorStyles.skuCountsByStyle.invalidate();
-      toast.success("Door style permanently deleted");
+      toast.success(tx("Door style permanently deleted"));
       setDeleteTarget(null);
     },
     onError: (e) => {
@@ -2230,7 +2234,7 @@ export default function FeaturedStylesAdmin() {
 
   function add(s: AdminStyle) {
     if (!(s.roomScenes?.some((scene) => scene.isActive && scene.isVerified) ?? false)) {
-      toast.error("Add a style-matched room scene before adding this style to the homepage set.");
+      toast.error(tx("Add a style-matched room scene before adding this style to the homepage set."));
       return;
     }
     setFeatured.mutate({ id: s.id, featured: true });
@@ -2282,11 +2286,12 @@ export default function FeaturedStylesAdmin() {
 
   // SKU count badge helper — clickable to open the catalog preview modal
 	  function SkuBadge({ style: s }: { style: AdminStyle }) {
+  const { tx } = useAdminCopy();
 	    const counts = countMap.get(s.id);
     if (!counts || counts.skuCount === 0) {
       return (
         <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-orange-300 text-orange-600 bg-orange-50">
-          0 SKUs
+          {tx("0 SKUs")}
         </Badge>
       );
     }
@@ -2295,12 +2300,12 @@ export default function FeaturedStylesAdmin() {
 	      <button
 	        type="button"
 	        onClick={(e) => { e.stopPropagation(); setPreviewStyle(s); }}
-	        title={hasDesignerHolds ? "Click to review highlighted cabinets that are not Designer-compliant" : "Click to preview catalog items with pricing"}
+	        title={hasDesignerHolds ? tx("Click to review highlighted cabinets that are not Designer-compliant") : tx("Click to preview catalog items with pricing")}
 	        className="inline-flex items-center"
 	      >
 	        <Badge data-testid={hasDesignerHolds ? "featured-cabinet-count-designer-noncompliant" : "featured-cabinet-count-designer-compliant"} variant="outline" className={`text-[10px] px-1.5 py-0 cursor-pointer transition-colors ${hasDesignerHolds ? "border-red-400 bg-red-100 font-semibold text-red-800 hover:bg-red-200" : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"}`}>
 	          {hasDesignerHolds ? <AlertTriangle className="h-2.5 w-2.5 mr-0.5" /> : <Package className="h-2.5 w-2.5 mr-0.5" />}
-	          {hasDesignerHolds ? `${counts.designerNoncompliantCabinetCount} cabinet hold${counts.designerNoncompliantCabinetCount === 1 ? "" : "s"}` : `${counts.skuCount} SKUs`}
+	          {hasDesignerHolds ? tx("{0} cabinet hold{1}", { "0": counts.designerNoncompliantCabinetCount, "1": counts.designerNoncompliantCabinetCount === 1 ? "" : "s" }) : tx("{0} SKUs", { "0": counts.skuCount })}
 	        </Badge>
       </button>
     );
@@ -2325,27 +2330,25 @@ export default function FeaturedStylesAdmin() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="font-serif text-2xl font-bold flex items-center gap-2">
-            <Star className="h-5 w-5 text-primary" /> Featured Door Styles
+            <Star className="h-5 w-5 text-primary" /> {tx("Featured Door Styles")}
           </h2>
           <p className="text-muted-foreground text-sm mt-1 max-w-2xl">
-            Curate up to six style-matched room scenes for the homepage. The order below is the
-            rotation priority, and signed-in shoppers receive one of these scenes per session.
-            Each row includes its internal source record, which remains unavailable on public pages.
+            {tx("Curate up to six style-matched room scenes for the homepage. The order below is the\n            rotation priority, and signed-in shoppers receive one of these scenes per session.\n            Each row includes its internal source record, which remains unavailable on public pages.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
           <Button size="sm" onClick={() => setCreateOpen(true)} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">
             <Plus className="h-4 w-4" />
-            New Style
+            {tx("New Style")}
           </Button>
           {unverifiedDoorSampleCount > 0 && (
             <Badge variant="outline" className="text-sm border-amber-500 text-amber-600 bg-amber-50">
               <AlertTriangle className="h-3.5 w-3.5 mr-1" />
-              {unverifiedDoorSampleCount} door sample{unverifiedDoorSampleCount === 1 ? "" : "s"} need review
+              {unverifiedDoorSampleCount} {tx("door sample")}{unverifiedDoorSampleCount === 1 ? "" : tx("s")} {tx("need review")}
             </Badge>
           )}
           <Badge variant="secondary" className="text-sm">
-            {featured.length} featured Door Styles
+            {featured.length} {tx("featured Door Styles")}
           </Badge>
         </div>
 	      </div>
@@ -2353,15 +2356,15 @@ export default function FeaturedStylesAdmin() {
       {/* One search box for every door on this page — real name or white label */}
       <div className="rounded-lg border border-border bg-card p-2.5">
         <Label htmlFor="door-style-search" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Find a door style
+          {tx("Find a door style")}
         </Label>
         <div className="relative mt-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="door-style-search"
             data-testid="door-style-search"
-            aria-label="Search all door styles by real name or white label"
-            placeholder="Search all doors — real name (Umber Shaker) or white label (Aurum Vault)"
+            aria-label={tx("Search all door styles by real name or white label")}
+            placeholder={tx("Search all doors — real name (Umber Shaker) or white label (Aurum Vault)")}
             className="h-9 pl-9 pr-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -2370,7 +2373,7 @@ export default function FeaturedStylesAdmin() {
             <button
               type="button"
               data-testid="door-style-search-clear"
-              aria-label="Clear door style search"
+              aria-label={tx("Clear door style search")}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={() => setSearch("")}
             >
@@ -2381,7 +2384,7 @@ export default function FeaturedStylesAdmin() {
         <p data-testid="door-style-search-summary" className="mt-1 text-xs text-muted-foreground">
           {searchActive
             ? doorStyleSearchSummary(searchMatches.size, styles.length, search)
-            : "Matches the real door name or its white label. Case and spaces are ignored, and partial names work."}
+            : tx("Matches the real door name or its white label. Case and spaces are ignored, and partial names work.")}
         </p>
       </div>
 
@@ -2389,10 +2392,10 @@ export default function FeaturedStylesAdmin() {
       <div>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Featured Door Styles ({featured.length})
+            {tx("Featured Door Styles (")}{featured.length})
           </h3>
-          <div role="group" aria-label="Sort displayed door styles" data-testid="door-style-distributor-sort" className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sort</span>
+          <div role="group" aria-label={tx("Sort displayed door styles")} data-testid="door-style-distributor-sort" className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("Sort")}</span>
             {([
               ["manual", "Manual order"],
               ["az", "Distributor A-Z"],
@@ -2414,14 +2417,14 @@ export default function FeaturedStylesAdmin() {
         </div>
         {distributorSort !== "manual" && (
           <p data-testid="distributor-sort-reorder-hint" className="mb-3 text-xs text-muted-foreground">
-            Distributor sort is a view of the door styles on this page. Styles with no distributor stay last. Switch back to manual order to move featured styles up or down.
+            {tx("Distributor sort is a view of the door styles on this page. Styles with no distributor stay last. Switch back to manual order to move featured styles up or down.")}
           </p>
         )}
         {featured.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-8 text-center text-muted-foreground">
             {searchActive
-              ? "No featured door style matches that name."
-              : "No curated homepage scenes yet. Add a room-scene-ready style from the list below."}
+              ? tx("No featured door style matches that name.")
+              : tx("No curated homepage scenes yet. Add a room-scene-ready style from the list below.")}
           </div>
 	        ) : (
 	          <ul className="space-y-2" data-testid="featured-door-style-list">
@@ -2443,7 +2446,7 @@ export default function FeaturedStylesAdmin() {
                 {thumb(s) ? (
                   <img
                     src={thumb(s)!}
-                    alt={`${s.ourName} door`}
+                    alt={tx("{0} door", { "0": s.ourName })}
                     className="h-12 w-12 rounded object-cover ring-1 ring-border shrink-0"
                   />
                 ) : (
@@ -2455,11 +2458,11 @@ export default function FeaturedStylesAdmin() {
                     style={s}
                     trailing={s.featuredLabel ? undefined : (
                       s.doorSampleVerified ? (
-                        <span title="Sample photo verified" className="inline-flex items-center text-emerald-600">
+                        <span title={tx("Sample photo verified")} className="inline-flex items-center text-emerald-600">
                           <CheckCircle2 className="h-4 w-4" />
                         </span>
                       ) : (
-                        <span title="Unverified door photo" className="inline-flex items-center text-amber-600">
+                        <span title={tx("Unverified door photo")} className="inline-flex items-center text-amber-600">
                           <AlertTriangle className="h-4 w-4" />
                         </span>
                       )
@@ -2474,10 +2477,10 @@ export default function FeaturedStylesAdmin() {
                   />
                   <VendorUpdateBadge style={s} />
                   <details data-testid="featured-style-measurements" className="mt-2 rounded border border-border p-2">
-                    <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Measurements (frame profile, Designer compliance, citation) — edit in the pencil dialog</summary>
+                    <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">{tx("Measurements (frame profile, Designer compliance, citation) — edit in the pencil dialog")}</summary>
                   <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                     <Badge variant="outline" className="border-emerald-300 bg-emerald-50 px-1.5 py-0 text-[10px] text-emerald-700">
-                      <ImageIcon className="mr-0.5 h-2.5 w-2.5" /> Room scene ready
+                      <ImageIcon className="mr-0.5 h-2.5 w-2.5" /> {tx("Room scene ready")}
                     </Badge>
                     <Badge
                       variant="outline"
@@ -2485,21 +2488,21 @@ export default function FeaturedStylesAdmin() {
                         ? "border-sky-300 bg-sky-50 px-1.5 py-0 text-[10px] text-sky-700"
                         : "border-red-400 bg-red-100 px-1.5 py-0 text-[10px] font-semibold text-red-800"}
                       title={designerCompliance.isCompliant
-                        ? "Verified rail, stile, and official citation will drive the Designer frame for this style."
-                        : `Not Designer-compliant: ${designerCompliance.reason}`}
+                        ? tx("Verified rail, stile, and official citation will drive the Designer frame for this style.")
+                        : tx("Not Designer-compliant: {0}", { "0": designerCompliance.reason })}
                     >
                       {!designerCompliance.isCompliant && <AlertTriangle className="mr-0.5 h-2.5 w-2.5" />}
-                      {designerCompliance.isCompliant ? "Designer compliant" : "Not Designer-compliant"}
+                      {designerCompliance.isCompliant ? tx("Designer compliant") : tx("Not Designer-compliant")}
                     </Badge>
-                    {!isDoorStyleVerified(s) ? <Badge variant="outline">Unverified</Badge> : null}
+                    {!isDoorStyleVerified(s) ? <Badge variant="outline">{tx("Unverified")}</Badge> : null}
                     <span className="text-xs text-muted-foreground">{[s.doorStyle, s.color, s.finish].filter(Boolean).join(" · ")}</span>
                     <SkuBadge style={s} />
                   </div>
 	                  {!designerCompliance.isCompliant && (
-	                    <p className="mt-1 text-xs font-medium text-red-800">Designer requirement: {designerCompliance.reason}</p>
+	                    <p className="mt-1 text-xs font-medium text-red-800">{tx("Designer requirement:")} {designerCompliance.reason}</p>
 	                  )}
 	                  {cabinetHoldCount > 0 && (
-	                    <p className="mt-1 text-xs font-medium text-red-800">Designer cabinet requirement: {cabinetHoldCount} catalog cabinet{cabinetHoldCount === 1 ? " is" : "s are"} held. Open the red cabinet-hold badge to see every highlighted item and its exact reason.</p>
+	                    <p className="mt-1 text-xs font-medium text-red-800">{tx("Designer cabinet requirement:")} {cabinetHoldCount} {tx("catalog cabinet")}{cabinetHoldCount === 1 ? tx(" is") : tx("s are")} {tx("held. Open the red cabinet-hold badge to see every highlighted item and its exact reason.")}</p>
 	                  )}
 	                  <div className="mt-1 min-w-0"><SourceAttribution style={s} /></div>
                   <div className="mt-1">
@@ -2525,8 +2528,8 @@ export default function FeaturedStylesAdmin() {
                     variant="ghost"
                     className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
                     onClick={() => setEditingStyle(s)}
-                    aria-label="Edit style"
-                    title="Edit style"
+                    aria-label={tx("Edit style")}
+                    title={tx("Edit style")}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -2537,8 +2540,8 @@ export default function FeaturedStylesAdmin() {
                     className="h-8 w-8"
                     disabled={distributorSort !== "manual" || searchActive || i === 0 || reorder.isPending}
                     onClick={() => move(i, -1)}
-                    aria-label="Move up"
-                    title={searchActive ? "Clear the search to reorder featured styles" : distributorSort !== "manual" ? "Switch back to manual order to reorder" : "Move up"}
+                    aria-label={tx("Move up")}
+                    title={searchActive ? tx("Clear the search to reorder featured styles") : distributorSort !== "manual" ? tx("Switch back to manual order to reorder") : tx("Move up")}
                   >
                     <ArrowUp className="h-4 w-4" />
                   </Button>
@@ -2548,8 +2551,8 @@ export default function FeaturedStylesAdmin() {
                     className="h-8 w-8"
                     disabled={distributorSort !== "manual" || searchActive || i === featured.length - 1 || reorder.isPending}
                     onClick={() => move(i, 1)}
-                    aria-label="Move down"
-                    title={searchActive ? "Clear the search to reorder featured styles" : distributorSort !== "manual" ? "Switch back to manual order to reorder" : "Move down"}
+                    aria-label={tx("Move down")}
+                    title={searchActive ? tx("Clear the search to reorder featured styles") : distributorSort !== "manual" ? tx("Switch back to manual order to reorder") : tx("Move down")}
                   >
                     <ArrowDown className="h-4 w-4" />
                   </Button>
@@ -2559,7 +2562,7 @@ export default function FeaturedStylesAdmin() {
                     className="h-8 w-8 text-destructive hover:text-destructive"
                     disabled={setFeatured.isPending}
                     onClick={() => remove(s)}
-                    aria-label="Remove from featured"
+                    aria-label={tx("Remove from featured")}
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -2575,7 +2578,7 @@ export default function FeaturedStylesAdmin() {
       <div>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground shrink-0">
-            All door styles{" "}
+            {tx("All door styles")}{" "}
             <span className="text-muted-foreground/60 normal-case font-normal">
               ({available.length})
             </span>
@@ -2585,7 +2588,7 @@ export default function FeaturedStylesAdmin() {
         {/* Distributor tabs — built from the distributors on the loaded doors, so a new line appears on its own. */}
         <div
           role="tablist"
-          aria-label="Distributor"
+          aria-label={tx("Distributor")}
           data-testid="door-style-distributor-tabs"
           className="mb-3 flex items-center gap-1 overflow-x-auto border-b border-border pb-2"
         >
@@ -2614,7 +2617,7 @@ export default function FeaturedStylesAdmin() {
                 </span>
                 {off && (
                   <Badge variant="outline" className="px-1 py-0 text-[10px] font-normal">
-                    Off
+                    {tx("Off")}
                   </Badge>
                 )}
               </button>
@@ -2631,31 +2634,31 @@ export default function FeaturedStylesAdmin() {
           className="mb-3 flex flex-wrap items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sort</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tx("Sort")}</span>
             <Select value={tabSort} onValueChange={(value) => setTabSort(value as DoorSelectorSort)}>
               <SelectTrigger
                 className="h-8 w-40"
-                aria-label="Sort doors in this tab"
+                aria-label={tx("Sort doors in this tab")}
                 data-testid="door-style-tab-sort"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="name">Door name</SelectItem>
-                <SelectItem value="doorStyle">Door style</SelectItem>
-                <SelectItem value="color">Color</SelectItem>
+                <SelectItem value="name">{tx("Door name")}</SelectItem>
+                <SelectItem value="doorStyle">{tx("Door style")}</SelectItem>
+                <SelectItem value="color">{tx("Color")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           {activeDistributorTab && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>{isDistributorOn(activeDistributorTab.id) ? "Doors shown" : "Doors hidden"}</span>
+              <span>{isDistributorOn(activeDistributorTab.id) ? tx("Doors shown") : tx("Doors hidden")}</span>
               {/* Admin-only editor: this switch calls distributorAdmin.setActive, the same mutation the Line Branding editor uses. */}
               <Switch
                 checked={isDistributorOn(activeDistributorTab.id)}
                 disabled={setDistributorActive.isPending}
                 data-testid="door-style-distributor-switch"
-                aria-label={`Show ${activeDistributorTab.name} doors`}
+                aria-label={tx("Show {0} doors", { "0": activeDistributorTab.name })}
                 onCheckedChange={(checked) =>
                   setDistributorActive.mutate({ distributorId: activeDistributorTab.id, isActive: checked })
                 }
@@ -2667,10 +2670,10 @@ export default function FeaturedStylesAdmin() {
         {available.length === 0 ? (
           <p className="text-sm text-muted-foreground" data-testid="door-style-tab-empty">
             {activeDistributorTab && !isDistributorOn(activeDistributorTab.id)
-              ? `${activeDistributorTab.name} is switched off. Turn it back on to show its doors.`
+              ? tx("{0} is switched off. Turn it back on to show its doors.", { "0": activeDistributorTab.name })
               : searchActive
-                ? "No door style on this page matches that name."
-                : "No matching styles."}
+                ? tx("No door style on this page matches that name.")
+                : tx("No matching styles.")}
           </p>
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5" data-testid="all-door-style-list">
@@ -2683,13 +2686,13 @@ export default function FeaturedStylesAdmin() {
                 <button
                   type="button"
                   onClick={() => setEditingStyle(s)}
-                  title="Edit this door style"
+                  title={tx("Edit this door style")}
                   className="shrink-0"
                 >
                   {thumb(s) ? (
                     <img
                       src={thumb(s)!}
-                      alt={`${s.ourName} door`}
+                      alt={tx("{0} door", { "0": s.ourName })}
                       className="h-11 w-11 rounded object-cover ring-1 ring-border"
                     />
                   ) : (
@@ -2702,13 +2705,13 @@ export default function FeaturedStylesAdmin() {
                   type="button"
                   onClick={() => setEditingStyle(s)}
                   className="min-w-0 w-full basis-full text-left"
-                  title="Edit this door style"
+                  title={tx("Edit this door style")}
                 >
                   <DoorStyleIdentity style={s} />
                   <WhiteLabelMatchNote match={searchMatches.get(s.id)} />
-                  {!isDoorStyleVerified(s) ? <Badge variant="outline" className="mt-1">Unverified</Badge> : null}
+                  {!isDoorStyleVerified(s) ? <Badge variant="outline" className="mt-1">{tx("Unverified")}</Badge> : null}
                   <p className="mt-0.5 break-words text-xs leading-snug text-muted-foreground">
-                    {(s.roomScenes?.length ?? 0) > 0 ? `${s.roomScenes?.length}/${MAX_SCENES_PER_STYLE} room scenes` : "Room scene required"}
+                    {(s.roomScenes?.length ?? 0) > 0 ? tx("{0}/{1} room scenes", { "0": s.roomScenes?.length, "1": MAX_SCENES_PER_STYLE }) : tx("Room scene required")}
                     {[s.doorStyle, s.color].filter(Boolean).length > 0 && " · "}
                     {[s.doorStyle, s.color].filter(Boolean).join(" · ")}
                     {" "}
@@ -2736,8 +2739,8 @@ export default function FeaturedStylesAdmin() {
                     variant="ghost"
                     className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
                     onClick={() => setEditingStyle(s)}
-                    aria-label="Edit style"
-                    title="Edit style"
+                    aria-label={tx("Edit style")}
+                    title={tx("Edit style")}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -2747,8 +2750,8 @@ export default function FeaturedStylesAdmin() {
                     className="h-8 w-8"
                     onClick={() => add(s)}
                     disabled={setFeatured.isPending || !(s.roomScenes?.some((scene) => scene.isActive && scene.isVerified) ?? false)}
-                    aria-label="Feature this style"
-                    title={!(s.roomScenes?.some((scene) => scene.isActive && scene.isVerified) ?? false) ? "Add a verified matching room scene before featuring" : "Add to curated homepage styles"}
+                    aria-label={tx("Feature this style")}
+                    title={!(s.roomScenes?.some((scene) => scene.isActive && scene.isVerified) ?? false) ? tx("Add a verified matching room scene before featuring") : tx("Add to curated homepage styles")}
                   >
                     <Star className="h-4 w-4 text-muted-foreground/60" />
                   </Button>
@@ -2758,8 +2761,8 @@ export default function FeaturedStylesAdmin() {
                     className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={() => deactivate(s)}
                     disabled={toggleActive.isPending}
-                    aria-label="Deactivate style"
-                    title="Hide from storefront (deactivate)"
+                    aria-label={tx("Deactivate style")}
+                    title={tx("Hide from storefront (deactivate)")}
                   >
                     <EyeOff className="h-4 w-4" />
                   </Button>
@@ -2782,8 +2785,8 @@ export default function FeaturedStylesAdmin() {
       {inactive.length > 0 && (
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-            Inactive styles{" "}
-            <span className="text-muted-foreground/60 normal-case font-normal">({inactive.length} hidden from storefront)</span>
+            {tx("Inactive styles")}{" "}
+            <span className="text-muted-foreground/60 normal-case font-normal">({inactive.length} {tx("hidden from storefront)")}</span>
           </h3>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5" data-testid="inactive-door-style-list">
             {inactive.map((s) => (
@@ -2796,7 +2799,7 @@ export default function FeaturedStylesAdmin() {
                   {thumb(s) ? (
                     <img
                       src={thumb(s)!}
-                      alt={`${s.ourName} door`}
+                      alt={tx("{0} door", { "0": s.ourName })}
                       className="h-11 w-11 rounded object-cover ring-1 ring-border grayscale"
                     />
                   ) : (
@@ -2835,8 +2838,8 @@ export default function FeaturedStylesAdmin() {
                     className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
                     onClick={() => activate(s)}
                     disabled={toggleActive.isPending}
-                    aria-label="Restore style"
-                    title="Restore to storefront (activate)"
+                    aria-label={tx("Restore style")}
+                    title={tx("Restore to storefront (activate)")}
                   >
                     <Eye className="h-4 w-4" />
                   </Button>
@@ -2845,8 +2848,8 @@ export default function FeaturedStylesAdmin() {
                     variant="ghost"
                     className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={() => setDeleteTarget(s)}
-                    aria-label="Permanently delete style"
-                    title="Permanently delete this door style"
+                    aria-label={tx("Permanently delete style")}
+                    title={tx("Permanently delete this door style")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -2894,16 +2897,16 @@ export default function FeaturedStylesAdmin() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Permanently Delete Door Style</AlertDialogTitle>
+            <AlertDialogTitle>{tx("Permanently Delete Door Style")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to permanently delete{" "}
-              <strong>{deleteTarget?.ourName}</strong>? This cannot be undone.
+              {tx("Are you sure you want to permanently delete")}{" "}
+              <strong>{deleteTarget?.ourName}</strong>{tx("? This cannot be undone.")}
               {(() => {
                 const counts = deleteTarget ? countMap.get(deleteTarget.id) : null;
                 if (counts && counts.skuCount > 0) {
                   return (
                     <span className="block mt-2 text-destructive font-medium">
-                      This style has {counts.skuCount} SKUs referencing it. You must remove or reassign them before deleting.
+                      {tx("This style has")} {counts.skuCount} {tx("SKUs referencing it. You must remove or reassign them before deleting.")}
                     </span>
                   );
                 }
@@ -2912,12 +2915,12 @@ export default function FeaturedStylesAdmin() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tx("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive hover:bg-destructive/90"
               onClick={() => deleteTarget && deleteMut.mutate({ id: deleteTarget.id })}
             >
-              {deleteMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Delete Forever"}
+              {deleteMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : tx("Delete Forever")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2958,23 +2961,24 @@ function DoorRenderOverrides({
     keptBecause: string;
   } | null;
 }) {
+  const { tx } = useAdminCopy();
   return (
     <div className="space-y-3 rounded-lg border border-border px-3 py-3">
       <div>
-        <span className="text-xs font-semibold">Render color and door shape</span>
+        <span className="text-xs font-semibold">{tx("Render color and door shape")}</span>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          A hand-set render hex wins. Otherwise the door uses its measured swatch, then a WalzCraft shade, then a name estimate, then the original color. Door shape wins over a guess. Distributor phrases (raised, ogee, cathedral, arch, traditional, flat panel, recessed) still fill the shape when this is left on automatic. Aspen Charcoal and Aspen White stay raised until a shape is chosen.
+          {tx("A hand-set render hex wins. Otherwise the door uses its measured swatch, then a WalzCraft shade, then a name estimate, then the original color. Door shape wins over a guess. Distributor phrases (raised, ogee, cathedral, arch, traditional, flat panel, recessed) still fill the shape when this is left on automatic. Aspen Charcoal and Aspen White stay raised until a shape is chosen.")}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
 {colorFromSelector ? (
           <div data-testid="render-color-in-selector" className="space-y-1.5">
             {woodGrain ? <WoodGrainColorDisplay label={woodGrain.label} swatchUrl={woodGrain.swatchUrl} horizontal={woodGrain.horizontal} /> : null}
-            <p className="text-xs text-muted-foreground">Door color is set in Door color source above. Resolved for render: {resolvedHex ?? "name fallback"}</p>
+            <p className="text-xs text-muted-foreground">{tx("Door color is set in Door color source above. Resolved for render:")} {resolvedHex ?? tx("name fallback")}</p>
             {colorReview?.needsColorReview && (
               <p data-testid="door-color-needs-review" className="text-xs text-amber-800">
-                Needs color review. Keeping {resolvedHex} ({colorReview.keptBecause}). The {colorReview.chosenSource} hex {colorReview.chosenHex} disagrees with the estimator {colorReview.estimatorHex ?? "none"}
-                {colorReview.deltaE != null ? ` (ΔE ${colorReview.deltaE.toFixed(1)})` : ""}.
+                {tx("Needs color review. Keeping")} {resolvedHex} ({colorReview.keptBecause}{tx("). The")} {colorReview.chosenSource} {tx("hex")} {colorReview.chosenHex} {tx("disagrees with the estimator")} {colorReview.estimatorHex ?? tx("none")}
+                {colorReview.deltaE != null ? tx(" (ΔE {0})", { "0": colorReview.deltaE.toFixed(1) }) : ""}.
               </p>
             )}
           </div>
@@ -2982,18 +2986,18 @@ function DoorRenderOverrides({
           <div className="space-y-1.5">
             <WoodGrainColorDisplay label={woodGrain.label} swatchUrl={woodGrain.swatchUrl} horizontal={woodGrain.horizontal} />
             <details data-testid="fallback-tint">
-              <summary className="cursor-pointer text-xs text-muted-foreground">Fallback tint (used only when no grain texture loads)</summary>
+              <summary className="cursor-pointer text-xs text-muted-foreground">{tx("Fallback tint (used only when no grain texture loads)")}</summary>
         <div className="space-y-1.5">
-          <Label htmlFor="ed-render-hex">Render hex</Label>
+          <Label htmlFor="ed-render-hex">{tx("Render hex")}</Label>
           <div className="flex items-center gap-2">
             <Input id="ed-render-hex" value={renderHex} onChange={(event) => onRenderHex(event.target.value)} placeholder="#2a211c" />
-            <input aria-label="Pick render hex" type="color" value={/^#[0-9a-f]{6}$/i.test(renderHex) ? renderHex : "#f2f0ea"} onChange={(event) => onRenderHex(event.target.value)} />
+            <input aria-label={tx("Pick render hex")} type="color" value={/^#[0-9a-f]{6}$/i.test(renderHex) ? renderHex : "#f2f0ea"} onChange={(event) => onRenderHex(event.target.value)} />
           </div>
-          <p className="text-xs text-muted-foreground">Resolved for render: {resolvedHex ?? "name fallback"}</p>
+          <p className="text-xs text-muted-foreground">{tx("Resolved for render:")} {resolvedHex ?? tx("name fallback")}</p>
           {colorReview?.needsColorReview && (
             <p data-testid="door-color-needs-review" className="text-xs text-amber-800">
-              Needs color review. Keeping {resolvedHex} ({colorReview.keptBecause}). The {colorReview.chosenSource} hex {colorReview.chosenHex} disagrees with the estimator {colorReview.estimatorHex ?? "none"}
-              {colorReview.deltaE != null ? ` (ΔE ${colorReview.deltaE.toFixed(1)})` : ""}.
+              {tx("Needs color review. Keeping")} {resolvedHex} ({colorReview.keptBecause}{tx("). The")} {colorReview.chosenSource} {tx("hex")} {colorReview.chosenHex} {tx("disagrees with the estimator")} {colorReview.estimatorHex ?? tx("none")}
+              {colorReview.deltaE != null ? tx(" (ΔE {0})", { "0": colorReview.deltaE.toFixed(1) }) : ""}.
             </p>
           )}
         </div>
@@ -3001,34 +3005,34 @@ function DoorRenderOverrides({
           </div>
         ) : (
         <div className="space-y-1.5">
-          <Label htmlFor="ed-render-hex">Render hex</Label>
+          <Label htmlFor="ed-render-hex">{tx("Render hex")}</Label>
           <div className="flex items-center gap-2">
             <Input id="ed-render-hex" value={renderHex} onChange={(event) => onRenderHex(event.target.value)} placeholder="#2a211c" />
-            <input aria-label="Pick render hex" type="color" value={/^#[0-9a-f]{6}$/i.test(renderHex) ? renderHex : "#f2f0ea"} onChange={(event) => onRenderHex(event.target.value)} />
+            <input aria-label={tx("Pick render hex")} type="color" value={/^#[0-9a-f]{6}$/i.test(renderHex) ? renderHex : "#f2f0ea"} onChange={(event) => onRenderHex(event.target.value)} />
           </div>
-          <p className="text-xs text-muted-foreground">Resolved for render: {resolvedHex ?? "name fallback"}</p>
+          <p className="text-xs text-muted-foreground">{tx("Resolved for render:")} {resolvedHex ?? tx("name fallback")}</p>
           {colorReview?.needsColorReview && (
             <p data-testid="door-color-needs-review" className="text-xs text-amber-800">
-              Needs color review. Keeping {resolvedHex} ({colorReview.keptBecause}). The {colorReview.chosenSource} hex {colorReview.chosenHex} disagrees with the estimator {colorReview.estimatorHex ?? "none"}
-              {colorReview.deltaE != null ? ` (ΔE ${colorReview.deltaE.toFixed(1)})` : ""}.
+              {tx("Needs color review. Keeping")} {resolvedHex} ({colorReview.keptBecause}{tx("). The")} {colorReview.chosenSource} {tx("hex")} {colorReview.chosenHex} {tx("disagrees with the estimator")} {colorReview.estimatorHex ?? tx("none")}
+              {colorReview.deltaE != null ? tx(" (ΔE {0})", { "0": colorReview.deltaE.toFixed(1) }) : ""}.
             </p>
           )}
         </div>
         )}
         <div className="space-y-1.5">
-          <Label>Door shape</Label>
+          <Label>{tx("Door shape")}</Label>
           <Select value={doorShape || "auto"} onValueChange={(value) => onDoorShape(value === "auto" ? "" : value)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="auto">Automatic</SelectItem>
-              <SelectItem value="raised">Raised</SelectItem>
-              <SelectItem value="recessed-shaker">Recessed shaker</SelectItem>
-              <SelectItem value="slab">Slab</SelectItem>
-              <SelectItem value="glass">Glass</SelectItem>
+              <SelectItem value="auto">{tx("Automatic")}</SelectItem>
+              <SelectItem value="raised">{tx("Raised")}</SelectItem>
+              <SelectItem value="recessed-shaker">{tx("Recessed shaker")}</SelectItem>
+              <SelectItem value="slab">{tx("Slab")}</SelectItem>
+              <SelectItem value="glass">{tx("Glass")}</SelectItem>
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            {preview.source === "guessed" ? PROFILE_GUESSED_LABEL : `${preview.shape} · ${preview.source}`}
+            {preview.source === "guessed" ? PROFILE_GUESSED_LABEL : tx("{0} · {1}", { "0": preview.shape, "1": preview.source })}
           </p>
         </div>
       </div>
@@ -3049,29 +3053,31 @@ export function openStyleAudit(styleId: number, styleName: string) {
 }
 
 function SampleEyedropper({ images, onPick, editedDoor, locked = false }: { images: { url: string; label: string }[]; onPick: (hex: string) => void; editedDoor?: string | null; locked?: boolean }) {
+  const { tx } = useAdminCopy();
   const [note, setNote] = useState("Click either door picture to pick the hex.");
   return (
     <div data-testid="render-color-picker" className="space-y-1">
       <div data-testid="sample-vs-brochure" className="flex flex-col gap-3 sm:flex-row sm:items-start">
         {/* Side-by-side comparison: the door under edit sits right next to the sample door. */}
         <figure data-testid="edit-dialog-edited-door" className="space-y-1">
-          <figcaption className="text-[11px] font-semibold uppercase tracking-wide text-[#244338]/70">Door being edited</figcaption>
+          <figcaption className="text-[11px] font-semibold uppercase tracking-wide text-[#244338]/70">{tx("Door being edited")}</figcaption>
           {editedDoor ? (
-            <img src={editedDoor} alt="Door being edited" className="h-40 w-28 rounded border border-[#244338]/20 bg-white object-contain" />
+            <img src={editedDoor} alt={tx("Door being edited")} className="h-40 w-28 rounded border border-[#244338]/20 bg-white object-contain" />
           ) : (
-            <div className="flex h-40 w-28 items-center justify-center rounded border border-dashed border-[#244338]/30 bg-[#fffdf9] p-2 text-center text-xs text-[#244338]/70">No photo found</div>
+            <div className="flex h-40 w-28 items-center justify-center rounded border border-dashed border-[#244338]/30 bg-[#fffdf9] p-2 text-center text-xs text-[#244338]/70">{tx("No photo found")}</div>
           )}
         </figure>
         {images.map((img, i) => (
           <PickCanvas key={i} testId={i === 0 ? "edit-dialog-sample-photo" : "edit-dialog-brochure-photo"} {...img} locked={locked} onPick={(hex) => { onPick(hex); setNote(`Picked ${hex} from ${img.label} for the Hex color.`); }} onNote={setNote} />
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">{locked ? "Color locked. Unlock to edit before picking from the door pictures." : note}</p>
+      <p className="text-xs text-muted-foreground">{locked ? tx("Color locked. Unlock to edit before picking from the door pictures.") : note}</p>
     </div>
   );
 }
 
 function PickCanvas({ url, label, testId, onPick, onNote, locked = false }: { url: string; label: string; testId: string; onPick: (hex: string) => void; onNote: (n: string) => void; locked?: boolean }) {
+  const { tx } = useAdminCopy();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -3094,7 +3100,7 @@ function PickCanvas({ url, label, testId, onPick, onNote, locked = false }: { ur
       {url ? (
         <canvas
           ref={canvasRef}
-          aria-label={`${label} — click to pick render color`}
+          aria-label={tx("{0} — click to pick render color", { "0": label })}
           aria-disabled={locked}
           className={"h-40 w-28 rounded border border-[#244338]/20 bg-white " + (locked ? "cursor-not-allowed opacity-60" : "cursor-crosshair")}
           onClick={(event) => {
@@ -3114,7 +3120,7 @@ function PickCanvas({ url, label, testId, onPick, onNote, locked = false }: { ur
           }}
         />
       ) : (
-        <div className="flex h-40 w-28 items-center justify-center rounded border border-dashed border-[#244338]/30 bg-[#fffdf9] p-2 text-center text-xs text-[#244338]/70">No photo found</div>
+        <div className="flex h-40 w-28 items-center justify-center rounded border border-dashed border-[#244338]/30 bg-[#fffdf9] p-2 text-center text-xs text-[#244338]/70">{tx("No photo found")}</div>
       )}
     </figure>
   );

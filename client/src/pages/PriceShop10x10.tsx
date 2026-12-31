@@ -18,6 +18,8 @@ import {
   PriceShopMoney,
 } from "@/components/priceShop/PriceShopKitchen";
 import { lineIsDimmed, styleOffersAlternative } from "@/lib/priceShopKitchen";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type StyleResult = {
   styleId: number;
@@ -43,6 +45,7 @@ type StyleResult = {
 };
 
 export default function PriceShop10x10() {
+  const { tx } = useAdminCopy();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
 
@@ -51,11 +54,11 @@ export default function PriceShop10x10() {
   const { data: snapshots, refetch: refetchSnapshots } = trpc.priceShop.listSnapshots.useQuery(undefined, { enabled: isAdmin });
 
   const saveSnapshotMutation = trpc.priceShop.saveSnapshot.useMutation({
-    onSuccess: () => { toast.success("Snapshot saved!"); refetchSnapshots(); setSaveDialogOpen(false); setSnapshotName(""); },
+    onSuccess: () => { toast.success(tx("Snapshot saved!")); refetchSnapshots(); setSaveDialogOpen(false); setSnapshotName(""); },
     onError: (e) => toast.error(e.message),
   });
   const deleteSnapshotMutation = trpc.priceShop.deleteSnapshot.useMutation({
-    onSuccess: () => { toast.success("Snapshot deleted"); refetchSnapshots(); },
+    onSuccess: () => { toast.success(tx("Snapshot deleted")); refetchSnapshots(); },
   });
 
   const [search, setSearch] = useState("");
@@ -90,14 +93,14 @@ export default function PriceShop10x10() {
           <div className="grid md:grid-cols-2 gap-10 items-center">
             <div>
               <Badge variant="outline" className="text-amber-400 border-amber-400/40 mb-4">
-                Industry Standard Benchmark
+                {tx("Industry Standard Benchmark")}
               </Badge>
-              <h1 className="text-4xl font-bold mb-3">10×10 Kitchen Price Shop</h1>
+              <h1 className="text-4xl font-bold mb-3">{tx("10×10 Kitchen Price Shop")}</h1>
               <p className="text-slate-300 text-lg mb-2">
-                The industry-standard 10×10 kitchen (120" × 120") priced across every door style we carry.
+                {tx("The industry-standard 10×10 kitchen (120\" × 120\") priced across every door style we carry.")}
               </p>
               <p className="text-slate-400 text-sm">
-                No trim, crown molding, or lazy Susan. Standard 30" wall cabinets. Shipping not included.
+                {tx("No trim, crown molding, or lazy Susan. Standard 30\" wall cabinets. Shipping not included.")}
               </p>
               {isAdmin && (
                 <div className="flex gap-2 mt-4">
@@ -109,7 +112,7 @@ export default function PriceShop10x10() {
                     disabled={!styles || styles.length === 0}
                   >
                     <Save className="w-4 h-4 mr-1.5" />
-                    Save Snapshot
+                    {tx("Save Snapshot")}
                   </Button>
                   <Button
                     size="sm"
@@ -118,7 +121,7 @@ export default function PriceShop10x10() {
                     onClick={() => setShowSnapshots((v) => !v)}
                   >
                     <BookOpen className="w-4 h-4 mr-1.5" />
-                    Saved Snapshots
+                    {tx("Saved Snapshots")}
                     {showSnapshots ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
                   </Button>
                 </div>
@@ -127,9 +130,9 @@ export default function PriceShop10x10() {
             {/* Layout diagram */}
             <div className="bg-white/5 border border-white/10 rounded-xl p-6">
               <h3 className="text-sm font-semibold text-amber-400 mb-3 uppercase tracking-wider">
-                The 10×10 Layout
+                {tx("The 10×10 Layout")}
               </h3>
-              <p className="text-xs text-slate-400 mb-4">120" × 120" — 9 cabinet types</p>
+              <p className="text-xs text-slate-400 mb-4">{tx("120\" × 120\" — 9 cabinet types")}</p>
               <div className="grid grid-cols-2 gap-1.5 text-xs">
                 {layout?.items.map((item, i) => (
                   <div key={i} className="bg-white/10 rounded px-2 py-1.5 flex justify-between items-center">
@@ -149,9 +152,9 @@ export default function PriceShop10x10() {
       {isAdmin && showSnapshots && (
         <section className="bg-slate-50 dark:bg-slate-900/50 border-b border-border">
           <div className="container max-w-6xl py-6">
-            <h3 className="text-sm font-semibold mb-3 text-muted-foreground uppercase tracking-wider">Saved Snapshots</h3>
+            <h3 className="text-sm font-semibold mb-3 text-muted-foreground uppercase tracking-wider">{tx("Saved Snapshots")}</h3>
             {!snapshots || snapshots.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No snapshots saved yet.</p>
+              <p className="text-sm text-muted-foreground">{tx("No snapshots saved yet.")}</p>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {snapshots.filter((s) => s.layoutType === "10x10").map((snap) => (
@@ -159,7 +162,7 @@ export default function PriceShop10x10() {
                     <div>
                       <p className="font-medium text-sm">{snap.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {snap.totalStyles} styles · {new Date(snap.createdAt).toLocaleDateString()}
+                        {snap.totalStyles} {tx("styles ·")} {new Date(snap.createdAt).toLocaleDateString()}
                       </p>
                     </div>
                     <Button
@@ -182,13 +185,13 @@ export default function PriceShop10x10() {
       <section className="container max-w-6xl py-10">
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between mb-6">
           <div>
-            <h2 className="text-2xl font-bold">All Styles Priced</h2>
+            <h2 className="text-2xl font-bold">{tx("All Styles Priced")}</h2>
             <p className="text-muted-foreground text-sm">
-              {filteredStyles.length} style{filteredStyles.length !== 1 ? "s" : ""} available
+              {filteredStyles.length} {tx("style")}{filteredStyles.length !== 1 ? tx("s") : ""} {tx("available")}
             </p>
           </div>
           <Input
-            placeholder="Search by style, finish, or color..."
+            placeholder={tx("Search by style, finish, or color...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="max-w-xs"
@@ -218,7 +221,7 @@ export default function PriceShop10x10() {
                       {style.thumbnailImageUrl ? (
                         <img src={style.thumbnailImageUrl} alt={style.name || ""} className="w-14 h-14 rounded-md object-cover border" />
                       ) : (
-                        <div className="w-14 h-14 rounded-md bg-muted flex items-center justify-center text-muted-foreground text-xs">No img</div>
+                        <div className="w-14 h-14 rounded-md bg-muted flex items-center justify-center text-muted-foreground text-xs">{tx("No img")}</div>
                       )}
                       <div className="flex-1 min-w-0">
                         <CardTitle className="text-base truncate">{style.name || style.styleCode}</CardTitle>
@@ -238,11 +241,11 @@ export default function PriceShop10x10() {
                               ${Number(style.totalPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           </div>
-                          <p className="text-xs text-muted-foreground ml-6">homeowner price · 10×10 layout</p>
+                          <p className="text-xs text-muted-foreground ml-6">{tx("homeowner price · 10×10 layout")}</p>
                           {isAdmin && style.totalCost && (
                             <div className="mt-2 pt-2 border-t border-border/50 space-y-0.5">
                               <div className="flex items-center justify-between">
-                                <span className="text-xs text-muted-foreground">Your cost</span>
+                                <span className="text-xs text-muted-foreground">{tx("Your cost")}</span>
                                 <span className="text-xs font-semibold text-emerald-600">
                                   ${Number(style.totalCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </span>
@@ -250,7 +253,7 @@ export default function PriceShop10x10() {
                               {margin && (
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs text-muted-foreground flex items-center gap-1">
-                                    <TrendingUp className="w-3 h-3" /> Margin
+                                    <TrendingUp className="w-3 h-3" /> {tx("Margin")}
                                   </span>
                                   <span className="text-xs font-semibold text-blue-600">{margin}%</span>
                                 </div>
@@ -259,14 +262,14 @@ export default function PriceShop10x10() {
                           )}
                         </>
                       ) : (
-                        <p className="text-sm text-muted-foreground">Partial availability</p>
+                        <p className="text-sm text-muted-foreground">{tx("Partial availability")}</p>
                       )}
                     </div>
                     {(style.completeness < 1 || styleOffersAlternative(style)) && (
                       <div className="mt-2 flex flex-wrap gap-1">
                         {style.completeness < 1 && (
                           <Badge variant="outline" className="text-xs text-orange-500 border-orange-300">
-                            {Math.round(style.completeness * 100)}% complete
+                            {Math.round(style.completeness * 100)}{tx("% complete")}
                           </Badge>
                         )}
                         <PriceShopAlternativeBadge style={style} />
@@ -287,8 +290,8 @@ export default function PriceShop10x10() {
 
         {!isLoading && filteredStyles.length === 0 && (
           <div className="text-center py-20 text-muted-foreground">
-            <p className="text-lg font-medium">No styles match your search</p>
-            <p className="text-sm mt-1">Try a different search term</p>
+            <p className="text-lg font-medium">{tx("No styles match your search")}</p>
+            <p className="text-sm mt-1">{tx("Try a different search term")}</p>
           </div>
         )}
       </section>
@@ -315,19 +318,19 @@ export default function PriceShop10x10() {
               {/* Summary */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-amber-50 dark:bg-amber-950/30 rounded-lg p-4 border border-amber-200/50">
-                  <p className="text-xs text-muted-foreground mb-1">Homeowner Price</p>
+                  <p className="text-xs text-muted-foreground mb-1">{tx("Homeowner Price")}</p>
                   <p className="text-2xl font-bold text-amber-600">
                     ${Number(selectedStyle.totalPrice ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 </div>
                 {isAdmin && selectedStyle.totalCost && (
                   <div className="bg-emerald-50 dark:bg-emerald-950/30 rounded-lg p-4 border border-emerald-200/50">
-                    <p className="text-xs text-muted-foreground mb-1">Your Cost</p>
+                    <p className="text-xs text-muted-foreground mb-1">{tx("Your Cost")}</p>
                     <p className="text-2xl font-bold text-emerald-600">
                       ${Number(selectedStyle.totalCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                     <p className="text-xs text-emerald-500 mt-0.5">
-                      Margin: ${(Number(selectedStyle.totalPrice) - Number(selectedStyle.totalCost)).toFixed(2)} ({((Number(selectedStyle.totalPrice) - Number(selectedStyle.totalCost)) / Number(selectedStyle.totalPrice) * 100).toFixed(1)}%)
+                      {tx("Margin: $")}{(Number(selectedStyle.totalPrice) - Number(selectedStyle.totalCost)).toFixed(2)} ({((Number(selectedStyle.totalPrice) - Number(selectedStyle.totalCost)) / Number(selectedStyle.totalPrice) * 100).toFixed(1)}%)
                     </p>
                   </div>
                 )}
@@ -339,12 +342,12 @@ export default function PriceShop10x10() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Cabinet</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right">Unit Price</TableHead>
-                    <TableHead className="text-right">Line Total</TableHead>
-                    {isAdmin && <TableHead className="text-right text-emerald-600">Your Cost</TableHead>}
-                    {isAdmin && <TableHead className="text-right text-emerald-600">Cost Total</TableHead>}
+                    <TableHead>{tx("Cabinet")}</TableHead>
+                    <TableHead className="text-right">{tx("Qty")}</TableHead>
+                    <TableHead className="text-right">{tx("Unit Price")}</TableHead>
+                    <TableHead className="text-right">{tx("Line Total")}</TableHead>
+                    {isAdmin && <TableHead className="text-right text-emerald-600">{tx("Your Cost")}</TableHead>}
+                    {isAdmin && <TableHead className="text-right text-emerald-600">{tx("Cost Total")}</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -364,12 +367,12 @@ export default function PriceShop10x10() {
                       </TableCell>
                       {isAdmin && (
                         <TableCell className="text-right text-emerald-600 text-sm">
-                          {item.unitCost ? `$${Number(item.unitCost).toFixed(2)}` : "—"}
+                          {item.unitCost ? tx("${0}", { "0": Number(item.unitCost).toFixed(2) }) : "—"}
                         </TableCell>
                       )}
                       {isAdmin && (
                         <TableCell className="text-right text-emerald-600 text-sm font-medium">
-                          {item.lineCost ? `$${Number(item.lineCost).toFixed(2)}` : "—"}
+                          {item.lineCost ? tx("${0}", { "0": Number(item.lineCost).toFixed(2) }) : "—"}
                         </TableCell>
                       )}
                     </TableRow>
@@ -390,27 +393,27 @@ export default function PriceShop10x10() {
       <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Save Price Snapshot</DialogTitle>
+            <DialogTitle>{tx("Save Price Snapshot")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <p className="text-sm text-muted-foreground">
-              Save the current 10×10 prices ({styles?.length ?? 0} styles) as a named snapshot for future reference.
+              {tx("Save the current 10×10 prices (")}{styles?.length ?? 0} {tx("styles) as a named snapshot for future reference.")}
             </p>
             <Input
-              placeholder="e.g. July 2026 prices"
+              placeholder={tx("e.g. July 2026 prices")}
               value={snapshotName}
               onChange={(e) => setSnapshotName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSaveSnapshot()}
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>{tx("Cancel")}</Button>
             <Button
               onClick={handleSaveSnapshot}
               disabled={!snapshotName.trim() || saveSnapshotMutation.isPending}
               className="bg-amber-500 hover:bg-amber-600 text-white"
             >
-              {saveSnapshotMutation.isPending ? "Saving..." : "Save Snapshot"}
+              {saveSnapshotMutation.isPending ? tx("Saving...") : tx("Save Snapshot")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -5,8 +5,8 @@ const source = readFileSync(new URL("./ApprovedVendorsAdmin.tsx", import.meta.ur
 
 describe("Approved vendor PDF resources", () => {
   it("provides separate catalog and spec-book boxes with validated PDF uploads", () => {
-    expect(source).toContain('label="PDF catalog"');
-    expect(source).toContain('label="PDF spec book"');
+    expect(source).toContain('label={tx("PDF catalog")}');
+    expect(source).toContain('label={tx("PDF spec book")}');
     expect(source).toContain('accept="application/pdf"');
     expect(source).toContain("PDF files must be between 1 byte and 12 MB.");
     expect(source).toContain("trpc.vendors.uploadResourcePdf.useMutation");
@@ -44,12 +44,12 @@ describe("Approved vendor PDF resources", () => {
     expect(source).toContain("Email invite");
     expect(source).toContain("Admin → Email Settings");
     expect(source).toContain("/vendor?vendor=${v.id}");
-    expect(source).toContain("Preview ${v.name} Supplier Portal");
+    expect(source).toContain('tx("Preview {0} Supplier Portal", { "0": v.name })');
   });
 
   it("shows and maintains separate configured Framed and Frameless catalog lines under one supplier", () => {
     expect(source).toContain("linkedDistributors?: Array");
-    expect(source).toContain('aria-label={`${v.name} linked catalog lines`}');
+    expect(source).toContain('aria-label={tx("{0} linked catalog lines", { "0": v.name })}');
     expect(source).toContain("linkedDistributors.map");
     expect(source).toContain("Additional catalog lines for this supplier (optional)");
     expect(source).toContain("Their SKUs, pricing, availability, and orders remain separate.");

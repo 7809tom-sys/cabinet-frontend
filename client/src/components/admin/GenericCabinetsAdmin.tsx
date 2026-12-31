@@ -69,6 +69,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CatalogItemFormDialog } from "@/components/admin/CatalogItemFormDialog";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CabinetRow = {
@@ -147,6 +149,7 @@ function DistributorCoverageDialog({
   cabinet: CabinetRow;
   onClose: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const { data: coverage, isLoading } = trpc.genericCabinets.distributorCoverage.useQuery({
     cabinetId: cabinet.id,
   });
@@ -157,14 +160,14 @@ function DistributorCoverageDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5" />
-            {cabinet.masterCode} — Distributor Coverage
+            {cabinet.masterCode} {tx("— Distributor Coverage")}
           </DialogTitle>
         </DialogHeader>
         {isLoading ? (
           <div className="flex justify-center py-8"><Spinner /></div>
         ) : !coverage?.length ? (
           <p className="text-sm text-muted-foreground text-center py-6">
-            No distributors carry this cabinet.
+            {tx("No distributors carry this cabinet.")}
           </p>
         ) : (
           <div className="space-y-3">
@@ -172,7 +175,7 @@ function DistributorCoverageDialog({
               <div key={d.distributorId} className="border rounded-lg p-3">
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-medium text-sm">{d.name}</span>
-                  <Badge variant="secondary">{d.skuCount} SKUs</Badge>
+                  <Badge variant="secondary">{d.skuCount} {tx("SKUs")}</Badge>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {d.warehouseZips.length > 0 ? (
@@ -182,7 +185,7 @@ function DistributorCoverageDialog({
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-muted-foreground italic">No zip codes set</span>
+                    <span className="text-xs text-muted-foreground italic">{tx("No zip codes set")}</span>
                   )}
                 </div>
               </div>
@@ -196,11 +199,12 @@ function DistributorCoverageDialog({
 
 // ─── Distributor Zip Manager Dialog ───────────────────────────────────────────
 function DistributorZipManagerDialog({ onClose }: { onClose: () => void }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data: distributors, isLoading } = trpc.genericCabinets.distributorZips.useQuery();
   const updateZips = trpc.genericCabinets.updateDistributorZips.useMutation({
-    onSuccess: () => { utils.genericCabinets.distributorZips.invalidate(); toast.success("Zip codes updated"); },
-    onError: () => toast.error("Failed to update zip codes"),
+    onSuccess: () => { utils.genericCabinets.distributorZips.invalidate(); toast.success(tx("Zip codes updated")); },
+    onError: () => toast.error(tx("Failed to update zip codes")),
   });
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draftZips, setDraftZips] = useState<string[]>([]);
@@ -216,7 +220,7 @@ function DistributorZipManagerDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <MapPin className="h-5 w-5" />Distributor Warehouse Zip Codes
+            <MapPin className="h-5 w-5" />{tx("Distributor Warehouse Zip Codes")}
           </DialogTitle>
         </DialogHeader>
         {isLoading ? (
@@ -232,7 +236,7 @@ function DistributorZipManagerDialog({ onClose }: { onClose: () => void }) {
                   </div>
                   {editingId !== d.id && (
                     <Button variant="outline" size="sm" onClick={() => startEdit(d.id, d.warehouseZips)}>
-                      <Pencil className="h-3 w-3 mr-1" />Edit
+                      <Pencil className="h-3 w-3 mr-1" />{tx("Edit")}
                     </Button>
                   )}
                 </div>
@@ -245,15 +249,15 @@ function DistributorZipManagerDialog({ onClose }: { onClose: () => void }) {
                           <button onClick={() => removeZip(zip)} className="text-muted-foreground hover:text-red-500 ml-1"><X className="h-3 w-3" /></button>
                         </span>
                       ))}
-                      {draftZips.length === 0 && <span className="text-sm text-muted-foreground italic">No zip codes</span>}
+                      {draftZips.length === 0 && <span className="text-sm text-muted-foreground italic">{tx("No zip codes")}</span>}
                     </div>
                     <div className="flex gap-2">
-                      <Input placeholder="Add zip code (e.g. 30301)" value={newZip} onChange={e => setNewZip(e.target.value)} onKeyDown={e => e.key === "Enter" && addZip()} className="max-w-[200px]" />
-                      <Button variant="outline" size="sm" onClick={addZip}><Plus className="h-4 w-4" />Add</Button>
+                      <Input placeholder={tx("Add zip code (e.g. 30301)")} value={newZip} onChange={e => setNewZip(e.target.value)} onKeyDown={e => e.key === "Enter" && addZip()} className="max-w-[200px]" />
+                      <Button variant="outline" size="sm" onClick={addZip}><Plus className="h-4 w-4" />{tx("Add")}</Button>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={() => saveZips(d.id)} disabled={updateZips.isPending}><Check className="h-4 w-4 mr-1" />Save</Button>
-                      <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>Cancel</Button>
+                      <Button size="sm" onClick={() => saveZips(d.id)} disabled={updateZips.isPending}><Check className="h-4 w-4 mr-1" />{tx("Save")}</Button>
+                      <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>{tx("Cancel")}</Button>
                     </div>
                   </div>
                 ) : (
@@ -262,7 +266,7 @@ function DistributorZipManagerDialog({ onClose }: { onClose: () => void }) {
                       <span key={zip} className="inline-flex items-center gap-1 text-xs bg-muted rounded px-2 py-0.5">
                         <MapPin className="h-3 w-3" />{zip}
                       </span>
-                    )) : <span className="text-xs text-muted-foreground italic">No zip codes — click Edit to add</span>}
+                    )) : <span className="text-xs text-muted-foreground italic">{tx("No zip codes — click Edit to add")}</span>}
                   </div>
                 )}
               </div>
@@ -284,6 +288,7 @@ function EditDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [draft, setDraft] = useState<DraftState>(() => toDraft(cabinet));
   const [saving, setSaving] = useState(false);
@@ -295,15 +300,15 @@ function EditDialog({
 
   const updateMut = trpc.genericCabinets.update.useMutation({
     onSuccess: () => { utils.genericCabinets.list.invalidate(); onSaved(); },
-    onError: () => toast.error("Failed to save changes"),
+    onError: () => toast.error(tx("Failed to save changes")),
   });
   const uploadImageMut = trpc.genericCabinets.uploadCatalogImage.useMutation({
     onSuccess: (data) => {
       setDraft(d => ({ ...d, catalogImageUrl: data.url }));
       utils.genericCabinets.list.invalidate();
-      toast.success("Image updated");
+      toast.success(tx("Image updated"));
     },
-    onError: () => toast.error("Image upload failed"),
+    onError: () => toast.error(tx("Image upload failed")),
   });
 
   const set = useCallback(<K extends keyof DraftState>(key: K, value: DraftState[K]) => {
@@ -314,7 +319,7 @@ function EditDialog({
     setSaving(true);
     try {
       await updateMut.mutateAsync({ id: cabinet.id, ...draft });
-      toast.success("Cabinet saved");
+      toast.success(tx("Cabinet saved"));
       onClose();
     } finally {
       setSaving(false);
@@ -343,7 +348,7 @@ function EditDialog({
       await uploadImageMut.mutateAsync({ cabinetId: cabinet.id, fileBase64: base64, mimeType: file.type || "image/jpeg" });
       toast.dismiss(toastId);
     };
-    reader.onerror = () => toast.error("Upload failed", { id: toastId });
+    reader.onerror = () => toast.error(tx("Upload failed"), { id: toastId });
     reader.readAsDataURL(file);
   };
 
@@ -357,11 +362,11 @@ function EditDialog({
           <DialogHeader className="flex flex-row items-center justify-between px-6 py-4 border-b shrink-0">
             <div className="min-w-0">
               <DialogTitle className="font-mono font-bold text-lg leading-tight">{cabinet.masterCode}</DialogTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">{canonicalMouldingLabel(cabinet.category)}{cabinet.subCategory ? ` › ${canonicalMouldingLabel(cabinet.subCategory)}` : ""}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{canonicalMouldingLabel(cabinet.category)}{cabinet.subCategory ? tx(" › {0}", { "0": canonicalMouldingLabel(cabinet.subCategory) }) : ""}</p>
             </div>
             {dirty && (
               <span className="flex items-center gap-1 text-xs text-amber-600 font-medium mr-2">
-                <AlertCircle className="h-3.5 w-3.5" />Unsaved
+                <AlertCircle className="h-3.5 w-3.5" />{tx("Unsaved")}
               </span>
             )}
           </DialogHeader>
@@ -375,7 +380,7 @@ function EditDialog({
 
                 {/* Catalog image */}
                 <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">Catalog Illustration</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">{tx("Catalog Illustration")}</Label>
                   <div
                     className="relative bg-muted/30 rounded-lg border flex items-center justify-center h-44 cursor-pointer group overflow-hidden"
                     onClick={() => fileRef.current?.click()}
@@ -385,11 +390,11 @@ function EditDialog({
                     ) : (
                       <div className="flex flex-col items-center gap-2 text-muted-foreground">
                         <Package className="h-10 w-10 opacity-30" />
-                        <span className="text-xs">Click to upload image</span>
+                        <span className="text-xs">{tx("Click to upload image")}</span>
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <span className="text-white text-sm flex items-center gap-2"><Upload className="h-4 w-4" />Upload image</span>
+                      <span className="text-white text-sm flex items-center gap-2"><Upload className="h-4 w-4" />{tx("Upload image")}</span>
                     </div>
                   </div>
                   <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
@@ -398,7 +403,7 @@ function EditDialog({
                       className="text-xs text-muted-foreground hover:text-red-500 mt-1 flex items-center gap-1"
                       onClick={() => set("catalogImageUrl", null)}
                     >
-                      <X className="h-3 w-3" />Remove image
+                      <X className="h-3 w-3" />{tx("Remove image")}
                     </button>
                   )}
                 </div>
@@ -407,7 +412,7 @@ function EditDialog({
 
                 {/* Visibility toggles */}
                 <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-3 block">Visibility</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-3 block">{tx("Visibility")}</Label>
                   <div className="space-y-3">
                     {([
                       ["isActive", "Active", "Available for use"],
@@ -438,7 +443,7 @@ function EditDialog({
                 >
                   <span className="flex items-center gap-2 font-medium">
                     <Building2 className="h-4 w-4 text-muted-foreground" />
-                    Distributor Coverage
+                    {tx("Distributor Coverage")}
                   </span>
                   <ArrowRight className="h-4 w-4 text-muted-foreground" />
                 </button>
@@ -449,25 +454,25 @@ function EditDialog({
 
                 {/* Description */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">Description</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Description")}</Label>
                   <Textarea
                     value={draft.description}
                     onChange={e => set("description", e.target.value)}
                     rows={3}
                     className="resize-none text-sm"
-                    placeholder="Cabinet description…"
+                    placeholder={tx("Cabinet description…")}
                   />
                 </div>
 
                 {/* Category */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">Category</Label>
-                    <Input value={draft.category} onChange={e => set("category", e.target.value)} className="text-sm" placeholder="e.g. Base" />
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Category")}</Label>
+                    <Input value={draft.category} onChange={e => set("category", e.target.value)} className="text-sm" placeholder={tx("e.g. Base")} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">Sub-Category</Label>
-                    <Input value={draft.subCategory ?? ""} onChange={e => set("subCategory", e.target.value || null)} className="text-sm" placeholder="e.g. Corner" />
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Sub-Category")}</Label>
+                    <Input value={draft.subCategory ?? ""} onChange={e => set("subCategory", e.target.value || null)} className="text-sm" placeholder={tx("e.g. Corner")} />
                   </div>
                 </div>
 
@@ -475,7 +480,7 @@ function EditDialog({
 
                 {/* Cabinet Dimensions */}
                 <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">Cabinet Dimensions & Weight</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">{tx("Cabinet Dimensions & Weight")}</Label>
                   <div className="grid grid-cols-4 gap-2">
                     {([
                       ["width", 'W"'],
@@ -498,7 +503,7 @@ function EditDialog({
 
                 {/* Package Dimensions */}
                 <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">Package / Shipping Dims</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">{tx("Package / Shipping Dims")}</Label>
                   <div className="grid grid-cols-4 gap-2">
                     {([
                       ["pkgLength", 'L"'],
@@ -523,7 +528,7 @@ function EditDialog({
 
                 {/* SKU Aliases */}
                 <div>
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">SKU Aliases</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground mb-2 block">{tx("SKU Aliases")}</Label>
                   <div className="space-y-2">
                     {([
                       ["sku", "Primary SKU"],
@@ -550,12 +555,12 @@ function EditDialog({
                 {/* Stain + construction */}
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">Stain Color (Sherwin-Williams)</Label>
-                    <Input value={draft.stainColor ?? ""} onChange={e => set("stainColor", e.target.value || null)} className="text-sm" placeholder="e.g. SW 7015 Repose Gray" />
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Stain Color (Sherwin-Williams)")}</Label>
+                    <Input value={draft.stainColor ?? ""} onChange={e => set("stainColor", e.target.value || null)} className="text-sm" placeholder={tx("e.g. SW 7015 Repose Gray")} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">Construction Method</Label>
-                    <Input value={draft.constructionMethod ?? ""} onChange={e => set("constructionMethod", e.target.value || null)} className="text-sm" placeholder="e.g. Framed, plywood box, dovetail drawer" />
+                    <Label className="text-xs uppercase tracking-wide text-muted-foreground">{tx("Construction Method")}</Label>
+                    <Input value={draft.constructionMethod ?? ""} onChange={e => set("constructionMethod", e.target.value || null)} className="text-sm" placeholder={tx("e.g. Framed, plywood box, dovetail drawer")} />
                   </div>
                 </div>
 
@@ -566,13 +571,13 @@ function EditDialog({
           {/* Footer */}
           <div className="border-t px-6 py-4 bg-background shrink-0 flex items-center justify-between gap-3">
             <Button variant="outline" onClick={() => setDraft(toDraft(cabinet))} disabled={!dirty}>
-              <RefreshCw className="h-3.5 w-3.5 mr-1" />Revert
+              <RefreshCw className="h-3.5 w-3.5 mr-1" />{tx("Revert")}
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button variant="outline" onClick={onClose}>{tx("Cancel")}</Button>
               <Button onClick={saveAll} disabled={!dirty || saving}>
                 {saving ? <Spinner className="h-4 w-4 mr-1" /> : <Save className="h-4 w-4 mr-1" />}
-                Save Changes
+                {tx("Save Changes")}
               </Button>
             </div>
           </div>
@@ -598,6 +603,7 @@ function CabinetTableRow({
   onClick: (cab: CabinetRow) => void;
   onEligibleChange: (id: number, eligible: boolean) => void;
 }) {
+  const { tx } = useAdminCopy();
   const aliases = [cabinet.sku, cabinet.vendorSku, cabinet.altSku1, cabinet.altSku2, cabinet.altSku3]
     .filter(Boolean) as string[];
 
@@ -634,14 +640,14 @@ function CabinetTableRow({
 	                  <TooltipTrigger asChild>
 	                    <Badge
 	                      variant="outline"
-	                      aria-label={`Search alias ${cabinet.matchedAlias} resolves to master ${cabinet.masterCode}`}
+	                      aria-label={tx("Search alias {0} resolves to master {1}", { "0": cabinet.matchedAlias, "1": cabinet.masterCode })}
 	                      className="ml-2 border-sky-300 bg-sky-50 px-1.5 py-0 text-[10px] font-medium text-sky-800"
 	                    >
-	                      Alias {cabinet.matchedAlias} → {cabinet.masterCode}
+	                      {tx("Alias")} {cabinet.matchedAlias} → {cabinet.masterCode}
 	                    </Badge>
 	                  </TooltipTrigger>
 	                  <TooltipContent>
-	                    This search used an alias. {cabinet.masterCode} is the canonical master item.
+	                    {tx("This search used an alias.")} {cabinet.masterCode} {tx("is the canonical master item.")}
 	                  </TooltipContent>
 	                </Tooltip>
 	              </TooltipProvider>
@@ -650,7 +656,7 @@ function CabinetTableRow({
 	        </div>
       </td>
       <td className="px-3 py-2.5 max-w-[220px]">
-        <span className="text-sm truncate block">{cabinet.description || <span className="text-muted-foreground italic text-xs">No description</span>}</span>
+        <span className="text-sm truncate block">{cabinet.description || <span className="text-muted-foreground italic text-xs">{tx("No description")}</span>}</span>
       </td>
       <td className="px-3 py-2.5">
         <div className="flex flex-col gap-0.5">
@@ -671,17 +677,17 @@ function CabinetTableRow({
         </div>
       </td>
       <td className="px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
-        <Label className="sr-only" htmlFor={`designer-eligible-${cabinet.id}`}>Eligible for 3D Designer</Label>
+        <Label className="sr-only" htmlFor={`designer-eligible-${cabinet.id}`}>{tx("Eligible for 3D Designer")}</Label>
         <Select
           value={cabinet.designerEligible ? "yes" : "no"}
           onValueChange={(value) => onEligibleChange(cabinet.id, value === "yes")}
         >
-          <SelectTrigger id={`designer-eligible-${cabinet.id}`} className="h-8 w-[88px]" aria-label={`Eligible for 3D Designer for ${cabinet.masterCode}`}>
+          <SelectTrigger id={`designer-eligible-${cabinet.id}`} className="h-8 w-[88px]" aria-label={tx("Eligible for 3D Designer for {0}", { "0": cabinet.masterCode })}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="yes">Yes</SelectItem>
-            <SelectItem value="no">No</SelectItem>
+            <SelectItem value="yes">{tx("Yes")}</SelectItem>
+            <SelectItem value="no">{tx("No")}</SelectItem>
           </SelectContent>
         </Select>
       </td>
@@ -692,7 +698,7 @@ function CabinetTableRow({
               <TooltipTrigger asChild>
                 <span className={cn("h-2 w-2 rounded-full", cabinet.isActive ? "bg-green-500" : "bg-muted-foreground/30")} />
               </TooltipTrigger>
-              <TooltipContent>{cabinet.isActive ? "Active" : "Inactive"}</TooltipContent>
+              <TooltipContent>{cabinet.isActive ? tx("Active") : tx("Inactive")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -700,7 +706,7 @@ function CabinetTableRow({
                   <Wrench className="h-3.5 w-3.5" />
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{cabinet.showInDesigner ? "In Designer" : "Hidden from Designer"}</TooltipContent>
+              <TooltipContent>{cabinet.showInDesigner ? tx("In Designer") : tx("Hidden from Designer")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -708,7 +714,7 @@ function CabinetTableRow({
                   <Eye className="h-3.5 w-3.5" />
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{cabinet.showInCatalog ? "In Catalog" : "Hidden from Catalog"}</TooltipContent>
+              <TooltipContent>{cabinet.showInCatalog ? tx("In Catalog") : tx("Hidden from Catalog")}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
         </div>
@@ -724,6 +730,7 @@ function CabinetTableRow({
 const PAGE_SIZE = 50;
 
 export default function GenericCabinetsAdmin() {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [subCategory, setSubCategory] = useState<string>("all");
@@ -740,7 +747,7 @@ export default function GenericCabinetsAdmin() {
   const utils = trpc.useUtils();
   const moveCatMut = trpc.genericCabinets.bulkMoveCategory.useMutation({
     onSuccess: (res) => {
-      toast.success(`Moved ${res.count} cabinet${res.count !== 1 ? "s" : ""} to ${moveCatTarget || moveNewCat}`);
+      toast.success(tx("Moved {0} cabinet{1} to {2}", { "0": res.count, "1": res.count !== 1 ? "s" : "", "2": moveCatTarget || moveNewCat }));
       setSelectedIds(new Set());
       setMoveCatOpen(false);
       setMoveCatTarget("");
@@ -799,7 +806,7 @@ export default function GenericCabinetsAdmin() {
     }[action] as Record<string, boolean>;
 
     await Promise.all(ids.map(id => updateMut.mutateAsync({ id, ...updates })));
-    toast.success(`Updated ${ids.length} cabinet${ids.length !== 1 ? "s" : ""}`);
+    toast.success(tx("Updated {0} cabinet{1}", { "0": ids.length, "1": ids.length !== 1 ? "s" : "" }));
     setSelectedIds(new Set());
   };
 
@@ -826,30 +833,30 @@ export default function GenericCabinetsAdmin() {
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
           <div>
-            <h2 className="text-xl font-bold">Catalog</h2>
+            <h2 className="text-xl font-bold">{tx("Catalog")}</h2>
             <p className="text-sm text-muted-foreground">
-              Master cabinet items — add a product, save a draft, then publish it to the Catalog and 3D Designer.
+              {tx("Master cabinet items — add a product, save a draft, then publish it to the Catalog and 3D Designer.")}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => setItemEditor({ mode: "new" })}>
-              <Plus className="mr-1.5 h-4 w-4" />Add Item
+              <Plus className="mr-1.5 h-4 w-4" />{tx("Add Item")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setShowZipManager(true)}>
-              <MapPin className="h-4 w-4 mr-1.5" />Distributor Zips
+              <MapPin className="h-4 w-4 mr-1.5" />{tx("Distributor Zips")}
             </Button>
             <div className="flex border rounded-md overflow-hidden">
               <button
                 className={cn("px-2.5 py-1.5 text-sm", viewMode === "table" ? "bg-muted" : "hover:bg-muted/50")}
                 onClick={() => setViewMode("table")}
-                title="Table view"
+                title={tx("Table view")}
               >
                 <LayoutList className="h-4 w-4" />
               </button>
               <button
                 className={cn("px-2.5 py-1.5 text-sm border-l", viewMode === "grid" ? "bg-muted" : "hover:bg-muted/50")}
                 onClick={() => setViewMode("grid")}
-                title="Grid view"
+                title={tx("Grid view")}
               >
                 <LayoutGrid className="h-4 w-4" />
               </button>
@@ -862,7 +869,7 @@ export default function GenericCabinetsAdmin() {
           <div className="relative flex-1 min-w-[180px] max-w-xs">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search code, description, alias…"
+              placeholder={tx("Search code, description, alias…")}
               value={search}
               onChange={e => { setSearch(e.target.value); setPage(1); }}
               className="pl-9 h-9"
@@ -870,50 +877,50 @@ export default function GenericCabinetsAdmin() {
           </div>
           <Select value={category} onValueChange={v => { setCategory(v); setSubCategory("all"); setPage(1); }}>
             <SelectTrigger className="w-[140px] h-9">
-              <SelectValue placeholder="Category" />
+              <SelectValue placeholder={tx("Category")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All categories</SelectItem>
+              <SelectItem value="all">{tx("All categories")}</SelectItem>
               {data?.categories.map(c => <SelectItem key={c} value={c}>{canonicalMouldingLabel(c)}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={subCategory} onValueChange={v => { setSubCategory(v); setPage(1); }}>
             <SelectTrigger className="w-[160px] h-9">
-              <SelectValue placeholder="Sub-category" />
+              <SelectValue placeholder={tx("Sub-category")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All sub-categories</SelectItem>
+              <SelectItem value="all">{tx("All sub-categories")}</SelectItem>
               {data?.subCategories.map(s => <SelectItem key={s} value={s}>{canonicalMouldingLabel(s)}</SelectItem>)}
             </SelectContent>
           </Select>
-          {data && <span className="text-sm text-muted-foreground ml-auto">{data.total.toLocaleString()} cabinets</span>}
+          {data && <span className="text-sm text-muted-foreground ml-auto">{data.total.toLocaleString()} {tx("cabinets")}</span>}
         </div>
 
         {/* Bulk action bar */}
         {selectedIds.size > 0 && (
           <div className="flex items-center gap-2 bg-primary/5 border border-primary/20 rounded-lg px-4 py-2 mb-3 flex-wrap">
-            <span className="text-sm font-medium">{selectedIds.size} selected</span>
+            <span className="text-sm font-medium">{selectedIds.size} {tx("selected")}</span>
             <Separator orientation="vertical" className="h-4" />
             <Button variant="outline" size="sm" onClick={() => bulkAction("activate")} disabled={updateMut.isPending}>
-              <Eye className="h-3.5 w-3.5 mr-1" />Activate
+              <Eye className="h-3.5 w-3.5 mr-1" />{tx("Activate")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => bulkAction("deactivate")} disabled={updateMut.isPending}>
-              <EyeOff className="h-3.5 w-3.5 mr-1" />Deactivate
+              <EyeOff className="h-3.5 w-3.5 mr-1" />{tx("Deactivate")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => bulkAction("showDesigner")} disabled={updateMut.isPending}>
-              <Wrench className="h-3.5 w-3.5 mr-1" />Show in Designer
+              <Wrench className="h-3.5 w-3.5 mr-1" />{tx("Show in Designer")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => bulkAction("hideDesigner")} disabled={updateMut.isPending}>
-              <Wrench className="h-3.5 w-3.5 mr-1 opacity-40" />Hide from Designer
+              <Wrench className="h-3.5 w-3.5 mr-1 opacity-40" />{tx("Hide from Designer")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => bulkAction("eligibleDesigner")} disabled={updateMut.isPending}>
-              Eligible for 3D Designer: Yes
+              {tx("Eligible for 3D Designer: Yes")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => bulkAction("ineligibleDesigner")} disabled={updateMut.isPending}>
-              Eligible for 3D Designer: No
+              {tx("Eligible for 3D Designer: No")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setMoveCatOpen(true)}>
-              <FolderInput className="h-3.5 w-3.5 mr-1" />Move to Category
+              <FolderInput className="h-3.5 w-3.5 mr-1" />{tx("Move to Category")}
             </Button>
             <button className="ml-auto text-muted-foreground hover:text-foreground" onClick={() => setSelectedIds(new Set())}>
               <X className="h-4 w-4" />
@@ -927,7 +934,7 @@ export default function GenericCabinetsAdmin() {
         ) : !rows.length ? (
           <div className="text-center py-16 text-muted-foreground">
             <Package className="h-12 w-12 mx-auto mb-3 opacity-30" />
-            <p>No cabinets found</p>
+            <p>{tx("No cabinets found")}</p>
           </div>
         ) : viewMode === "table" ? (
           <div className="border rounded-lg overflow-auto max-h-[calc(100vh-280px)]">
@@ -939,13 +946,13 @@ export default function GenericCabinetsAdmin() {
                       {allSelected ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4" />}
                     </button>
                   </th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Code</th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Description</th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Category</th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Dims</th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Aliases</th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Eligible for 3D Designer</th>
-                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">Status</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Code")}</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Description")}</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Category")}</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Dims")}</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Aliases")}</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Eligible for 3D Designer")}</th>
+                  <th className="px-3 py-2.5 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">{tx("Status")}</th>
                   <th className="w-8" />
                 </tr>
               </thead>
@@ -988,10 +995,10 @@ export default function GenericCabinetsAdmin() {
 	                  {cab.matchedAlias && (
 	                    <Badge
 	                      variant="outline"
-	                      aria-label={`Search alias ${cab.matchedAlias} resolves to master ${cab.masterCode}`}
+	                      aria-label={tx("Search alias {0} resolves to master {1}", { "0": cab.matchedAlias, "1": cab.masterCode })}
 	                      className="mt-1 border-sky-300 bg-sky-50 px-1.5 py-0 text-[10px] font-medium text-sky-800"
 	                    >
-	                      Alias {cab.matchedAlias} → {cab.masterCode}
+	                      {tx("Alias")} {cab.matchedAlias} → {cab.masterCode}
 	                    </Badge>
 	                  )}
 	                  <div className="text-xs text-muted-foreground truncate mt-0.5">{cab.description || "—"}</div>
@@ -1009,11 +1016,11 @@ export default function GenericCabinetsAdmin() {
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-3 pt-4">
             <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>
-              <ChevronLeft className="h-4 w-4" />Prev
+              <ChevronLeft className="h-4 w-4" />{tx("Prev")}
             </Button>
-            <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+            <span className="text-sm text-muted-foreground">{tx("Page")} {page} {tx("of")} {totalPages}</span>
             <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>
-              Next<ChevronRight className="h-4 w-4" />
+              {tx("Next")}<ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         )}
@@ -1023,14 +1030,14 @@ export default function GenericCabinetsAdmin() {
       <Dialog open={moveCatOpen} onOpenChange={setMoveCatOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Move {selectedIds.size} cabinet{selectedIds.size !== 1 ? "s" : ""} to category</DialogTitle>
+            <DialogTitle>{tx("Move")} {selectedIds.size} {tx("cabinet")}{selectedIds.size !== 1 ? tx("s") : ""} {tx("to category")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div>
-              <Label className="text-sm font-medium">Target Category</Label>
+              <Label className="text-sm font-medium">{tx("Target Category")}</Label>
               <Select value={moveCatTarget} onValueChange={(v) => { setMoveCatTarget(v); setMoveNewCat(""); }}>
                 <SelectTrigger className="mt-1.5">
-                  <SelectValue placeholder="Select existing category…" />
+                  <SelectValue placeholder={tx("Select existing category…")} />
                 </SelectTrigger>
                 <SelectContent>
                   {data?.categories.map(c => <SelectItem key={c} value={c}>{canonicalMouldingLabel(c)}</SelectItem>)}
@@ -1039,29 +1046,29 @@ export default function GenericCabinetsAdmin() {
             </div>
             <div className="flex items-center gap-2">
               <Separator className="flex-1" />
-              <span className="text-xs text-muted-foreground">or create new</span>
+              <span className="text-xs text-muted-foreground">{tx("or create new")}</span>
               <Separator className="flex-1" />
             </div>
             <div>
-              <Label className="text-sm font-medium">New Category Name</Label>
+              <Label className="text-sm font-medium">{tx("New Category Name")}</Label>
               <Input
                 className="mt-1.5"
-                placeholder="e.g. Glass Decorative Doors"
+                placeholder={tx("e.g. Glass Decorative Doors")}
                 value={moveNewCat}
                 onChange={e => { setMoveNewCat(e.target.value); setMoveCatTarget(""); }}
               />
             </div>
             <div>
-              <Label className="text-sm font-medium">Sub-Category (optional)</Label>
+              <Label className="text-sm font-medium">{tx("Sub-Category (optional)")}</Label>
               <Input
                 className="mt-1.5"
-                placeholder="Leave blank to clear sub-category"
+                placeholder={tx("Leave blank to clear sub-category")}
                 value={moveSubCatTarget ?? ""}
                 onChange={e => setMoveSubCatTarget(e.target.value || null)}
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setMoveCatOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setMoveCatOpen(false)}>{tx("Cancel")}</Button>
               <Button
                 disabled={(!moveCatTarget && !moveNewCat.trim()) || moveCatMut.isPending}
                 onClick={() => {
@@ -1074,7 +1081,7 @@ export default function GenericCabinetsAdmin() {
                   });
                 }}
               >
-                {moveCatMut.isPending ? "Moving…" : "Move"}
+                {moveCatMut.isPending ? tx("Moving…") : tx("Move")}
               </Button>
             </div>
           </div>

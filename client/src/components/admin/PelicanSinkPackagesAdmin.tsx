@@ -18,19 +18,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function money(value: number | null | undefined): string {
   return value == null ? "—" : `$${value.toFixed(2)}`;
 }
 
 export default function PelicanSinkPackagesAdmin() {
+  const { tx } = useAdminCopy();
   const api = pelicanSinkPackageApi();
   const utils = api.useUtils();
   const [activeOnly, setActiveOnly] = useState(false);
   const { data, isLoading, error } = api.pelican.listSinkGridPackages.useQuery({ activeOnly });
   const rebuild = api.pelican.rebuildSinkGridPackages.useMutation({
     onSuccess: (result) => {
-      toast.success(`Rebuilt: ${result.saved} package${result.saved === 1 ? "" : "s"} saved, ${result.unpaired.length} sink${result.unpaired.length === 1 ? "" : "s"} without a grid.`);
+      toast.success(tx("Rebuilt: {0} package{1} saved, {2} sink{3} without a grid.", { "0": result.saved, "1": result.saved === 1 ? "" : "s", "2": result.unpaired.length, "3": result.unpaired.length === 1 ? "" : "s" }));
       void utils.pelican.listSinkGridPackages.invalidate();
     },
     onError: (mutationError) => toast.error(mutationError.message || "Could not rebuild packages."),
@@ -49,52 +52,50 @@ export default function PelicanSinkPackagesAdmin() {
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div>
-          <CardTitle>Sink + bottom grid packages</CardTitle>
+          <CardTitle>{tx("Sink + bottom grid packages")}</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            The sink and the grid that names its model are sold as one add-on. Package sell = the sum of the two
-            members&apos; own sell prices; the price is derived on every read and never stored.
+            {tx("The sink and the grid that names its model are sold as one add-on. Package sell = the sum of the two\n            members' own sell prices; the price is derived on every read and never stored.")}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={activeOnly} onCheckedChange={setActiveOnly} aria-label="Show active packages only" />
-            Active only
+            <Switch checked={activeOnly} onCheckedChange={setActiveOnly} aria-label={tx("Show active packages only")} />
+            {tx("Active only")}
           </label>
           <Button onClick={() => rebuild.mutate()} disabled={rebuild.isPending}>
-            {rebuild.isPending ? "Rebuilding…" : "Rebuild from catalog"}
+            {rebuild.isPending ? tx("Rebuilding…") : tx("Rebuild from catalog")}
           </Button>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline">{packages.length} packages</Badge>
-          <Badge variant="outline">{ready} ready to sell</Badge>
-          {blocked > 0 && <Badge variant="destructive">{blocked} blocked</Badge>}
-          <Badge variant={unpaired.length > 0 ? "destructive" : "outline"}>{unpaired.length} sinks without a grid</Badge>
+          <Badge variant="outline">{packages.length} {tx("packages")}</Badge>
+          <Badge variant="outline">{ready} {tx("ready to sell")}</Badge>
+          {blocked > 0 && <Badge variant="destructive">{blocked} {tx("blocked")}</Badge>}
+          <Badge variant={unpaired.length > 0 ? "destructive" : "outline"}>{unpaired.length} {tx("sinks without a grid")}</Badge>
         </div>
 
         {isLoading ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> Loading packages…</div>
+          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> {tx("Loading packages…")}</div>
         ) : error ? (
           <p className="py-6 text-sm text-destructive">{error.message}</p>
         ) : packages.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">
-            No packages stored yet. Choose <strong>Rebuild from catalog</strong> to pair every sink with the bottom
-            grid that names its model.
+            {tx("No packages stored yet. Choose")} <strong>{tx("Rebuild from catalog")}</strong> {tx("to pair every sink with the bottom\n            grid that names its model.")}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Package (sink)</TableHead>
-                  <TableHead>Bottom grid</TableHead>
-                  <TableHead>Sink cost</TableHead>
-                  <TableHead>Grid cost</TableHead>
-                  <TableHead>Package cost</TableHead>
-                  <TableHead>Package sell</TableHead>
-                  <TableHead>Shipping</TableHead>
-                  <TableHead className="text-right">Active</TableHead>
+                  <TableHead>{tx("Package (sink)")}</TableHead>
+                  <TableHead>{tx("Bottom grid")}</TableHead>
+                  <TableHead>{tx("Sink cost")}</TableHead>
+                  <TableHead>{tx("Grid cost")}</TableHead>
+                  <TableHead>{tx("Package cost")}</TableHead>
+                  <TableHead>{tx("Package sell")}</TableHead>
+                  <TableHead>{tx("Shipping")}</TableHead>
+                  <TableHead className="text-right">{tx("Active")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -114,10 +115,10 @@ export default function PelicanSinkPackagesAdmin() {
                     <TableCell className="text-sm font-semibold">{money(pkg.packageSellPrice)}</TableCell>
                     <TableCell>
                       {pkg.readyToSell ? (
-                        <Badge variant="secondary">Ready</Badge>
+                        <Badge variant="secondary">{tx("Ready")}</Badge>
                       ) : (
                         <Badge variant="destructive" title={pkg.blockedReason ?? undefined}>
-                          {pkg.grid.shippingReady === false ? "No grid freight profile" : "Blocked"}
+                          {pkg.grid.shippingReady === false ? tx("No grid freight profile") : tx("Blocked")}
                         </Badge>
                       )}
                       {!pkg.readyToSell && pkg.blockedReason && (
@@ -129,7 +130,7 @@ export default function PelicanSinkPackagesAdmin() {
                         checked={pkg.isActive}
                         disabled={setActive.isPending}
                         onCheckedChange={(checked) => setActive.mutate({ sinkCode: pkg.packageCode, isActive: checked })}
-                        aria-label={`Turn ${pkg.packageCode} package ${pkg.isActive ? "off" : "on"}`}
+                        aria-label={tx("Turn {0} package {1}", { "0": pkg.packageCode, "1": pkg.isActive ? "off" : "on" })}
                       />
                     </TableCell>
                   </TableRow>
@@ -142,7 +143,7 @@ export default function PelicanSinkPackagesAdmin() {
         {unpaired.length > 0 && (
           <details className="rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-sm font-medium">
-              Sinks with no bottom grid ({unpaired.length})
+              {tx("Sinks with no bottom grid (")}{unpaired.length})
             </summary>
             <ul className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
               {unpaired.map((entry) => (
@@ -150,7 +151,7 @@ export default function PelicanSinkPackagesAdmin() {
               ))}
             </ul>
             <p className="mt-2 text-xs text-muted-foreground">
-              These need a Pelican catalog row named after the sink model before a package can exist.
+              {tx("These need a Pelican catalog row named after the sink model before a package can exist.")}
             </p>
           </details>
         )}

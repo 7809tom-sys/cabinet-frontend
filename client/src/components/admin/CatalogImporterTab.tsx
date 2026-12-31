@@ -8,6 +8,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import JSZip from "jszip";
 import { CheckCircle, Upload, Eye, RefreshCw } from "lucide-react";
+import { useAdminCopy, adminTx } from "@/hooks/useAdminCopy";
+
 
 interface PafProduct {
   code: string;
@@ -23,6 +25,7 @@ interface PafProduct {
 }
 
 export default function CatalogImporterTab() {
+  const { tx } = useAdminCopy();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [distributorId, setDistributorId] = useState<number | "">("");
@@ -46,16 +49,16 @@ export default function CatalogImporterTab() {
   const handleMasterCsvSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".csv")) { toast.error("Please select a .csv file"); return; }
+    if (!file.name.toLowerCase().endsWith(".csv")) { toast.error(tx("Please select a .csv file")); return; }
     setMasterCsvFile(file); setMasterPreview(null); setMasterResult(null);
     setMasterCsvText(await file.text());
-    toast.success(`Loaded: ${file.name} — click Preview to check before applying`);
+    toast.success(tx("Loaded: {0} — click Preview to check before applying", { "0": file.name }));
   };
   const handleMasterPreview = async () => {
     if (!masterCsvText) return;
     setMasterApplying(true);
     try { setMasterPreview(await applyMasterCatalog.mutateAsync({ csvText: masterCsvText, dryRun: true })); }
-    catch (err) { toast.error(`Preview failed: ${err instanceof Error ? err.message : String(err)}`); }
+    catch (err) { toast.error(tx("Preview failed: {0}", { "0": err instanceof Error ? err.message : String(err) })); }
     finally { setMasterApplying(false); }
   };
   const handleMasterApply = async () => {
@@ -64,8 +67,8 @@ export default function CatalogImporterTab() {
     try {
       const result = await applyMasterCatalog.mutateAsync({ csvText: masterCsvText, dryRun: false });
       setMasterResult(result); setMasterPreview(null); setMasterCsvFile(null); setMasterCsvText(null);
-      toast.success(`✅ Applied! ${result.updated} cabinets updated.`);
-    } catch (err) { toast.error(`Apply failed: ${err instanceof Error ? err.message : String(err)}`); }
+      toast.success(tx("✅ Applied! {0} cabinets updated.", { "0": result.updated }));
+    } catch (err) { toast.error(tx("Apply failed: {0}", { "0": err instanceof Error ? err.message : String(err) })); }
     finally { setMasterApplying(false); }
   };
   // ─────────────────────────────────────────────────────────────────────────
@@ -81,17 +84,17 @@ export default function CatalogImporterTab() {
     const file = e.target.files?.[0];
     if (file) {
       if (!file.name.toLowerCase().endsWith(".zip")) {
-        toast.error("Please select a .zip file");
+        toast.error(tx("Please select a .zip file"));
         return;
       }
       setSelectedFile(file);
-      toast.success(`Selected: ${file.name}`);
+      toast.success(tx("Selected: {0}", { "0": file.name }));
     }
   };
 
   const handleImport = async () => {
     if (!selectedFile || !distributorId) {
-      toast.error("Please select a file and distributor");
+      toast.error(tx("Please select a file and distributor"));
       return;
     }
 
@@ -116,7 +119,7 @@ export default function CatalogImporterTab() {
           name.toLowerCase().endsWith("paf.xml")
         );
         if (!pafFile) {
-          toast.error("No recognized catalog format found (expected paf.xml or NAC DataPack CSVs)");
+          toast.error(tx("No recognized catalog format found (expected paf.xml or NAC DataPack CSVs)"));
           setIsProcessing(false);
           return;
         }
@@ -156,7 +159,7 @@ export default function CatalogImporterTab() {
         message: `Import complete! Created: ${importResult.stats.created}, Updated: ${importResult.stats.updated}, Skipped: ${importResult.stats.skipped}`,
       });
 
-      toast.success("Import completed successfully");
+      toast.success(tx("Import completed successfully"));
       setSelectedFile(null);
       setDistributorId("");
 
@@ -170,7 +173,7 @@ export default function CatalogImporterTab() {
       }, 10000);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      toast.error(`Import failed: ${errorMsg}`);
+      toast.error(tx("Import failed: {0}", { "0": errorMsg }));
       setImportProgress({
         status: "failed",
         message: errorMsg,
@@ -186,26 +189,26 @@ export default function CatalogImporterTab() {
         <div className="flex items-start gap-3">
           <RefreshCw className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
           <div>
-            <h3 className="text-lg font-semibold text-amber-900">Apply Master Catalog CSV</h3>
-            <p className="text-sm text-amber-700 mt-0.5">Upload the master catalog CSV to update descriptions, categories, dimensions, door/drawer counts, and graphic types for all matching cabinets.</p>
+            <h3 className="text-lg font-semibold text-amber-900">{tx("Apply Master Catalog CSV")}</h3>
+            <p className="text-sm text-amber-700 mt-0.5">{tx("Upload the master catalog CSV to update descriptions, categories, dimensions, door/drawer counts, and graphic types for all matching cabinets.")}</p>
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="master-csv-file" className="text-amber-900 font-medium">Master Catalog CSV File</Label>
+          <Label htmlFor="master-csv-file" className="text-amber-900 font-medium">{tx("Master Catalog CSV File")}</Label>
           <Input id="master-csv-file" type="file" accept=".csv" onChange={handleMasterCsvSelect} disabled={masterApplying} className="bg-white border-amber-300" />
-          {masterCsvFile && <p className="text-sm text-amber-700">📄 {masterCsvFile.name} ({(masterCsvFile.size / 1024).toFixed(1)} KB)</p>}
+          {masterCsvFile && <p className="text-sm text-amber-700">📄 {masterCsvFile.name} ({(masterCsvFile.size / 1024).toFixed(1)} {tx("KB)")}</p>}
         </div>
         {masterPreview && (
           <div className="rounded-lg border border-amber-300 bg-white p-4 space-y-3">
-            <p className="font-semibold text-amber-900">Preview — no changes made yet</p>
+            <p className="font-semibold text-amber-900">{tx("Preview — no changes made yet")}</p>
             <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-md bg-green-50 border border-green-200 p-3"><p className="text-2xl font-bold text-green-700">{masterPreview.updated}</p><p className="text-xs text-green-600 mt-0.5">Will update</p></div>
-              <div className="rounded-md bg-red-50 border border-red-200 p-3"><p className="text-2xl font-bold text-red-700">{masterPreview.notFound}</p><p className="text-xs text-red-600 mt-0.5">Not in DB</p></div>
-              <div className="rounded-md bg-gray-50 border border-gray-200 p-3"><p className="text-2xl font-bold text-gray-600">{masterPreview.skipped}</p><p className="text-xs text-gray-500 mt-0.5">Skipped</p></div>
+              <div className="rounded-md bg-green-50 border border-green-200 p-3"><p className="text-2xl font-bold text-green-700">{masterPreview.updated}</p><p className="text-xs text-green-600 mt-0.5">{tx("Will update")}</p></div>
+              <div className="rounded-md bg-red-50 border border-red-200 p-3"><p className="text-2xl font-bold text-red-700">{masterPreview.notFound}</p><p className="text-xs text-red-600 mt-0.5">{tx("Not in DB")}</p></div>
+              <div className="rounded-md bg-gray-50 border border-gray-200 p-3"><p className="text-2xl font-bold text-gray-600">{masterPreview.skipped}</p><p className="text-xs text-gray-500 mt-0.5">{tx("Skipped")}</p></div>
             </div>
             {masterPreview.notFoundCodes.length > 0 && (
               <div className="text-xs text-red-600 bg-red-50 rounded p-2">
-                <span className="font-medium">Not found: </span>{masterPreview.notFoundCodes.slice(0, 10).join(", ")}{masterPreview.notFoundCodes.length > 10 && ` … +${masterPreview.notFoundCodes.length - 10} more`}
+                <span className="font-medium">{tx("Not found:")} </span>{masterPreview.notFoundCodes.slice(0, 10).join(", ")}{masterPreview.notFoundCodes.length > 10 && tx(" … +{0} more", { "0": masterPreview.notFoundCodes.length - 10 })}
               </div>
             )}
           </div>
@@ -213,35 +216,35 @@ export default function CatalogImporterTab() {
         {masterResult && (
           <div className="rounded-lg border border-green-300 bg-green-50 p-4 flex items-center gap-3">
             <CheckCircle className="h-5 w-5 text-green-600 shrink-0" />
-            <div><p className="font-semibold text-green-800">Applied successfully</p><p className="text-sm text-green-700">{masterResult.updated} updated · {masterResult.notFound} not found · {masterResult.skipped} skipped</p></div>
+            <div><p className="font-semibold text-green-800">{tx("Applied successfully")}</p><p className="text-sm text-green-700">{masterResult.updated} {tx("updated ·")} {masterResult.notFound} {tx("not found ·")} {masterResult.skipped} {tx("skipped")}</p></div>
           </div>
         )}
         <div className="flex gap-3">
           <Button variant="outline" onClick={handleMasterPreview} disabled={!masterCsvFile || masterApplying} className="flex-1 border-amber-400 text-amber-800 hover:bg-amber-100">
-            {masterApplying && !masterPreview ? <><Spinner className="h-4 w-4 mr-2" />Previewing…</> : <><Eye className="h-4 w-4 mr-2" />Preview Changes</>}
+            {masterApplying && !masterPreview ? <><Spinner className="h-4 w-4 mr-2" />{tx("Previewing…")}</> : <><Eye className="h-4 w-4 mr-2" />{tx("Preview Changes")}</>}
           </Button>
           <Button onClick={handleMasterApply} disabled={!masterCsvFile || masterApplying || !masterPreview} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white">
-            {masterApplying && masterPreview ? <><Spinner className="h-4 w-4 mr-2" />Applying…</> : <><Upload className="h-4 w-4 mr-2" />Apply to Database</>}
+            {masterApplying && masterPreview ? <><Spinner className="h-4 w-4 mr-2" />{tx("Applying…")}</> : <><Upload className="h-4 w-4 mr-2" />{tx("Apply to Database")}</>}
           </Button>
         </div>
-        <p className="text-xs text-amber-600">Always preview before applying. Updates all matching cabinets by their Code.</p>
+        <p className="text-xs text-amber-600">{tx("Always preview before applying. Updates all matching cabinets by their Code.")}</p>
       </Card>
 
       {/* Upload Form */}
       <Card className="p-6 space-y-6">
         <div>
-          <h3 className="text-lg font-semibold mb-4">Upload 20/20 Catalog</h3>
+          <h3 className="text-lg font-semibold mb-4">{tx("Upload 20/20 Catalog")}</h3>
           <p className="text-sm text-gray-600 mb-4">
-            Upload distributor catalogs to automatically sync products and pricing
+            {tx("Upload distributor catalogs to automatically sync products and pricing")}
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="distributor">Distributor ID</Label>
+          <Label htmlFor="distributor">{tx("Distributor ID")}</Label>
           <Input
             id="distributor"
             type="number"
-            placeholder="Enter distributor ID"
+            placeholder={tx("Enter distributor ID")}
             value={distributorId}
             onChange={(e) => setDistributorId(e.target.value ? Number(e.target.value) : "")}
             disabled={isProcessing}
@@ -249,7 +252,7 @@ export default function CatalogImporterTab() {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="file">Catalog Zip File</Label>
+          <Label htmlFor="file">{tx("Catalog Zip File")}</Label>
           <Input
             id="file"
             type="file"
@@ -258,7 +261,7 @@ export default function CatalogImporterTab() {
             disabled={isProcessing}
           />
           {selectedFile && (
-            <p className="text-sm text-gray-600">Selected: {selectedFile.name}</p>
+            <p className="text-sm text-gray-600">{tx("Selected:")} {selectedFile.name}</p>
           )}
         </div>
 
@@ -271,7 +274,7 @@ export default function CatalogImporterTab() {
             disabled={isProcessing}
           />
           <Label htmlFor="preserve" className="cursor-pointer">
-            Preserve existing pricing (don't overwrite)
+            {tx("Preserve existing pricing (don't overwrite)")}
           </Label>
         </div>
 
@@ -301,10 +304,10 @@ export default function CatalogImporterTab() {
           {isProcessing ? (
             <>
               <Spinner className="h-4 w-4 mr-2" />
-              Processing...
+              {tx("Processing...")}
             </>
           ) : (
-            "Start Import"
+            tx("Start Import")
           )}
         </Button>
       </Card>
@@ -312,9 +315,9 @@ export default function CatalogImporterTab() {
       {/* Import History */}
       {distributorId && listImports.data && (
         <Card className="p-6 space-y-4">
-          <h3 className="text-lg font-semibold">Import History</h3>
+          <h3 className="text-lg font-semibold">{tx("Import History")}</h3>
           {listImports.data.length === 0 ? (
-            <p className="text-gray-500">No imports yet for this distributor</p>
+            <p className="text-gray-500">{tx("No imports yet for this distributor")}</p>
           ) : (
             <div className="space-y-3">
               {listImports.data.map((imp) => (
@@ -344,10 +347,10 @@ export default function CatalogImporterTab() {
                     </span>
                   </div>
                   <div className="text-sm text-gray-600 space-y-1">
-                    <p>Cabinets: {imp.cabinetCount} | SKUs: {imp.skuCount} | Images: {imp.imageCount}</p>
+                    <p>{tx("Cabinets:")} {imp.cabinetCount} {tx("| SKUs:")} {imp.skuCount} {tx("| Images:")} {imp.imageCount}</p>
                     {imp.errorLog && imp.errorLog.length > 0 && (
                       <p className="text-red-600">
-                        Errors: {imp.errorLog.length}
+                        {tx("Errors:")} {imp.errorLog.length}
                       </p>
                     )}
                   </div>
@@ -559,7 +562,7 @@ function parseSimplePafXml(xmlContent: string): PafProduct[] {
       }
     }
   } catch (err) {
-    console.error("Error parsing PAF XML:", err);
+    console.error(adminTx("Error parsing PAF XML:"), err);
   }
 
   return products;

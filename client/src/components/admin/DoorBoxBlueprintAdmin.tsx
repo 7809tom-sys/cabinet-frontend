@@ -28,6 +28,8 @@ import {
 } from "@shared/doorBoxBlueprint";
 import { PLATFORM_APPROVED_DOOR_STYLES, PLATFORM_DEFAULT_DOOR_STYLE } from "@shared/platformDoorDefaults";
 import { REGULAR_SHAKER_FRAME_IN, SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN } from "@shared/shakerFrameRule";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const FINISH_HEX = "#e9e5dc";
 
@@ -51,6 +53,7 @@ function fmt(value: number): string {
 
 /** Dimensioned 2D front elevation plus a side section showing depth. */
 export function DoorBoxBlueprintSvg({ box, testId }: { box: DoorBoxBlueprint; testId: string }) {
+  const { tx } = useAdminCopy();
   const pad = 9;
   const sideGap = 6;
   const sideScale = 4; // depth is tiny; draw the side section 4x deeper so it reads
@@ -70,7 +73,7 @@ export function DoorBoxBlueprintSvg({ box, testId }: { box: DoorBoxBlueprint; te
       viewBox={`0 0 ${viewW} ${viewH}`}
       className="w-full max-w-xl rounded border bg-[#0f2a4a]"
       role="img"
-      aria-label={`${BOX_KIND_LABEL[box.kind]} door box blueprint ${box.widthIn} by ${box.heightIn} inches`}
+      aria-label={tx("{0} door box blueprint {1} by {2} inches", { "0": BOX_KIND_LABEL[box.kind], "1": box.widthIn, "2": box.heightIn })}
     >
       <g stroke="#cfe3ff" strokeWidth={stroke} fill="none">
         {box.pieces.map((piece) => (
@@ -98,37 +101,37 @@ export function DoorBoxBlueprintSvg({ box, testId }: { box: DoorBoxBlueprint; te
         )}
       </g>
       <g fill="#ffffff" fontSize={font} fontFamily="monospace" textAnchor="middle">
-        <text x={ox + box.widthIn / 2} y={oy - 5.2}>{fmt(box.widthIn)} W</text>
-        <text x={ox - 5.4} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox - 5.4} ${oy + box.heightIn / 2})`}>{fmt(box.heightIn)} H</text>
-        <text x={sideX + sideW / 2} y={oy + box.heightIn + font * 1.4}>{fmt(box.depthIn)} D</text>
+        <text x={ox + box.widthIn / 2} y={oy - 5.2}>{fmt(box.widthIn)} {tx("W")}</text>
+        <text x={ox - 5.4} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox - 5.4} ${oy + box.heightIn / 2})`}>{fmt(box.heightIn)} {tx("H")}</text>
+        <text x={sideX + sideW / 2} y={oy + box.heightIn + font * 1.4}>{fmt(box.depthIn)} {tx("D")}</text>
         {box.kind === "dl-shaker" && (
           <>
-            <text x={ox + box.widthIn / 2} y={yTop(box.heightIn - box.railIn, box.railIn) + box.railIn / 2 + font / 3}>top rail {fmt(box.railIn)}</text>
-            <text x={ox + box.widthIn / 2} y={yTop(0, box.railIn) + box.railIn / 2 + font / 3}>bottom rail {fmt(box.railIn)}</text>
-            <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>center panel</text>
+            <text x={ox + box.widthIn / 2} y={yTop(box.heightIn - box.railIn, box.railIn) + box.railIn / 2 + font / 3}>{tx("top rail")} {fmt(box.railIn)}</text>
+            <text x={ox + box.widthIn / 2} y={yTop(0, box.railIn) + box.railIn / 2 + font / 3}>{tx("bottom rail")} {fmt(box.railIn)}</text>
+            <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>{tx("center panel")}</text>
             <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2 + font * 1.3}>
               {fmt(box.widthIn - box.stileIn * 2)} × {fmt(box.heightIn - box.railIn * 2)}
             </text>
-            <text x={ox + box.stileIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.stileIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.stileIn)}</text>
-            <text x={ox + box.widthIn - box.stileIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.widthIn - box.stileIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.stileIn)}</text>
+            <text x={ox + box.stileIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.stileIn / 2} ${oy + box.heightIn / 2})`}>{tx("stile")} {fmt(box.stileIn)}</text>
+            <text x={ox + box.widthIn - box.stileIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.widthIn - box.stileIn / 2} ${oy + box.heightIn / 2})`}>{tx("stile")} {fmt(box.stileIn)}</text>
           </>
         )}
         {(box.kind === "slim-shaker" || box.kind === "raised-panel") && (
           <>
-            <text x={ox + box.widthIn / 2} y={yTop(box.heightIn - box.frameIn, box.frameIn) + box.frameIn / 2 + font / 3}>top rail {fmt(box.frameIn)}</text>
-            <text x={ox + box.widthIn / 2} y={yTop(0, box.frameIn) + box.frameIn / 2 + font / 3}>bottom rail {fmt(box.frameIn)}</text>
-            <text x={ox + box.frameIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.frameIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.frameIn)}</text>
-            <text x={ox + box.widthIn - box.frameIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.widthIn - box.frameIn / 2} ${oy + box.heightIn / 2})`}>stile {fmt(box.frameIn)}</text>
+            <text x={ox + box.widthIn / 2} y={yTop(box.heightIn - box.frameIn, box.frameIn) + box.frameIn / 2 + font / 3}>{tx("top rail")} {fmt(box.frameIn)}</text>
+            <text x={ox + box.widthIn / 2} y={yTop(0, box.frameIn) + box.frameIn / 2 + font / 3}>{tx("bottom rail")} {fmt(box.frameIn)}</text>
+            <text x={ox + box.frameIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.frameIn / 2} ${oy + box.heightIn / 2})`}>{tx("stile")} {fmt(box.frameIn)}</text>
+            <text x={ox + box.widthIn - box.frameIn / 2} y={oy + box.heightIn / 2} transform={`rotate(-90 ${ox + box.widthIn - box.frameIn / 2} ${oy + box.heightIn / 2})`}>{tx("stile")} {fmt(box.frameIn)}</text>
             {box.pieces.filter((p) => p.id === "center-panel" || p.id === "raised-panel").map((p) => (
               <g key={p.id}>
-                <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>{p.id === "raised-panel" ? "raised panel" : "center panel"}</text>
+                <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>{p.id === "raised-panel" ? tx("raised panel") : tx("center panel")}</text>
                 <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2 + font * 1.3}>{fmt(p.widthIn)} × {fmt(p.heightIn)}</text>
               </g>
             ))}
           </>
         )}
         {box.kind === "slab" && (
-          <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>flat slab</text>
+          <text x={ox + box.widthIn / 2} y={oy + box.heightIn / 2}>{tx("flat slab")}</text>
         )}
       </g>
     </svg>
@@ -137,6 +140,7 @@ export function DoorBoxBlueprintSvg({ box, testId }: { box: DoorBoxBlueprint; te
 
 /** Small three.js preview of the same pieces. Loaded on mount only (browser). */
 function DoorBox3DPreview({ box, testId }: { box: DoorBoxBlueprint; testId: string }) {
+  const { tx } = useAdminCopy();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -206,17 +210,18 @@ function DoorBox3DPreview({ box, testId }: { box: DoorBoxBlueprint; testId: stri
   return (
     <div data-testid={testId} className="w-full max-w-xl">
       <div ref={mountRef} className="w-full overflow-hidden rounded border" style={{ minHeight: 260 }} />
-      {failed && <p className="text-xs text-muted-foreground mt-1">3D preview is unavailable in this browser. The blueprint above has every dimension.</p>}
+      {failed && <p className="text-xs text-muted-foreground mt-1">{tx("3D preview is unavailable in this browser. The blueprint above has every dimension.")}</p>}
     </div>
   );
 }
 
 function PieceTable({ box }: { box: DoorBoxBlueprint }) {
+  const { tx } = useAdminCopy();
   return (
     <table className="text-sm w-full max-w-xl">
       <thead>
         <tr className="text-left text-muted-foreground">
-          <th className="py-1">Piece</th><th>W</th><th>H</th><th>D</th><th>From left</th><th>From bottom</th>
+          <th className="py-1">{tx("Piece")}</th><th>{tx("W")}</th><th>{tx("H")}</th><th>{tx("D")}</th><th>{tx("From left")}</th><th>{tx("From bottom")}</th>
         </tr>
       </thead>
       <tbody>
@@ -234,11 +239,12 @@ function PieceTable({ box }: { box: DoorBoxBlueprint }) {
 
 /** dlcabinetry.com values and the values still to confirm. Only the new sections pass these. */
 function PublishedAndTbd({ box }: { box: DoorBoxBlueprint }) {
+  const { tx } = useAdminCopy();
   return (
     <div className="space-y-2 text-sm">
       {box.published && box.published.length > 0 && (
         <div>
-          <p className="font-medium">Published by DL Cabinetry (dlcabinetry.com)</p>
+          <p className="font-medium">{tx("Published by DL Cabinetry (dlcabinetry.com)")}</p>
           <ul className="list-disc pl-5">{box.published.map((line) => <li key={line}>{line}</li>)}</ul>
         </div>
       )}
@@ -271,6 +277,7 @@ export type DoorBoxBlueprintViewProps = {
 };
 
 export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true }: DoorBoxBlueprintViewProps) {
+  const { tx } = useAdminCopy();
   const shaker = useMemo(() => dlShakerDoorBox(widthIn, heightIn, railIn), [widthIn, heightIn, railIn]);
   const slab = useMemo(() => slabDoorBox(widthIn, heightIn), [widthIn, heightIn]);
   const raised = useMemo(() => raisedPanelDoorBox(widthIn, heightIn), [widthIn, heightIn]);
@@ -279,14 +286,14 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
     <div className="space-y-6">
       <div data-testid="platform-default-door-style" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
         <p>
-          <span className="font-semibold">Platform default starter style: {PLATFORM_DEFAULT_DOOR_STYLE.label}.</span>{" "}
-          Every distributor starts here when it has no saved door style. Also approved:
+          <span className="font-semibold">{tx("Platform default starter style:")} {PLATFORM_DEFAULT_DOOR_STYLE.label}.</span>{" "}
+          {tx("Every distributor starts here when it has no saved door style. Also approved:")}
         </p>
         <ul className="mt-1 flex flex-wrap gap-2">
           {PLATFORM_APPROVED_DOOR_STYLES.map((style) => (
             <li key={style.id}>
               <a className="underline" href={`#door-box-${style.id}`}>
-                {style.label}{style.id === PLATFORM_DEFAULT_DOOR_STYLE.id ? " (default)" : ""}
+                {style.label}{style.id === PLATFORM_DEFAULT_DOOR_STYLE.id ? tx(" (default)") : ""}
               </a>
             </li>
           ))}
@@ -294,14 +301,14 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
       </div>
 
       <div data-testid="dl-shaker-firm-rule" className="rounded border-2 border-amber-500 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
-        {DL_SHAKER_FIRM_RULE} Any shaker door chosen or rendered in the Designer uses the DL shaker blueprint below.
+        {DL_SHAKER_FIRM_RULE} {tx("Any shaker door chosen or rendered in the Designer uses the DL shaker blueprint below.")}
       </div>
 
       <Card id="door-box-dl-shaker" data-testid="door-box-dl-shaker">
-        <CardHeader><CardTitle>DL shaker door box</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{tx("DL shaker door box")}</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           {shaker.smallFrontSlab && (
-            <p className="text-sm text-amber-800">This door is under {DL_SHAKER_SLAB_BELOW_IN}" tall or wide, so the Designer renders it as a plain slab. A five-piece-flat shaker drawer front uses {SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN} in top and bottom rails and {REGULAR_SHAKER_FRAME_IN} in stiles.</p>
+            <p className="text-sm text-amber-800">{tx("This door is under")} {DL_SHAKER_SLAB_BELOW_IN}{tx("\" tall or wide, so the Designer renders it as a plain slab. A five-piece-flat shaker drawer front uses")} {SHAKER_DRAWER_TOP_BOTTOM_RAIL_IN} {tx("in top and bottom rails and")} {REGULAR_SHAKER_FRAME_IN} {tx("in stiles.")}</p>
           )}
           <DoorBoxBlueprintSvg box={shaker} testId="door-box-dl-shaker-svg" />
           {show3D && <DoorBox3DPreview box={shaker} testId="door-box-dl-shaker-3d" />}
@@ -313,10 +320,9 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
 
       <Card id="door-box-slab" data-testid="door-box-slab">
         <CardHeader>
-          <CardTitle>Slab door — canonical slab reference</CardTitle>
+          <CardTitle>{tx("Slab door — canonical slab reference")}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            This is the generic slab door the library pulls from every time. A slab style has no library entry, so the Designer
-            draws this one flat panel at the face size, in the style's own color (solid) or grain (wood).
+            {tx("This is the generic slab door the library pulls from every time. A slab style has no library entry, so the Designer\n            draws this one flat panel at the face size, in the style's own color (solid) or grain (wood).")}
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -326,16 +332,15 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
           <ul className="text-sm list-disc pl-5">{slab.notes.map((note) => <li key={note}>{note}</li>)}</ul>
           <Sources sources={SLAB_REFERENCE_SOURCES} />
           <p className="text-xs text-muted-foreground">
-            Five-piece fronts are not this slab: a five-piece front stays five-piece and is never replaced by the plain slab reference.
-            No separate five-piece-slab geometry exists in the code today, so it is not shown as its own reference.
+            {tx("Five-piece fronts are not this slab: a five-piece front stays five-piece and is never replaced by the plain slab reference.\n            No separate five-piece-slab geometry exists in the code today, so it is not shown as its own reference.")}
           </p>
         </CardContent>
       </Card>
 
       <Card id="door-box-raised-panel" data-testid="door-box-raised-panel">
         <CardHeader>
-          <CardTitle>DL raised panel door box</CardTitle>
-          <p className="text-sm text-muted-foreground">Approved DL Cabinetry style (Glacier White). The 3D Designer's raised panel geometry, with DL's published values and anything still unconfirmed.</p>
+          <CardTitle>{tx("DL raised panel door box")}</CardTitle>
+          <p className="text-sm text-muted-foreground">{tx("Approved DL Cabinetry style (Glacier White). The 3D Designer's raised panel geometry, with DL's published values and anything still unconfirmed.")}</p>
         </CardHeader>
         <CardContent className="space-y-4">
           <DoorBoxBlueprintSvg box={raised} testId="door-box-raised-panel-svg" />
@@ -349,8 +354,8 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
 
       <Card id="door-box-slim-shaker" data-testid="door-box-slim-shaker">
         <CardHeader>
-          <CardTitle>DL slim shaker door box</CardTitle>
-          <p className="text-sm text-muted-foreground">Approved DL Cabinetry style (Slim Shaker Alabaster, Slim Shaker Ebony). Its own 1 inch frame, not the 2.75/3 inch DL shaker template above.</p>
+          <CardTitle>{tx("DL slim shaker door box")}</CardTitle>
+          <p className="text-sm text-muted-foreground">{tx("Approved DL Cabinetry style (Slim Shaker Alabaster, Slim Shaker Ebony). Its own 1 inch frame, not the 2.75/3 inch DL shaker template above.")}</p>
         </CardHeader>
         <CardContent className="space-y-4">
           <DoorBoxBlueprintSvg box={slim} testId="door-box-slim-shaker-svg" />
@@ -366,6 +371,7 @@ export function DoorBoxBlueprintView({ widthIn, heightIn, railIn, show3D = true 
 }
 
 export default function DoorBoxBlueprintAdmin() {
+  const { tx } = useAdminCopy();
   const [widthIn, setWidthIn] = useState(15);
   const [heightIn, setHeightIn] = useState(30);
   const [railIn, setRailIn] = useState<2.75 | 3>(3);
@@ -374,17 +380,17 @@ export default function DoorBoxBlueprintAdmin() {
     <div className="space-y-4" data-testid="door-box-blueprint-admin">
       <div className="flex flex-wrap items-end gap-4">
         <div>
-          <Label htmlFor="door-box-width">Door width (in)</Label>
+          <Label htmlFor="door-box-width">{tx("Door width (in)")}</Label>
           <Input id="door-box-width" type="number" min={1} step={0.125} value={widthIn} onChange={(e) => setWidthIn(clamp(Number(e.target.value), 15))} className="w-28" />
         </div>
         <div>
-          <Label htmlFor="door-box-height">Door height (in)</Label>
+          <Label htmlFor="door-box-height">{tx("Door height (in)")}</Label>
           <Input id="door-box-height" type="number" min={1} step={0.125} value={heightIn} onChange={(e) => setHeightIn(clamp(Number(e.target.value), 30))} className="w-28" />
         </div>
         <div>
-          <Label htmlFor="door-box-rail">Rail / stile (in)</Label>
+          <Label htmlFor="door-box-rail">{tx("Rail / stile (in)")}</Label>
           <select id="door-box-rail" className="h-9 rounded border px-2" value={railIn} onChange={(e) => setRailIn(Number(e.target.value) === 2.75 ? 2.75 : 3)}>
-            <option value={3}>3 (Designer default)</option>
+            <option value={3}>{tx("3 (Designer default)")}</option>
             <option value={2.75}>2.75</option>
           </select>
         </div>

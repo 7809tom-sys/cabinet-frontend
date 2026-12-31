@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { ImageIcon, RotateCw, RotateCcw, Upload, Search, X } from "lucide-react";
 import { canonicalMouldingLabel } from "@shared/catalogCategorySpelling";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 // ─── In-browser image editor ────────────────────────────────────────────────
 // Crop (drag a square within the image), rotate, zoom. Outputs a square JPEG
@@ -90,6 +92,7 @@ function ImageEditor({
   onCancel: () => void;
   onSave: (dataUrl: string) => void;
 }) {
+  const { tx } = useAdminCopy();
   const [src, setSrc] = useState<string | null>(null);
   const [rotation, setRotation] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -140,7 +143,7 @@ function ImageEditor({
         {src ? (
           <img
             src={src}
-            alt="edit"
+            alt={tx("edit")}
             draggable={false}
             className="pointer-events-none absolute left-1/2 top-1/2 max-w-none select-none"
             style={{
@@ -163,7 +166,7 @@ function ImageEditor({
           <RotateCw className="h-4 w-4" />
         </Button>
         <div className="flex items-center gap-2 px-2">
-          <span className="text-xs text-muted-foreground">Zoom</span>
+          <span className="text-xs text-muted-foreground">{tx("Zoom")}</span>
           <input
             type="range"
             min={0.5}
@@ -183,17 +186,17 @@ function ImageEditor({
             setOffset({ x: 0, y: 0 });
           }}
         >
-          Reset
+          {tx("Reset")}
         </Button>
       </div>
-      <p className="text-center text-xs text-muted-foreground">Drag the image to reposition · square crop</p>
+      <p className="text-center text-xs text-muted-foreground">{tx("Drag the image to reposition · square crop")}</p>
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
+          {tx("Cancel")}
         </Button>
         <Button type="button" onClick={handleSave} disabled={!imgLoaded}>
-          Save photo
+          {tx("Save photo")}
         </Button>
       </DialogFooter>
     </div>
@@ -207,6 +210,7 @@ function EditDialog({
   row: SkuRow;
   onClose: () => void;
 }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState<"pick" | "edit">(row.imageUrl ? "pick" : "pick");
@@ -280,7 +284,7 @@ function EditDialog({
 
         {busy ? (
           <div className="flex items-center justify-center py-10">
-            <Spinner /> <span className="ml-2 text-sm">Saving…</span>
+            <Spinner /> <span className="ml-2 text-sm">{tx("Saving…")}</span>
           </div>
         ) : stage === "pick" ? (
           <div className="space-y-4">
@@ -310,11 +314,11 @@ function EditDialog({
             />
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => fileInput.current?.click()}>
-                <Upload className="mr-2 h-4 w-4" /> Upload new photo
+                <Upload className="mr-2 h-4 w-4" /> {tx("Upload new photo")}
               </Button>
               {resolveImg(row) && (
                 <Button variant="outline" onClick={() => setStage("edit")}>
-                  Edit current
+                  {tx("Edit current")}
                 </Button>
               )}
             </div>
@@ -322,38 +326,37 @@ function EditDialog({
             <label className="flex items-start gap-2 rounded-md border bg-muted/40 p-3">
               <Checkbox checked={applyAll} onCheckedChange={(v) => setApplyAll(Boolean(v))} className="mt-0.5" />
               <span className="text-sm">
-                <span className="font-medium">Apply to all {row.masterCode}</span>
+                <span className="font-medium">{tx("Apply to all")} {row.masterCode}</span>
                 <span className="block text-xs text-muted-foreground">
-                  Use this photo for every {row.masterCode} across all door styles
-                  {siblingCount.data ? ` (${siblingCount.data.count} products)` : ""}. Uncheck to
-                  update only this one.
+                  {tx("Use this photo for every")} {row.masterCode} {tx("across all door styles")}
+                  {siblingCount.data ? tx(" ({0} products)", { "0": siblingCount.data.count }) : ""}{tx(". Uncheck to\n                  update only this one.")}
                 </span>
               </span>
             </label>
 
             {/* Category / Sub-category quick-edit */}
             <div className="rounded-md border bg-muted/40 p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cabinet classification</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{tx("Cabinet classification")}</p>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Category</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">{tx("Category")}</label>
                   <select
                     className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                     value={cat}
                     onChange={(e) => setCat(e.target.value)}
                   >
-                    <option value="">— none —</option>
+                    <option value="">{tx("— none —")}</option>
                     {categories.map((c) => <option key={c} value={c}>{canonicalMouldingLabel(c)}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Sub-category</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">{tx("Sub-category")}</label>
                   <select
                     className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                     value={subCat}
                     onChange={(e) => setSubCat(e.target.value)}
                   >
-                    <option value="">— none —</option>
+                    <option value="">{tx("— none —")}</option>
                     {subCategories.map((s) => <option key={s} value={s}>{canonicalMouldingLabel(s)}</option>)}
                   </select>
                 </div>
@@ -366,10 +369,10 @@ function EditDialog({
                   disabled={updateCabinet.isPending}
                   onClick={async () => {
                     await saveMetaIfChanged();
-                    toast.success("Classification updated");
+                    toast.success(tx("Classification updated"));
                   }}
                 >
-                  {updateCabinet.isPending ? "Saving…" : "Save classification"}
+                  {updateCabinet.isPending ? tx("Saving…") : tx("Save classification")}
                 </Button>
               )}
             </div>
@@ -389,6 +392,7 @@ function EditDialog({
 
 // ─── Batch uploader (auto-match by filename) ─────────────────────────────────
 function BatchUploader({ onDone }: { onDone: () => void }) {
+  const { tx } = useAdminCopy();
   const [files, setFiles] = useState<File[]>([]);
   const matchQ = trpc.skuImages.matchFilenames.useQuery(
     { filenames: files.map((f) => f.name) },
@@ -432,7 +436,7 @@ function BatchUploader({ onDone }: { onDone: () => void }) {
       setProgress(Math.round((done / matched.length) * 100));
     }
     setRunning(false);
-    toast.success(`Uploaded ${done} photo${done === 1 ? "" : "s"}`);
+    toast.success(tx("Uploaded {0} photo{1}", { "0": done, "1": done === 1 ? "" : "s" }));
     utils.skuImages.list.invalidate();
     onDone();
   };
@@ -441,11 +445,10 @@ function BatchUploader({ onDone }: { onDone: () => void }) {
     <Card>
       <CardContent className="space-y-4 p-4">
         <div>
-          <h3 className="font-medium">Batch upload photos</h3>
+          <h3 className="font-medium">{tx("Batch upload photos")}</h3>
           <p className="text-sm text-muted-foreground">
-            Drop or select many photos. Files are auto-matched to products by SKU code (e.g.{" "}
-            <code>CS-ASP-B21.jpg</code>) or by style + cabinet name in the file name. Anything that
-            can't be matched is listed so nothing goes to the wrong product.
+            {tx("Drop or select many photos. Files are auto-matched to products by SKU code (e.g.")}{" "}
+            <code>{tx("CS-ASP-B21.jpg")}</code>{tx(") or by style + cabinet name in the file name. Anything that\n            can't be matched is listed so nothing goes to the wrong product.")}
           </p>
         </div>
         <Input
@@ -461,15 +464,15 @@ function BatchUploader({ onDone }: { onDone: () => void }) {
           <div className="space-y-2 text-sm">
             {matchQ.isFetching ? (
               <div className="flex items-center gap-2 text-muted-foreground">
-                <Spinner /> Matching {files.length} files…
+                <Spinner /> {tx("Matching")} {files.length} {tx("files…")}
               </div>
             ) : (
               <>
                 <p>
-                  <span className="font-medium text-green-600">{matched.length} matched</span>
+                  <span className="font-medium text-green-600">{matched.length} {tx("matched")}</span>
                   {unmatched.length > 0 && (
                     <span className="ml-2 font-medium text-amber-600">
-                      {unmatched.length} unmatched
+                      {unmatched.length} {tx("unmatched")}
                     </span>
                   )}
                 </p>
@@ -482,9 +485,9 @@ function BatchUploader({ onDone }: { onDone: () => void }) {
                 )}
               </>
             )}
-            {running && <p className="text-xs text-muted-foreground">Uploading… {progress}%</p>}
+            {running && <p className="text-xs text-muted-foreground">{tx("Uploading…")} {progress}%</p>}
             <Button onClick={run} disabled={!matched.length || running || matchQ.isFetching}>
-              {running ? "Uploading…" : `Upload ${matched.length} matched photo${matched.length === 1 ? "" : "s"}`}
+              {running ? tx("Uploading…") : tx("Upload {0} matched photo{1}", { "0": matched.length, "1": matched.length === 1 ? "" : "s" })}
             </Button>
           </div>
         )}
@@ -497,6 +500,7 @@ const PAGE_SIZE = 60;
 
 // ─── Master-level edit dialog ────────────────────────────────────────────────
 function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => void }) {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState<"pick" | "edit">("pick");
@@ -527,7 +531,7 @@ function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => voi
         contentType: "image/jpeg",
       });
       const res = await setMasterImage.mutateAsync({ cabinetId: row.cabinetId, imageUrl: url });
-      toast.success(`Photo applied to ${res.updated} product${res.updated === 1 ? "" : "s"}`);
+      toast.success(tx("Photo applied to {0} product{1}", { "0": res.updated, "1": res.updated === 1 ? "" : "s" }));
       onClose();
     } catch (e: any) {
       toast.error(e?.message || "Could not save photo");
@@ -556,7 +560,7 @@ function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => voi
 
         {busy ? (
           <div className="flex items-center justify-center py-10">
-            <Spinner /> <span className="ml-2 text-sm">Saving…</span>
+            <Spinner /> <span className="ml-2 text-sm">{tx("Saving…")}</span>
           </div>
         ) : stage === "pick" ? (
           <div className="space-y-4">
@@ -586,39 +590,39 @@ function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => voi
             />
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => fileInput.current?.click()}>
-                <Upload className="mr-2 h-4 w-4" /> {row.imageUrl ? "Replace photo" : "Upload photo"}
+                <Upload className="mr-2 h-4 w-4" /> {row.imageUrl ? tx("Replace photo") : tx("Upload photo")}
               </Button>
               {row.imageUrl && (
-                <Button variant="outline" onClick={() => setStage("edit")}>Edit current</Button>
+                <Button variant="outline" onClick={() => setStage("edit")}>{tx("Edit current")}</Button>
               )}
             </div>
             <p className="text-xs text-muted-foreground text-center">
-              This photo will be applied to all {row.skuCount > 0 ? row.skuCount : ""} SKUs sharing this cabinet code.
+              {tx("This photo will be applied to all")} {row.skuCount > 0 ? row.skuCount : ""} {tx("SKUs sharing this cabinet code.")}
             </p>
 
             {/* Category / Sub-category quick-edit */}
             <div className="rounded-md border bg-muted/40 p-3 space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cabinet classification</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{tx("Cabinet classification")}</p>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Category</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">{tx("Category")}</label>
                   <select
                     className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                     value={cat}
                     onChange={(e) => setCat(e.target.value)}
                   >
-                    <option value="">— none —</option>
+                    <option value="">{tx("— none —")}</option>
                     {categories.map((c) => <option key={c} value={c}>{canonicalMouldingLabel(c)}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Sub-category</label>
+                  <label className="text-xs text-muted-foreground mb-1 block">{tx("Sub-category")}</label>
                   <select
                     className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                     value={subCat}
                     onChange={(e) => setSubCat(e.target.value)}
                   >
-                    <option value="">— none —</option>
+                    <option value="">{tx("— none —")}</option>
                     {subCategories.map((s) => <option key={s} value={s}>{canonicalMouldingLabel(s)}</option>)}
                   </select>
                 </div>
@@ -627,9 +631,9 @@ function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => voi
                 <Button
                   size="sm" variant="outline" className="w-full text-xs"
                   disabled={updateCabinet.isPending}
-                  onClick={async () => { await saveMetaIfChanged(); toast.success("Classification updated"); }}
+                  onClick={async () => { await saveMetaIfChanged(); toast.success(tx("Classification updated")); }}
                 >
-                  {updateCabinet.isPending ? "Saving…" : "Save classification"}
+                  {updateCabinet.isPending ? tx("Saving…") : tx("Save classification")}
                 </Button>
               )}
             </div>
@@ -648,6 +652,7 @@ function MasterEditDialog({ row, onClose }: { row: MasterRow; onClose: () => voi
 }
 
 export default function SkuImageManager() {
+  const { tx } = useAdminCopy();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [category, setCategory] = useState<string | undefined>(undefined);
@@ -710,7 +715,7 @@ export default function SkuImageManager() {
           <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-8"
-            placeholder="Search master code or description…"
+            placeholder={tx("Search master code or description…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -720,17 +725,17 @@ export default function SkuImageManager() {
           value={category ?? ""}
           onChange={(e) => setCategory(e.target.value || undefined)}
         >
-          <option value="">All categories</option>
+          <option value="">{tx("All categories")}</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={onlyMissing} onCheckedChange={(v) => setOnlyMissing(Boolean(v))} />
-          Needs photo
+          {tx("Needs photo")}
         </label>
         <Button variant={showBatch ? "default" : "outline"} onClick={() => setShowBatch((s) => !s)}>
-          <Upload className="mr-2 h-4 w-4" /> Batch upload
+          <Upload className="mr-2 h-4 w-4" /> {tx("Batch upload")}
         </Button>
       </div>
 
@@ -738,10 +743,10 @@ export default function SkuImageManager() {
 
       {list.isLoading ? (
         <div className="flex items-center gap-2 py-10 text-muted-foreground">
-          <Spinner /> Loading products…
+          <Spinner /> {tx("Loading products…")}
         </div>
       ) : items.length === 0 ? (
-        <p className="py-10 text-center text-muted-foreground">No products match.</p>
+        <p className="py-10 text-center text-muted-foreground">{tx("No products match.")}</p>
       ) : (
         <div className="space-y-8">
           {grouped.map(({ cat, sub, rows }) => (
@@ -769,7 +774,7 @@ export default function SkuImageManager() {
                       )}
                       {!r.imageUrl && (
                         <span className="absolute right-1 top-1 rounded bg-amber-500/90 px-1 text-[10px] font-medium text-white">
-                          no photo
+                          {tx("no photo")}
                         </span>
                       )}
                     </div>
@@ -777,7 +782,7 @@ export default function SkuImageManager() {
                       <p className="truncate text-xs font-semibold">{r.masterCode}</p>
                       <p className="truncate text-[11px] text-muted-foreground leading-tight">{r.description}</p>
                       {r.skuCount > 0 && (
-                        <p className="text-[10px] text-muted-foreground/60">{r.skuCount} SKUs</p>
+                        <p className="text-[10px] text-muted-foreground/60">{r.skuCount} {tx("SKUs")}</p>
                       )}
                     </div>
                   </button>
@@ -788,7 +793,7 @@ export default function SkuImageManager() {
           {list.data && list.data.total > PAGE_SIZE && (
             <div className="flex items-center justify-between border-t pt-4">
               <p className="text-xs text-muted-foreground">
-                Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, list.data.total)} of {list.data.total}
+                {tx("Showing")} {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, list.data.total)} {tx("of")} {list.data.total}
               </p>
               <div className="flex items-center gap-2">
                 <Button
@@ -797,10 +802,10 @@ export default function SkuImageManager() {
                   disabled={page === 0}
                   onClick={() => { setPage((p) => p - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 >
-                  ← Previous
+                  {tx("← Previous")}
                 </Button>
                 <span className="text-xs text-muted-foreground">
-                  Page {page + 1} of {Math.ceil(list.data.total / PAGE_SIZE)}
+                  {tx("Page")} {page + 1} {tx("of")} {Math.ceil(list.data.total / PAGE_SIZE)}
                 </span>
                 <Button
                   variant="outline"
@@ -808,7 +813,7 @@ export default function SkuImageManager() {
                   disabled={(page + 1) * PAGE_SIZE >= list.data.total}
                   onClick={() => { setPage((p) => p + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 >
-                  Next →
+                  {tx("Next →")}
                 </Button>
               </div>
             </div>

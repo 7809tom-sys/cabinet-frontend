@@ -7,6 +7,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { BadgeDollarSign, Check, Send } from "lucide-react";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 function fmt(cents: number) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -33,12 +35,13 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 export default function PayoutsAdmin() {
+  const { tx } = useAdminCopy();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.affiliates.adminWeeklyPayouts.useQuery();
   const mark = trpc.affiliates.adminMarkPayout.useMutation({
     onSuccess: () => {
       utils.affiliates.adminWeeklyPayouts.invalidate();
-      toast.success("Payout updated");
+      toast.success(tx("Payout updated"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -69,26 +72,25 @@ export default function PayoutsAdmin() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <BadgeDollarSign className="h-5 w-5" /> Weekly affiliate payouts
+          <BadgeDollarSign className="h-5 w-5" /> {tx("Weekly affiliate payouts")}
         </CardTitle>
         <CardDescription>
-          Commission owed to each affiliate, grouped by ISO week (Mon–Sun) from their
-          confirmed orders. Mark a week <strong>issued</strong> when a check is cut and{" "}
-          <strong>paid</strong> when it clears. Amounts are snapshotted when you mark a week.
+          {tx("Commission owed to each affiliate, grouped by ISO week (Mon–Sun) from their\n          confirmed orders. Mark a week")} <strong>{tx("issued")}</strong> {tx("when a check is cut and")}{" "}
+          <strong>{tx("paid")}</strong> {tx("when it clears. Amounts are snapshotted when you mark a week.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-lg border bg-amber-50 p-3">
-            <div className="text-xs font-medium uppercase tracking-wide text-amber-800">Pending</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-amber-800">{tx("Pending")}</div>
             <div className="mt-1 text-2xl font-semibold text-amber-900">{fmt(totals.owed)}</div>
           </div>
           <div className="rounded-lg border bg-blue-50 p-3">
-            <div className="text-xs font-medium uppercase tracking-wide text-blue-800">Issued</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-blue-800">{tx("Issued")}</div>
             <div className="mt-1 text-2xl font-semibold text-blue-900">{fmt(totals.issued)}</div>
           </div>
           <div className="rounded-lg border bg-emerald-50 p-3">
-            <div className="text-xs font-medium uppercase tracking-wide text-emerald-800">Paid</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-emerald-800">{tx("Paid")}</div>
             <div className="mt-1 text-2xl font-semibold text-emerald-900">{fmt(totals.paid)}</div>
           </div>
         </div>
@@ -97,20 +99,19 @@ export default function PayoutsAdmin() {
           <div className="flex items-center justify-center py-12"><Spinner /></div>
         ) : rows.length === 0 ? (
           <div className="rounded-lg border border-dashed py-12 text-center text-sm text-muted-foreground">
-            No confirmed affiliate orders yet. Once an affiliate's referred order is
-            confirmed, it shows up here as commission owed for its week.
+            {tx("No confirmed affiliate orders yet. Once an affiliate's referred order is\n            confirmed, it shows up here as commission owed for its week.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Week</TableHead>
-                  <TableHead>Affiliate</TableHead>
-                  <TableHead className="text-right">Orders</TableHead>
-                  <TableHead className="text-right">Owed</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{tx("Week")}</TableHead>
+                  <TableHead>{tx("Affiliate")}</TableHead>
+                  <TableHead className="text-right">{tx("Orders")}</TableHead>
+                  <TableHead className="text-right">{tx("Owed")}</TableHead>
+                  <TableHead>{tx("Status")}</TableHead>
+                  <TableHead className="text-right">{tx("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -129,18 +130,18 @@ export default function PayoutsAdmin() {
                           <Button size="sm" variant="outline" className="bg-background"
                             disabled={mark.isPending}
                             onClick={() => setStatus(r, "issued")}>
-                            <Send className="mr-1 h-3.5 w-3.5" /> Mark issued
+                            <Send className="mr-1 h-3.5 w-3.5" /> {tx("Mark issued")}
                           </Button>
                         )}
                         {r.status !== "paid" && (
                           <Button size="sm"
                             disabled={mark.isPending}
                             onClick={() => setStatus(r, "paid")}>
-                            <Check className="mr-1 h-3.5 w-3.5" /> Mark paid
+                            <Check className="mr-1 h-3.5 w-3.5" /> {tx("Mark paid")}
                           </Button>
                         )}
                         {r.status === "paid" && (
-                          <span className="text-xs text-muted-foreground">Settled</span>
+                          <span className="text-xs text-muted-foreground">{tx("Settled")}</span>
                         )}
                       </div>
                     </TableCell>

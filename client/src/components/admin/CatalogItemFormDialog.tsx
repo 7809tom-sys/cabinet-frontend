@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { isCatalogFreeShippingFlag } from "@shared/freeShippingItem";
 import { standardBaseDoorSaveError } from "@/lib/genericCabinetDrawerReference";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 type CatalogItemFormDialogProps = {
   cabinetId: number | null;
@@ -182,6 +184,7 @@ const numberFields = [
 ] as const;
 
 export function CatalogItemFormDialog({ cabinetId, open, onOpenChange }: CatalogItemFormDialogProps) {
+  const { tx } = useAdminCopy();
   const isEdit = cabinetId != null;
   const utils = trpc.useUtils();
   const [draft, setDraft] = useState<FormDraft>(EMPTY_DRAFT);
@@ -346,10 +349,10 @@ export function CatalogItemFormDialog({ cabinetId, open, onOpenChange }: Catalog
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PackagePlus className="h-5 w-5 text-primary" />
-            {isEdit ? `Edit Item${detail.data ? ` — ${detail.data.item.masterCode}` : ""}` : "Add Item"}
+            {isEdit ? tx("Edit Item{0}", { "0": detail.data ? ` — ${detail.data.item.masterCode}` : "" }) : tx("Add Item")}
           </DialogTitle>
           <DialogDescription>
-            A master item defines Old Guys Cabinetry product identity, category, dimensions, and Designer geometry. Its supplier SKU and price remain a separate source record so catalog, checkout, and freight use the authoritative line.
+            {tx("A master item defines Old Guys Cabinetry product identity, category, dimensions, and Designer geometry. Its supplier SKU and price remain a separate source record so catalog, checkout, and freight use the authoritative line.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -358,29 +361,29 @@ export function CatalogItemFormDialog({ cabinetId, open, onOpenChange }: Catalog
             {serverError && <div className="flex gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{serverError}</div>}
 
             <section className="rounded-lg border p-4">
-              <h3 className="font-semibold">Product identity</h3>
-              <p className="mt-1 text-xs text-muted-foreground">SKU is the immutable master code used across Old Guys Cabinetry. Use the same code in imports and supplier mapping.</p>
+              <h3 className="font-semibold">{tx("Product identity")}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{tx("SKU is the immutable master code used across Old Guys Cabinetry. Use the same code in imports and supplier mapping.")}</p>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5"><Label>Master SKU <span className="text-destructive">*</span></Label><Input className={`font-mono ${fieldClass("masterCode")}`} disabled={isEdit} value={draft.masterCode} onChange={(event) => set("masterCode", event.target.value.toUpperCase())} placeholder="e.g. B-24" />{error("masterCode")}{isEdit && <p className="text-xs text-muted-foreground">Master SKU is fixed after creation to preserve saved designs, carts, and orders.</p>}</div>
-                <div className="space-y-1.5"><Label>Product name / description <span className="text-destructive">*</span></Label><Input className={fieldClass("description")} value={draft.description} onChange={(event) => set("description", event.target.value)} placeholder="e.g. 24 in Single Door Base Cabinet" />{error("description")}</div>
-                <div className="space-y-1.5"><Label>Category <span className="text-destructive">*</span></Label><Input className={fieldClass("category")} list="catalog-item-categories" value={draft.category} onChange={(event) => set("category", event.target.value)} placeholder="e.g. Base" /><datalist id="catalog-item-categories">{categoryOptions.map((category) => <option key={category} value={category} />)}</datalist>{error("category")}</div>
-                <div className="space-y-1.5"><Label>Sub-category</Label><Input value={draft.subCategory} onChange={(event) => set("subCategory", event.target.value)} placeholder="e.g. Standard Base" /></div>
+                <div className="space-y-1.5"><Label>{tx("Master SKU")} <span className="text-destructive">*</span></Label><Input className={`font-mono ${fieldClass("masterCode")}`} disabled={isEdit} value={draft.masterCode} onChange={(event) => set("masterCode", event.target.value.toUpperCase())} placeholder={tx("e.g. B-24")} />{error("masterCode")}{isEdit && <p className="text-xs text-muted-foreground">{tx("Master SKU is fixed after creation to preserve saved designs, carts, and orders.")}</p>}</div>
+                <div className="space-y-1.5"><Label>{tx("Product name / description")} <span className="text-destructive">*</span></Label><Input className={fieldClass("description")} value={draft.description} onChange={(event) => set("description", event.target.value)} placeholder={tx("e.g. 24 in Single Door Base Cabinet")} />{error("description")}</div>
+                <div className="space-y-1.5"><Label>{tx("Category")} <span className="text-destructive">*</span></Label><Input className={fieldClass("category")} list="catalog-item-categories" value={draft.category} onChange={(event) => set("category", event.target.value)} placeholder={tx("e.g. Base")} /><datalist id="catalog-item-categories">{categoryOptions.map((category) => <option key={category} value={category} />)}</datalist>{error("category")}</div>
+                <div className="space-y-1.5"><Label>{tx("Sub-category")}</Label><Input value={draft.subCategory} onChange={(event) => set("subCategory", event.target.value)} placeholder={tx("e.g. Standard Base")} /></div>
               </div>
             </section>
 
             <section className="rounded-lg border p-4">
-              <h3 className="font-semibold">Dimensions and placement</h3>
-              <p className="mt-1 text-xs text-muted-foreground">These measurements drive the 3D Designer, plan view, material list, and cabinet placement rules.</p>
+              <h3 className="font-semibold">{tx("Dimensions and placement")}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{tx("These measurements drive the 3D Designer, plan view, material list, and cabinet placement rules.")}</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {([
                   ["width", 'Width (in)'], ["height", 'Height (in)'], ["depth", 'Depth (in)'], ["physicalWidth", 'Physical width (in)'], ["weight", 'Weight (lb)'],
                 ] as const).map(([key, label]) => <div key={key} className="space-y-1.5"><Label>{label}</Label><Input inputMode="decimal" className={fieldClass(key)} value={draft[key]} onChange={(event) => set(key, event.target.value)} placeholder="—" />{error(key)}</div>)}
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1.5"><Label>Placement type</Label><Select value={draft.placementType || "none"} onValueChange={(value) => set("placementType", value === "none" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="base">Base</SelectItem><SelectItem value="wall">Wall</SelectItem><SelectItem value="tall">Tall</SelectItem><SelectItem value="island">Island</SelectItem><SelectItem value="accessory">Accessory</SelectItem><SelectItem value="none">Not placeable</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1.5"><Label>Graphic type</Label><Input value={draft.graphicType} onChange={(event) => set("graphicType", event.target.value)} placeholder="e.g. base_1door" /></div>
-                <div className="space-y-1.5"><Label>Hinge side</Label><Select value={draft.hingeSide || "none"} onValueChange={(value) => set("hingeSide", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">None / N/A</SelectItem><SelectItem value="left">Left</SelectItem><SelectItem value="right">Right</SelectItem><SelectItem value="both">Both</SelectItem></SelectContent></Select></div>
-                <div className="space-y-1.5"><Label>Toe kick (in)</Label><Input inputMode="decimal" className={fieldClass("toeKickHeight")} value={draft.toeKickHeight} onChange={(event) => set("toeKickHeight", event.target.value)} placeholder="—" />{error("toeKickHeight")}</div>
+                <div className="space-y-1.5"><Label>{tx("Placement type")}</Label><Select value={draft.placementType || "none"} onValueChange={(value) => set("placementType", value === "none" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="base">{tx("Base")}</SelectItem><SelectItem value="wall">{tx("Wall")}</SelectItem><SelectItem value="tall">{tx("Tall")}</SelectItem><SelectItem value="island">{tx("Island")}</SelectItem><SelectItem value="accessory">{tx("Accessory")}</SelectItem><SelectItem value="none">{tx("Not placeable")}</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label>{tx("Graphic type")}</Label><Input value={draft.graphicType} onChange={(event) => set("graphicType", event.target.value)} placeholder={tx("e.g. base_1door")} /></div>
+                <div className="space-y-1.5"><Label>{tx("Hinge side")}</Label><Select value={draft.hingeSide || "none"} onValueChange={(value) => set("hingeSide", value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">{tx("None / N/A")}</SelectItem><SelectItem value="left">{tx("Left")}</SelectItem><SelectItem value="right">{tx("Right")}</SelectItem><SelectItem value="both">{tx("Both")}</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label>{tx("Toe kick (in)")}</Label><Input inputMode="decimal" className={fieldClass("toeKickHeight")} value={draft.toeKickHeight} onChange={(event) => set("toeKickHeight", event.target.value)} placeholder="—" />{error("toeKickHeight")}</div>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {([
@@ -389,53 +392,53 @@ export function CatalogItemFormDialog({ cabinetId, open, onOpenChange }: Catalog
               </div>
               <div className="mt-4 flex items-center justify-between gap-4 rounded-md border px-3 py-2">
                 <div>
-                  <Label htmlFor="catalog-item-designer-eligible">Eligible for 3D Designer</Label>
-                  <p className="text-xs text-muted-foreground">Yes includes this item in the 3D Designer product list. No keeps it in the public catalog only.</p>
+                  <Label htmlFor="catalog-item-designer-eligible">{tx("Eligible for 3D Designer")}</Label>
+                  <p className="text-xs text-muted-foreground">{tx("Yes includes this item in the 3D Designer product list. No keeps it in the public catalog only.")}</p>
                 </div>
                 <Select value={draft.designerEligible ? "yes" : "no"} onValueChange={(value) => set("designerEligible", value === "yes")}>
-                  <SelectTrigger id="catalog-item-designer-eligible" className="w-[96px]" aria-label="Eligible for 3D Designer">
+                  <SelectTrigger id="catalog-item-designer-eligible" className="w-[96px]" aria-label={tx("Eligible for 3D Designer")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="yes">Yes</SelectItem>
-                    <SelectItem value="no">No</SelectItem>
+                    <SelectItem value="yes">{tx("Yes")}</SelectItem>
+                    <SelectItem value="no">{tx("No")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="mt-4 rounded-md border bg-muted/30 p-3">
-                <div className="flex items-center justify-between gap-4"><div><Label htmlFor="catalog-item-corner">Corner cabinet</Label><p className="text-xs text-muted-foreground">Enable only for a true corner unit so Designer collision and filler rules remain accurate.</p></div><Switch id="catalog-item-corner" checked={draft.isCornerCabinet} onCheckedChange={(value) => set("isCornerCabinet", value)} /></div>
-                {draft.isCornerCabinet && <div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label>Corner side</Label><Select value={draft.cornerSide || "none"} onValueChange={(value) => set("cornerSide", value === "none" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="left">Left</SelectItem><SelectItem value="right">Right</SelectItem></SelectContent></Select></div><div className="space-y-1.5"><Label>Corner type</Label><Select value={draft.cornerType || "none"} onValueChange={(value) => set("cornerType", value === "none" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not specified</SelectItem><SelectItem value="lazy-susan">Lazy Susan</SelectItem><SelectItem value="blind-corner">Blind corner</SelectItem><SelectItem value="diagonal">Diagonal</SelectItem><SelectItem value="pie-cut">Pie cut</SelectItem><SelectItem value="l-shape">L-shape</SelectItem></SelectContent></Select></div></div>}
+                <div className="flex items-center justify-between gap-4"><div><Label htmlFor="catalog-item-corner">{tx("Corner cabinet")}</Label><p className="text-xs text-muted-foreground">{tx("Enable only for a true corner unit so Designer collision and filler rules remain accurate.")}</p></div><Switch id="catalog-item-corner" checked={draft.isCornerCabinet} onCheckedChange={(value) => set("isCornerCabinet", value)} /></div>
+                {draft.isCornerCabinet && <div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label>{tx("Corner side")}</Label><Select value={draft.cornerSide || "none"} onValueChange={(value) => set("cornerSide", value === "none" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">{tx("Not specified")}</SelectItem><SelectItem value="left">{tx("Left")}</SelectItem><SelectItem value="right">{tx("Right")}</SelectItem></SelectContent></Select></div><div className="space-y-1.5"><Label>{tx("Corner type")}</Label><Select value={draft.cornerType || "none"} onValueChange={(value) => set("cornerType", value === "none" ? "" : value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">{tx("Not specified")}</SelectItem><SelectItem value="lazy-susan">{tx("Lazy Susan")}</SelectItem><SelectItem value="blind-corner">{tx("Blind corner")}</SelectItem><SelectItem value="diagonal">{tx("Diagonal")}</SelectItem><SelectItem value="pie-cut">{tx("Pie cut")}</SelectItem><SelectItem value="l-shape">{tx("L-shape")}</SelectItem></SelectContent></Select></div></div>}
               </div>
             </section>
 
             <section className="rounded-lg border p-4">
-              <h3 className="font-semibold">Supplier price and availability</h3>
-              <p className="mt-1 text-xs text-muted-foreground">A published item must have a priced supplier SKU. Drafts may be completed later. Supplier sources remain separate from the master product.</p>
-              {isEdit && (detail.data?.sources.length ?? 0) > 1 && <div className="mt-3 space-y-1.5"><Label>Supplier source to edit</Label><Select value={String(draft.source.skuId ?? "new")} onValueChange={(value) => value !== "new" && chooseExistingSource(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{detail.data?.sources.map((source) => <SelectItem key={source.skuId} value={String(source.skuId)}>{source.distributorName} · {source.styleName} · {source.distributorSku}</SelectItem>)}</SelectContent></Select></div>}
+              <h3 className="font-semibold">{tx("Supplier price and availability")}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">{tx("A published item must have a priced supplier SKU. Drafts may be completed later. Supplier sources remain separate from the master product.")}</p>
+              {isEdit && (detail.data?.sources.length ?? 0) > 1 && <div className="mt-3 space-y-1.5"><Label>{tx("Supplier source to edit")}</Label><Select value={String(draft.source.skuId ?? "new")} onValueChange={(value) => value !== "new" && chooseExistingSource(value)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{detail.data?.sources.map((source) => <SelectItem key={source.skuId} value={String(source.skuId)}>{source.distributorName} · {source.styleName} · {source.distributorSku}</SelectItem>)}</SelectContent></Select></div>}
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="space-y-1.5"><Label>Supplier line</Label><Select value={draft.source.distributorId} onValueChange={(value) => setDraft((current) => ({ ...current, source: { ...current.source, distributorId: value, styleId: "" } }))}><SelectTrigger className={fieldClass("source.distributorId")}><SelectValue placeholder="Select supplier line" /></SelectTrigger><SelectContent>{distributors.map((line) => <SelectItem key={line.id} value={String(line.id)}>{line.name}</SelectItem>)}</SelectContent></Select>{error("source.distributorId")}</div>
-                <div className="space-y-1.5"><Label>Door style</Label><Select value={draft.source.styleId} disabled={!draft.source.distributorId} onValueChange={(value) => setSource("styleId", value)}><SelectTrigger className={fieldClass("source.styleId")}><SelectValue placeholder={draft.source.distributorId ? "Select style" : "Choose supplier first"} /></SelectTrigger><SelectContent>{matchingStyles.map((style) => <SelectItem key={style.id} value={String(style.id)}>{style.ourName || style.styleCode}</SelectItem>)}</SelectContent></Select>{error("source.styleId")}</div>
-                <div className="space-y-1.5"><Label>Supplier SKU</Label><Input className={`font-mono ${fieldClass("source.distributorSku")}`} value={draft.source.distributorSku} onChange={(event) => setSource("distributorSku", event.target.value.toUpperCase())} placeholder="e.g. B24" />{error("source.distributorSku")}</div>
-                <div className="space-y-1.5"><Label>List Price</Label><Input inputMode="decimal" value={draft.source.listPrice} onChange={(event) => setSource("listPrice", event.target.value)} placeholder="0.00" /> </div>
-                <div className="space-y-1.5"><Label>Your Cost</Label><Input inputMode="decimal" value={draft.source.yourCost} onChange={(event) => setSource("yourCost", event.target.value)} placeholder="0.00" />{error("source.price")}</div>
-                <div className="flex items-center justify-between rounded-md border px-3 py-2"><div><Label htmlFor="catalog-item-available">Available</Label><p className="text-xs text-muted-foreground">Can be ordered</p></div><Switch id="catalog-item-available" checked={draft.source.isAvailable} onCheckedChange={(value) => setSource("isAvailable", value)} /></div>
+                <div className="space-y-1.5"><Label>{tx("Supplier line")}</Label><Select value={draft.source.distributorId} onValueChange={(value) => setDraft((current) => ({ ...current, source: { ...current.source, distributorId: value, styleId: "" } }))}><SelectTrigger className={fieldClass("source.distributorId")}><SelectValue placeholder={tx("Select supplier line")} /></SelectTrigger><SelectContent>{distributors.map((line) => <SelectItem key={line.id} value={String(line.id)}>{line.name}</SelectItem>)}</SelectContent></Select>{error("source.distributorId")}</div>
+                <div className="space-y-1.5"><Label>{tx("Door style")}</Label><Select value={draft.source.styleId} disabled={!draft.source.distributorId} onValueChange={(value) => setSource("styleId", value)}><SelectTrigger className={fieldClass("source.styleId")}><SelectValue placeholder={draft.source.distributorId ? tx("Select style") : tx("Choose supplier first")} /></SelectTrigger><SelectContent>{matchingStyles.map((style) => <SelectItem key={style.id} value={String(style.id)}>{style.ourName || style.styleCode}</SelectItem>)}</SelectContent></Select>{error("source.styleId")}</div>
+                <div className="space-y-1.5"><Label>{tx("Supplier SKU")}</Label><Input className={`font-mono ${fieldClass("source.distributorSku")}`} value={draft.source.distributorSku} onChange={(event) => setSource("distributorSku", event.target.value.toUpperCase())} placeholder={tx("e.g. B24")} />{error("source.distributorSku")}</div>
+                <div className="space-y-1.5"><Label>{tx("List Price")}</Label><Input inputMode="decimal" value={draft.source.listPrice} onChange={(event) => setSource("listPrice", event.target.value)} placeholder="0.00" /> </div>
+                <div className="space-y-1.5"><Label>{tx("Your Cost")}</Label><Input inputMode="decimal" value={draft.source.yourCost} onChange={(event) => setSource("yourCost", event.target.value)} placeholder="0.00" />{error("source.price")}</div>
+                <div className="flex items-center justify-between rounded-md border px-3 py-2"><div><Label htmlFor="catalog-item-available">{tx("Available")}</Label><p className="text-xs text-muted-foreground">{tx("Can be ordered")}</p></div><Switch id="catalog-item-available" checked={draft.source.isAvailable} onCheckedChange={(value) => setSource("isAvailable", value)} /></div>
               </div>
             </section>
 
             <section className="rounded-lg border p-4">
-              <h3 className="font-semibold">Shipping, aliases, and notes</h3>
+              <h3 className="font-semibold">{tx("Shipping, aliases, and notes")}</h3>
               <div className="mt-4 max-w-md space-y-1.5">
-                <Label htmlFor="catalog-item-shipping">Shipping</Label>
+                <Label htmlFor="catalog-item-shipping">{tx("Shipping")}</Label>
                 <Select value={draft.shipping} onValueChange={(value) => set("shipping", value === "free" ? "free" : "standard")}>
-                  <SelectTrigger id="catalog-item-shipping" aria-label="Shipping">
+                  <SelectTrigger id="catalog-item-shipping" aria-label={tx("Shipping")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="standard">Standard (quoted freight)</SelectItem>
-                    <SelectItem value="free">Free shipping</SelectItem>
+                    <SelectItem value="standard">{tx("Standard (quoted freight)")}</SelectItem>
+                    <SelectItem value="free">{tx("Free shipping")}</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">Standard keeps carrier-quoted freight. Free shipping marks this catalog item as $0 freight. An order that also contains quoted items still needs a quote for those items.</p>
+                <p className="text-xs text-muted-foreground">{tx("Standard keeps carrier-quoted freight. Free shipping marks this catalog item as $0 freight. An order that also contains quoted items still needs a quote for those items.")}</p>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {([
@@ -447,12 +450,12 @@ export function CatalogItemFormDialog({ cabinetId, open, onOpenChange }: Catalog
                   ["sku", "Primary alternate SKU"], ["vendorSku", "Vendor SKU"], ["altSku1", "Alternate SKU 1"], ["altSku2", "Alternate SKU 2"], ["altSku3", "Alternate SKU 3"], ["catalogImageUrl", "Catalog image URL"],
                 ] as const).map(([key, label]) => <div key={key} className="space-y-1.5"><Label>{label}</Label><Input className={key.includes("Sku") || key === "sku" ? "font-mono" : ""} value={draft[key]} onChange={(event) => set(key, event.target.value)} placeholder="—" /></div>)}
               </div>
-              <div className="mt-4 space-y-1.5"><Label>Product notes</Label><Textarea value={draft.specNotes} onChange={(event) => set("specNotes", event.target.value)} placeholder="Construction, installation, or specification notes…" rows={3} /></div>
+              <div className="mt-4 space-y-1.5"><Label>{tx("Product notes")}</Label><Textarea value={draft.specNotes} onChange={(event) => set("specNotes", event.target.value)} placeholder={tx("Construction, installation, or specification notes…")} rows={3} /></div>
             </section>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-              <p className="max-w-2xl text-xs text-muted-foreground"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />Publishing makes the master item active in the catalog and 3D Designer. The public picker appears only after its priced supplier SKU is published and available.</p>
-              <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button type="button" variant="outline" disabled={save.isPending} onClick={() => submit("draft")}><Save className="mr-1.5 h-4 w-4" />{save.isPending ? "Saving…" : "Save Draft"}</Button><Button type="button" disabled={save.isPending} onClick={() => submit("publish")}><Send className="mr-1.5 h-4 w-4" />{save.isPending ? "Saving…" : "Publish"}</Button></div>
+              <p className="max-w-2xl text-xs text-muted-foreground"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />{tx("Publishing makes the master item active in the catalog and 3D Designer. The public picker appears only after its priced supplier SKU is published and available.")}</p>
+              <div className="flex gap-2"><Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tx("Cancel")}</Button><Button type="button" variant="outline" disabled={save.isPending} onClick={() => submit("draft")}><Save className="mr-1.5 h-4 w-4" />{save.isPending ? tx("Saving…") : tx("Save Draft")}</Button><Button type="button" disabled={save.isPending} onClick={() => submit("publish")}><Send className="mr-1.5 h-4 w-4" />{save.isPending ? tx("Saving…") : tx("Publish")}</Button></div>
             </div>
           </div>
         )}

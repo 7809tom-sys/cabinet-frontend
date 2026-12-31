@@ -27,13 +27,13 @@ describe("Flip My Kitchen admin launch button", () => {
   });
 
   it("disables the button with a note when the feature is Off", () => {
-    const disabledStart = admin.indexOf('title="Flip My Kitchen must be in Test or On first."');
+    const disabledStart = admin.indexOf('title={tx("Flip My Kitchen must be in Test or On first.")}');
     expect(disabledStart).toBeGreaterThan(-1);
     const disabledBlock = admin.slice(disabledStart - 400, disabledStart + 200);
     expect(disabledBlock).toContain("disabled");
     expect(disabledBlock).toContain('data-testid="flip-admin-open-btn"');
     expect(admin).toContain(
-      'aria-label="Open Flip My Kitchen. Flip My Kitchen must be in Test or On first."',
+      'aria-label={tx("Open Flip My Kitchen. Flip My Kitchen must be in Test or On first.")}',
     );
   });
 

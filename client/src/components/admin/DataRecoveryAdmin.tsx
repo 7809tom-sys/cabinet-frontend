@@ -18,6 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CabinetConfigHistoryPanel } from "@/components/admin/CabinetConfigHistoryPanel";
 import { DatabaseBackup, ImageIcon, RotateCcw, Save, ShieldCheck, History, AlertTriangle } from "lucide-react";
 import { catalogItemMatchesCode } from "@shared/catalogCodeSearch";
+import { useAdminCopy } from "@/hooks/useAdminCopy";
+
 
 const fmt = (v: unknown): string => {
   if (v === null || v === undefined || v === "") return "—";
@@ -36,6 +38,7 @@ const when = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleS
  * snapshots so the next problem is fully recoverable. Prices are never touched.
  */
 export function DataRecoveryAdmin() {
+  const { tx } = useAdminCopy();
   const [days, setDays] = useState(7);
   const [filter, setFilter] = useState("");
   const [onlyProblems, setOnlyProblems] = useState(false);
@@ -50,11 +53,11 @@ export function DataRecoveryAdmin() {
   };
 
   const snapshotMany = trpc.cabinetRecovery.snapshotMany.useMutation({
-    onSuccess: (r) => { toast.success(`Protected ${r.snapshots} cabinet${r.snapshots === 1 ? "" : "s"} with a snapshot`); invalidateAll(); },
+    onSuccess: (r) => { toast.success(tx("Protected {0} cabinet{1} with a snapshot", { "0": r.snapshots, "1": r.snapshots === 1 ? "" : "s" })); invalidateAll(); },
     onError: (e) => toast.error(e.message),
   });
   const restoreImage = trpc.cabinetRecovery.restoreImage.useMutation({
-    onSuccess: () => { toast.success("Image restored onto the cabinet"); invalidateAll(); },
+    onSuccess: () => { toast.success(tx("Image restored onto the cabinet")); invalidateAll(); },
     onError: (e) => toast.error(e.message),
   });
 
@@ -74,22 +77,20 @@ export function DataRecoveryAdmin() {
     <div className="space-y-4" data-testid="data-recovery-admin">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2"><DatabaseBackup className="h-5 w-5" /> Data Recovery</h2>
+          <h2 className="text-lg font-semibold flex items-center gap-2"><DatabaseBackup className="h-5 w-5" /> {tx("Data Recovery")}</h2>
           <p className="text-sm text-muted-foreground max-w-3xl">
-            Every cabinet edited in the chosen window, with everything the database still holds about that edit.
-            Restore a field, a whole cabinet, or an uploaded image with one click. Every restore is logged and can itself be undone.
-            Prices are never changed here.
+            {tx("Every cabinet edited in the chosen window, with everything the database still holds about that edit.\n            Restore a field, a whole cabinet, or an uploaded image with one click. Every restore is logged and can itself be undone.\n            Prices are never changed here.")}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
             <SelectTrigger className="w-[150px]" data-testid="data-recovery-days"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="5">Last 5 days</SelectItem>
-              <SelectItem value="7">Last 7 days</SelectItem>
-              <SelectItem value="14">Last 14 days</SelectItem>
-              <SelectItem value="30">Last 30 days</SelectItem>
-              <SelectItem value="90">Last 90 days</SelectItem>
+              <SelectItem value="5">{tx("Last 5 days")}</SelectItem>
+              <SelectItem value="7">{tx("Last 7 days")}</SelectItem>
+              <SelectItem value="14">{tx("Last 14 days")}</SelectItem>
+              <SelectItem value="30">{tx("Last 30 days")}</SelectItem>
+              <SelectItem value="90">{tx("Last 90 days")}</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -97,55 +98,53 @@ export function DataRecoveryAdmin() {
             className="gap-1"
             disabled={snapshotMany.isPending || rows.length === 0}
             onClick={() => snapshotMany.mutate({ cabinetIds: rows.map((r) => r.cabinetId) })}
-            title="Store a full copy of every listed cabinet right now so it can be restored later"
+            title={tx("Store a full copy of every listed cabinet right now so it can be restored later")}
             data-testid="data-recovery-protect-all"
           >
-            <ShieldCheck className="h-4 w-4" /> Protect {rows.length} listed
+            <ShieldCheck className="h-4 w-4" /> {tx("Protect")} {rows.length} {tx("listed")}
           </Button>
         </div>
       </div>
 
       {totals && (
         <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-xs" data-testid="data-recovery-totals">
-          <Stat label="Cabinets edited" value={totals.cabinets} />
-          <Stat label="With field history" value={totals.withLoggedChanges} />
-          <Stat label="With distributor rules" value={totals.withDistributorRules} />
-          <Stat label="With snapshots" value={totals.withSnapshots} />
-          <Stat label="Images not attached" value={totals.withUnattachedImages} tone={totals.withUnattachedImages ? "warn" : undefined} />
-          <Stat label="Details not recorded" value={totals.detailsLost} tone={totals.detailsLost ? "warn" : undefined} />
+          <Stat label={tx("Cabinets edited")} value={totals.cabinets} />
+          <Stat label={tx("With field history")} value={totals.withLoggedChanges} />
+          <Stat label={tx("With distributor rules")} value={totals.withDistributorRules} />
+          <Stat label={tx("With snapshots")} value={totals.withSnapshots} />
+          <Stat label={tx("Images not attached")} value={totals.withUnattachedImages} tone={totals.withUnattachedImages ? "warn" : undefined} />
+          <Stat label={tx("Details not recorded")} value={totals.detailsLost} tone={totals.detailsLost ? "warn" : undefined} />
         </div>
       )}
 
       <div className="rounded-md border border-amber-300/60 bg-amber-50/60 dark:bg-amber-950/20 p-3 text-xs text-amber-900 dark:text-amber-200 flex gap-2">
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
         <div>
-          <b>What can and cannot be recovered.</b> Field-by-field history started on Sep 30, 2026 and now covers every admin edit surface, with a full
-          snapshot taken before each save. Saves made before that only left a “saved on” timestamp, so their exact previous values cannot be rebuilt
-          (they are marked <i>Details not recorded</i>). Images uploaded to the Media Library but never saved onto a cabinet are still in storage and can be re-attached below.
+          <b>{tx("What can and cannot be recovered.")}</b> {tx("Field-by-field history started on Sep 30, 2026 and now covers every admin edit surface, with a full\n          snapshot taken before each save. Saves made before that only left a “saved on” timestamp, so their exact previous values cannot be rebuilt\n          (they are marked")} <i>{tx("Details not recorded")}</i>{tx("). Images uploaded to the Media Library but never saved onto a cabinet are still in storage and can be re-attached below.")}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Input placeholder="Filter by code or description…" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" data-testid="data-recovery-filter" />
+        <Input placeholder={tx("Filter by code or description…")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" data-testid="data-recovery-filter" />
         <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={onlyProblems} onCheckedChange={(v) => setOnlyProblems(v === true)} /> Only cabinets needing attention
+          <Checkbox checked={onlyProblems} onCheckedChange={(v) => setOnlyProblems(v === true)} /> {tx("Only cabinets needing attention")}
         </label>
-        <span className="text-xs text-muted-foreground">{rows.length} shown</span>
+        <span className="text-xs text-muted-foreground">{rows.length} {tx("shown")}</span>
       </div>
 
       {scan.isLoading ? (
         <div className="flex justify-center py-10"><Spinner /></div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground py-6">No cabinet edits found in the last {days} days.</p>
+        <p className="text-sm text-muted-foreground py-6">{tx("No cabinet edits found in the last")} {days} days.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-xs" data-testid="data-recovery-table">
             <thead className="bg-muted/40 text-muted-foreground">
               <tr>
-                <th className="text-left p-2 font-medium">Cabinet</th>
-                <th className="text-left p-2 font-medium">Last activity</th>
-                <th className="text-left p-2 font-medium">What survived</th>
-                <th className="text-left p-2 font-medium">Image</th>
+                <th className="text-left p-2 font-medium">{tx("Cabinet")}</th>
+                <th className="text-left p-2 font-medium">{tx("Last activity")}</th>
+                <th className="text-left p-2 font-medium">{tx("What survived")}</th>
+                <th className="text-left p-2 font-medium">{tx("Image")}</th>
                 <th className="p-2" />
               </tr>
             </thead>
@@ -166,7 +165,7 @@ export function DataRecoveryAdmin() {
                         ))}
                         {c.distributorRules.map((r) => (
                           <Badge key={`d-${r.distributorId}`} variant="outline" className="text-[10px] font-normal" title={r.fields.join(", ")}>
-                            {r.distributorName ?? `Distributor ${r.distributorId}`}{r.fields.length ? ` · ${r.fields.length} field${r.fields.length === 1 ? "" : "s"}` : ""}
+                            {r.distributorName ?? tx("Distributor {0}", { "0": r.distributorId })}{r.fields.length ? tx(" · {0} field{1}", { "0": r.fields.length, "1": r.fields.length === 1 ? "" : "s" }) : ""}
                           </Badge>
                         ))}
                       </div>
@@ -176,28 +175,28 @@ export function DataRecoveryAdmin() {
                         <div className="flex items-center gap-2">
                           <img src={newestUnattached.url} alt="" className="h-10 w-10 rounded object-contain bg-white border" />
                           <div>
-                            <div className="text-muted-foreground">Uploaded {when(newestUnattached.uploadedAt)}</div>
+                            <div className="text-muted-foreground">{tx("Uploaded")} {when(newestUnattached.uploadedAt)}</div>
                             <Button
                               size="sm"
                               variant="outline"
                               className="h-6 px-2 gap-1 mt-1"
                               disabled={restoreImage.isPending}
                               onClick={() => restoreImage.mutate({ cabinetId: c.cabinetId, url: newestUnattached.url })}
-                              title={`Set this upload ("${newestUnattached.label}") as the cabinet image`}
+                              title={tx("Set this upload (\"{0}\") as the cabinet image", { "0": newestUnattached.label })}
                             >
-                              <ImageIcon className="h-3 w-3" /> Use this image
+                              <ImageIcon className="h-3 w-3" /> {tx("Use this image")}
                             </Button>
                           </div>
                         </div>
                       ) : c.catalogImageUrl ? (
                         <img src={c.catalogImageUrl} alt="" className="h-10 w-10 rounded object-contain bg-white border" />
                       ) : (
-                        <span className="text-muted-foreground">none</span>
+                        <span className="text-muted-foreground">{tx("none")}</span>
                       )}
                     </td>
                     <td className="p-2 text-right whitespace-nowrap">
                       <Button size="sm" variant="ghost" className="h-7 gap-1" onClick={() => setOpenCabinetId(c.cabinetId)} data-testid={`data-recovery-open-${c.masterCode}`}>
-                        <History className="h-3.5 w-3.5" /> Restore…
+                        <History className="h-3.5 w-3.5" /> {tx("Restore…")}
                       </Button>
                     </td>
                   </tr>
@@ -227,6 +226,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "wa
 }
 
 function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: number; onClose: () => void; onChanged: () => void }) {
+  const { tx } = useAdminCopy();
   const detail = trpc.cabinetRecovery.cabinetDetail.useQuery({ cabinetId });
   const scan = trpc.cabinetRecovery.scan.useQuery({ days: 90, cabinetId }, { staleTime: 15_000 });
   const [pickedFields, setPickedFields] = useState<Record<number, Set<string>>>({});
@@ -264,10 +264,10 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="data-recovery-dialog">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <RotateCcw className="h-4 w-4" /> Restore {live?.masterCode ?? `cabinet #${cabinetId}`}
+            <RotateCcw className="h-4 w-4" /> {tx("Restore")} {live?.masterCode ?? tx("cabinet #{0}", { "0": cabinetId })}
           </DialogTitle>
           <DialogDescription>
-            Pick what to put back. A fresh snapshot is stored before any restore so it can be undone from this same screen.
+            {tx("Pick what to put back. A fresh snapshot is stored before any restore so it can be undone from this same screen.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -277,9 +277,9 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
           <div className="space-y-5 text-sm">
             <section>
               <div className="flex items-center justify-between">
-                <h3 className="font-medium">Current values</h3>
+                <h3 className="font-medium">{tx("Current values")}</h3>
                 <Button size="sm" variant="outline" className="gap-1" disabled={snapshot.isPending} onClick={() => snapshot.mutate({ cabinetId })} data-testid="data-recovery-snapshot-now">
-                  <Save className="h-3.5 w-3.5" /> Snapshot now
+                  <Save className="h-3.5 w-3.5" /> {tx("Snapshot now")}
                 </Button>
               </div>
               <div className="mt-1 grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 text-xs">
@@ -290,26 +290,26 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
             </section>
 
             <section>
-              <h3 className="font-medium">Logged field changes (last 30 days, not yet reverted)</h3>
+              <h3 className="font-medium">{tx("Logged field changes (last 30 days, not yet reverted)")}</h3>
               {detail.data.changes.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No field-level history for this cabinet. Its earlier saves only left a timestamp.</p>
+                <p className="text-xs text-muted-foreground">{tx("No field-level history for this cabinet. Its earlier saves only left a timestamp.")}</p>
               ) : (
                 <>
                   <div className="overflow-x-auto mt-1">
                     <table className="w-full text-xs">
-                      <thead className="text-muted-foreground"><tr className="border-b"><th className="text-left py-1 pr-2">When</th><th className="text-left py-1 pr-2">Scope</th><th className="text-left py-1 pr-2">Field</th><th className="text-left py-1 pr-2">Before</th><th className="text-left py-1 pr-2">After</th><th className="text-left py-1 pr-2">By</th><th /></tr></thead>
+                      <thead className="text-muted-foreground"><tr className="border-b"><th className="text-left py-1 pr-2">{tx("When")}</th><th className="text-left py-1 pr-2">{tx("Scope")}</th><th className="text-left py-1 pr-2">{tx("Field")}</th><th className="text-left py-1 pr-2">{tx("Before")}</th><th className="text-left py-1 pr-2">{tx("After")}</th><th className="text-left py-1 pr-2">{tx("By")}</th><th /></tr></thead>
                       <tbody>
                         {detail.data.changes.map((c) => (
                           <tr key={c.id} className="border-b border-border/60">
                             <td className="py-1 pr-2 whitespace-nowrap">{when(c.createdAt)}</td>
-                            <td className="py-1 pr-2">{c.scope === "master" ? "Master" : `Distributor ${c.distributorId}`}</td>
+                            <td className="py-1 pr-2">{c.scope === "master" ? tx("Master") : tx("Distributor {0}", { "0": c.distributorId })}</td>
                             <td className="py-1 pr-2 font-mono">{c.field}</td>
                             <td className="py-1 pr-2 max-w-[160px] truncate" title={fmt(c.oldValue)}>{fmt(c.oldValue)}</td>
                             <td className="py-1 pr-2 max-w-[160px] truncate font-medium" title={fmt(c.newValue)}>{fmt(c.newValue)}</td>
                             <td className="py-1 pr-2">{c.changedByName ?? "—"}</td>
                             <td className="py-1 text-right">
-                              <Button size="sm" variant="ghost" className="h-6 px-2 gap-1" disabled={revert.isPending} onClick={() => revert.mutate({ id: c.id })} title="Put the value before this change back">
-                                <RotateCcw className="h-3 w-3" /> Undo
+                              <Button size="sm" variant="ghost" className="h-6 px-2 gap-1" disabled={revert.isPending} onClick={() => revert.mutate({ id: c.id })} title={tx("Put the value before this change back")}>
+                                <RotateCcw className="h-3 w-3" /> {tx("Undo")}
                               </Button>
                             </td>
                           </tr>
@@ -317,17 +317,17 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
                       </tbody>
                     </table>
                   </div>
-                  <Button size="sm" variant="secondary" className="mt-2 gap-1" disabled={reapply.isPending} onClick={() => reapply.mutate({ cabinetId })} title="If a later import or bulk tool overwrote this cabinet, put the newest logged value of each field back" data-testid="data-recovery-reapply">
-                    <History className="h-3.5 w-3.5" /> Re-apply newest logged edits
+                  <Button size="sm" variant="secondary" className="mt-2 gap-1" disabled={reapply.isPending} onClick={() => reapply.mutate({ cabinetId })} title={tx("If a later import or bulk tool overwrote this cabinet, put the newest logged value of each field back")} data-testid="data-recovery-reapply">
+                    <History className="h-3.5 w-3.5" /> {tx("Re-apply newest logged edits")}
                   </Button>
                 </>
               )}
             </section>
 
             <section>
-              <h3 className="font-medium">Snapshots</h3>
+              <h3 className="font-medium">{tx("Snapshots")}</h3>
               {detail.data.snapshots.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No snapshots yet. One is stored automatically before every save from now on; use “Snapshot now” to store one today.</p>
+                <p className="text-xs text-muted-foreground">{tx("No snapshots yet. One is stored automatically before every save from now on; use “Snapshot now” to store one today.")}</p>
               ) : (
                 <ul className="mt-1 space-y-2">
                   {detail.data.snapshots.map((s) => {
@@ -336,11 +336,11 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
                       <li key={s.id} className="rounded-md border border-border p-2 text-xs" data-testid={`data-recovery-snapshot-${s.id}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <b>{when(s.createdAt)}</b> · <Badge variant="outline" className="text-[10px]">{s.reason}</Badge> · {s.takenByName ?? "system"} · {s.overrides.length} distributor rule{s.overrides.length === 1 ? "" : "s"}
+                            <b>{when(s.createdAt)}</b> · <Badge variant="outline" className="text-[10px]">{s.reason}</Badge> · {s.takenByName ?? tx("system")} · {s.overrides.length} {tx("distributor rule")}{s.overrides.length === 1 ? "" : tx("s")}
                           </div>
                           <div className="flex items-center gap-2">
                             {s.diff.length === 0 ? (
-                              <span className="text-muted-foreground">identical to current</span>
+                              <span className="text-muted-foreground">{tx("identical to current")}</span>
                             ) : (
                               <>
                                 <Button
@@ -348,7 +348,7 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
                                   disabled={restore.isPending || picked.size === 0}
                                   onClick={() => restore.mutate({ snapshotId: s.id, fields: Array.from(picked), restoreOverrides: false })}
                                 >
-                                  Restore {picked.size} selected
+                                  {tx("Restore")} {picked.size} {tx("selected")}
                                 </Button>
                                 <Button
                                   size="sm" className="h-6 px-2"
@@ -356,7 +356,7 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
                                   onClick={() => restore.mutate({ snapshotId: s.id, restoreOverrides: withOverrides })}
                                   data-testid={`data-recovery-restore-all-${s.id}`}
                                 >
-                                  Restore all {s.diff.length}
+                                  {tx("Restore all")} {s.diff.length}
                                 </Button>
                               </>
                             )}
@@ -364,7 +364,7 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
                         </div>
                         {s.diff.length > 0 && (
                           <table className="w-full mt-2">
-                            <thead className="text-muted-foreground"><tr><th className="w-6" /><th className="text-left py-0.5 pr-2">Field</th><th className="text-left py-0.5 pr-2">In snapshot</th><th className="text-left py-0.5 pr-2">Now</th></tr></thead>
+                            <thead className="text-muted-foreground"><tr><th className="w-6" /><th className="text-left py-0.5 pr-2">{tx("Field")}</th><th className="text-left py-0.5 pr-2">{tx("In snapshot")}</th><th className="text-left py-0.5 pr-2">{tx("Now")}</th></tr></thead>
                             <tbody>
                               {s.diff.map((d) => (
                                 <tr key={d.field} className="border-t border-border/40">
@@ -384,14 +384,14 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
               )}
               {detail.data.snapshots.some((s) => s.overrides.length > 0) && (
                 <label className="mt-2 flex items-center gap-2 text-xs">
-                  <Checkbox checked={withOverrides} onCheckedChange={(v) => setWithOverrides(v === true)} /> “Restore all” also puts back the distributor rules stored in the snapshot
+                  <Checkbox checked={withOverrides} onCheckedChange={(v) => setWithOverrides(v === true)} /> {tx("“Restore all” also puts back the distributor rules stored in the snapshot")}
                 </label>
               )}
             </section>
 
             {images.length > 0 && (
               <section>
-                <h3 className="font-medium">Uploaded images for this code (last 90 days)</h3>
+                <h3 className="font-medium">{tx("Uploaded images for this code (last 90 days)")}</h3>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {images.map((i) => (
                     <div key={i.mediaId} className={`rounded-md border p-2 text-xs w-[150px] ${i.isCurrent ? "border-green-500/60" : "border-border"}`}>
@@ -399,10 +399,10 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
                       <div className="mt-1 truncate" title={i.label}>{i.label}</div>
                       <div className="text-muted-foreground">{when(i.uploadedAt)}</div>
                       {i.isCurrent ? (
-                        <Badge variant="secondary" className="mt-1 text-[10px]">current</Badge>
+                        <Badge variant="secondary" className="mt-1 text-[10px]">{tx("current")}</Badge>
                       ) : (
                         <Button size="sm" variant="outline" className="h-6 px-2 mt-1 w-full" disabled={restoreImage.isPending} onClick={() => restoreImage.mutate({ cabinetId, url: i.url })}>
-                          Use this image
+                          {tx("Use this image")}
                         </Button>
                       )}
                     </div>
@@ -413,7 +413,7 @@ function CabinetRecoveryDialog({ cabinetId, onClose, onChanged }: { cabinetId: n
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Close</Button>
+          <Button variant="outline" onClick={onClose}>{tx("Close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
