@@ -16,6 +16,8 @@ import { useSeo } from "@/hooks/useSeo";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { resolveStorefrontTier, resolveTierPrice } from "@shared/pricingTier";
+import { cartPriceLockApplies, repriceCartItemsForViewer } from "@/lib/cartViewerTier";
+import { getSiteSignInUrl } from "@/const";
 import { resolveAffiliateCartUnitPrice, calculateCartLineTotal } from "@shared/affiliateCartPricing";
 import { resolveLockedCheckoutUnitPrice } from "@/lib/checkoutPriceLock";
 import {
@@ -61,7 +63,7 @@ export default function Cart() {
   const [, navigate] = useLocation();
 
   // Determine the viewer's current pricing tier from their login state.
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const viewerTier = resolveStorefrontTier(user);
 
   // Build the list of (masterCode, styleId) pairs for cabinet items in the cart.
@@ -100,15 +102,16 @@ export default function Cart() {
     if (isCustomerSuppliedLine(item)) return 0;
     if (item.productKind === "hardware") return item.unitPrice;
     const live = livePriceMap.get(`${item.masterCode}:${item.styleId}:${item.distributorId ?? "_"}`);
+    const priceLocked = cartPriceLockApplies(item, viewerTier);
     const refreshedPrice = resolveAffiliateCartUnitPrice({
       storedUnitPrice: item.unitPrice,
       liveUnitPrice: live,
       tier: item.tier,
       isAffiliateCart,
-      priceLocked: item.priceLocked,
+      priceLocked,
     });
     return resolveLockedCheckoutUnitPrice({
-      priceLocked: item.priceLocked,
+      priceLocked,
       storedUnitPrice: item.unitPrice,
       recomputedUnitPrice: refreshedPrice,
     });
@@ -187,7 +190,7 @@ export default function Cart() {
     // rebuilds from the localStorage cart, so a blocked sessionStorage or a
     // direct /checkout load still opens these lines instead of an empty page.
     const prefill = checkoutHandoffFromCart({
-      items,
+      items: repriceCartItemsForViewer(items, viewerTier),
       unitPrice: liveUnitPrice,
       kitchenDesignId: sourceDesignId,
       destinationZip: zip,
@@ -235,6 +238,15 @@ export default function Cart() {
           <Trash2 className="mr-1.5 h-4 w-4" /> {t("crt_clear")}
         </Button>
       </div>
+
+      {!authLoading && !user && (
+        <div data-testid="cart-guest-session-notice" className="mb-6 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
+          <p>{t("crt_guest_cart_notice")}</p>
+          <Button variant="outline" size="sm" className="mt-3 bg-background" asChild>
+            <Link href={getSiteSignInUrl("/cart")}>{t("crt_guest_cart_signin")}</Link>
+          </Button>
+        </div>
+      )}
 
       {sourceDesignId != null && (
         <div data-testid="saved-plan-order-link" className="mb-6 flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-950 dark:border-blue-900 dark:bg-blue-950/30 dark:text-blue-100">
@@ -312,8 +324,8 @@ export default function Cart() {
                     <span className="font-mono text-sm font-semibold">{item.masterCode}</span>
                     {item.category ? (
                       <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
-                    ) : item.tier !== "homeowner" ? (
-                      <Badge variant="secondary" className="text-[10px]">{item.tier}</Badge>
+                    ) : viewerTier !== "homeowner" ? (
+                      <Badge variant="secondary" className="text-[10px]">{viewerTier}</Badge>
                     ) : null}
                     {item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping) && (
                       <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">Free shipping</Badge>

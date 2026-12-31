@@ -18,6 +18,8 @@ import {
 import { isRangeTopCartLine } from "@/lib/rangeTopDisplayOnly";
 import { canBeCustomerSupplied, carryCustomerSuppliedChoice, withCustomerSupplied } from "@/lib/customerSuppliedCartLine";
 import { useCartReminderSync } from "@/lib/cartReminderSync";
+import { repriceCartItemsForViewer } from "@/lib/cartViewerTier";
+import type { PricingTier } from "@shared/pricingTier";
 
 export type CartItem = {
   masterCode: string;
@@ -128,6 +130,8 @@ type CartState = {
    */
   setCustomerSupplied: (item: Pick<CartItem, "masterCode" | "styleId" | "tier" | "productKind" | "vendorProductId" | "bundleId" | "fillerStockWidthIn" | "fillerInstalledCutWidthIn">, supplied: boolean) => void;
   setQty: (masterCode: string, styleId: number, tier: CartItem["tier"], qty: number, fillerStockWidthIn?: number | null, fillerInstalledCutWidthIn?: number | null, bundleId?: string | null) => void;
+  /** Keep the lines, but match labels and unlocked prices to the current viewer. */
+  repriceForViewer: (viewerTier: PricingTier) => void;
   clear: () => void;
   setZip: (zip: string | null) => void;
   count: number;
@@ -362,6 +366,12 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
           .filter((p) => p.qty > 0);
       });
     };
+    const repriceForViewer = (viewerTier: PricingTier) => {
+      setItems((prev) => {
+        const next = repriceCartItemsForViewer(prev, viewerTier);
+        return next === prev ? prev : next;
+      });
+    };
     const clear = () => { setItems([]); setSourceDesignId(null); setSupplierConflict(null); };
     const clearSupplierConflict = () => setSupplierConflict(null);
     const setZip = (z: string | null) => setZipState(z);
@@ -386,6 +396,7 @@ function ScopedCartProvider({ children, scope }: { children: ReactNode; scope: S
       removeItem,
       setCustomerSupplied,
       setQty,
+      repriceForViewer,
       clear,
       setZip,
       count,

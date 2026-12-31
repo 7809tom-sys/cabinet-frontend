@@ -12,6 +12,9 @@ import {
 import { OrderReview, type ReviewLine } from "@/components/order/OrderReview";
 import { BarcodeScanTab } from "@/components/order/BarcodeScanTab";
 import { useCart } from "@/contexts/CartContext";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { resolveStorefrontTier } from "@shared/pricingTier";
+import { repriceCartItemsForViewer } from "@/lib/cartViewerTier";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { applyCartCheckoutPrefill, type CartCheckoutPrefillItem } from "@/lib/cartCheckoutPrefill";
 import { avifUploadErrorMessage, isLikelyImageUpload, prepareImageUploadFile } from "@/lib/avifUpload";
@@ -47,6 +50,9 @@ function fileToDataUrl(file: File): Promise<string> {
 export default function OrderBuilder({ checkout = false }: { checkout?: boolean } = {}) {
   const { t } = useLanguage();
   const { items: cartItems, sourceDesignId: cartDesignId, zip: cartZip } = useCart();
+  const { user, loading: authLoading } = useAuth();
+  const viewerTier = resolveStorefrontTier(user);
+  const checkoutCartItems = authLoading ? cartItems : repriceCartItemsForViewer(cartItems, viewerTier);
 	const storeScope = resolveStoreScope({
 	  pathname: typeof window !== "undefined" ? window.location.pathname : "/order/new",
 	  search: typeof window !== "undefined" ? window.location.search : "",
@@ -74,7 +80,7 @@ export default function OrderBuilder({ checkout = false }: { checkout?: boolean 
     return resolveCheckoutHandoff({
       sessionRaw,
       localHandoffRaw: readStorageItem(browserStorage("local"), prefillKey),
-      cartItems,
+      cartItems: checkoutCartItems,
       kitchenDesignId: cartDesignId,
       destinationZip: cartZip,
     });
@@ -133,6 +139,7 @@ export default function OrderBuilder({ checkout = false }: { checkout?: boolean 
     );
   };
   useEffect(() => {
+    if (authLoading) return;
     if (prefillConsumed.current) return;
     prefillConsumed.current = true;
     // An affiliate cart hands off to /store/<slug>/checkout only, so that
@@ -140,7 +147,7 @@ export default function OrderBuilder({ checkout = false }: { checkout?: boolean 
     if (!checkout && affiliateSlugForStoreScope(storeScope)) return;
     loadPrefill();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authLoading]);
 
   function ingest(result: { lines: ReviewLine[]; matchedCount: number; unmatchedCount: number }, src: Source) {
     if (result.lines.length === 0) {

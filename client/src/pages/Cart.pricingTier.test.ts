@@ -17,8 +17,11 @@ describe("Cart viewer pricing tier", () => {
     expect(cartSource).toContain("resolveTierPrice(viewerTier, r)");
     expect(cartSource).toContain("Pricing tier");
     expect(cartSource).toContain("{viewerTier}");
+    expect(cartSource).toContain("cartPriceLockApplies(item, viewerTier)");
+    expect(cartSource).toContain("repriceCartItemsForViewer(items, viewerTier)");
     expect(cartSource).not.toContain('user?.role === "admin"');
     expect(cartSource).not.toContain('tier: "wholesale"');
+    expect(cartSource).not.toContain("{item.tier}</Badge>");
   });
 
   it("quotes homeowner retail for an admin whose assigned tier is homeowner", () => {
