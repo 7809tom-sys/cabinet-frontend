@@ -85,6 +85,7 @@ export const LIBRARY_CATEGORIES = [
   "Internal",
   "Sales",
   "Marketing",
+  "Video Ads",
   "Sales & Marketing",
   "Pricing",
   "Training",
