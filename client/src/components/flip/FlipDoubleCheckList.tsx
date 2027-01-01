@@ -24,7 +24,11 @@ const show = (text: string) => {
 const isCabinet = (item: FlipLayoutItemDraft) => (FLIP_CABINET_KINDS as readonly string[]).includes(item.kind);
 const widthFieldId = (wallId: number, itemKey: string, frontUid: string) => `front-width-${wallId}-${itemKey}-${frontUid}`;
 /** After one piece is done, go to the next one still red. */
-const goToNext = () => setTimeout(() => document.querySelector<HTMLInputElement>("[data-front][data-confirmed=false] input")?.focus(), 0);
+const goToNext = () => setTimeout(() => {
+  const inputs = Array.from(document.querySelector("[data-front][data-confirmed=false]")?.querySelectorAll("input") ?? []);
+  // A copied size is already there, so start at the blank one.
+  (inputs.find((input) => !input.value.trim()) ?? inputs[0])?.focus();
+}, 0);
 
 /**
  * The customer's last look: every line is red until they click Correct or type
