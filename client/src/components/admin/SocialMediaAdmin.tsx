@@ -9,15 +9,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { avifUploadErrorMessage, prepareImageUploadFile } from "@/lib/avifUpload";
 import { socialPostsApi, type SocialPostRow, type SocialPostsData } from "@/lib/socialPostsProcedures";
+import { SocialConnect } from "./SocialConnect";
 import { SocialQuestions } from "./SocialQuestions";
 import { SOCIAL_LINK_PLACEHOLDERS } from "@shared/affiliateSocialLinks";
 import {
   SOCIAL_POST_PLATFORMS,
+  isSocialSendable,
   nextSocialSlot,
   questionPostText,
   socialPlatformLabel,
   socialPostState,
   socialPostText,
+  socialSendProgress,
   type SocialPostPlatform,
   type SocialPostState,
 } from "@shared/socialPosts";
@@ -64,7 +67,7 @@ function Accounts({ data, onSaved }: { data: SocialPostsData; onSaved: () => voi
       <p className="text-sm text-muted-foreground">
         {urls
           ? "Paste the link to each page. Never type a password here."
-          : "Connecting will use each site's own official sign-in, so this site never sees your password. That part isn't built yet."}
+          : "Links to every page. Only Facebook and Instagram can be posted to from here. The others are still done by hand."}
       </p>
       {urls ? (
         <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => {
@@ -94,7 +97,6 @@ function Accounts({ data, onSaved }: { data: SocialPostsData; onSaved: () => voi
                 {url
                   ? <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 underline">{socialPlatformLabel(platform)}<ExternalLink className="h-3.5 w-3.5" /></a>
                   : <span>{socialPlatformLabel(platform)} <span className="text-muted-foreground">(no page link yet)</span></span>}
-                <span className="text-muted-foreground">Not connected</span>
               </li>
             );
           })}
@@ -104,12 +106,14 @@ function Accounts({ data, onSaved }: { data: SocialPostsData; onSaved: () => voi
   );
 }
 
-function PostCard({ post, links, onEdit, onChanged }: { post: SocialPostRow; links: SocialPostsData["links"]; onEdit: () => void; onChanged: () => void }) {
+function PostCard({ post, connection, links, onEdit, onChanged }: { post: SocialPostRow; connection: SocialPostsData["connection"]; links: SocialPostsData["links"]; onEdit: () => void; onChanged: () => void }) {
   const state = socialPostState(post.plan);
   const file = socialPostsApi.affiliateResources.signedFile.useQuery({ id: post.id, kind: "file" }, { enabled: post.hasFile, staleTime: 5 * 60_000 });
   const options = { onSuccess: onChanged, onError };
   const approve = socialPostsApi.socialPosts.setApproved.useMutation(options);
   const mark = socialPostsApi.socialPosts.markPosted.useMutation(options);
+  const send = socialPostsApi.socialPosts.sendNow.useMutation(options);
+  const canSend = (platform: SocialPostPlatform) => Boolean(connection.connected) && (platform === "facebook" || (platform === "instagram" && Boolean(connection.connected?.instagramName)));
   const remove = socialPostsApi.affiliateResources.adminDelete.useMutation(options);
   const isVideo = post.mimeType?.startsWith("video/");
 
@@ -141,16 +145,34 @@ function PostCard({ post, links, onEdit, onChanged }: { post: SocialPostRow; lin
             {post.plan.platforms.map((platform) => {
               const done = post.plan.posted.find((entry) => entry.platform === platform);
               const url = links.find((link) => link.platform === platform)?.url;
+              const failure = isSocialSendable(platform) ? post.plan.failed?.[platform] : undefined;
+              const progress = failure ? null : socialSendProgress(post.plan, platform);
+              const unsure = failure?.maybeSent || progress === "stuck";
+              const name = socialPlatformLabel(platform);
               return (
                 <li key={platform} className="flex flex-wrap items-center gap-2">
                   <span className="w-40">{socialPlatformLabel(platform)}</span>
                   {done ? (
                     <>
-                      <span className="text-emerald-700">Marked as posted {showWhen(done.postedAt)}</span>
-                      <Button type="button" size="sm" variant="ghost" disabled={mark.isPending} onClick={() => mark.mutate({ id: post.id, platform, posted: false })}>Undo</Button>
+                      <span className="text-emerald-700">Posted {showWhen(done.postedAt)}</span>
+                      {done.url ? <a href={done.url} target="_blank" rel="noopener noreferrer" className="underline">See it</a> : null}
+                      {isSocialSendable(platform) && post.plan.sending?.[platform] ? null : <Button type="button" size="sm" variant="ghost" disabled={mark.isPending} onClick={() => mark.mutate({ id: post.id, platform, posted: false })}>Undo</Button>}
                     </>
+                  ) : progress === "sending" ? (
+                    <span role="status">Going out now…</span>
                   ) : post.plan.approvedAt ? (
                     <>
+                      {failure || unsure ? (
+                        <span className="basis-full text-red-700">
+                          {failure?.message ?? "The send was cut off."} {unsure ? `It may already be on ${name}. Look before you try again.` : "It did not go out."}
+                        </span>
+                      ) : null}
+                      {isSocialSendable(platform) && canSend(platform) ? (
+                        <Button type="button" size="sm" disabled={send.isPending} onClick={() => {
+                          const question = unsure ? `Did you look, and the post is NOT on ${name}? This will post it again.` : `Post "${post.title}" to ${name} now? Everyone will see it.`;
+                          if (window.confirm(question)) send.mutate({ id: post.id, platform, tryAgain: Boolean(failure || unsure) });
+                        }}>{failure || unsure ? "Try again" : "Post now"}</Button>
+                      ) : null}
                       {url ? <Button asChild size="sm" variant="outline"><a href={url} target="_blank" rel="noopener noreferrer">Open page</a></Button> : null}
                       <Button type="button" size="sm" variant="outline" disabled={mark.isPending} onClick={() => mark.mutate({ id: post.id, platform, posted: true })}>I posted it</Button>
                     </>
@@ -189,6 +211,13 @@ export default function SocialMediaAdmin() {
     const timer = window.setInterval(() => tick((count) => count + 1), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+  const sending = query.data?.posts.some((post) => post.plan.platforms.some((platform) => socialSendProgress(post.plan, platform) === "sending" && !(isSocialSendable(platform) && post.plan.failed?.[platform])));
+  // Watch a post while it goes out.
+  useEffect(() => {
+    if (!sending) return;
+    const timer = window.setInterval(() => void utils.socialPosts.get.invalidate(), 5_000);
+    return () => window.clearInterval(timer);
+  }, [sending]);
   const refresh = () => {
     void utils.socialPosts.get.invalidate();
     void utils.affiliateResources.adminList.invalidate();
@@ -250,9 +279,12 @@ export default function SocialMediaAdmin() {
         <h2 className="text-xl font-semibold">Social Media</h2>
         <p className="mt-1 text-sm text-muted-foreground">Write a post once, approve it, and see what is due.</p>
       </div>
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-testid="social-not-connected">
-        <strong>This tab does not send posts yet.</strong> When a post is due, copy the words, save the picture and post it on each page. Then click "I posted it".
-      </div>
+      {data.connection.connected ? null : (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-testid="social-not-connected">
+          <strong>Nothing goes out by itself until you connect Facebook.</strong> Until then, copy the words, save the picture and post it on each page. Then click "I posted it".
+        </div>
+      )}
+      <SocialConnect connection={data.connection} onChanged={refresh} />
 
       {data.posts.length === 0 ? <p className="text-sm text-muted-foreground">No posts yet.</p> : null}
       {groups.filter((group) => group.posts.length > 0 && group.state !== "posted").map((group) => (
@@ -335,7 +367,7 @@ export default function SocialMediaAdmin() {
 
   function card(post: SocialPostRow) {
     return (
-      <PostCard key={post.id} post={post} links={data.links} onChanged={refresh} onEdit={() => openComposer({
+      <PostCard key={post.id} post={post} connection={data.connection} links={data.links} onChanged={refresh} onEdit={() => openComposer({
         id: post.id,
         title: post.title,
         body: post.body ?? "",
