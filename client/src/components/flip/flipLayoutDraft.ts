@@ -28,6 +28,9 @@ export type FlipLayoutFrontDraft = {
   tapeConfirmed: boolean;
   /** Where the photo shows this front, 0 to 1. */
   bbox?: readonly number[] | null;
+  /** Sizes copied from a matching piece. Cleared once the customer types over them. */
+  filledWidth?: string;
+  filledHeight?: string;
 };
 
 export type FlipLayoutItemDraft = {

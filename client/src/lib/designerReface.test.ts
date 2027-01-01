@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlacedCabinet } from "@/lib/design";
-import { buildDesignerRefaceWalls, storeRefaceFronts, withRefaceFronts } from "@/lib/designerReface";
+import { applyRefaceFronts, buildDesignerRefaceWalls, refaceCutListCsv, refaceFrontsFor, refaceProgress, storeRefaceFronts, withRefaceFronts } from "@/lib/designerReface";
 import { frontBoxes, frontNames, frontProblem, setFrontCounts } from "@/lib/refaceFronts";
 
 const room = { width: 144, depth: 120, ceilingHeight: 96 };
@@ -61,5 +61,42 @@ describe("door and drawer fronts", () => {
     expect(frontProblem({ widthText: "71 1/2", heightText: "23" }, { width: 36, height: 34.5 })).toContain("wider than the cabinet");
     expect(frontProblem({ widthText: "17 1/2", heightText: "" }, { width: 36, height: 34.5 })).toContain("Type its width and height");
     expect(frontProblem({ widthText: "17 1/2", heightText: "23" }, { width: 36, height: 34.5 })).toBeNull();
+  });
+});
+
+describe("matching sizes", () => {
+  const check = (placed: PlacedCabinet[], uid: string, at: number, widthText: string, heightText: string) =>
+    applyRefaceFronts(placed, uid, refaceFrontsFor(placed.find((item) => item.uid === uid)!).map((front, index) => (index === at ? { ...front, widthText, heightText, tapeConfirmed: true } : front)));
+  const sizes = (placed: PlacedCabinet[], uid: string) => refaceFrontsFor(placed.find((item) => item.uid === uid)!).map((front) => [front.widthText, front.heightText, front.tapeConfirmed]);
+
+  it("fills the width down a drawer stack and leaves the heights and the red", () => {
+    const placed = check(withRefaceFronts(kitchen()), "b", 0, "17 1/2", "6");
+    expect(sizes(placed, "b")).toEqual([["17 1/2", "6", true], ["17 1/2", "", false], ["17 1/2", "", false]]);
+    expect(sizes(placed, "a")).toEqual([["", "", false], ["", "", false]]);
+  });
+  it("fills both sizes of a pair, and only the door width of the same size cabinet", () => {
+    const start = withRefaceFronts([cabinet("low", "B36", 0, 36), cabinet("high", "W3630", 0, 36, { placement: "wall", height: 30, depth: 12, numberOfDrawers: 0 }), cabinet("other", "B30", 36, 30)]);
+    const placed = check(start, "low", 2, "17 1/2", "24");
+    // Two drawers over two doors: the drawers are left alone.
+    expect(sizes(placed, "low")).toEqual([["", "", false], ["", "", false], ["17 1/2", "24", true], ["17 1/2", "24", false]]);
+    expect(sizes(placed, "high")).toEqual([["17 1/2", "", false], ["17 1/2", "", false]]);
+    expect(sizes(placed, "other").flat().filter(Boolean)).toEqual([]);
+  });
+  it("follows a correction, but never changes a size the customer typed or checked", () => {
+    let placed = check(withRefaceFronts(kitchen()), "b", 0, "17", "6");
+    placed = applyRefaceFronts(placed, "b", refaceFrontsFor(placed.find((item) => item.uid === "b")!).map((front, index) => (index === 2 ? { ...front, widthText: "17 1/4" } : front)));
+    placed = check(placed, "b", 0, "17 1/2", "6");
+    expect(sizes(placed, "b").map(([width]) => width)).toEqual(["17 1/2", "17 1/2", "17 1/4"]);
+    const all = [0, 1, 2].reduce((now, at) => check(now, "b", at, "17", "9"), placed);
+    expect(sizes(check(all, "b", 0, "16", "9"), "b").map(([width]) => width)).toEqual(["16", "17", "17"]);
+  });
+  it("gives no cut list until every piece is checked", () => {
+    let placed = withRefaceFronts([cabinet("b", "3DB24", 0, 24, { numberOfDoors: 0, numberOfDrawers: 3 })]);
+    placed = check(check(placed, "b", 0, "23 1/2", "6"), "b", 1, "23 1/2", "11 1/4");
+    expect(refaceProgress(buildDesignerRefaceWalls(placed, room as never))).toEqual({ done: 2, total: 3, ready: false });
+    expect(refaceCutListCsv(buildDesignerRefaceWalls(placed, room as never), "MDF")).toBeNull();
+    const rows = refaceCutListCsv(buildDesignerRefaceWalls(check(placed, "b", 2, "23 1/2", "11 1/4"), room as never), "MDF")!.split("\r\n");
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toContain('"1a","3DB24","Top drawer","Drawer front","23.5","6","1","MDF"');
   });
 });

@@ -126,7 +126,7 @@ import { bathroomFixtureCatalogVendorLabel } from "@/lib/pelicanSinkCatalogDescr
 import { fixtureFloorCabinets, resolveFurnitureMove } from "@/lib/floorOccupancy";
 import { withFloorObstacles } from "@/lib/floorOccupancyState";
 import { DesignerRefaceDialog } from "@/components/design/DesignerRefaceDialog";
-import { storeRefaceFronts, withRefaceFronts } from "@/lib/designerReface";
+import { applyRefaceFronts, withRefaceFronts } from "@/lib/designerReface";
 import { VanitySinkFacts } from "@/components/design/VanityFixtureFacts";
 import {
   bathroomVanityFaucetMatchNote,
@@ -23813,7 +23813,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
             onOpenChange={setRefaceOpen}
             placed={placed}
             room={room}
-            onFrontsChange={(uid, fronts) => setPlaced((current) => current.map((item) => (item.uid === uid ? storeRefaceFronts(item, fronts) : item)), { exact: true })}
+            onFrontsChange={(uid, fronts) => setPlaced((current) => applyRefaceFronts(current, uid, fronts), { exact: true })}
+            pricing={hidePrices || affiliateSlug ? null : {
+              tier: DESIGN_TIER_TO_SHARED[tier],
+              newCabinetsUsd: cabinetPricingInFlight || hasPendingCabinetPrices || !designStyleId ? null : calculateCartSubtotal(cabinetCartLines),
+            }}
           />
 	          <Dialog open={wallSettingsOpen} onOpenChange={setWallSettingsOpen}>
 	          <DialogContent data-testid="peninsula-settings-dialog" className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-md flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
