@@ -58,6 +58,12 @@ import {
   filterFabricatorsByState,
   resolveFabricatorState,
 } from "@/lib/crmFabricatorFilter";
+import {
+  countContractorsByState,
+  filterContractorProspects,
+  filterContractorsByState,
+  resolveContractorState,
+} from "@/lib/crmContractorFilter";
 import { CountertopQuoteInvoicePicker } from "@/components/crm/CountertopQuoteInvoicePicker";
 import { countertopInvoiceErrorMessage, countertopInvoiceGate, type CountertopQuoteInvoiceOption } from "@/lib/countertopInvoiceGate";
 import { CabinetShopUploadDialog } from "@/components/crm/CabinetShopUploadDialog";
@@ -94,6 +100,8 @@ export const DISTRIBUTORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> =
 export const CABINET_SHOPS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Cabinet shop" };
 /** Column header overrides used only while the Fabricators view is open. */
 export const FABRICATORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Fabricator" };
+/** Column header overrides used only while the Contractors view is open. */
+export const CONTRACTORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Contractor" };
 const L = (lang: Lang) => ({
   title: lang === "es" ? "CRM de ventas" : "Sales CRM",
   subtitle: lang === "es"
@@ -218,7 +226,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
     const requested = Number(new URLSearchParams(window.location.search).get("deal"));
     return Number.isInteger(requested) && requested > 0 ? requested : null;
   });
-  const [crmView, setCrmView] = useState<"board" | "table" | "email" | "outreach" | "distributors" | "cabinetShops" | "fabricators">("board");
+  const [crmView, setCrmView] = useState<"board" | "table" | "email" | "outreach" | "distributors" | "cabinetShops" | "fabricators" | "contractors">("board");
   // Cabinet Shops view: the picked state (null until picked, then FL first) and
   // list/board layout, remembered on this browser.
   const [cabinetShopPrefs, setCabinetShopPrefs] = useState<{ state: string | null; layout: CabinetShopLayout }>(() =>
@@ -234,6 +242,9 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
   // Fabricators view: same idea, one picked state (null until picked, then the first
   // state that actually has shops). Not persisted - the list is small and per-session.
   const [fabricatorStatePref, setFabricatorStatePref] = useState<string | null>(null);
+  // Contractors view: home builders and multifamily builders are prospect deals too,
+  // narrowed with the same state filter (Florida first).
+  const [contractorStatePref, setContractorStatePref] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | CrmStage>("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | CrmPriority>("all");
@@ -290,21 +301,33 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
     () => filterFabricatorsByState(fabricatorDeals, fabricatorState),
     [fabricatorDeals, fabricatorState],
   );
+  const contractorDeals = useMemo(() => filterContractorProspects(mondayDeals), [mondayDeals]);
+  const contractorStates = useMemo(() => countContractorsByState(contractorDeals), [contractorDeals]);
+  const contractorsViewOpen = crmView === "contractors" && (data as any)?.isMasterView === true;
+  const contractorState = resolveContractorState(contractorStatePref, contractorStates);
+  const contractorStateDeals = useMemo(
+    () => filterContractorsByState(contractorDeals, contractorState),
+    [contractorDeals, contractorState],
+  );
   const viewDeals = distributorsViewOpen
     ? distributorDeals
     : cabinetShopsViewOpen
       ? cabinetShopStateDeals
       : fabricatorsViewOpen
         ? fabricatorStateDeals
-        : mondayDeals;
+        : contractorsViewOpen
+          ? contractorStateDeals
+          : mondayDeals;
   // Display-only: in the Distributors view the "new" stage column reads "Distributor"
-  // ("Cabinet shop" and "Fabricator" in their views). The stage value stays "new",
-  // and the main Board keeps "New".
+  // ("Cabinet shop", "Fabricator" and "Contractor" in their views). The stage value
+  // stays "new", and the main Board keeps "New".
   const stageLabelOverrides: Partial<Record<CrmStage, string>> | undefined = distributorsViewOpen
     ? DISTRIBUTORS_VIEW_STAGE_LABELS
     : cabinetShopsViewOpen
       ? CABINET_SHOPS_VIEW_STAGE_LABELS
-      : fabricatorsViewOpen ? FABRICATORS_VIEW_STAGE_LABELS : undefined;
+      : fabricatorsViewOpen
+        ? FABRICATORS_VIEW_STAGE_LABELS
+        : contractorsViewOpen ? CONTRACTORS_VIEW_STAGE_LABELS : undefined;
   const affiliateNames = (data as any)?.affiliateNames as Record<number, string> | undefined;
   const affiliateBranding = (data as any)?.affiliateBranding as Record<number, CrmAffiliateBrand> | undefined;
   const isMasterView = (data as any)?.isMasterView === true;
@@ -410,7 +433,7 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {(isMasterView ? (["board", "table", "email", "outreach", "distributors", "cabinetShops", "fabricators"] as const) : (["board", "table", "email"] as const)).map((view) => view === "outreach" ? (
+        {(isMasterView ? (["board", "table", "email", "outreach", "distributors", "cabinetShops", "fabricators", "contractors"] as const) : (["board", "table", "email"] as const)).map((view) => view === "outreach" ? (
           <OutreachViewButton key={view} active={crmView === view} onSelect={() => setCrmView(view)} />
         ) : (
           <button
@@ -419,10 +442,21 @@ export function CrmBoard({ lang = "en", affiliateId, contractorUserId }: { lang?
             onClick={() => setCrmView(view)}
             className={`rounded-full px-3 py-1 text-sm font-medium ${crmView === view ? "bg-[#1a2b4a] text-white" : "bg-white text-[#1a2b4a] border border-slate-200"}`}
           >
-            {view === "board" ? tx("Board") : view === "table" ? tx("Table") : view === "email" ? tx("Email") : view === "cabinetShops" ? tx("Cabinet Shops ({0})", { "0": cabinetShopDeals.length }) : view === "fabricators" ? tx("Fabricators ({0})", { "0": fabricatorDeals.length }) : tx("Distributors ({0})", { "0": distributorDeals.length })}
+            {view === "board" ? tx("Board") : view === "table" ? tx("Table") : view === "email" ? tx("Email") : view === "cabinetShops" ? tx("Cabinet Shops ({0})", { "0": cabinetShopDeals.length }) : view === "fabricators" ? tx("Fabricators ({0})", { "0": fabricatorDeals.length }) : view === "contractors" ? tx("Contractors ({0})", { "0": contractorDeals.length }) : tx("Distributors ({0})", { "0": distributorDeals.length })}
           </button>
         ))}
         {isMasterView && <CabinetShopUploadDialog />}
+        {contractorsViewOpen && (
+          <Select value={contractorState} onValueChange={(state) => setContractorStatePref(state)}>
+            <SelectTrigger className="h-9 w-[150px] bg-white" aria-label={tx("Filter contractors by state")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{tx("All states (")}{contractorDeals.length})</SelectItem>
+              {contractorStates.map(({ state, count }) => (
+                <SelectItem key={state ?? "unknown"} value={state ?? "unknown"}>{state ?? tx("State unknown")} ({count})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {fabricatorsViewOpen && (
           <Select value={fabricatorState} onValueChange={(state) => setFabricatorStatePref(state)}>
             <SelectTrigger className="h-9 w-[150px] bg-white" aria-label={tx("Filter fabricators by state")}><SelectValue /></SelectTrigger>

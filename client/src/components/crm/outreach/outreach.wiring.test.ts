@@ -8,7 +8,7 @@ const panel = readFileSync(new URL("./OutreachPanel.tsx", import.meta.url), "utf
 describe("admin CRM import + outreach wiring", () => {
   it("shows the admin import and the Outreach view only in the admin master CRM", () => {
     expect(board).toContain("{isMasterView && <CustomerListImportAdminDialog />}");
-    expect(board).toContain('isMasterView ? (["board", "table", "email", "outreach", "distributors", "cabinetShops", "fabricators"] as const) : (["board", "table", "email"] as const)');
+    expect(board).toContain('isMasterView ? (["board", "table", "email", "outreach", "distributors", "cabinetShops", "fabricators", "contractors"] as const) : (["board", "table", "email"] as const)');
     expect(board).toContain('crmView === "outreach" && isMasterView ? (');
     expect(board).toContain("<SequenceSettingsCard />");
     expect(board.indexOf("<SequenceSettingsCard />")).toBeLessThan(board.indexOf("<CartRemindersPanel />"));
@@ -27,13 +27,16 @@ describe("admin CRM import + outreach wiring", () => {
     expect(board).toContain("? cabinetShopStateDeals");
     expect(board).toContain(": fabricatorsViewOpen");
     expect(board).toContain("? fabricatorStateDeals");
+    expect(board).toContain(": contractorsViewOpen");
+    expect(board).toContain("? contractorStateDeals");
     expect(board).toContain(": mondayDeals;");
     expect(board).toContain('tx("Distributors ({0})", { "0": distributorDeals.length })');
+    expect(board).toContain('tx("Contractors ({0})", { "0": contractorDeals.length })');
   });
 
   it("relabels the New column as Distributor only while the Distributors view is open", () => {
     expect(board).toContain('DISTRIBUTORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Distributor" }');
-    expect(board).toContain("distributorsViewOpen\n    ? DISTRIBUTORS_VIEW_STAGE_LABELS\n    : cabinetShopsViewOpen\n      ? CABINET_SHOPS_VIEW_STAGE_LABELS\n      : fabricatorsViewOpen ? FABRICATORS_VIEW_STAGE_LABELS : undefined");
+    expect(board).toContain("distributorsViewOpen\n    ? DISTRIBUTORS_VIEW_STAGE_LABELS\n    : cabinetShopsViewOpen\n      ? CABINET_SHOPS_VIEW_STAGE_LABELS\n      : fabricatorsViewOpen\n        ? FABRICATORS_VIEW_STAGE_LABELS\n        : contractorsViewOpen ? CONTRACTORS_VIEW_STAGE_LABELS : undefined");
     expect(board).toContain("stageLabels={stageLabelOverrides}");
     expect(board).toContain("stageLabelOverrides?.[stage] ?? CRM_STAGE_LABELS[stage][lang]");
   });
@@ -44,6 +47,14 @@ describe("admin CRM import + outreach wiring", () => {
     expect(board).toContain('CABINET_SHOPS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Cabinet shop" }');
     expect(board).toContain('aria-label={tx("Filter cabinet shops by state")}');
     expect(board).toContain("{isMasterView && <CabinetShopUploadDialog />}");
+  });
+
+  it("adds a master-only Contractors view for home and multifamily builders", () => {
+    expect(board).toContain('const contractorDeals = useMemo(() => filterContractorProspects(mondayDeals), [mondayDeals]);');
+    expect(board).toContain('const contractorsViewOpen = crmView === "contractors" && (data as any)?.isMasterView === true;');
+    expect(board).toContain('CONTRACTORS_VIEW_STAGE_LABELS: Partial<Record<CrmStage, string>> = { new: "Contractor" }');
+    expect(board).toContain('aria-label={tx("Filter contractors by state")}');
+    expect(board).toContain('tx("Contractors ({0})", { "0": contractorDeals.length })');
   });
 
   it("opens Cabinet Shops on one remembered state with a follow-up list (inline status and due date)", () => {
