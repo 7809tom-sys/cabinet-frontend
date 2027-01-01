@@ -217,8 +217,10 @@ describe("sides carry the door's grain, and photo materials are not over-lit", (
     expect(ch(e.faceTint!).every((v) => v <= 255)).toBe(true);
     expect(e.faceDoor).toBe("/textures/dlc-fr26/grain/dark-caramel.png"); // catalog photo grain, source not swapped
     const plan = resolveCabinetFaceImages(dl("Dark Caramel", "DL-DC"), "base");
-    expect(plan.dlcCrop?.solidColor).toBe("#6a4631");
-    expect(plan.dlcCrop?.tintHex).toBe(e.faceTint);
+    // The kitchen stain follows the sample photo, not the pink-grey grain average.
+    expect(plan.dlcCrop?.solidColor).toBe("#7f5e46");
+    expect(plan.dlcCrop?.tintHex).toBe("#ecdeb3");
+    expect(plan.dlcCrop?.tintLinear?.[2]).toBeLessThan(plan.dlcCrop?.tintLinear?.[0] ?? 0);
   });
   it("no finish draws frame-edge strips, Driftwood included; the pale shadow scale stays defined", () => {
     expect(dlcFrameStrips(1, 2, 0.1, "driftwood")).toEqual([]);

@@ -201,8 +201,12 @@ describe("door color precedence", () => {
     expect(stainedWoodKeepsGrain(darkCaramel)).toBe(true);
     const plan = resolveCabinetFaceImages(darkCaramel, "base");
     expect(plan.dlcCrop?.grainUrl).toBe("/textures/dlc-fr26/grain/dark-caramel.png");
-    expect(plan.dlcCrop?.tintHex).toMatch(/^#[0-9a-f]{6}$/);
     expect(plan.doorUrl).toBe("/textures/dlc-fr26/grain/dark-caramel.png");
+    // Sample photo: panel #93715b, frame #7d5c47, whole door #7f5e46.
+    // Grain average #896c64 is retinted to that whole-sample caramel, cutting blue.
+    expect(plan.dlcCrop?.solidColor).toBe("#7f5e46");
+    expect(plan.dlcCrop?.tintHex).toBe("#ecdeb3");
+    expect(plan.dlcCrop?.solidColor).not.toBe("#946f56");
   });
 
   it("records Aspen Charcoal (390012) as a charcoal stain on wood", () => {
