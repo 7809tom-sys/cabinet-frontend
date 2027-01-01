@@ -11841,7 +11841,13 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
   );
   const { data: smartGapPriceRows } = trpc.design.priceForCabinetsByStyles.useQuery(
     { pairs: smartGapPricePairs, distributorId: lockedDistributorId ?? undefined },
-    { enabled: smartGapPricePairs.length > 0 && !!designStyleId },
+    {
+      // This prices the whole line for gap suggestions only, so the placed
+      // cabinets' own prices go first, and returning to the tab does not repeat it.
+      enabled: smartGapPricePairs.length > 0 && !!designStyleId && (debouncedPricePairs.length === 0 || priceRowsFetched),
+      staleTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+    },
   );
   const smartGapCandidatePrices = useMemo<Map<number, number>>(
     () => new Map((smartGapPriceRows ?? []).flatMap((row) => {
