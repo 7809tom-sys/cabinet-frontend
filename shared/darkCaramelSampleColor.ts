@@ -8,8 +8,8 @@
  * These values were measured from the DL sample photo
  * (https://static.wixstatic.com/media/036bd4_f5976823f3dd46f3b5aa09906768268c~mv2.jpg):
  * door-center panel `#93715b`, frame/stiles `#7d5c47`, whole door `#7f5e46`.
- * The render target is the whole-sample average: a warm medium caramel with
- * less blue than the raw grain.
+ * Scene lighting lifts the tinted grain, so the albedo target is a deeper
+ * amber brown. The lit close-up is what has to land on those sample values.
  */
 import { retintGrain } from "./shakerDoorBlueprint";
 
@@ -21,8 +21,11 @@ export const DARK_CARAMEL_GRAIN_HEX = "#896c64";
 export const DARK_CARAMEL_SAMPLE_PANEL_HEX = "#93715b";
 /** Sample photo frame / stiles. */
 export const DARK_CARAMEL_SAMPLE_FRAME_HEX = "#7d5c47";
-/** Whole-sample average used as the rendered stain. */
-export const DARK_CARAMEL_RENDER_HEX = "#7f5e46";
+/**
+ * Albedo target for the grain tint. Darker and more saturated than the lit
+ * sample so the Designer lights land near the sample's measured browns.
+ */
+export const DARK_CARAMEL_RENDER_HEX = "#825b40";
 
 export function isDarkCaramelFinish(style: {
   id?: number | null;

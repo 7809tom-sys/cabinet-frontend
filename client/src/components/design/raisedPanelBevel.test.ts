@@ -71,7 +71,7 @@ describe("raised panel bevel", () => {
     }
   });
 
-  it("builds sloped trapezoid faces with a darker bottom slope", () => {
+  it("builds sloped trapezoid faces with a shaded top slope and a darker bottom slope", () => {
     const geometry = createSlopedRaisedPanelBevelGeometry(0.8, 1.4, 0.06, RAISED_PANEL_READABLE_BEVEL_DEPTH_IN / 12);
     const normals = geometry.getAttribute("normal");
     const colors = geometry.getAttribute("color");
@@ -104,7 +104,11 @@ describe("raised panel bevel", () => {
       }
     }
     expect(slopesUp && slopesDown && slopesLeft && slopesRight).toBe(true);
-    expect(light / lightCount).toBeGreaterThan(dark / darkCount);
+    // Top slope faces the key light; shade it so the panel reads recessed.
+    // The top is no longer a bright strip. Side and bottom tones are unchanged.
+    expect(light / lightCount).toBeLessThan(0.4);
+    expect(dark / darkCount).toBeLessThan(0.5);
+    expect(light / lightCount).toBeLessThan(0.8);
 
     const again = createSlopedRaisedPanelBevelGeometry(0.8, 1.4, 0.06, RAISED_PANEL_READABLE_BEVEL_DEPTH_IN / 12);
     expect(again).toBe(geometry);
@@ -142,7 +146,7 @@ describe("raised panel bevel", () => {
     const grooveLuma = grooveMaterial.color.getHSL({ h: 0, s: 0, l: 0 }).l;
     const faceLuma = new THREE.Color("#f7f4ef").getHSL({ h: 0, s: 0, l: 0 }).l;
     expect(grooveLuma).toBeLessThan(faceLuma);
-    expect(grooveLuma).toBeGreaterThan(0.2);
+    expect(grooveLuma).toBeGreaterThan(0.16);
     expect(grooveMaterial.opacity).toBeGreaterThan(0.9);
     center.dispose();
   });
@@ -217,6 +221,7 @@ describe("raised panel bevel", () => {
     expect(door.children.length).toBeGreaterThan(0);
     expect(door.children.some((node) => node.userData.raisedPanelBevel === true)).toBe(true);
     expect(door.children.some((node) => node.userData.raisedCenterPanel === true)).toBe(true);
+    expect(door.children.some((node) => node.userData.raisedPanelTopShadow === true)).toBe(true);
     center.dispose();
   });
 });

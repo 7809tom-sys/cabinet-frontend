@@ -3,9 +3,9 @@
  *
  * A flat box catches the same light as the center panel, so a raised door
  * reads as shaker. These four trapezoids rise from the recessed bed to the
- * center panel. Vertex colors keep the top/left slopes lighter and the
- * bottom/right slopes darker even when the room shadow map cannot resolve
- * a sub-inch edge.
+ * center panel. Vertex colors keep the left slope lighter and the right and
+ * bottom slopes darker. The top slope stays in shade: it faces the key light,
+ * and a bright top strip made the panel read as bumped out of the frame.
  *
  * Geometries and bevel materials are cached. Callers must not dispose them.
  */
@@ -20,6 +20,17 @@ export const RAISED_PANEL_READABLE_BEVEL_DEPTH_IN = 0.45;
 export const RAISED_PANEL_GROOVE_IN = 0.18;
 
 const SHARED_RESOURCE = { sharedRaisedPanelBevel: true };
+
+/**
+ * Top bevel / inner top rail shade. The upward-facing top slope used to be
+ * full white and caught the key light as a bright strip. Side and bottom
+ * tones stay as they were.
+ */
+export const RAISED_PANEL_TOP_SHADE: readonly [number, number, number] = [0.26, 0.26, 0.26];
+const TOP_SHADE: RGB = [RAISED_PANEL_TOP_SHADE[0], RAISED_PANEL_TOP_SHADE[1], RAISED_PANEL_TOP_SHADE[2]];
+const LEFT_SHADE: RGB = [0.8, 0.8, 0.8];
+const RIGHT_SHADE: RGB = [0.46, 0.46, 0.46];
+const BOTTOM_SHADE: RGB = [0.34, 0.34, 0.34];
 
 /** Any surface a cabinet has; only door and drawer fronts may carry the profile. */
 export type RaisedPanelFaceRole = "door" | "drawer" | (string & {});
@@ -125,15 +136,10 @@ export function createSlopedRaisedPanelBevelGeometry(
   const z1 = Math.max(0.001, bevelDepth);
   const positions: number[] = [];
   const colors: number[] = [];
-  const top: RGB = [1, 1, 1];
-  const left: RGB = [0.8, 0.8, 0.8];
-  const right: RGB = [0.46, 0.46, 0.46];
-  const bottom: RGB = [0.34, 0.34, 0.34];
-
-  pushQuad(positions, colors, [-ow, oh, 0], [ow, oh, 0], [iw, ih, z1], [-iw, ih, z1], top);
-  pushQuad(positions, colors, [-ow, -oh, 0], [ow, -oh, 0], [iw, -ih, z1], [-iw, -ih, z1], bottom);
-  pushQuad(positions, colors, [-ow, oh, 0], [-iw, ih, z1], [-iw, -ih, z1], [-ow, -oh, 0], left);
-  pushQuad(positions, colors, [ow, oh, 0], [iw, ih, z1], [iw, -ih, z1], [ow, -oh, 0], right);
+  pushQuad(positions, colors, [-ow, oh, 0], [ow, oh, 0], [iw, ih, z1], [-iw, ih, z1], TOP_SHADE);
+  pushQuad(positions, colors, [-ow, -oh, 0], [ow, -oh, 0], [iw, -ih, z1], [-iw, -ih, z1], BOTTOM_SHADE);
+  pushQuad(positions, colors, [-ow, oh, 0], [-iw, ih, z1], [-iw, -ih, z1], [-ow, -oh, 0], LEFT_SHADE);
+  pushQuad(positions, colors, [ow, oh, 0], [iw, ih, z1], [iw, -ih, z1], [ow, -oh, 0], RIGHT_SHADE);
 
   const geometry = geometryFrom(positions, colors);
   bevelGeometryCache.set(key, geometry);
@@ -164,10 +170,6 @@ export function createSteppedRaisedPanelGeometry(
 
   const positions: number[] = [];
   const colors: number[] = [];
-  const top: RGB = [1, 1, 1];
-  const left: RGB = [0.8, 0.8, 0.8];
-  const right: RGB = [0.46, 0.46, 0.46];
-  const bottom: RGB = [0.34, 0.34, 0.34];
   const rect = (step: SteppedMoldingStep) => {
     const halfWidth = Math.max(0.004, outerWidth / 2 - step.inset);
     const halfHeight = Math.max(0.004, outerHeight / 2 - step.inset);
@@ -176,10 +178,10 @@ export function createSteppedRaisedPanelGeometry(
   for (let index = 0; index < steps.length - 1; index += 1) {
     const a = rect(steps[index]!);
     const b = rect(steps[index + 1]!);
-    pushQuad(positions, colors, [a.l, a.t, a.z], [a.r, a.t, a.z], [b.r, b.t, b.z], [b.l, b.t, b.z], top);
-    pushQuad(positions, colors, [a.l, a.b, a.z], [a.r, a.b, a.z], [b.r, b.b, b.z], [b.l, b.b, b.z], bottom);
-    pushQuad(positions, colors, [a.l, a.t, a.z], [b.l, b.t, b.z], [b.l, b.b, b.z], [a.l, a.b, a.z], left);
-    pushQuad(positions, colors, [a.r, a.t, a.z], [b.r, b.t, b.z], [b.r, b.b, b.z], [a.r, a.b, a.z], right);
+    pushQuad(positions, colors, [a.l, a.t, a.z], [a.r, a.t, a.z], [b.r, b.t, b.z], [b.l, b.t, b.z], TOP_SHADE);
+    pushQuad(positions, colors, [a.l, a.b, a.z], [a.r, a.b, a.z], [b.r, b.b, b.z], [b.l, b.b, b.z], BOTTOM_SHADE);
+    pushQuad(positions, colors, [a.l, a.t, a.z], [b.l, b.t, b.z], [b.l, b.b, b.z], [a.l, a.b, a.z], LEFT_SHADE);
+    pushQuad(positions, colors, [a.r, a.t, a.z], [b.r, b.t, b.z], [b.r, b.b, b.z], [a.r, a.b, a.z], RIGHT_SHADE);
   }
   const geometry = geometryFrom(positions, colors);
   steppedGeometryCache.set(key, geometry);
@@ -234,7 +236,8 @@ function createRaisedPanelGrooveGeometry(outerWidth: number, outerHeight: number
   const positions: number[] = [];
   const colors: number[] = [];
   const tone: RGB = [1, 1, 1];
-  pushQuad(positions, colors, [-ow, oh, 0], [ow, oh, 0], [iw, ih, 0], [-iw, ih, 0], tone);
+  // Inner top edge of the frame sits in the rail's shadow.
+  pushQuad(positions, colors, [-ow, oh, 0], [ow, oh, 0], [iw, ih, 0], [-iw, ih, 0], TOP_SHADE);
   pushQuad(positions, colors, [-ow, -oh, 0], [ow, -oh, 0], [iw, -ih, 0], [-iw, -ih, 0], tone);
   pushQuad(positions, colors, [-ow, oh, 0], [-iw, ih, 0], [-iw, -ih, 0], [-ow, -oh, 0], tone);
   pushQuad(positions, colors, [ow, oh, 0], [iw, ih, 0], [iw, -ih, 0], [ow, -oh, 0], tone);
@@ -255,6 +258,7 @@ function sharedBox(width: number, height: number, depth: number): THREE.BoxGeome
 }
 
 const recessMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
+const grooveMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
 
 /**
  * Groove/recess shadow tinted from the door color (dark doors stay near-black;
@@ -269,7 +273,7 @@ function sharedRecessMaterial(faceColor = "#f4f1ea", toneMapped = true): THREE.M
   const shade = new THREE.Color(faceColor.trim() || "#f4f1ea");
   const luma = 0.2126 * shade.r + 0.7152 * shade.g + 0.0722 * shade.b;
   const material = new THREE.MeshStandardMaterial({
-    color: shade.clone().multiplyScalar(luma > 0.6 ? 0.5 : 0.18),
+    color: shade.clone().multiplyScalar(luma > 0.6 ? 0.46 : 0.12),
     roughness: 0.94,
     metalness: 0,
     transparent: true,
@@ -282,6 +286,61 @@ function sharedRecessMaterial(faceColor = "#f4f1ea", toneMapped = true): THREE.M
   markShared(material);
   recessMaterialCache.set(key, material);
   return material;
+}
+
+/** Groove material reads the top-edge vertex shade; the recess bed stays uncolored. */
+function sharedGrooveMaterial(faceColor = "#f4f1ea", toneMapped = true): THREE.MeshStandardMaterial {
+  const key = `${faceColor.trim().toLowerCase() || "#f4f1ea"}|${toneMapped ? "tm" : "raw"}`;
+  const cached = grooveMaterialCache.get(key);
+  if (cached) return cached;
+  const material = sharedRecessMaterial(faceColor, toneMapped).clone();
+  material.vertexColors = true;
+  markShared(material);
+  grooveMaterialCache.set(key, material);
+  return material;
+}
+
+const topShadowMaterialCache = new Map<string, THREE.MeshBasicMaterial>();
+
+/** Soft shadow the top rail casts onto the panel and the top bevel. */
+function sharedTopShadowMaterial(faceColor: string, toneMapped: boolean): THREE.MeshBasicMaterial {
+  const key = `${faceColor.trim().toLowerCase() || "#f4f1ea"}|${toneMapped ? "tm" : "raw"}`;
+  const cached = topShadowMaterialCache.get(key);
+  if (cached) return cached;
+  const shade = new THREE.Color(faceColor.trim() || "#f4f1ea");
+  const material = new THREE.MeshBasicMaterial({
+    color: shade.clone().multiplyScalar(0.16),
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    toneMapped,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  markShared(material);
+  topShadowMaterialCache.set(key, material);
+  return material;
+}
+
+function attachRaisedPanelTopShadow(
+  parent: THREE.Object3D,
+  panelWidth: number,
+  panelHeight: number,
+  panelFrontZ: number,
+  faceColor: string,
+  toneMapped: boolean,
+) {
+  const band = Math.min(0.07, Math.max(0.018, panelHeight * 0.12));
+  const shadow = new THREE.Mesh(
+    sharedBox(Math.max(0.02, panelWidth * 0.98), band, 0.002),
+    sharedTopShadowMaterial(faceColor, toneMapped),
+  );
+  shadow.position.set(0, panelHeight / 2 - band / 2, panelFrontZ + 0.0015);
+  shadow.castShadow = false;
+  shadow.receiveShadow = false;
+  shadow.userData = { raisedPanelTopShadow: true, raisedPanelRecess: true };
+  parent.add(shadow);
 }
 
 function sharedBevelMaterial(color: string, toneMapped = true): THREE.MeshStandardMaterial {
@@ -346,6 +405,17 @@ export function attachSlopedRaisedPanel(
   recessedBed.userData = { raisedPanelRecess: true, insideEdgeProfile };
   parent.add(recessedBed);
 
+  // Inner top edge of the frame: the rail underside stays in shade so the
+  // opening does not read as a bright lip above the panel.
+  const railShadeH = Math.min(0.028, Math.max(0.01, input.outerHeight * 0.035));
+  const railShade = new THREE.Mesh(
+    sharedBox(Math.max(0.02, input.outerWidth * 0.98), railShadeH, 0.002),
+    sharedTopShadowMaterial(input.faceColor, toneMapped),
+  );
+  railShade.position.set(0, input.outerHeight / 2 - railShadeH / 2, 0.012);
+  railShade.userData = { raisedPanelTopShadow: true, raisedPanelRailShade: true };
+  parent.add(railShade);
+
   // A real cove/ogee raised door carries a stepped applied molding between the
   // frame and the panel. The single sloped bevel below cannot show those
   // concentric lines, so a molded inside edge builds the stack instead.
@@ -384,12 +454,20 @@ export function attachSlopedRaisedPanel(
       steppedMolding: true,
     };
     parent.add(centerPanel);
+    attachRaisedPanelTopShadow(
+      parent,
+      stepped.panelWidth,
+      stepped.panelHeight,
+      stepped.panelFieldZ,
+      input.faceColor,
+      toneMapped,
+    );
     return;
   }
 
   const grooveMesh = new THREE.Mesh(
     createRaisedPanelGrooveGeometry(input.outerWidth, input.outerHeight, groove),
-    sharedRecessMaterial(input.faceColor, toneMapped),
+    sharedGrooveMaterial(input.faceColor, toneMapped),
   );
   grooveMesh.position.z = 0.001;
   grooveMesh.userData = { raisedPanelRecess: true, raisedPanelGroove: true, insideEdgeProfile };
@@ -421,4 +499,12 @@ export function attachSlopedRaisedPanel(
     faceRole: input.faceRole ?? "door",
   };
   parent.add(centerPanel);
+  attachRaisedPanelTopShadow(
+    parent,
+    panelWidth,
+    panelHeight,
+    0.003 + input.bevelDepth + panelThickness,
+    input.faceColor,
+    toneMapped,
+  );
 }
