@@ -48,9 +48,10 @@ import { closeAutoDesignAngledBaseCorners } from "./autoDesignAngledBaseCorners"
 import { autoDesignOpenAngledCornerFindings, closeAutoDesignAngledUpperCorners } from "./autoDesignAngledUpperCorners";
 import { activeAutoDesignWiggleMoves, applyAutoDesignWiggleRoom, applyDesignerLayoutRules, autoDesignShiftLimitIn, type AutoDesignAnchorOrigin, type AutoDesignWiggleMove } from "./designerLayoutRules";
 import { applyRealCabinetsBeforeFiller, isFillerLastResort } from "./autoDesignRealCabinets";
-import { bakesALot, cooksALot, normalizeKitchenUsage } from "./kitchenUsage";
+import { bakesALot, cooksALot, DRAWER_SPLIT_MIN_WIDTH_IN, normalizeKitchenUsage } from "./kitchenUsage";
 import { fifteenRuleFindings, hasPreference, lockedAnchorKinds, wallFitSuggestion, type WallFitAnchor } from "./autoDesignFifteenRules";
 import { ensureDrawerBase } from "./autoDesignDrawerRule";
+import { AUTO_DESIGN_DEFAULT_DRAWER_BASE_CAP, capDefaultDrawerBases, chooseRangePrepSide, countedDrawerBases, isPlacedRange } from "./autoDesignDrawerCap";
 import { reviewAfterShift, separateRangeAndRefrigerator } from "./kitchenAdjacency";
 import { autoDesignFillerMaxIn, fillAutoDesignLowerSeams, planAutoDesignBaseSegment } from "./autoDesignSeamFillers";
 import {
@@ -1931,6 +1932,32 @@ function runAutoDesignLayoutOnce(rawArgs: {
     cornerReserved.push(hold);
     cornerReservedUpper.push(hold);
   }
+  // One drawer base by default (Tom, Jan 1 2027): a single three-drawer base beside the range, on the prep side
+  // (toward the sink, else the longer counter run). Only the customer asking for more drawers lifts the cap.
+  const drawerCapLifted = hasPreference(stage.input.intake, "lots-of-drawers");
+  const drawerPrepSlots: { wallId: string; at: number; edge: "start" | "end" }[] = [];
+  for (const range of working.filter(isPlacedRange)) {
+    const wall = cabinetWall(range, room);
+    if (!runWalls.includes(wall)) continue;
+    const rs = wallRunOffset(range, wall, room);
+    const re = rs + wallRunSpan(range, wall, room);
+    const frame = wallRunFrame(wall, room);
+    const floor = working
+      .filter((item) => item.uid !== range.uid && !item.islandFace && cabinetWall(item, room) === wall
+        && (item.placement === "base" || item.placement === "appliance" || item.placement === "tall"))
+      .map((item) => { const a = wallRunOffset(item, wall, room); return { a, b: a + wallRunSpan(item, wall, room) }; });
+    const lo = Math.max(frame?.runStart ?? rs, ...floor.filter((span) => span.b <= rs + 0.05).map((span) => span.b));
+    const hi = Math.min(frame?.runEnd ?? re, ...floor.filter((span) => span.a >= re - 0.05).map((span) => span.a));
+    const prepSide = chooseRangePrepSide({
+      room, rangeWall: wall, rangeStart: rs, rangeEnd: re,
+      sinks: working.filter((item) => item.placement === "base" && isSinkBaseCabinet(item)),
+      beforeRunIn: rs - lo, afterRunIn: hi - re, minRunIn: DRAWER_SPLIT_MIN_WIDTH_IN,
+    });
+    drawerPrepSlots.push(prepSide === "before" ? { wallId: wall, at: rs, edge: "end" } : { wallId: wall, at: re, edge: "start" });
+  }
+  const drawerEdgeOpen = (wallId: string, edge: "start" | "end", at: number) => drawerCapLifted
+    || (countedDrawerBases(working).length < AUTO_DESIGN_DEFAULT_DRAWER_BASE_CAP
+      && drawerPrepSlots.some((slot) => slot.wallId === wallId && slot.edge === edge && Math.abs(slot.at - at) <= 0.05));
   let basePieceCount = 0;
   for (const wallId of runWalls) {
     const rawSegments = freeSegmentsOnWall(wallId, room, working, stageOpenings, 9, 0, "base", false, undefined, footprintDepth(stage.baseSource));
@@ -1955,6 +1982,7 @@ function runAutoDesignLayoutOnce(rawArgs: {
         const fill = planAutoDesignBaseSegment({
           length: remain, catalog: stage.straightBaseCatalog, rangeAtStart: beside("start") && along <= segment.start + 0.05, rangeAtEnd: beside("end"),
           heavyCookLanding: heavyCook, preferDrawerBesideRange: preferDrawers, drawerCatalog: stage.drawerBaseCatalog,
+          drawerEdges: { start: drawerEdgeOpen(wallId, "start", along), end: drawerEdgeOpen(wallId, "end", segmentEnd) },
         });
         if (fill.note) notes.push(fill.note);
         // A door + drawer split beside the range is placed as one unit, in order, so the drawer base really lands
@@ -3460,6 +3488,13 @@ function runAutoDesignLayoutOnce(rawArgs: {
       returnedPlaced = returnedPlaced.filter((item) => !onParentPastTurn(item));
       notes.push("Removed " + past.map((item) => item.masterCode).join(", ") + " past the peninsula turn on the " + wallPeninsula.parentWall + " wall.");
     }
+  }
+  // One drawer base by default (Tom, Jan 1 2027): whatever a late pass re-tiled, at most one three-drawer base is
+  // left unless the customer asked for more drawers; any other becomes the same-width door base.
+  const drawerCap = capDefaultDrawerBases({ placed: returnedPlaced, room, catalog: [...stage.straightBaseCatalog, ...args.baseCatalog], lifted: drawerCapLifted });
+  if (drawerCap.swapped.length > 0) {
+    returnedPlaced = drawerCap.placed;
+    notes.push(...drawerCap.notes.filter((note) => !notes.includes(note)));
   }
   reviewFindings.push(...reviewRangeHoodClearSpan({ placed: returnedPlaced, room }));
   const panelRequirements = exposedPanelRequirements({ placed: returnedPlaced, room, openings: workingOpenings });
