@@ -8,9 +8,12 @@ import {
   demotedSwatchRow,
   hueFamily,
   resolveDoorColor,
+  stainedWoodKeepsGrain,
   summarizeDoorColors,
+  SWATCH_HEX_TABLE,
   type DoorColorInput,
 } from "./doorColorResolve";
+import { resolveCabinetFaceImages } from "./doorFaceRecognition";
 
 const styles = catalog as DoorColorInput[];
 
@@ -176,5 +179,68 @@ describe("door color precedence", () => {
       expect(style.woodSpecies, style.ourName ?? "").toBe("Solid Birch");
       expect(resolveDoorColor(style).appliedCategory, style.ourName ?? "").toBe("paint");
     }
+  });
+
+  it("keeps Dark Caramel (600010) on stain grain when the color comes from the door image", () => {
+    const swatch = SWATCH_HEX_TABLE.find((row) => row.id === 600010)!;
+    expect(swatch.category).toBe("stain");
+    const darkCaramel = {
+      id: 600010,
+      distributorId: 450001,
+      styleCode: "DL-DC",
+      ourName: "Dark Caramel",
+      color: "Dark Caramel",
+      woodSpecies: "maple",
+      doorStyle: "Raised Panel",
+      uploadedSampleHex: "#946f56",
+    };
+    const decision = resolveDoorColor(darkCaramel);
+    expect(decision.appliedHex).toBe("#946f56");
+    expect(decision.appliedCategory).toBe("stain");
+    expect(decision.usesGrain).toBe(true);
+    expect(stainedWoodKeepsGrain(darkCaramel)).toBe(true);
+    const plan = resolveCabinetFaceImages(darkCaramel, "base");
+    expect(plan.dlcCrop?.grainUrl).toBe("/textures/dlc-fr26/grain/dark-caramel.png");
+    expect(plan.doorUrl).toBe("/textures/dlc-fr26/grain/dark-caramel.png");
+    // Sample photo: panel #93715b, frame #7d5c47, whole door #7f5e46.
+    // Albedo #825b40 is the deeper amber the scene lights raise toward those values.
+    expect(plan.dlcCrop?.solidColor).toBe("#825b40");
+    expect(plan.dlcCrop?.tintHex).toBe("#f2d7a3");
+    expect(plan.dlcCrop?.solidColor).not.toBe("#946f56");
+  });
+
+  it("records Aspen Charcoal (390012) as a charcoal stain on wood", () => {
+    const swatch = SWATCH_HEX_TABLE.find((row) => row.id === 390012)!;
+    expect(swatch.category).toBe("stain");
+    const decision = resolveDoorColor({
+      id: 390012,
+      ourName: "Aspen Charcoal",
+      aliasName: "Carbon Frost",
+      styleCode: "AC",
+      woodSpecies: "Solid Birch",
+      color: "#302b28",
+      renderHex: "#28231d",
+      finish: "Matching",
+    });
+    expect(decision.appliedHex).toBe("#28231d");
+    expect(decision.appliedCategory).toBe("stain");
+    expect(decision.usesGrain).toBe(true);
+  });
+
+  it("keeps a real painted white style on paint", () => {
+    const pearl = {
+      id: 600005,
+      distributorId: 450001,
+      styleCode: "DL-PW",
+      ourName: "Pearl White",
+      color: "Pearl White",
+      doorStyle: "Raised Panel",
+    };
+    const decision = resolveDoorColor(pearl);
+    expect(decision.appliedCategory).toBe("paint");
+    expect(decision.usesGrain).toBe(false);
+    expect(stainedWoodKeepsGrain(pearl)).toBe(false);
+    const plan = resolveCabinetFaceImages(pearl, "base");
+    expect(plan.dlcCrop?.grainUrl).toBeNull();
   });
 });

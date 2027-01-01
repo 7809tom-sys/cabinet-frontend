@@ -55,6 +55,86 @@ describe("door shape decisions", () => {
     expect(resolveDoorShapeDecision({ doorStyle: "Traditional Shaker", panelConstruction: "flat" }).shape).toBe("raised");
   });
 
+  it("trusts a structured Raised Panel over incidental flat-panel wording in the AI description", () => {
+    const darkCaramelDescription = [
+      "Style family: Raised panel, per the catalog.",
+      "Center panel: Raised. It has a flat central field with a shallow slope or step down to the frame.",
+      "Color: Dark Caramel, per the catalog. The flat panel center is slightly lighter and more amber.",
+    ].join(" ");
+    const darkCaramel = {
+      id: 600010,
+      ourName: "Dark Caramel",
+      styleCode: "DL-DC",
+      doorStyle: "Raised Panel",
+      panelConstruction: "raised",
+      insideEdgeProfile: "cove",
+      bevelWidth: "0.50",
+      drawerFrontType: "slab",
+      woodSpecies: "maple",
+      doorShape: null,
+      profileDescription: darkCaramelDescription,
+      profileNotes: "Framed plywood RTA cabinet; 1/2-inch plywood box with veneer finish (DL Cabinetry)",
+    };
+    expect(resolveDoorShapeDecision(darkCaramel)).toEqual({ shape: "raised", source: "distributor" });
+    const darkCaramelProfile = resolveDoorProfile(darkCaramel);
+    expect(darkCaramelProfile.panelConstruction).toBe("raised");
+    expect(darkCaramelProfile.drawerFrontType).toBe("five-piece-raised");
+
+    const aspenCharcoalDescription = "Shaker cabinet doors feature a classic five-piece design with a recessed, flat center panel and a surrounding frame. The five-piece construction consists of two vertical stiles, a top rail, a bottom rail, and a flat recessed center panel.";
+    const aspenCharcoal = {
+      id: 390012,
+      ourName: "Aspen Charcoal",
+      aliasName: "Carbon Frost",
+      styleCode: "AC",
+      doorStyle: "Raised Panel",
+      doorPanelType: "Raised Panel",
+      panelConstruction: "raised",
+      drawerFrontType: "five-piece-raised",
+      woodSpecies: "Solid Birch",
+      doorShape: null,
+      profileDescription: aspenCharcoalDescription,
+    };
+    expect(resolveDoorShapeDecision(aspenCharcoal)).toEqual({ shape: "raised", source: "distributor" });
+    expect(resolveDoorProfile(aspenCharcoal).panelConstruction).toBe("raised");
+  });
+
+  it("lets an explicit doorShape win even when the catalog row says Raised Panel", () => {
+    expect(resolveDoorShapeDecision({
+      ourName: "Aspen White",
+      styleCode: "AW",
+      doorStyle: "Raised Panel",
+      panelConstruction: "flat",
+      doorShape: "raised",
+      profileDescription: "1) Style: recessed panel with decorative molding 4) Panel: recessed and flat center",
+    })).toEqual({ shape: "raised", source: "explicit" });
+    expect(resolveDoorShapeDecision({
+      doorStyle: "Raised Panel",
+      panelConstruction: "raised",
+      doorShape: "slab",
+      profileDescription: "The flat panel center is slightly lighter.",
+    })).toEqual({ shape: "slab", source: "explicit" });
+  });
+
+  it("keeps genuine shaker, recessed, slab, glass, Pearl White, Versa, and Casselberry shapes", () => {
+    expect(resolveDoorShapeDecision({ doorStyle: "Shaker", panelConstruction: "flat", profileDescription: "recessed, flat center panel" }).shape)
+      .toBe("recessed-shaker");
+    expect(resolveDoorShapeDecision({
+      id: 600004, ourName: "Versa Shaker", styleCode: "DL-VS", doorStyle: "Shaker", panelConstruction: "flat",
+    }).shape).toBe("recessed-shaker");
+    expect(resolveDoorShapeDecision({
+      id: 600005, ourName: "Pearl White", styleCode: "DL-PW", doorStyle: "Raised Panel", panelConstruction: "flat",
+    }).shape).toBe("raised");
+    expect(resolveDoorShapeDecision({
+      id: 330026, ourName: "Casselberry Antique White", doorStyle: "Casselberry raised",
+      profileDescription: "1) Style: raised panel. 4) Panel: raised.",
+    }).shape).toBe("raised");
+    expect(resolveDoorShapeDecision({
+      id: 390027, ourName: "Crystal Glass", styleCode: "CG", doorStyle: "Glass", panelConstruction: "flat",
+      profileDescription: "A slab cabinet door is a solid, flat piece of material. Also called a flat panel door.",
+    }).shape).toBe("glass");
+    expect(resolveDoorShapeDecision({ doorStyle: "Slab", panelConstruction: "slab" }).shape).toBe("slab");
+  });
+
   it("lets renderHex win over the name fallback and a distributor hex", () => {
     expect(resolveRenderHex({ color: "Cherry", renderHex: "#112233" })).toBe("#112233");
     expect(resolveRenderHex({ color: "#445566", ourName: "Cherry" })).toBe("#445566");

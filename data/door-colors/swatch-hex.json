@@ -311,9 +311,9 @@
   {
     "id": 390012,
     "style": "Carbon Frost",
-    "category": "paint",
-    "treatment": "opaque solid",
-    "hex": "#34363a"
+    "category": "stain",
+    "treatment": "wood grain + stain tint",
+    "hex": "#2a211c"
   },
   {
     "id": 390013,
@@ -850,9 +850,9 @@
   {
     "id": 600010,
     "style": "Dark Caramel",
-    "category": "paint",
-    "treatment": "opaque solid",
-    "hex": "#f2f0ea"
+    "category": "stain",
+    "treatment": "wood grain + stain tint",
+    "hex": "#6a4631"
   },
   {
     "id": 600011,

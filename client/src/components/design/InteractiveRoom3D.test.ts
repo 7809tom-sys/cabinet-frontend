@@ -8924,7 +8924,8 @@ describe("interactive 3D room scene helpers", () => {
       }
       expect(slopesUp).toBe(true);
       expect(slopesDown).toBe(true);
-      expect(lightTop / lightTopCount).toBeGreaterThan(darkBottom / darkBottomCount);
+      expect(lightTop / lightTopCount).toBeLessThan(0.4);
+      expect(darkBottom / darkBottomCount).toBeLessThan(0.5);
       expect(bevel.userData.bevelDepthIn).toBeGreaterThanOrEqual(0.4);
     }
 

@@ -4,6 +4,7 @@ import { findDlcFinishForStyle } from "./dlcFr26Mapping";
 import type { DlcFr26CatalogEntry } from "./dlcFr26Catalog.generated";
 import type { DlcFaceCrop } from "./dlcFr26Textures";
 import { retintGrain, standardShakerDlFacePlan, type ShakerStyleInput } from "./shakerDoorBlueprint";
+import { DARK_CARAMEL_RENDER_HEX, darkCaramelSampleTint, isDarkCaramelFinish } from "./darkCaramelSampleColor";
 
 /**
  * Door face vs drawer front.
@@ -325,6 +326,25 @@ function withResolvedDoorColor(plan: CabinetFacePlan, style: DoorStyleFaceInput 
         grainUrl: null,
         tintHex: null,
         tintLinear: null,
+      },
+    };
+  }
+  // Dark Caramel's grain is a pink-grey board. Matching the catalog walnut, then
+  // the lighter sample median, brightened that board into a rosy wash. Pull the
+  // grain itself to the sample photo's warm caramel unless an admin set a hex.
+  if (
+    isDarkCaramelFinish({ ...style, slug: plan.dlcCrop.slug })
+    && decision.appliedSource !== "render-hex"
+    && decision.appliedSource !== "accepted-render"
+  ) {
+    const tint = darkCaramelSampleTint();
+    return {
+      ...plan,
+      dlcCrop: {
+        ...plan.dlcCrop,
+        solidColor: DARK_CARAMEL_RENDER_HEX,
+        tintHex: tint.tintHex,
+        tintLinear: tint.tintLinear,
       },
     };
   }
