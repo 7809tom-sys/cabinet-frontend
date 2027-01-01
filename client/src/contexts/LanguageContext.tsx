@@ -16,7 +16,9 @@ import {
 } from "react";
 import { readInitialLang, makeStorefrontT, type Lang } from "@/lib/storefrontI18n";
 import { SITE_STRINGS, type SiteStringKey } from "@/lib/i18n/site";
+import { loadAdminCopy } from "@/lib/i18n/adminCopy";
 import { setAdminRuntimeLang } from "@/lib/i18n/adminLang";
+import { ensureLanguageFonts } from "@/lib/i18n/languageFonts";
 
 const STORAGE_KEY = "cd_storefront_lang";
 
@@ -34,6 +36,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readInitialLang);
   // Admin helpers translate during render, so publish the choice before children paint.
   setAdminRuntimeLang(lang);
+
+  // Admin text and the Chinese fonts are fetched only for the language in use.
+  // Admin text arriving redraws the same components a language switch does.
+  const [copyRevision, setCopyRevision] = useState(0);
+  useEffect(() => {
+    let current = true;
+    ensureLanguageFonts(lang);
+    void loadAdminCopy(lang).then((added) => {
+      if (added && current) setCopyRevision((revision) => revision + 1);
+    });
+    return () => { current = false; };
+  }, [lang]);
 
   // Persist the choice and reflect it on <html lang> for a11y / SEO.
   useEffect(() => {
@@ -82,7 +96,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({ lang, setLang, toggle, t }),
-    [lang, setLang, toggle, t]
+    [lang, setLang, toggle, t, copyRevision]
   );
 
   return (

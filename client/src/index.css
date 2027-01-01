@@ -161,8 +161,8 @@
 
   /* Chinese typography. Chinese glyphs need their own stack: Playfair and
      Inter have no CJK coverage, and the browser's default fallback differs
-     between Windows, macOS, and Android. Noto Sans/Serif SC are loaded in
-     index.html and the system fonts keep the page readable if they are not. */
+     between Windows, macOS, and Android. Noto Sans/Serif SC are loaded by
+     lib/i18n/languageFonts.ts and the system fonts keep the page readable if they are not. */
   html[lang="zh"] body {
     font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', sans-serif;
     letter-spacing: normal;

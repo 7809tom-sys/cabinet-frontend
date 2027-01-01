@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN_COPY_ES } from "./adminCopy.es";
 import { ADMIN_COPY_ZH } from "./adminCopy.zh";
-import { translateAdminCopy } from "./adminCopy";
+import { loadAdminCopy, translateAdminCopy } from "./adminCopy";
 
 function walk(dir: string, out: string[] = []) {
   for (const name of readdirSync(dir)) {
@@ -54,6 +54,14 @@ function adminUiKeys(): string[] {
 }
 
 describe("admin copy dictionaries", () => {
+  it("shows English until a language is loaded", async () => {
+    expect(translateAdminCopy("Settings", "zh")).toBe("Settings");
+    expect(await loadAdminCopy("en")).toBe(false);
+    expect(await loadAdminCopy("zh")).toBe(true);
+    expect(await loadAdminCopy("zh")).toBe(false);
+    expect(await loadAdminCopy("es")).toBe(true);
+  });
+
   it("translates the admin shell and literature labels in Chinese and Spanish", () => {
     expect(translateAdminCopy("Admin", "zh")).toBe("管理后台");
     expect(translateAdminCopy("Sales & Orders", "zh")).toBe("销售与订单");
