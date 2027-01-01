@@ -1,14 +1,13 @@
-import { useMemo, useState } from "react";
-import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { refaceCutListCsv, refaceProgress, type DesignerRefaceWall } from "@/lib/designerReface";
+import { priceDesignerReface } from "@/lib/designerRefacePrice";
 import { useFlipPhase3PricingApi } from "@/lib/flipPhase3PricingApi";
-import { buildFlipPhase3Comparison, flipLayoutItemsFromDrafts, formatUsd, type FlipPhase3PricingConfig } from "@/lib/flipPhase3Quote";
+import { formatUsd, normalizeFlipPhase3PricingConfig, type FlipPhase3PricingConfig } from "@/lib/flipPhase3Quote";
+import { REFACE_DOORS, refaceMaterialsFor, type RefaceDoorChoice } from "@/lib/refaceDoorChoice";
 import { trpc } from "@/lib/trpc";
-import { findFlipRefaceMaterial } from "@shared/flipPricingConfig";
 import type { PricingTier } from "@shared/pricingTier";
 
-type Props = { walls: readonly DesignerRefaceWall[]; tier: PricingTier; newCabinetsUsd: number | null };
+type Props = { walls: readonly DesignerRefaceWall[]; tier: PricingTier; newCabinetsUsd: number | null; choice: RefaceDoorChoice };
 
 /** Shown only to people the Flip My Kitchen and refacing switches in admin let in. */
 export function DesignerRefacePrice(props: Props) {
@@ -26,16 +25,16 @@ function LivePrice(props: Props) {
   return <DesignerRefacePriceView {...props} config={live.data as Partial<FlipPhase3PricingConfig>} />;
 }
 
-export function DesignerRefacePriceView({ walls, tier, newCabinetsUsd, config }: Props & { config: Partial<FlipPhase3PricingConfig> }) {
-  const [materialId, setMaterialId] = useState<string | null>(null);
+export function DesignerRefacePriceView({ walls, tier, newCabinetsUsd, choice, config }: Props & { config: Partial<FlipPhase3PricingConfig> }) {
+  const pricing = normalizeFlipPhase3PricingConfig(config);
   const progress = refaceProgress(walls);
-  const quote = useMemo(() => buildFlipPhase3Comparison(flipLayoutItemsFromDrafts(walls.flatMap((wall) => wall.items)), {
-    pricingTier: tier, pricingConfig: config, refaceMaterialId: materialId,
-  }), [walls, tier, config, materialId]);
-  const materials = quote.pricingConfig.refaceMaterials;
-  const material = findFlipRefaceMaterial(materials, materialId ?? quote.pricingConfig.defaultRefaceMaterialId);
+  const door = REFACE_DOORS.find((entry) => entry.id === choice.door);
+  const material = choice.finish ? refaceMaterialsFor(choice.finish, pricing.refaceMaterials).find((entry) => entry.id === choice.materialId) : undefined;
+  const reface = material && door ? priceDesignerReface(walls, material, tier, pricing) : null;
+  const allMeasured = reface != null && reface.pieces > 0 && reface.measured === reface.pieces;
+  const difference = allMeasured && newCabinetsUsd != null && reface.priceUsd > 0 ? newCabinetsUsd - reface.priceUsd : null;
   const downloadCutList = () => {
-    const csv = refaceCutListCsv(walls, material.name);
+    const csv = refaceCutListCsv(walls, material?.name ?? "Not picked");
     if (!csv) return;
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -45,27 +44,26 @@ export function DesignerRefacePriceView({ walls, tier, newCabinetsUsd, config }:
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <section aria-label="Refacing price" data-testid="designer-reface-price" className="space-y-4 rounded-lg border p-4">
-      <label className="flex flex-wrap items-center gap-2 text-sm font-medium">Door material
-        <select className="h-9 rounded border bg-white px-2" value={material.id} onChange={(event) => setMaterialId(event.target.value)}>
-          {materials.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-        </select>
-      </label>
+    <section aria-label="Refacing and new cabinet prices" data-testid="designer-reface-price" className="space-y-4 rounded-lg border p-4 text-sm">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <h3 className="text-sm font-semibold">Reface</h3>
-          {progress.ready
-            ? <p className="text-2xl font-bold" data-testid="designer-reface-total">{formatUsd(quote.reface.totalUsd)}</p>
-            : <p className="flex items-center gap-2 text-sm" data-testid="designer-reface-locked"><Lock aria-hidden className="h-4 w-4" />Check every piece to see the price. {progress.done} of {progress.total} done.</p>}
+          <h3 className="text-sm font-semibold">Reface these cabinets</h3>
+          <p className="text-2xl font-bold" data-testid="designer-reface-total">{reface && reface.measured > 0 ? formatUsd(reface.priceUsd) : "No price yet"}</p>
+          <p className={allMeasured ? "text-green-700" : "text-red-700"}>
+            {!door ? "Pick the door first." : !choice.finish ? "Pick painted or stained." : !reface ? (choice.finish === "stain" ? "Pick the wood." : "Pick what it is made of.")
+              : allMeasured ? `All ${reface.pieces} doors and drawer fronts measured.` : `${reface.measured} of ${reface.pieces} measured. The price covers only those.`}
+          </p>
+          {reface && door && material ? <p className="mt-1">{door.name}, {choice.finish === "paint" ? "painted" : "stained"}, {material.name}</p> : null}
         </div>
         <div>
           <h3 className="text-sm font-semibold">New cabinets</h3>
           {newCabinetsUsd == null
             ? <p className="text-sm">Not every cabinet has a price yet.</p>
-            : <p className="text-2xl font-bold">{formatUsd(newCabinetsUsd)}</p>}
+            : <p className="text-2xl font-bold" data-testid="new-kitchen-price">{formatUsd(newCabinetsUsd)}</p>}
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">The refacing price is an estimate for doors, drawer fronts and knobs or pulls. Hinges, end panels and veneer: price to come. Shipping, tax and labor are not included in either price.</p>
+      {difference != null && difference > 0 ? <p className="font-semibold">Refacing materials are {formatUsd(difference)} less.</p> : null}
+      <p className="text-xs text-muted-foreground">Materials only. Refacing is an estimate for the doors and drawer fronts that have been measured. It leaves out end panels, hinges, handles, shipping, and the work at the house.</p>
       {progress.ready && <Button type="button" variant="outline" size="sm" onClick={downloadCutList}>Download cut list</Button>}
     </section>
   );

@@ -189,7 +189,7 @@ export function normalizeFlipRefaceMaterial(
       fallback?.doorPerSqFtUsd ?? 23.5,
     ),
     drawerPerSqFtUsd: rate(
-      record?.drawerPerSqFtUsd ?? record?.drawerUsdPerSqFt ?? record?.drawerRateUsd,
+      record?.drawerPerSqFtUsd ?? record?.drawerFrontPerSqFtUsd ?? record?.drawerUsdPerSqFt ?? record?.drawerRateUsd,
       fallback?.drawerPerSqFtUsd ?? 18,
     ),
     endPanelPerSqFtUsd: rate(
@@ -250,6 +250,19 @@ export function extractFlipRefaceMaterials(source: unknown): FlipRefaceMaterial[
     if (nested.length > 0) return nested;
   }
   return [];
+}
+
+/** The server calls these fields by other names and refuses a save without them. */
+export function flipRefaceMaterialsForServer(materials: readonly FlipRefaceMaterial[]) {
+  return materials.map((material) => ({
+    id: material.id,
+    label: material.name,
+    grade: /paint/i.test(`${material.grade} ${material.name}`) ? ("paint" as const) : ("stain" as const),
+    doorPerSqFtUsd: material.doorPerSqFtUsd,
+    drawerFrontPerSqFtUsd: material.drawerPerSqFtUsd,
+    endPanelPerSqFtUsd: material.endPanelPerSqFtUsd,
+    minPieceSqFt: FLIP_REFACE_MIN_SQ_FT_PER_PIECE,
+  }));
 }
 
 export function resolveFlipRefaceMaterials(source?: unknown): FlipRefaceMaterial[] {

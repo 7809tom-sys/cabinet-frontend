@@ -14,7 +14,7 @@ type PricingMutation = {
   useMutation: (options?: {
     onError?: (error: ProcedureError) => void;
   }) => {
-    mutateAsync: (input: Partial<FlipPhase3PricingConfig> | FlipPhase3PricingConfig) => Promise<unknown>;
+    mutateAsync: (input: Partial<FlipPhase3PricingConfig> | Record<string, unknown>) => Promise<unknown>;
     isPending: boolean;
   };
 };

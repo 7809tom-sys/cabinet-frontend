@@ -12,7 +12,7 @@ import {
   writeFlipPhase3PricingConfig,
   type FlipPhase3PricingConfig,
 } from "@/lib/flipPhase3Quote";
-import type { FlipRefaceMaterial } from "@shared/flipPricingConfig";
+import { flipRefaceMaterialsForServer, type FlipRefaceMaterial } from "@shared/flipPricingConfig";
 import { useAdminCopy } from "@/hooks/useAdminCopy";
 
 
@@ -98,7 +98,12 @@ export default function FlipRefacingProgramMarginsAdmin() {
     setForm(formFromConfig(next));
     setMaterialForms(materialFormsFromConfig(next));
     try {
-      await savePricing.mutateAsync(next);
+      await savePricing.mutateAsync({
+        refaceMarginPercent: next.refaceMarginPercent,
+        refaceSupplierName: next.refaceSupplierName,
+        refaceMaterials: flipRefaceMaterialsForServer(next.refaceMaterials),
+        defaultRefaceMaterialId: next.defaultRefaceMaterialId,
+      });
       toast.success(tx("Refacing Program margin, supplier, and Innovation (Eagle) rates saved"));
     } catch {
       toast.success(tx("Refacing Program margin, supplier, and Innovation (Eagle) rates saved on this device"));
