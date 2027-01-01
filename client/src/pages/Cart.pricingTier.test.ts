@@ -16,7 +16,7 @@ describe("Cart viewer pricing tier", () => {
     expect(cartSource).toContain("const viewerTier = resolveStorefrontTier(user);");
     expect(cartSource).toContain("resolveTierPrice(viewerTier, r)");
     expect(cartSource).toContain("Pricing tier");
-    expect(cartSource).toContain("{viewerTier}");
+    expect(cartSource).toContain("{priceLabelTier}");
     expect(cartSource).toContain("cartPriceLockApplies(item, viewerTier)");
     expect(cartSource).toContain("repriceCartItemsForViewer(items, viewerTier)");
     expect(cartSource).not.toContain('user?.role === "admin"');

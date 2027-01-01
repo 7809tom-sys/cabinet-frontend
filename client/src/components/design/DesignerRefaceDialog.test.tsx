@@ -45,3 +45,26 @@ it("hides prices when the Designer leaves pricing out", async () => {
   expect(document.body.textContent).not.toContain("$");
   await act(async () => root.unmount());
 });
+
+it("remembers the door pick for this design, through the first save, and not for another kitchen", async () => {
+  localStorage.clear();
+  const host = document.body.appendChild(document.createElement("div"));
+  const placed = kitchen();
+  const other = placed.map((item) => ({ ...item, uid: "z" }));
+  let root = createRoot(host);
+  const show = (saveKey: string, cabinets = placed) => act(async () => root.render(
+    <DesignerRefaceDialog open onOpenChange={() => {}} placed={cabinets} room={room} onFrontsChange={() => {}} pricing={null} saveKey={saveKey} />,
+  ));
+  const picked = () => document.body.querySelector('[data-testid="reface-door-picker"] .border-green-600')?.textContent ?? "";
+  await show("draft");
+  await act(async () => Array.from(document.querySelectorAll("button")).find((entry) => entry.textContent!.includes("Raised panel"))!.click());
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await show("draft");
+  expect(picked()).toContain("Raised panel");
+  await show("12");
+  expect(picked()).toContain("Raised panel");
+  await show("13", other);
+  expect(picked()).toBe("");
+  await act(async () => root.unmount());
+});

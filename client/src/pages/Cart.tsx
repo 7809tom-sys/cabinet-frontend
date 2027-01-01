@@ -65,6 +65,10 @@ export default function Cart() {
   // Determine the viewer's current pricing tier from their login state.
   const { user, loading: authLoading } = useAuth();
   const viewerTier = resolveStorefrontTier(user);
+  // Affiliate storefront carts always sell at the store's homeowner price, so
+  // the label names the price actually shown rather than the account's tier.
+  const priceLabelTier = isAffiliateCart ? "homeowner" : viewerTier;
+  const priceLabel = t(`crt_price_${priceLabelTier}`);
 
   // Build the list of (masterCode, styleId) pairs for cabinet items in the cart.
   const cartPairs = useMemo(
@@ -233,7 +237,10 @@ export default function Cart() {
   return (
     <div className="container max-w-5xl py-10">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="font-serif text-3xl md:text-4xl font-bold">{t("crt_title")}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-serif text-3xl md:text-4xl font-bold">{t("crt_title")}</h1>
+          <Badge data-testid="cart-pricing-label" variant={priceLabelTier === "homeowner" ? "outline" : "default"} className="text-sm">{priceLabel}</Badge>
+        </div>
         <Button variant="ghost" size="sm" onClick={clear} className="text-muted-foreground">
           <Trash2 className="mr-1.5 h-4 w-4" /> {t("crt_clear")}
         </Button>
@@ -324,8 +331,6 @@ export default function Cart() {
                     <span className="font-mono text-sm font-semibold">{item.masterCode}</span>
                     {item.category ? (
                       <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
-                    ) : viewerTier !== "homeowner" ? (
-                      <Badge variant="secondary" className="text-[10px]">{viewerTier}</Badge>
                     ) : null}
                     {item.productKind == null && isCatalogFreeShippingFlag(item.freeShipping) && (
                       <Badge className="border-emerald-200 bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">Free shipping</Badge>
@@ -372,6 +377,9 @@ export default function Cart() {
                   <div className="shrink-0 text-right">
                     <div className="text-sm font-semibold">{money(lineTotal)}</div>
                     <div className="text-xs text-muted-foreground">{money(unitPrice)} {t("crt_each")}</div>
+                    {item.productKind == null && item.distributorId != null && unitPrice != null && !isCustomerSuppliedLine(item) && (
+                      <div data-testid="cart-line-pricing-label" className="text-xs font-medium text-primary">{priceLabel}</div>
+                    )}
                   </div>
                 </div>
 
@@ -520,7 +528,7 @@ export default function Cart() {
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Pricing tier</span>
-              <span className="text-xs font-medium capitalize text-primary">{viewerTier}</span>
+              <span className="text-xs font-medium capitalize text-primary">{priceLabelTier}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground inline-flex items-center gap-1">
