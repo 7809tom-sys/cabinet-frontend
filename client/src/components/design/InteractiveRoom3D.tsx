@@ -1917,7 +1917,7 @@ export function windowConstructionGrid(style: WindowConstructionStyle = "picture
 export const WINDOW_SCENE_ASSETS: Partial<Record<WindowSceneKind, string>> = {
   // Outdoor-only photos: the Designer supplies the architectural frame and
   // glass, so these assets must not contain a second window or interior room.
-  garden: "/manus-storage/garden-outdoor_99c686e1.jpg",
+  garden: "/textures/window-scenes/garden-outdoor_1050.jpg",
   woodland: "/manus-storage/woodland-outdoor_a7243038.jpg",
   coastal: "/manus-storage/coastal-outdoor_a5ed6982.jpg",
   urban: "/manus-storage/window-urban_617d07dc.jpg",
