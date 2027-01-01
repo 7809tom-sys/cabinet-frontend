@@ -673,7 +673,7 @@ function newKitchenSellUnit(unitCostUsd: number, tier: PricingTier, config: Flip
   return roundUsd(unitCostUsd * (1 + flipNewKitchenMarkupRate(tier, config)));
 }
 
-function refaceSellFromCost(costUsd: number, tier: PricingTier, config: FlipPhase3PricingConfig): number {
+export function refaceSellFromCost(costUsd: number, tier: PricingTier, config: FlipPhase3PricingConfig): number {
   const margin = flipRefaceMarginRate(tier, config);
   if (tier === "wholesale" || margin <= 0) return roundUsd(costUsd);
   return applyFlipMarginFloor(costUsd, margin);

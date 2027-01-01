@@ -6,6 +6,7 @@ import {
   findFlipRefaceMaterial,
   formatFlipRefaceMaterialOption,
   normalizeFlipPricingConfig,
+  flipRefaceMaterialsForServer,
   resolveFlipRefaceMaterials,
 } from "./flipPricingConfig";
 
@@ -58,5 +59,18 @@ describe("Innovation (Eagle) reface material catalog", () => {
     expect(resolved).toHaveLength(9);
     expect(findFlipRefaceMaterial(resolved, "red_oak").doorPerSqFtUsd).toBe(19.25);
     expect(findFlipRefaceMaterial(resolved, "mdf").doorPerSqFtUsd).toBe(15);
+  });
+
+  it("reads the server drawer rate and sends materials back in the server field names", () => {
+    const live = resolveFlipRefaceMaterials({
+      refaceMaterials: [{ id: "red_oak", label: "Red Oak (Solid Wood)", grade: "stain", doorPerSqFtUsd: 19.25, drawerFrontPerSqFtUsd: 15, endPanelPerSqFtUsd: 12.5, minPieceSqFt: 1 }],
+    });
+    expect(findFlipRefaceMaterial(live, "red_oak").drawerPerSqFtUsd).toBe(15);
+    expect(flipRefaceMaterialsForServer(live).find((material) => material.id === "red_oak")).toMatchObject({
+      label: "Red Oak (Solid Wood)",
+      grade: "stain",
+      drawerFrontPerSqFtUsd: 15,
+      minPieceSqFt: 1,
+    });
   });
 });
