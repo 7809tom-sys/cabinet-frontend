@@ -37,6 +37,17 @@
  * A side is closed when it meets a base, a tall cabinet (pantry, oven or
  * utility), a refrigerator or refrigerator panel, a filler, or the wall,
  * within the gap one filler can cover. Only a side with nothing there is open.
+ *
+ * Pricing (Tom, Jan 1 2027: "this is new construction, why the opening by the
+ * dishwasher"): a panel is priced when its own code has a price, or when an
+ * approved alias of it does (BEP(DWR)3 sells as DWR3 on some lines). Aliases
+ * come from the same two-way code equivalence groups the price lookup uses
+ * (`shared/codeEquivalence.ts`, built from `sku_master_aliases`); the server
+ * price lookup already answers a placed code through that group. And a sync
+ * never takes away a panel the layout already placed at an end that still needs
+ * one unless it puts a priced panel in the same spot: with no price yet, the
+ * placed panel stays (and the missing price is reported), so no open spot is
+ * ever left beside the dishwasher. Nothing is priced at $0 or invented.
  */
 import {
   STD,
@@ -65,6 +76,7 @@ import {
 } from "./design";
 import { kitchenRuleNumber } from "./kitchenRuleParameters";
 import { CONCEALED_SIDE_GAP_IN, sideIsConcealed, sideButtedToFinish } from "./exposedPanelRule";
+import { CodeEquivalenceGroups, type CodeAliasLink } from "@shared/codeEquivalence";
 
 /** Panel-stock fields this rule needs; the Designer passes its accessory catalog. */
 export type DishwasherPanelStock = {
@@ -193,6 +205,49 @@ export function dishwasherPanelStock(catalog: readonly DishwasherPanelStock[]): 
   return [...usable.filter(isDwr), ...usable.filter((item) => !isDwr(item) && item.price != null && item.price > 0), ...usable][0] ?? null;
 }
 
+function hasPositivePrice(stock: Pick<DishwasherPanelStock, "price"> | null | undefined): boolean {
+  return stock != null && stock.price != null && Number.isFinite(Number(stock.price)) && Number(stock.price) > 0;
+}
+
+/**
+ * The price of a dishwasher panel: its own price, or else the lowest price of
+ * an approved alias of it in the same catalog (BEP(DWR)3 -> DWR3). Aliases are
+ * the two-way equivalence groups built from the catalog's alias rows; no price
+ * is invented and no code is renamed. Null when neither the code nor any alias
+ * is priced.
+ */
+export function resolveDishwasherPanelPrice(
+  stock: DishwasherPanelStock | null,
+  catalog: readonly DishwasherPanelStock[],
+  aliasLinks?: readonly CodeAliasLink[] | null,
+): number | null {
+  if (!stock) return null;
+  if (hasPositivePrice(stock)) return Number(stock.price);
+  if (!aliasLinks || aliasLinks.length === 0) return null;
+  const groups = new CodeEquivalenceGroups().addLinks(aliasLinks);
+  const aliasPrices = catalog
+    .filter((item) => item !== stock && hasPositivePrice(item) && groups.sameGroup(item.masterCode, stock.masterCode))
+    .map((item) => Number(item.price));
+  return aliasPrices.length > 0 ? Math.min(...aliasPrices) : null;
+}
+
+/** Panel stock rebuilt from a panel already placed, so the same SKU stays in the same spot. */
+function stockFromPlacedPanel(panel: PlacedCabinet, catalog: readonly DishwasherPanelStock[]): DishwasherPanelStock {
+  const row = catalog.find((item) => item.id === panel.cabinetId && codeKey(item.masterCode) === codeKey(panel.masterCode));
+  if (row) return { ...row, price: null };
+  return {
+    id: panel.cabinetId,
+    masterCode: panel.masterCode,
+    description: panel.description ?? null,
+    category: panel.category ?? null,
+    subCategory: panel.subCategory ?? null,
+    width: DISHWASHER_PANEL_DEFAULT_WIDTH_IN,
+    height: panel.nominalHeight ?? panel.height,
+    depth: panel.nominalDepth ?? panel.depth,
+    price: null,
+  };
+}
+
 type RunEdge = "start" | "end";
 
 function runSpanOf(item: PlacedCabinet, wallId: string, room: RoomData): { start: number; end: number } {
@@ -308,8 +363,15 @@ export function syncDishwasherPanels(input: {
   placed: readonly PlacedCabinet[];
   room: RoomData;
   catalog: readonly DishwasherPanelStock[];
+  /**
+   * Approved alias rows (aliasCode -> masterCode), when the caller has them.
+   * A panel whose own code has no price is priced through a priced alias in
+   * `catalog`. The Designer's price lookup already resolves aliases on the
+   * server once the panel is placed, so this is optional.
+   */
+  aliasLinks?: readonly CodeAliasLink[] | null;
 }): DishwasherPanelPlan {
-  const { placed, room, catalog } = input;
+  const { placed, room, catalog, aliasLinks } = input;
   const warnings: DishwasherPanelWarning[] = [];
   const hadOwnPanels = placed.some(isDishwasherPanelPlacement);
   const withoutPanels = placed.filter((item) => !isDishwasherPanelPlacement(item));
@@ -322,8 +384,27 @@ export function syncDishwasherPanels(input: {
   const dishwashers = withoutPanels.filter(isDishwasherItem);
   if (dishwashers.length === 0) return unchanged();
 
-  const stock = dishwasherPanelStock(catalog);
+  const chosenStock = dishwasherPanelStock(catalog);
+  // Priced through its own code or an approved alias (BEP(DWR)3 -> DWR3).
+  const stock: DishwasherPanelStock | null = chosenStock
+    ? { ...chosenStock, price: resolveDishwasherPanelPrice(chosenStock, catalog, aliasLinks) }
+    : null;
+  const stockPriced = hasPositivePrice(stock);
   const width = stock ? panelWidthIn(stock) : DISHWASHER_PANEL_DEFAULT_WIDTH_IN;
+  /**
+   * The panel the layout already placed at this dishwasher end. With no priced
+   * panel to put in its spot, it stays: removing it would leave an open spot
+   * beside the dishwasher (Tom, Jan 1 2027).
+   */
+  const placedPanelAt = (dishwasherUid: string, edge: RunEdge): PlacedCabinet | null => placed.find((item) => (
+    isDishwasherPanelPlacement(item) && item.autoPlacedForUid === dishwasherUid && (item.autoPlacedSide ?? "end") === edge
+  )) ?? null;
+  const keptUnpricedWarning = (dishwasher: PlacedCabinet, edge: RunEdge, reason: DishwasherPanelReason, kept: PlacedCabinet): DishwasherPanelWarning => ({
+    id: `missing-price:dw-panel:${dishwasher.uid}:${edge}`,
+    cabinetUid: dishwasher.uid,
+    reason,
+    message: `${dishwasher.masterCode} ends here and keeps its ${kept.masterCode} dishwasher panel so the side is not left open, but the selected line shows no price for it or its approved alias yet. Nothing was priced at $0.`,
+  });
   const occupants: PlacedCabinet[] = [...withoutPanels];
   const panels: PlacedCabinet[] = [];
   // Base fillers between a dishwasher and an open wall end that its panel replaces.
@@ -386,25 +467,31 @@ export function syncDishwasherPanels(input: {
         return detail != null && detail.penetration > EPS;
       });
       if (closed) continue;
-      if (!stock || stock.price == null || stock.price <= 0) {
-        warnings.push({
-          id: `missing-price:dw-panel:${dishwasher.uid}:${edge}`,
-          cabinetUid: dishwasher.uid,
-          reason: DISHWASHER_RUN_END_PANEL_REASON,
-          message: `${dishwasher.masterCode} ends here and needs a dishwasher panel (DWR), and the selected line sells no priced dishwasher panel. Nothing was added at $0.`,
-        });
-        continue;
+      let panelStock: DishwasherPanelStock | null = stockPriced ? stock : null;
+      if (!panelStock) {
+        const kept = placedPanelAt(dishwasher.uid, edge);
+        if (!kept) {
+          warnings.push({
+            id: `missing-price:dw-panel:${dishwasher.uid}:${edge}`,
+            cabinetUid: dishwasher.uid,
+            reason: DISHWASHER_RUN_END_PANEL_REASON,
+            message: `${dishwasher.masterCode} ends here and needs a dishwasher panel (DWR), and the selected line sells no priced dishwasher panel. Nothing was added at $0.`,
+          });
+          continue;
+        }
+        warnings.push(keptUnpricedWarning(dishwasher, edge, DISHWASHER_RUN_END_PANEL_REASON, kept));
+        panelStock = stockFromPlacedPanel(kept, catalog);
       }
-      const depth = numeric(stock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
-      const height = numeric(stock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
+      const depth = numeric(panelStock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
+      const height = numeric(panelStock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
       // The panel shares the dishwasher's rear plane, like every other island piece.
       const shift = (depth - dwDepth) / 2;
       const along = dwWidth / 2 + width / 2;
       const draft: PlacedCabinet = {
         uid: `auto-dw-panel:${dishwasher.uid}:${edge}`,
-        cabinetId: stock.id,
-        masterCode: stock.masterCode,
-        description: stock.description?.trim() || `${stock.masterCode} dishwasher return panel`,
+        cabinetId: panelStock.id,
+        masterCode: panelStock.masterCode,
+        description: panelStock.description?.trim() || `${panelStock.masterCode} dishwasher return panel`,
         category: "Panels",
         subCategory: "Dishwasher Return Panel",
         placement: "base",
@@ -420,7 +507,7 @@ export function syncDishwasherPanels(input: {
         mountBottom: 0,
         numberOfDoors: 0,
         numberOfDrawers: 0,
-        fieldModificationNote: `${DISHWASHER_PANEL_REASONS[DISHWASHER_RUN_END_PANEL_REASON]}. Cut from ${stock.masterCode}.`,
+        fieldModificationNote: `${DISHWASHER_PANEL_REASONS[DISHWASHER_RUN_END_PANEL_REASON]}. Cut from ${panelStock.masterCode}.`,
         autoPlacedReason: DISHWASHER_RUN_END_PANEL_REASON,
         autoPlacedForUid: dishwasher.uid,
         autoPlacedSide: edge,
@@ -556,18 +643,26 @@ export function syncDishwasherPanels(input: {
         continue;
       }
 
-      if (!stock || stock.price == null || stock.price <= 0) {
-        warnings.push({
-          id: `missing-price:dw-panel:${dishwasher.uid}:${edge}`,
-          cabinetUid: dishwasher.uid,
-          reason,
-          message: `${dishwasher.masterCode} ends here and needs a dishwasher panel (DWR), and the selected line sells no priced dishwasher panel. Nothing was added at $0.`,
-        });
-        continue;
+      // Never take away a panel the layout placed here unless a priced panel
+      // goes in the same spot: with no price, the placed panel stays.
+      let panelStock: DishwasherPanelStock | null = stockPriced ? stock : null;
+      if (!panelStock) {
+        const kept = placedPanelAt(dishwasher.uid, edge);
+        if (!kept) {
+          warnings.push({
+            id: `missing-price:dw-panel:${dishwasher.uid}:${edge}`,
+            cabinetUid: dishwasher.uid,
+            reason,
+            message: `${dishwasher.masterCode} ends here and needs a dishwasher panel (DWR), and the selected line sells no priced dishwasher panel. Nothing was added at $0.`,
+          });
+          continue;
+        }
+        warnings.push(keptUnpricedWarning(dishwasher, edge, reason, kept));
+        panelStock = stockFromPlacedPanel(kept, catalog);
       }
 
-      const depth = numeric(stock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
-      const height = numeric(stock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
+      const depth = numeric(panelStock.depth, STD.BASE_DEPTH) || STD.BASE_DEPTH;
+      const height = numeric(panelStock.height, STD.BASE_HEIGHT) || STD.BASE_HEIGHT;
       const spot = wallPlacementAt(along, panelWidth, depth, wallId as WallSide, room, dishwasher.peninsulaSide ?? null, false);
       if (Math.abs(numeric(spot.wallOffset, along) - along) > 0.2) {
         warnings.push({
@@ -580,9 +675,9 @@ export function syncDishwasherPanels(input: {
       }
       const panel: PlacedCabinet = {
         uid: `auto-dw-panel:${dishwasher.uid}:${edge}`,
-        cabinetId: stock.id,
-        masterCode: stock.masterCode,
-        description: stock.description?.trim() || `${stock.masterCode} dishwasher return panel`,
+        cabinetId: panelStock.id,
+        masterCode: panelStock.masterCode,
+        description: panelStock.description?.trim() || `${panelStock.masterCode} dishwasher return panel`,
         category: "Panels",
         subCategory: "Dishwasher Return Panel",
         placement: "base",
@@ -600,7 +695,7 @@ export function syncDishwasherPanels(input: {
         mountBottom: 0,
         numberOfDoors: 0,
         numberOfDrawers: 0,
-        fieldModificationNote: `${DISHWASHER_PANEL_REASONS[reason]}. Cut from ${stock.masterCode}.`,
+        fieldModificationNote: `${DISHWASHER_PANEL_REASONS[reason]}. Cut from ${panelStock.masterCode}.`,
         autoPlacedReason: reason,
         autoPlacedForUid: dishwasher.uid,
         autoPlacedSide: edge,
