@@ -503,9 +503,11 @@ function FlipProjectEditor({
         ? photographedLengths[0] ?? 120
         : null;
   const sketchDepth = depth != null && depth > 0 ? depth : canOpen ? 120 : null;
+  const widthIsDefault = !(width != null && width > 0) && sketchWidth != null;
+  const depthIsDefault = !(depth != null && depth > 0) && sketchDepth != null;
   const skippedWallsNote =
     wallsWithPhotos.length > 0 && emptyWalls.length > 0
-      ? `${emptyWalls.length} wall(s) without photos will be skipped automatically — no need to delete them.`
+      ? `${emptyWalls.length} wall(s) without photos will be skipped automatically — no need to delete them. Connections to those walls are ignored and will not be used in the designer.`
       : null;
 
   const mismatchWarnings = useMemo(() => {
@@ -1116,6 +1118,7 @@ function FlipProjectEditor({
               walls={drafts}
               joints={resolvedJoints}
               onChange={updateWallJoints}
+              skippedWallIds={emptyWalls.map((wall) => wall.id)}
             />
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -1187,6 +1190,7 @@ function FlipProjectEditor({
                 walls={drafts}
                 joints={resolvedJoints}
                 onChange={updateWallJoints}
+                skippedWallIds={emptyWalls.map((wall) => wall.id)}
               />
             </div>
             <div className="mt-4 grid gap-4 xl:grid-cols-2">
@@ -1230,10 +1234,16 @@ function FlipProjectEditor({
                 <CardTitle className="font-serif text-xl">Room outline</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <FlipRoomSketch widthIn={sketchWidth} depthIn={sketchDepth} />
+                <FlipRoomSketch
+                  widthIn={sketchWidth}
+                  depthIn={sketchDepth}
+                  widthIsDefault={widthIsDefault}
+                  depthIsDefault={depthIsDefault}
+                />
                 <p className="text-xs leading-5 text-muted-foreground">
-                  This test build opens a clean room using the back-wall width and side-wall depth.
-                  Step 3 reads the photos into a layout you can correct; catalog cabinets and pricing come in the next phase.
+                  {depthIsDefault
+                    ? "No side-wall depth has been entered, so this outline uses a 120 in default depth. Enter a depth on a side-wall card, or change the room depth in the designer, before trusting the side walls."
+                    : "This test build opens a clean room using the back-wall width and side-wall depth. Step 3 reads the photos into a layout you can correct; catalog cabinets and pricing come in the next phase."}
                 </p>
               </CardContent>
             </Card>

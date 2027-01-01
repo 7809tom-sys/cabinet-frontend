@@ -255,11 +255,15 @@ const REFACE_UNIT_COST_USD = {
   hardware: 18,
 } as const;
 
-const NEW_KITCHEN_UNIT_COST_USD = {
-  baseCabinet: 280,
-  wallCabinet: 190,
-  tallCabinet: 520,
-  endPanel: 85,
+const FLIP_NEW_KITCHEN_AREA_ALLOWANCES = {
+  baseBox: 42,
+  wallBox: 36,
+  tallBox: 48,
+  door: 32,
+  drawerFront: 24,
+  endPanel: 18,
+  hinge: 4.5,
+  pull: 7,
 } as const;
 
 export function flipAdaNotice(isAda: boolean): string | null {
@@ -455,15 +459,215 @@ export function computeFlipRefaceSqFtCostUsd(
   );
 }
 
-export function computeFlipNewKitchenCabinetCostUsd(
-  counts: Pick<FlipPhase3Counts, "baseCabinetCount" | "wallCabinetCount" | "tallCabinetCount" | "exposedEndPanelCount">,
+export type FlipNewKitchenAreas = {
+  baseBoxSqFt: number;
+  wallBoxSqFt: number;
+  tallBoxSqFt: number;
+  doorSqFt: number;
+  drawerSqFt: number;
+  endPanelSqFt: number;
+  hingeCount: number;
+  pullCount: number;
+  doorCount: number;
+  drawerFrontCount: number;
+  exposedEndPanelCount: number;
+};
+
+function newKitchenBoxHeightIn(
+  kind: string,
+  itemHeightIn: number | null | undefined,
+  isAda: boolean,
 ): number {
+  if (itemHeightIn != null && Number.isFinite(itemHeightIn) && itemHeightIn > 0) return itemHeightIn;
+  if (kind === "wall_cabinet") return 30;
+  if (kind === "tall_cabinet") return 84;
+  return isAda ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN;
+}
+
+function newKitchenHingesForDoor(frontHeightIn: number): number {
+  return frontHeightIn > 40 ? 3 : 2;
+}
+
+function roundSquareFeet(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/**
+ * The New Kitchen estimate is an area takeoff: boxes, door/drawer fronts,
+ * exposed end panels and their hardware. It must move when a width or height
+ * changes; a per-cabinet count is not enough. This mirrors the server's
+ * planning allowances in shared/flipQuote.ts.
+ */
+export function measureFlipNewKitchenAreas(
+  items: readonly FlipLayoutItem[],
+  isAda = false,
+): FlipNewKitchenAreas {
+  let baseBoxSqFt = 0;
+  let wallBoxSqFt = 0;
+  let tallBoxSqFt = 0;
+  let doorSqFt = 0;
+  let drawerSqFt = 0;
+  let endPanelSqFt = 0;
+  let hingeCount = 0;
+  let pullCount = 0;
+  let doorCount = 0;
+  let drawerFrontCount = 0;
+  let exposedEndPanelCount = 0;
+  for (const item of items) {
+    const kind = String(item.kind);
+    const widthIn = finitePositive(item.widthIn);
+    const heightIn = finitePositive(item.heightIn);
+    const isCabinet =
+      kind === "base_cabinet" || kind === "wall_cabinet" || kind === "tall_cabinet";
+    if (isCabinet && widthIn != null) {
+      const boxHeight = newKitchenBoxHeightIn(kind, heightIn, isAda);
+      const boxArea = inchesToSqFt(widthIn, boxHeight);
+      if (kind === "base_cabinet") baseBoxSqFt += boxArea;
+      else if (kind === "wall_cabinet") wallBoxSqFt += boxArea;
+      else tallBoxSqFt += boxArea;
+    }
+    if (kind === "end_panel") {
+      exposedEndPanelCount += 1;
+      const panelHeight =
+        heightIn ?? (isAda ? FLIP_ADA_BASE_HEIGHT_IN : FLIP_STANDARD_BASE_HEIGHT_IN);
+      if (widthIn != null) endPanelSqFt += inchesToSqFt(widthIn, panelHeight);
+    }
+    if (!isCabinet) continue;
+    const fronts = item.fronts ?? [];
+    if (fronts.length === 0 && widthIn != null) {
+      const inferredDoors = widthIn >= 24 ? 2 : 1;
+      const doorWidth = widthIn / inferredDoors;
+      const doorHeight = newKitchenBoxHeightIn(kind, heightIn, isAda);
+      doorCount += inferredDoors;
+      hingeCount += inferredDoors * newKitchenHingesForDoor(doorHeight);
+      pullCount += inferredDoors;
+      doorSqFt += inferredDoors * inchesToSqFt(doorWidth, doorHeight);
+      continue;
+    }
+    for (const front of fronts) {
+      const frontWidth =
+        finitePositive(front.widthIn) ??
+        (widthIn != null && fronts.length > 0 ? widthIn / fronts.length : null);
+      const frontHeight =
+        finitePositive(front.heightIn) ?? newKitchenBoxHeightIn(kind, heightIn, isAda);
+      if (front.kind === "drawer_front") {
+        drawerFrontCount += 1;
+        pullCount += 1;
+        if (frontWidth != null) drawerSqFt += inchesToSqFt(frontWidth, frontHeight);
+      } else {
+        doorCount += 1;
+        hingeCount += newKitchenHingesForDoor(frontHeight);
+        pullCount += 1;
+        if (frontWidth != null) doorSqFt += inchesToSqFt(frontWidth, frontHeight);
+      }
+    }
+  }
+  return {
+    baseBoxSqFt: roundSquareFeet(baseBoxSqFt),
+    wallBoxSqFt: roundSquareFeet(wallBoxSqFt),
+    tallBoxSqFt: roundSquareFeet(tallBoxSqFt),
+    doorSqFt: roundSquareFeet(doorSqFt),
+    drawerSqFt: roundSquareFeet(drawerSqFt),
+    endPanelSqFt: roundSquareFeet(endPanelSqFt),
+    hingeCount,
+    pullCount,
+    doorCount,
+    drawerFrontCount,
+    exposedEndPanelCount,
+  };
+}
+
+type FlipNewKitchenMaterialLine = {
+  key: string;
+  label: string;
+  quantity: number;
+  allowanceUsd: number;
+};
+
+function newKitchenMaterialLines(areas: FlipNewKitchenAreas): FlipNewKitchenMaterialLine[] {
+  return [
+    {
+      key: "bases",
+      label: "New base cabinet boxes (planning allowance)",
+      quantity: areas.baseBoxSqFt,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.baseBox,
+    },
+    {
+      key: "walls",
+      label: "New wall cabinet boxes (planning allowance)",
+      quantity: areas.wallBoxSqFt,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.wallBox,
+    },
+    {
+      key: "talls",
+      label: "New tall cabinet boxes (planning allowance)",
+      quantity: areas.tallBoxSqFt,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.tallBox,
+    },
+    {
+      key: "doors",
+      label: "New door fronts (planning allowance)",
+      quantity: areas.doorSqFt,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.door,
+    },
+    {
+      key: "drawers",
+      label: "New drawer fronts (planning allowance)",
+      quantity: areas.drawerSqFt,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.drawerFront,
+    },
+    {
+      key: "end-panels",
+      label: "New exposed end panels (planning allowance)",
+      quantity: areas.endPanelSqFt,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.endPanel,
+    },
+    {
+      key: "hinges",
+      label: "New hinge hardware (planning allowance)",
+      quantity: areas.hingeCount,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.hinge,
+    },
+    {
+      key: "pulls",
+      label: "New pulls (planning allowance)",
+      quantity: areas.pullCount,
+      allowanceUsd: FLIP_NEW_KITCHEN_AREA_ALLOWANCES.pull,
+    },
+  ];
+}
+
+function newKitchenMaterialCostUsd(areas: FlipNewKitchenAreas): number {
   return roundUsd(
-    counts.baseCabinetCount * NEW_KITCHEN_UNIT_COST_USD.baseCabinet +
-      counts.wallCabinetCount * NEW_KITCHEN_UNIT_COST_USD.wallCabinet +
-      counts.tallCabinetCount * NEW_KITCHEN_UNIT_COST_USD.tallCabinet +
-      counts.exposedEndPanelCount * NEW_KITCHEN_UNIT_COST_USD.endPanel,
+    newKitchenMaterialLines(areas).reduce(
+      (sum, entry) => sum + roundUsd(entry.quantity * entry.allowanceUsd),
+      0,
+    ),
   );
+}
+
+function newKitchenAreaSellLine(
+  entry: FlipNewKitchenMaterialLine,
+  pricingTier: PricingTier,
+  pricingConfig: FlipPhase3PricingConfig,
+): FlipQuoteLine {
+  const costAmountUsd = roundUsd(entry.quantity * entry.allowanceUsd);
+  return {
+    key: entry.key,
+    label: entry.label,
+    quantity: entry.quantity,
+    unitUsd: newKitchenSellUnit(entry.allowanceUsd, pricingTier, pricingConfig),
+    // Keep the rounding tied to the same cost line the server uses so the
+    // marked-up line amounts sum back to the backend area takeoff.
+    amountUsd: roundUsd(costAmountUsd * (1 + flipNewKitchenMarkupRate(pricingTier, pricingConfig))),
+  };
+}
+
+export function computeFlipNewKitchenCabinetCostUsd(
+  items: readonly FlipLayoutItem[],
+  isAda = false,
+): number {
+  return newKitchenMaterialCostUsd(measureFlipNewKitchenAreas(items, isAda));
 }
 
 export function flipNewKitchenMarkupRate(tier: PricingTier, config: FlipPhase3PricingConfig): number {
@@ -759,7 +963,8 @@ export function buildFlipPhase3Comparison(
     materials: pricingConfig.refaceMaterials,
     hardwareCount: counts.hardwareCount,
   });
-  const newKitchenCabinetCostUsd = computeFlipNewKitchenCabinetCostUsd(counts);
+  const newKitchenAreas = measureFlipNewKitchenAreas(items, isAda);
+  const newKitchenCabinetCostUsd = newKitchenMaterialCostUsd(newKitchenAreas);
   const doorSellPerSqFt = refaceSellUnit(refaceMaterial.doorPerSqFtUsd, pricingTier, pricingConfig);
   const drawerSellPerSqFt = refaceSellUnit(refaceMaterial.drawerPerSqFtUsd, pricingTier, pricingConfig);
   const endPanelSellPerSqFt = refaceSellUnit(refaceMaterial.endPanelPerSqFtUsd, pricingTier, pricingConfig);
@@ -769,12 +974,9 @@ export function buildFlipPhase3Comparison(
     line("end-panels", `Exposed end panels (${refaceAreas.endPanelSqFt} sq ft)`, refaceAreas.endPanelSqFt, endPanelSellPerSqFt),
     line("hardware", "Hardware", counts.hardwareCount, refaceSellUnit(REFACE_UNIT_COST_USD.hardware, pricingTier, pricingConfig)),
   ];
-  const newKitchenLines = [
-    line("bases", "Base cabinets (box + door)", counts.baseCabinetCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.baseCabinet, pricingTier, pricingConfig)),
-    line("walls", "Wall cabinets (box + door)", counts.wallCabinetCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.wallCabinet, pricingTier, pricingConfig)),
-    line("talls", "Tall cabinets (box + door)", counts.tallCabinetCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.tallCabinet, pricingTier, pricingConfig)),
-    line("end-panels", "Exposed end panels", counts.exposedEndPanelCount, newKitchenSellUnit(NEW_KITCHEN_UNIT_COST_USD.endPanel, pricingTier, pricingConfig)),
-  ];
+  const newKitchenLines = newKitchenMaterialLines(newKitchenAreas).map((entry) =>
+    newKitchenAreaSellLine(entry, pricingTier, pricingConfig),
+  );
 
   const refaceMarkupNote =
     pricingTier === "wholesale"
@@ -902,7 +1104,7 @@ function mergeBackendQuote(
   const formulaCabinetCost =
     client.mode === "reface"
       ? options.refaceCostUsd ?? client.cabinetCostUsd
-      : computeFlipNewKitchenCabinetCostUsd(counts);
+      : client.cabinetCostUsd;
   const cabinetCostUsd =
     options.recomputeFromCost && client.mode === "reface"
       ? formulaCabinetCost

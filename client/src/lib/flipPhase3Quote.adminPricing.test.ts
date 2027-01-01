@@ -74,9 +74,9 @@ describe("Flip Phase 3 admin pricing defaults", () => {
     expect(reface.wholesalePriceUsd).toBe(comparison.reface.costUsd);
     expect(reface.customerPriceUsd).toBeGreaterThan(reface.yourCostUsd);
     expect(reface.customerMarginUsd).toBeGreaterThan(0);
-    expect(next.customerPriceUsd).toBe(6922.5);
-    expect(next.wholesalePriceUsd).toBe(4750);
-    expect(next.yourCostUsd).toBe(4750);
+    expect(next.customerPriceUsd).toBe(13859.57);
+    expect(next.wholesalePriceUsd).toBe(9225.53);
+    expect(next.yourCostUsd).toBe(9225.53);
   });
 
   it("flows a saved Reface margin and supplier into Reface quotes", () => {

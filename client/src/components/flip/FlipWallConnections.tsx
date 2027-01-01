@@ -21,13 +21,23 @@ export function FlipWallConnections({
   walls,
   joints,
   onChange,
+  skippedWallIds = [],
 }: {
   shape: FlipKitchenShape;
   walls: readonly FlipShapeWall[];
   joints: readonly FlipWallJoint[];
   onChange: (joints: FlipWallJoint[]) => void;
+  /** Walls without photos are skipped, so their corner connections are not used. */
+  skippedWallIds?: readonly number[];
 }) {
   const disconnected = disconnectedFlipPerimeterWalls(shape, walls, joints);
+  const skippedWallIdSet = new Set(skippedWallIds);
+  const skippedConnections = joints.filter(
+    (joint) =>
+      joint.angle !== "standalone" &&
+      joint.toWallId != null &&
+      (skippedWallIdSet.has(joint.fromWallId) || skippedWallIdSet.has(joint.toWallId)),
+  );
 
   function patchJoint(fromWallId: number, patch: Partial<FlipWallJoint>) {
     const wall = walls.find((item) => item.id === fromWallId);
@@ -44,6 +54,23 @@ export function FlipWallConnections({
           for turns, or mark a wall Standalone. Islands stay standalone.
         </p>
       </div>
+
+      {skippedConnections.length > 0 && (
+        <div
+          className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs leading-5 text-amber-950"
+          data-testid="flip-skipped-connections-warning"
+        >
+          <span className="font-semibold">Skipped walls are ignored as connections.</span>{" "}
+          {skippedConnections
+            .map((joint) => {
+              const from = walls.find((wall) => wall.id === joint.fromWallId);
+              const to = walls.find((wall) => wall.id === joint.toWallId);
+              return `${from ? wallName(from) : "Wall"} → ${to ? wallName(to) : "Wall"}`;
+            })
+            .join("; ")}{" "}
+          will not be used in the designer because the target wall has no photo. Connect your photographed walls only.
+        </div>
+      )}
 
       {disconnected.length > 0 && (
         <div
@@ -145,7 +172,7 @@ export function FlipWallConnections({
                     }}
                     className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm font-normal text-foreground"
                   >
-                    {FLIP_JOINT_ANGLES.map((angle) => (
+                    {FLIP_JOINT_ANGLES.filter((angle) => angle !== "standalone").map((angle) => (
                       <option key={String(angle)} value={String(angle)}>
                         {FLIP_JOINT_ANGLE_LABELS[String(angle)]}
                       </option>

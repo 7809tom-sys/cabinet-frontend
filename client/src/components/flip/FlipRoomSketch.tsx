@@ -8,9 +8,13 @@ import { formatInches } from "@shared/flipMyKitchen";
 export function FlipRoomSketch({
   widthIn,
   depthIn,
+  widthIsDefault = false,
+  depthIsDefault = false,
 }: {
   widthIn: number | null;
   depthIn: number | null;
+  widthIsDefault?: boolean;
+  depthIsDefault?: boolean;
 }) {
   if (!widthIn || !depthIn || widthIn <= 0 || depthIn <= 0) {
     return (
@@ -35,13 +39,13 @@ export function FlipRoomSketch({
     <svg
       viewBox={`0 0 ${viewWidth} ${viewHeight}`}
       role="img"
-      aria-label={`Room outline, ${formatInches(widthIn)} inches wide by ${formatInches(depthIn)} inches deep`}
+      aria-label={`Room outline, ${formatInches(widthIn)} inches wide by ${formatInches(depthIn)} inches deep${depthIsDefault ? "; side depth is a default you can change" : ""}`}
       className="h-64 w-full"
     >
       <rect x={x} y={y} width={rectWidth} height={rectHeight} rx={4} fill="#fff7e6" stroke="#1e293b" strokeWidth={2} />
       <rect x={x} y={y} width={rectWidth} height={rectHeight} rx={4} fill="none" stroke="#d4a75a" strokeWidth={6} strokeDasharray="2 8" />
       <text x={x + rectWidth / 2} y={y - 14} textAnchor="middle" fontSize={12} fill="#334155" fontWeight={600}>
-        Back wall {formatInches(widthIn)}&quot;
+        Back wall {formatInches(widthIn)}&quot;{widthIsDefault ? " (default)" : ""}
       </text>
       <text
         transform={`translate(${x - 16}, ${y + rectHeight / 2}) rotate(-90)`}
@@ -50,10 +54,11 @@ export function FlipRoomSketch({
         fill="#334155"
         fontWeight={600}
       >
-        Side {formatInches(depthIn)}&quot;
+        {depthIsDefault ? "Default depth" : "Side"} {formatInches(depthIn)}&quot;
       </text>
       <text x={x + rectWidth / 2} y={y + rectHeight / 2} textAnchor="middle" fontSize={12} fill="#64748b">
         {formatInches(widthIn)}&quot; × {formatInches(depthIn)}&quot;
+        {depthIsDefault ? " · depth not entered" : ""}
       </text>
     </svg>
   );

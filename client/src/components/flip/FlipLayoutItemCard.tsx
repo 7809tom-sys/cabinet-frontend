@@ -97,8 +97,11 @@ export function FlipLayoutItemCard({
 
   const kindLabel = FLIP_ITEM_KIND_LABELS[item.kind];
   const band = flipConfidenceBand(item.confidence);
+  const reviewReasons = item.reviewReasons ?? [];
   const cardBorder = item.needsInput
     ? "border-fuchsia-300"
+    : reviewReasons.length > 0
+      ? "border-amber-400"
     : band === "low"
       ? "border-rose-300"
       : band === "medium"
@@ -106,6 +109,8 @@ export function FlipLayoutItemCard({
         : "border-border";
   const headerBackground = item.needsInput
     ? "bg-fuchsia-50/60 dark:bg-fuchsia-950/20"
+    : reviewReasons.length > 0
+      ? "bg-amber-50/70 dark:bg-amber-950/20"
     : band === "low"
       ? "bg-rose-50/50 dark:bg-rose-950/20"
       : band === "medium"
@@ -169,6 +174,14 @@ export function FlipLayoutItemCard({
                   NEEDS YOUR INPUT
                 </span>
               )}
+              {reviewReasons.length > 0 && (
+                <span
+                  className="rounded-full border border-amber-400 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-900"
+                  data-testid="flip-review-flag"
+                >
+                  REVIEW
+                </span>
+              )}
               <span
                 className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
                   item.tapeConfirmed
@@ -204,6 +217,19 @@ export function FlipLayoutItemCard({
 
       {open && (
         <div className="space-y-3 border-t p-3">
+          {reviewReasons.length > 0 && (
+            <div
+              className="rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] leading-5 text-amber-950"
+              data-testid="flip-review-reasons"
+            >
+              <p className="font-semibold">Check this cabinet before ordering</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4">
+                {reviewReasons.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.6fr)]">
             <label className="block">
               <FieldLabel>Kind</FieldLabel>

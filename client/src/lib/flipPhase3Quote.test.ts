@@ -121,6 +121,25 @@ describe("Flip Phase 3 Reface vs New Kitchen math", () => {
     expect(comparison.newKitchen.totalUsd).toBeGreaterThan(comparison.reface.totalUsd);
   });
 
+  it("recalculates the New Kitchen estimate when a cabinet width changes, before saving", () => {
+    const widerItems = sampleItems.map((item) =>
+      item.label === "Base 36" ? { ...item, widthIn: 48.375 } : item,
+    );
+    const before = buildFlipPhase3Comparison(sampleItems, {
+      pricingTier: "homeowner",
+      recomputeFromCost: true,
+    });
+    const after = buildFlipPhase3Comparison(widerItems, {
+      pricingTier: "homeowner",
+      recomputeFromCost: true,
+    });
+    expect(after.newKitchen.totalUsd).toBeGreaterThan(before.newKitchen.totalUsd);
+    expect(after.newKitchen.lines.find((entry) => entry.key === "bases")?.quantity).toBeGreaterThan(
+      before.newKitchen.lines.find((entry) => entry.key === "bases")?.quantity ?? 0,
+    );
+    expect(after.reface.totalUsd).not.toBe(before.reface.totalUsd);
+  });
+
   it("prefers backend quote fields when they are present", () => {
     const comparison = buildFlipPhase3Comparison(sampleItems, {
       backendQuote: {

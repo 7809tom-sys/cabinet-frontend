@@ -45,6 +45,8 @@ export type FlipLayoutItemDraft = {
   notes: string | null;
   bbox: FlipBoundingBox | null;
   fronts: FlipLayoutFrontDraft[];
+  /** Client-only review flags; never sent to the server or saved as pricing data. */
+  reviewReasons?: string[];
 };
 
 export type FlipSaveFrontPayload = {
@@ -88,6 +90,66 @@ function inchesText(value: number | null): string {
   return value == null ? "" : formatInches(value);
 }
 
+export function flipLayoutDraftReviewReasons(item: FlipDetectedItem): string[] {
+  if (!(FLIP_CABINET_KINDS as readonly string[]).includes(item.kind)) return [];
+  const reasons: string[] = [];
+  const widthIn = item.widthIn;
+  const heightIn = item.heightIn;
+  if (item.source === "ai" && !item.tapeConfirmed) {
+    if (
+      item.aiWidthIn != null &&
+      widthIn != null &&
+      Math.abs(item.aiWidthIn - widthIn) > 0.5
+    ) {
+      reasons.push(
+        `Kitchen calibration changed width from ${formatInches(item.aiWidthIn)} in to ${formatInches(widthIn)} in. Check the photo before using this size.`,
+      );
+    }
+    if (
+      item.aiHeightIn != null &&
+      heightIn != null &&
+      Math.abs(item.aiHeightIn - heightIn) > 0.5
+    ) {
+      reasons.push(
+        `Kitchen calibration changed height from ${formatInches(item.aiHeightIn)} in to ${formatInches(heightIn)} in. Check the photo before using this size.`,
+      );
+    }
+  }
+  let doorWidthIn = 0;
+  let doorCount = 0;
+  for (const front of item.fronts) {
+    const label = front.label.trim() || "A door or drawer front";
+    if (
+      widthIn != null &&
+      front.widthIn != null &&
+      front.widthIn > widthIn + 0.05
+    ) {
+      reasons.push(
+        `${label} is ${formatInches(front.widthIn)} in wide, wider than its ${formatInches(widthIn)} in cabinet.`,
+      );
+    }
+    if (
+      heightIn != null &&
+      front.heightIn != null &&
+      front.heightIn > heightIn + 0.05
+    ) {
+      reasons.push(
+        `${label} is ${formatInches(front.heightIn)} in high, taller than its ${formatInches(heightIn)} in cabinet.`,
+      );
+    }
+    if (front.kind === "door" && front.widthIn != null) {
+      doorWidthIn += front.widthIn;
+      doorCount += 1;
+    }
+  }
+  if (doorCount > 1 && widthIn != null && doorWidthIn > widthIn + 0.05) {
+    reasons.push(
+      `The door fronts add up to ${formatInches(doorWidthIn)} in, wider than the ${formatInches(widthIn)} in cabinet.`,
+    );
+  }
+  return Array.from(new Set(reasons)).slice(0, 5);
+}
+
 export function flipLayoutItemDraftFromDetected(item: FlipDetectedItem): FlipLayoutItemDraft {
   return {
     key: `item-${item.id}`,
@@ -105,6 +167,7 @@ export function flipLayoutItemDraftFromDetected(item: FlipDetectedItem): FlipLay
     tapeConfirmed: item.tapeConfirmed,
     notes: item.notes,
     bbox: item.bbox,
+    reviewReasons: flipLayoutDraftReviewReasons(item),
     fronts: item.fronts.map((front) => ({
       uid: front.uid,
       kind: front.kind,
@@ -170,6 +233,7 @@ export function newFlipLayoutItem(kind: FlipItemKind): FlipLayoutItemDraft {
     tapeConfirmed: false,
     notes: null,
     bbox: null,
+    reviewReasons: [],
     fronts: [],
   };
 }
@@ -247,6 +311,13 @@ function readInches(
   if (!trimmed) return null;
   const value = parseInchInput(trimmed);
   if (value == null) {
+    if ((mode === "positive" || mode === "nonnegative") && /^[-−]/.test(trimmed)) {
+      throw new Error(
+        mode === "positive"
+          ? `${itemLabel || "Item"}: ${field} must be greater than zero.`
+          : `${itemLabel || "Item"}: ${field} cannot be negative.`,
+      );
+    }
     throw new Error(
       `${itemLabel || "Item"}: ${field} must be inches, for example 24 or 24 1/2.`,
     );

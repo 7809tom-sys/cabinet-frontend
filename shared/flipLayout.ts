@@ -258,6 +258,8 @@ type FlipConfidenceItem = {
   confidence: number;
   needsInput?: boolean;
   fronts?: readonly { confidence: number; needsInput?: boolean }[];
+  /** Client-side review flags (calibration changes or fronts that do not fit). */
+  reviewReasons?: readonly string[];
 };
 
 export function flipItemMinConfidence(item: FlipConfidenceItem): number {
@@ -276,6 +278,9 @@ export function sortFlipLayoutItems<
     const aNeeds = Number(Boolean(a.needsInput));
     const bNeeds = Number(Boolean(b.needsInput));
     if (aNeeds !== bNeeds) return bNeeds - aNeeds;
+    const aReview = Number(Boolean(a.reviewReasons?.length));
+    const bReview = Number(Boolean(b.reviewReasons?.length));
+    if (aReview !== bReview) return bReview - aReview;
     const aConfidence = flipItemMinConfidence(a);
     const bConfidence = flipItemMinConfidence(b);
     if (Math.abs(aConfidence - bConfidence) > 0.0005) return aConfidence - bConfidence;

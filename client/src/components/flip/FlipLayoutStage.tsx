@@ -99,15 +99,18 @@ function parseDraftNumber(text: string): number | null {
 
 function attentionCounts(items: readonly FlipLayoutItemDraft[]): {
   needsInput: number;
+  review: number;
   lowConfidence: number;
 } {
   let needsInput = 0;
+  let review = 0;
   let lowConfidence = 0;
   for (const item of items) {
     if (item.needsInput || item.fronts.some((front) => front.needsInput)) needsInput += 1;
+    else if ((item.reviewReasons ?? []).length > 0) review += 1;
     else if (flipItemMinConfidence(item) < LOW_CONFIDENCE) lowConfidence += 1;
   }
-  return { needsInput, lowConfidence };
+  return { needsInput, review, lowConfidence };
 }
 
 /**
@@ -400,7 +403,15 @@ export function FlipLayoutStage({
   }
 
   async function saveSelectedWall() {
-    if (!selectedWall || busy || operationRef.current || !dirtyWalls.has(selectedWall.id)) return;
+    if (
+      !selectedWall ||
+      busy ||
+      operationRef.current ||
+      !dirtyWalls.has(selectedWall.id) ||
+      selectedHasValidationError
+    ) {
+      return;
+    }
     operationRef.current = true;
     setError(null);
     setSaving({ kind: "one", wallId: selectedWall.id });
@@ -414,7 +425,7 @@ export function FlipLayoutStage({
   }
 
   async function saveAllDirtyWalls() {
-    if (busy || operationRef.current || dirtyWalls.size === 0) return;
+    if (busy || operationRef.current || dirtyWalls.size === 0 || dirtyHasValidationError) return;
     operationRef.current = true;
     setError(null);
     setSaving({ kind: "all" });
@@ -578,6 +589,28 @@ export function FlipLayoutStage({
     () => walls.flatMap((wall) => flipLayoutItemsFromDrafts(wallDraftItems(wall))),
     [walls, itemsByWall, projectData],
   );
+  const wallValidationErrors = useMemo(() => {
+    const errors = new Map<number, string>();
+    for (const wall of walls) {
+      try {
+        serializeFlipLayoutItems(wallDraftItems(wall));
+      } catch (validationError) {
+        errors.set(
+          wall.id,
+          validationError instanceof Error
+            ? validationError.message
+            : "One of the numbers is not a valid inch measurement.",
+        );
+      }
+    }
+    return errors;
+  }, [walls, itemsByWall, projectData]);
+  const selectedHasValidationError = selectedWall
+    ? wallValidationErrors.has(selectedWall.id)
+    : false;
+  const dirtyHasValidationError = Array.from(dirtyWalls).some((wallId) =>
+    wallValidationErrors.has(wallId),
+  );
   const phase3Comparison = useMemo(
     () =>
       buildFlipPhase3Comparison(allLayoutItems, {
@@ -709,8 +742,9 @@ export function FlipLayoutStage({
         <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
           The AI reads each wall photo and drafts the cabinets, doors, drawer fronts,
           end panels, appliances, sink and openings. Every number is a photo estimate
-          until you check it against a tape measure. Lowest-confidence and needs-input
-          items are shown first. It will not invent hidden items.
+          until you check it against a tape measure. Items that need input, changed
+          during calibration, or have fronts that do not fit are shown first. It will
+          not invent hidden items.
         </p>
       </div>
 
@@ -730,12 +764,37 @@ export function FlipLayoutStage({
         </div>
       )}
 
+      {wallValidationErrors.size > 0 && (
+        <div
+          role="alert"
+          data-testid="flip-layout-validation-error"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          <p className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4" />
+            Fix these measurements before saving
+          </p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
+            {walls
+              .filter((wall) => wallValidationErrors.has(wall.id))
+              .map((wall) => (
+                <li key={wall.id}>
+                  {wall.label}: {wallValidationErrors.get(wall.id)}
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+
       {kitchenShape && wallJoints && onWallJointsChange && (
         <FlipWallConnections
           shape={kitchenShape}
           walls={projectData.walls}
           joints={wallJoints}
           onChange={onWallJointsChange}
+          skippedWallIds={walls
+            .filter((wall) => !wallHasPhoto(wall))
+            .map((wall) => wall.id)}
         />
       )}
 
@@ -818,6 +877,7 @@ export function FlipLayoutStage({
           else if (detection?.status === "complete") {
             if (detection.stale) statusText = "Out of date";
             else if (counts.needsInput > 0) statusText = `${counts.needsInput} need input`;
+            else if (counts.review > 0) statusText = `${counts.review} flagged for review`;
             else if (counts.lowConfidence > 0) statusText = `${counts.lowConfidence} low confidence`;
             else statusText = "Detected";
           }
@@ -1090,14 +1150,17 @@ export function FlipLayoutStage({
                 <div>
                   <CardTitle className="font-serif text-xl">Check every item</CardTitle>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Low-confidence items are first. Type fractions like 14 1/2. Each
-                    number can be changed; each item can be deleted; add anything the
-                    AI missed.
+                    Items flagged for review and low-confidence items are first. Type
+                    fractions like 14 1/2. Each number can be changed; each item can be
+                    deleted; add anything the AI missed.
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {selectedItems.length} item{selectedItems.length === 1 ? "" : "s"}
                     {selectedCounts.needsInput > 0
                       ? ` · ${selectedCounts.needsInput} need input`
+                      : ""}
+                    {selectedCounts.review > 0
+                      ? ` · ${selectedCounts.review} flagged for review`
                       : ""}
                     {selectedCounts.lowConfidence > 0
                       ? ` · ${selectedCounts.lowConfidence} low confidence`
@@ -1195,7 +1258,7 @@ export function FlipLayoutStage({
               type="button"
               variant="outline"
               onClick={() => saveSelectedWall()}
-              disabled={busy || !selectedDirty}
+              disabled={busy || !selectedDirty || selectedHasValidationError}
               data-testid="flip-save-layout-wall"
             >
               {saving?.kind === "one" && saving.wallId === selectedWall.id ? (
@@ -1207,7 +1270,7 @@ export function FlipLayoutStage({
               <Button
                 type="button"
                 onClick={() => saveAllDirtyWalls()}
-                disabled={busy}
+                disabled={busy || dirtyHasValidationError}
                 data-testid="flip-save-layout-all"
               >
                 {saving?.kind === "all" ? <Spinner className="mr-2 h-4 w-4" /> : null}

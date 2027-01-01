@@ -122,6 +122,30 @@ describe("Flip My Kitchen layout drafts", () => {
     expect(() => serializeFlipLayoutItems([draft])).toThrow(/width must be inches/i);
     draft.widthText = "0";
     expect(() => serializeFlipLayoutItems([draft])).toThrow(/greater than zero/i);
+    draft.widthText = "-42";
+    expect(() => serializeFlipLayoutItems([draft])).toThrow(/greater than zero/i);
+    draft.widthText = "abc";
+    expect(() => serializeFlipLayoutItems([draft])).toThrow(/width must be inches/i);
+  });
+
+  it("flags calibration-changed cabinets and fronts that do not fit for review", () => {
+    const calibrated = flipLayoutItemDraftFromDetected(
+      detected({ widthIn: 36, aiWidthIn: 30 }),
+    );
+    expect(calibrated.reviewReasons?.join(" ")).toMatch(/calibration changed width/i);
+
+    const hutch = detected({ widthIn: 30, heightIn: 18, aiHeightIn: 48 });
+    const tallerFront = { ...hutch.fronts[0]!, heightIn: 47.657 };
+    const oversized = flipLayoutItemDraftFromDetected({
+      ...hutch,
+      fronts: [tallerFront],
+    });
+    expect(oversized.reviewReasons?.join(" ")).toMatch(/taller than/i);
+
+    const clean = flipLayoutItemDraftFromDetected(
+      detected({ widthIn: 36, aiWidthIn: 36, heightIn: 48, aiHeightIn: 48 }),
+    );
+    expect(clean.reviewReasons).toEqual([]);
   });
 
   it("produces numeric preview data from the same drafts used by the inputs", () => {
