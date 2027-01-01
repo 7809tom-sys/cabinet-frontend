@@ -14602,6 +14602,55 @@ export function threeDBacksplashCoverageIntervals(
   return bridged;
 }
 
+/**
+ * Along-wall spans of the tiled counter run where the tile rises above the standard top line
+ * (Tom, Jan 1, 2027): 100% of the wall above the counter is tiled up to the bottom of whatever hangs
+ * directly above it, such as a short upper hung high over the sink base (SB36) or an over-the-range
+ * microwave. Only where something hangs overhead: an open span keeps the standard height. Window spans
+ * keep the sill logic (never tiled over a window) and hood spans keep the hood column rule.
+ */
+export function threeDBacksplashRaisedSpans(
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+  side: string,
+  runs: readonly { start: number; end: number }[],
+  openings: readonly WallOpening[],
+  standardTop: number,
+): Array<{ start: number; end: number; top: number }> {
+  const ceilingTop = room.ceilingHeight ?? 96;
+  const onWall = placed.filter((cabinet) => !cabinet.islandFace && cabinetWall(cabinet, room) === side);
+  const overhead = onWall.flatMap((cabinet) => {
+    if (isRangeHoodPlacement(cabinet)) return [];
+    const box = elevationBox(cabinet, room);
+    const raisedAppliance = cabinet.placement === "appliance" && box.bottom > COUNTERTOP_TOP;
+    if (cabinet.placement !== "wall" && !raisedAppliance) return [];
+    return [{ ...threeDWallRunSpan(cabinet, side, room), bottom: box.bottom }];
+  });
+  if (overhead.length === 0 || runs.length === 0) return [];
+  const blocked = [
+    ...onWall.filter((cabinet) => isRangeHoodPlacement(cabinet)).map((cabinet) => threeDWallRunSpan(cabinet, side, room)),
+    ...openings.filter((opening) => opening.side === side).map((opening) => ({ start: opening.offset, end: opening.offset + opening.width })),
+  ];
+  const points = Array.from(new Set([...runs, ...overhead, ...blocked].flatMap((span) => [span.start, span.end]))).sort((a, b) => a - b);
+  const raised: Array<{ start: number; end: number; top: number }> = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    if (end - start <= 0.001) continue;
+    const mid = (start + end) / 2;
+    const inside = (span: { start: number; end: number }) => span.start <= mid && span.end >= mid;
+    if (!runs.some(inside) || blocked.some(inside)) continue;
+    const above = overhead.filter(inside);
+    if (above.length === 0) continue;
+    const top = Math.min(ceilingTop, ...above.map((item) => item.bottom));
+    if (top <= standardTop + 0.001) continue;
+    const previous = raised[raised.length - 1];
+    if (previous && Math.abs(previous.end - start) <= 0.001 && Math.abs(previous.top - top) <= 0.001) previous.end = end;
+    else raised.push({ start, end, top });
+  }
+  return raised;
+}
+
 export function threeDBacksplashSegments(
 		placed: PlacedCabinet[],
 		openings: WallOpening[],
@@ -14684,19 +14733,14 @@ export function threeDBacksplashSegments(
           sourceSegments.push(...subtractThreeDBacksplashRect({ ...range, bottom: standardTop, top: overhangTop }, column));
         }
       }
-      // Behind an over-the-range microwave the tile runs up to the microwave's bottom edge, so no bare strip
-      // shows between the standard tile line and the microwave. Only over the tiled counter run.
-      for (const cabinet of wallItems) {
-        if (cabinet.placement !== "appliance" || !/^MW-/i.test(cabinet.masterCode ?? "")) continue;
-        const microwaveBottom = Math.min(ceilingTop, elevationBox(cabinet, room).bottom);
-        if (microwaveBottom <= standardTop + 0.001) continue;
-        const span = threeDWallRunSpan(cabinet, side, room);
-        for (const run of supportIntervals) {
-          const start = Math.max(run.start, span.start);
-          const end = Math.min(run.end, span.end);
-          if (end - start <= 0.001) continue;
-          sourceSegments.push({ start, end, bottom: standardTop, top: microwaveBottom });
-        }
+      // Tom (Jan 1, 2027): the wall above the counter run is tiled all the way up to the bottom of whatever
+      // hangs directly above it: a short upper hung high over the sink base, the over-the-range microwave, etc.
+      // Nothing is doubled where a hood column or range overhang strip already covers that wall.
+      const raisedAlready = sourceSegments.filter((segment) => segment.bottom >= standardTop - 0.001);
+      for (const raised of threeDBacksplashRaisedSpans(placed, room, side, supportIntervals, openings, standardTop)) {
+        let pieces: Array<Omit<ThreeDBacksplashSegment, "side">> = [{ start: raised.start, end: raised.end, bottom: standardTop, top: raised.top }];
+        for (const existing of raisedAlready) pieces = pieces.flatMap((piece) => subtractThreeDBacksplashRect(piece, existing));
+        sourceSegments.push(...pieces);
       }
     }
     for (const source of sourceSegments) {
