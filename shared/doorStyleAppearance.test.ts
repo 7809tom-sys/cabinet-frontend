@@ -184,6 +184,27 @@ describe("Skyline Aspen door mapping", () => {
     expect(profile.drawerFrontType).toBe("five-piece-raised");
   });
 
+  it("still builds a raised Dark Caramel door and drawer when the AI text mentions a flat panel center", () => {
+    const profile = resolveDoorProfile({
+      id: 600010,
+      ourName: "Dark Caramel",
+      styleCode: "DL-DC",
+      distributorName: "DL Cabinetry",
+      doorStyle: "Raised Panel",
+      panelConstruction: "raised",
+      railWidth: "3.00",
+      stileWidth: "3.00",
+      bevelWidth: "0.50",
+      insideEdgeProfile: "cove",
+      drawerFrontType: "slab",
+      woodSpecies: "maple",
+      profileDescription: "Raised panel, per the catalog. The flat panel center is slightly lighter and more amber.",
+    });
+    expect(profile.panelConstruction).toBe("raised");
+    expect(profile.insideEdgeProfile).toBe("cove");
+    expect(profile.drawerFrontType).toBe("five-piece-raised");
+  });
+
   it("keeps an explicitly flat drawer front under a molded raised door", () => {
     const profile = resolveDoorProfile({
       doorStyle: "Raised Panel",

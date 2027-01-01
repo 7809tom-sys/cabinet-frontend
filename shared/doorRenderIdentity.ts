@@ -4,15 +4,19 @@
  * Precedence, highest first:
  * 1. An admin doorShape or renderHex. These are explicit corrections and win
  *    over automatic fallbacks.
- * 2. Distributor description text (raised, ogee, cathedral, arch, traditional,
+ * 2. Structured catalog fields that clearly say raised (doorStyle / doorPanelType
+ *    "Raised Panel", or panelConstruction raised) beat incidental "flat panel" /
+ *    "recessed" wording in an AI profile description or notes. A catalog field
+ *    that itself names Shaker, recessed, slab, or glass still follows that face.
+ * 3. Distributor description text (raised, ogee, cathedral, arch, traditional,
  *    flat panel, recessed, slab, glass) and a stored panelConstruction other
  *    than an empty value. Distributor source beats name guesses and the
  *    Aspen hard-code.
- * 3. Aspen Charcoal / Aspen White (codes AC and AW) stay raised when no
+ * 4. Aspen Charcoal / Aspen White (codes AC and AW) stay raised when no
  *    explicit shape and no distributor phrase says otherwise. The old
  *    name-wide Aspen hard-code does not run once doorShape is set.
- * 4. The word "shaker" is a distributor label, not a guess.
- * 5. Anything else is a Shaker guess and is badged in the audit.
+ * 5. The word "shaker" is a distributor label, not a guess.
+ * 6. Anything else is a Shaker guess and is badged in the audit.
  *
  * renderHex wins over a distributor color hex. A distributor hex wins over
  * the name map. The name map wins over the off-white default.
@@ -83,11 +87,42 @@ export function parseDistributorDoorShape(description: string): DoorShape | null
   return null;
 }
 
+/**
+ * Catalog fields that name the face. AI descriptions often mention a "flat
+ * panel center" or a generic Shaker essay even when the stored door is raised.
+ */
+function structuredCatalogFace(input: DoorIdentityInput | null | undefined): string {
+  return [input?.doorStyle, input?.doorPanelType].map(text).join(" ").toLowerCase();
+}
+
+function catalogFaceNamesOtherShape(face: string): boolean {
+  if (!face.trim()) return false;
+  if (/\braised\b/.test(face)) return false;
+  return /\bshaker\b/.test(face)
+    || /flat[\s-]?panel|\brecessed\b/.test(face)
+    || /\bslab\b/.test(face)
+    || /\bglass\b/.test(face);
+}
+
+/**
+ * True when the stored catalog row clearly says this door is raised.
+ * Incidental wording in profileDescription / profileNotes does not count.
+ */
+export function structuredFieldsSayRaised(input: DoorIdentityInput | null | undefined): boolean {
+  const face = structuredCatalogFace(input);
+  if (catalogFaceNamesOtherShape(face)) return false;
+  if (/\braised\b/.test(face)) return true;
+  return text(input?.panelConstruction).toLowerCase() === "raised";
+}
+
 export function resolveDoorShapeDecision(input: DoorIdentityInput | null | undefined): DoorShapeDecision {
   const explicit = text(input?.doorShape).toLowerCase();
   if ((DOOR_SHAPES as readonly string[]).includes(explicit)) {
     return { shape: explicit as DoorShape, source: "explicit" };
   }
+  // Trust a structured Raised Panel / raised construction over AI notes that
+  // happen to say "flat panel" or "recessed". An explicit doorShape still wins.
+  if (structuredFieldsSayRaised(input)) return { shape: "raised", source: "distributor" };
   const description = [input?.doorStyle, input?.doorPanelType, input?.profileDescription, input?.profileNotes].map(text).join(" ");
   // A phrase that names the shape wins, whichever field it came from.
   const parsed = parseDistributorDoorShape(description);

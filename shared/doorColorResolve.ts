@@ -458,11 +458,33 @@ export function pre209DoorColor(style: DoorColorInput): LayerHit {
   return { hex: CABINET_NAME_COLORS.default, category: finishCategoryFromNames(style), source: "pre-209", via: "default" };
 }
 
+/**
+ * A stained wood door that already has a grain tile must keep that grain even
+ * when the swatch table still labels the row as paint. Painted whites and other
+ * opaque finishes stay flat: they have no wood species, no grain tile, or a
+ * painted-finish signal.
+ */
+export function stainedWoodKeepsGrain(style: DoorColorInput | null | undefined): boolean {
+  if (!style) return false;
+  if (!(style.woodSpecies ?? "").trim()) return false;
+  const finishText = `${style.finish ?? ""} ${style.color ?? ""} ${style.ourName ?? ""} ${style.name ?? ""}`.toLowerCase();
+  if (/\bpaint/.test(finishText)) return false;
+  if (finishCategoryFromNames(style) !== "stain") return false;
+  return Boolean(findDlcFinishForStyle(style as DlcStyleInput)?.grain);
+}
+
+function categoryFromSwatchOrNames(style: DoorColorInput): FinishCategory {
+  const labeled = lookupSwatch(style)?.category ?? lookupWalz(style)?.category ?? finishCategoryFromNames(style);
+  if (labeled === "paint" && stainedWoodKeepsGrain(style)) return "stain";
+  return labeled;
+}
+
 function candidateCategory(style: DoorColorInput, hit: LayerHit): FinishCategory {
   if (hit.source === "render-hex" || hit.source === "accepted-render" || isDoorImageColorSource(hit.source)) {
-    return lookupSwatch(style)?.category ?? lookupWalz(style)?.category ?? finishCategoryFromNames(style);
+    return categoryFromSwatchOrNames(style);
   }
   if (/\bhickory\b/i.test(textOf(style))) return "stain";
+  if (hit.category === "paint" && stainedWoodKeepsGrain(style)) return "stain";
   return hit.category;
 }
 
@@ -595,7 +617,8 @@ export function resolveDoorColor(style: DoorColorInput | null | undefined): Door
   }
 
   const hickory = /\bhickory\b/i.test(textOf(input));
-  const appliedCategory: FinishCategory = hickory ? "stain" : applied.category;
+  let appliedCategory: FinishCategory = hickory ? "stain" : applied.category;
+  if (appliedCategory === "paint" && stainedWoodKeepsGrain(input)) appliedCategory = "stain";
   return {
     appliedHex: applied.hex,
     appliedCategory,
