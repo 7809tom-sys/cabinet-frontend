@@ -39,6 +39,8 @@ import {
   planRun,
 } from "./autoDesignRunPacking";
 import { isBannedAutoDesignFiller } from "./catalogFiller";
+import { pickDoorDrawerSplit } from "./kitchenUsage";
+import { AUTO_DESIGN_DEFAULT_DRAWER_BASE_CAP, chooseRangePrepSide, isPlacedThreeDrawerBase, type RangeSide } from "./autoDesignDrawerCap";
 
 export type FifteenRepackMove = {
   uid: string;
@@ -853,6 +855,8 @@ export function repackFifteenRuleLayout(input: {
 
   // Pre-scan: figure out wall-cabinet H/D/MB defaults across all walls.
   const allWallFill: PlacedCabinet[] = [];
+  // One drawer base by default (Tom, Jan 1 2027): drawer bases the repack keeps count against the cap on every wall.
+  let repackDrawerCount = 0;
   for (const side of WALLS) {
     const frame = wallRunFrame(side, input.room);
     if (!frame) continue;
@@ -860,8 +864,9 @@ export function repackFifteenRuleLayout(input: {
       const w = cabinetWall(p, input.room);
       return w === side;
     });
-    const { fill } = classifyGroups(onWall, side, input.room, input.intake, globalKeepUids);
+    const { fill, kept: keptHere } = classifyGroups(onWall, side, input.room, input.intake, globalKeepUids);
     for (const p of fill) if (p.placement === "wall") allWallFill.push(p);
+    if (onWall.some((p) => isBaseLevel(p))) repackDrawerCount += keptHere.filter((p) => !p.islandFace && isPlacedThreeDrawerBase(p)).length;
   }
   const defaultH = mostCommon(allWallFill.map((p) => placedHeight(p))) ?? 30;
   const defaultD = mostCommon(allWallFill.map((p) => p.depth)) ?? 12;
@@ -1098,23 +1103,76 @@ export function repackFifteenRuleLayout(input: {
     const fridgeBlock = shiftedBaseBlocks.find((b) => b.role === "refrigerator");
 
     const preferDrawers = hasPreference(input.intake, "lots-of-drawers");
+    const fridgeRangeCounter = (gap: { start: number; end: number }) =>
+      fridgeBlock !== undefined &&
+      rangeBlock !== undefined &&
+      gap.start >= Math.min(fridgeBlock.end, rangeBlock.end) - EPS &&
+      gap.end <= Math.max(fridgeBlock.start, rangeBlock.start) + EPS;
 
-    for (const gap of basePlan.gaps) {
+    // One drawer base by default (Tom, Jan 1 2027): only ONE piece beside the range becomes a three-drawer base, on
+    // the prep side (toward the sink, else the longer counter run). When the prep-side piece has no same-width drawer
+    // base it is split into door + drawer (drawer nearest the range); otherwise the other side gets it. The piece on
+    // the other side stays a door base of the same width. "lots-of-drawers" lifts the cap (every piece prefers drawers).
+    let drawerPick: { gap: number; piece: number; side: RangeSide; split: { door: DesignCabinet; drawer: DesignCabinet } | null } | null = null;
+    if (!preferDrawers && rangeBlock && repackDrawerCount < AUTO_DESIGN_DEFAULT_DRAWER_BASE_CAP) {
+      const touches: { gap: number; piece: number; width: number; side: RangeSide; runIn: number }[] = [];
+      basePlan.gaps.forEach((gap, gapIndex) => {
+        if (fridgeRangeCounter(gap)) return;
+        gap.pieces.forEach((piece, pieceIndex) => {
+          const side: RangeSide | null = Math.abs(piece.start - rangeBlock.end) < 0.5 ? "after"
+            : Math.abs(piece.start + piece.width - rangeBlock.start) < 0.5 ? "before" : null;
+          if (side) touches.push({ gap: gapIndex, piece: pieceIndex, width: piece.width, side, runIn: gap.end - gap.start });
+        });
+      });
+      if (touches.length > 0) {
+        const prep = chooseRangePrepSide({
+          room: input.room, rangeWall: side, rangeStart: rangeBlock.start, rangeEnd: rangeBlock.end,
+          sinks: allItems.filter(isSinkBase),
+          beforeRunIn: touches.find((touch) => touch.side === "before")?.runIn ?? 0,
+          afterRunIn: touches.find((touch) => touch.side === "after")?.runIn ?? 0,
+        });
+        const ordered = [...touches].sort((x, y) => (x.side === prep ? 0 : 1) - (y.side === prep ? 0 : 1));
+        const splitCatalog = [...baseStock.plain, ...baseStock.drawer].map((row) => row.row);
+        for (const touch of ordered) {
+          if (baseStock.drawer.some((row) => Math.abs(row.width - touch.width) < EPS)) {
+            drawerPick = { gap: touch.gap, piece: touch.piece, side: touch.side, split: null };
+            break;
+          }
+          const pair = pickDoorDrawerSplit(touch.width, splitCatalog);
+          if (pair) {
+            drawerPick = { gap: touch.gap, piece: touch.piece, side: touch.side, split: pair };
+            break;
+          }
+        }
+      }
+    }
+
+    for (let gapIndex = 0; gapIndex < basePlan.gaps.length; gapIndex++) {
+      const gap = basePlan.gaps[gapIndex]!;
       const pieces = gap.pieces;
-      const isFridgeRangeCounter =
-        fridgeBlock !== undefined &&
-        rangeBlock !== undefined &&
-        gap.start >= Math.min(fridgeBlock.end, rangeBlock.end) - EPS &&
-        gap.end <= Math.max(fridgeBlock.start, rangeBlock.start) + EPS;
-
       const created: PlacedCabinet[] = [];
-      for (const piece of pieces) {
-        const touchesRange =
-          rangeBlock !== undefined &&
-          (Math.abs(piece.start - rangeBlock.end) < 0.5 || Math.abs(piece.start + piece.width - rangeBlock.start) < 0.5);
-        const preferDrawer = preferDrawers || (touchesRange && !isFridgeRangeCounter);
+      for (let pieceIndex = 0; pieceIndex < pieces.length; pieceIndex++) {
+        const piece = pieces[pieceIndex]!;
+        const isDrawerPick = drawerPick !== null && drawerPick.gap === gapIndex && drawerPick.piece === pieceIndex;
+        if (isDrawerPick && drawerPick!.split) {
+          const pair = drawerPick!.split;
+          // drawer nearest the range
+          const order = drawerPick!.side === "after" ? [pair.drawer, pair.door] : [pair.door, pair.drawer];
+          let cursor = piece.start;
+          for (const row of order) {
+            const width = dim(row.width, 0);
+            const item = buildBaseItem(row, cursor, width, dim(row.depth, 24), dim(row.height, 34.5), side, input.room, input.styleId, input.makeUid);
+            newItems.push(item);
+            created.push(item);
+            cursor += width;
+          }
+          repackDrawerCount += 1;
+          continue;
+        }
+        const preferDrawer = preferDrawers || isDrawerPick;
         const chosen = chooseFamily(piece.width, preferDrawer, baseStock.plain, baseStock.drawer);
         if (!chosen) continue;
+        if (chosen.family === "drawer") repackDrawerCount += 1;
         const depth = dim(chosen.row.depth, 24);
         const height = dim(chosen.row.height, 34.5);
         const item = buildBaseItem(chosen.row, piece.start, piece.width, depth, height, side, input.room, input.styleId, input.makeUid);

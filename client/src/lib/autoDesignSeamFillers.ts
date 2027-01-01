@@ -465,6 +465,11 @@ export function planAutoDesignBaseSegment(input: {
   preferDrawerBesideRange?: boolean;
   /** Three-drawer bases of the line (not part of `catalog`, which is door bases only). Enables the door + drawer split. */
   drawerCatalog?: DesignCabinet[];
+  /**
+   * One drawer base by default (Tom, Jan 1 2027): which range edges of this segment may still get a drawer base.
+   * The layout passes only the prep-side edge until one drawer base is placed, then neither. Omitted = both (legacy).
+   */
+  drawerEdges?: { start: boolean; end: boolean };
 }): { items: FillItem[]; note: string | null } {
   const widths = input.catalog.map((candidate) => dim(candidate.width, 0)).filter((width) => width > 0);
   const solved = searchFewestFillerOpening({ lengthIn: input.length, widthsIn: widths, layer: "base", movementLimitIn: 0 });
@@ -516,12 +521,15 @@ export function planAutoDesignBaseSegment(input: {
   return finish(arranged, `The run beside the range is only ${Math.round(input.length * 100) / 100}″, so its neighbor is narrower than ${RANGE_NEIGHBOR_MIN_WIDTH_IN}″.`);
 
   function finish(items: FillItem[], note: string | null): { items: FillItem[]; note: string | null } {
+    const drawerAtStart = input.rangeAtStart && (input.drawerEdges?.start ?? true);
+    const drawerAtEnd = input.rangeAtEnd && (input.drawerEdges?.end ?? true);
     const sameWidth = input.preferDrawerBesideRange
-      ? preferDrawerBasesBesideRange(items, input.catalog, input.rangeAtStart, input.rangeAtEnd)
+      ? preferDrawerBasesBesideRange(items, input.catalog, drawerAtStart, drawerAtEnd)
       : items;
     // Every layout wants a drawer base (Tom, Oct 31): one wide door base against the range becomes a door base
     // plus a three-drawer base of the same total width, drawer nearest the range.
-    const preferred = splitWideDoorBaseBesideRange(sameWidth, [...input.catalog, ...(input.drawerCatalog ?? [])], input.rangeAtStart, input.rangeAtEnd);
+    // Skipped once the layout already has its one default drawer base (drawerEdges).
+    const preferred = splitWideDoorBaseBesideRange(sameWidth, [...input.catalog, ...(input.drawerCatalog ?? [])], drawerAtStart, drawerAtEnd);
     if (!input.heavyCookLanding) return { items: preferred, note };
     const guarded = guardHeavyCookRangeLanding(preferred, input);
     return { items: guarded.items, note: guarded.note ?? note };
