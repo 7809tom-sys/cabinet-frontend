@@ -10,8 +10,29 @@
 // on purpose and pass through.
 
 import type { Lang } from "@/lib/storefrontI18n";
-import { ADMIN_COPY_ES } from "./adminCopy.es";
-import { ADMIN_COPY_ZH } from "./adminCopy.zh";
+
+type CopyTable = Record<string, string>;
+
+// The two tables are the largest text in the site (about 690 KB before
+// compression) and English visitors never need them, so each one is fetched
+// only when its language is chosen. Until it arrives the English source shows.
+const loaders: Record<string, () => Promise<CopyTable>> = {
+  es: () => import("./adminCopy.es").then((m) => m.ADMIN_COPY_ES),
+  zh: () => import("./adminCopy.zh").then((m) => m.ADMIN_COPY_ZH),
+};
+const tables: Record<string, CopyTable | undefined> = {};
+
+/** Fetches a language's admin table. True when it was added by this call. */
+export async function loadAdminCopy(lang: Lang | string): Promise<boolean> {
+  const load = loaders[lang];
+  if (!load || tables[lang]) return false;
+  try {
+    tables[lang] = await load();
+    return true;
+  } catch {
+    return false; // English stays on screen; the next switch tries again.
+  }
+}
 
 export function translateAdminCopy(
   text: string,
@@ -22,17 +43,11 @@ export function translateAdminCopy(
   const leading = text.match(/^\s*/)?.[0] ?? "";
   const trailing = text.match(/\s*$/)?.[0] ?? "";
   const key = text.trim();
-  let out = key;
-  if (lang === "zh") out = ADMIN_COPY_ZH[key] ?? key;
-  else if (lang === "es") out = ADMIN_COPY_ES[key] ?? key;
+  let out = tables[lang]?.[key] ?? key;
   if (vars) {
     for (const [name, value] of Object.entries(vars)) {
       out = out.replace(new RegExp(`\\{${name}\\}`, "g"), String(value));
     }
   }
   return `${leading}${out}${trailing}`;
-}
-
-export function adminCopyTables() {
-  return { es: ADMIN_COPY_ES, zh: ADMIN_COPY_ZH };
 }

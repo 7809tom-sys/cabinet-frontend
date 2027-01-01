@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { loadAdminCopy } from "@/lib/i18n/adminCopy";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -306,7 +307,8 @@ describe("admin literature page: Affiliate library checkbox", () => {
     openSpy.mockRestore();
   });
 
-  it("renders the literature library chrome in Chinese when the site language is Chinese", () => {
+  it("renders the literature library chrome in Chinese when the site language is Chinese", async () => {
+    await loadAdminCopy("zh");
     setAdminRuntimeLang("zh");
     render(<AffiliateLiteratureAdmin />);
     expect(screen.getByText("资料库")).toBeTruthy();
