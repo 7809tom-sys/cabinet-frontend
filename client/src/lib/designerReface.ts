@@ -2,6 +2,7 @@
 import type { FlipLayoutItemDraft } from "@/components/flip/flipLayoutDraft";
 import { WALL_LABELS, cabinetWall, elevationBox, isApplianceCode, isFillerItem, isPanelItem, wallRunOffset, wallRunSpan, type PlacedCabinet, type RoomData } from "@/lib/design";
 import { resolveDoorDrawerCounts } from "@/lib/cabinetGraphics";
+import { fillTypicalSizes } from "@/lib/refaceTypicalSizes";
 import { frontBoxes, frontInches, frontNames, setFrontCounts } from "@/lib/refaceFronts";
 
 export type DesignerRefaceWall = { id: number; label: string; items: FlipLayoutItemDraft[] };
@@ -17,20 +18,27 @@ const hasOwnFronts = (item: PlacedCabinet) => Boolean(item.refaceFronts) && item
 
 export const storeRefaceFronts = (item: PlacedCabinet, fronts: FlipLayoutItemDraft["fronts"]): PlacedCabinet => ({ ...item, refaceFronts: fronts, refaceFrontsFor: cabinetKey(item) });
 
-/** Gives every cabinet its door and drawer spaces, so they save with the design. */
+/** Gives every cabinet its door and drawer spaces, with typical sizes in the blank ones, so they save with the design. */
 export function withRefaceFronts(placed: PlacedCabinet[]): PlacedCabinet[] {
-  const missing = (item: PlacedCabinet) => isRefaceCabinet(item) && !hasOwnFronts(item);
-  return placed.some(missing) ? placed.map((item) => (missing(item) ? storeRefaceFronts(item, refaceFrontsFor(item)) : item)) : placed;
+  let changed = false;
+  const next = placed.map((item) => {
+    if (!isRefaceCabinet(item)) return item;
+    const fronts = fillTypicalSizes(item, refaceFrontsFor(item));
+    if (hasOwnFronts(item) && fronts === item.refaceFronts) return item;
+    changed = true;
+    return storeRefaceFronts(item, fronts);
+  });
+  return changed ? next : placed;
 }
 
-/** Fronts already measured, or one blank space for each door and drawer the cabinet has. */
+/** Fronts already on the sheet, or a typical size (never confirmed) for each door and drawer the cabinet has. */
 export function refaceFrontsFor(item: PlacedCabinet): FlipLayoutItemDraft["fronts"] {
   if (item.refaceFronts && hasOwnFronts(item)) return item.refaceFronts;
   // The same counts the Designer draws, so the picture and the list always agree.
   const { doors, drawers } = resolveDoorDrawerCounts(item);
   // A sink base has a false drawer front. It opens nothing, but it is refaced like the rest.
   const falseFront = drawers === 0 && doors > 0 && /^(?:SB|CSB)\d/i.test(item.masterCode ?? "") && !/farm|apron/i.test(item.description ?? "");
-  return setFrontCounts([], falseFront ? 1 : drawers, doors);
+  return fillTypicalSizes(item, setFrontCounts([], falseFront ? 1 : drawers, doors));
 }
 
 export function buildDesignerRefaceWalls(placed: readonly PlacedCabinet[], room: RoomData): DesignerRefaceWall[] {
@@ -87,12 +95,15 @@ const boxesOf = (item: PlacedCabinet, fronts: Fronts) => frontBoxes(
 export function applyRefaceFronts(placed: PlacedCabinet[], uid: string, fronts: Fronts): PlacedCabinet[] {
   const source = placed.find((item) => item.uid === uid);
   if (!source) return placed;
-  const before = new Map(refaceFrontsFor(source).map((front) => [front.uid, front]));
+  const earlier = refaceFrontsFor(source);
+  const before = new Map(earlier.map((front) => [front.uid, front]));
+  const recounted = fronts.length !== earlier.length || fronts.some((front) => !before.has(front.uid));
   const justConfirmed = fronts.filter((front) => {
     const old = before.get(front.uid);
     return confirmed(front) && !(confirmed(old) && old!.widthText === front.widthText && old!.heightText === front.heightText);
   });
-  let own = fronts;
+  // Only a new door or drawer count refills: a box the customer just emptied stays empty while they type.
+  let own = recounted ? fillTypicalSizes(source, fronts, earlier) : fronts;
   const boxes = boxesOf(source, fronts);
   for (const done of justConfirmed) {
     const from = boxes[fronts.indexOf(done)]!;

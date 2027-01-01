@@ -68,7 +68,7 @@ export function FlipDoubleCheckList({
         <CardTitle className="font-serif text-lg">{boxesKnown ? "Doors and drawers" : "Please double-check this list"}</CardTitle>
         <p className="text-sm text-muted-foreground">
           {boxesKnown
-            ? "Tap a door or drawer in the drawing and type its size. It turns green when it is done."
+            ? "Typical sizes are filled in. Measure each piece, then click Correct or type the right size. It stays red until you confirm it."
             : "Point at a line to see which cabinet it is. Click Correct, or type the right size. It turns green when it is confirmed."}
           {showFronts && !boxesKnown ? " For refacing, every door and drawer needs its own size. Measure the piece itself, edge to edge." : ""}
         </p>
@@ -281,6 +281,7 @@ function FrontLine({ id, code, name, front, cabinet, disabled, lit, onPoint, onP
 }) {
   const [typed, setTyped] = useState(false);
   const problem = frontProblem(front, cabinet);
+  const filled = Boolean(front.filledWidth || front.filledHeight) && front.widthText === (front.filledWidth ?? front.widthText) && front.heightText === (front.filledHeight ?? front.heightText);
   const confirm = () => {
     if (problem) return;
     setTyped(false);
@@ -301,17 +302,17 @@ function FrontLine({ id, code, name, front, cabinet, disabled, lit, onPoint, onP
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-28 flex-1 font-medium">{code}. {name}</span>
         <label className="flex items-center gap-1">W
-          <Input id={id} className="h-8 w-20 bg-white" value={front.widthText} disabled={disabled} aria-label={`Width of ${code}, ${name}, in inches`} onChange={(event) => type({ widthText: event.target.value })} onKeyDown={enter} />
+          <Input id={id} className="h-8 w-20 bg-white" value={front.widthText} onFocus={(event) => event.target.select()} disabled={disabled} aria-label={`Width of ${code}, ${name}, in inches`} onChange={(event) => type({ widthText: event.target.value })} onKeyDown={enter} />
         </label>
         <label className="flex items-center gap-1">H
-          <Input className="h-8 w-20 bg-white" value={front.heightText} disabled={disabled} aria-label={`Height of ${code}, ${name}, in inches`} onChange={(event) => type({ heightText: event.target.value })} onKeyDown={enter} />
+          <Input className="h-8 w-20 bg-white" value={front.heightText} onFocus={(event) => event.target.select()} disabled={disabled} aria-label={`Height of ${code}, ${name}, in inches`} onChange={(event) => type({ heightText: event.target.value })} onKeyDown={enter} />
         </label>
         {front.tapeConfirmed
           ? <span className="w-20 text-center font-semibold text-green-700">Confirmed</span>
           : <Button type="button" size="sm" className="w-20" disabled={disabled || problem != null} onClick={confirm}>Correct</Button>}
       </div>
       {!front.tapeConfirmed && (typed || problem == null) && (
-        <p className="mt-1 text-xs text-red-800">{problem ?? `Is ${show(front.widthText)} wide by ${show(front.heightText)} high correct?`}</p>
+        <p className="mt-1 text-xs text-red-800">{problem ?? `${filled ? "Filled in for you, so measure to be sure. " : ""}Is ${show(front.widthText)} wide by ${show(front.heightText)} high correct?`}</p>
       )}
     </div>
   );

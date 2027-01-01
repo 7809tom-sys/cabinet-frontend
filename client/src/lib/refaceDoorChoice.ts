@@ -61,3 +61,17 @@ export function readRefaceDoorChoice(value: unknown): RefaceDoorChoice {
     materialId: typeof raw.materialId === "string" ? raw.materialId : null,
   };
 }
+
+const storageKey = (saveKey: string) => `cd_reface_door_v1:${saveKey}`;
+export function loadRefaceDoorChoice(saveKey: string): RefaceDoorChoice {
+  try {
+    return readRefaceDoorChoice(JSON.parse(localStorage.getItem(storageKey(saveKey)) ?? "null"));
+  } catch {
+    return NO_REFACE_DOOR;
+  }
+}
+export function saveRefaceDoorChoice(saveKey: string, choice: RefaceDoorChoice): void {
+  try {
+    localStorage.setItem(storageKey(saveKey), JSON.stringify(choice));
+  } catch { /* storage full or blocked: the pick still works in this window */ }
+}

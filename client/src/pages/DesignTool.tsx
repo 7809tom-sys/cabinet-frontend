@@ -23835,6 +23835,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           <DesignerRefaceDialog
             open={refaceOpen}
             onOpenChange={setRefaceOpen}
+            saveKey={String(activeSavedDesignId ?? loadDesignId ?? draftKey)}
             placed={placed}
             room={room}
             onFrontsChange={(uid, fronts) => setPlaced((current) => applyRefaceFronts(current, uid, fronts), { exact: true })}

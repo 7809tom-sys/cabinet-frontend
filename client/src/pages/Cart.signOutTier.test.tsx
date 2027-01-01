@@ -6,8 +6,9 @@ import { CartProvider, cartStorageKeys, type CartItem } from "@/contexts/CartCon
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { OWNER_STORE_SCOPE } from "@/lib/affiliateContext";
 
+const auth = vi.hoisted(() => ({ user: null as null | { role: string; pricingTier: string } }));
 vi.mock("@/lib/cartReminderSync", () => ({ useCartReminderSync: () => {} }));
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: null, loading: false }) }));
+vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: auth.user, loading: false }) }));
 vi.mock("@/hooks/useSeo", () => ({ useSeo: () => {} }));
 vi.mock("@/components/shipping/ShippingQuoteBox", () => ({
   ShippingQuoteBox: () => null,
@@ -43,6 +44,7 @@ const leftoverWholesale: CartItem = {
 };
 
 afterEach(() => {
+  auth.user = null;
   cleanup();
   localStorage.clear();
   sessionStorage.clear();
@@ -59,5 +61,20 @@ describe("Cart after a signed-in trade session ends", () => {
     expect(screen.getAllByText("$361.61").length).toBeGreaterThan(0);
     expect(screen.queryByText("$286.09")).toBeNull();
     expect(screen.getByTestId("cart-guest-session-notice").textContent).toContain("Sign in");
+  });
+});
+
+describe("Cart pricing label", () => {
+  it.each([
+    [null, "Homeowner pricing", "$361.61"],
+    [{ role: "contractor", pricingTier: "contractor" }, "Contractor pricing", "$295.24"],
+  ])("names the price shown to %o", (user, label, price) => {
+    auth.user = user;
+    localStorage.setItem(cartStorageKeys(OWNER_STORE_SCOPE).storage, JSON.stringify([{ ...leftoverWholesale, tier: "homeowner", priceLocked: false }]));
+    render(<LanguageProvider><CartProvider><Cart /></CartProvider></LanguageProvider>);
+
+    expect(screen.getByTestId("cart-pricing-label").textContent).toBe(label);
+    expect(screen.getByTestId("cart-line-pricing-label").textContent).toBe(label);
+    expect(screen.getAllByText(price).length).toBeGreaterThan(0);
   });
 });
