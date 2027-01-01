@@ -260,6 +260,8 @@ export function SurfacesPickerDialog({
   countertopPriceLines = [],
   backsplashHeightMode = "standard",
   onBacksplashHeightModeChange,
+  backsplashExtentMode = "uppers",
+  onBacksplashExtentModeChange,
   countertopBacksplashHeightIn = 0,
   onCountertopBacksplashHeightChange,
   activeThreeDBacksplashId = null,
@@ -299,6 +301,9 @@ export function SurfacesPickerDialog({
   }>;
   backsplashHeightMode?: "standard" | "full-height";
   onBacksplashHeightModeChange?: (mode: "standard" | "full-height") => void;
+  /** How far the tile runs along each wall: stop at the upper cabinets (default) or run to the end of the base cabinets. */
+  backsplashExtentMode?: "uppers" | "bases";
+  onBacksplashExtentModeChange?: (mode: "uppers" | "bases") => void;
   countertopBacksplashHeightIn?: 0 | 2.5 | 3;
   onCountertopBacksplashHeightChange?: (height: 0 | 2.5 | 3) => void;
   /** The one selected tile/mosaic product currently dressing 3D wall segments. */
@@ -879,6 +884,15 @@ export function SurfacesPickerDialog({
                       <Button type="button" size="sm" variant={backsplashHeightMode === "full-height" ? "default" : "outline"} className="h-7 px-2 text-[11px]" onClick={() => onBacksplashHeightModeChange?.("full-height")}>Full height to ceiling</Button>
                     </div>
                   </div>
+                  {onBacksplashExtentModeChange && (isBathroom || backsplashEnabled) && (
+                    <div data-testid="backsplash-extent-control">
+                      <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[#60491b]">Backsplash runs to:</div>
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Backsplash runs to">
+                        <Button type="button" size="sm" variant={backsplashExtentMode === "uppers" ? "default" : "outline"} aria-pressed={backsplashExtentMode === "uppers"} data-testid="backsplash-extent-uppers" className="h-7 px-2 text-[11px]" onClick={() => onBacksplashExtentModeChange("uppers")}>Upper cabinets</Button>
+                        <Button type="button" size="sm" variant={backsplashExtentMode === "bases" ? "default" : "outline"} aria-pressed={backsplashExtentMode === "bases"} data-testid="backsplash-extent-bases" className="h-7 px-2 text-[11px]" onClick={() => onBacksplashExtentModeChange("bases")}>End of base cabinets</Button>
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-[#60491b]">Countertop rear upstand</div>
                     <div className="flex flex-wrap gap-1.5">

@@ -2248,6 +2248,8 @@ interface Props {
   savedPlanFingerprintPayload?: string | null;
   /** Standard stops at the upper cabinet; full-height continues to the ceiling on the same supported run. */
   backsplashHeightMode?: BacksplashHeightMode;
+  /** "uppers" (default) stops the tile at the upper cabinets; "bases" runs it to the end of the base cabinets. */
+  backsplashExtentMode?: BacksplashExtentMode;
   /** Optional physical countertop rear upstand; wall tile begins above this strip. */
   countertopBacksplashHeightIn?: 0 | 2.5 | 3;
   /** Exact selected 2D countertop fill used when no presentation-only override exists. */
@@ -14253,11 +14255,18 @@ export type ThreeDBacksplashSegment = {
 };
 
 export type BacksplashHeightMode = "standard" | "full-height";
+/**
+ * How far the backsplash runs along each wall. "uppers" (the default) stops at the outer ends of the
+ * upper cabinets and windows; "bases" runs over the whole counter run to the end of the base cabinets.
+ */
+export type BacksplashExtentMode = "uppers" | "bases";
+/** A missing or unknown saved value is the default: stop at the upper cabinets. */
+export function normalizeBacksplashExtentMode(value: unknown): BacksplashExtentMode {
+  return value === "bases" ? "bases" : "uppers";
+}
 export const THREE_D_BACKSPLASH_TILE_SIZE_IN = 12;
-/** A bare wall strip no wider than this beside a tiled run, a tall unit or an inside corner is tiled so the field reads as one. */
+/** A gap no wider than this between two tiled counter runs is tiled so the field reads as one (never out to a wall end or a tall unit). */
 export const THREE_D_BACKSPLASH_BRIDGE_GAP_IN = 12;
-/** A drawn wall no longer than this that has any counter or upper against it is tiled end to end (short 45-degree returns). */
-export const THREE_D_BACKSPLASH_SHORT_WALL_IN = 36;
 /** Planes sit this far off the wall face. A shared corner insets each run by the same amount so the two tiles meet without overlap. */
 export const THREE_D_BACKSPLASH_FACE_INSET_IN = 0.07;
 /**
@@ -14521,57 +14530,125 @@ export function threeDBacksplashWallIds(room: RoomData): string[] {
 }
 
 /**
- * Along-wall tile coverage: counter-level bases, fillers, panels, and
- * under-counter appliances, plus every wall cabinet on that same wall.
+ * Along-wall tile coverage (Tom's approved spec, Dec 29 2026):
+ * - Tile sits only over the counter run: counter-level bases, fillers, base
+ *   panels, dishwashers and ranges (plus inside-corner wraps). Never bare wall.
+ * - On a wall with uppers, the run stops at the outer ends of the uppers (wall
+ *   cabinets) and of any window over the counter, even where the bases
+ *   continue past them.
+ * - A wall with bases but no uppers follows the base run.
+ * - With extent "bases" (the customer's "Run to end of base cabinets" choice) the upper and window end
+ *   points are skipped: the tile covers the whole counter run out to the end of the base cabinets, never
+ *   onto bare wall past the last base. Window, fridge and tall cutouts are applied by the segment cutter.
+ * - Inside-corner wraps stay continuous, and only a short gap between two tiled
+ *   runs is bridged: never out to a wall end, a refrigerator or a tall unit.
  */
 export function threeDBacksplashCoverageIntervals(
   placed: readonly PlacedCabinet[],
   room: RoomData,
   side: string,
   openings: readonly WallOpening[] = [],
+  extent: BacksplashExtentMode = "uppers",
 ): Array<{ start: number; end: number }> {
   const wallItems = placed.filter((cabinet) => !cabinet.islandFace && cabinetWall(cabinet, room) === side);
   const supportIntervals = mergeThreeDIntervals(placed.flatMap((cabinet) =>
     cabinet.islandFace ? [] : threeDBacksplashSupportSpans(cabinet, side, room),
   ));
-  const wallCabinetIntervals = mergeThreeDIntervals(wallItems
-    .filter((cabinet) => cabinet.placement === "wall")
-    .map((cabinet) => threeDWallRunSpan(cabinet, side, room)));
-  const counterRuns = mergeThreeDIntervals([...supportIntervals, ...wallCabinetIntervals]);
-  if (counterRuns.length === 0) return counterRuns;
+  if (supportIntervals.length === 0) return supportIntervals;
   const bridgeIn = THREE_D_BACKSPLASH_BRIDGE_GAP_IN;
-  // A window over or beside the counter run keeps its strip of tile between counter and sill, across the
-  // whole opening: the window cut later removes only the glass area, never the span below the sill.
-  const windowSpans = openings
-    .filter((opening) => opening.side === side && opening.sill > 0.5)
-    .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }))
-    .filter((span) => counterRuns.some((run) => span.start <= run.end + bridgeIn && span.end >= run.start - bridgeIn));
-  const merged = mergeThreeDIntervals([...counterRuns, ...windowSpans]);
-  // Real tile is one continuous field: a short bare strip beside a refrigerator, tall unit or inside corner,
-  // or between two tiled runs, is tiled too, on drawn and 45-degree walls the same as on the four sides.
-  // Larger openings stay open.
-  const wallLen = wallLength(side, room);
-  if (!threeDBacksplashSideIsCardinal(side) && wallLen > 0 && wallLen <= THREE_D_BACKSPLASH_SHORT_WALL_IN) {
-    // A short drawn return (typically a 45-degree wall beside the range wall) with any counter or upper on it
-    // is tiled end to end; fridges, tall units and openings still cut their own area afterwards.
-    return [{ start: 0, end: wallLen }];
+  // Upper end points: the wall cabinets (uppers) on this wall.
+  const upperSpans = wallItems
+    .filter((cabinet) => cabinet.placement === "wall")
+    .map((cabinet) => threeDWallRunSpan(cabinet, side, room));
+  let covered = supportIntervals;
+  if (upperSpans.length > 0 && normalizeBacksplashExtentMode(extent) === "uppers") {
+    // A window over the counter run is an end point just like an upper.
+    const windowSpans = openings
+      .filter((opening) => opening.side === side && opening.sill > 0.5)
+      .map((opening) => ({ start: opening.offset, end: opening.offset + opening.width }))
+      .filter((span) => supportIntervals.some((run) => span.start < run.end - 0.001 && span.end > run.start + 0.001));
+    // An inside-corner wrap (a corner cabinet, or a neighbour's corner leg) keeps the field continuous
+    // around the corner even when no upper hangs right above it.
+    const cornerSpans = placed.flatMap((cabinet) => {
+      if (cabinet.islandFace || !threeDSupportsBacksplash(cabinet, room)) return [];
+      const kind = placedCornerGeometryKind(cabinet);
+      const isCorner = kind === "l-shape" || kind === "diagonal" || kind === "corner-drawer" || kind === "blind-corner";
+      if (!isCorner && cabinetWall(cabinet, room) === side) return [];
+      return threeDBacksplashSupportSpans(cabinet, side, room);
+    });
+    const anchors = [...upperSpans, ...windowSpans, ...cornerSpans];
+    const limitStart = Math.min(...anchors.map((span) => span.start));
+    const limitEnd = Math.max(...anchors.map((span) => span.end));
+    covered = mergeThreeDIntervals(supportIntervals.map((run) => ({
+      start: Math.max(run.start, limitStart),
+      end: Math.min(run.end, limitEnd),
+    })));
   }
+  // One continuous field: a short gap between two tiled runs is bridged, unless a refrigerator or tall unit
+  // stands in it. Nothing is ever extended out to a wall end or onto bare wall beside a tall unit.
   const tallStops = wallItems
     .filter((cabinet) => cabinet.placement === "tall" || isRefrigerator(cabinet))
     .map((cabinet) => threeDWallRunSpan(cabinet, side, room));
-  const bridged = merged.map((interval) => ({ ...interval }));
-  for (let index = 0; index < bridged.length; index += 1) {
-    const current = bridged[index]!;
-    const previousEnd = index > 0 ? bridged[index - 1]!.end : 0;
-    const nextStart = index < bridged.length - 1 ? bridged[index + 1]!.start : wallLen;
-    const before = tallStops.filter((stop) => stop.end <= current.start + 0.01).map((stop) => stop.end);
-    const after = tallStops.filter((stop) => stop.start >= current.end - 0.01).map((stop) => stop.start);
-    const leftStop = Math.max(previousEnd, ...before, 0);
-    const rightStop = Math.min(nextStart, ...after, wallLen > 0 ? wallLen : nextStart);
-    if (current.start - leftStop > 0.001 && current.start - leftStop <= bridgeIn) current.start = leftStop;
-    if (rightStop - current.end > 0.001 && rightStop - current.end <= bridgeIn) current.end = rightStop;
+  const bridged: Array<{ start: number; end: number }> = [];
+  for (const interval of covered) {
+    const previous = bridged[bridged.length - 1];
+    const gap = previous ? interval.start - previous.end : Infinity;
+    const blocked = previous
+      ? tallStops.some((stop) => stop.end > previous.end + 0.001 && stop.start < interval.start - 0.001)
+      : true;
+    if (previous && gap <= bridgeIn && !blocked) previous.end = Math.max(previous.end, interval.end);
+    else bridged.push({ ...interval });
   }
-  return mergeThreeDIntervals(bridged);
+  return bridged;
+}
+
+/**
+ * Along-wall spans of the tiled counter run where the tile rises above the standard top line
+ * (Tom, Jan 1, 2027): 100% of the wall above the counter is tiled up to the bottom of whatever hangs
+ * directly above it, such as a short upper hung high over the sink base (SB36) or an over-the-range
+ * microwave. Only where something hangs overhead: an open span keeps the standard height. Window spans
+ * keep the sill logic (never tiled over a window) and hood spans keep the hood column rule.
+ */
+export function threeDBacksplashRaisedSpans(
+  placed: readonly PlacedCabinet[],
+  room: RoomData,
+  side: string,
+  runs: readonly { start: number; end: number }[],
+  openings: readonly WallOpening[],
+  standardTop: number,
+): Array<{ start: number; end: number; top: number }> {
+  const ceilingTop = room.ceilingHeight ?? 96;
+  const onWall = placed.filter((cabinet) => !cabinet.islandFace && cabinetWall(cabinet, room) === side);
+  const overhead = onWall.flatMap((cabinet) => {
+    if (isRangeHoodPlacement(cabinet)) return [];
+    const box = elevationBox(cabinet, room);
+    const raisedAppliance = cabinet.placement === "appliance" && box.bottom > COUNTERTOP_TOP;
+    if (cabinet.placement !== "wall" && !raisedAppliance) return [];
+    return [{ ...threeDWallRunSpan(cabinet, side, room), bottom: box.bottom }];
+  });
+  if (overhead.length === 0 || runs.length === 0) return [];
+  const blocked = [
+    ...onWall.filter((cabinet) => isRangeHoodPlacement(cabinet)).map((cabinet) => threeDWallRunSpan(cabinet, side, room)),
+    ...openings.filter((opening) => opening.side === side).map((opening) => ({ start: opening.offset, end: opening.offset + opening.width })),
+  ];
+  const points = Array.from(new Set([...runs, ...overhead, ...blocked].flatMap((span) => [span.start, span.end]))).sort((a, b) => a - b);
+  const raised: Array<{ start: number; end: number; top: number }> = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    if (end - start <= 0.001) continue;
+    const mid = (start + end) / 2;
+    const inside = (span: { start: number; end: number }) => span.start <= mid && span.end >= mid;
+    if (!runs.some(inside) || blocked.some(inside)) continue;
+    const above = overhead.filter(inside);
+    if (above.length === 0) continue;
+    const top = Math.min(ceilingTop, ...above.map((item) => item.bottom));
+    if (top <= standardTop + 0.001) continue;
+    const previous = raised[raised.length - 1];
+    if (previous && Math.abs(previous.end - start) <= 0.001 && Math.abs(previous.top - top) <= 0.001) previous.end = end;
+    else raised.push({ start, end, top });
+  }
+  return raised;
 }
 
 export function threeDBacksplashSegments(
@@ -14580,6 +14657,7 @@ export function threeDBacksplashSegments(
 		room: RoomData,
 		heightMode: BacksplashHeightMode = "standard",
 		countertopUpstandIn = 0,
+		extentMode: BacksplashExtentMode = "uppers",
 ) {
   const sides = threeDBacksplashWallIds(room);
   const countertopTop = COUNTERTOP_TOP;
@@ -14589,7 +14667,7 @@ export function threeDBacksplashSegments(
   const segments: ThreeDBacksplashSegment[] = [];
   for (const side of sides) {
     const wallItems = placed.filter((cabinet) => !cabinet.islandFace && cabinetWall(cabinet, room) === side);
-    const supportIntervals = threeDBacksplashCoverageIntervals(placed, room, side, openings);
+    const supportIntervals = threeDBacksplashCoverageIntervals(placed, room, side, openings, extentMode);
 		const rangeIntervals = mergeThreeDIntervals(wallItems.flatMap((cabinet) => {
 			if (cabinet.islandFace || cabinetWall(cabinet, room) !== side || cabinet.placement !== "appliance") return [];
 			return isRangeOrOven(cabinet.masterCode, cabinet.description) ? [threeDWallRunSpan(cabinet, side, room)] : [];
@@ -14655,6 +14733,15 @@ export function threeDBacksplashSegments(
           sourceSegments.push(...subtractThreeDBacksplashRect({ ...range, bottom: standardTop, top: overhangTop }, column));
         }
       }
+      // Tom (Jan 1, 2027): the wall above the counter run is tiled all the way up to the bottom of whatever
+      // hangs directly above it: a short upper hung high over the sink base, the over-the-range microwave, etc.
+      // Nothing is doubled where a hood column or range overhang strip already covers that wall.
+      const raisedAlready = sourceSegments.filter((segment) => segment.bottom >= standardTop - 0.001);
+      for (const raised of threeDBacksplashRaisedSpans(placed, room, side, supportIntervals, openings, standardTop)) {
+        let pieces: Array<Omit<ThreeDBacksplashSegment, "side">> = [{ start: raised.start, end: raised.end, bottom: standardTop, top: raised.top }];
+        for (const existing of raisedAlready) pieces = pieces.flatMap((piece) => subtractThreeDBacksplashRect(piece, existing));
+        sourceSegments.push(...pieces);
+      }
     }
     for (const source of sourceSegments) {
       let visible: Array<Omit<ThreeDBacksplashSegment, "side">> = [source];
@@ -14677,8 +14764,9 @@ export function threeDRenderedBacksplashSegments(
   room: RoomData,
   heightMode: BacksplashHeightMode = "standard",
   countertopUpstandIn = 0,
+  extentMode: BacksplashExtentMode = "uppers",
 ) {
-  return threeDBacksplashSegments(threeDRenderPlacements(placed, room, openings), openings, room, heightMode, countertopUpstandIn);
+  return threeDBacksplashSegments(threeDRenderPlacements(placed, room, openings), openings, room, heightMode, countertopUpstandIn, extentMode);
 }
 
 /** Installed backsplash square feet, rounded to 0.1, from the rendered segments. */
@@ -14696,10 +14784,11 @@ export function threeDCountertopUpstandSegments(
   openings: WallOpening[],
   room: RoomData,
   upstandIn: 0 | 2.5 | 3,
+  extentMode: BacksplashExtentMode = "uppers",
 ) {
   if (upstandIn !== 2.5 && upstandIn !== 3) return [];
   const upstandTop = COUNTERTOP_TOP + upstandIn;
-	return threeDBacksplashSegments(placed, openings, room, "standard", 0)
+	return threeDBacksplashSegments(placed, openings, room, "standard", 0, extentMode)
     .map((segment) => ({ ...segment, top: Math.min(segment.top, upstandTop) }))
     .filter((segment) => segment.top - segment.bottom > 0.001);
 }
@@ -16647,7 +16736,7 @@ function reopenThreeDAfterReload() {
   window.history.replaceState(window.history.state, "", url);
 }
 
-export function InteractiveRoom3D({ scene, showElectricalPlan = false, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, selectedCabinetDockHost = null, showSelectedCabinetTelemetry = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
+export function InteractiveRoom3D({ scene, showElectricalPlan = false, placed = NO_ITEMS, crown = false, toeKick = false, roomOverride, openings = NO_ITEMS, sinks = NO_ITEMS, bottomGridSurfaceNames = NO_BOTTOM_GRID_NAMES, potFillers = NO_ITEMS, island = null, islandFocusRequest = null, furniture = NO_ITEMS, selectedFurnitureUid = null, onSelectFurniture, onRemoveFurniture, onRotateFurniture, ponyWalls = NO_ITEMS, orderSummary, orderLines = NO_ITEMS, initialPresentation, catalogFinishOverride, renderExposure = null, colorDeltaEMax = null, doorRenderHex = null, cabinetFinishPreviewOptions = NO_ITEMS, doorStyleChoices = NO_ITEMS, selectedDoorStyleId = null, onDoorStyleChange, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDoorSampleUrl, catalogDrawerSampleUrl, catalogFaceSourceKind, catalogRoomSceneUrl, catalogDoorProfile, windowSceneKind = DEFAULT_WINDOW_SCENE_KIND, windowFrameStyle = "white", hardwareStyleId = "none", hardwareAccent, hardwareFinish, hardwarePullLengthIn = null, catalogFinishName, catalogFinishProductId, catalogIslandCabinetName, catalogIslandCabinetColor, catalogIslandCabinetProductId, catalogIslandDoorSampleUrl, catalogCountertopName, catalogCountertopProductId, catalogCountertopReferenceUrl, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopReferenceUrl, catalogFlooringName, catalogFlooringProductId, catalogFlooringReferenceUrl, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashReferenceUrl, catalogHardwareReferenceUrl, catalogHardwareName, savedDesignId, savedDesignRevision, canAffiliateGeminiImageTest = false, isCurrentPlanSaved = false, savedPlanFingerprintPayload = null, backsplashHeightMode = "standard", backsplashExtentMode = "uppers", countertopBacksplashHeightIn = 0, catalogCountertopColor, catalogIslandCountertopColor, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize = null, catalogIslandCountertopSize = null, catalogFlooringImageUrl, catalogFlooringCardImageUrl = null, flooringRotationDeg = 0, onFlooringRotationChange, mosaicFloorPattern = null, onMosaicFloorPatternChange, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl = null, catalogBacksplashMaterialImageUrl = null, catalogFlooringMaterialImageUrl = null, catalogBacksplashSize = null, catalogBacksplashCategory = null, catalogBacksplashSubCategory = null, shareContext, catalogItems = NO_ITEMS, catalogDragItem = null, catalogDropWall, onAddCatalogItem, onAddRangeHood, onSaveToAccount, onSyncCart, onPresentationChange, onRoomWallHeightChange, onRoomWallHeightsChange, onMoveCabinet, onMoveCabinetTo, selectedCabinetUid, attributesTargetUid = null, missingPriceUids, onSelectCabinet, onOpenCabinetEditor, onSelectOpening, onOpenWindowEditor, onOpenDoorEditor, onOpenBacksplashEditor, onSelectBacksplash, onOpenFlooringEditor, onSelectFlooring, onOpenSinkEditor, onSelectSink, onOpenFaucetEditor, onSelectFaucet, fixtureAttributes = null, onOpenFixtureAttributes, onRequestFiller, onSnapGlassCabinetToFront, onRotateCabinet, onRemoveCabinet, showWallLayer, onToggleWallLayer, temporaryPreviewMessage, onClearTemporaryPreview, temporaryPreviewCounter, temporaryPreviewTransitionKey, fillerInsertionTransition, colorTrace = null, cabinetConfigHref, embedded = false, selectedCabinetDockHost = null, showSelectedCabinetTelemetry = false, cutawayRoomWalls = true, hybridPlanUnderlay = false, immersive = false, onToggleImmersive, floatingQuickActions, floatingAutoDesignAction, floatingChecklistAction, className, onGeometryRendered, onGraphicsPausedChange, onWebglBlocked }: Props) {
   const previewRootRef = useRef<HTMLElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -17489,10 +17578,10 @@ export function InteractiveRoom3D({ scene, showElectricalPlan = false, placed = 
 	      ceilingHeight: wallHeightIn,
 	    } as RoomData);
 	    const backsplashSegments = backsplashTexture && renderExistingDesign
-	      ? threeDBacksplashSegments(renderedPlaced, openings, backsplashRoom, backsplashHeightMode, countertopBacksplashHeightIn)
+	      ? threeDBacksplashSegments(renderedPlaced, openings, backsplashRoom, backsplashHeightMode, countertopBacksplashHeightIn, backsplashExtentMode)
 	      : [];
 	    const countertopUpstandSegments = renderExistingDesign
-	      ? threeDCountertopUpstandSegments(renderedPlaced, openings, backsplashRoom, countertopBacksplashHeightIn)
+	      ? threeDCountertopUpstandSegments(renderedPlaced, openings, backsplashRoom, countertopBacksplashHeightIn, backsplashExtentMode)
 	      : [];
     // Measured room vertices are absolute inches. Starter-layout templates use
     // normalized points, so keep their conversion separate from the saved-plan
@@ -17730,6 +17819,7 @@ export function InteractiveRoom3D({ scene, showElectricalPlan = false, placed = 
 	      backsplashImageUrl: catalogBacksplashImageUrl ?? null,
 	      backsplashRenderedOnMeasuredSurfaces: backsplashSegments.length,
 	      backsplashHeightMode,
+	      backsplashExtentMode,
 	      countertopBacksplashHeightIn,
 	      countertopUpstandRenderedOnSupportedSurfaces: countertopUpstandSegments.length,
 	      materialOnlyNoGeometryChange: true,
@@ -17929,7 +18019,7 @@ export function InteractiveRoom3D({ scene, showElectricalPlan = false, placed = 
       if (controlsRef.current === controls) controlsRef.current = null;
       if (catalogRootRef.current === catalogRoot) catalogRootRef.current = null;
     };
-  }, [webglUnavailable, webglContextGeneration, scene, showElectricalPlan, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize, catalogIslandCountertopSize, catalogCountertopReferenceUrl, catalogIslandCountertopReferenceUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
+  }, [webglUnavailable, webglContextGeneration, scene, showElectricalPlan, validSuggestions, placed, crown, toeKick, roomOverride, openings, sinks, potFillers, island, furniture, selectedFurnitureUid, ponyWalls, renderExistingDesign, resetKey, cameraPreset, showRoomContext, showSolidFrontWalls, cutawayRoomWalls, hybridPlanUnderlay, wallHeightIn, wallHeights, resolvedCabinetFinish, studioLights, cabinetPreviewFinishId, cabinetFinishOverrides, cabinetDoorProfiles, cabinetDoorSampleUrls, cabinetDrawerSampleUrls, cabinetFaceSourceKinds, cabinetFaceCrops, catalogFaceCrop, cabinetFrontVisuals, catalogDrawerSampleUrl, catalogFaceSourceKind, countertopFinish, cabinetFinish, catalogDoorSampleUrl, catalogRoomSceneUrl, hardwareStyleId, hardwareAccent, hardwareFinish, hardwarePullLengthIn, catalogCountertopName, catalogCountertopProductId, catalogIslandCountertopName, catalogIslandCountertopProductId, catalogIslandCountertopColor, catalogFlooringName, catalogFlooringProductId, catalogFlooringCategory, catalogFlooringSubCategory, catalogFlooringSize, catalogBacksplashName, catalogBacksplashProductId, catalogBacksplashSize, catalogBacksplashCategory, catalogBacksplashSubCategory, backsplashHeightMode, backsplashExtentMode, countertopBacksplashHeightIn, catalogCountertopImageUrl, catalogIslandCountertopImageUrl, catalogCountertopSize, catalogIslandCountertopSize, catalogCountertopReferenceUrl, catalogIslandCountertopReferenceUrl, catalogFlooringImageUrl, catalogFlooringCardImageUrl, flooringRotationDeg, mosaicFloorPattern, catalogBacksplashImageUrl, catalogBacksplashCardImageUrl, catalogBacksplashMaterialImageUrl, catalogFlooringMaterialImageUrl, bottomGridSurfaceNames]);
 
   // A catalog filler has already passed geometry/collision validation before this
 	  // cue runs. Animate only its visual group, so the final coordinates and the

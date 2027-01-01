@@ -19,7 +19,7 @@ import {
 } from "@/lib/design";
 import { crownTopRuns, formatCrownTop } from "@/lib/crownTopRuns";
 import { blindCornerElevationDoorPct, blindCornerHingeSide, blindCornerPlanDoorSide } from "@/lib/blindCornerFace";
-import { threeDBacksplashCoverageIntervals } from "./InteractiveRoom3D";
+import { threeDBacksplashCoverageIntervals, threeDBacksplashRaisedSpans, type BacksplashExtentMode } from "./InteractiveRoom3D";
 import { MosaicFloorField } from "./MosaicFloorField";
 import {
   type HardwareStyleId,
@@ -77,6 +77,8 @@ interface Props {
   backsplashProductName?: string | null;
   backsplashProductSize?: string | null;
   openings?: WallOpening[];
+  /** Same backsplash extent choice as the 3D view: stop at the uppers (default) or run to the end of the bases. */
+  backsplashExtentMode?: BacksplashExtentMode;
   /** Installed sinks. An apron-front sink opens the counter band across its front. */
   sinks?: readonly { cabinetUid?: string | null; type?: string | null; apronFront?: boolean | null; x: number; y: number; width: number; depth: number }[];
   finish?: FinishColors;
@@ -290,7 +292,7 @@ export function farmhouseSinkElevationGeometry(cabinetWidthIn: number) {
 }
 
 export function ElevationView({
-  room, cabinets, selectedUid, attributesTargetUid = null, onSelect, wall, onSelectWall, countertopMaterialId = null, backsplashMaterialId = null, backsplashImageUrl = null, backsplashProductName = null, backsplashProductSize = null, openings = [], sinks = [],
+  room, cabinets, selectedUid, attributesTargetUid = null, onSelect, wall, onSelectWall, countertopMaterialId = null, backsplashMaterialId = null, backsplashImageUrl = null, backsplashProductName = null, backsplashProductSize = null, backsplashExtentMode = "uppers", openings = [], sinks = [],
   finish = DEFAULT_FINISH_COLORS, crown = false, toeKick = false, batten = false, lightRail = false,
   panelKind = "shaker", mirror = false, hideSwitcher = false,
   hardwareStyleId = null, hardwarePullLengthIn = null, hardwareAccent = "#1a2744",
@@ -1590,8 +1592,10 @@ export function ElevationView({
           // or the full wall-cabinet top line if no wall cab sits above.
           const BACKSPLASH_RANGE_TOP = wallCabinetTopLine(room); // 84" on 8ft ceiling
 
-	          // The same base, appliance, and wall-cabinet union the 3D view tiles.
-	          const runs = threeDBacksplashCoverageIntervals(elevationCabinets, room, side);
+	          // The same coverage the 3D view tiles, with the same windows and extent choice.
+	          const runs = threeDBacksplashCoverageIntervals(elevationCabinets, room, side, openings, backsplashExtentMode);
+          // Same as the 3D view: tile reaches up to the bottom of a short upper (or microwave) hung above the counter.
+          const raisedSpans = threeDBacksplashRaisedSpans(elevationCabinets, room, side, runs, openings, BACKSPLASH_DEFAULT_TOP);
 
           // Identify range positions on this wall for the taller stretch zone.
           const rangeSpans = sorted
@@ -1647,6 +1651,9 @@ export function ElevationView({
             for (const rs of rangeSpans) {
               if (x >= rs.start && x < rs.end) return BACKSPLASH_RANGE_TOP;
             }
+            for (const raised of raisedSpans) {
+              if (x >= raised.start && x < raised.end) return raised.top;
+            }
             return BACKSPLASH_DEFAULT_TOP;
           };
 
@@ -1657,7 +1664,7 @@ export function ElevationView({
             // Split the run into sub-runs by range boundaries so each sub-run
             // has a uniform top height.
             const breakpoints = new Set<number>([runStart, runEnd]);
-            for (const rs of rangeSpans) {
+            for (const rs of [...rangeSpans, ...raisedSpans]) {
               if (rs.start > runStart && rs.start < runEnd) breakpoints.add(rs.start);
               if (rs.end > runStart && rs.end < runEnd) breakpoints.add(rs.end);
             }

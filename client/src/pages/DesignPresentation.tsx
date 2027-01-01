@@ -62,6 +62,8 @@ interface DraftSnapshot {
   countertopMaterialId?: string | null;
   edgeProfileId?: string | null;
   backsplashMaterialId?: string | null;
+  /** Backsplash extent choice; missing means stop at the upper cabinets. */
+  backsplashExtentMode?: "uppers" | "bases";
   flooringMaterialId?: string | null;
   hardwareStyleId?: HardwareStyleId | null;
   catalogHardwareSelection?: { configurationLabel?: string | null } | null;
@@ -313,6 +315,7 @@ export default function DesignPresentation() {
                 lightRail={draft.lightRail}
                 countertopMaterialId={draft.countertopMaterialId}
                 backsplashMaterialId={draft.backsplashMaterialId}
+                backsplashExtentMode={draft.backsplashExtentMode === "bases" ? "bases" : "uppers"}
                 hardwareStyleId={draft.hardwareStyleId}
                 hardwarePullLengthIn={parsePullLengthIn(draft.catalogHardwareSelection?.configurationLabel)}
                 hideSwitcher={true}

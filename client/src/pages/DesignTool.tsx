@@ -474,7 +474,7 @@ import type { WallBuilderDraft } from "@/components/design/WallBuilder";
 import { cabinetStackFor, fillerInsideOpenedGap, planGroupWallMove, toggleGroupMember, type GroupMoveGap } from "@/lib/cabinetGroupMove";
 import { describeFreeSpaceOnWall, planSwapForAdd } from "@/lib/cabinetSwapForAdd";
 import { deletedFillerRecords, dropResurrectedFillers, isSuppressedFiller, isSuppressedSeam, mergeDeletedFillerRecords, suppressedFillerGroupIds, type DeletedFillerRecord } from "@/lib/deletedFillerMemory";
-import { InteractiveRoom3D, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDBacksplashHit, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type ThreeDFixtureHit, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
+import { InteractiveRoom3D, normalizeBacksplashExtentMode, threeDCrownPerimeterSegments, threeDBacksplashTakeoffSqFt, threeDRenderedBacksplashSegments, threeDWallFitGuideText, DEFAULT_WINDOW_SCENE_KIND, withCatalogDoorStyleIdentity, type BacksplashExtentMode, type InteractiveRoomCatalogItem, type InteractiveRoomOrderLine, type InteractiveRoomOrderSummary, type InteractiveRoomScene, type ThreeDBacksplashHit, type ThreeDCabinetMoveDirection, type ThreeDCabinetMoveResult, type ThreeDFixtureHit, type WindowSceneKind, type WindowFrameStyle } from "@/components/design/InteractiveRoom3D";
 import { DesignerErrorBoundary, designerCrashDraftKey, useDesignerCrashFlush, useLastCommitted } from "@/components/design/DesignerErrorBoundary";
 import { crownTakeoffFromExposedSegments } from "@/lib/crownTakeoff";
 import { designWorkspaceViewParam, hasDesignedRoomGeometry, initialDesignWorkspaceView, threeDLeftCatalogDragPayload } from "./designTool3DWorkspace";
@@ -626,6 +626,8 @@ type DesignerHistorySnapshot = {
   /** Wall tile on or off. Removing a backsplash from the 3D view is undoable. */
   backsplashEnabled: boolean;
   backsplashHeightMode: "standard" | "full-height";
+  /** Customer choice: stop the tile at the upper cabinets (default) or run it to the end of the base cabinets. */
+  backsplashExtentMode: BacksplashExtentMode;
 };
 
 // Map the Design Tool's title-case tier onto the shared lowercase pricing tier
@@ -3454,6 +3456,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	  // Declared above the history snapshot so undo can restore a removed backsplash.
 	  const [backsplashEnabled, setBacksplashEnabled] = useState(true);
 	  const [backsplashHeightMode, setBacksplashHeightMode] = useState<"standard" | "full-height">("standard");
+	  // "uppers" (default, Auto Design and older saved designs) or "bases" (customer's run-to-end-of-base choice).
+	  const [backsplashExtentMode, setBacksplashExtentMode] = useState<BacksplashExtentMode>("uppers");
 	  const [selectedBacksplash, setSelectedBacksplash] = useState<ThreeDBacksplashHit | null>(null);
 	  const [backsplashAttrOpen, setBacksplashAttrOpen] = useState(false);
 	  const historySnapshot = useMemo<DesignerHistorySnapshot>(() => ({
@@ -3468,10 +3472,11 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    ponyWalls,
 	    backsplashEnabled,
 	    backsplashHeightMode,
+	    backsplashExtentMode,
 	  // Active-wall selection is retained with a physical mutation, but choosing a
 	  // different wall by itself must not consume an undo step. Turning the
 	  // backsplash off, or changing its height, does.
-	  }), [annotations, backsplashEnabled, backsplashHeightMode, furniture, island, openings, placed, ponyWalls, room, sinks]);
+	  }), [annotations, backsplashEnabled, backsplashExtentMode, backsplashHeightMode, furniture, island, openings, placed, ponyWalls, room, sinks]);
 	  const historySnapshotRef = useRef(historySnapshot);
 	  historySnapshotRef.current = historySnapshot;
 	  const hostedWallDraggingRef = useRef(false);
@@ -3490,6 +3495,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	    setPonyWalls(snapshot.ponyWalls);
 	    setBacksplashEnabled(snapshot.backsplashEnabled !== false);
 	    setBacksplashHeightMode(snapshot.backsplashHeightMode === "full-height" ? "full-height" : "standard");
+	    setBacksplashExtentMode(normalizeBacksplashExtentMode(snapshot.backsplashExtentMode));
 	    setSelectedBacksplash(null);
 	    setBacksplashAttrOpen(false);
 	    setSelectedFlooring(false);
@@ -3756,6 +3762,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     windowFrameStyle,
     backsplashEnabled,
     backsplashHeightMode,
+    backsplashExtentMode,
     countertopBacksplashHeightIn,
     catalogHardwareSelection,
     mosaicFloorPattern: mosaicFloorPatternOrStraight(mosaicFloorPattern),
@@ -3765,7 +3772,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     ...(additionalFlooringRooms.length > 0 ? { additionalFlooringRooms } : {}),
     crystalGlassType,
     crystalGlassInteriorLight,
-  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms, crystalGlassType, crystalGlassInteriorLight]);
+  }), [interactive3dPresentation, windowSceneKind, windowFrameStyle, backsplashEnabled, backsplashHeightMode, backsplashExtentMode, countertopBacksplashHeightIn, catalogHardwareSelection, mosaicFloorPattern, flooringPattern, flooringRotation, countertopSeamMode, additionalFlooringRooms, crystalGlassType, crystalGlassInteriorLight]);
   // Flooring material: shown as a pattern in the bird's-eye plan view.
   const [flooringMaterialId, setFlooringMaterialId] = useState<string | null>(null);
   // Cabinet lock: when true, placed cabinets cannot be moved, deleted, or have
@@ -8258,6 +8265,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
       room,
       backsplashHeightMode,
       countertopBacksplashHeightIn,
+      backsplashExtentMode,
     ));
     // Kitchen footprint only. Opt-in other rooms are added in buildSurfaceCartLines
     // so a larger entered area is not replaced by width × depth.
@@ -8281,7 +8289,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     // Sink and faucet lines are tagged so the cart can offer "I'm buying my own", and a line
     // the shopper already marked that way is rebuilt at $0 so re-adding does not bill it.
     return annotateSinkFaucetLines(buildSurfaceCartLines(selectedPlanSurfaces, DESIGN_TIER_TO_SHARED[tier], areas, placedFixtureQuantityByProduct) as CartItem[], sinks);
-  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, additionalFlooringRooms, sinks, countertopSlabSheet, countertopSeamMode]);
+  }, [selectedPlanSurfaces, tier, placed, openings, room, island, countertop, backsplashHeightMode, backsplashExtentMode, countertopBacksplashHeightIn, placedFixtureQuantityByProduct, flooringPattern, additionalFlooringRooms, sinks, countertopSlabSheet, countertopSeamMode]);
 
   // Final cart lines = cabinets + required source panels + roll-out shelves + priced trim + surfaces &
   // fixtures. Trim/surfaces are folded in here (aggregated by masterCode+styleId)
@@ -9240,6 +9248,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           room,
           backsplashHeightMode,
           countertopBacksplashHeightIn,
+          backsplashExtentMode,
         ))
       : 0;
     return {
@@ -9256,7 +9265,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     };
   }, [
     countertop, placed, island, room, sinks, countertopSlabSheet, countertopSlabPick, countertopSeamMode,
-    openings, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, hwSchedule,
+    openings, backsplashEnabled, backsplashHeightMode, backsplashExtentMode, countertopBacksplashHeightIn, hwSchedule,
   ]);
   const multiUnitAttentionFindings = useMemo(
     () => preSavePlanReview.findings
@@ -17274,7 +17283,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     const room = (savedDesign.roomData ?? null) as RoomData | null;
     const placedCabs = (savedDesign.placedCabinets ?? null) as PlacedCabinet[] | null;
     const savedSurfaces = (savedDesign as { selectedSurfaces?: SelectedSurface[] | null }).selectedSurfaces;
-    const savedPresentation = (savedDesign as { threeDPresentation?: { cabinetFinish?: string; countertopFinish?: string; windowScene?: WindowSceneKind; windowFrameStyle?: WindowFrameStyle; backsplashEnabled?: boolean; backsplashHeightMode?: "standard" | "full-height"; countertopBacksplashHeightIn?: 0 | 2.5 | 3; catalogHardwareSelection?: unknown } | null }).threeDPresentation;
+    const savedPresentation = (savedDesign as { threeDPresentation?: { cabinetFinish?: string; countertopFinish?: string; windowScene?: WindowSceneKind; windowFrameStyle?: WindowFrameStyle; backsplashEnabled?: boolean; backsplashHeightMode?: "standard" | "full-height"; backsplashExtentMode?: unknown; countertopBacksplashHeightIn?: 0 | 2.5 | 3; catalogHardwareSelection?: unknown } | null }).threeDPresentation;
     loadSavedDesign({
       room: room ?? DEFAULT_ROOM,
       placed: Array.isArray(placedCabs) ? placedCabs : [],
@@ -17298,6 +17307,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (savedPresentation?.backsplashHeightMode === "standard" || savedPresentation?.backsplashHeightMode === "full-height") {
       setBacksplashHeightMode(savedPresentation.backsplashHeightMode);
     }
+    // A design saved before the choice existed has no value and stays on "uppers".
+    setBacksplashExtentMode(normalizeBacksplashExtentMode(savedPresentation?.backsplashExtentMode));
     if (typeof savedPresentation?.backsplashEnabled === "boolean") {
       setBacksplashEnabled(savedPresentation.backsplashEnabled);
     } else {
@@ -17427,6 +17438,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     backsplashMaterialId,
     backsplashEnabled,
     backsplashHeightMode,
+    backsplashExtentMode,
     countertopBacksplashHeightIn,
     flooringMaterialId,
     flooringPattern,
@@ -17720,6 +17732,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           if (typeof d.backsplashMaterialId === "string") setBacksplashMaterialId(d.backsplashMaterialId);
           setBacksplashEnabled(typeof d.backsplashEnabled === "boolean" ? d.backsplashEnabled : true);
           if (d.backsplashHeightMode === "standard" || d.backsplashHeightMode === "full-height") setBacksplashHeightMode(d.backsplashHeightMode);
+          setBacksplashExtentMode(normalizeBacksplashExtentMode(d.backsplashExtentMode));
           if (d.countertopBacksplashHeightIn === 2.5 || d.countertopBacksplashHeightIn === 3) setCountertopBacksplashHeightIn(d.countertopBacksplashHeightIn);
           if (typeof d.flooringMaterialId === "string") setFlooringMaterialId(d.flooringMaterialId);
           if (isFlooringLayoutPattern(d.flooringPattern)) setFlooringPattern(d.flooringPattern);
@@ -17969,7 +17982,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     if (!draftRestoredRef.current) return;
     const t = setTimeout(writeDraft, 400);
     return () => clearTimeout(t);
-  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, crystalGlassType, crystalGlassInteriorLight, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
+  }, [room, placed, openings, island, styleId, tier, crown, toeKick, batten, lightRail, valance, trimQtyOverride, countertop, countertopMaterialId, edgeProfileId, backsplashMaterialId, backsplashEnabled, backsplashHeightMode, backsplashExtentMode, countertopBacksplashHeightIn, flooringMaterialId, flooringPattern, flooringRotation, mosaicFloorPattern, countertopSeamMode, additionalFlooringRooms, selectedSurfaces, cabinetsLocked, sinks, potFillers, roomType, activeWall, layoutLocked, lockedWalls, lockedDistributorId, mixedWarehouseOverride, hardwareStyleId, crystalGlassType, crystalGlassInteriorLight, catalogHardwareSelection, wallCabHeight, annotations, writeDraft]);
 
   // Immediate save when the tab is hidden/backgrounded or about to unload —
   // this is what catches an incoming phone call or an OS tab eviction.
@@ -18724,6 +18737,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
     setMixedWarehouseOverride(false);
     setWallCabHeight(30);
     setBacksplashHeightMode("standard");
+    setBacksplashExtentMode("uppers");
     setCountertopBacksplashHeightIn(0);
 
     if (typeof window !== "undefined") {
@@ -19358,6 +19372,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	      isCurrentPlanSaved={isCurrentPlanSaved}
 	      savedPlanFingerprintPayload={isCurrentPlanSaved ? currentSavedPlanPayload : null}
 	      backsplashHeightMode={backsplashHeightMode}
+	      backsplashExtentMode={backsplashExtentMode}
 	      countertopBacksplashHeightIn={countertopBacksplashHeightIn}
 	      catalogCountertopColor={countertopMaterial(countertopMaterialId).fill}
 	      catalogIslandCountertopColor={threeDIslandCountertop.color}
@@ -21328,6 +21343,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
                 if (d.threeDPresentation?.backsplashHeightMode === "standard" || d.threeDPresentation?.backsplashHeightMode === "full-height") {
                   setBacksplashHeightMode(d.threeDPresentation.backsplashHeightMode);
                 }
+                setBacksplashExtentMode(normalizeBacksplashExtentMode(d.threeDPresentation?.backsplashExtentMode));
                 if (typeof d.threeDPresentation?.backsplashEnabled === "boolean") {
                   setBacksplashEnabled(d.threeDPresentation.backsplashEnabled);
                 } else {
@@ -23501,6 +23517,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               backsplashImageUrl={backsplashEnabled ? threeDSurfaceTextureUrls.backsplash : null}
               backsplashProductName={backsplashEnabled ? threeDSurfaceProductNames.backsplash : null}
               backsplashProductSize={backsplashEnabled ? activeBacksplashSurface?.size ?? null : null}
+              backsplashExtentMode={backsplashExtentMode}
               flooringMaterialId={flooringMaterialId}
               flooringPattern={flooringPattern}
               mosaicFloor={mosaicFloorView}
@@ -23722,6 +23739,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
               backsplashImageUrl={backsplashEnabled ? threeDSurfaceTextureUrls.backsplash : null}
               backsplashProductName={backsplashEnabled ? threeDSurfaceProductNames.backsplash : null}
               backsplashProductSize={backsplashEnabled ? activeBacksplashSurface?.size ?? null : null}
+              backsplashExtentMode={backsplashExtentMode}
                   flooringMaterialId={flooringMaterialId}
                   flooringPattern={flooringPattern}
                   mosaicFloor={mosaicFloorView}
@@ -25864,6 +25882,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	        }}
 	        backsplashHeightMode={backsplashHeightMode}
         onBacksplashHeightModeChange={setBacksplashHeightMode}
+        backsplashExtentMode={backsplashExtentMode}
+        onBacksplashExtentModeChange={setBacksplashExtentMode}
         countertopBacksplashHeightIn={countertopBacksplashHeightIn}
         onCountertopBacksplashHeightChange={setCountertopBacksplashHeightIn}
         hardwareSelection={catalogHardwareSelection}
@@ -26055,6 +26075,8 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
           tileSize={activeBacksplashSurface?.size ?? null}
           heightMode={backsplashHeightMode}
           onHeightModeChange={setBacksplashHeightMode}
+          extentMode={backsplashExtentMode}
+          onExtentChange={setBacksplashExtentMode}
           onChangeTile={changeBacksplashTile}
           onDelete={removeSelectedBacksplash}
         />
@@ -28496,6 +28518,7 @@ function ScopedDesignTool({ affiliateSlug: affiliateSlugProp, catalogFilter }: {
 	                isCurrentPlanSaved={isCurrentPlanSaved}
 	                savedPlanFingerprintPayload={isCurrentPlanSaved ? currentSavedPlanPayload : null}
 	                backsplashHeightMode={backsplashHeightMode}
+	                backsplashExtentMode={backsplashExtentMode}
 	                countertopBacksplashHeightIn={countertopBacksplashHeightIn}
 	                catalogCountertopColor={countertopMaterial(countertopMaterialId).fill}
 	                catalogIslandCountertopColor={threeDIslandCountertop.color}
