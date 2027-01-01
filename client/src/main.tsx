@@ -141,8 +141,11 @@ const trpcClient = trpc.createClient({
     // share that batch. If it fails, the Designer keeps the code defaults.
     // pelican.createProduct is kept separate until cabinet-backend PR #68 is deployed:
     // the catalog page probes it, and that NOT_FOUND must not fail the product list.
+    // design.priceForCabinetsByStyles can price a whole cabinet line. A batch
+    // answers only when its slowest query is done, so it must not share one with
+    // the scene and product queries.
     splitLink({
-      condition: (op) => op.path === "kitchenRules.parameters" || op.path === "pelican.createProduct",
+      condition: (op) => op.path === "kitchenRules.parameters" || op.path === "pelican.createProduct" || op.path === "design.priceForCabinetsByStyles",
       true: httpLink(trpcHttpOptions),
       false: httpBatchLink(trpcHttpOptions),
     }),
