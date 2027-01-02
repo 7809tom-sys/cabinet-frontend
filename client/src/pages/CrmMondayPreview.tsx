@@ -149,7 +149,7 @@ export default function CrmMondayPreview() {
           setupInitiallyOpen
           senderRole={letterRole}
           senderProfile={DEMO_SENDERS[letterRole]}
-          prefill={{ dealId: 2, to: "ana@example.com", contactName: "Ana Ruiz", dealTitle: "Osprey bath quote", estimatedValue: "9200", designLink: "https://cabinetdealz.com/design/12", quoteLink: "https://cabinetdealz.com/design/12" }}
+          prefill={{ dealId: 2, to: "ana@example.com", contactName: "Ana Ruiz", dealTitle: "Osprey bath quote", estimatedValue: "9200", designLink: "https://www.oldguyscabinetry.com/design/12", quoteLink: "https://www.oldguyscabinetry.com/design/12" }}
           onSend={async () => undefined}
           onSaveDraft={async () => undefined}
           onDeleteDraft={async () => undefined}

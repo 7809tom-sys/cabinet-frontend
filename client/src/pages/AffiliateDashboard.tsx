@@ -98,7 +98,7 @@ function AffiliateStoreUnlinked({ onSignOut }: { onSignOut: () => void }) {
         </Button>
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        <a href="mailto:support@cabinetdealz.com" className="underline underline-offset-4">support@cabinetdealz.com</a>
+        <a href="mailto:sales@oldguyscabinetry.com" className="underline underline-offset-4">sales@oldguyscabinetry.com</a>
       </p>
     </div>
   );

@@ -18,7 +18,7 @@ const platform = {
   smtpPort: 465,
   smtpUser: "platform@cabinetdealz.com",
   smtpPass: "platform-secret",
-  smtpFrom: "sales@cabinetdealz.com",
+  smtpFrom: "sales@oldguyscabinetry.com",
   enabled: true,
 };
 
@@ -64,7 +64,7 @@ describe("CRM outbound mail", () => {
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.channel).toBe("platform_fallback");
-    expect(plan.from).toBe('"Reaves Way Cabinet Shop" <sales@cabinetdealz.com>');
+    expect(plan.from).toBe('"Reaves Way Cabinet Shop" <sales@oldguyscabinetry.com>');
     expect(plan.replyTo).toBe("public@reaves.test");
     expect(plan.smtp.user).toBe("platform@cabinetdealz.com");
     expect(plan.smtp.pass).toBe("platform-secret");
@@ -81,7 +81,7 @@ describe("CRM outbound mail", () => {
     expect(plan.ok).toBe(true);
     if (!plan.ok) return;
     expect(plan.channel).toBe("platform");
-    expect(plan.from).toBe("sales@cabinetdealz.com");
+    expect(plan.from).toBe("sales@oldguyscabinetry.com");
     expect(plan.replyTo).toBeUndefined();
   });
 

@@ -38,7 +38,7 @@ export default function PlanSheet() {
   useSeo({ title: t("seo_plansheet_t"), description: t("seo_plansheet_d"), lang });
 
   const designUrl = useMemo(() => {
-    if (typeof window === "undefined") return "https://cabinetdealz.com/design";
+    if (typeof window === "undefined") return "https://www.oldguyscabinetry.com/design";
     return `${window.location.origin}/design`;
   }, []);
 

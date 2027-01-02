@@ -13,7 +13,7 @@ describe("signed-in affiliate with no store", () => {
     expect(unlinked).toContain("No affiliate store is linked to this login");
     expect(unlinked).toContain("Sign out");
     expect(unlinked).toContain('href="/contact"');
-    expect(unlinked).toContain('href="mailto:support@cabinetdealz.com"');
+    expect(unlinked).toContain('href="mailto:sales@oldguyscabinetry.com"');
     expect(unlinked).not.toContain("getLoginUrl");
     expect(unlinked).not.toContain("Already a member? Sign in");
     expect(unlinked).not.toContain("<AffiliateLanding");

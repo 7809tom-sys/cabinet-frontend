@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 /**
- * Multi-Unit Builder is being trialled with the Cabinet Deals admin role only.
+ * Multi-Unit Builder is being trialled with the Old Guys Cabinetry admin role only.
  * The shared MULTI_UNIT_BUILDER_ADMIN_ONLY switch controls this gate, the nav
  * links, the Designer button and the API check together.
  */
@@ -35,7 +35,7 @@ export function MultiUnitAccessGate({ children }: { children: ReactNode }) {
             </div>
             <h1 className="mt-4 font-serif text-2xl text-stone-900">Multi-Unit Builder</h1>
             <p className="mt-2 text-sm leading-6 text-stone-600">
-              This mode is currently open to Cabinet Deals admin accounts only. Sign in with an admin account to continue.
+              This mode is currently open to Old Guys Cabinetry admin accounts only. Sign in with an admin account to continue.
             </p>
             <Button asChild className="mt-5">
               <a href={getSiteSignInUrl(typeof window !== "undefined" ? window.location.pathname + window.location.search : "/multi-unit-builder")}>
@@ -57,7 +57,7 @@ export function MultiUnitAccessGate({ children }: { children: ReactNode }) {
             </div>
             <h1 className="mt-4 font-serif text-2xl text-stone-900">Admin-only preview</h1>
             <p className="mt-2 text-sm leading-6 text-stone-600">
-              Multi-Unit Builder is being tested with the Cabinet Deals admin role. Builder accounts will be enabled when the rollout flag is turned off.
+              Multi-Unit Builder is being tested with the Old Guys Cabinetry admin role. Builder accounts will be enabled when the rollout flag is turned off.
             </p>
             <Button asChild variant="outline" className="mt-5">
               <Link href="/">Back to the site</Link>

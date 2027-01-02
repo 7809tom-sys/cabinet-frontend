@@ -45,7 +45,7 @@ describe("site FAQ content", () => {
     expect(FAQ_SEO.title).toContain("Old Guys Cabinetry");
     expect(FAQ_SEO.title).not.toBe("Old Guys Cabinetry — Professional Cabinet Platform");
     expect(FAQ_SEO.description.length).toBeGreaterThan(80);
-    expect(FAQ_SEO.canonical).toBe("https://www.cabinetdealz.com/faq");
+    expect(FAQ_SEO.canonical).toBe("https://www.oldguyscabinetry.com/faq");
   });
 
 

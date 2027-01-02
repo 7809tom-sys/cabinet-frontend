@@ -30,7 +30,7 @@ export default function About() {
     title: lang === "zh" ? "关于我们 — Old Guys Cabinetry" : "About Old Guys Cabinetry",
     description: z("A practical place to plan a cabinet project."),
     lang,
-    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/about`,
+    canonical: `${typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin}/about`,
   });
   return (
     <div className="bg-background">

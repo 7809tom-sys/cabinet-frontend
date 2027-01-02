@@ -33,7 +33,7 @@ export function AffiliateGuideViewer({ slug }: { slug: string }) {
   useSeo({
     title: guide ? `${guide.title} — Affiliate Training Guide` : "Affiliate Training Guide",
     description: guide?.description ?? "Old Guys Cabinetry affiliate sales training guides.",
-    canonical: `${typeof window !== "undefined" ? window.location.origin : "https://www.cabinetdealz.com"}${affiliateGuidePath(slug)}`,
+    canonical: `${typeof window !== "undefined" ? window.location.origin : "https://www.oldguyscabinetry.com"}${affiliateGuidePath(slug)}`,
     skip: !guide,
   });
 

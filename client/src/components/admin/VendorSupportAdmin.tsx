@@ -230,7 +230,7 @@ function ForwardDialog({ mail, onClose }: { mail: VendorInboxMail; onClose: () =
             id="vendor-mail-forward-to"
             type="email"
             inputMode="email"
-            placeholder={tx("staff@cabinetdealz.com")}
+            placeholder={tx("staff@oldguyscabinetry.com")}
             value={to}
             onChange={(event) => setTo(event.target.value)}
             aria-invalid={!valid}

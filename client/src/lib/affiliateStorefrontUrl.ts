@@ -1,6 +1,6 @@
 import { AFFILIATE_GUIDE_ROOT } from "./affiliateGuides";
 
-const PRODUCTION_ORIGIN = "https://www.cabinetdealz.com";
+const PRODUCTION_ORIGIN = "https://www.oldguyscabinetry.com";
 
 function affiliatePublicOrigin(origin?: string): string {
   const base = (origin || (typeof window !== "undefined" ? window.location.origin : PRODUCTION_ORIGIN)).replace(/\/+$/, "");

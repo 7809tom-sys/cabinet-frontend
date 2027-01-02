@@ -208,7 +208,7 @@ export function FinishTab({ data, refetch }: { data: any; refetch: () => Promise
                 <span className="shrink-0 text-xs font-medium text-amber-700">Choose</span>
               </button>
               <p className="text-xs text-stone-500">
-                Every door style in the Cabinet Deals catalog — slab, shaker, skinny shaker, raised panel, inset and all the rest. There is no four-style limit.
+                Every door style in the Old Guys Cabinetry catalog — slab, shaker, skinny shaker, raised panel, inset and all the rest. There is no four-style limit.
               </p>
             </div>
 
@@ -318,7 +318,7 @@ export function FinishTab({ data, refetch }: { data: any; refetch: () => Promise
         open={styleOpen}
         onOpenChange={setStyleOpen}
         title="Door style"
-        description="Every active style in the Cabinet Deals catalog. Search by name, profile or code."
+        description="Every active style in the Old Guys Cabinetry catalog. Search by name, profile or code."
         options={styleOptions}
         value={styleId != null ? String(styleId) : null}
         onSelect={(value) => setStyleId(Number(value))}

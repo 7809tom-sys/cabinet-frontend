@@ -41,7 +41,7 @@ const HOW_TO_STEPS = [
   {
     step: "1",
     title: "Open This Page on Your Phone",
-    desc: "Visit cabinetdealz.com/app on your iPhone or Android browser.",
+    desc: "Visit oldguyscabinetry.com/app on your iPhone or Android browser.",
   },
   {
     step: "2",

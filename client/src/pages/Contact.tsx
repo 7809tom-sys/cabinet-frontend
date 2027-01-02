@@ -12,7 +12,7 @@ export default function Contact() {
     title: lang === "zh" ? "联系我们 — Old Guys Cabinetry" : "Contact Us — Old Guys Cabinetry",
     description: z("We're here to help with cabinet orders, design questions, affiliate inquiries, and vendor partnerships."),
     lang,
-    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/contact`,
+    canonical: `${typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin}/contact`,
   });
   return (
     <div className="max-w-4xl mx-auto px-4 py-16">
@@ -61,8 +61,8 @@ export default function Contact() {
               </div>
               <div>
                 <h3 className="font-semibold text-foreground mb-1">{z("Email")}</h3>
-                <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline text-lg font-medium">
-                  <EditableText pageKey="contact" field="email" defaultValue="sales@cabinetdealz.com">
+                <a href="mailto:sales@oldguyscabinetry.com" className="text-[var(--color-gold)] hover:underline text-lg font-medium">
+                  <EditableText pageKey="contact" field="email" defaultValue="sales@oldguyscabinetry.com">
                     {(v) => <>{v}</>}
                   </EditableText>
                 </a>

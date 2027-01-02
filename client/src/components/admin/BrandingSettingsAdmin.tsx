@@ -104,7 +104,7 @@ export default function BrandingSettingsAdmin() {
                 type="email"
                 value={form.supportEmail}
                 onChange={(e) => set({ supportEmail: e.target.value })}
-                placeholder={tx("info@cabinetdealz.com")}
+                placeholder={tx("info@oldguyscabinetry.com")}
               />
             </div>
             <div className="space-y-1.5">

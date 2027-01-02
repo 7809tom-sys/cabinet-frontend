@@ -15,7 +15,7 @@ import { useEffect } from "react";
 
 const SITE_NAME = "Old Guys Cabinetry";
 const DEFAULT_IMAGE =
-  "https://www.cabinetdealz.com/og-image.jpg";
+  "https://www.oldguyscabinetry.com/og-image.jpg";
 
 export function formatSeoTitle(
   title: string,

@@ -34,8 +34,8 @@ export function SiteFooter() {
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 shrink-0 text-[var(--color-gold)]" />
-                <a href="mailto:sales@cabinetdealz.com" className="hover:text-white transition-colors">
-                  sales@cabinetdealz.com
+                <a href="mailto:sales@oldguyscabinetry.com" className="hover:text-white transition-colors">
+                  sales@oldguyscabinetry.com
                 </a>
               </li>
               {GOOGLE_REVIEW_URL ? (

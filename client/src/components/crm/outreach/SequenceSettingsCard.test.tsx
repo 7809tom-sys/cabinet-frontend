@@ -120,7 +120,7 @@ describe("Sequence settings card", () => {
     expect((screen.getByLabelText("Daily send cap (20 to 50)") as HTMLInputElement).value).toBe("30");
     expect(screen.getByTestId("cadence-status-state").textContent).toBe("Off");
     expect(screen.getByText("Contact line (email or phone)")).toBeTruthy();
-    expect((screen.getByLabelText("Contact line (email or phone)") as HTMLInputElement).value).toBe("sales@cabinetdealz.com");
+    expect((screen.getByLabelText("Contact line (email or phone)") as HTMLInputElement).value).toBe("sales@oldguyscabinetry.com");
     expect(screen.getByText("Demo link")).toBeTruthy();
     expect(calls).toEqual([]);
   });
@@ -132,7 +132,7 @@ describe("Sequence settings card", () => {
     expect(calls).toEqual([{
       kind: "save",
       input: {
-        cabinetdealzLine: "sales@cabinetdealz.com",
+        cabinetdealzLine: "sales@oldguyscabinetry.com",
         demoLink: null,
         cadenceEnabled: false,
         cadenceDailyCap: 30,

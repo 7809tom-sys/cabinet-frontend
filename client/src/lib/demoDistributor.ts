@@ -40,11 +40,11 @@ export const DEMO_DISTRIBUTOR = {
 
 // Share details for emailing the page to prospective distributors.
 export const DEMO_SHARE = {
-  url: "https://www.cabinetdealz.com/distributor-preview",
+  url: "https://www.oldguyscabinetry.com/distributor-preview",
   title: `${DEMO_BRAND_NAME}: an example distributor website`,
   description:
     "An example of the website Old Guys Cabinetry can build for a cabinet distributor: your brand, your full catalog, your own 3D designer, and leads and orders that come to you. Demo data.",
-  image: `https://www.cabinetdealz.com${KITCHEN_SCENES["shaker-white"]}`,
+  image: `https://www.oldguyscabinetry.com${KITCHEN_SCENES["shaker-white"]}`,
 } as const;
 
 // The designer opens inside the demo distributor shell at this route. The

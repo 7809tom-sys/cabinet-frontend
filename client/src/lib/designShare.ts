@@ -6,9 +6,12 @@
  * Both would leave the recipient on a dead page even though the share itself is
  * valid.
  */
-export const PUBLIC_SHARE_ORIGIN = "https://www.cabinetdealz.com";
+export const PUBLIC_SHARE_ORIGIN = "https://www.oldguyscabinetry.com";
 
-const PUBLIC_HOSTS = new Set(["cabinetdealz.com", "www.cabinetdealz.com"]);
+const PUBLIC_HOSTS = new Set([
+  "oldguyscabinetry.com", "www.oldguyscabinetry.com",
+  "cabinetdealz.com", "www.cabinetdealz.com",
+]);
 
 function isCabinetDealzHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/:\d+$/, "");

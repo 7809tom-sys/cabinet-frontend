@@ -50,7 +50,7 @@ describe("demo distributor preview page", () => {
   it("sets share metadata for emailing the page", () => {
     expect(pageSource).toContain("useSeo({");
     expect(pageSource).toContain("image: DEMO_SHARE.image");
-    expect(libSource).toContain('url: "https://www.cabinetdealz.com/distributor-preview"');
+    expect(libSource).toContain('url: "https://www.oldguyscabinetry.com/distributor-preview"');
   });
 
   it("gates the signup CTA on the terms checkbox and routes to the existing application", () => {

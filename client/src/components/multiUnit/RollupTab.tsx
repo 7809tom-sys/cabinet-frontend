@@ -108,7 +108,7 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
   const exportBuildList = multiUnitApi.exportBuildList.useMutation();
   const approveSample = multiUnitApi.approveSample.useMutation({
     onSuccess: async () => {
-      toast.success("Sample approved", { description: "The order can now be released to production by Cabinet Deals." });
+      toast.success("Sample approved", { description: "The order can now be released to production by Old Guys Cabinetry." });
       await refetch();
     },
     onError: (error: { message?: string }) => toast.error(error.message || "Could not approve the sample."),
@@ -124,7 +124,7 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
   });
   const requestElse = multiUnitApi.requestSomethingElse.useMutation({
     onSuccess: async () => {
-      toast.success("Request saved", { description: "Cabinet Deals staff will follow up. It is also on the project CRM record." });
+      toast.success("Request saved", { description: "Old Guys Cabinetry staff will follow up. It is also on the project CRM record." });
       setRequestText("");
       await refetch();
     },
@@ -350,7 +350,7 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
         <h2 className="font-serif text-2xl text-stone-900">Separate quote lanes</h2>
         <p className="mt-1 max-w-4xl text-sm leading-6 text-stone-600">
           Countertops, hardware and Pelican items are not part of the cabinet factory build list. Each is quoted by its own supplier;
-          Cabinet Deals negotiates the best price for the builder and the builder view stays price-free.
+          Old Guys Cabinetry negotiates the best price for the builder and the builder view stays price-free.
         </p>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
@@ -621,7 +621,7 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 font-serif text-xl"><MessageSquarePlus className="h-5 w-5 text-amber-700" /> Request something else</CardTitle>
           <CardDescription>
-            Need a finish, product, door style, appliance or anything that is not in the system? Tell Cabinet Deals. It is saved to the project and the CRM, and staff follow up.
+            Need a finish, product, door style, appliance or anything that is not in the system? Tell Old Guys Cabinetry. It is saved to the project and the CRM, and staff follow up.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -784,7 +784,7 @@ function SampleWorkflow(props: any) {
         {isAdmin && (
           <div className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
             <div>
-              <p className="font-semibold text-stone-900">Cabinet Deals staff controls</p>
+              <p className="font-semibold text-stone-900">Old Guys Cabinetry staff controls</p>
               <p className="mt-1 text-xs leading-5 text-stone-600">
                 These move the project through the factory workflow. The commission rate is a per-partner setting and is never shown to the builder.
               </p>

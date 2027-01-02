@@ -13,7 +13,7 @@ describe("sequence settings form", () => {
     expect(form.cadenceDailyCap).toBe("30");
     expect(form.cabinetdealzLine).toBe(DEFAULT_CONTACT_LINE);
     expect(sequenceSettingsInput(form)).toEqual({
-      cabinetdealzLine: "sales@cabinetdealz.com",
+      cabinetdealzLine: "sales@oldguyscabinetry.com",
       demoLink: null,
       cadenceEnabled: false,
       cadenceDailyCap: 30,
@@ -22,7 +22,7 @@ describe("sequence settings form", () => {
 
   it("stores the sales address when the saved contact line is empty, and still blanks an empty demo link", () => {
     const missing = formFromSequenceConfig({});
-    expect(missing.cabinetdealzLine).toBe("sales@cabinetdealz.com");
+    expect(missing.cabinetdealzLine).toBe("sales@oldguyscabinetry.com");
     const input = sequenceSettingsInput(formFromSequenceConfig({
       cabinetdealzLine: "  ",
       demoLink: "",
@@ -30,7 +30,7 @@ describe("sequence settings form", () => {
       cadenceDailyCap: 30,
     }));
     expect(input).toEqual({
-      cabinetdealzLine: "sales@cabinetdealz.com",
+      cabinetdealzLine: "sales@oldguyscabinetry.com",
       demoLink: null,
       cadenceEnabled: false,
       cadenceDailyCap: 30,
@@ -40,13 +40,13 @@ describe("sequence settings form", () => {
       demoLink: "",
       cadenceEnabled: false,
       cadenceDailyCap: "30",
-    })?.cabinetdealzLine).toBe("sales@cabinetdealz.com");
+    })?.cabinetdealzLine).toBe("sales@oldguyscabinetry.com");
   });
 
   it("keeps a saved email or phone ahead of the default", () => {
     expect(formFromSequenceConfig({ cabinetdealzLine: "(941) 555-0100" }).cabinetdealzLine).toBe("(941) 555-0100");
     expect(formFromSequenceConfig({ cabinetdealzLine: " hello@cabinetdealz.com " }).cabinetdealzLine).toBe("hello@cabinetdealz.com");
-    expect(sequenceSettingsProblem({ ...formFromSequenceConfig(null), cabinetdealzLine: "sales@cabinetdealz.com" })).toBeNull();
+    expect(sequenceSettingsProblem({ ...formFromSequenceConfig(null), cabinetdealzLine: "sales@oldguyscabinetry.com" })).toBeNull();
     expect(sequenceSettingsProblem({ ...formFromSequenceConfig(null), cabinetdealzLine: "(941) 555-0100" })).toBeNull();
     const input = sequenceSettingsInput(formFromSequenceConfig({ cabinetdealzLine: "owner@shop.example", cadenceDailyCap: 30 }));
     expect(input?.cabinetdealzLine).toBe("owner@shop.example");

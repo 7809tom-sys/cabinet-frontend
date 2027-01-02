@@ -24,8 +24,8 @@ const PAGE_ZH: Record<string, string> = {
 
   // 1. Acceptance of Terms
   "1. Acceptance of Terms": "1. 条款的接受",
-  "By accessing or using the Old Guys Cabinetry website (cabinetdealz.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.":
-    "访问或使用 Old Guys Cabinetry 网站（cabinetdealz.com）或下订单，即表示您同意受本条款与条件的约束。如果您不同意，请勿使用我们的服务。本条款适用于所有用户，包括客户、联盟伙伴、承包商和供应商。",
+  "By accessing or using the Old Guys Cabinetry website (oldguyscabinetry.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.":
+    "访问或使用 Old Guys Cabinetry 网站（oldguyscabinetry.com）或下订单，即表示您同意受本条款与条件的约束。如果您不同意，请勿使用我们的服务。本条款适用于所有用户，包括客户、联盟伙伴、承包商和供应商。",
 
   // 2. About Old Guys Cabinetry
   "2. About Old Guys Cabinetry": "2. 关于 Old Guys Cabinetry",
@@ -148,7 +148,7 @@ export default function Terms() {
         <section>
           <h2 className="text-xl font-semibold mb-3">{z("1. Acceptance of Terms")}</h2>
           <p className="text-muted-foreground leading-relaxed">
-            {z("By accessing or using the Old Guys Cabinetry website (cabinetdealz.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.")}
+            {z("By accessing or using the Old Guys Cabinetry website (oldguyscabinetry.com) or placing an order, you agree to be bound by these Terms & Conditions. If you do not agree, please do not use our services. These terms apply to all users including customers, affiliates, contractors, and vendors.")}
           </p>
         </section>
 
@@ -264,7 +264,7 @@ export default function Terms() {
             {z("For questions about these Terms, contact us at:")}<br />
             {z("Old Guys Cabinetry / First Class Flooring & Cabinet Design")}<br />
             {z("470 N Tamiami Trail, Osprey, FL 34229")}<br />
-            <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline">{z("sales@cabinetdealz.com")}</a><br />
+            <a href="mailto:sales@oldguyscabinetry.com" className="text-[var(--color-gold)] hover:underline">{z("sales@oldguyscabinetry.com")}</a><br />
             <a href="tel:+19418993288" className="text-[var(--color-gold)] hover:underline">{z("(941) 899-3288")}</a>
           </p>
         </section>

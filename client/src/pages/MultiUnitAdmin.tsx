@@ -238,7 +238,7 @@ export default function MultiUnitAdmin() {
         <Card><CardContent className="p-8 text-center">
           <Settings2 className="mx-auto h-8 w-8 text-stone-400" />
           <h1 className="mt-3 font-serif text-2xl text-stone-900">{tx("Admin only")}</h1>
-          <p className="mt-2 text-sm text-stone-600">{tx("Partner, live-flag and commission settings are for Cabinet Deals staff.")}</p>
+          <p className="mt-2 text-sm text-stone-600">{tx("Partner, live-flag and commission settings are for Old Guys Cabinetry staff.")}</p>
           <Button asChild variant="outline" className="mt-5"><Link href="/multi-unit-builder">{tx("Back to Multi-Unit Builder")}</Link></Button>
         </CardContent></Card>
       </div>
@@ -413,7 +413,7 @@ export default function MultiUnitAdmin() {
                   </Card>
 
                   <Card className="border-stone-200 bg-white xl:col-span-2">
-                    <CardHeader><CardTitle className="font-serif text-xl">{tx("Factory door styles")}</CardTitle><CardDescription>{tx("The full Cabinet Deals door style list mapped to")} {selectedPartner.name}{tx("'s own style names.")}</CardDescription></CardHeader>
+                    <CardHeader><CardTitle className="font-serif text-xl">{tx("Factory door styles")}</CardTitle><CardDescription>{tx("The full Old Guys Cabinetry door style list mapped to")} {selectedPartner.name}{tx("'s own style names.")}</CardDescription></CardHeader>
                     <CardContent className="space-y-3">
                       <div className="grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto]">
                         <Select value={styleDoorStyleId} onValueChange={setStyleDoorStyleId}>

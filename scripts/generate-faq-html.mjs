@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const data = JSON.parse(
   readFileSync(join(root, "client/src/content/siteFaq.json"), "utf8"),
 );
-const origin = "https://www.cabinetdealz.com";
+const origin = "https://www.oldguyscabinetry.com";
 
 function esc(value) {
   return String(value)
@@ -88,11 +88,11 @@ const html = `<!DOCTYPE html>
   <meta property="og:description" content="${esc(data.description)}" />
   <meta property="og:url" content="${esc(data.canonical)}" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:image" content="https://www.cabinetdealz.com/og-image.jpg" />
+  <meta property="og:image" content="https://www.oldguyscabinetry.com/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(data.title)}" />
   <meta name="twitter:description" content="${esc(data.description)}" />
-  <meta name="twitter:image" content="https://www.cabinetdealz.com/og-image.jpg" />
+  <meta name="twitter:image" content="https://www.oldguyscabinetry.com/og-image.jpg" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
   <style>
@@ -145,7 +145,7 @@ const html = `<!DOCTYPE html>
   </main>
   <footer>
     <div class="inner">
-      <p class="nap">Old Guys Cabinetry<br />470 N Tamiami Trail, Osprey, FL 34229<br /><a href="tel:+19418993288">(941) 899-3288</a> · <a href="mailto:sales@cabinetdealz.com">sales@cabinetdealz.com</a><br />Monday–Friday, 9:00 AM–5:00 PM ET · Saturday by appointment · Sunday closed</p>
+      <p class="nap">Old Guys Cabinetry<br />470 N Tamiami Trail, Osprey, FL 34229<br /><a href="tel:+19418993288">(941) 899-3288</a> · <a href="mailto:sales@oldguyscabinetry.com">sales@oldguyscabinetry.com</a><br />Monday–Friday, 9:00 AM–5:00 PM ET · Saturday by appointment · Sunday closed</p>
       <nav aria-label="Footer">
         <a href="/about">About</a>
         <a href="/contact">Contact</a>

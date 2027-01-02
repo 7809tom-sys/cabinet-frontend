@@ -211,7 +211,7 @@ export default function EmailSettingsAdmin() {
             <div className="space-y-1.5">
               <Label>{tx("Username (email address)")}</Label>
               <Input
-                placeholder={tx("sales@cabinetdealz.com")}
+                placeholder={tx("sales@oldguyscabinetry.com")}
                 value={form.smtpUser}
                 onChange={(e) => set({ smtpUser: e.target.value })}
               />
@@ -235,7 +235,7 @@ export default function EmailSettingsAdmin() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label>{tx("From address (optional)")}</Label>
               <Input
-                placeholder={tx("Old Guys Cabinetry <sales@cabinetdealz.com>")}
+                placeholder={tx("Old Guys Cabinetry <sales@oldguyscabinetry.com>")}
                 value={form.smtpFrom}
                 onChange={(e) => set({ smtpFrom: e.target.value })}
               />

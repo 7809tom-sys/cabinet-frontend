@@ -269,8 +269,8 @@ export function CustomDomainGuide({
           <HelpCircle className="h-4 w-4 text-blue-600" />
           <AlertDescription>
             <strong>Need help?</strong> Contact your account manager or email{" "}
-            <a href="mailto:support@cabinetdealz.com" className="text-blue-600 hover:underline">
-              support@cabinetdealz.com
+            <a href="mailto:sales@oldguyscabinetry.com" className="text-blue-600 hover:underline">
+              sales@oldguyscabinetry.com
             </a>
           </AlertDescription>
         </Alert>

@@ -112,7 +112,7 @@ const WALKTHROUGH_STEPS: WalkthroughStep[] = [
 ];
 
 function publicOrigin(): string {
-  return typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin;
+  return typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin;
 }
 
 export default function DesignerWalkthrough() {

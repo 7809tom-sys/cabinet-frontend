@@ -216,7 +216,7 @@ export default function MultiUnitProject() {
             <div>
               <p className="font-semibold text-red-950">The door sample was rejected</p>
               <p className="text-sm text-red-900/75">
-                {data.currentSample?.rejectionReason ? `Reason: ${data.currentSample.rejectionReason}` : "Revise the finish or door style, then Cabinet Deals requests a new factory sample."}
+                {data.currentSample?.rejectionReason ? `Reason: ${data.currentSample.rejectionReason}` : "Revise the finish or door style, then Old Guys Cabinetry requests a new factory sample."}
               </p>
             </div>
             <Button size="sm" variant="outline" className="border-red-200 bg-white" onClick={() => goToTab("finish")}>

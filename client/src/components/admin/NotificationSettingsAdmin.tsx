@@ -148,7 +148,7 @@ export default function NotificationSettingsAdmin() {
               <Input
                 value={form[key]}
                 onChange={(e) => set({ [key]: e.target.value } as Partial<Form>)}
-                placeholder={tx("admin@cabinetdealz.com, sales@cabinetdealz.com")}
+                placeholder={tx("admin@oldguyscabinetry.com, sales@oldguyscabinetry.com")}
               />
             </div>
           ))}
@@ -182,7 +182,7 @@ export default function NotificationSettingsAdmin() {
             <Input
               value={form.onCrmDesignHelp}
               onChange={(e) => set({ onCrmDesignHelp: e.target.value })}
-              placeholder={tx("design@cabinetdealz.com, designer@example.com")}
+              placeholder={tx("design@oldguyscabinetry.com, designer@example.com")}
               aria-label={tx("CRM Design Help team recipients")}
             />
           </div>
@@ -206,7 +206,7 @@ export default function NotificationSettingsAdmin() {
             <Input
               value={form.onCrmShippingHelp}
               onChange={(e) => set({ onCrmShippingHelp: e.target.value })}
-              placeholder={tx("shipping@cabinetdealz.com, freight@example.com")}
+              placeholder={tx("shipping@oldguyscabinetry.com, freight@example.com")}
               aria-label={tx("CRM Shipping Cost Help team recipients")}
             />
           </div>

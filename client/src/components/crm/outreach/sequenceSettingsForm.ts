@@ -1,7 +1,7 @@
 import { CADENCE_CAP, normalizeCadenceCap } from "@shared/crmSequenceDates";
 
 /** Contact line in the sequence signature. An email or a phone, both plain text. */
-export const DEFAULT_CONTACT_LINE = "sales@cabinetdealz.com";
+export const DEFAULT_CONTACT_LINE = "sales@oldguyscabinetry.com";
 
 export type SequenceSettingsForm = {
   cabinetdealzLine: string;

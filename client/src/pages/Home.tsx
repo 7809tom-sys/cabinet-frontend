@@ -1073,7 +1073,7 @@ function Footer() {
 export default function Home() {
   const { t, lang } = useLanguage();
   const { copy: z } = useZhCopy();
-  const seoOrigin = typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin;
+  const seoOrigin = typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin;
   useSeo({
     title: t("seo_home_t"),
     description: t("seo_home_d"),

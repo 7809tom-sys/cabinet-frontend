@@ -149,7 +149,7 @@ export default function ShippingPolicy() {
       ? "Old Guys Cabinetry 订单的配送、货运、自提与损坏索赔政策。"
       : "Shipping, delivery, freight, pickup, and damage-claim policies for Old Guys Cabinetry orders.",
     lang,
-    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/shipping-policy`,
+    canonical: `${typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin}/shipping-policy`,
   });
   const affiliateLabel = useAffiliatePolicyLabel();
   const depot = policyName(affiliateLabel, "U.S. Cabinet Depot");
@@ -263,7 +263,7 @@ export default function ShippingPolicy() {
             <li>{z("Shipping costs are calculated based on order size, weight, delivery zip code, and the fulfilling distributor's warehouse location.")}</li>
             <li>{z("For orders fulfilled by multiple distributors, separate shipments may arrive at different times.")}</li>
             <li>{z("For shipping questions, contact us at ")}
-              <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline">sales@cabinetdealz.com</a>{z(" or call ")}
+              <a href="mailto:sales@oldguyscabinetry.com" className="text-[var(--color-gold)] hover:underline">sales@oldguyscabinetry.com</a>{z(" or call ")}
               <a href="tel:+19418993288" className="text-[var(--color-gold)] hover:underline">(941) 899-3288</a>{z(".")}
             </li>
           </ul>

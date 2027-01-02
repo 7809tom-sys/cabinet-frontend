@@ -27,7 +27,7 @@ describe("affiliate-branded design sharing", () => {
     expect(buildRemoteDesignSessionUrl({
       origin: "https://www.cabinetdealz.com",
       token: "abc.123/encoded",
-    })).toBe("https://www.cabinetdealz.com/design/session/abc.123%2Fencoded");
+    })).toBe("https://www.oldguyscabinetry.com/design/session/abc.123%2Fencoded");
   });
 
   it("puts a branded remote session link on the public site, where the route exists", () => {

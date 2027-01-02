@@ -151,7 +151,7 @@ export default function ReturnPolicy() {
       ? "Old Guys Cabinetry 橱柜订单的退货、退款、补货费与保修政策。"
       : "Return, refund, restocking-fee, and warranty policies for Old Guys Cabinetry cabinet orders.",
     lang,
-    canonical: `${typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin}/return-policy`,
+    canonical: `${typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin}/return-policy`,
   });
   const clark = policyName(affiliateLabel, "Clark & Son");
   const clarkCabinets = policyName(affiliateLabel, "Clark & Son Cabinets");
@@ -428,8 +428,8 @@ export default function ReturnPolicy() {
           <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
             <li>
               {z("Email ")}
-              <a href="mailto:sales@cabinetdealz.com" className="text-[var(--color-gold)] hover:underline">
-                sales@cabinetdealz.com
+              <a href="mailto:sales@oldguyscabinetry.com" className="text-[var(--color-gold)] hover:underline">
+                sales@oldguyscabinetry.com
               </a>
               {z(" with your order number and a description of the issue.")}
             </li>

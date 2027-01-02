@@ -13,7 +13,7 @@ import { PackageOpen, Wand2, LayoutGrid, ChevronRight, MapPin } from "lucide-rea
 import { toast } from "sonner";
 
 function publicOrigin(): string {
-  return typeof window === "undefined" ? "https://www.cabinetdealz.com" : window.location.origin;
+  return typeof window === "undefined" ? "https://www.oldguyscabinetry.com" : window.location.origin;
 }
 
 // Page-local Simplified Chinese copy for the public Kitchen Packages page.

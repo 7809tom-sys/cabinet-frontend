@@ -62,7 +62,7 @@ export function getFaqEntries(lang: Lang | string): readonly FaqEntry[] {
   return getFaqSections(lang).flatMap((section) => section.entries);
 }
 
-export function answerWithLinks(entry: FaqEntry, origin = "https://www.cabinetdealz.com"): string {
+export function answerWithLinks(entry: FaqEntry, origin = "https://www.oldguyscabinetry.com"): string {
   if (!entry.links?.length) return entry.answer;
   const seen = new Set<string>();
   const extras: string[] = [];
@@ -76,7 +76,7 @@ export function answerWithLinks(entry: FaqEntry, origin = "https://www.cabinetde
 }
 
 export function buildFaqPageJsonLd(
-  origin = "https://www.cabinetdealz.com",
+  origin = "https://www.oldguyscabinetry.com",
   lang: Lang | string = "en",
 ) {
   return {

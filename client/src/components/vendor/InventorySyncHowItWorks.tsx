@@ -6,7 +6,7 @@
  * and a new key does not revoke older keys.
  */
 
-export const INVENTORY_SYNC_JSON_EXAMPLE = `POST https://cabinetdealz.com/api/vendor-inventory/sync
+export const INVENTORY_SYNC_JSON_EXAMPLE = `POST https://www.oldguyscabinetry.com/api/vendor-inventory/sync
 Authorization: Bearer vif_YOUR_KEY_HERE
 Content-Type: application/json
 
