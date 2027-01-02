@@ -2,8 +2,9 @@
 /**
  * Tom, Dec 2 2026: a score-10 approved door with no snapshot is drawn from its
  * record. The confirmed Featured Door Styles color choice decides the face:
- * a confirmed hex paints a solid (no photo), Approved AI image is the photo, and
- * the record's raw renderHex never stands in where a choice exists.
+ * a confirmed hex paints a solid (no photo) on painted doors, stained wood with
+ * its own grain keeps that grain, Approved AI image is the photo, and the
+ * record's raw renderHex never stands in where a choice exists.
  */
 import { describe, expect, it } from "vitest";
 import { auditBuilderFrontFor, featuredColorChoice } from "./doorAuditSnapshot";
@@ -12,7 +13,9 @@ const APPEARANCE = () => ({ finishHex: "#78726d", stainedWood: false, profile: {
 const PHOTO = "https://static.wixstatic.com/media/driftwood.png";
 
 const DRIFTWOOD = {
-  id: 600008, approvedVersionId: 780020, approvedOverallScore: 10, approvedRenderConstruction: null,
+  id: 600008, distributorId: 450001, styleCode: "DL-DW", ourName: "Driftwood",
+  woodSpecies: "Birch", doorStyle: "Shaker", color: "Driftwood",
+  approvedVersionId: 780020, approvedOverallScore: 10, approvedRenderConstruction: null,
   renderHex: null, doorSampleImageUrl: PHOTO, approvedReferenceImageUrl: PHOTO,
   doorColorSource: "hex", doorColorSourceValue: { hex: "#B0A8A0" }, doorColorSourceUpdatedAt: "2026-12-02T05:26:41.000Z",
   profileDescription: "1) Style: shaker\n2) Frame: present; cope-and-stick\n3) Rail width and stile width: 3 inches\n4) Panel: recessed flat",
@@ -38,13 +41,13 @@ describe("featuredColorChoice", () => {
 });
 
 describe("auditBuilderFrontFor record branch follows the featured choice", () => {
-  it("Driftwood: the picked hex, solid, no photo; the record renderHex is not read", () => {
+  it("Driftwood: the picked hex tints the grain; the record renderHex is not read", () => {
     for (const renderHex of [null, "#776e65"]) {
       const front = auditBuilderFrontFor({ ...DRIFTWOOD, renderHex }, APPEARANCE)!;
       expect(front.source).toBe("record");
       expect(front.finishHex).toBe("#b0a8a0");
-      expect(front.samplePhotoUrl).toBeNull();
-      expect(front.stainedWood).toBe(false);
+      expect(front.samplePhotoUrl).toBe("/textures/dlc-fr26/grain/driftwood.png");
+      expect(front.stainedWood).toBe(true);
     }
   });
   it("Driftwood: the description still drives the geometry (3 in rails)", () => {

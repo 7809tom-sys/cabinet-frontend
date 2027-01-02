@@ -26,6 +26,7 @@ import {
 } from "@shared/doorDescriptionSpec";
 import { aiTilePicture, selectedDoorHex, selectionForStyle } from "@shared/doorColorSourceSelection";
 import { findDlcFinishForStyle } from "@shared/dlcFr26Mapping";
+import { hexChoiceKeepsStainedGrain } from "@shared/doorColorResolve";
 import { isFrameFreeGrainTexture } from "@shared/doorFrontFinish";
 import { prestonDoorFrontCopiesSample } from "@shared/prestonSampleDoorFace";
 
@@ -279,6 +280,11 @@ export type AuditBuilderStyle = AuditBuilderDoor & {
   styleCode?: string | null;
   ourName?: string | null;
   aliasName?: string | null;
+  name?: string | null;
+  color?: string | null;
+  finish?: string | null;
+  woodSpecies?: string | null;
+  doorStyle?: string | null;
 };
 
 /** The style fields the confirmed door color source reads (a subset of doorStyles.list). */
@@ -348,11 +354,14 @@ export function auditBuilderFrontFor(
     recordRenderHex: choice ? choice.hex : style.renderHex ?? null,
     fallbackHex: appearance.finishHex,
   });
+  const hexKeepsGrain = Boolean(choice?.hex) && hexChoiceKeepsStainedGrain(style);
   return withSamplePhotograph(style, {
     styleId: style.id ?? null,
     finishHex: resolved.finishHex,
-    stainedWood: choice?.hex ? false : appearance.stainedWood,
-    samplePhotoUrl: choice?.hex ? null : designerAuditSampleUrl(style, choice?.photoUrl ?? str(style.doorSampleImageUrl)),
+    stainedWood: hexKeepsGrain ? true : choice?.hex ? false : appearance.stainedWood || hexChoiceKeepsStainedGrain(style),
+    samplePhotoUrl: choice?.hex && !hexKeepsGrain
+      ? null
+      : designerAuditSampleUrl(style, choice?.photoUrl ?? str(style.doorSampleImageUrl)),
     profile: resolved.profile,
     kindOverride: resolved.kindOverride,
     spec,

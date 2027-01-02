@@ -11,7 +11,7 @@
  * name. A catalog hex is not enough. Wood tones, including Warm Toffee, keep
  * their door photo, mapped once. Zenith Sage still paints because the name is sage.
  */
-import type { DoorColorInput } from "./doorColorResolve";
+import { hexChoiceKeepsStainedGrain, type DoorColorInput } from "./doorColorResolve";
 import { isAspenCharcoalIdentity } from "./doorRenderIdentity";
 import { isPaintedFinish, type PaintedFinishInput } from "./paintedFinish";
 import type { ShakerStyleInput } from "./shakerDoorBlueprint";
@@ -142,6 +142,9 @@ export function classifyDoorFinish(style: SolidPaintedShakerInput | null | undef
     return { family: "stain", reason: "Original image on a birch species." };
   }
   if (source === "hex") {
+    if (hexChoiceKeepsStainedGrain(style)) {
+      return { family: "stain", reason: "Confirmed hex on stained wood with its own grain." };
+    }
     return { family: "paint", reason: "Confirmed hex color." };
   }
   if (PAINT_COLOR_NAME.test(text)) {

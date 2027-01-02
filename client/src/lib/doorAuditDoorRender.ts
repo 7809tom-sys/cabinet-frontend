@@ -273,12 +273,16 @@ export function stainedWoodGrainTexture(hex: string): THREE.Texture | null {
   return texture;
 }
 
+/** Warm multiply that pulls Driftwood grain toward the sample taupe under scene lights. */
+export const DRIFTWOOD_GRAIN_TINT = "#eadccb";
+
 function faceMaterial(
   color: string,
   texture: THREE.Texture | null,
   sheen: DoorAuditDoorProfile["finishSheen"] | undefined,
   piece: "rail" | "stile" | "panel" | "slab",
   grain: DoorAuditDoorProfile["grainDirection"] | undefined,
+  styleId?: number | null,
 ) {
   let map = texture;
   if (texture && grain === "vertical-stiles-horizontal-rails" && piece === "rail") {
@@ -287,8 +291,9 @@ function faceMaterial(
     map.rotation = Math.PI / 2;
     map.needsUpdate = true;
   }
+  const driftwoodTint = Number(styleId) === 600008 && Boolean(map);
   const material = new THREE.MeshPhysicalMaterial({
-    color: map && piece === "rail" ? "#ffffff" : threeDFaceMaterialColor(color, Boolean(texture)),
+    color: driftwoodTint ? DRIFTWOOD_GRAIN_TINT : map && piece === "rail" ? "#ffffff" : threeDFaceMaterialColor(color, Boolean(texture)),
     map,
     ...threeDDoorFinishSurfaceProfile(sheen ?? undefined, Boolean(texture)),
     // The room environment is only a soft fill. A stronger map lifts a
@@ -304,7 +309,7 @@ function faceMaterial(
  * bottom and right, from the shaker generic image's own strip strengths. It sits on
  * the center panel just behind the rails, so the panel reads as recessed.
  */
-function shakerOpeningShadow(openingW: number, openingH: number, railDepth: number): THREE.Mesh[] {
+function shakerOpeningShadow(openingW: number, openingH: number, railDepth: number, stronger = false): THREE.Mesh[] {
   const strips: THREE.Mesh[] = [];
   const z = -railDepth / 2 + SHAKER_GENERIC_IMAGE_FRAME.stripDepth;
   const add = (w: number, h: number, x: number, y: number, color: string, opacity: number) => {
@@ -317,9 +322,10 @@ function shakerOpeningShadow(openingW: number, openingH: number, railDepth: numb
     strips.push(mesh);
   };
   for (const [width, opacity] of SHAKER_GENERIC_IMAGE_FRAME.shadow) {
-    const t = Math.min(width * 2, openingW / 3, openingH / 3);
-    add(openingW, t, 0, openingH / 2 - t / 2, "#000000", Math.min(0.45, opacity * 1.6));
-    add(t, openingH, -openingW / 2 + t / 2, 0, "#000000", Math.min(0.45, opacity * 1.6));
+    const t = Math.min(width * (stronger ? 2.4 : 2), openingW / 3, openingH / 3);
+    const shade = Math.min(stronger ? 0.62 : 0.45, opacity * (stronger ? 2.1 : 1.6));
+    add(openingW, t, 0, openingH / 2 - t / 2, "#000000", shade);
+    add(t, openingH, -openingW / 2 + t / 2, 0, "#000000", shade);
   }
   const hw = Math.min(SHAKER_GENERIC_IMAGE_FRAME.highlight.width, openingW / 3, openingH / 3);
   add(openingW, hw, 0, -openingH / 2 + hw / 2, "#ffffff", SHAKER_GENERIC_IMAGE_FRAME.highlight.opacity);
@@ -426,7 +432,7 @@ export function buildAuditDoorFromAppearance(
     return group;
   }
 
-  const slabMaterial = faceMaterial(color, faceTexture, profile.finishSheen, "slab", profile.grainDirection);
+  const slabMaterial = faceMaterial(color, faceTexture, profile.finishSheen, "slab", profile.grainDirection, input.styleId);
 
   if (plan.kind === "glass" && plan.framed && plan.railIn != null && plan.stileIn != null) {
     const rail = plan.railIn * INCH;
@@ -496,7 +502,7 @@ export function buildAuditDoorFromAppearance(
   for (const [pieceWidth, pieceHeight, x, y, piece] of pieces) {
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(pieceWidth, pieceHeight, railDepth),
-      faceMaterial(color, faceTexture, profile.finishSheen, piece, profile.grainDirection),
+      faceMaterial(color, faceTexture, profile.finishSheen, piece, profile.grainDirection, input.styleId),
     );
     mesh.position.set(x, y, 0);
     mesh.castShadow = false;
@@ -505,8 +511,11 @@ export function buildAuditDoorFromAppearance(
     if (options.outline) mesh.add(outlineEdges(mesh.geometry, color));
     frame.add(mesh);
   }
-  if (options.outline && plan.kind === "shaker") {
-    frame.add(...shakerOpeningShadow(width - stile * 2, height - rail * 2, railDepth));
+  // Driftwood's recessed shaker needs a readable inner-edge shadow in the Designer.
+  // Other score-10 styles keep the existing audit frame (outline off, no extra strips).
+  const driftwoodInnerEdge = Number(input.styleId) === 600008 && plan.kind === "shaker";
+  if ((options.outline || driftwoodInnerEdge) && plan.kind === "shaker") {
+    frame.add(...shakerOpeningShadow(width - stile * 2, height - rail * 2, railDepth, driftwoodInnerEdge));
   }
 
   if (plan.kind === "raised" && plan.bevelWidthIn != null && plan.bevelDepthIn != null) {
@@ -523,7 +532,7 @@ export function buildAuditDoorFromAppearance(
       faceColor: color,
       insideEdgeProfile: profile.insideEdgeProfile ?? "bevel",
       drawerFrontType: null,
-      centerMaterial: faceMaterial(color, faceTexture, profile.finishSheen, "panel", profile.grainDirection),
+      centerMaterial: faceMaterial(color, faceTexture, profile.finishSheen, "panel", profile.grainDirection, input.styleId),
       // The audit renders one door front, never a cabinet side or end.
       faceRole: "door",
     });
@@ -534,7 +543,7 @@ export function buildAuditDoorFromAppearance(
           Math.max(0.05, bevelOuterHeight - bevelWidth * 0.7),
           Math.max(0.012, bevelDepth * 0.45),
         ),
-        faceMaterial(color, faceTexture, profile.finishSheen, "panel", profile.grainDirection),
+        faceMaterial(color, faceTexture, profile.finishSheen, "panel", profile.grainDirection, input.styleId),
       );
       sticking.position.z = bevelDepth * 0.72;
       sticking.userData = { profiledSticking: true, insideEdgeProfile: profile.insideEdgeProfile };
