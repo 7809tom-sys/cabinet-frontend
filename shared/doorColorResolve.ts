@@ -43,6 +43,7 @@ import { CABINET_NAME_COLORS, matchCabinetColorName } from "./cabinetColorNames"
 import { deltaE2000Hex, parseHex } from "./ciede2000";
 import { isAspenCharcoalIdentity } from "./doorRenderIdentity";
 import { findDlcFinishForStyle, type DlcStyleInput } from "./dlcFr26Mapping";
+import { isPaintedFinish } from "./paintedFinish";
 import swatchRows from "../data/door-colors/swatch-hex.json";
 import walzRows from "../data/door-colors/walzcraft-color-patterns.json";
 
@@ -265,10 +266,13 @@ export function finishCategoryFromNames(style: DoorColorInput): FinishCategory {
   const species = (style.woodSpecies ?? "").toLowerCase();
   if (/\bhickory\b/.test(name) || /\bhickory\b/.test(species)) return "stain";
   if (/\bpaint/.test(name) || /\bpaint/.test(species)) return "paint";
-  if (/\b(?:hickory|oak|walnut|cherry|maple|pecan|rift)\b/.test(name)) return "stain";
-  if (/\b(?:hickory|oak|walnut|cherry|maple|pecan)\b/.test(species)) return "stain";
+  if (/\b(?:hickory|oak|walnut|cherry|maple|pecan|rift|driftwood|stained)\b/.test(name)) return "stain";
+  if (/\b(?:hickory|oak|walnut|cherry|maple|pecan|driftwood)\b/.test(species)) return "stain";
   return "paint";
 }
+
+/** Paint color names that must stay opaque even when the box is birch. */
+const PAINT_COLOR_NAME = /\b(?:white|cream|ivory|alabaster|blanc|dove|gr[ae]y|greige|sage|navy|black|ebony|linen|platinum|cashmere|glacier|arctic|pearl|green|blue)\b/i;
 
 function dlcCategory(style: DoorColorInput): FinishCategory | null {
   const entry = findDlcFinishForStyle(style as DlcStyleInput);
@@ -469,8 +473,22 @@ export function stainedWoodKeepsGrain(style: DoorColorInput | null | undefined):
   if (!(style.woodSpecies ?? "").trim()) return false;
   const finishText = `${style.finish ?? ""} ${style.color ?? ""} ${style.ourName ?? ""} ${style.name ?? ""}`.toLowerCase();
   if (/\bpaint/.test(finishText)) return false;
-  if (finishCategoryFromNames(style) !== "stain") return false;
-  return Boolean(findDlcFinishForStyle(style as DlcStyleInput)?.grain);
+  if (isPaintedFinish(style)) return false;
+  const grain = Boolean(findDlcFinishForStyle(style as DlcStyleInput)?.grain);
+  if (!grain) return false;
+  if (finishCategoryFromNames(style) === "stain") return true;
+  // Wood species plus the finish's own grain tile is stain evidence. A paint
+  // color name (Shaker Gray, Navy Blue, and the rest) still stays flat paint.
+  if (PAINT_COLOR_NAME.test(finishText)) return false;
+  return true;
+}
+
+/**
+ * A confirmed hex on a stained wood door tints the grain. It does not turn the
+ * door into flat paint. Painted styles with a hex source stay opaque solids.
+ */
+export function hexChoiceKeepsStainedGrain(style: DoorColorInput | null | undefined): boolean {
+  return stainedWoodKeepsGrain(style);
 }
 
 function categoryFromSwatchOrNames(style: DoorColorInput): FinishCategory {

@@ -191,6 +191,29 @@ describe("painted colors across the live door-style inventory", () => {
       "paint", "paint", "paint", "paint", "stain", "stain",
     ]);
   });
+
+  it("keeps a confirmed hex as stain on Driftwood and as paint on Shaker Gray", () => {
+    expect(classifyDoorFinish({
+      id: 600008,
+      distributorId: 450001,
+      styleCode: "DL-DW",
+      ourName: "Driftwood",
+      color: "Driftwood",
+      woodSpecies: "Birch",
+      doorStyle: "Shaker",
+      doorColorSource: "hex",
+      doorColorSourceValue: { hex: "#b0a8a0" },
+    }).family).toBe("stain");
+    expect(classifyDoorFinish({
+      id: 360001,
+      ourName: "Shaker Gray",
+      color: "Gray",
+      woodSpecies: "Solid Birch",
+      doorStyle: "Shaker",
+      doorColorSource: "hex",
+      doorColorSourceValue: { hex: "#939899" },
+    }).family).toBe("paint");
+  });
 });
 
 describe("doorFrontTextureMapping", () => {

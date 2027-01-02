@@ -7,6 +7,8 @@ import {
   PRE_PAINT_MATCH_ORIGINALS,
   demotedSwatchRow,
   hueFamily,
+  finishCategoryFromNames,
+  hexChoiceKeepsStainedGrain,
   resolveDoorColor,
   stainedWoodKeepsGrain,
   summarizeDoorColors,
@@ -225,6 +227,42 @@ describe("door color precedence", () => {
     expect(decision.appliedHex).toBe("#28231d");
     expect(decision.appliedCategory).toBe("stain");
     expect(decision.usesGrain).toBe(true);
+  });
+
+  it("resolves Driftwood (600008) as a stain and keeps its grain", () => {
+    const swatch = SWATCH_HEX_TABLE.find((row) => row.id === 600008)!;
+    expect(swatch.category).toBe("stain");
+    expect(swatch.hex).toBe("#78726d");
+    const driftwood = {
+      id: 600008,
+      distributorId: 450001,
+      styleCode: "DL-DW",
+      ourName: "Driftwood",
+      color: "Driftwood",
+      woodSpecies: "Birch",
+      doorStyle: "Shaker",
+    };
+    expect(finishCategoryFromNames(driftwood)).toBe("stain");
+    expect(stainedWoodKeepsGrain(driftwood)).toBe(true);
+    expect(hexChoiceKeepsStainedGrain(driftwood)).toBe(true);
+    const decision = resolveDoorColor(driftwood);
+    expect(decision.appliedCategory).toBe("stain");
+    expect(decision.usesGrain).toBe(true);
+    const tinted = resolveDoorColor({ ...driftwood, renderHex: "#b0a8a0" });
+    expect(tinted.appliedHex).toBe("#b0a8a0");
+    expect(tinted.appliedCategory).toBe("stain");
+    expect(tinted.usesGrain).toBe(true);
+    const plan = resolveCabinetFaceImages({ ...driftwood, renderHex: "#b0a8a0" }, "base");
+    expect(plan.dlcCrop?.grainUrl).toBe("/textures/dlc-fr26/grain/driftwood.png");
+    expect(plan.doorUrl).toBe("/textures/dlc-fr26/grain/driftwood.png");
+    expect(plan.dlcCrop?.solidColor).toBe("#b0a8a0");
+  });
+
+  it("keeps Shaker Gray (360001) on paint even with a confirmed hex", () => {
+    const stone = styles.find((style) => style.id === 360001)!;
+    expect(resolveDoorColor({ ...stone, renderHex: "#939899" }).appliedCategory).toBe("paint");
+    expect(stainedWoodKeepsGrain({ ...stone, renderHex: "#939899" })).toBe(false);
+    expect(hexChoiceKeepsStainedGrain(stone)).toBe(false);
   });
 
   it("keeps a real painted white style on paint", () => {

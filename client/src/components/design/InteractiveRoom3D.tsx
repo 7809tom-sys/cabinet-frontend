@@ -6667,6 +6667,9 @@ function placeAuditFront(
           if (standard.map && !seen.has(standard)) {
             seen.add(standard);
             applyWoodDoorPhotoFidelity(standard);
+            // Photo fidelity writes the grain untinted. Driftwood needs a warm
+            // multiply so the lit face lands on the sample taupe.
+            if (Number(front.styleId) === 600008) standard.color.set("#eadccb");
           }
         }
       });

@@ -1,7 +1,7 @@
 import { preferredDoorReferenceUrl, preferredDrawerReferenceUrl } from "@/lib/approvedDoorReference";
 import { resolveCabinetFaceImages, type CabinetFacePlan, type DoorStyleFaceInput } from "@shared/doorFaceRecognition";
 import { findDlcFinishForStyle } from "@shared/dlcFr26Mapping";
-import { resolveDoorColor } from "@shared/doorColorResolve";
+import { hexChoiceKeepsStainedGrain, resolveDoorColor } from "@shared/doorColorResolve";
 import { isHickoryDoor, shakerDoorFamily, standardShakerDlFacePlan, type ShakerStyleInput } from "@shared/shakerDoorBlueprint";
 import { finishGrainSwatchFacePlan } from "@shared/finishGrainSwatches";
 import { isFrameFreeGrainTexture } from "@shared/doorFrontFinish";
@@ -191,7 +191,9 @@ function singleFinishStorage(styleId: number | string, finish: WizardDoorFinish)
  *                      and any accepted run removed so neither overrides the photo.
  *   approved-ai-image  the accepted render; with none accepted, the supplier photo.
  *   sherwin-williams   the confirmed chip through the wizard's own paint / stain plan.
- *   hex                the confirmed hex as an opaque paint through the same plan.
+ *   hex                the confirmed hex as an opaque paint, unless the door is
+ *                      stained wood with its own grain: then the grain stays and
+ *                      is tinted toward the hex.
  *
  * It only picks a source. It never starts or changes AI image generation.
  */
@@ -225,6 +227,13 @@ export function selectedDoorColorFacePlan(
     return approved ?? resolveCabinetFaceImages(photoStyle, placement);
   }
   const key = style.id ?? "selected";
+  const hexKeepsGrain = (selection.source === "hex" || selection.source === "paint-brand")
+    && hexChoiceKeepsStainedGrain(style);
+  if (hexKeepsGrain) {
+    // Stained wood with its own grain: the hex is a stain tint, not a flat paint.
+    const colored = styleForDoorColorSource({ ...style, id: style.id ?? null }, selection);
+    return resolveCabinetFaceImages(colored, placement);
+  }
   const finish: WizardDoorFinish | null = selection.source === "sherwin-williams"
     ? { ...selection.color }
     : selection.source === "hex"
