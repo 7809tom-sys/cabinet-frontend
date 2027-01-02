@@ -83,3 +83,23 @@ export function sendGoogleAnalyticsPageView(input: GoogleAnalyticsPageView): boo
   });
   return true;
 }
+
+const CAMPAIGN_PARAMS = [
+  "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id",
+  "gclid", "gbraid", "wbraid", "dclid",
+];
+
+/**
+ * Keep only the link tags GA4 needs to credit a campaign. Everything else in a
+ * landing URL (sign-in returns, checkout ids, tokens) stays out of Analytics.
+ */
+export function campaignSearch(search: string): string {
+  const incoming = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const name of CAMPAIGN_PARAMS) {
+    const value = incoming.get(name);
+    if (value) kept.set(name, value);
+  }
+  const query = kept.toString();
+  return query ? `?${query}` : "";
+}

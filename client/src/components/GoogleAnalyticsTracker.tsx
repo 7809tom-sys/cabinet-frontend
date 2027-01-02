@@ -2,7 +2,12 @@ import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { activateAnalyticsEvents } from "@/lib/analyticsEvents";
-import { sendGoogleAnalyticsPageView } from "@/lib/googleAnalytics";
+import { campaignSearch, sendGoogleAnalyticsPageView } from "@/lib/googleAnalytics";
+
+// Read once, as the site loads: wouter's location has no query string, and a
+// redirect can drop it before the measurement ID arrives. Only the first page
+// view carries it, so later pages are not counted as new campaign arrivals.
+let landingCampaign = typeof window === "undefined" ? "" : campaignSearch(window.location.search);
 
 /**
  * Shared application-root GA4 tracker. Rendering it outside route layouts makes
@@ -18,12 +23,14 @@ export function GoogleAnalyticsTracker() {
 
   useEffect(() => {
     if (!measurementId || typeof window === "undefined") return;
-    const [pathname, query = ""] = location.split("?");
+    const [pathname] = location.split("?");
+    const search = landingCampaign;
+    landingCampaign = "";
     sendGoogleAnalyticsPageView({
       measurementId,
       hostname: window.location.hostname,
       pathname: pathname || "/",
-      search: query ? `?${query}` : "",
+      search,
       origin: window.location.origin,
       title: document.title,
     });
