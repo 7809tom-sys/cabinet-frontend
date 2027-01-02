@@ -134,6 +134,46 @@ export function categoryChoices(categories: readonly string[], current: string):
   return options;
 }
 
+export type PelicanCategoryUpdate = Partial<Pick<CreatePelicanProductInput, "category" | "subCategory">>;
+
+/**
+ * The placement fields to send with `pelican.updateProduct`.
+ *
+ * Only actual changes are included, so an ordinary details save cannot
+ * overwrite the category another tab changed. A changed category needs a
+ * sub-category from that category; the old category's sub-category is not
+ * carried across. Legacy rows with no stored sub-category can still save other
+ * fields until someone files them somewhere.
+ */
+export function buildPelicanCategoryUpdate(
+  original: { category?: string | null; subCategory?: string | null },
+  selected: { category?: string | null; subCategory?: string | null },
+): { ok: true; value: PelicanCategoryUpdate } | { ok: false; message: string } {
+  const category = selected.category?.trim() ?? "";
+  const subCategory = selected.subCategory?.trim() ?? "";
+  const previousCategory = original.category?.trim() ?? "";
+  const previousSubCategory = original.subCategory?.trim() ?? "";
+  if (!category) return { ok: false, message: "Choose a category." };
+  if (category.length > PELICAN_CATEGORY_MAX) {
+    return { ok: false, message: `Category must be ${PELICAN_CATEGORY_MAX} characters or fewer.` };
+  }
+  if (subCategory.length > PELICAN_SUBCATEGORY_MAX) {
+    return { ok: false, message: `Sub-category must be ${PELICAN_SUBCATEGORY_MAX} characters or fewer.` };
+  }
+
+  const sameValue = (left: string, right: string) => left === right || catalogCategoryValuesEqual(left, right);
+  const categoryChanged = !sameValue(category, previousCategory);
+  const subCategoryChanged = !sameValue(subCategory, previousSubCategory);
+  if (!subCategory && (categoryChanged || subCategoryChanged)) {
+    return { ok: false, message: "Choose a sub-category." };
+  }
+
+  const value: PelicanCategoryUpdate = {};
+  if (categoryChanged) value.category = category;
+  if (subCategoryChanged) value.subCategory = subCategory;
+  return { ok: true, value };
+}
+
 type Parsed = { ok: true; value: CreatePelicanProductInput } | { ok: false; message: string };
 
 function lengthError(value: string, label: string, max: number): string | null {
@@ -296,28 +336,26 @@ export function usePelicanSubcategoryChoices(category: string, enabled: boolean)
     { category: key || "Tile & Mosaic", scope: "all", limit: 1, offset: 0 },
     { enabled: active },
   );
-  const [fromAdmin, setFromAdmin] = useState<string[]>([]);
-  const [settled, setSettled] = useState(false);
+  const [adminResult, setAdminResult] = useState<{ category: string; subcategories: string[] } | null>(null);
   useEffect(() => {
     if (!active) {
-      setFromAdmin([]);
-      setSettled(false);
+      setAdminResult(null);
       return;
     }
     let cancelled = false;
-    setSettled(false);
     void collectPelicanSubcategories(key, (input) => utilsRef.current.pelican.adminList.fetch(input)).then(
-      (subs) => { if (!cancelled) { setFromAdmin(subs); setSettled(true); } },
-      () => { if (!cancelled) { setFromAdmin([]); setSettled(true); } },
+      (subs) => { if (!cancelled) setAdminResult({ category: key, subcategories: subs }); },
+      () => { if (!cancelled) setAdminResult({ category: key, subcategories: [] }); },
     );
     return () => { cancelled = true; };
   }, [active, key]);
+  const fromAdmin = active && adminResult?.category === key ? adminResult.subcategories : [];
   return {
     subcategories: catalogSubcategoryOptions({
       category: key,
       serverSubs: [...(family.data?.subCategories ?? []), ...fromAdmin],
     }),
-    loading: active && !settled,
+    loading: active && adminResult?.category !== key,
   };
 }
 

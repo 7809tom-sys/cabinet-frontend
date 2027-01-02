@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 describe("Pelican vendor catalog editor", () => {
   const source = readFileSync(resolve(process.cwd(), "client/src/pages/VendorPortal.tsx"), "utf8");
   const photoSource = readFileSync(resolve(process.cwd(), "client/src/components/vendor/VendorCatalogPhotoFields.tsx"), "utf8");
+  const categoryFieldsSource = readFileSync(resolve(process.cwd(), "client/src/components/vendor/PelicanCatalogCategoryFields.tsx"), "utf8");
   const catalogSource = source.slice(source.indexOf("function PelicanVendorCatalogPage"), source.indexOf("function PelicanVendorOverviewPage")) + photoSource;
 
   it("renders image, description, cost, and retail price editing fields", () => {
@@ -13,6 +14,24 @@ describe("Pelican vendor catalog editor", () => {
     expect(catalogSource).toContain('id="pelican-edit-cost"');
     expect(catalogSource).toContain('id="pelican-edit-retail"');
     expect(catalogSource).toContain("updateProduct");
+  });
+
+  it("lets the Pelican vendor move an item to another category and sub-category", () => {
+    expect(catalogSource).toContain("PelicanCatalogCategoryFields");
+    expect(catalogSource).toContain("buildPelicanCategoryUpdate");
+    expect(catalogSource).toContain("usePelicanSubcategoryChoices(draft.category, Boolean(editingProduct))");
+    expect(catalogSource).toContain("category: catalogCategoryKey(item.category)");
+    expect(catalogSource).toContain("subCategory: catalogCategoryKey(item.subCategory)");
+    expect(catalogSource).toContain("subCategory: changed ? \"\" : current.subCategory");
+    expect(catalogSource).toContain("...categoryUpdate.value");
+    expect(categoryFieldsSource).toContain('data-testid="pelican-edit-category-fields"');
+    expect(categoryFieldsSource).toContain('data-testid="pelican-edit-category"');
+    expect(categoryFieldsSource).toContain('data-testid="pelican-edit-subcategory"');
+    expect(categoryFieldsSource).toContain("Choose a category");
+    expect(categoryFieldsSource).toContain("Choose a sub-category");
+    expect(categoryFieldsSource).toContain("Loading sub-categories");
+    expect(categoryFieldsSource).toContain("No sub-categories are on file");
+    expect(categoryFieldsSource).toContain("category markup used for the selling price");
   });
 
   it("opens the existing editor for a forecast product and shows vendor cost read-only", () => {

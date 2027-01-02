@@ -85,6 +85,7 @@ import {
   shippingRowInheritsVendorZips,
 } from "@shared/styleOriginInheritance";
 import { AddCatalogItemDialog } from "@/components/vendor/AddCatalogItemDialog";
+import { PelicanCatalogCategoryFields } from "@/components/vendor/PelicanCatalogCategoryFields";
 import { VendorCatalogPhotoFields } from "@/components/vendor/VendorCatalogPhotoFields";
 import { PelicanAdminMarkupNote } from "@/components/admin/PelicanAdminMarkupNote";
 import { PelicanSinkMeasurementEditor } from "@/components/pelican/PelicanSinkMeasurementEditor";
@@ -93,6 +94,7 @@ import { pelicanSinkMeasurementPayload } from "@/lib/pelicanSinkMeasurements";
 import { VendorOtherProducts } from "@/components/vendor/VendorOtherProducts";
 import {
   buildCreatePelicanProductInput,
+  buildPelicanCategoryUpdate,
   catalogBrowseLabel,
   catalogEditorItemFromCreate,
   catalogSubcategoryOptions,
@@ -238,7 +240,7 @@ function PelicanVendorCatalogPage({
   const [addOpen, setAddOpen] = useState(false);
   const [addDraft, setAddDraft] = useState<AddCatalogItemDraft>(() => initialAddCatalogItemDraft({}));
   const [createAvailability, setCreateAvailability] = useState<"unknown" | "ready" | "missing">("unknown");
-  const [draft, setDraft] = useState({ name: "", description: "", imageUrl: "", yourCost: "", retailPrice: "" });
+  const [draft, setDraft] = useState({ name: "", description: "", imageUrl: "", yourCost: "", retailPrice: "", category: "", subCategory: "" });
   const imageUrlBaselineRef = useRef("");
   const [catalogPhotoUrl, setCatalogPhotoUrl] = useState("");
   const [designerPhotoUrl, setDesignerPhotoUrl] = useState("");
@@ -275,6 +277,9 @@ function PelicanVendorCatalogPage({
   const refreshCatalog = () => {
     void utils.pelican.adminList.invalidate();
     void utils.pelican.categories.invalidate();
+    void utils.pelican.byCategory.invalidate();
+    void utils.pelican.bySlug.invalidate();
+    void utils.pelican.relatedProducts.invalidate();
   };
   const setVisibility = trpc.pelican.setVisibility.useMutation({
     onSuccess: refreshCatalog,
@@ -304,12 +309,7 @@ function PelicanVendorCatalogPage({
   }).pelican.saveAdminCatalogRow.useMutation();
   const uploadDesignerPhoto = useUploadPelicanProductImage();
   const uploadRoomScenePhoto = useUploadPelicanProductImage();
-  const refreshPhotoQueries = () => {
-    void utils.pelican.adminList.invalidate();
-    void utils.pelican.categories.invalidate();
-    void utils.pelican.byCategory.invalidate();
-    void utils.pelican.bySlug.invalidate();
-  };
+  const refreshPhotoQueries = () => { refreshCatalog(); };
 
   const rememberImageUrlBaseline = (value: string) => {
     imageUrlBaselineRef.current = value;
@@ -358,7 +358,15 @@ function PelicanVendorCatalogPage({
     const storedImage = item.imageUrl ?? "";
     const paste = httpImageUrlOrBlank(storedImage);
     setEditingProduct(item);
-    setDraft({ name: item.name ?? "", description: item.description ?? "", imageUrl: paste, yourCost: item.yourCost == null ? "" : String(item.yourCost), retailPrice: item.retailPrice == null ? "" : String(item.retailPrice) });
+    setDraft({
+      name: item.name ?? "",
+      description: item.description ?? "",
+      imageUrl: paste,
+      yourCost: item.yourCost == null ? "" : String(item.yourCost),
+      retailPrice: item.retailPrice == null ? "" : String(item.retailPrice),
+      category: catalogCategoryKey(item.category) ?? "",
+      subCategory: catalogCategoryKey(item.subCategory) ?? "",
+    });
     const roomScene = pelicanRoomSceneImageUrl(item?.roomSceneImageUrl);
     setCatalogPhotoUrl(storedImage);
     setDesignerPhotoUrl(item.materialImageUrl ?? "");
@@ -388,6 +396,8 @@ function PelicanVendorCatalogPage({
     const yourCost = parseMoney(draft.yourCost, "Our cost");
     const retailPrice = parseMoney(draft.retailPrice, "Retail price");
     if (yourCost === undefined || retailPrice === undefined) return;
+    const categoryUpdate = buildPelicanCategoryUpdate(editingProduct, draft);
+    if (!categoryUpdate.ok) { toast.error(categoryUpdate.message); return; }
     const photos = pelicanItemSavePhotos({
       pastedImageUrl: draft.imageUrl,
       pastedImageUrlBaseline: imageUrlBaseline,
@@ -398,6 +408,7 @@ function PelicanVendorCatalogPage({
     });
     if (photos.error) { toast.error(photos.error); return; }
     const input = {
+      ...categoryUpdate.value,
       id: editingProduct.id,
       name: draft.name.trim(),
       description: draft.description.trim(),
@@ -495,6 +506,15 @@ function PelicanVendorCatalogPage({
     serverSubs: addSubcategories.loading ? [addDraft.subCategory, ...addSubcategories.subcategories] : addSubcategories.subcategories,
   }), [addDraft.category, addDraft.subCategory, addSubcategories.loading, addSubcategories.subcategories]);
   const addCategories = categoryChoices(categories.map((option) => option.category), addDraft.category);
+  const editSubcategories = usePelicanSubcategoryChoices(draft.category, Boolean(editingProduct));
+  const editCategories = useMemo(
+    () => categoryChoices(categories.map((option) => option.category), draft.category),
+    [categories, draft.category],
+  );
+  const editSubOptions = useMemo(() => catalogSubcategoryOptions({
+    category: draft.category,
+    serverSubs: [draft.subCategory, ...editSubcategories.subcategories],
+  }), [draft.category, draft.subCategory, editSubcategories.subcategories]);
   const visibleItems = useMemo(
     () => itemsMatchingSubcategory(data?.items ?? [], subFilter),
     [data?.items, subFilter],
@@ -738,6 +758,18 @@ function PelicanVendorCatalogPage({
             )}
           </DialogHeader>
           <div className="grid gap-4 py-2">
+            <PelicanCatalogCategoryFields
+              category={draft.category}
+              subCategory={draft.subCategory}
+              categories={editCategories}
+              subcategories={editSubOptions}
+              subcategoriesLoading={editSubcategories.loading}
+              onCategoryChange={(nextCategory) => setDraft((current) => {
+                const changed = !catalogCategoryValuesEqual(current.category, nextCategory);
+                return { ...current, category: nextCategory, subCategory: changed ? "" : current.subCategory };
+              })}
+              onSubCategoryChange={(nextSubCategory) => setDraft((current) => ({ ...current, subCategory: nextSubCategory }))}
+            />
             <VendorCatalogPhotoFields
               catalogPhotoUrl={catalogPhotoUrl}
               designerPhotoUrl={designerPhotoUrl}

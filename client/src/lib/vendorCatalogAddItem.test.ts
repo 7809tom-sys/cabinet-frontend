@@ -4,6 +4,7 @@ import {
   PELICAN_CODE_MAX,
   PELICAN_NAME_MAX,
   PELICAN_SUBCATEGORY_MAX,
+  buildPelicanCategoryUpdate,
   buildCreatePelicanProductInput,
   collectPelicanSubcategories,
   catalogBrowseLabel,
@@ -109,6 +110,54 @@ describe("vendor catalog add item", () => {
     expect(buildCreatePelicanProductInput({ ...base, name: "Named", msrp: "nope" }).ok).toBe(false);
     expect(buildCreatePelicanProductInput({ ...base, name: "Named", coverageSqFt: "0" }).ok).toBe(false);
     expect(buildCreatePelicanProductInput({ ...base, name: "Named", subCategory: "" }).ok).toBe(false);
+  });
+
+  it("builds a category move with only the placement fields that changed", () => {
+    const original = { category: "Tile & Mosaic", subCategory: "Mosaic" };
+    expect(buildPelicanCategoryUpdate(original, {
+      category: "  Flooring  ",
+      subCategory: "  Planks & Flooring  ",
+    })).toEqual({
+      ok: true,
+      value: { category: "Flooring", subCategory: "Planks & Flooring" },
+    });
+    expect(buildPelicanCategoryUpdate(original, original)).toEqual({ ok: true, value: {} });
+    expect(buildPelicanCategoryUpdate(original, { ...original, subCategory: "Tile" })).toEqual({
+      ok: true,
+      value: { subCategory: "Tile" },
+    });
+    expect(buildPelicanCategoryUpdate(
+      { category: "Moulding", subCategory: "Trim & Moulding" },
+      { category: "Molding", subCategory: "Trim & Molding" },
+    )).toEqual({ ok: true, value: {} });
+  });
+
+  it("requires a sub-category when an item moves or its old sub-category is cleared", () => {
+    expect(buildPelicanCategoryUpdate(
+      { category: "Tile & Mosaic", subCategory: "Mosaic" },
+      { category: "Flooring", subCategory: "" },
+    )).toEqual({ ok: false, message: "Choose a sub-category." });
+    expect(buildPelicanCategoryUpdate(
+      { category: "Tile & Mosaic", subCategory: "Mosaic" },
+      { category: "Tile & Mosaic", subCategory: "" },
+    )).toEqual({ ok: false, message: "Choose a sub-category." });
+    expect(buildPelicanCategoryUpdate(
+      { category: "Samples", subCategory: null },
+      { category: "Samples", subCategory: "" },
+    )).toEqual({ ok: true, value: {} });
+  });
+
+  it("rejects blank and oversized category placements", () => {
+    const original = { category: "Tile & Mosaic", subCategory: "Mosaic" };
+    expect(buildPelicanCategoryUpdate(original, { category: "   ", subCategory: "Mosaic" }).ok).toBe(false);
+    expect(buildPelicanCategoryUpdate(original, {
+      category: "C".repeat(PELICAN_CATEGORY_MAX + 1),
+      subCategory: "Mosaic",
+    }).ok).toBe(false);
+    expect(buildPelicanCategoryUpdate(original, {
+      category: "Flooring",
+      subCategory: "S".repeat(PELICAN_SUBCATEGORY_MAX + 1),
+    }).ok).toBe(false);
   });
 
   it("opens the editor from the created id and hides the button on NOT_FOUND", () => {
