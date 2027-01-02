@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
+import { isCompanySalesForecastRole } from "@shared/internalSales";
 import { trpc } from "@/lib/trpc";
-import { activateAnalyticsEvents } from "@/lib/analyticsEvents";
+import { activateAnalyticsEvents, excludeInternalBrowser, isInternalBrowser } from "@/lib/analyticsEvents";
 import { campaignSearch, sendGoogleAnalyticsPageView } from "@/lib/googleAnalytics";
 
 // Read once, as the site loads: wouter's location has no query string, and a
@@ -19,7 +20,15 @@ export function GoogleAnalyticsTracker() {
     staleTime: 60_000,
     retry: false,
   });
-  const measurementId = settings?.googleAnalyticsMeasurementId;
+  // Staff are the admin, designer and sales rep roles. Wait for the sign-in check, so a staff visit is never counted first.
+  const me = trpc.auth.me.useQuery(undefined, { retry: false, refetchOnWindowFocus: false });
+  const staff = isCompanySalesForecastRole(me.data?.role);
+  const internal = staff || (typeof window !== "undefined" && isInternalBrowser());
+  const measurementId = me.isLoading || internal ? null : settings?.googleAnalyticsMeasurementId;
+
+  useEffect(() => {
+    if (staff) excludeInternalBrowser();
+  }, [staff]);
 
   useEffect(() => {
     if (!measurementId || typeof window === "undefined") return;

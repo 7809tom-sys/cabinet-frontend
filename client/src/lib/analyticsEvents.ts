@@ -28,7 +28,31 @@ const QUEUE_KEY = "ogc-ga4-event-queue";
 const ONCE_PREFIX = "ogc-ga4-once:";
 const QUEUE_LIMIT = 20;
 
+const INTERNAL_BROWSER_KEY = "ogc-ga4-internal-browser";
+
 let activeMeasurementId: string | null = null;
+let excluded = false;
+
+/** True once a staff account has signed in on this browser, even after they sign out. */
+export function isInternalBrowser(): boolean {
+  try {
+    return window.localStorage.getItem(INTERNAL_BROWSER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Keep staff visits out of the numbers. Stops this page and every later visit on this browser. */
+export function excludeInternalBrowser(): void {
+  excluded = true;
+  activeMeasurementId = null;
+  writeQueue([]);
+  try {
+    window.localStorage.setItem(INTERNAL_BROWSER_KEY, "1");
+  } catch {
+    // Without storage, the signed-in role still excludes each visit.
+  }
+}
 
 function readQueue(): QueuedEvent[] {
   try {
@@ -63,7 +87,7 @@ export function activateAnalyticsEvents(measurementId: string, hostname: string)
 }
 
 export function trackEvent<Name extends AnalyticsEventName>(name: Name, params: AnalyticsEventParams[Name]): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || excluded || isInternalBrowser()) return;
   try {
     const payload = {
       ...params,
