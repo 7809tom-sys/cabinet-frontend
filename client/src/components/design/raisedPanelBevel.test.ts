@@ -224,4 +224,25 @@ describe("raised panel bevel", () => {
     expect(door.children.some((node) => node.userData.raisedPanelTopShadow === true)).toBe(true);
     center.dispose();
   });
+
+  it("builds stepped cove molding with a top shadow on a light painted face", () => {
+    const parent = new THREE.Group();
+    const center = new THREE.MeshStandardMaterial({ color: "#d7d2d2" });
+    attachSlopedRaisedPanel(parent, {
+      outerWidth: 0.7,
+      outerHeight: 1.2,
+      bevelWidth: 0.06,
+      bevelDepth: 0.45 / 12,
+      faceColor: "#d7d2d2",
+      insideEdgeProfile: "cove",
+      drawerFrontType: "five-piece-raised",
+      centerMaterial: center,
+      faceRole: "door",
+    });
+    const molding = parent.children.find((node) => node.userData.steppedMolding === true);
+    expect(molding).toBeTruthy();
+    expect(parent.children.some((node) => node.userData.raisedPanelTopShadow === true)).toBe(true);
+    expect(parent.children.some((node) => node.userData.raisedCenterPanel === true)).toBe(true);
+    center.dispose();
+  });
 });

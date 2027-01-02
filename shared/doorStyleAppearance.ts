@@ -11,12 +11,14 @@
  *   stays white, which the audit lights turn into a flat gray.
  * - A raised panel with no bevel width/depth used a 0.18 in step, which reads
  *   as a slab from the front. Aspen White (AW) is the same raised family but
- *   its doorStyle text still says "Shaker".
+ *   its doorStyle text still says "Shaker". Glacier White (DL-GW / 600006) is
+ *   the DL raised panel with a cove edge, keyed by catalog id and style code.
  */
 
 import {
   isAspenCharcoalIdentity,
   isAspenRaisedDefault,
+  isGlacierWhiteRaisedPanel,
   resolveDoorShapeDecision,
   type DoorProfileSource,
   type DoorShape,
@@ -29,6 +31,10 @@ export const RAISED_PANEL_BEVEL_DEPTH_IN = 0.28;
 export const ASPEN_CHARCOAL_STAIN = "#2a211c";
 
 export const ASPEN_RAISED_EDGE = "ogee";
+/** Cove builds the stepped multi-step molding Glacier White's sample shows. */
+export const GLACIER_WHITE_RAISED_EDGE = "cove";
+/** DL Cabinetry. Raised-panel slab drawers on this line render as five-piece raised. */
+export const DL_CABINETRY_DISTRIBUTOR_ID = 450001;
 
 export type { DoorProfileSource, DoorShape };
 
@@ -39,6 +45,8 @@ export type DoorFinishSheen = "satin" | "matte" | "gloss";
 
 export type DoorStyleAppearanceInput = {
   id?: number | null;
+  /** 3D profiles copy the catalog id onto styleId. */
+  styleId?: number | null;
   distributorId?: number | null;
   supplierBrandName?: string | null;
   ourName?: string | null;
@@ -126,6 +134,12 @@ function distributorText(style: DoorStyleAppearanceInput | null | undefined): st
   return `${text(style?.distributorCode)} ${text(style?.distributorName)}`.toLowerCase();
 }
 
+/** DL Cabinetry by distributor id or a DL- style code. Name matching is not used. */
+export function isDlCabinetryStyle(style: DoorStyleAppearanceInput | null | undefined): boolean {
+  if (style?.distributorId === DL_CABINETRY_DISTRIBUTOR_ID) return true;
+  return /^DL-/i.test(styleCodeOf(style));
+}
+
 export function isSkylineDistributor(style: DoorStyleAppearanceInput | null | undefined): boolean {
   const distributor = distributorText(style);
   if (!distributor.trim()) return false;
@@ -186,14 +200,17 @@ function flattenProfile(input: DoorStyleAppearanceInput | null | undefined): Doo
  */
 export function resolveDoorProfile(input: DoorStyleAppearanceInput | null | undefined): ResolvedDoorProfile {
   const source = flattenProfile(input);
-  const decision = resolveDoorShapeDecision({ ...input, ...source });
+  const identity = { ...input, ...source };
+  const decision = resolveDoorShapeDecision(identity);
   const glass = decision.shape === "glass";
   const raised = decision.shape === "raised";
   const slab = decision.shape === "slab";
   const doorStyleText = `${text(source.doorStyle)} ${text(source.doorPanelType)}`.toLowerCase();
   const raisedByText = /raised|bevel|cathedral|\bogee\b|\barch(?:ed)?\b|traditional/.test(doorStyleText);
-  const aspenFamily = isAspenRaisedDefault({ ...input, ...source }) || isSkylineAspenRaised({ ...input, ...source });
-  const charcoal = isAspenCharcoal({ ...input, ...source }) || isAspenCharcoalIdentity({ ...input, ...source });
+  const aspenFamily = isAspenRaisedDefault(identity) || isSkylineAspenRaised(identity);
+  const glacierWhite = isGlacierWhiteRaisedPanel(identity);
+  const dlStyle = isDlCabinetryStyle(identity);
+  const charcoal = isAspenCharcoal(identity) || isAspenCharcoalIdentity(identity);
 
   let doorStyle = text(source.doorStyle) || null;
   let doorPanelType = text(source.doorPanelType) || null;
@@ -225,11 +242,18 @@ export function resolveDoorProfile(input: DoorStyleAppearanceInput | null | unde
   const storedBevelDepth = positiveInches(source.bevelDepth);
   const storedEdge = text(source.insideEdgeProfile) || null;
   const storedDrawer = oneOf(source.drawerFrontType, DRAWER_FRONTS);
+  const resolvedEdge = raised
+    ? (storedEdge || (glacierWhite ? GLACIER_WHITE_RAISED_EDGE : aspenFamily ? ASPEN_RAISED_EDGE : "bevel"))
+    : storedEdge;
   // A molded raised door (cove/ogee/steps) and its drawer front are one product.
   // A "slab" value on that product renders a flat bar under a molded door even
   // though the catalog photo shows the same raised drawer; treat it as the
   // door's five-piece raised front, while an explicit flat front stays flat.
-  const moldedRaisedEdge = raised && /cove|ogee|stepped|molding|moulding/i.test(storedEdge ?? "");
+  const moldedRaisedEdge = raised && /cove|ogee|stepped|molding|moulding/i.test(resolvedEdge ?? "");
+  // DL raised-panel doors (Pearl White, European White Oak, Glacier White) store
+  // the drawer as "slab" with a blank inside edge. The sample photos show a
+  // five-piece raised drawer. Shaker and slab DL styles stay on their stored front.
+  const dlRaisedSlabDrawer = raised && dlStyle && storedDrawer === "slab";
 
   return {
     doorStyle,
@@ -239,10 +263,10 @@ export function resolveDoorProfile(input: DoorStyleAppearanceInput | null | unde
     panelConstruction: glass ? "glass" : raised ? "raised" : slab ? "slab" : "flat",
     bevelWidth: raised ? (storedBevelWidth ?? RAISED_PANEL_BEVEL_WIDTH_IN) : (storedBevelWidth ?? (text(source.bevelWidth) || null)),
     bevelDepth: raised ? (storedBevelDepth ?? RAISED_PANEL_BEVEL_DEPTH_IN) : (storedBevelDepth ?? (text(source.bevelDepth) || null)),
-    insideEdgeProfile: raised ? (storedEdge || (aspenFamily ? ASPEN_RAISED_EDGE : "bevel")) : storedEdge,
-    drawerFrontType: moldedRaisedEdge && storedDrawer === "slab"
+    insideEdgeProfile: resolvedEdge,
+    drawerFrontType: (moldedRaisedEdge || dlRaisedSlabDrawer) && storedDrawer === "slab"
       ? "five-piece-raised"
-      : storedDrawer ?? (raised && aspenFamily ? "five-piece-raised" : null),
+      : storedDrawer ?? (raised && (aspenFamily || glacierWhite) ? "five-piece-raised" : null),
     grainDirection,
     finishSheen: oneOf(source.finishSheen, FINISH_SHEENS),
     profileSource: decision.source,

@@ -125,6 +125,12 @@ describe("door shape decisions", () => {
       id: 600005, ourName: "Pearl White", styleCode: "DL-PW", doorStyle: "Raised Panel", panelConstruction: "flat",
     }).shape).toBe("raised");
     expect(resolveDoorShapeDecision({
+      id: 600006, ourName: "Glacier White", styleCode: "DL-GW", doorStyle: "Shaker", panelConstruction: "flat",
+    })).toEqual({ shape: "raised", source: "glacier-default" });
+    expect(resolveDoorShapeDecision({
+      id: 111111, ourName: "Glacier White", styleCode: "GW", doorStyle: "Shaker", panelConstruction: "flat",
+    }).shape).toBe("recessed-shaker");
+    expect(resolveDoorShapeDecision({
       id: 330026, ourName: "Casselberry Antique White", doorStyle: "Casselberry raised",
       profileDescription: "1) Style: raised panel. 4) Panel: raised.",
     }).shape).toBe("raised");

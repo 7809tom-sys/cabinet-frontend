@@ -12,11 +12,13 @@
  *    flat panel, recessed, slab, glass) and a stored panelConstruction other
  *    than an empty value. Distributor source beats name guesses and the
  *    Aspen hard-code.
- * 4. Aspen Charcoal / Aspen White (codes AC and AW) stay raised when no
+ * 4. Glacier White (style id 600006 / code DL-GW) is a raised panel. The
+ *    override is keyed by id and code only, never by the finish name.
+ * 5. Aspen Charcoal / Aspen White (codes AC and AW) stay raised when no
  *    explicit shape and no distributor phrase says otherwise. The old
  *    name-wide Aspen hard-code does not run once doorShape is set.
- * 5. The word "shaker" is a distributor label, not a guess.
- * 6. Anything else is a Shaker guess and is badged in the audit.
+ * 6. The word "shaker" is a distributor label, not a guess.
+ * 7. Anything else is a Shaker guess and is badged in the audit.
  *
  * renderHex wins over a distributor color hex. A distributor hex wins over
  * the name map. The name map wins over the off-white default.
@@ -28,9 +30,11 @@ export const PROFILE_GUESSED_LABEL = "Profile guessed (Shaker default)";
 
 export const DOOR_SHAPES = ["raised", "recessed-shaker", "slab", "glass"] as const;
 export type DoorShape = (typeof DOOR_SHAPES)[number];
-export type DoorProfileSource = "explicit" | "distributor" | "aspen-default" | "guessed";
+export type DoorProfileSource = "explicit" | "distributor" | "aspen-default" | "glacier-default" | "guessed";
 
 export type DoorIdentityInput = {
+  id?: number | string | null;
+  styleId?: number | string | null;
   ourName?: string | null;
   aliasName?: string | null;
   name?: string | null;
@@ -55,6 +59,29 @@ export type DoorShapeDecision = {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function numericId(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) return Number(value.trim());
+  return null;
+}
+
+/** DL Cabinetry Glacier White. Catalog id and style code only — never the finish name. */
+export const GLACIER_WHITE_STYLE_ID = 600006;
+export const GLACIER_WHITE_STYLE_CODE = "DL-GW";
+
+/**
+ * Glacier White is DL's transitional raised panel (design catalog p.25). The
+ * live row can still say Shaker, so the designer keys the raised face on the
+ * catalog id and style code. A finish named Glacier White with another id is
+ * left alone.
+ */
+export function isGlacierWhiteRaisedPanel(style: DoorIdentityInput | null | undefined): boolean {
+  const id = numericId(style?.id) ?? numericId(style?.styleId);
+  if (id === GLACIER_WHITE_STYLE_ID) return true;
+  const code = text(style?.styleCode || style?.code).toUpperCase();
+  return code === GLACIER_WHITE_STYLE_CODE;
 }
 
 function exactHex(value: unknown): string | null {
@@ -127,6 +154,9 @@ export function resolveDoorShapeDecision(input: DoorIdentityInput | null | undef
   // A phrase that names the shape wins, whichever field it came from.
   const parsed = parseDistributorDoorShape(description);
   if (parsed) return { shape: parsed, source: "distributor" };
+  // Glacier White is keyed by catalog id / DL-GW. A Shaker label on that row
+  // must not flatten the raised panel the sample and DL catalog describe.
+  if (isGlacierWhiteRaisedPanel(input)) return { shape: "raised", source: "glacier-default" };
   // The Aspen raised family is deliberate: its records say "Shaker" and build a
   // square raised panel (AW/AC), so it is settled before the shaker text below.
   if (isAspenRaisedDefault(input)) return { shape: "raised", source: "aspen-default" };

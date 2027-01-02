@@ -54,6 +54,9 @@ export const DOOR_AUDIT_LIGHTS = RESTORED_DOOR_LIGHTS;
 export { PROFILE_GUESSED_LABEL };
 
 export function doorAuditStyleFingerprint(input: {
+  id?: number | null;
+  styleId?: number | null;
+  distributorId?: number | null;
   ourName?: string | null;
   name?: string | null;
   styleCode?: string | null;
@@ -692,6 +695,9 @@ export function normalizeDoorAuditRenderInput(raw: unknown, renderingCommit?: un
 
 function doorAuditIdentity(record: Record<string, unknown>, profile: DoorAuditDoorProfile) {
   return {
+    id: positiveInt(record.styleId ?? record.id),
+    styleId: positiveInt(record.styleId ?? record.id),
+    distributorId: positiveInt(record.distributorId),
     ourName: doorAuditCatalogName(record),
     name: doorAuditCatalogName(record),
     styleCode: styleCodeOf(record),
