@@ -36,6 +36,7 @@ import {
   doorProfileNameText,
 } from "./doorProfileIdentity";
 import { isPaintedFinish, type PaintedFinishInput } from "./paintedFinish";
+import { isGlacierWhiteRaisedPanel } from "./doorRenderIdentity";
 
 /** Rendered raised faces today: the five-piece frame, bevel, and center panel. */
 export const RAISED_PANEL_BLUEPRINT_ID = "raised-panel-five-piece-bevel";
@@ -168,6 +169,8 @@ export function isRaisedPanelStyle(style: RaisedPanelStyleInput | null | undefin
   if (RAISED_TEXT.test(construction)) return true;
   if ((style.panelConstruction ?? "").trim().toLowerCase() === "raised") return true;
   if ((style.doorShape ?? "").trim().toLowerCase() === "raised") return true;
+  // Glacier White is keyed by catalog id / DL-GW, even when doorStyle says Shaker.
+  if (isGlacierWhiteRaisedPanel(style)) return true;
   // The construction fields above already spoke; a name only fills a blank.
   if (construction) return false;
   if (doorProfileIsSlabOrGlass(style) || doorProfileMatches(style, /shaker/)) return false;

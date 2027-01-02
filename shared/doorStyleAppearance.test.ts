@@ -214,4 +214,95 @@ describe("Skyline Aspen door mapping", () => {
     });
     expect(profile.drawerFrontType).toBe("five-piece-flat");
   });
+
+  it("resolves Glacier White as a raised panel with a cove edge and a raised drawer", () => {
+    const shakerLabeled = resolveDoorProfile({
+      id: 600006,
+      distributorId: 450001,
+      ourName: "Glacier White",
+      styleCode: "DL-GW",
+      doorStyle: "Shaker",
+      panelConstruction: "flat",
+      drawerFrontType: "slab",
+      insideEdgeProfile: null,
+    });
+    expect(shakerLabeled.doorStyle).toBe("Raised Panel");
+    expect(shakerLabeled.panelConstruction).toBe("raised");
+    expect(shakerLabeled.insideEdgeProfile).toBe("cove");
+    expect(shakerLabeled.drawerFrontType).toBe("five-piece-raised");
+
+    const liveRow = resolveDoorProfile({
+      id: 600006,
+      distributorId: 450001,
+      ourName: "Glacier White",
+      styleCode: "DL-GW",
+      doorStyle: "Raised Panel",
+      panelConstruction: "flat",
+      drawerFrontType: "slab",
+      insideEdgeProfile: null,
+    });
+    expect(liveRow.panelConstruction).toBe("raised");
+    expect(liveRow.insideEdgeProfile).toBe("cove");
+    expect(liveRow.drawerFrontType).toBe("five-piece-raised");
+  });
+
+  it("does not treat a finish named Glacier White as the DL-GW override", () => {
+    const profile = resolveDoorProfile({
+      id: 111111,
+      distributorId: 210001,
+      ourName: "Glacier White",
+      styleCode: "GW",
+      doorStyle: "Shaker",
+      panelConstruction: "flat",
+      drawerFrontType: "slab",
+    });
+    expect(profile.panelConstruction).toBe("flat");
+    expect(profile.doorStyle).toBe("Shaker");
+    expect(profile.drawerFrontType).toBe("slab");
+  });
+
+  it("gives DL raised-panel doors a five-piece raised drawer even when the edge is blank", () => {
+    const pearl = resolveDoorProfile({
+      id: 600005,
+      distributorId: 450001,
+      ourName: "Pearl White",
+      styleCode: "DL-PW",
+      doorStyle: "Raised Panel",
+      panelConstruction: "flat",
+      drawerFrontType: "slab",
+      insideEdgeProfile: null,
+    });
+    expect(pearl.panelConstruction).toBe("raised");
+    expect(pearl.insideEdgeProfile).toBe("bevel");
+    expect(pearl.drawerFrontType).toBe("five-piece-raised");
+
+    const oak = resolveDoorProfile({
+      id: 600007,
+      distributorId: 450001,
+      ourName: "European White Oak",
+      styleCode: "DL-EWO",
+      doorStyle: "Traditional Panel",
+      panelConstruction: "flat",
+      drawerFrontType: "slab",
+      insideEdgeProfile: null,
+    });
+    expect(oak.panelConstruction).toBe("raised");
+    expect(oak.drawerFrontType).toBe("five-piece-raised");
+  });
+
+  it("keeps a DL shaker on its slab drawer", () => {
+    const versa = resolveDoorProfile({
+      id: 600004,
+      distributorId: 450001,
+      ourName: "Versa Shaker",
+      styleCode: "DL-VS",
+      doorStyle: "Shaker",
+      panelConstruction: "flat",
+      drawerFrontType: "slab",
+      insideEdgeProfile: null,
+    });
+    expect(versa.panelConstruction).toBe("flat");
+    expect(versa.doorStyle).toBe("Shaker");
+    expect(versa.drawerFrontType).toBe("slab");
+  });
 });
