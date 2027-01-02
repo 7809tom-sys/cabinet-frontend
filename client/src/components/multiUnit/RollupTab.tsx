@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { trackEvent } from "@/lib/analyticsEvents";
 import {
   AlertTriangle, Boxes, CheckCircle2, Download, FileSpreadsheet, Layers,
   MessageSquarePlus, PackageCheck, Send, ShieldCheck, Truck, XCircle,
@@ -92,6 +93,7 @@ export function RollupTab({ data, refetch }: { data: any; refetch: () => Promise
 
   const submitQuotes = multiUnitApi.submitQuoteRequests.useMutation({
     onSuccess: async (result: { quoteRequestCount: number; lanes: Array<{ emailStatus: string }> }) => {
+      if (result.quoteRequestCount > 0) trackEvent("generate_lead", { lead_type: "multi_unit_quote" });
       toast.success(`${result.quoteRequestCount} quote request${result.quoteRequestCount === 1 ? "" : "s"} recorded`);
       const delivered = result.lanes.filter((lane) => lane.emailStatus === "sent").length;
       if (delivered < result.lanes.length) {

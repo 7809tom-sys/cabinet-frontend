@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
+import { trackEventOnce } from "@/lib/analyticsEvents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -145,6 +146,15 @@ export default function PayWithCard({
           {
             onSuccess: (r) => {
               setProcessing(false);
+              if (config.environment !== "sandbox") {
+                trackEventOnce(String(orderRequestId), "purchase", {
+                  transaction_id: r.transactionId ?? `order-${orderRequestId}`,
+                  value: r.amountCents / 100,
+                  currency: "USD",
+                  shipping: freightCents / 100,
+                  payment_type: "card",
+                });
+              }
               setPaid({ transactionId: r.transactionId, amountCents: r.amountCents, last4: r.cardLast4 });
               toast.success(t("pay_approved"), { description: t("pay_charged", { amount: fmt(r.amountCents) }) });
               onPaid?.({ transactionId: r.transactionId, amountCents: r.amountCents });
@@ -157,7 +167,7 @@ export default function PayWithCard({
         );
       },
     );
-  }, [config, freightOk, cardNumber, expMonth, expYear, cvc, zip, charge, orderRequestId, payerName, payerEmail, accessToken, onPaid, t]);
+  }, [config, freightOk, freightCents, cardNumber, expMonth, expYear, cvc, zip, charge, orderRequestId, payerName, payerEmail, accessToken, onPaid, t]);
 
   if (isLoading) {
     return <div className="flex justify-center py-6"><Spinner /></div>;

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { activateAnalyticsEvents } from "@/lib/analyticsEvents";
 import { sendGoogleAnalyticsPageView } from "@/lib/googleAnalytics";
 
 /**
@@ -27,6 +28,12 @@ export function GoogleAnalyticsTracker() {
       title: document.title,
     });
   }, [location, measurementId]);
+
+  // Declared after the page view so queued events follow it.
+  useEffect(() => {
+    if (!measurementId || typeof window === "undefined") return;
+    activateAnalyticsEvents(measurementId, window.location.hostname);
+  }, [measurementId]);
 
   return null;
 }

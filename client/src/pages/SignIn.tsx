@@ -3,6 +3,7 @@ import { TRPCClientError } from "@trpc/client";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { supabase } from "@/lib/supabase";
+import { isNewGoogleAccount, trackEvent, trackEventOnce } from "@/lib/analyticsEvents";
 import { isSafeSiteReturnPath } from "@/const";
 import { clearTabSessionHints } from "@/lib/tabSession";
 import { decideSignInNavigation, loadSignInRedirectHistory, saveSignInRedirectHistory } from "@/lib/signInRedirect";
@@ -237,7 +238,11 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
   // Supabase session already established from the URL.
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void afterAuth("automatic");
+      if (!data.session) return;
+      if (isNewGoogleAccount(data.session.user)) {
+        trackEventOnce(data.session.user.id, "sign_up", { method: "google" });
+      }
+      void afterAuth("automatic");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -390,6 +395,8 @@ export default function SignIn({ portal: portalProp }: { portal?: PortalChoice }
       setResetEmail(signupEmail.trim());
       return;
     }
+    trackEvent("sign_up", { method: "email" });
+    if (affiliate) trackEvent("affiliate_signup", { method: "email" });
     if (!data.session) {
       // Email confirmation is on: the account becomes usable from the link.
       setPending(null);

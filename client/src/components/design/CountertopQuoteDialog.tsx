@@ -11,6 +11,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { trpc } from "@/lib/trpc";
+import { trackEvent } from "@/lib/analyticsEvents";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import type { CountertopFabricationInput } from "@/lib/countertopFabricationSheet";
@@ -69,6 +70,7 @@ export function CountertopQuoteDialog({
   const submit = trpc.design.requestCountertopQuote.useMutation({
     onSuccess: () => {
       setSubmitted(true);
+      trackEvent("generate_lead", { lead_type: "countertop_quote" });
       toast.success(t("dt_cq_toast_sent"));
     },
     onError: (e) => toast.error(e.message || t("dt_cq_toast_error")),

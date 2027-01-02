@@ -1,7 +1,8 @@
 import { CheckCircle2, CircleAlert, Loader2, ReceiptText, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link, useSearch } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { isStripeTestSession, trackEventOnce } from "@/lib/analyticsEvents";
 import { Button } from "@/components/ui/button";
 
 function formatCents(cents: number): string {
@@ -41,6 +42,19 @@ export default function CheckoutSuccess() {
       refetchIntervalInBackground: true,
     },
   );
+
+  const paidOrder = checkout.data?.paid ? checkout.data : null;
+  useEffect(() => {
+    if (!paidOrder || isStripeTestSession(sessionId)) return;
+    trackEventOnce(paidOrder.requestNumber, "purchase", {
+      transaction_id: paidOrder.requestNumber,
+      value: paidOrder.amountCents / 100,
+      currency: "USD",
+      shipping: paidOrder.breakdown.freightCents / 100,
+      tax: paidOrder.breakdown.salesTaxCents / 100,
+      payment_type: "stripe",
+    });
+  }, [paidOrder, sessionId]);
 
   if (!sessionId) {
     return (

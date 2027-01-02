@@ -7,6 +7,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { trpc } from "@/lib/trpc";
+import { trackEvent } from "@/lib/analyticsEvents";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
@@ -526,6 +527,7 @@ export function DesignActions({
 
   const quoteMutation = trpc.crm.requestQuoteFromDesign.useMutation({
     onSuccess: (r) => {
+      if (!r.reused) trackEvent("generate_lead", { lead_type: "design_quote" });
       toast.success(
         r.reused ? t("dt_act_quote_reused") : t("dt_act_quote_sent"),
         { description: t("dt_act_quote_desc") },
@@ -541,6 +543,10 @@ export function DesignActions({
       if (!res?.id) {
         toast.error(t("dt_act_save_err"), { description: "The design was saved but its plan reference was not returned. Please try saving once more." });
         return;
+      }
+      // Count new customer designs only: not updates, and not staff work.
+      if (!isUpdatingExistingDesign && viewerRole !== "admin") {
+        trackEvent("design_saved", roomType ? { room_type: roomType } : {});
       }
       // Say which account the plan landed on. The server decides the store, so
       // this is the only honest way for someone to see that a design saved on a
